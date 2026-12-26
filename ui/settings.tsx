@@ -573,6 +573,36 @@ function Capabilities({ go }: { go: (t: string) => void }) {
 // Bộ nhớ lưu ở máy chủ (server/memory.ts): Synchro tự rút từ các cuộc trò chuyện và đưa vào mỗi lượt chat (luôn
 // bật, trừ đoạn chat ẩn danh).
 type MemItem = { id: string; content: string; createdAt: number; source: string };
+/** Một mục đã nhớ: sửa ngay tại chỗ, xóa thì hàng ở lại vài giây với nút Hoàn tác. */
+function MemRow({ m, gone, save, del, undo }: {
+  m: MemItem; gone: boolean; save: (t: string) => Promise<boolean>; del: () => void; undo: () => void;
+}) {
+  const [v, setV] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  if (gone) return <div className="item-row mem-row"><span className="muted">{tr("Đã xóa mục này")}</span>
+    <button type="button" className="btn sm" onClick={undo}>{tr("Hoàn tác")}</button></div>;
+  if (v === null) return <div className="item-row mem-row"><span data-notr>{m.content}</span>
+    <button type="button" className="icon-btn" aria-label={tr("Sửa mục bộ nhớ")} onClick={() => setV(m.content)}>
+      <I.Pencil size={14} /></button>
+    <button type="button" className="icon-btn" aria-label={tr("Xóa mục bộ nhớ")} onClick={del}>
+      <I.Trash size={14} /></button></div>;
+  const ok = v.trim().length >= 4 && v.trim() !== m.content;
+  const send = async () => {
+    if (!ok || busy) return;
+    setBusy(true);
+    if (await save(v)) setV(null);
+    setBusy(false);
+  };
+  return <div className="item-row mem-row">
+    <textarea className="field" rows={2} maxLength={300} value={v} aria-label={tr("Sửa mục bộ nhớ")}
+      autoFocus onChange={(e) => setV(e.target.value)} onKeyDown={(e) => {
+        if (e.key === "Escape") { e.stopPropagation(); setV(null); }
+        if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(); }
+      }} />
+    <button type="button" className="btn sm" onClick={() => setV(null)}>{tr("Hủy")}</button>
+    <button type="button" className="btn sm dark" disabled={!ok || busy} onClick={() => void send()}>{tr("Lưu")}</button>
+  </div>;
+}
 function Memory() {
   const app = useApp();
   const [st, setSt] = useState<{ items: MemItem[]; cfg: { sens: boolean } } | null>(null);
@@ -587,6 +617,15 @@ function Memory() {
       return j as { added?: number };
     } catch (e) { app.say((e as Error).message); return null; }
   };
+  // Mục vừa xóa còn hiện chừng này để hoàn tác, đúng chỗ cũ của nó trong danh sách.
+  const [gone, setGone] = useState<MemItem[]>([]);
+  const forget = (id: string) => setGone((l) => l.filter((x) => x.id !== id));
+  const del = async (m: MemItem) => {
+    if (!await call("DELETE", undefined, `?id=${encodeURIComponent(m.id)}`)) return;
+    setGone((l) => [...l, m]);
+    setTimeout(() => forget(m.id), 10_000);
+  };
+  const undo = async (m: MemItem) => { if (await call("POST", { restore: m })) forget(m.id); };
   // Bản cũ lưu bộ nhớ trong cài đặt cá nhân của trình duyệt: bỏ đi, không đưa lên lại (xóa bộ não thì Synchro phải quên hẳn).
   const [old, setOld] = usePref<string[]>("memories", []);
   useEffect(() => {
@@ -595,6 +634,7 @@ function Memory() {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const cfg = st?.cfg ?? { sens: false };
   const mems = st?.items ?? [];
+  const rows = [...mems, ...gone].sort((a, b) => a.createdAt - b.createdAt);
   const PROMPT = "Export all of my stored memories and any context you've learned about me from past conversations. Preserve my words verbatim, especially for instructions and preferences.";
   return (
     <>
@@ -605,10 +645,11 @@ function Memory() {
           memory.</>} top>
         <Toggle on={cfg.sens} set={(v) => void call("POST", { cfg: { sens: v } })} /></Row>
       <Row t="Import memory from other AI providers" d={<>Bring relevant context and data from another AI provider to Synchro. We&apos;ll provide a prompt you can use to fetch the memory from your other account.</>}><button className="btn" onClick={() => setImp(true)}>Start import</button></Row>
-      {st === null ? <SettingsSkeleton groups={1} rows={5} /> : mems.length === 0 ? <div className="empty" style={{ marginTop: 100 }}>No memories yet</div> : (
+      {st === null ? <SettingsSkeleton groups={1} rows={5} /> : rows.length === 0 ? <div className="empty" style={{ marginTop: 100 }}>No memories yet</div> : (
         <>
           <H>Stored memories <span className="muted" style={{ fontWeight: "var(--fw-body)" }}>({mems.length})</span></H>
-          {mems.map((m) => <div key={m.id} className="item-row"><span style={{ flex: 1 }} data-notr>{m.content}</span><button className="icon-btn" style={{ width: 24, height: 24 }} aria-label="Delete memory" onClick={() => void call("DELETE", undefined, `?id=${encodeURIComponent(m.id)}`)}><I.Trash size={16} /></button></div>)}
+          {rows.map((m) => <MemRow key={m.id} m={m} gone={gone.some((x) => x.id === m.id)} del={() => void del(m)}
+            undo={() => void undo(m)} save={async (t) => !!await call("PATCH", { id: m.id, content: t })} />)}
           <button className="btn danger" style={{ marginTop: 12 }} onClick={() => app.confirm("Delete all memory?", "Synchro will forget everything it has stored about you.", "Delete", () => { void call("DELETE").then(() => app.say("Memory cleared")); })}>Delete all</button>
         </>
       )}
@@ -618,7 +659,7 @@ function Memory() {
             <button className="icon-btn" aria-label={tr("Đóng")} style={{ position: "absolute", top: 12, right: 12 }} onClick={() => setImp(false)}><I.X size={16} /></button>
             <h2 style={{ fontSize: "var(--fs-4)" }}>Import memory to Synchro</h2>
             <p className="d" style={{ margin: "0 0 8px" }}>1&nbsp; Copy this prompt into a chat with your other AI provider</p>
-            <div className="codebox cb-copy">{PROMPT}<button className="btn cb-btn" onClick={() => void copySay(PROMPT, app.say, "Prompt copied")}>Copy</button></div>
+            <div className="codebox cb-copy"><span data-notr>{tr(PROMPT)}</span><button className="btn cb-btn" onClick={() => void copySay(tr(PROMPT), app.say, "Prompt copied")}>Copy</button></div>
             <p className="d" style={{ margin: "14px 0 8px" }}>2&nbsp; Paste results below to add to Synchro&apos;s memory</p>
             <textarea className="textarea" value={txt} onChange={(e) => setTxt(e.target.value)} placeholder="Paste your memory details here" />
             <div className="modal-foot"><button className="btn" onClick={() => setImp(false)}>Cancel</button><button

@@ -84,7 +84,7 @@ const roughTitle = (t: string) => {
 // Tin đầu chỉ là lời chào / quá ngắn: tên đặt lúc đầu chưa nói được gì, đặt lại khi đoạn chat đã rõ chủ đề (tin thứ ba).
 const vagueMsg = (t: string) => t.trim().split(/\s+/).length <= 3 || /^(xin )?ch[àa]o|^(hi|hello|hey|alo|test)\b/i.test(t.trim());
 // U6: mỗi mục có một địa chỉ #v=… để Back / liên kết / F5 mở đúng trang (đoạn chat vẫn dùng #c=, Cài đặt dùng #s=<tab>).
-// "project" (chi tiết một dự án) dùng chung #v=projects với danh sách dự án. "new"/"chat" không có #v=.
+// "project" (chi tiết một dự án) là #v=projects&p=<mã>, danh sách là #v=projects. "new"/"chat" không có #v=.
 const HASH_VIEW: Partial<Record<View, string>> = {
   projects: "projects", project: "projects", artifacts: "artifacts", autopilot: "autopilot", brain: "brain",
   code: "code", speech: "speech", customize: "skills",
@@ -135,7 +135,9 @@ import type { ComposioInfo, Conn } from "./connectorsui";
 type CxData = { connectors: Conn[]; composio?: ComposioInfo; err?: boolean };
 import { wantsIntro } from "./introflag";
 import { startWarmPing, warmChoice } from "./warmping";
-import { decodeSettingsTab, hashStep, settingsHash, settingsRedirect } from "./hashnav";
+import {
+  decodeSettingsTab, hashStep, readViewHash, settingsHash, settingsRedirect, viewHash,
+} from "./hashnav";
 import { Spinner } from "./spinner";
 import { toastBelow, useUnderMenu } from "./toastplace";
 
@@ -1931,7 +1933,13 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     if (modal === "settings") return settingsHash(settingsTab);
     if (view === "chat" && cur !== null && meta && !meta.inc) return `#c=${cur}`;
     const h = HASH_VIEW[view];
-    return h && viewAllowed(view) ? `#v=${h}` : "";
+    return h && viewAllowed(view) ? viewHash(h, view === "project" ? curProj : null) : "";
+  };
+  // Địa chỉ của mục Dự án: đúng dự án đó, hoặc danh sách khi dự án không còn (đã xóa, liên kết của tài khoản khác).
+  const projectsRef = useRef(projects); projectsRef.current = projects;
+  const openProjects = (id: number | null) => {
+    const has = id !== null && projectsRef.current.some((p) => p.id === id);
+    setCurProj(has ? id : null); setView(has ? "project" : "projects");
   };
   // Áp địa chỉ lúc mở app (deep-link), chỉ sau khi đoạn chat + dự án đã tải (loaded) để mở đúng; #v= cần biết quyền (me).
   const [bootDone, setBootDone] = useState(false);
@@ -1942,11 +1950,11 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     const moved = /^#s=/.test(h) ? settingsRedirect(h.slice(3)) : null;
     if (moved) { location.replace(moved); return; }
     if (/^#s=/.test(h)) { setSettingsTab(decodeSettingsTab(h.slice(3))); setModal("settings"); setBootDone(true); return; } // mục lạ: Settings tự về General
-    const mv = /^#v=([a-z]+)$/.exec(h);
+    const mv = readViewHash(h);
     if (mv) {
       if (!me) return; // chờ biết quyền
-      const v = VIEW_OF_HASH[mv[1]];
-      if (v && viewAllowed(v)) { setView(v); if (v === "projects") setCurProj(null); }
+      const v = VIEW_OF_HASH[mv.view];
+      if (v && viewAllowed(v)) { if (v === "projects") openProjects(mv.project); else setView(v); }
       else if (v && VIEW_NEEDS[v]) allow(VIEW_NEEDS[v]);
       setBootDone(true); return;
     }
@@ -1969,7 +1977,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     if (want.startsWith("#s=") && !cur.startsWith("#s=")) pageBehind.hash = cur;
     if (step === "push") { if (want.startsWith("#s=")) settingsFrom.current = cur; history.pushState(null, "", url); }
     else history.replaceState(null, "", url);
-  }, [view, cur, meta?.inc, modal, settingsTab, loaded, bootDone, me, caps.art]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [view, cur, curProj, meta?.inc, modal, settingsTab, loaded, bootDone, me, caps.art]); // eslint-disable-line react-hooks/exhaustive-deps
   // Địa chỉ → trạng thái: nút Back / Forward (popstate). Đóng Cài đặt khi địa chỉ không còn là #s=.
   useEffect(() => {
     const onPop = () => {
@@ -1980,15 +1988,15 @@ export default function Home({ boot }: { boot?: BootData | null }) {
       settingsFrom.current = null; // đã rời mục #s= bằng Back / Forward
       setModal((m) => (m === "settings" ? null : m));
       if (/^#c=/.test(h)) { const id = Number(/^#c=(\d{1,16})$/.exec(h)?.[1] ?? 0) || null; if (id !== null && chatsRef.current.some((c) => c.id === id && !c.inc)) { setCur(id); setView("chat"); } return; }
-      const mv = /^#v=([a-z]+)$/.exec(h);
+      const mv = readViewHash(h);
       if (mv) {
-        const v = VIEW_OF_HASH[mv[1]];
-        if (v && viewAllowed(v)) { setCur(null); setCurProj(null); setView(v); }
+        const v = VIEW_OF_HASH[mv.view];
+        if (v && viewAllowed(v)) { setCur(null); if (v === "projects") openProjects(mv.project); else { setCurProj(null); setView(v); } }
         else if (v && VIEW_NEEDS[v]) allow(VIEW_NEEDS[v]);
         // Địa chỉ cũ (#v=inbox) bấm khi đang ở đúng trang đó: view không đổi nên hiệu ứng ghi địa chỉ không chạy lại,
         // phải tự đổi sang địa chỉ mới ở đây.
         const canon = v && HASH_VIEW[v];
-        if (canon && canon !== mv[1]) history.replaceState(history.state, "", `#v=${canon}`);
+        if (canon && canon !== mv.view) history.replaceState(history.state, "", `#v=${canon}`);
         return;
       }
       setCur(null); setView("new"); // địa chỉ trống: về trang Mới
@@ -2287,9 +2295,9 @@ export default function Home({ boot }: { boot?: BootData | null }) {
         extra: { ...mixExtra(chatsRef.current.find((c) => c.id === id)),
           incognito: !!chatsRef.current.find((c) => c.id === id)?.inc,
           prevModel: [...(chatsRef.current.find((c) => c.id === id)?.msgs ?? [])].reverse()
+        live: mine,
             .find((m) => m.role === "ai" && m.done && m.via)?.via,
           // histTotal: số tin thật trước khi cắt còn HISTORY_LIMIT (để nối tiếp phiên CLI); tz: múi giờ của người dùng cho dòng giờ hiện tại.
-        live: mine,
           histTotal: hist?.length ?? 1, ...(hist && hist.length > HISTORY_LIMIT ? { olderDigest: olderDigest(hist.slice(0, -HISTORY_LIMIT)) } : {}), tz: Intl.DateTimeFormat().resolvedOptions().timeZone, ...(avoid ? { avoidModel: avoid } : {}), ...(rejected?.length ? { rejected } : {}),
           // Chip "Kiểu: …" của đoạn chat: máy chủ dùng phong cách đó làm mẫu cho sản phẩm thiết kế.
           designStyle: designStyleFor(id),
@@ -3151,10 +3159,10 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   const onDeskCompose = (c: Composed) => {
     const r = c.files.length ? attachFiles(c.send ? [] : files, c.files, say) : null;
     // Chưa được dùng tệp (lý do đã báo): chữ nằm lại ô soạn, không gửi tin thiếu tệp.
-    <OfflineBar />
     if (r && !r.keys.length) { if (c.text) setPrefill((p) => ({ t: c.text, n: p.n + 1 })); return; }
     if (!c.send) {
       if (r) setFiles((o) => addKeys(o, r.keys, say));
+    <OfflineBar />
       if (c.folder) say(tf("Synchro làm việc được trong thư mục {name}", { name: c.folder }));
       return;
     }

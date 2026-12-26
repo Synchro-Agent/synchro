@@ -11,6 +11,15 @@ export function settingsRedirect(raw: string): string | null {
   return decodeSettingsTab(raw) === "Synchro Code" ? "/code#settings" : null;
 }
 
+/** #v=<mục>, kèm &p=<mã> khi đang mở một dự án: tải lại trang hay gửi liên kết cho mình vẫn vào đúng dự án đó. */
+export const viewHash = (view: string, project?: number | null): string =>
+  `#v=${view}${project ? `&p=${project}` : ""}`;
+/** Đọc lại địa chỉ đó; null khi không phải địa chỉ của một mục. */
+export function readViewHash(h: string): { view: string; project: number | null } | null {
+  const m = /^#v=([a-z]+)(?:&p=(\d{1,16}))?$/.exec(h);
+  return m && { view: m[1], project: m[2] ? Number(m[2]) : null };
+}
+
 /** #s=<mục> đã mã hóa ("Synchro Code" → Synchro%20Code) để so được với location.hash. */
 export const settingsHash = (tab: string): string => `#s=${encodeURIComponent(tab)}`;
 

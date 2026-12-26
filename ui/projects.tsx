@@ -17,6 +17,8 @@ import { BulkBar, BulkButton, BulkCheck, bulkRow, useBulk, type BulkAct } from "
 import { PageBar, usePage } from "./pager";
 import { Spinner } from "./spinner";
 import { useCascade } from "./cascade";
+import { apiFetch, statusText } from "./apierr";
+import { useTextDraft } from "./formdraft";
 
 type Say = (t: string) => void;
 
@@ -24,27 +26,46 @@ type Say = (t: string) => void;
 type PSkill = { name: string; description: string; enabled: boolean; projects: string[] };
 function ProjectSkills({ pid, say }: { pid: number; say: Say }) {
   const [list, setList] = useState<PSkill[] | null>(null);
-  useEffect(() => {
-    fetch("/api/skills", { cache: "no-store" }).then((r) => (r.ok ? r.json() : { skills: [] })).then((j) => setList(j.skills ?? [])).catch(() => setList([]));
-  }, []);
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState("");
+  const load = async () => {
+    setErr("");
+    try {
+      const r = await apiFetch("/api/skills", { cache: "no-store" });
+      const j = await r.json().catch(() => null) as { skills?: PSkill[]; error?: string } | null;
+      if (!r.ok || !j) throw new Error(j?.error ?? statusText(r.status));
+      setList(j.skills ?? []);
+    } catch (e) { setErr((e as Error).message); }
+  };
+  useEffect(() => { void load(); }, []);
   const flip = async (s: PSkill, on: boolean) => {
     const id = String(pid);
-    setList((l) => l?.map((x) => (x.name === s.name ? { ...x, projects: on ? [...x.projects, id] : x.projects.filter((p) => p !== id) } : x)) ?? null);
-    const r = await fetch(`/api/skills/${encodeURIComponent(s.name)}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ project: id, enabled: on }) });
-    if (!r.ok) say((await r.json().catch(() => ({}))).error || "Không lưu được thay đổi");
-    else say(on ? `Đã bật ${s.name} trong dự án` : `Đã tắt ${s.name} trong dự án`);
+    const put = (yes: boolean) => setList((l) => l?.map((x) => (x.name !== s.name ? x
+      : { ...x, projects: [...x.projects.filter((p) => p !== id), ...(yes ? [id] : [])] })) ?? null);
+    put(on); setBusy(s.name);
+    try {
+      const r = await apiFetch(`/api/skills/${encodeURIComponent(s.name)}`, { method: "PATCH",
+        headers: { "Content-Type": "application/json" }, body: JSON.stringify({ project: id, enabled: on }) });
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || tr("Không lưu được thay đổi"));
+      say(on ? `Đã bật ${s.name} trong dự án` : `Đã tắt ${s.name} trong dự án`);
+    } catch (e) {
+      // Chưa lưu được: trả công tắc về đúng trạng thái máy chủ đang giữ.
+      put(!on); say((e as Error).message);
+    } finally { setBusy(""); }
   };
   return (
     <section>
       <div className="pj-sh"><h3>{trc("Skill", "tên mục")}</h3></div>
-      {list === null ? <p className="muted">Đang tải…</p> : list.length === 0 ? <p className="muted">Chưa có skill nào. Tải lên trong Kho kỹ năng.</p> : (
+      {err ? <p className="api-err" role="alert"><I.Alert size={16} /><span>{tr(err)}{" "}
+        <button type="button" className="lnk" onClick={() => void load()}>{tr("Thử lại")}</button></span></p>
+        : list === null ? <p className="muted">Đang tải…</p> : list.length === 0 ? <p className="muted">Chưa có skill nào. Tải lên trong Kho kỹ năng.</p> : (
         <ul className="pj-skills">
           {list.map((s) => {
             const on = s.projects.includes(String(pid));
             return (
               <li key={s.name}>
                 <div className="pj-sk-t"><b data-notr>{s.name}</b><span>{s.enabled ? "Đang bật cho mọi đoạn chat" : on ? "Chỉ bật trong dự án này" : "Đang tắt"}</span></div>
-                {s.enabled ? <span className="pj-sk-all">Mọi nơi</span> : <button className={`toggle ${on ? "on" : ""}`} role="switch" aria-checked={on} aria-label={`Bật ${s.name} trong dự án`} onClick={() => flip(s, !on)} />}
+                {s.enabled ? <span className="pj-sk-all">Mọi nơi</span> : <button className={`toggle ${on ? "on" : ""}`} role="switch" aria-checked={on} disabled={busy === s.name} aria-label={`Bật ${s.name} trong dự án`} onClick={() => flip(s, !on)} />}
               </li>
             );
           })}
@@ -228,8 +249,11 @@ export function ProjectsPage({ projects, chats, onNew, onOpen, patch, onEdit, on
   );
 }
 
-export function InsModal({ init, onClose, onSave }: { init: string; onClose: () => void; onSave: (t: string) => void }) {
-  const [v, setV] = useState(init);
+/** Chữ đang soạn trong hai hộp dưới đây còn nguyên khi lỡ đóng hộp hay tải lại trang; Hủy và lưu xong thì bỏ. */
+export function InsModal({ pid, init, onClose, onSave }: {
+  pid: number; init: string; onClose: () => void; onSave: (t: string) => void;
+}) {
+  const [v, setV, drop] = useTextDraft(`proj-ins:${pid}`, init);
   const { openSettings } = useApp();
   return (
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
@@ -238,17 +262,26 @@ export function InsModal({ init, onClose, onSave }: { init: string; onClose: () 
         <p className="pj-hint">Cung cấp cho Synchro hướng dẫn và thông tin liên quan cho các đoạn chat trong dự án này. Hướng dẫn này sẽ áp dụng cùng với <button type="button" className="lnk" onClick={() => { onClose(); openSettings?.("Account"); }}>hướng dẫn trong hồ sơ</button> của bạn và phong cách được chọn trong đoạn chat.</p>
         <textarea className="field" autoFocus aria-label="Hướng dẫn" rows={9} placeholder="Hãy suy nghĩ từng bước và trình bày lập luận cho các vấn đề phức tạp. Sử dụng ví dụ cụ thể." value={v} onChange={(e) => setV(e.target.value)} />
         <div className="modal-foot">
-          <button className="btn" onClick={onClose}>Hủy</button>
-          <button className="btn dark" disabled={v.trim() === init.trim()} style={v.trim() === init.trim() ? { opacity: 0.4 } : undefined} onClick={() => onSave(v.trim())}>Lưu hướng dẫn</button>
+          <button className="btn" onClick={() => { setV(init); drop(); onClose(); }}>Hủy</button>
+          <button className="btn dark" disabled={v.trim() === init.trim()} style={v.trim() === init.trim() ? { opacity: 0.4 } : undefined} onClick={() => { onSave(v.trim()); drop(); }}>Lưu hướng dẫn</button>
         </div>
       </div>
     </div>
   );
 }
 
-export function TextCtxModal({ onClose, onSave }: { onClose: () => void; onSave: (n: string, t: string) => void }) {
-  const [n, setN] = useState("");
-  const [t, setT] = useState("");
+/** onSave trả về lý do khi chưa thêm được: hộp và chữ vừa dán ở nguyên đó. */
+export function TextCtxModal({ pid, onClose, onSave }: {
+  pid: number; onClose: () => void; onSave: (n: string, t: string) => string | null;
+}) {
+  const [n, setN, dropN] = useTextDraft(`proj-text-name:${pid}`, "");
+  const [t, setT, dropT] = useTextDraft(`proj-text:${pid}`, "");
+  const [err, setErr] = useState("");
+  const done = () => { setN(""); setT(""); dropN(); dropT(); onClose(); };
+  const save = () => {
+    const why = onSave(n.trim() || "Nội dung văn bản", t.trim());
+    if (why) setErr(why); else done();
+  };
   return (
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="modal pj-modal">
@@ -256,10 +289,11 @@ export function TextCtxModal({ onClose, onSave }: { onClose: () => void; onSave:
         <label>Tiêu đề</label>
         <input className="field" autoFocus aria-label="Tiêu đề" placeholder="Ví dụ: Ghi chú cuộc họp" value={n} onChange={(e) => setN(e.target.value)} />
         <label>Nội dung</label>
-        <textarea className="field" aria-label="Nội dung" rows={8} placeholder="Dán hoặc nhập nội dung bạn muốn Synchro tham khảo" value={t} onChange={(e) => setT(e.target.value)} />
+        <textarea className="field" aria-label="Nội dung" rows={8} placeholder="Dán hoặc nhập nội dung bạn muốn Synchro tham khảo" value={t} onChange={(e) => { setT(e.target.value); setErr(""); }} />
+        {err && <div className="api-err in" role="alert"><I.Alert size={16} /><span>{tr(err)}</span></div>}
         <div className="modal-foot">
-          <button className="btn" onClick={onClose}>Hủy</button>
-          <button className="btn dark" disabled={!t.trim()} style={!t.trim() ? { opacity: 0.4 } : undefined} onClick={() => onSave(n.trim() || "Nội dung văn bản", t.trim())}>Thêm</button>
+          <button className="btn" onClick={done}>Hủy</button>
+          <button className="btn dark" disabled={!t.trim()} style={!t.trim() ? { opacity: 0.4 } : undefined} onClick={save}>Thêm</button>
         </div>
       </div>
     </div>
@@ -325,30 +359,48 @@ export function ProjectPage({ proj, chats, composer, patch, onBack, onOpenChat, 
   };
   const [memOpen, setMemOpen] = useState(false);
   const [tab, setTab] = useState<PTab>("chats");
+  // Điện thoại: hàng thẻ dài hơn màn hình, thẻ vừa chọn phải hiện trọn.
+  const tabRow = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const row = tabRow.current, on = row?.querySelector<HTMLElement>("[aria-selected=true]");
+    if (!row || !on) return;
+    const a = row.getBoundingClientRect(), b = on.getBoundingClientRect();
+    row.scrollBy({ left: b.left + b.width / 2 - a.left - a.width / 2, behavior: "smooth" });
+  }, [tab]);
   const [upl, setUpl] = useState(false);
   const [ghOpen, setGhOpen] = useState(false);
   const fm = useFileMenu(say);
-  const addCtx = (n: string, kind: "file" | "text", text: string) => {
-    if (usedChars + text.length > PROJECT_CTX_LIMIT) return say("Dự án đã đầy dung lượng ngữ cảnh. Hãy xóa bớt tệp hoặc tạo dự án mới");
-    patch(proj.id, { ctx: [...(proj.ctx ?? []), { id: Date.now() + Math.random(), name: n, kind, text, chars: text.length }] });
+  // Dự án lúc này: đọc tệp mất vài giây, trong lúc đó người dùng có thể thêm hay xóa mục khác.
+  const live = useRef(proj); live.current = proj;
+  const charsNow = () => (live.current.ctx ?? []).reduce((n, c) => n + (c.chars ?? 0), 0);
+  const addText = (n: string, text: string): string | null => {
+    if (charsNow() + text.length > PROJECT_CTX_LIMIT) {
+      return "Dự án đã đầy dung lượng ngữ cảnh. Hãy xóa bớt tệp hoặc tạo dự án mới";
+    }
+    patch(proj.id, { ctx: [...(live.current.ctx ?? []),
+      { id: Date.now() + Math.random(), name: n, kind: "text", text, chars: text.length }] });
+    say("Đã thêm nội dung văn bản");
+    return null;
   };
   const addFiles = async (fs: File[]) => {
-    let ok = 0;
+    const added: NonNullable<Project["ctx"]> = [];
     setBusyCtx(true);
     const t0 = Date.now();
-    let acc = proj.ctx ?? [];
     for (const f of fs) {
       let t = "";
       try { t = await extractText(f); } catch {}
       saveBlob(f.name, f);
       if (!t.trim()) say(`Không trích được chữ từ "${f.name}" — AI sẽ chưa đọc được tệp này`);
-      if (acc.reduce((n, c) => n + (c.chars ?? 0), 0) + t.length > PROJECT_CTX_LIMIT) { say(`"${f.name}" ${tr("không được thêm: dự án đã đầy dung lượng ngữ cảnh")}`); continue; }
-      acc = [...acc, { id: Date.now() + Math.random(), name: f.name, kind: "file", text: t, chars: t.length, size: f.size }];
-      ok++;
+      if (added.reduce((n, c) => n + (c.chars ?? 0), charsNow()) + t.length > PROJECT_CTX_LIMIT) { say(`"${f.name}" ${tr("không được thêm: dự án đã đầy dung lượng ngữ cảnh")}`); continue; }
+      added.push({ id: Date.now() + Math.random(), name: f.name, kind: "file", text: t, chars: t.length, size: f.size });
     }
     await new Promise((r) => setTimeout(r, Math.max(0, 900 - (Date.now() - t0))));
     setBusyCtx(false);
-    if (ok) { patch(proj.id, { ctx: acc }); say(`Đã thêm ${ok} tệp`); }
+    if (!added.length) return;
+    patch(proj.id, { ctx: [...(live.current.ctx ?? []), ...added] });
+    // Có tệp bị bỏ lại: lời báo lý do của nó vừa hiện, đừng để câu "Đã thêm" xóa mất.
+    say(added.length === fs.length ? `Đã thêm ${fs.length} tệp`
+      : tf("Đã thêm {n}/{all} tệp. Phần còn lại không vừa dung lượng dự án.", { n: added.length, all: fs.length }));
   };
   const PRESETS = ["aurora", "ember", "dusk", "glacier", "verdant"] as const;
   const tabs: [PTab, string, number | null][] = [["chats", "Đoạn chat", mine.length], ["ins", "Hướng dẫn", null], ["mem", "Bộ nhớ", mem.length], ...(canSkills ? [["skills", trc("Skill", "tên mục"), null] as [PTab, string, null]] : []), ["ctx", "Ngữ cảnh", ctx.length]];
@@ -378,7 +430,7 @@ export function ProjectPage({ proj, chats, composer, patch, onBack, onOpenChat, 
       </header>
       <div className="pj-compose">{composer}</div>
       <div className="ds-bar pj-tabbar">
-        <div className="ds-seg" role="tablist">
+        <div className="ds-seg" role="tablist" ref={tabRow}>
           {tabs.map(([k, l, n]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}{n !== null && <i>{n}</i>}</button>)}
         </div>
         <div className="ds-acts">
@@ -470,9 +522,9 @@ export function ProjectPage({ proj, chats, composer, patch, onBack, onOpenChat, 
           </section>
         )}
       </div>
-      <Fade show={ins}><InsModal init={proj.ins ?? ""} onClose={() => setIns(false)} onSave={(t) => { patch(proj.id, { ins: t }); setIns(false); say("Đã lưu hướng dẫn"); }} /></Fade>
+      <Fade show={ins}><InsModal pid={proj.id} init={proj.ins ?? ""} onClose={() => setIns(false)} onSave={(t) => { patch(proj.id, { ins: t }); setIns(false); say("Đã lưu hướng dẫn"); }} /></Fade>
       <Fade show={memOpen}><MemModal mem={mem} onClose={() => setMemOpen(false)} onDelete={(id) => patch(proj.id, { mem: mem.filter((m) => m.id !== id) })} /></Fade>
-      <Fade show={txt}><TextCtxModal onClose={() => setTxt(false)} onSave={(n, t) => { addCtx(n, "text", t); setTxt(false); say("Đã thêm nội dung văn bản"); }} /></Fade>
+      <Fade show={txt}><TextCtxModal pid={proj.id} onClose={() => setTxt(false)} onSave={addText} /></Fade>
     </div></div>
   );
 }
@@ -520,7 +572,7 @@ function GitHubImport({ onClose, onFiles, say }: { onClose: () => void; onFiles:
       if (!r.ok) throw new Error(j.error || `Lỗi ${r.status}`);
       const out = (j.files as { path: string; text: string }[]).map((f) => new File([f.text], `${repo.full.split("/")[1]}/${f.path}`, { type: "text/plain" }));
       if (!out.length) throw new Error("Không lấy được tệp nào.");
-      onFiles(out); say(`Đã thêm ${out.length} tệp từ ${repo.full}`); onClose();
+      onFiles(out); onClose(); // addFiles tự báo đã thêm được bao nhiêu
     } catch (e) { setErr((e as Error).message); } finally { setBusy(""); }
   };
   const kb = (n: number) => `${Math.max(1, Math.round(n / 1024))} KB`;

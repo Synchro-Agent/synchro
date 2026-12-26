@@ -44,7 +44,10 @@ html body .ds-sort span{font-weight:var(--fw-ui)}
 html body .sy-projpage .pj-in{max-width:960px;width:calc(100% - 64px);padding:0}
 
 
-.pj-facts span+span::before{content:"";width:3px;height:3px;border-radius:50%;background:var(--ds-line-2);margin-right:9px}
+/* Dấu chấm nằm trong khoảng hở bên trái mỗi mục: mục xuống đầu dòng thì chấm của nó bị cắt, không đứng lẻ. */
+.pj-facts{overflow:hidden}
+.pj-facts span+span::before{content:"";width:3px;height:3px;border-radius:50%;background:var(--ds-line-2);
+  margin-left:-9px;margin-right:1px}
 
 
 /* Hướng dẫn, bộ nhớ */
