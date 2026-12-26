@@ -227,7 +227,7 @@ console.log(`
   │             "Đếm số nguyên tố dưới 1 triệu", "Cài thư viện humanize bằng pip", "Thử truy cập mạng"
   │ Plugins:    ${plugins.map((p) => `${p.name} (${p.skills.length} skill${p.studio ? `, nút ${p.studio === "design" ? "Thiết kế" : p.studio === "slides" ? "Trình bày" : "Tài liệu"}` : ""})`).join(", ") || "chưa có"}
   │   Thử:     Artifacts → bấm "Thiết kế" rồi gõ "Làm trang web cho quán cà phê"; "Trang trình bày" → "Báo cáo quý"; "Tài liệu" → "Viết đề xuất"
-  │ Chrome:     Cài đặt → Khả năng → Trình duyệt của bạn → Ghép nối, rồi một trong hai:
+  │ Chrome:     Cài đặt → Extension → Ghép nối, rồi một trong hai:
   │   - tiện ích giả lập (Chrome thật, cửa sổ riêng): node tools/mock-extension.mjs --code <mã>
   │   - tiện ích thật trong Chrome của bạn: chrome://extensions → Developer mode → Load unpacked → ${path.relative(process.cwd(), EXT_DIR)}
   │   Thử:     "#browser mở ${M}/_fixture/browser-quiz trên Chrome của tôi rồi làm bài giúp mình"
