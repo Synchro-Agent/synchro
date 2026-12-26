@@ -366,7 +366,7 @@ function ConnectorCard({ c, policy, open, busy, waiting, stale, onDismissScope, 
               disabled={busy}>{busy && c.status === "ok" ? <Spinner className="api-spin" /> : <I.Dots
               size={16} />}</button>
             {/* Menu dùng chung: Esc đóng menu rồi trả tiêu điểm về nút, không đóng luôn hộp Cài đặt bên dưới. */}
-            <Menu open={menu} className="pl-menu">
+            <Menu open={menu} className="cn-menu">
                 {c.status === "ok" && <button className="menu-item" onClick={() => { setMenu(false); onRefresh(); }}><I.Retry size={16} />Refresh tools</button>}
                 {c.auth === "oauth" && c.status === "ok" && <button className="menu-item" onClick={() => { setMenu(false); onReauth(); }}><I.Key size={16} />Reconnect account</button>}
                 {c.auth === "token" && <button className="menu-item" onClick={() => { setMenu(false); onCreds("token"); }}><I.Key size={16} />Update token</button>}

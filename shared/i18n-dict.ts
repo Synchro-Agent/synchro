@@ -1819,25 +1819,21 @@ Object.assign(VI2EN, {
   "OpenAI hoặc Google (tìm theo nghĩa):": "OpenAI or Google (search by meaning):",
   "ghi chú Bộ não, các đoạn của tài liệu dài và câu hỏi dùng để tìm trong đó, khi máy chủ có khóa API cho việc này. Không có khóa thì việc tìm chạy ngay trên máy chủ.":
     "Brain notes, passages of long documents and the question used to search them, when the server has an API key for this. Without a key, the search runs on the server itself.",
-  "Replicate:": "Replicate:",
   "mô tả ảnh và ảnh gốc khi tạo hoặc sửa ảnh, nếu quản trị viên đã đặt khóa Replicate.":
     "the image prompt and source picture when you create or edit an image, if an administrator has set a Replicate key.",
   "Hãng làm trình duyệt của bạn:": "The maker of your browser:",
   "tiếng nói, khi bạn đọc chính tả hoặc trò chuyện bằng bộ nhận giọng nói có sẵn của trình duyệt.":
     "your speech, when you dictate or talk using the browser's built-in speech recognition.",
-  "Composio, Zapier:": "Composio, Zapier:",
   "khi bạn nối ứng dụng qua hai dịch vụ này, họ giữ đăng nhập của ứng dụng đó, và yêu cầu cùng kết quả của mỗi thao tác đi qua máy chủ của họ.":
     "when you connect an app through either service, they hold that app's sign-in, and each action's request and result pass through their servers.",
   "Jina hoặc Firecrawl:": "Jina or Firecrawl:",
   "địa chỉ trang web bạn thêm vào dự án, để đọc nội dung trang đó.":
     "the address of a web page you add to a project, so its content can be read.",
-  "Cloudflare:": "Cloudflare:",
   "địa chỉ IP và thông tin trình duyệt ở bước kiểm tra chống robot khi đăng ký, đăng nhập, đặt lại mật khẩu, nếu đã bật. Khi bật sao lưu ngoài máy chủ, kho lưu trữ của Cloudflare giữ một bản cơ sở dữ liệu và bản tệp của người dùng đã mã hóa trước khi gửi.":
     "your IP address and browser details at the bot check for sign-up, sign-in and password reset, if it is on. When off-site backup is on, Cloudflare's storage keeps a copy of the database, and of user files encrypted before they are sent.",
   "Kho thư viện và phông chữ công khai": "Public library and font hosts",
   "(jsDelivr, cdnjs, unpkg, SheetJS, Google Fonts): địa chỉ IP của người xem, khi một artifact hoặc khung xem tệp tải thư viện hay phông từ đó.":
     "(jsDelivr, cdnjs, unpkg, SheetJS, Google Fonts): the IP address of the viewer, when an artifact or file viewer loads a library or font from them.",
-  "DuckDuckGo:": "DuckDuckGo:",
   "tên miền của connector, để lấy biểu tượng; không kèm thông tin của bạn.":
     "a connector's domain name, to fetch its icon; nothing about you is included.",
   "Dịch vụ gửi thư:": "Email service:",
@@ -2214,6 +2210,8 @@ Object.assign(VI2EN, {
 });
 // Composio: connector chính (Cài đặt → Connectors, menu +, nút Connect Link trong khung chat, lỗi máy chủ).
 SAME_WORDS.add("Composio");
+// Tên hãng ở trang Quyền riêng tư: hai thứ tiếng viết như nhau, không để thành khóa trần.
+for (const w of ["Replicate", "Zapier", "Cloudflare", "DuckDuckGo"]) SAME_WORDS.add(w);
 for (const [k, v] of Object.entries({
   "Composio không trả về địa chỉ máy chủ MCP hợp lệ cho phiên.": "Composio didn't return a valid MCP server address for the session.",
   "Mã ứng dụng không hợp lệ.": "Invalid app ID.",

@@ -196,6 +196,8 @@
 .cn-connect{display:inline-flex;align-items:center;gap:6px}
 .cn-switch{width:36px;height:22px;border-radius:var(--r-pill);background:var(--border-strong);position:relative;transition:background .2s;flex:none}
 .cn-more{position:relative}
+.menu.cn-menu{position:absolute;top:calc(100% + 6px);right:0;min-width:200px;z-index:var(--z-menu)}
+.menu.cn-menu .menu-item{height:auto;min-height:32px;padding-top:7px;padding-bottom:7px;align-items:center}
 .cn-body{padding:2px 14px 14px;border-top:.5px solid var(--border);animation:fadeIn .2s both}
 .cn-search{height:32px}
 .cn-group{margin-top:12px}
