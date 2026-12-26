@@ -96,6 +96,14 @@ const click = async (expr, what) => {
   if (process.env.DBG) await ev(`window.__ev = []; for (const t of ["pointerdown","mousedown","mouseup","click"]) addEventListener(t, (e) => __ev.push(t + ":" + e.target.tagName), { capture: true, once: true }); 1`);
   for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) await P("Input.dispatchMouseEvent", { type, x: r[0], y: r[1], button: "left", clickCount: 1 });
 };
+// Hộp thoại còn đang trượt vào thì vị trí đo được đã cũ khi chuột tới nơi: đợi phần tử đứng yên rồi mới bấm.
+const still = async (sel) => {
+  const at = () => ev(`(() => { const b = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect();
+    return b.x + "," + b.y; })()`);
+  for (let i = 0, a = await at(), n = 0; i < 40 && n < 3; i++) {
+    await sleep(100); const b = await at(); n = a === b ? n + 1 : 0; a = b;
+  }
+};
 const byText = (sel, text) => `[...document.querySelectorAll(${JSON.stringify(sel)})].find((e) => e.textContent.trim().startsWith(${JSON.stringify(text)}))`;
 
 await P("Page.navigate", { url: B + "/" });
@@ -215,9 +223,9 @@ try {
   await until(`!!document.querySelector(".ss-chip")`, 8000, "repeat chip");
   ok(/2 lần|2 times/.test(await ev(`document.querySelector(".ss-chip").textContent`)), "dặn lại ở đoạn chat khác → gợi ý \"đã dặn 2 lần\"");
   await click(`document.querySelector(".ss-chip .lnk")`, "save chip 2");
-  await until(`!!document.querySelector(".ss-modal")`, 8000, "save modal 2");
+  await until(`!!document.querySelector(".ss-modal")`, 8000, "save modal 2"); await still(".ss-modal .sk-actions .btn");
   ok(await ev(`document.querySelectorAll(".ss-rule").length`) === 2, "hộp lưu liệt kê cả hai lời dặn để chọn");
-  await click(`document.querySelector(".ss-modal .btn:not(.dark)")`, "cancel"); await sleep(300);
+  await click(`document.querySelector(".ss-modal .sk-actions .btn:not(.dark)")`, "cancel"); await until(`!document.querySelector(".ss-modal")`, 8000, "modal gone");
   await click(`document.querySelector(".ss-chip .icon-btn")`, "dismiss"); await until(`!document.querySelector(".ss-chip")`, 8000, "chip gone").catch(() => {});
   ok(!(await ev(`!!document.querySelector(".ss-chip")`)), "bấm × bỏ qua gợi ý");
 
