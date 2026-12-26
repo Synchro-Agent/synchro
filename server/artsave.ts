@@ -4,7 +4,7 @@ import "server-only";
 import { splitArtifacts, hasArtifacts } from "../shared/artifacts";
 import { cleanBase, resolveArt, type ArtState } from "../shared/vfs";
 import {
-  ART_LIMITS, fillArtifact, getArtifactByIdent, saveArtifact, validArt, type ArtInput, type ArtVersion,
+  ART_LIMITS, fillArtifact, getArtifactByIdent, saveArtifacts, validArt, type ArtInput, type ArtVersion,
 } from "./artifactstore";
 import { AuthError, verifyLocked, type UserRow } from "./authstore";
 import { capsState } from "./caps";
@@ -38,7 +38,7 @@ export function saveReplyArts(u: UserRow, conv: string, text: string, before: st
     st.set(ident, { ident, title, type, lang, content: last.content, complete: true, v: old.versions.length });
   }
   try {
-    for (const a of wholeArts(text, st)) saveArtifact(u.id, conv, a, cap(u));
+    saveArtifacts(u.id, conv, wholeArts(text, st), cap(u));
   } catch (e) {
     // Hết dung lượng: artifact vẫn nằm trong đoạn chat, và trình duyệt đang mở báo cho người dùng khi nó tự lưu.
     if (!(e instanceof AuthError)) throw e;
@@ -62,7 +62,14 @@ export function fillChatArts(u: UserRow, conv: string): number {
       found.set(a.ident, { a, vs });
     }
   }
-  let n = 0;
-  for (const { a, vs } of found.values()) if (fillArtifact(u.id, conv, a, vs, cap(u))) n++;
+  let n = 0, full: AuthError | null = null;
+  for (const { a, vs } of found.values()) {
+    try { if (fillArtifact(u.id, conv, a, vs, cap(u))) n++; } catch (e) {
+      // Hết chỗ cho mục mới thì vẫn thêm tiếp phiên bản của các mục đã có.
+      if (!(e instanceof AuthError)) throw e;
+      full = e;
+    }
+  }
+  if (full) console.warn(`[artifact] không thêm đủ artifact của đoạn chat ${conv}: ${full.message}`);
   return n;
 }

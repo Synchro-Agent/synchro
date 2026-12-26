@@ -1,5 +1,5 @@
 import { handle, limit, requireUser, sameOrigin, verifyLocked } from "../../../server/authstore";
-import { ART_LIMITS, artifactTitles, listArtifacts, removeConvArtifacts, saveArtifact, tooLong, validArt } from "../../../server/artifactstore";
+import { ART_LIMITS, artifactTitles, listArtifacts, removeConvArtifacts, saveArtifacts, tooLong, validArt } from "../../../server/artifactstore";
 import { fillChatArts } from "../../../server/artsave";
 
 export const runtime = "nodejs";
@@ -23,7 +23,7 @@ export const POST = handle(async (req: Request) => {
   if (!conv || !Array.isArray(body.items)) return Response.json({ error: "Dữ liệu không hợp lệ." }, { status: 400 });
   const items = (body.items as unknown[]).slice(0, 10), long = tooLong(items);
   const cap = verifyLocked(user) ? { maxBytes: ART_LIMITS.lockedBytes } : undefined;
-  const ids = items.map(validArt).map((a) => (a ? saveArtifact(user.id, conv, a, cap) : null));
+  const ids = saveArtifacts(user.id, conv, items.map(validArt), cap);
   return Response.json({ ids, ...(long.length ? { long, max: ART_LIMITS.content } : {}) });
 });
 

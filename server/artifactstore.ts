@@ -100,6 +100,20 @@ export function saveArtifact(uid: string, conv: string, a: ArtInput, opts?: { ma
   d.prepare("DELETE FROM artifacts_gone WHERE user_id = ? AND conv = ? AND ident = ?").run(uid, conv, a.ident);
   return addArtifact(uid, conv, a, [{ content: a.content, at: now }]);
 }
+/** Lưu mọi artifact của một câu trả lời. Cái mới hết chỗ không chặn bản sửa của cái đã có: lưu hết phần lưu được rồi mới
+ *  báo lỗi. */
+export function saveArtifacts(uid: string, conv: string, list: (ArtInput | null)[], opts?: { maxBytes?: number }) {
+  let err: AuthError | null = null;
+  const ids = list.map((a) => {
+    try { return a && saveArtifact(uid, conv, a, opts); } catch (e) {
+      if (!(e instanceof AuthError)) throw e;
+      err ??= e;
+      return null;
+    }
+  });
+  if (err) throw err;
+  return ids;
+}
 function addArtifact(uid: string, conv: string, a: ArtInput, versions: ArtVersion[]): string {
   const d = init();
   const n = (d.prepare("SELECT COUNT(*) AS n FROM artifacts WHERE user_id = ?").get(uid) as { n: number }).n;
