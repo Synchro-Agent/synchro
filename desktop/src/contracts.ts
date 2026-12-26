@@ -2,7 +2,9 @@
 // tệp, shell) và mcpcu (MCP cục bộ, computer use, ứng dụng). Đổi tệp này phải qua đề xuất hợp đồng.
 import type { BaseWindow, MessagePortMain, Rectangle, WebContents, WebContentsView } from "electron";
 import type { CallEnvelope, DeskImage, DeskPerm, DeskPlugin, DeskToolDef } from "../../shared/desktop/protocol";
-import type { ComposeRequest, DeskStatus, FolderChip, PanelId, PickedFile } from "../../shared/desktop/webapi";
+import type {
+  ComposeRequest, DeskMachine, DeskStatus, FolderChip, PanelId, PickedFile,
+} from "../../shared/desktop/webapi";
 
 export type RiskClass =
   | "fs-read" | "fs-secret" | "fs-write" | "fs-overwrite" | "fs-delete"
@@ -127,6 +129,12 @@ export interface LocalIpc {
   // Luồng liên tục: trang mở một cổng riêng, gửi nhận hai chiều tới khi một bên đóng.
   onPort(channel: string, views: string[], fn: (port: MessagePortMain, payload: unknown) => void): void;
 }
+/** Mức Toàn quyền của Levitate do cầu nối giữ. set chỉ được gọi từ thẻ trong cửa sổ của app (main/fullaccess.ts). */
+export type FullPolicy = {
+  state(chat: string | null): DeskMachine;
+  set(on: boolean, chat: string | null): void;
+  lower(chat: string): void;
+};
 export interface DeepLinks {
   on(route: "signin" | "chat" | "new" | "mcpb" | "settings", fn: (u: URL) => void | Promise<void>): void;
 }

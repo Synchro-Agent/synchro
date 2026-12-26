@@ -4,11 +4,14 @@
 // Mặc định là chế độ "Tự động": cài xong là làm được việc ngay, không thẻ duyệt nào cho việc bình thường. Chỉ còn lớp
 // chắn ngầm: ngay sau khi model đọc nội dung bên ngoài (web, thư, tệp tải về), lớp thật sự nguy hiểm vẫn hỏi một lần,
 // và việc chạy mã hay điều khiển app hỏi một lần cho mỗi khóa. Xóa vĩnh viễn (không qua Thùng rác) luôn hỏi.
+// "Toàn quyền" (fullFor) là mức riêng của Levitate, người dùng bật một lần trên thẻ trong cửa sổ của app: nó bỏ hai câu
+// hỏi sau nội dung lạ của việc chạy mã và điều khiển app, không nới gì khác.
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { type CallEnvelope, type DeskErr, isConvId } from "../../../shared/desktop/protocol";
 import type { PermSpec, RiskClass } from "../contracts";
+import { isCodeKey } from "../chatkeys";
 import type { PauseView } from "./pause";
 
 export type Mode = "ask" | "edits" | "auto";
@@ -96,8 +99,13 @@ export function gate(env: CallEnvelope, c: GateCtx): GateFail | null {
 type Rule = { key: string; cls: RiskClass; title: string; at: number };
 // v2: mặc định "Tự động". Tệp v1 (bản dựng thử trước đó, chế độ "Hỏi" là mặc định chứ không do người dùng chọn) chuyển
 // sang "Tự động", giữ quy tắc "Luôn" và "Cho phép từ thiết bị khác".
-type Stored = { v: 1 | 2; mode: Mode; remote: boolean; rules: Rule[] };
+// full: người dùng đã trả lời thẻ "Bật toàn quyền cho Levitate" chưa (null: chưa hỏi), chỉ thẻ trong cửa sổ của app đổi
+// được. lowered: phiên Levitate người dùng tự đưa về chế độ thấp hơn, phiên mới nhất ở cuối.
+type Stored = {
+  v: 1 | 2; mode: Mode; remote: boolean; rules: Rule[]; full?: boolean | null; lowered?: string[];
+};
 export const DEFAULT_MODE: Mode = "auto";
+const LOWERED_MAX = 500;
 
 export class Policy {
   private rules = new Map<string, Rule>();
@@ -109,6 +117,9 @@ export class Policy {
   private sessionT = new Map<string, Set<string>>();
   mode: Mode = DEFAULT_MODE;
   remote = false;
+  /** Toàn quyền cho Levitate trên máy này: null là chưa hỏi người dùng lần nào. */
+  full: boolean | null = null;
+  private lowered = new Set<string>();
   /** policy.json bị sửa ngoài app: quy tắc bị bỏ qua, mục Máy Mac này trong Cài đặt báo cho người dùng. */
   tampered = false;
 
@@ -138,12 +149,15 @@ export class Policy {
       const s = JSON.parse(o.body) as Stored;
       this.mode = s.v !== 2 ? DEFAULT_MODE : s.mode === "edits" || s.mode === "auto" ? s.mode : "ask";
       this.remote = s.remote === true;
+      this.full = typeof s.full === "boolean" ? s.full : null;
+      for (const c of Array.isArray(s.lowered) ? s.lowered : []) if (isCodeKey(c)) this.lowered.add(c);
       for (const r of s.rules ?? []) if (!NEVER_ALWAYS.has(r.cls)) this.rules.set(r.key, r);
     } catch (e) {
       // Tệp bị sửa tay hay hỏng: dấu hiệu bị can thiệp, nên không tin quy tắc nào trong đó, chuyển sang "Hỏi trước khi
       // thao tác" (an toàn hơn mặc định) và báo người dùng.
       console.error("[policy] policy.json không hợp lệ, bỏ qua:", (e as Error).message);
       this.mode = "ask";
+      this.full = false;
       this.tampered = true;
     }
   }
@@ -153,6 +167,8 @@ export class Policy {
       mode: this.mode,
       remote: this.remote,
       rules: [...this.rules.values()],
+      full: this.full,
+      lowered: [...this.lowered].slice(-LOWERED_MAX),
     } satisfies Stored);
     fs.mkdirSync(path.dirname(this.file), { recursive: true });
     const tmp = `${this.file}.tmp`;
@@ -167,6 +183,38 @@ export class Policy {
   setRemote(on: boolean) {
     this.remote = on;
     this.save();
+  }
+  /**
+   * Trả lời của người dùng trên thẻ Toàn quyền (chỉ thẻ trong cửa sổ của app gọi). Bật: mọi phiên Levitate bắt đầu ở
+   * Toàn quyền; chat là phiên vừa xin, hết bị hạ. Máy đang để "Hỏi trước khi thao tác" thì thẻ đã nói rõ là bật sẽ tắt
+   * mục đó, nên chế độ của máy về Tự động.
+   */
+  setFull(on: boolean, chat: string | null = null) {
+    this.full = on;
+    if (on) {
+      this.mode = "auto";
+      if (chat) this.lowered.delete(chat);
+    }
+    this.save();
+  }
+  /** Đưa một phiên về dưới Toàn quyền: làm ngay, không cần hỏi vì chỉ siết lại. */
+  lower(chat: string) {
+    if (!isCodeKey(chat)) return;
+    this.lowered.delete(chat);
+    this.lowered.add(chat);
+    while (this.lowered.size > LOWERED_MAX) this.lowered.delete([...this.lowered][0]);
+    this.save();
+  }
+  isLowered(chat: string | null) {
+    return !!chat && this.lowered.has(chat);
+  }
+  /**
+   * Lượt này có chạy ở Toàn quyền không: chỉ phiên Levitate, chỉ lượt gửi từ chính cửa sổ của máy này. Trang chat,
+   * thiết bị khác và việc tự động không bao giờ có.
+   */
+  fullFor(env: Pick<CallEnvelope, "origin" | "conv">): boolean {
+    return this.full === true && this.mode === "auto" && env.origin === "desktop" && isCodeKey(env.conv)
+      && !this.isLowered(env.conv);
   }
   listRules(): Rule[] {
     return [...this.rules.values()].sort((a, b) => b.at - a.at);
@@ -199,6 +247,9 @@ export class Policy {
     // lộ cũng gửi được lượt "remote". Lớp nguy hiểm đi như sau nội dung lạ: hỏi trên máy Mac, việc tự động thì bị chặn.
     const away = env.origin !== "desktop";
     const task = env.origin === "task";
+    // Toàn quyền chỉ bỏ các câu hỏi vì đã đọc nội dung lạ. Mọi thứ bị chặn, xóa vĩnh viễn và các lớp trong NEVER_ALWAYS
+    // giữ đúng luật của chế độ Tự động.
+    const full = this.fullFor(env);
     let label: "auto" | "rule" | "session" = "auto";
     const hasSession = (m: Map<string, Set<string>>, s: PermSpec) => s.session && !!m.get(chat)?.has(s.key);
     for (const s of specs) {
@@ -215,14 +266,14 @@ export class Policy {
         continue;
       }
       if (AUTO_BY_DEFAULT.has(s.cls)) continue;
-      const danger = TAINT_GUARD.has(s.cls) || !!s.guard;
+      const danger = TAINT_GUARD.has(s.cls) || (!!s.guard && !full);
       if (this.mode === "auto") {
         if (danger && (taint || away)) {
           if (task) return { kind: "blocked", reason: TASK_BLOCKED };
           asks.push(s);
           continue;
         }
-        if (taint && TAINT_AUTO_ASK.has(s.cls) && !s.readOnly) {
+        if (taint && !full && TAINT_AUTO_ASK.has(s.cls) && !s.readOnly) {
           if (task) return { kind: "blocked", reason: TASK_BLOCKED };
           if (hasSession(this.sessionT, s)) {
             if (label === "auto") label = "session";

@@ -18,7 +18,7 @@ import type {
 } from "../../../shared/desktop/protocol";
 import { DESK_LIMITS, DESKTOP_PROTO } from "../../../shared/desktop/protocol";
 import type { DeskIssue, DeskPhase, DeskStatus, FolderScan } from "../../../shared/desktop/webapi";
-import type { AgentSnapshot, PermSpec, ToolCtx } from "../contracts";
+import type { AgentSnapshot, FullPolicy, PermSpec, ToolCtx } from "../contracts";
 import { Approvals, type CardView } from "./approvals";
 import { Audit } from "./audit";
 import { Channel, type ConnectInfo, type Http, type WsLike } from "./channel";
@@ -94,6 +94,8 @@ export class Core {
   /** mcpcu gắn vào: plugin theo đoạn chat và quyền macOS của computer use (cho manifest). */
   plugins: (chat: string) => Promise<DeskPlugin[]> = async () => [];
   cu: () => { screen: boolean; ax: boolean } = () => ({ screen: false, ax: false });
+  /** Shell báo thẻ Toàn quyền đang mở (main/fullaccess.ts). */
+  fullAsking: () => boolean = () => false;
 
   constructor(private o: CoreOpts) {
     fs.mkdirSync(o.dataDir, { recursive: true, mode: 0o700 });
@@ -143,6 +145,7 @@ export class Core {
       halt: () => this.pause.signal(),
       tr: (s) => (o.lang?.() === "en" ? bridgeEn(s) : s),
       before: (env) => this.code.before(env.conv, env.turn),
+      asking: () => this.fullAsking(),
     });
     this.channel = new Channel({
       http: o.http,
@@ -292,6 +295,7 @@ export class Core {
       this.deskState(),
       this.policy.mode,
       this.policy.remote,
+      this.policy.fullFor({ origin: "desktop", conv }),
       ...this.registry.listFor(conv).map((t) => t.name),
       ...this.grants.list(conv ?? "").map((g) => g.id + g.mode),
     ];
@@ -318,7 +322,7 @@ export class Core {
     return out;
   }
 
-  async manifest(conv0: string | null, _origin: CallOrigin): Promise<DeskManifest> {
+  async manifest(conv0: string | null, origin: CallOrigin): Promise<DeskManifest> {
     // Mã đoạn chat lạ: khai như lượt không gắn đoạn chat; lời gọi mang mã đó cũng bị cổng từ chối.
     const conv = validConv(conv0) ? conv0 : null;
     const chat = conv ?? "";
@@ -348,6 +352,7 @@ export class Core {
       tree: st === "online" ? await folderTree(views, draft) : "",
       draft,
       cu: this.cu(),
+      ...(this.policy.fullFor({ origin, conv }) ? { full: true } : {}),
     };
   }
 
@@ -502,6 +507,27 @@ export class Core {
   setRemote(on: boolean) {
     this.policy.setRemote(on);
     this.channel.sendState();
+  }
+  setFull(on: boolean, chat: string | null = null) {
+    this.policy.setFull(on, chat);
+    this.channel.sendState();
+    this.emit();
+  }
+  lower(chat: string) {
+    this.policy.lower(chat);
+    this.channel.sendState();
+    this.emit();
+  }
+  /** Phần quyền cho thẻ Toàn quyền và cho trang đọc (main/fullaccess.ts). */
+  fullAccess(): FullPolicy {
+    const p = this.policy;
+    return {
+      state: (chat) => ({
+        full: p.full === true && p.mode === "auto" && !p.isLowered(chat), granted: p.full, mode: p.mode,
+      }),
+      set: (on, chat) => this.setFull(on, chat),
+      lower: (chat) => this.lower(chat),
+    };
   }
   doPause(by: PauseBy) {
     this.pause.pause(by);

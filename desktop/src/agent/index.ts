@@ -14,7 +14,7 @@ import { app, dialog, net, powerMonitor, safeStorage, session, shell, utilityPro
 import WebSocket from "ws";
 import type { DeskPlugin } from "../../../shared/desktop/protocol";
 import type { DeskActivity, DeskGrant, FolderChip } from "../../../shared/desktop/webapi";
-import type { AgentHandle, PermSpec, SecretStore, ShellHooks } from "../contracts";
+import type { AgentHandle, FullPolicy, PermSpec, SecretStore, ShellHooks } from "../contracts";
 import type { CardView } from "./approvals";
 import type { Http, WsLike } from "./channel";
 import { Core, deviceName } from "./core";
@@ -114,6 +114,8 @@ export type AgentExtra = AgentHandle & {
   secrets: SecretStore;
   policy(): PolicyView;
   setPolicy(p: PolicyPatch): Promise<PolicyView>;
+  /** Toàn quyền của Levitate, và chỗ shell báo thẻ xin quyền đang mở. */
+  full: FullPolicy & { asking(open: () => boolean): void };
   setManifestSource(src: {
     plugins(chat: string): Promise<DeskPlugin[]>;
     cu(): { screen: boolean; ax: boolean };
@@ -286,6 +288,12 @@ export function createAgent(h: ShellHooks): AgentExtra {
   const handle: AgentExtra = {
     policy: policyView,
     setPolicy,
+    full: {
+      ...core.fullAccess(),
+      asking: (open) => {
+        core.fullAsking = open;
+      },
+    },
     secrets: {
       get: (n) => core.vault.get(`ext:${n}`),
       set: (n, v) => core.vault.set(`ext:${n}`, v),

@@ -107,6 +107,27 @@ test("plugin tắt ở một đoạn chat: không khai trong manifest của đo�
   }
 });
 
+test("Toàn quyền: manifest của đúng phiên báo full, nhật ký ghi mức lúc chạy, đổi mức thì rev đổi", async () => {
+  const t = testCore({ mode: "auto" });
+  try {
+    t.core.registry.register(probe("fs-read", []));
+    const before = t.core.rev("code-7");
+    assert.equal((await t.core.manifest("code-7", "desktop")).full, undefined);
+    t.core.setFull(true);
+    assert.notEqual(t.core.rev("code-7"), before);
+    assert.equal((await t.core.manifest("code-7", "desktop")).full, true);
+    assert.equal((await t.core.manifest("code-7", "remote")).full, undefined);
+    assert.equal((await t.core.manifest("7", "desktop")).full, undefined);
+    for (const conv of ["code-7", "chat1"])
+      await t.core.invoke(env({ tool: "probe_fs_read", conv }), new AbortController().signal, () => {});
+    const day = new Date().toISOString().slice(0, 10);
+    assert.deepEqual(t.core.audit.read(day).map((l) => l.full), [true, undefined]);
+    assert.deepEqual(t.core.audit.verify(day), { ok: true });
+  } finally {
+    await t.close();
+  }
+});
+
 test("R3 trước mọi thứ: đang tạm dừng thì công cụ lạ cũng trả paused (không lộ máy có công cụ nào)", async () => {
   const t = testCore();
   try {

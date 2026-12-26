@@ -164,6 +164,20 @@ export interface DeskMcpApi {
   log(id: string): Promise<string>;
 }
 
+// Mức quyền của Levitate trên máy này. full: phiên vừa hỏi (hay phiên mới, chat null) đang ở Toàn quyền. granted: người
+// dùng đã bật cho máy này chưa, null là chưa được hỏi. mode: chế độ chung của máy.
+export type DeskMachine = { full: boolean; granted: boolean | null; mode: "auto" | "edits" | "ask" };
+/** Trang chỉ đọc, hạ và xin cho thẻ hiện: bật Toàn quyền chỉ bằng nút trên thẻ trong cửa sổ của app. */
+export type DeskMachineApi = {
+  state(chat: string | null): Promise<DeskMachine>;
+  onChange(cb: () => void): () => void;
+  lower(chat: string): Promise<DeskMachine>;
+  /** Hiện thẻ Toàn quyền; true khi phiên này đang ở Toàn quyền sau câu trả lời của người dùng. */
+  askFull(chat: string | null): Promise<boolean>;
+  /** Bỏ Toàn quyền của cả máy. */
+  turnOff(): Promise<DeskMachine>;
+};
+
 export interface SynchroDesktopWebApi {
   readonly api: 1;
   readonly version: string;
@@ -224,6 +238,7 @@ export interface SynchroDesktopWebApi {
   installUpdate(): Promise<void>;
   onUpdate(cb: (u: DeskUpdate) => void): () => void;
   mcp: DeskMcpApi;
+  machine?: DeskMachineApi;
 }
 declare global {
   interface Window { synchroDesktop?: SynchroDesktopWebApi }

@@ -26,6 +26,8 @@ export type InvokeDeps = {
   halt(): AbortSignal;
   /** Dịch tiêu đề thẻ sang ngôn ngữ của app trước khi gửi về chat ("Đang chờ bạn duyệt trên …: <tiêu đề>"). */
   tr(s: string): string;
+  /** Thẻ Toàn quyền đang chờ người dùng: công cụ không được làm gì có thể bấm thay họ. */
+  asking?(): boolean;
   /** Chạy ngay trước một công cụ có thể đổi tệp (đã được phép); không được ném lỗi. */
   before?(env: CallEnvelope): Promise<void>;
 };
@@ -73,6 +75,8 @@ export class Registry implements ToolRegistry {
   async invoke(env: CallEnvelope, cancel: AbortSignal, emit: (e: CallEvent) => void): Promise<CallResult> {
     const t0 = Date.now();
     const chat = env.conv;
+    // Tính ở đầu: dòng nhật ký của lời gọi này ghi mức quyền lúc nó tới.
+    const full = this.d.policy.fullFor(env);
     const base = { uid: env.uid, device: env.device, chat, turn: env.turn, origin: env.origin, tool: env.tool };
     const log = (
       decision: Decision,
@@ -81,7 +85,8 @@ export class Registry implements ToolRegistry {
       target: string,
       summary: string,
       err?: string,
-    ) => this.d.audit.append({ ...base, cls, target, decision, ms: Date.now() - t0, ok, err, summary });
+    ) => this.d.audit.append({ ...base, cls, target, decision, ms: Date.now() - t0, ok, err, summary,
+      ...(full ? { full: true as const } : {}) });
     const g = gate(env, this.d.gateCtx());
     if (g) {
       log(
@@ -108,6 +113,12 @@ export class Registry implements ToolRegistry {
     if (!tool || (tool as ChatAware).available?.(env.conv) === false) {
       log("blocked", false, "none", "", "", "không có công cụ");
       return fail("not_found", `Máy Mac này không có công cụ ${env.tool} (có thể tiện ích vừa bị tắt).`);
+    }
+    // Thẻ Toàn quyền nằm trong cửa sổ của app: trong lúc nó mở, không script hay lệnh nào của model được chạy, để không
+    // gì ngoài người dùng bấm được nút trên đó.
+    if (!tool.def.readOnly && this.d.asking?.()) {
+      log("busy", false, "none", "", "", "đang chờ trả lời thẻ Toàn quyền");
+      return fail("busy", "Người dùng đang trả lời thẻ Toàn quyền trên máy Mac. Đợi vài giây rồi thử lại.");
     }
     if (!env.input || typeof env.input !== "object" || Array.isArray(env.input)) {
       log("bad_input", false, "none", "", "", "tham số không phải đối tượng");
