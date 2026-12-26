@@ -5,7 +5,8 @@ import path from "node:path";
 import type { DeskCode, DeskTreeResult, FolderChip } from "../../../shared/desktop/webapi";
 import type { Grants } from "../agent/grants";
 import { isCodeKey } from "../chatkeys";
-import { Changes, type FileChange, type FilePatch, type Point, type Target } from "./changes";
+import type { FileChange, FilePatch } from "../../../shared/types/code";
+import { Changes, type Point, type Target } from "./changes";
 import { Git } from "./git";
 import { type Tree, Worktrees } from "./worktree";
 

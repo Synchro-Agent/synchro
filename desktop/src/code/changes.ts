@@ -8,12 +8,10 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import type { FileChange, FilePatch, Hunk } from "../../../shared/types/code";
 import type { Git, GitRun } from "./git";
 import { GitError, Lanes } from "./git";
 
-export type FileChange = { path: string; state: "new" | "edit" | "gone"; add: number; del: number; binary: boolean };
-export type Hunk = { id: string; head: string; lines: string[] };
-export type FilePatch = { path: string; binary: boolean; hunks: Hunk[] };
 export type Point = { id: string; at: number; label: string };
 export type Target = { chat: string; root: string };
 

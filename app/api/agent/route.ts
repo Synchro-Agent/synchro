@@ -84,7 +84,8 @@ export const POST = handle(async (req: Request) => {
       try {
         const out = await withSlot(slot, () => runAgentTurn({ user: c.user, sid, pick, system: String(system), messages: msgs, project, skills: !!wantSkills, emit, signal,
           inbox: () => box.splice(0), wake: inboxWake(box), perm: p, files: ups, mode, team: rawTeam === true, mac,
-          surface: surfaceOf(req, c.session), onStop: () => { RunService.stopCode(c.user.id, sid); } }));
+          surface: surfaceOf(req, c.session), node: node?.id,
+          onStop: () => { RunService.stopCode(c.user.id, sid); } }));
         text = out.text; d = out.d;
         const left = box.splice(0);
         emit({ t: "done", text: out.text, skills: out.skills, ...(left.length ? { steer: left } : {}) });

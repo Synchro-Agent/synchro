@@ -32,3 +32,9 @@ export type CodePrefs = {
   autoFix: boolean;
   autoArchivePr: boolean;
 };
+
+// Thay đổi của tệp trong một lượt hay một phiên Levitate: máy chủ (server/codesnap.ts) và Synchro Desktop
+// (desktop/src/code/changes.ts) cùng trả dạng này.
+export type FileChange = { path: string; state: "new" | "edit" | "gone"; add: number; del: number; binary: boolean };
+export type Hunk = { id: string; head: string; lines: string[] };
+export type FilePatch = { path: string; binary: boolean; hunks: Hunk[] };

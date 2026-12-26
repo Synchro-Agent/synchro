@@ -19,6 +19,7 @@ import { exec, sdir } from "./workspace";
 import { overLimit } from "./usage";
 import { repoOfRemote } from "./github";
 import { makeGate } from "./agentgate";
+import { turnSnap } from "./codesnap";
 import type { Ask } from "./approvals";
 import { buildContext } from "./fileproc";
 import { toAnthropic, toOpenAI, toResponses, withPages } from "./llmcall";
@@ -194,6 +195,8 @@ export async function runAgentTurn(o: {
    * gói; câu hỏi duyệt (nếu có) bị từ chối ngay kèm lý do thay vì chờ mãi.
    */
   unattended?: boolean;
+  /** Mã lượt trong phiên: có thì chụp tệp trước và sau lượt (codesnap.ts) để xem lượt này đã đổi gì. */
+  node?: number;
   /** Người dùng chọn hàng Orchestra ở bộ chọn model của Code: chia việc nhiều bước cho nhóm như việc nền. */
   team?: boolean;
   /** Phiên Code gửi từ web hay Synchro Desktop: chọn kết nối Chrome của đúng nơi đó. Việc nền luôn là làn "task". */
@@ -211,6 +214,8 @@ export async function runAgentTurn(o: {
   const mark = (p: Parameters<typeof patchSession>[2]) => { if (prefs.sync && !o.quiet) patchSession(user.id, sidNum, p); };
   mark({ running: true });
   let teamEnd: ((ok: boolean) => Promise<void>) | null = null, leadOk = false, bctx: BrowserCtx | undefined;
+  // Tệp trên máy Mac do chính máy đó theo dõi (desktop/src/code/changes.ts).
+  const snap = !o.mac && o.node ? turnSnap(user.id, o.sid, o.node) : null;
   try {
     const mac = o.mac ? macTools(user, o.mac, o.emit, o.signal) : null;
     const info = mac ? { out: "" } : await exec(user.id, d, { cmd: "git rev-parse --abbrev-ref HEAD 2>/dev/null; git remote get-url origin 2>/dev/null | sed -E 's#https://[^@/]*@#https://#'", timeout: 20 });
@@ -248,7 +253,7 @@ export async function runAgentTurn(o: {
       asked: (id, a) => o.emit({ t: "asked", id, ok: a.ok, always: a.always }),
       allowed: () => o.emit({ t: "perm", allow: [...o.perm.allow] }),
     });
-    const gate = mac ? mac.gate(gate0) : gate0;
+    const gate = mac ? mac.gate(gate0) : snap ? snap.guard(gate0) : gate0;
     let msgs = o.messages.slice(-30);
     const ask = agentAsk(msgs, (o.files ?? []).length, mediaOf(o.files));
     // Tệp / thư mục / .zip gửi kèm: chép nguyên vào workspace; ảnh, PDF, nội dung tệp chữ gửi thẳng cho model.
@@ -390,6 +395,7 @@ export async function runAgentTurn(o: {
     // Model thật sự viết câu trả lời: Tự động chia nhóm thì là trưởng nhóm, gói từ chối thì là model thay.
     return { ...out, d, model: writer.key };
   } finally {
+    snap?.end();
     await teamEnd?.(leadOk).catch((e: Error) => console.warn("[orchestra] bản chụp cuối của nhóm lỗi:", e.message));
     // Như lượt chat: xong thì trả Chrome lại cho người dùng (gỡ dải điều khiển, thôi giữ tab).
     releaseBrowser(user.id, bctx);
