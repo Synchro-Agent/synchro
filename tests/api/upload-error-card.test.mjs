@@ -45,5 +45,11 @@ ok(/x\.ontimeout\s*=/.test(fsrc), "có xử lý ontimeout");
 ok(/export const fileKey\s*=\s*\(f: File\)\s*=>\s*`\$\{f\.name\}\|\$\{f\.size\}\|\$\{f\.lastModified\}`/.test(fsrc), "fileKey = tên|cỡ|lần sửa cuối");
 ok(fsrc.indexOf("f.size > MAX_FILE_BYTES") >= 0 && fsrc.indexOf("f.size > MAX_FILE_BYTES") < fsrc.indexOf("pdfThumb(f).then"), "kiểm tra 30MB đứng TRƯỚC khi dựng ảnh thu nhỏ PDF");
 
+console.log("6. Số dòng ghi trên thẻ tệp chữ");
+const { "ui/filestate": F } = await loadTs(["ui/filestate"]);
+for (const [text, n] of [["a\nb\nc\n", 3], ["a\nb\nc", 3], ["a\r\nb\r\nc\r\n", 3], ["a\n\n", 2], ["", 0]]) {
+  ok(F.lineCount(text) === n, `${JSON.stringify(text)}: ${n} dòng`, F.lineCount(text));
+}
+
 console.log(`\n${pass}/${pass + fail} đạt`);
 process.exit(fail ? 1 : 0);
