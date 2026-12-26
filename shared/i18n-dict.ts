@@ -1521,7 +1521,8 @@ addNew(VI2EN, PLANLOGIN_VI2EN);
 RULES_EN.push(...PLANLOGIN_RULES_EN);
 addNew(VI2EN, WORK_VI2EN);
 addNew(VI2EN, CONN_VI2EN);
-RULES_EN.push(...CONN_RULES_EN);
+// Đứng trước: câu riêng của phần này phải thắng luật chung như "Không tải được …".
+RULES_EN.unshift(...CONN_RULES_EN);
 // Tên tính năng nhiều model cùng làm một việc: giữ nguyên ở cả hai ngôn ngữ. Thẻ của nhóm ghi "Workflow · 3 agent"
 // như chủ sản phẩm chọn (thuật ngữ giữ nguyên); mục VI2EN của "{n} agent" chỉ để tiếng Anh có số nhiều.
 SAME_WORDS.add("Orchestra");
