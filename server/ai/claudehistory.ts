@@ -1,3 +1,4 @@
+import "server-only";
 /**
  * Lịch sử gửi API Messages của Claude theo đúng luật của hãng. Sai một chỗ là cả lượt nhận 400:
  * - Lần tìm web phía máy chủ (server_tool_use) chưa có kết quả thì tin nhắn user kế tiếp chỉ được chứa tool_result; có

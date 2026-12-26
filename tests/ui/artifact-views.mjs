@@ -90,7 +90,7 @@ HTMLAnchorElement.prototype.click = function () {
 window.ready = true;
 `);
 const SHELL = ["tokens", "globals", "glass", "synchro-ds", "features"].map((n) => `app/_shell/${n}.css`);
-const CSS = [...SHELL, "ui/styles/artpanel.css", "ui/styles/skills.css", "ui/styles/share.css"]
+const CSS = [...SHELL, "ui/styles/artpanel.css", "ui/styles/skills.css"]
   .filter((f) => fs.existsSync(f))
   .map((f) => fs.readFileSync(f, "utf8").replace(/^@import .*$/gm, ""))
   .join("\n");
