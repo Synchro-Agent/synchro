@@ -250,7 +250,12 @@ R.getRun(""); // tạo bảng runs
     JSON.stringify(nt));
 
   const once = { kind: "once", tz: HCM };
-  const t2 = T.createTask(locked.id, { title: "Chưa xác minh", prompt: "Việc", schedule: once, email: true });
+  const job = { title: "Chưa xác minh", prompt: "Việc", schedule: once };
+  ok(/xác minh email/.test(throws(() => T.createTask(locked.id, { ...job, email: true }))),
+    "chưa xác minh email: không bật được gửi email");
+  // Việc bật email từ trước khi máy chủ kiểm tra điều này vẫn còn trong dữ liệu.
+  const t2 = T.createTask(locked.id, job);
+  d.prepare("UPDATE tasks SET schedule = ? WHERE id = ?").run(JSON.stringify({ ...once, notify: "email" }), t2.id);
   const at3 = Date.now() - 20_000;
   run("r3", locked.id, "done", { text: "Xong" }, at3);
   row("r3", t2.id, locked.id, at3, "Chưa xác minh");
