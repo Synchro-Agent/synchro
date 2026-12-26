@@ -25,6 +25,11 @@ const DECK = `<!doctype html><html data-sx-preset="swiss-grid"><head><meta chars
 </head><body>${slide(1, "#e8f0fe")}${slide(2, "#fde8e8")}${slide(3, "#e8fdea")}</body></html>`;
 const SHORT = `<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0;background:#fff}</style></head>
 <body><h1 style="margin:0;padding:20px;height:60px">Trang ngắn</h1><input id="i" style="margin:20px"></body></html>`;
+const KIT = `<!doctype html><html data-sx-preset="swiss-grid"><head><meta charset="utf-8"></head><body>
+${[1, 2].map((n) => `<section class="slide sx-slide"><h1 class="sx-display">Trang ${n}</h1></section>`).join("")}
+</body></html>`;
+const REACT = `export default function App() { return <div><h1>Bảng giá</h1><p>Ba gói cho cả nhóm.</p></div>; }`;
+let saved = "";
 const LETTER = JSON.stringify({
   loai: "cong-van",
   coQuan: "Sở Thử nghiệm",
@@ -107,6 +112,7 @@ const server = http.createServer(async (q, r) => {
       `<!doctype html><html lang="vi" data-theme="light"><head><meta name="viewport" content="width=device-width">
 <style>${CSS}</style></head><body><div id="app"></div><script src="/b/main.js"></script></body></html>`,
     );
+  if (p === "/saved") return send(200, "text/html; charset=utf-8", saved);
   if (p.startsWith("/b/") || p.startsWith("/vendor/")) {
     const f = path.join(p.startsWith("/b/") ? bundle.dir : "public/vendor", path.basename(p));
     return fs.existsSync(f)
@@ -271,7 +277,50 @@ try {
   ok(!/sandbox|image|Nhờ Synchro sửa/i.test(d2), "không mời nhờ model sửa, không có câu kỹ thuật", d2);
   await t.shot("d2-off");
 
-  console.log("6. Trình chiếu ở trình duyệt không có toàn màn hình");
+  console.log("6. Đổi phong cách và tệp tải về theo giao diện đang xem");
+  await home();
+  await mount("panel", { art: art("html", KIT) });
+  await t.until(`/1 \\/ 2/.test(document.querySelector(".deck-count")?.textContent)`, 15000);
+  await sleep(1500);
+  const small = async () => {
+    const { x, y, w, h } = await rect(".deck-thumbs button:nth-child(2) .deck-th-frame");
+    const clip = { x: x + w * 0.3, y: y + h * 0.55, width: w * 0.4, height: h * 0.3, scale: 1 };
+    const { data } = await t.P("Page.captureScreenshot", { format: "png", clip });
+    return (await sharp(Buffer.from(data, "base64")).stats()).channels.slice(0, 3).map((c) => Math.round(c.mean));
+  };
+  const old = await small();
+  await t.ev(`document.querySelector("[aria-label='Đổi phong cách']").click(); 1`);
+  const pick = async (i) => {
+    await t.ev(`document.querySelectorAll(".art-style-menu .menu-item")[${i}].click(); 1`);
+    await sleep(700);
+    return small();
+  };
+  const seen = [await pick(1), await pick(2), await pick(3)];
+  ok(seen.some((c) => c.some((v, i) => Math.abs(v - old[i]) > 8)), "thử phong cách: ảnh nhỏ đổi màu theo", { old, seen });
+
+  await home();
+  await mount("panel", { art: art("react", REACT) });
+  await t.until(`!!document.querySelector(".art-dl .icon-btn")`, 8000);
+  await t.ev(`document.querySelector(".art-dl .icon-btn").click(); 1`);
+  await t.until(`!!document.querySelector(".art-dl-menu")`, 3000);
+  await t.ev(`[...document.querySelectorAll(".art-dl-menu .menu-item")]
+    .find((b) => b.querySelector("b").textContent === "HTML").click(); 1`);
+  await t.until("window.__dl.length > 0", 20000);
+  saved = Buffer.from((await t.ev("window.__dl[0]?.data")) ?? "", "base64").toString("utf8");
+  await t.P("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "dark" }] });
+  await t.P("Page.navigate", { url: `${B}/saved` });
+  ok(await t.until(`!!document.querySelector("h1")`, 20000), "tệp React tải về chạy được", saved.slice(0, 200));
+  const paint = await t.ev(`(() => { const lum = (c) => { const [r, g, b, a = 1] = c.match(/[\\d.]+/g).map(Number);
+      return a ? (r * 3 + g * 6 + b) / 2550 : null; };
+    let bg = null; for (let e = document.querySelector("h1"); e && bg === null; e = e.parentElement)
+      bg = lum(getComputedStyle(e).backgroundColor);
+    const dark = getComputedStyle(document.documentElement).colorScheme;
+    return { bg: bg ?? (/dark/.test(dark) && !/light/.test(dark) ? 0 : 1), fg: lum(getComputedStyle(document.querySelector("h1")).color) }; })()`);
+  ok(paint.bg > 0.8 && paint.fg < 0.5, "mở trên máy để giao diện tối: vẫn nền sáng, chữ đọc được", paint);
+  await t.shot("react-saved-dark-machine");
+  await t.P("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] });
+
+  console.log("7. Trình chiếu ở trình duyệt không có toàn màn hình");
   await t.size(390, 844, true);
   await home();
   await t.ev("Element.prototype.requestFullscreen = undefined; 1");
