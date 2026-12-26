@@ -14,9 +14,9 @@ export const picturesOn = (o?: BuildTurn | null) => !!o && o.web && (o.art || o.
 const FIND_TOOL = {
   name: FIND_IMAGES,
   description: "Tìm ảnh thật có giấy phép mở (Wikipedia, Wikimedia Commons, Openverse), trả về trong tối đa 25 giây:"
-    + " một tấm ghép đánh số để bạn xem và chọn, kèm địa chỉ nhúng, tác giả, giấy phép, trang nguồn của từng ảnh. Gộp"
-    + " mọi thứ cần tìm vào một lần gọi (tối đa 8 truy vấn, 40 ảnh). Người, địa điểm, sự kiện, loài vật, món ăn có"
-    + " thật: luôn ghi article (tên bài Wikipedia), kết quả đúng và nhiều hơn từ khóa.",
+    + " một tấm ghép đánh số, kèm địa chỉ nhúng, tác giả, giấy phép, trang nguồn của từng ảnh. Mỗi lần gọi tối đa 8"
+    + " truy vấn, 40 ảnh. Người, địa điểm, sự kiện, loài vật, món ăn có thật: luôn ghi article, kết quả đúng và nhiều"
+    + " hơn từ khóa.",
   input_schema: {
     type: "object",
     properties: {
@@ -25,9 +25,9 @@ const FIND_TOOL = {
         items: {
           type: "object",
           properties: {
-            q: { type: "string", description: "Từ khóa ngắn, tiếng Anh cho nhiều kết quả nhất, vd. Marie Curie lab" },
+            q: { type: "string", description: "Từ khóa ngắn, nên bằng tiếng Anh, vd. Marie Curie lab" },
             article: { type: "string", description: "Tên bài Wikipedia, kèm được mã ngôn ngữ, vd. \"en:Marie Curie\"" },
-            category: { type: "string", description: "Tên thể loại trên Wikimedia Commons, khi biết chắc" },
+            category: { type: "string", description: "Thể loại Wikimedia Commons, khi biết chắc" },
             count: { type: "number", description: "Số ảnh cần (mặc định 6, tối đa 10)" },
           },
           required: ["q"],
@@ -35,10 +35,10 @@ const FIND_TOOL = {
       },
       orientation: {
         type: "string", enum: ["wide", "tall", "any"],
-        description: "Chỉ lấy ảnh ngang (wide, có bản 1920px cho ảnh nền), ảnh dọc (tall), hay cả hai (any, mặc định)",
+        description: "Ảnh ngang (wide, có bản 1920px cho ảnh nền), dọc (tall), cả hai (any, mặc định)",
       },
       min_width: {
-        type: "number", description: "Bề rộng ảnh gốc tối thiểu, px (mặc định 1000). Ảnh tư liệu cũ thường nhỏ hơn",
+        type: "number", description: "Bề rộng tối thiểu, px (mặc định 1000; ảnh tư liệu cũ thường nhỏ hơn)",
       },
     },
     required: ["queries"],
@@ -46,13 +46,13 @@ const FIND_TOOL = {
 };
 const PICTURE_RULES = `<real_pictures>
 Cần ảnh có thật (người, nơi chốn, sự kiện, đồ vật, món ăn, loài vật): gọi find_images, dồn mọi truy vấn vào một lần gọi.
-Không tự viết script tìm ảnh, không tự nhớ hay đoán địa chỉ ảnh, không mở trình duyệt để tìm ảnh.
+Không viết script hay mở trình duyệt để tìm ảnh, không tự nhớ hay đoán địa chỉ ảnh.
 - Xem tấm ghép rồi chọn ảnh đúng nội dung, nét, hợp bố cục. Ảnh ghi CHƯA XEM ĐƯỢC chỉ dùng khi tên và mô tả nói rõ là
   đúng.
 - Đặt nguyên địa chỉ ở dòng "nhúng" vào src hoặc url(...): đổi số px trong địa chỉ là ảnh không tải được.
-- Ghi nguồn cho mọi ảnh dùng trong sản phẩm, kể cả ảnh thuộc phạm vi công cộng: tác giả, giấy phép, link trang nguồn
-  (chú thích nhỏ dưới ảnh, hoặc một trang nguồn ảnh ở cuối).
-- Còn thiếu thì gọi thêm một lần với tên bài hoặc từ khóa khác, rồi làm tiếp với ảnh đang có.
+- Ghi nguồn mọi ảnh đã dùng, kể cả ảnh phạm vi công cộng: tác giả, giấy phép, link trang nguồn (chú thích nhỏ dưới
+  ảnh, hoặc một trang nguồn ảnh ở cuối).
+- Còn thiếu: gọi thêm một lần với tên bài hoặc từ khóa khác, rồi làm tiếp với ảnh đang có.
 - Cần tệp ảnh trong hộp cát (PowerPoint, Word, PDF, video): run_code tải đúng các địa chỉ nhúng đã chọn, mỗi lúc tối đa
   2 ảnh.
 </real_pictures>`;
