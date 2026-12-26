@@ -2477,7 +2477,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     setTimeout(() => autoTitle(id), 300);
     const q = [...history].reverse().find((m) => m.role === "user");
     afterArtifacts(id, reply, via || (model !== AUTO ? model : ""), typeof q?.content === "string" ? q.content : "");
-    if (notif[0] && document.hidden && typeof Notification !== "undefined" && Notification.permission === "granted") new Notification("Synchro", { body: "Câu trả lời đã hoàn tất." });
+    if (notif[0] && document.hidden && typeof Notification !== "undefined" && Notification.permission === "granted") new Notification("Synchro", { body: tr("Câu trả lời đã hoàn tất.") });
     if (pr && history.filter((m) => m.role === "user").length % MEMORY_EVERY_N_USER_MSGS === 0) {
       const full: LLMMsg[] = [...history, { role: "assistant", content: reply }];
       extractMemory(projsRef.current.find((x) => x.id === pr.id) ?? pr, full).then((items) => {

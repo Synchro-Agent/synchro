@@ -19,6 +19,13 @@ export const UX_VI2EN: Record<string, string> = {
   "Chưa đọc được nội dung tệp. Hãy mở lại.": "Couldn't read the file. Open it again.",
   "Đã xuất bản ứng dụng": "App published",
   "Đoạn chat ẩn danh này mất ngay khi xóa, không có bản nào khác.":
+  "Mã QR cho ứng dụng tạo mã": "QR code for your authenticator app",
+  "Quét mã này bằng ứng dụng tạo mã (Google Authenticator, Authy, 1Password…) rồi nhập mã ứng dụng hiện ra.":
+    "Scan this with your authenticator app (Google Authenticator, Authy, 1Password…), then enter the code it shows.",
+  "Không quét được? Nhập tay khóa này:": "Can't scan it? Type this key:",
+  "Chép khóa": "Copy key",
+  "Mở ứng dụng tạo mã": "Open authenticator app",
+  "Tải tệp lên": "Upload files",
     "This incognito chat is gone as soon as you delete it. There is no other copy.",
   "Model nói đã có {list} nhưng Synchro không nhận được tệp đó. Nhắn “tạo lại tệp” hoặc đổi model.":
     "The model says {list} is ready, but Synchro received no such file. Reply “create the file again” or switch "

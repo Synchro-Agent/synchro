@@ -190,7 +190,7 @@ function General({ theme, setTheme }: { theme: string; setTheme: (t: string) => 
     if (i === 0 && v) {
       if (typeof Notification === "undefined") { app.say("Trình duyệt không hỗ trợ thông báo"); return; }
       Notification.requestPermission().then((p) => {
-        if (p === "granted") { setTg((o) => o.map((x, j) => (j === 0 ? true : x))); app.say("Đã bật thông báo khi hoàn tất"); new Notification("Synchro", { body: "Bạn sẽ nhận thông báo khi câu trả lời hoàn tất." }); }
+        if (p === "granted") { setTg((o) => o.map((x, j) => (j === 0 ? true : x))); app.say("Đã bật thông báo khi hoàn tất"); new Notification("Synchro", { body: tr("Bạn sẽ nhận thông báo khi câu trả lời hoàn tất.") }); }
         else app.say("Quyền thông báo bị từ chối trong trình duyệt");
       });
       return;

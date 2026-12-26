@@ -382,3 +382,10 @@ html body .sy-settings :is(.api-card:not(.bare),.inset,.promo,.dcard,.adm-stat,.
 .mem-row>:first-child{flex:1;min-width:0;overflow-wrap:anywhere}
 .mem-row>.icon-btn{width:28px;height:28px}
 .mem-row>textarea.field{min-height:0;resize:vertical}
+/* Xác minh hai bước: mã QR bên trái, khóa nhập tay bên phải; điện thoại xếp dọc. */
+.mfa-scan{display:flex;align-items:center;gap:16px;margin:4px 0 14px}
+.mfa-qr{flex:none;width:168px;height:168px;border-radius:var(--r-plate)}
+.mfa-scan>div{display:flex;flex-direction:column;align-items:flex-start;gap:8px;min-width:0}
+.mfa-scan p{margin:0}
+.mfa-key{display:flex;flex-wrap:wrap;gap:2px 8px;user-select:all}
+@media (max-width:480px){.mfa-scan{flex-direction:column}.mfa-scan>div{align-self:stretch}}

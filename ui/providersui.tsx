@@ -299,9 +299,11 @@ function VendorItem({ v, admin, api, apiState, setApi }: { v: Vendor; admin: boo
   const plan = usePlan(v);
   // Mở sẵn hãng người dùng vừa chọn ở thẻ làm quen của trang chủ.
   const [open, setOpen] = useState(() => { try { if (sessionStorage.getItem("pv-open") !== v.id) return false; sessionStorage.removeItem("pv-open"); return true; } catch { return false; } });
-  // Hãng chỉ có khóa API: mở ra là thấy luôn phần khóa API.
-  const [mode, setMode] = useState<"plan" | "api" | null>(v.cli ? null : "api");
+  const [picked, setMode] = useState<"plan" | "api" | null>(null);
   const st = plan.st, flow = plan.login?.startedAt ?? 0;
+  // Chưa chọn cách nào: gói đã đăng nhập (hay chỉ có một cách dùng) thì mở thẳng phần gói, thấy ngay model và nút đăng
+  // xuất, không đứng ở "Đăng nhập bằng gói" như chưa đăng nhập.
+  const mode = picked ?? (!v.cli ? "api" : !admin || st?.loggedIn ? "plan" : null);
   // Còn lượt đăng nhập đang chờ từ trước khi tải lại trang hay đổi mục Cài đặt: mở sẵn đúng chỗ đó. Sau đó người dùng
   // thu gọn thì để yên.
   useEffect(() => { if (flow) { setOpen(true); setMode("plan"); } }, [flow]);
@@ -312,7 +314,7 @@ function VendorItem({ v, admin, api, apiState, setApi }: { v: Vendor; admin: boo
     <div className={`api-card pv-vendor ${open ? "open" : ""}`} data-vendor={v.id}>
       <button className="pv-vendor-h" aria-expanded={open} onClick={() => {
         setOpen(!open);
-        if (open) setMode(flow ? "plan" : v.cli ? null : "api");
+        if (open) setMode(flow ? "plan" : null);
       }}>
         <span className="api-mark" aria-hidden data-notr><BrandLogo id={v.id} size={20} /></span>
         <span className="api-meta">
