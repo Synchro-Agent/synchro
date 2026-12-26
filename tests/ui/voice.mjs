@@ -144,7 +144,7 @@ try {
   console.log("1c. Mục Speech khi chưa có khóa: có đường đi tiếp");
   await click(byText(".nav-item", "Speech"), "speech nav");
   await until(`!!document.querySelector(".sp-bv textarea")`, 15000, "browser voice card");
-  ok(await ev(`[...document.querySelectorAll(".sp-detect .btn")].some((b) => b.textContent.includes("Providers"))`), "quản trị viên có nút mở Cài đặt → Providers");
+  ok(await ev(`[...document.querySelectorAll(".sp-detect .btn")].some((b) => /Providers|Nhà cung cấp/.test(b.textContent))`), "quản trị viên có nút mở Cài đặt → Providers");
   await shot("1c-speech-nokey");
   await ev(`document.querySelector(".sp-bv textarea").focus(); 1`);
   await P("Input.insertText", { text: "Xin chào, đây là giọng của trình duyệt." });

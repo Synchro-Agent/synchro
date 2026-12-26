@@ -49,7 +49,7 @@ const noteLabel = (t: string) => (ENTRY.includes(t) ? entryName(t) : /^Nhật k�
 /** Dòng khung máy chủ viết sẵn bằng tiếng Việt (đề mục, nhãn, câu dẫn, dòng hoạt động): giao diện tiếng Anh dịch lúc
  *  hiện, phần nội dung học được giữ nguyên. */
 const frame = (line: string) => (getLang() === "en" ? brainFrameEn(line, tr) : line);
-const OWN_PART = "## Ghi chú của bạn";
+const OWN_PART = /^## Ghi chú của bạn$/;
 /** Thẻ Synchro tự gắn; thẻ người dùng đặt thì giữ nguyên chữ. */
 const TAG_NAME: Record<string, () => string> = {
   "bo-nao": () => trc("bo-nao", "thẻ bộ não"), "ve-ban": () => trc("ve-ban", "thẻ bộ não"),
@@ -603,7 +603,7 @@ function NoteMd({ text, auto, exists, onOpen, depth = 0, onTask }: {
   let framed = auto;
   for (const raw of lines) {
     const l = framed ? frame(raw) : raw;
-    if (raw.trim() === OWN_PART) framed = false;
+    if (OWN_PART.test(raw.trim())) framed = false;
     const li = /^\s*[-*]\s+(?:\[([ xX])\]\s+)?(.*)$/.exec(l);
     if (li) { const b = blockId(li[2]); list.push({ box: li[1] === undefined ? "" : li[1].toLowerCase() === "x" ? "x" : " ", t: b.t, o: blockId(raw.replace(/^\s*[-*]\s+(?:\[[ xX]\]\s+)?/, "")).t, id: b.id }); continue; }
     flush();
@@ -787,7 +787,7 @@ function NoteSide({ d, graph, exists, onOpen }: { d: NoteData; graph: Graph; exi
   const none = (t: string) => <p className="bw-none">{t}</p>;
   const heads = outline(d.note.body);
   // Đề mục từ "Ghi chú của bạn" trở xuống là chữ của người dùng: không dịch.
-  const own = d.note.generated ? heads.findIndex((h) => `## ${h.text}` === OWN_PART) : -2;
+  const own = d.note.generated ? heads.findIndex((h) => OWN_PART.test(`## ${h.text}`)) : -2;
   return (
     <>
       {sec("lg", tr("Đồ thị cục bộ"), undefined, (

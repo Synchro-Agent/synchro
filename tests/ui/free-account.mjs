@@ -26,7 +26,7 @@ const ok = (c, n, x = "") => { c ? pass++ : fail++; console.log(c ? "  ✓" : " 
 const parts = (msg = "") => ({
   which: /(phiên|tuần|hôm nay|mỗi giờ|mỗi ngày|Gói \S+|gói \S+|session|week|today|per hour|plan)/i.test(msg),
   when: /(sau (khoảng )?\d+ (phút|giờ|ngày)|ngày mai|in (about )?\d+ ?(min|h|days?)|tomorrow)/i.test(msg),
-  alt: /(Trong lúc chờ|vẫn dùng được|chọn Tự động|Cài đặt → Providers|In the meantime|still work|choose Auto)/i.test(msg),
+  alt: /(Trong lúc chờ|vẫn dùng được|chọn Tự động|Cài đặt → (Providers|Nhà cung cấp)|In the meantime|still work|choose Auto)/i.test(msg),
 });
 const complete = (msg) => Object.values(parts(msg)).every(Boolean);
 const LIMIT = /hạn mức|giới hạn|limit/i;

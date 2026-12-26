@@ -10,11 +10,17 @@ export const plural = (s: string) => (/skill|artifact|credit/.test(s) ? s.replac
 
 const own = (m: Record<string, string>, k: string) => Object.prototype.hasOwnProperty.call(m, k);
 
+// Câu tiếng Việt chỉ đường bằng mã của mục Cài đặt ("Cài đặt → Providers", "Mở Providers"): giao diện tiếng Việt ghi
+// đúng nhãn người dùng thấy ở menu (lấy từ chính từ điển), kể cả câu máy chủ đã lưu từ trước như thông báo cũ.
+const TAB_REF = /(Cài đặt → )([A-Z][a-z]+)(?!\p{L})|((?:ở|trong|[Mm]ở) )(Providers)\b/gu;
+const tabNames = (d: Dict, s: string, lang: Lang) => (lang === "vi" ? s.replace(TAB_REF,
+  (m, a?: string, b?: string, c?: string, e?: string) => (own(d.map, (b ?? e)!) ? (a ?? c)! + d.map[(b ?? e)!] : m)) : s);
+
 /** Dịch một chuỗi bằng từ điển d: khớp nguyên câu, rồi luật, rồi từng phần nối bằng " · ". Không có từ điển: giữ nguyên. */
 export function trWith(d: Dict | undefined, s: string, lang: Lang): string {
   if (!s.trim() || !d) return s;
   const r = trRaw(d, s);
-  return lang === "en" ? plural(r) : r;
+  return lang === "en" ? plural(r) : tabNames(d, r, lang);
 }
 
 // Phần tra từ điển của trWith, chưa thêm số nhiều (tfWith tự thêm, chừa giá trị chèn ra).
@@ -45,7 +51,8 @@ export const ctxKey = (s: string, ctx: string) => `${s} ‹${ctx}›`;
 /** Dịch chữ ngắn theo ngữ cảnh: chỉ khớp đúng khóa ctxKey (không luật, không tách " · "). Chưa có bản dịch: giữ chữ gốc. */
 export function trcWith(d: Dict | undefined, s: string, ctx: string, lang: Lang): string {
   const k = ctxKey(s, ctx);
-  if (!d || !own(d.map, k)) return s;
+  if (!d) return s;
+  if (!own(d.map, k)) return tabNames(d, s, lang);
   return lang === "en" ? plural(d.map[k]) : d.map[k];
 }
 
@@ -75,13 +82,13 @@ function pluralKeep(s: string, vars: Vars): string {
  *  ở tiếng Việt giữ nguyên câu gốc, không đưa giá trị chèn (tên đoạn chat, tên người…) qua từ điển. */
 export function tfWith(d: Dict | undefined, key: string, vars: Vars, lang: Lang): string {
   if (d && own(d.map, key)) {
-    if (lang !== "en") return fill(d.map[key], vars);
+    if (lang !== "en") return fill(tabNames(d, d.map[key], lang), vars);
     // Số nhiều chỉ áp lên chữ của mẫu và giá trị là con số; tên, tiêu đề điền vào sau cùng nên không bị đổi.
     const held: string[] = [], shown: Vars = {};
     for (const [k, v] of Object.entries(vars)) shown[k] = isNum(v) ? v : `\uE000${held.push(String(v)) - 1}\uE001`;
     return plural(fill(d.map[key], vars, shown)).replace(HOLD, (_, i: string) => held[Number(i)]);
   }
-  const s = fill(key, vars);
+  const s = fill(d ? tabNames(d, key, lang) : key, vars);
   if (lang !== "en" || !d) return s;
   // Mẫu chưa có khóa: luật dịch cần thấy giá trị thật, nên dịch câu đã điền rồi thêm số nhiều chừa các giá trị chữ ra.
   return pluralKeep(trRaw(d, s), vars);
