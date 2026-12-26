@@ -253,6 +253,8 @@ export const UX_RULES_EN: [RegExp, (m: RegExpMatchArray) => string][] = [
 // Chữ tiếng Anh của Cài đặt (phần gốc viết bằng tiếng Anh, giao diện tiếng Việt dịch sang).
 export const UX_EN2VI: Record<string, string> = {
   "Each person links their own Composio account to use Gmail, Slack, GitHub, Notion and 1000+ other apps in chat.": "Mỗi người tự liên kết tài khoản Composio của mình để dùng Gmail, Slack, GitHub, Notion và hơn 1000 ứng dụng khác trong chat.",
+  [/^"(.+)" mang đuôi ảnh nhưng nội dung không phải ảnh\. Hãy kiểm tra lại tệp\.$/,
+    (m) => `"${m[1]}" is named like a picture but holds something else. Check the file.`],
   "Linked Composio": "Đã liên kết Composio",
   "Unlink Composio?": "Ngắt liên kết Composio?",
   "Synchro will forget your Composio sign-in. Your apps stay linked on Composio, and you can link again any time.": "Synchro sẽ quên đăng nhập Composio của bạn. Các ứng dụng vẫn được liên kết trên Composio, bạn có thể liên kết lại bất cứ lúc nào.",

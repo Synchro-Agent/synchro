@@ -46,12 +46,17 @@ const NEEDS_TOOL_EXT = /\.(heic|heif|doc|xls|ppt|rtf)$/i;
 // raw (Synchro Code): nhận mọi loại tệp; tệp không trích được nội dung vẫn được lưu kèm một dòng ghi chú cho model.
 // Các lần đọc đang chạy theo nội dung tệp: cùng một tệp gửi lại khi lần trước chưa xong (bấm Thử lại sau khi khung soạn hết giờ chờ, tệp ghi âm
 // đang chép lời) thì chờ lần đó xong rồi lấy kết quả đã lưu, không đọc / chép lời lần nữa (chép lời tốn credit giọng nói).
+const IMAGE_NAME = /\.(png|jpe?g|gif|webp|heic|heif)$/i;
 const inflight = ((globalThis as unknown as { __synchroFileInflight?: Map<string, Promise<void>> }).__synchroFileInflight ??= new Map());
 
 // signal: yêu cầu tải lên của người gửi; người gửi bỏ đi thì các việc còn đang chờ lượt (chép lời, OCR, Office cũ) rời hàng và không chạy.
 export async function processFile(buf: Buffer, name: string, uid: string, o: { raw?: boolean; signal?: AbortSignal } = {}): Promise<Stored> {
   if (buf.length === 0 && !o.raw) throw new FileError(`"${name}" là tệp rỗng.`);
   if (buf.length > MAX_FILE_BYTES) throw new FileError(`"${name}" vượt quá giới hạn ${MAX_FILE_BYTES / 1024 / 1024}MB.`);
+  // Đuôi ảnh mà ruột không phải ảnh: nhận vào thì thẻ tệp là một tấm hình vỡ và model đọc nhầm loại tệp.
+  if (!o.raw && IMAGE_NAME.test(name) && !(await detectKind(buf, name).catch(() => "")).startsWith("image/")) {
+    throw new FileError(`"${name}" mang đuôi ảnh nhưng nội dung không phải ảnh. Hãy kiểm tra lại tệp.`);
+  }
   checkQuota(uid, buf.length);
   const id = createHash("sha1").update(buf).digest("hex");
   await mkdir(DIR, { recursive: true });
