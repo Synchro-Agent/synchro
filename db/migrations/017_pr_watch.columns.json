@@ -1,0 +1,7 @@
+[
+  {"table":"code_prs","column":"seen_issue","def":"INTEGER"},
+  {"table":"code_prs","column":"seen_line","def":"INTEGER"},
+  {"table":"code_prs","column":"seen_review","def":"INTEGER"},
+  {"table":"code_prs","column":"fails","def":"INTEGER NOT NULL DEFAULT 0"},
+  {"table":"code_prs","column":"retry_at","def":"INTEGER"}
+]

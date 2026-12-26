@@ -103,11 +103,19 @@ export type TurnNode = CodeNode;
 /** Giới hạn một phiên trên máy chủ, cho cả bản trình duyệt gửi lên và bản lượt chạy nền tự lưu. */
 export const SESSION_MAX = 8_000_000;
 
-/** Lưu phiên (từ trình duyệt hay từ việc chạy nền). Trả về bản sau khi gộp (để thiết bị gửi lên biết có lượt mới từ nơi khác). */
-export function putSession(uid: string, id: number, o: { title?: string; data?: Record<string, unknown> | null; json?: string; pinned?: boolean; archived?: boolean; base?: number; touch?: boolean }) {
+/**
+ * Lưu phiên (từ trình duyệt hay từ việc chạy nền). Trả về bản sau khi gộp (để thiết bị gửi lên biết có lượt mới từ nơi
+ * khác). gone: phiên đã bị xóa ở nơi khác thì không lưu; trang còn mở nó, lượt còn chạy không được làm nó sống lại.
+ */
+type SessionPut = {
+  title?: string; data?: Record<string, unknown> | null; json?: string; pinned?: boolean; archived?: boolean;
+  base?: number; touch?: boolean;
+};
+export function putSession(uid: string, id: number, o: SessionPut) {
   const d = init();
   const now = Date.now();
   const cur = d.prepare("SELECT * FROM code_sessions WHERE user_id = ? AND id = ?").get(uid, id) as SRow | undefined;
+  if (cur?.deleted) return { updated: cur.updated_at, merged: false, gone: true };
   let data = o.data ?? null;
   let merged = false;
   // Bản trên máy chủ mới hơn bản thiết bị dựa vào: gộp để không mất lượt chạy nền hay lượt từ thiết bị khác. Không cần gộp thì đừng đọc lại cả phiên.
@@ -122,7 +130,7 @@ export function putSession(uid: string, id: number, o: { title?: string; data?: 
   const touched = o.touch === false ? cur?.touched_at ?? now : now;
   d.prepare(`INSERT INTO code_sessions (user_id, id, title, data, pinned, archived, created_at, updated_at, touched_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(user_id, id) DO UPDATE SET title = excluded.title, data = COALESCE(excluded.data, code_sessions.data), pinned = excluded.pinned,
-      archived = excluded.archived, deleted = 0, updated_at = excluded.updated_at, touched_at = excluded.touched_at`)
+      archived = excluded.archived, updated_at = excluded.updated_at, touched_at = excluded.touched_at`)
     .run(uid, id, title, data ? (!merged && o.json) || JSON.stringify(data) : null, (o.pinned ?? !!cur?.pinned) ? 1 : 0, (o.archived ?? (o.touch === false ? !!cur?.archived : false)) ? 1 : 0, cur?.created_at ?? now, now, touched);
   return { updated: now, merged, data: merged ? data : undefined };
 }
@@ -130,6 +138,7 @@ export function patchSession(uid: string, id: number, p: Partial<{ state: string
   if (!getUser(uid)) return;
   const d = init();
   const cur = d.prepare("SELECT * FROM code_sessions WHERE user_id = ? AND id = ?").get(uid, id) as SRow | undefined;
+  if (cur?.deleted) return;
   const now = Date.now();
   // Phiên chưa có trên máy chủ (lượt chạy trước khi thiết bị kịp gửi phiên lên): tên để trống, thiết bị giữ tên của nó.
   if (!cur) d.prepare("INSERT INTO code_sessions (user_id, id, title, created_at, updated_at, touched_at) VALUES (?, ?, ?, ?, ?, ?)").run(uid, id, p.title ?? "", now, now, now);
@@ -143,9 +152,14 @@ export function patchSession(uid: string, id: number, p: Partial<{ state: string
   if (p.running || p.state) { sets.push("touched_at = ?"); vals.push(now); }
   d.prepare(`UPDATE code_sessions SET ${sets.join(", ")} WHERE user_id = ? AND id = ?`).run(...vals, uid, id);
 }
-/** Xóa phiên: giữ dấu đã xóa để thiết bị khác cũng gỡ khỏi danh sách. */
+/** Xóa phiên: giữ dấu đã xóa để thiết bị khác cũng gỡ khỏi danh sách. Phiên chưa kịp lên máy chủ cũng để lại dấu, nếu
+ *  không thì bản lưu đang trên đường tới sẽ tạo lại nó. */
 export function deleteSession(uid: string, id: number) {
-  init().prepare("UPDATE code_sessions SET deleted = 1, data = NULL, updated_at = ? WHERE user_id = ? AND id = ?").run(Date.now(), uid, id);
+  const now = Date.now();
+  init().prepare(`INSERT INTO code_sessions (user_id, id, title, deleted, created_at, updated_at, touched_at)
+    VALUES (?, ?, '', 1, ?, ?, ?)
+    ON CONFLICT(user_id, id) DO UPDATE SET deleted = 1, data = NULL, running = 0, updated_at = excluded.updated_at`)
+    .run(uid, id, now, now, now);
   init().prepare("DELETE FROM code_prs WHERE user_id = ? AND sid = ?").run(uid, id);
   // Dòng kết nối thư mục trên máy Mac (server/desktop/folders.ts); tệp trên máy không bị đụng tới.
   init().prepare("DELETE FROM chat_folders WHERE user_id = ? AND conv = ?").run(uid, `code-${id}`);
@@ -205,7 +219,12 @@ export function saveTurn(uid: string, sid: number, node: Node, title?: string) {
 
 // ------------------------------------------------------------------ pull request
 export type PrRow = { user_id: string; sid: number; repo: string; number: number; url: string | null; branch: string | null; base: string | null; head_sha: string | null;
-  state: string; fixed_sha: string | null; seen_comment: number; busy: number; fixes: number; ci_fixes: number; note: string | null; checked_at: number | null; created_at: number };
+  state: string; fixed_sha: string | null; seen_comment: number; busy: number; fixes: number; ci_fixes: number;
+  note: string | null; checked_at: number | null; created_at: number;
+  /** Mốc đã xem riêng của bình luận chung, bình luận trên dòng code, bản review. */
+  seen_issue: number | null; seen_line: number | null; seen_review: number | null;
+  /** Số lần tự sửa lỗi liên tiếp và lúc được thử lại. */
+  fails: number; retry_at: number | null };
 export function trackPr(uid: string, sid: number, pr: { repo: string; number: number; url?: string; branch?: string; base?: string; head?: string }) {
   init().prepare(`INSERT INTO code_prs (user_id, sid, repo, number, url, branch, base, head_sha, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(user_id, repo, number) DO UPDATE SET sid = excluded.sid, url = excluded.url, branch = excluded.branch, base = excluded.base, state = 'open'`)

@@ -3,7 +3,8 @@
 // Repo công khai (Kho kỹ năng dán link repo): /codeload/<chủ>/<repo>/zip/<nhánh> như codeload.github.com, /public-git/<chủ>/<repo>.git
 // clone không cần đăng nhập (chỉ đọc) như một máy chủ git công khai bất kỳ (GitLab, Gitea…).
 // CI giả lập: commit có tệp BROKEN thì lượt kiểm tra "test" lỗi (chạy xong sau ~1,5 giây kể từ lần đầu được hỏi), không có thì đạt.
-// Điều khiển cho kiểm thử: POST /_mock/repo, /_mock/comment, /_mock/merge, /_mock/close, /_mock/scopes,
+// Bình luận chung, bình luận trên dòng code và bản review đánh số riêng như github.com, mỗi thứ một dãy.
+// Điều khiển cho kiểm thử: POST /_mock/repo, /_mock/comment, /_mock/review, /_mock/merge, /_mock/close, /_mock/scopes,
 // /_mock/revoke ({ on }: mọi token bị thu hồi, như người dùng gỡ Synchro trên GitHub);
 // GET /_mock/state, /_mock/file.
 // Tổ chức: mọi chủ repo khác mock-dev là một tổ chức mock-dev tham gia. Tổ chức tên "locked-…" giả lập tổ chức bật
@@ -24,9 +25,10 @@ export async function startMockGithub(port, dir) {
   fs.mkdirSync(dir, { recursive: true });
   const base = `http://127.0.0.1:${port}`;
   const prs = new Map(); // repo -> [pr]
-  const comments = new Map(); // `${repo}#${n}` -> { issue: [], review: [] }
+  const comments = new Map(); // `${repo}#${n}` -> { issue: [], review: [] (trên dòng code), reviews: [] }
   const ciSeen = new Map(); // sha -> lần đầu được hỏi
-  let nextComment = 1000;
+  const nextId = { issue: 5000, review: 1000, reviews: 100 };
+  const talk = (k) => comments.get(k) ?? comments.set(k, { issue: [], review: [], reviews: [] }).get(k);
   const deleted = [];
   const gitDir = (repo) => path.join(dir, `${repo}.git`);
   const git = (repo, args, input) => spawnSync("git", ["--git-dir", gitDir(repo), ...args], { encoding: "utf8", input });
@@ -150,12 +152,19 @@ export async function startMockGithub(port, dir) {
       if (p === "/_mock/repo") { const b = await body(req); createRepo(b.repo, b.files, b.branch); return json(res, 200, { ok: true }); }
       if (p === "/_mock/comment") {
         const b = await body(req);
-        const k = `${b.repo}#${b.number}`;
-        const c = comments.get(k) ?? { issue: [], review: [] };
         const who = b.login === MOCK_GH_LOGIN ? USER : { ...OTHER, login: b.login ?? OTHER.login };
-        const x = { id: ++nextComment, body: b.body, user: who, created_at: new Date().toISOString(), ...(b.path ? { path: b.path, line: b.line ?? 1 } : {}) };
-        (b.path ? c.review : c.issue).push(x);
-        comments.set(k, c);
+        const list = b.path ? "review" : "issue";
+        const x = { id: ++nextId[list], body: b.body, user: who, created_at: new Date().toISOString(),
+          author_association: b.association ?? "COLLABORATOR", ...(b.path ? { path: b.path, line: b.line ?? 1 } : {}) };
+        talk(`${b.repo}#${b.number}`)[list].push(x);
+        return json(res, 200, x);
+      }
+      if (p === "/_mock/review") {
+        const b = await body(req);
+        const x = { id: ++nextId.reviews, body: b.body ?? "", state: b.state ?? "CHANGES_REQUESTED",
+          user: { ...OTHER, login: b.login ?? OTHER.login }, author_association: b.association ?? "COLLABORATOR",
+          submitted_at: new Date().toISOString() };
+        talk(`${b.repo}#${b.number}`).reviews.push(x);
         return json(res, 200, x);
       }
       if (p === "/_mock/merge" || p === "/_mock/close") {
@@ -268,12 +277,17 @@ export async function startMockGithub(port, dir) {
       }
       if ((mm = /^\/commits\/([0-9a-f]{7,40})\/check-runs$/.exec(rest))) { const r = ci(repo, sha(repo, mm[1])); return json(res, 200, { total_count: r.length, check_runs: r }); }
       if ((mm = /^\/(issues|pulls)\/(\d+)\/comments$/.exec(rest))) {
-        const k = `${repo}#${mm[2]}`;
-        const c = comments.get(k) ?? { issue: [], review: [] };
-        comments.set(k, c);
-        if (req.method === "POST") { const b = await body(req); const x = { id: ++nextComment, body: b.body, user: USER, created_at: new Date().toISOString() }; c.issue.push(x); return json(res, 201, x); }
-        return json(res, 200, mm[1] === "issues" ? c.issue : c.review);
+        const c = talk(`${repo}#${mm[2]}`);
+        if (req.method === "POST") {
+          const b = await body(req);
+          const x = { id: ++nextId.issue, body: b.body, user: USER, created_at: new Date().toISOString(),
+            author_association: "OWNER" };
+          c.issue.push(x);
+          return json(res, 201, x);
+        }
+        return paged(mm[1] === "issues" ? c.issue : c.review);
       }
+      if ((mm = /^\/pulls\/(\d+)\/reviews$/.exec(rest))) return paged(talk(`${repo}#${mm[1]}`).reviews);
       if ((mm = /^\/git\/refs\/heads\/(.+)$/.exec(rest)) && req.method === "DELETE") {
         const br = decodeURIComponent(mm[1]);
         if (!sha(repo, `refs/heads/${br}`)) return json(res, 422, { message: "Reference does not exist" });
