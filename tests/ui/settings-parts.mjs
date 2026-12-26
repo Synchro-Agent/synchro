@@ -163,7 +163,8 @@ try {
   ok((await gapY(".row", ".bot-card")) >= 12, "Quản trị viên: thẻ Chống bot không dính hàng phía trên", await gapY(".row", ".bot-card"));
   await t.shot("bot-card");
   const speed = `(() => { const r = [...document.querySelectorAll(".settings .row")]
-    .find((x) => /^(Tốc độ|Speed)/.test(x.textContent)); return Math.round(r.getBoundingClientRect().top + scrollY); })()`;
+    .find((x) => /^(Tốc độ|Speed)/.test(x.textContent)); 
+    return Math.round(r.getBoundingClientRect().top - r.closest(".s-body").getBoundingClientRect().top); })()`;
   for (const w of [1440, 390]) {
     await open("gen", { w });
     const before = await t.ev(speed);
