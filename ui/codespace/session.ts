@@ -170,7 +170,10 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi }: Opts
     if (e.t === "ask") {
       metaRef.current(s, { running: true, state: "blocked", reason: `Chờ bạn duyệt: ${e.title}` });
       if (!old) say(tr("Synchro đang chờ bạn duyệt"));
-    } else if (e.t === "asked") metaRef.current(s, { running: true, state: null, reason: null });
+    } else if (e.t === "question") {
+      metaRef.current(s, { running: true, state: "blocked", reason: `Hỏi bạn: ${e.qs[0]?.q ?? ""}` });
+      if (!old) say(tr("Synchro cần bạn chọn"));
+    } else if (e.t === "asked" || e.t === "answered") metaRef.current(s, { running: true, state: null, reason: null });
     // Chưa biết chế độ thật thì không ghi chế độ đang đoán thành lựa chọn của phiên: lượt sau hỏi lại lệnh đó.
     else if (e.t === "perm") { if (permSure.current) setPerm({ ...permRef.current, allow: e.allow }); }
     else if (e.t === "orch") noteFlow(`code-${s}-${id}`, { chat: `code:${s}`, state: e.state, live: true });
@@ -621,7 +624,7 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi }: Opts
   }, [busy, queue]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Trả lời câu hỏi duyệt; lỗi trả về cho thẻ để thẻ mở lại các nút và hiện lý do ngay tại chỗ.
-  const answer: OnAnswer = (id, ok, o = {}) => answerAsk(id, ok, o);
+  const answer: OnAnswer = (id, ok, o = {}) => answerAsk(id, ok, { ...o, sid: String(live.current ?? loadedSid.current ?? "") });
   const pickPerm = (p: Perm) => {
     // Đồng hồ các thiết bị lệch nhau: lần chọn này luôn mới hơn lần đã thấy.
     const next = { ...p, at: Math.max(Date.now(), (permRef.current.at ?? 0) + 1) };

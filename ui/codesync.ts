@@ -1,5 +1,6 @@
 "use client";
 // Synchro Code ở trình duyệt: cài đặt (lưu ở máy chủ), đồng bộ phiên giữa các thiết bị, trả lời câu hỏi duyệt của lượt đang chạy.
+import type { AskA } from "../shared/types/agent";
 import { useSyncExternalStore } from "react";
 import type { CodePrefs } from "../shared/types/code";
 import { mergeData, mergeOpen, newestPerm } from "../shared/codemerge";
@@ -136,8 +137,10 @@ export async function tightenRun(sid: number, perm: { mode: string; allow: strin
   } catch (e) { console.warn("[code] chưa đổi được quyền của lượt đang chạy", e); return false; }
 }
 export const ASK_GONE = "Câu hỏi này không còn chờ trả lời.";
-export async function answerAsk(id: string, ok: boolean, o: { always?: boolean; chat?: boolean; note?: string; input?: Record<string, unknown> } = {}): Promise<string | null> {
-  const r = await fetch("/api/approve", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, ok, always: !!o.always, chat: !!o.chat, note: o.note ?? "", ...(o.input ? { input: o.input } : {}) }) }).catch(() => null);
+export async function answerAsk(id: string, ok: boolean, o: { always?: boolean; chat?: boolean; note?: string;
+  input?: Record<string, unknown>; answers?: AskA[]; sid?: string } = {}): Promise<string | null> {
+  const r = await fetch("/api/approve", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, ok, always: !!o.always, chat: !!o.chat, note: o.note ?? "", ...(o.input ? { input: o.input } : {}),
+    ...(o.sid ? { sid: o.sid } : {}), ...(o.answers ? { answers: o.answers } : {}) }) }).catch(() => null);
   if (r?.ok) return null;
   if (r?.status === 409) return ASK_GONE;
   return ((await r?.json().catch(() => null)) as { error?: string } | null)?.error ?? "Không gửi được câu trả lời.";
