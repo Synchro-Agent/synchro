@@ -745,7 +745,8 @@ RULES_EN.push(
   [/^Máy chủ trả về kiểu kết quả chưa hỗ trợ \((.+)\)\.$/, (m) => `The server returned an unsupported result type (${m[1]}).`],
   [/^Máy chủ đăng nhập từ chối đăng ký Synchro(?:: | \(lỗi )(.+?)\)?\.$/, (m) => `The sign-in server refused to register Synchro: ${m[1]}.`],
   [/^Lỗi (\d+) khi lấy mã truy cập\.$/, (m) => `Error ${m[1]} while getting an access token.`],
-  [/^Không tìm thấy máy chủ (.+)\.$/, (m) => `Couldn't find the server ${m[1]}.`],
+  [/^Không tìm thấy địa chỉ (.+)\. Hãy kiểm tra lại chính tả\.$/,
+    (m) => `Address ${m[1]} not found. Check the spelling.`],
   [/^Không kết nối được tới ([^:]+)\.$/, (m) => `Couldn't connect to ${m[1]}.`],
   [/^Không gọi được (.+?): ([\s\S]+)$/, (m) => `Couldn't call ${m[1]}: ${m[2]}`],
 );
