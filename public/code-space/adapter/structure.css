@@ -408,7 +408,8 @@ html:is([data-ag-cs-theme="light"],[data-theme="light"]:not([data-ag-cs-theme]))
 .cs-foot-l{flex:1;gap:6px}
 /* Như chủ nhà gốc: bên trái là nút + và model, bên phải là quyền và nút gửi; Prism chèn cụm số đo vào giữa hai bên. Ai
    nhường chỗ là do đo chỗ thật (useFootFit ghi bậc ở data-yield): 1 hai vòng số đo vào menu ⋮, 2 nút chế độ còn biểu
-   tượng, 3 nút quyền còn biểu tượng (tên đầy đủ ở aria-label và menu), 4 mới tới tên của model.
+   tượng, rồi mức của model (data-name-only), 3 nút quyền còn biểu tượng (tên đầy đủ ở aria-label và menu), 4 mới tới
+   tên của model.
    Thanh hẹp hơn 440px thì Prism tự thu tên model (data-t): nút chế độ, thứ nhường trước nó, cũng còn biểu tượng; nút
    quyền giữ tên như ở chủ nhà gốc cho tới khi Prism thu nốt (dưới 360px). */
 .cs-foot-r[data-yield]:not([data-yield="0"])>

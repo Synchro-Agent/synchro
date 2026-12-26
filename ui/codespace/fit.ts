@@ -4,12 +4,13 @@
 // hàng gợi ý ở màn phiên mới. CSS theo bậc cỡ không đủ: tên model, số đo của Prism và ngôn ngữ đều đổi độ dài.
 import { useEffect, useLayoutEffect, type RefObject } from "react";
 
-// Thứ tự nhường chỗ của thanh dưới ô soạn, bậc sau gồm cả bậc trước: 1 hai vòng số đo, 2 tên chế độ, 3 tên quyền; vẫn
-// thiếu thì 4: cả tên model, còn biểu tượng hãng, đúng cách Prism thu khi thanh hẹp.
-const LAST = 4;
+// Thứ tự nhường chỗ của thanh dưới ô soạn, bậc sau gồm cả bậc trước: 1 hai vòng số đo, 2 tên chế độ, rồi mức của model
+// (vẫn đọc và đổi được trong bảng model), 3 tên quyền: người dùng cần thấy agent đang được tự làm tới đâu. Vẫn thiếu
+// thì 4: cả tên model, còn biểu tượng hãng, đúng cách Prism thu khi thanh hẹp.
+const STEPS: [number, boolean][] = [[0, false], [1, false], [2, false], [2, true], [3, false], [3, true]];
 
-/** Thanh dưới ô soạn: chọn bậc nhường nhỏ nhất mà tên và mức của model hiện trọn. Không bậc nào đủ cho cả mức thì lấy
- *  bậc nhỏ nhất đủ cho riêng tên và bỏ mức (data-name-only). Bậc ghi ở data-yield của ô phải, structure.css ẩn theo đó.
+/** Thanh dưới ô soạn: chọn bậc nhường nhỏ nhất mà tên model hiện trọn. Bậc nào bỏ mức của model thì
+ *  ghi data-name-only. Bậc ghi ở data-yield của ô phải, structure.css ẩn theo đó.
  *  Prism tự thu tên model khi thanh hẹp hơn 440px; lúc đó chỉ cần nút model không bị ép. */
 export function useFootFit(foot: RefObject<HTMLElement | null>) {
   useLayoutEffect(() => {
@@ -25,8 +26,8 @@ export function useFootFit(foot: RefObject<HTMLElement | null>) {
     };
     const fit = () => {
       if (!f.clientWidth) return;
-      for (const nameOnly of [false, true]) for (let n = 0; n < LAST; n++) if (set(n, nameOnly)) return;
-      set(LAST, false);
+      for (const [n, nameOnly] of STEPS) if (set(n, nameOnly)) return;
+      set(4, false);
     };
     fit();
     const ro = new ResizeObserver(fit);

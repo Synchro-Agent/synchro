@@ -19,6 +19,10 @@ await api("PATCH", "/api/code/prefs", { allowBypass: true, permMode: "auto" });
 const t = await openChrome({ base: B, port: Number(process.env.CDP_PORT ?? 9376), name: "levitate-cover",
   shots: SHOTS });
 const { P, ev } = t;
+// Tài khoản thử dùng chung với các bài khác: linh vật phải nói rõ là bật, không trông vào bài chạy trước để lại gì.
+const WORLD = JSON.stringify({ mascot: "quad-minis", features: { mascot: true } });
+await P("Page.addScriptToEvaluateOnNewDocument", { source: `if (location.origin === ${JSON.stringify(new URL(B).origin)})
+  localStorage.setItem("u:${uid}:codePrism", ${JSON.stringify(WORLD)});` });
 let pass = 0, fail = 0;
 const ok = (c, n, x = "") => {
   c ? pass++ : fail++;
@@ -55,9 +59,9 @@ const open = async (hash = "") => {
   await sleep(2500);
 };
 /** Làm một việc ở cả bốn bề rộng; hỏng ở một cỡ thì ghi lại rồi đo tiếp cỡ sau. */
-const eachSize = async (name, hash, f) => {
+const eachSize = async (name, hash, f, before) => {
   for (const [w, h] of SIZES) {
-    try { await t.size(w, h); await open(hash); await f(w); }
+    try { await t.size(w, h); await before?.(); await open(hash); await f(w); }
     catch (e) { ok(false, `${w}px: ${name}`, e.message); await t.shot(`loi-${name}-${w}`); }
   }
 };
@@ -136,16 +140,18 @@ try {
     }
     ok(looks > 5 && mascots > 0 && !hit, `${w}px: linh vật không đè thẻ danh sách việc`, { looks, mascots, hit });
     await idle(); await sleep(600);
-    // Cụm số đo đứng giữa: tên model có logo và chữ của nút quyền (thử nhãn dài hơn) vẫn đọc trọn nếu thanh đủ rộng.
+    // Cụm số đo đứng giữa, dài ngắn theo số liệu của lượt: tên model có logo luôn đọc trọn; chữ của nút quyền (thử nhãn
+    // dài hơn, chiếm thêm chừng 80px) không bao giờ bị cắt dở, và chỉ ẩn khi thanh thật sự không còn chỗ cho nó.
     const f = await ev(`(async () => {
       const bar = document.querySelector(".agy-composer-footer"), n = bar.querySelector(".cs-mtrig-n");
       const p = ${tid("permissions-selector-trigger")}.querySelector(".cs-chip-t"), k = p.firstChild, was = k.data;
       k.data = "Hỏi trước"; await new Promise((r) => setTimeout(r, 400));
       const cut = (e) => e.offsetWidth ? e.scrollWidth - e.clientWidth : "ẩn";
       const r = { w: bar.clientWidth, meters: !!document.querySelector("#ag-prism-pulse-bar")?.offsetWidth,
-        name: cut(n), perm: cut(p) };
+        name: cut(n), perm: cut(p), free: Math.round(bar.querySelector(".cs-foot-l").getBoundingClientRect().right
+          - bar.querySelector(".cs-mtrig").getBoundingClientRect().right) };
       k.data = was; return r; })()`);
-    if (f.w > 540) ok(f.meters && f.name <= 0 && f.perm <= 0, `${w}px: tên model và chữ của nút quyền đọc trọn`, f);
+    if (f.w > 540) ok(f.meters && f.name <= 0 && (f.perm <= 0 || (f.perm === "ẩn" && f.free < 80)), `${w}px: tên model và chữ của nút quyền đọc trọn`, f);
     if (!fills) {
       ok(await seen("bottom-terminal-panel"), `${w}px: còn chỗ cạnh hội thoại thì Terminal tự mở`);
       return;
@@ -159,7 +165,8 @@ try {
   });
 
   console.log("— danh sách phiên có tên nhánh");
-  await ev(`(() => { const k = "u:${uid}:p:codeList", l = JSON.parse(localStorage.getItem(k) ?? "[]");
+  // Đặt lại trước mỗi cỡ: trang vừa mở đồng bộ danh sách với máy chủ, phiên mẫu không có ở đó có thể đã bị bỏ.
+  const branches = () => ev(`(() => { const k = "u:${uid}:p:codeList", l = JSON.parse(localStorage.getItem(k) ?? "[]");
     const at = Date.now(), mine = ["main", "thu/nhanh-moi", "main", ""].map((branch, i) => ({ id: at - i - 1,
       title: "Phiên có nhánh " + (i + 1), upd: at - i, branch }));
     localStorage.setItem(k, JSON.stringify([...mine, ...l])); return 1; })()`);
@@ -172,11 +179,12 @@ try {
     const bad = rows.filter((r, i) => r.end > r.bottom + 0.5 || (rows[i + 1] && r.end > rows[i + 1].t));
     ok(rows.filter((r) => r.b).length >= 3 && !bad.length, `${w}px: tên nhánh nằm gọn trong hàng của nó`, bad);
     await both(`nhanh-${w}`);
-  });
+  }, branches);
 } catch (e) {
   fail++; console.log("  ✗ dừng giữa chừng:", e.message);
   await t.shot("err").catch((x) => console.log("không chụp được:", x.message));
 } finally {
+  await ev(`localStorage.removeItem("u:${uid}:codePrism")`).catch((e) => console.log("không dọn cấu hình:", e.message));
   await api("PATCH", "/api/code/prefs",
     { allowBypass: prefs?.allowBypass ?? false, permMode: prefs?.permMode ?? "auto" });
   t.close();
