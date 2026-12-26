@@ -1,5 +1,7 @@
 // Bản dịch cho các trạng thái lỗi, tải, trống và trợ năng (trang lỗi, thẻ lỗi của lượt chat, phiên hết hạn, làm quen tài khoản mới…).
 export const UX_VI2EN: Record<string, string> = {
+  "Đã dừng khi đang chờ mạng": "Stopped while waiting for the network",
+  "Nội dung quá dài cho một mã QR": "Too long for a QR code",
   "Đã lưu trữ đoạn chat": "Chat archived",
   "Đã đưa đoạn chat về danh sách": "Chat back in your list",
   "{m} lên làm trưởng nhóm: người trước chưa chạy được": "{m} now leads the team: the previous lead could not run",
@@ -13,8 +15,8 @@ export const UX_VI2EN: Record<string, string> = {
   "Giao diện và giọng đọc bạn đã chọn được giữ lại.": "Your look and voice choices are kept.",
   "Sửa tin chờ gửi": "Edit the waiting message",
   "Mã QR cho ứng dụng tạo mã": "QR code for your authenticator app",
-  "Quét mã này bằng ứng dụng tạo mã (Google Authenticator, Authy, 1Password…) rồi nhập mã ứng dụng hiện ra.":
-    "Scan this with your authenticator app (Google Authenticator, Authy, 1Password…), then enter the code it shows.",
+  "Quét bằng Google Authenticator, Authy hay ứng dụng tạo mã khác, rồi nhập mã nó hiện ra.":
+    "Scan with Google Authenticator, Authy or another authenticator app, then enter the code it shows.",
   "Không quét được? Nhập tay khóa này:": "Can't scan it? Type this key:",
   "Chép khóa này": "Copy key",
   "Mở ứng dụng tạo mã": "Open authenticator app",

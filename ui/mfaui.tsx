@@ -45,8 +45,8 @@ export function MfaRow({ Row, say }: { Row: (p: { t: React.ReactNode; d?: React.
       <div className="modal sm" style={{ width: "min(420px, 92vw)" }}>
         {st.step === "scan" && <>
           <h2 style={{ fontSize: "var(--fs-4)" }}>Turn on two-step verification</h2>
-          <p className="d">{tr("Quét mã này bằng ứng dụng tạo mã (Google Authenticator, Authy, 1Password…) rồi nhập mã "
-            + "ứng dụng hiện ra.")}</p>
+          <p className="d">
+            {tr("Quét bằng Google Authenticator, Authy hay ứng dụng tạo mã khác, rồi nhập mã nó hiện ra.")}</p>
           <div className="mfa-scan">
             <Qr text={st.uri} />
             <div>
