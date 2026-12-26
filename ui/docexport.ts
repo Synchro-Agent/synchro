@@ -194,8 +194,8 @@ function chartSvg(fig: Element): SVGSVGElement | null {
 
 // ---------------------------------------------------------------- tài liệu
 /**
- * Bản sao sạch của tài liệu đang hiện. md: bản Markdown gốc (trả tiêu đề về đúng cấp). to: nơi nhận — Word nhận công
- * thức dạng LaTeX (nối phẳng chữ thì 1/3 thành 13), trang in nhận MathML để trình duyệt tự vẽ.
+ * Bản sao sạch của tài liệu đang hiện. md: bản Markdown gốc (trả tiêu đề về đúng cấp). to: nơi nhận — trang in nhận
+ * MathML để trình duyệt tự vẽ, Word giữ thêm bản LaTeX trong đó để đổi thành phương trình (ui/mathtree.ts).
  */
 export function cleanDoc(el: Element, md: string, to: "print" | "word"): Element {
   const c = el.cloneNode(true) as Element;
@@ -217,9 +217,8 @@ export function cleanDoc(el: Element, md: string, to: "print" | "word"): Element
   c.querySelectorAll("li.task > .task-b").forEach((x) => x.replaceWith(...x.childNodes));
   // KaTeX để ba bản của một công thức cạnh nhau (MathML, LaTeX gốc, bản vẽ bằng HTML): chỉ giữ một.
   c.querySelectorAll(".katex").forEach((k) => {
-    const tex = k.querySelector("annotation"), math = k.querySelector("math");
-    if (to === "word") { k.replaceWith((tex?.textContent ?? k.textContent ?? "").trim()); return; }
-    tex?.remove();
+    const math = k.querySelector("math");
+    if (to === "print") math?.querySelector("annotation")?.remove();
     if (math) k.replaceWith(math);
   });
   // Hình tương tác chạy trong khung riêng, không in ra được: nói rõ thay vì để trống.
