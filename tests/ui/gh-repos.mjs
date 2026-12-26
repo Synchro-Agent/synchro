@@ -160,7 +160,14 @@ const openDialog = async (ready = `!!document.querySelector(".gh-grp")`) => {
   const btn = `[...document.querySelectorAll('[data-testid="project-header"]')]
     .find((e) => e.getBoundingClientRect().width)`;
   for (let i = 0; i < 15 && !(await ev(`!!${M}`)); i++) {
-    await click(btn, "GitHub button");
+    // Đầu khung hẹp (điện thoại) ẩn nút GitHub và đưa vào menu •••: mở từ đó như người dùng.
+    if (await ev(`!!${btn}`)) await click(btn, "GitHub button");
+    else {
+      const item = `document.querySelector('[data-testid="cs-head-github"]')`;
+      if (!(await ev(`!!${item}`))) await click(`document.querySelector('[data-testid="cs-head-more"]')`, "menu •••");
+      await until(`!!${item}`, 3000, "GitHub trong menu •••");
+      await click(item, "GitHub trong menu •••");
+    }
     // Chưa mở sau 2 giây: vòng lặp bấm lại.
     await until(`!!${M}`, 2000, "dialog").catch(() => false);
   }

@@ -11,7 +11,7 @@
 import { mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { login, openChrome, sleep } from "../lib/cdp.mjs";
+import { freshUsage, login, openChrome, pinModel, sleep } from "../lib/cdp.mjs";
 import { deskFake } from "../lib/deskfake.mjs";
 import { MEASURE, ROW, iconCheck, near, rowCheck } from "../lib/toprow.mjs";
 
@@ -46,7 +46,8 @@ const PILL = `(() => {
 const PAGE_ITEMS = new Set(["incognito", "products", "tasks", "browser", "chat-files", "more", "share"]);
 const pageItems = {};
 
-const { cookie } = await login(B);
+const { cookie, uid } = await login(B);
+freshUsage(uid);
 let t = null;
 try {
   t = await openChrome({ base: B, port: Number(process.env.CDP_PORT ?? 9383), name: "toprow", shots: SHOTS });
@@ -63,6 +64,7 @@ try {
     ok(!all.length, `${tag}: không có lỗi lúc chạy (ngoại lệ, console.error)`, all);
   };
   await t.P("Network.setCookie", { name: "synchro_session", value: cookie.split("=")[1], url: B });
+  await t.P("Page.addScriptToEvaluateOnNewDocument", { source: pinModel(uid) });
   await t.size(1280, 820);
   const ready = () => t.until(`!!document.querySelector(".composer textarea")
     && !!document.querySelector(".app>aside.sidebar")`, 120_000);
@@ -92,6 +94,13 @@ try {
   // cạnh đoạn chat), phóng to khi bảng đoạn chat thu gọn, rồi cửa sổ 760px (khung phủ cả cửa sổ).
   async function artifactCases(mode) {
     await t.size(1280, 820);
+    // Tự làm một artifact có đoạn chat riêng: artifact sẵn có của tài khoản dùng chung có thể không còn đoạn chat.
+    await goNew();
+    await t.ev(`document.querySelector(".composer textarea").focus()`);
+    await t.type("Làm trang web cho quán cà phê"); await t.key("Enter", "Enter", 13);
+    ok(await t.until(`!!document.querySelector(".art-card:not(.busy)") && !document.querySelector(".wl-status")`,
+      120_000), `${mode}: đoạn chat có một artifact`);
+    await t.shot(`${mode}-art-made`);
     await t.ev(`document.querySelector('.sidebar .nav [data-nav="artifacts"]')?.click()`);
     if (!(await t.until(`!!document.querySelector(".art-tile:not(.sk) .art-tile-open")`, 30_000))) {
       return ok(false, `${mode}: thư viện Artifacts có artifact để mở`);

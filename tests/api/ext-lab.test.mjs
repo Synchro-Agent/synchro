@@ -410,7 +410,8 @@ async function lab(name, act, o = {}) {
     // Chrome không giao diện trên Linux không vẽ khung hình cho tab ở nền dù trang được giữ thức; Chrome thật của
     // người dùng (có cửa sổ) và Chrome trên macOS thì vẽ, nên chỉ máy Linux bỏ qua đúng một kiểm này.
     if (process.platform === "linux") console.log(`  (Linux headless: bỏ qua kiểm số khung hình ở nền, đo được ${s.anim})`);
-    else ok(s.anim > 10, `tab của Synchro ở nền: trang vẫn vẽ, hoạt ảnh chạy (${s.anim} khung hình trong 0,6 giây)`, s.anim);
+    // Tab bị trình duyệt cho ngủ thì không vẽ khung nào (0–1). Máy đang bận vẽ thưa hơn máy rảnh, nên chỉ đòi có vẽ đều.
+    else ok(s.anim > 3, `tab của Synchro ở nền: trang vẫn vẽ, hoạt ảnh chạy (${s.anim} khung hình trong 0,6 giây)`, s.anim);
     for (let i = 0; i < 6; i++) await act({ action: "scroll", dy: 4000 });
     await sleep(300);
     ok((await st()).feed > feed0, "cuộn vô tận ở tab nền vẫn tải thêm bài", { before: feed0, after: (await st()).feed });
@@ -482,8 +483,15 @@ for (const target of TARGETS) {
       const code = (await api("POST", "/api/browser/ext", { op: "code" })).j.code;
       const { targetId } = await cdp("Target.createTarget", { url: `chrome-extension://${extId}/popup.html` });
       const { sessionId } = await cdp("Target.attachToTarget", { targetId, flatten: true });
-      await sleep(600);
-      await cdp("Runtime.evaluate", { expression: `(() => { document.querySelector('#code').value = ${JSON.stringify(code)}; document.querySelector('button.pri').click(); })()` }, sessionId);
+      // Cửa sổ tiện ích dựng ô nhập mã sau khi hỏi trạng thái: chờ ô có thật, không chờ một khoảng cố định.
+      const pair = `(() => { const c = document.querySelector("#code"), b = document.querySelector("button.pri");
+        if (!c || !b) return false;
+        c.value = ${JSON.stringify(code)}; b.click(); return true; })()`;
+      for (let i = 0; i < 80; i++) {
+        const r = await cdp("Runtime.evaluate", { expression: pair, returnByValue: true }, sessionId);
+        if (r.result?.value) break;
+        await sleep(250);
+      }
       for (let i = 0; i < 40 && !(await api("GET", "/api/browser/ext")).j?.connected; i++) await sleep(250);
       ok((await api("GET", "/api/browser/ext")).j?.connected, "tiện ích thật: ghép nối qua cửa sổ tiện ích");
       await cdp("Target.closeTarget", { targetId });
