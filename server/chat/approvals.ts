@@ -17,7 +17,9 @@ import type { Adapter, Call, Exec } from "./tools";
 export type Decision = "allow" | "chat" | "always" | "deny";
 // Lượt chat đang chờ người dùng duyệt công cụ: giữ trong bộ nhớ máy chủ tối đa 30 phút.
 // Mỗi lượt chờ giữ cả lịch sử và phiên connector: hết hạn thì tự bỏ bằng hẹn giờ riêng (unref), không đợi tới lần có người khác cần duyệt.
-type Pending = { uid: string; model: string; ad: Adapter; m: unknown[]; calls: Call[]; used: ToolRun["used"][]; step: number; x: Exec; at: number; timer?: ReturnType<typeof setTimeout> };
+type Pending = { uid: string; model: string; ad: Adapter; m: unknown[]; calls: Call[]; used: ToolRun["used"][]; step: number; x: Exec; at: number; timer?: ReturnType<typeof setTimeout>;
+  // Yêu cầu gốc của lượt: phần chạy tiếp không gửi lại câu hỏi, mà việc sau lượt (artifact, bộ nhớ, bộ não) cần nó.
+  asked?: Record<string, unknown> };
 const PENDING_TTL = Number(process.env.SYNCHRO_APPROVAL_TTL_MS) || 30 * 60_000;
 export const pending = new Map<string, Pending>();
 export function sweep() {

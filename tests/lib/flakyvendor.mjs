@@ -58,6 +58,7 @@ async function stream(a, kind, s) {
 /**
  * plan: { anthropic: [...], openai: [...], google: [...] } — mỗi phần tử là một bước ({ text, tool, drop, cut, wait,
  * status, json, refuse }) hay hàm (thân yêu cầu) → bước; hết danh sách thì trả { text: "Xong." }.
+ * plan.side: hàm (thân yêu cầu) → bước cho việc nền sau lượt; không có thì việc nền nhận "Xong.".
  * seen: yêu cầu đã nhận.
  */
 export async function flakyVendor(upstream) {
@@ -78,7 +79,7 @@ export async function flakyVendor(upstream) {
     // của kịch bản.
     const main = !!b.tools?.length;
     if (main) seen.push({ vendor, body: b });
-    const next = (main ? (plan[vendor] ??= []).shift() : null) ?? { text: "Xong." };
+    const next = (main ? (plan[vendor] ??= []).shift() : plan.side?.(b)) ?? { text: "Xong." };
     const s = typeof next === "function" ? await next(b) : next;
     if (s.wait) await sleep(s.wait);
     if (s.drop) return q.socket.destroy();
@@ -95,6 +96,10 @@ export async function flakyVendor(upstream) {
       const content = [...(s.text ? [{ type: "text", text: s.text }] : []), ...(use ? [use] : [])];
       return a.end(JSON.stringify({ type: "message", role: "assistant", content, usage: {},
         stop_reason: use ? "tool_use" : "end_turn" }));
+    }
+    if (kind === "responses") {
+      const content = [{ type: "output_text", text: s.text ?? "" }];
+      return a.end(JSON.stringify({ status: "completed", output: [{ type: "message", role: "assistant", content }] }));
     }
     const message = { role: "assistant", content: s.text ?? "" };
     a.end(JSON.stringify({ choices: [{ message, finish_reason: "stop" }] }));

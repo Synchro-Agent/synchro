@@ -1434,7 +1434,15 @@ function failedTurn(e: unknown, x: Exec | null, used: ToolRun["used"][]): Respon
 function keepArts(body: Parameters<RunExec>[0], user: UserRow, text: string) {
   if (body.incognito === true || (body.feature && body.feature !== "chat")) return;
   if (typeof body.conv !== "string" || !/^[\w-]{1,64}$/.test(body.conv)) return;
-  saveReplyArts(user, body.conv, text, assistantTexts(body.messages as Hist), body.artBase);
+  const before = Array.isArray(body.messages) ? assistantTexts(body.messages as Hist) : [];
+  saveReplyArts(user, body.conv, text, before, body.artBase);
+}
+
+/** Yêu cầu gốc của lượt đang chạy tiếp sau thẻ duyệt. Lựa chọn lúc hỏi (ẩn danh, đoạn chat) đứng trên những gì yêu cầu
+ *  chạy tiếp gửi lại. */
+function askedTurn(body: Parameters<RunExec>[0], user: UserRow): Parameters<RunExec>[0] {
+  const p = typeof body.resume === "string" ? pending.get(body.resume) : undefined;
+  return p?.asked && p.uid === user.id ? { ...body, ...p.asked } : body;
 }
 
 /** Chạy chat ở nền (lượt chạy bền): kiểm tra hạn mức như /api/llm rồi dùng chung chatPost. runs.ts lấy thẳng hàm này từ bản mô-đun
@@ -1444,18 +1452,20 @@ export const chatExec: RunExec = async (body, user) => {
   const over = subCli(body.model) ? null : overLimit(user);
   if (over && body.model === AUTO) body = { ...body, plansOnly: overLimit(user, "plans") ?? over };
   else if (over) return { http: 429, json: { error: over, usageLimit: true } };
-  const scope = { uid: user.id, feature: "chat" };
+  const scope = { uid: user.id, feature: "chat" }, turn = askedTurn(body, user);
   const res = await usageScope.run(scope, () => chatPost(body, { user }, scope));
   const json = await res.json();
+  const wait = pending.get(String(json?.approval?.id));
+  if (wait) wait.asked = turn;
   // Việc tự động chạy theo lịch không phải đoạn chat: không rút bộ nhớ hay chưng cất vào bộ não (kết quả các lần trước đã đi cùng lần chạy sau).
-  if (taskOf(body)) return { http: res.status, json };
-  if (res.status === 200 && typeof json?.text === "string") try { keepArts(body, user, json.text); } catch (e) {
+  if (taskOf(turn)) return { http: res.status, json };
+  if (res.status === 200 && typeof json?.text === "string") try { keepArts(turn, user, json.text); } catch (e) {
     console.error("[artifact] không lưu được artifact của câu trả lời", e);
   }
   // Rút bộ nhớ từ lượt vừa xong ở nền (không làm chậm câu trả lời).
-  if (res.status === 200 && useMemory(body, user) && typeof json?.text === "string") void learnFromTurn(user, lastUserText(body.messages), json.text).then((n) => (n ? rewarmAfterMemory(user) : undefined)).catch(() => {});
+  if (res.status === 200 && useMemory(turn, user) && typeof json?.text === "string") void learnFromTurn(user, lastUserText(turn.messages), json.text).then((n) => (n ? rewarmAfterMemory(user) : undefined)).catch(() => {});
   // Bộ não tổng hợp: ghi nhận đoạn chat để chưng cất thành một nhánh (chạy nền, không làm chậm câu trả lời).
-  if (res.status === 200 && json && typeof json === "object") try { afterTurn(user, body, json); } catch (e) { console.error("[brain]", e); }
+  if (res.status === 200 && json && typeof json === "object") try { afterTurn(user, turn, json); } catch (e) { console.error("[brain]", e); }
   return { http: res.status, json };
 };
 registerExec("chat", chatExec);
