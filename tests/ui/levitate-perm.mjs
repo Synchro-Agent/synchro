@@ -54,6 +54,8 @@ try {
   await click("permissions-preset-option-ask");
   const ask = await label();
   await click("permissions-selector-trigger");
+  // Menu vừa đóng mở lại ngay: chờ danh sách hiện rồi mới đọc.
+  await must(`!!document.querySelector('[data-testid^="permissions-preset-option-"]')`, 10000, "menu quyền mở lại");
   const autoId = await t.ev(`[...document.querySelectorAll('[data-testid^="permissions-preset-option-"]')]
     .map((e) => e.dataset.testid).find((x) => /auto/.test(x)) ?? null`);
   ok(!!autoId, "có lựa chọn Tự động để đổi qua lại", autoId);
