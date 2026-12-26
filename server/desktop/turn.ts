@@ -29,6 +29,8 @@ export type DeskTurn = {
   labels: Map<string, string>;
   rules: string;
   paused: boolean;
+  /** Máy Mac nói phiên này đang ở Toàn quyền (người dùng bật trên máy); thiếu hoặc không rõ: không. */
+  full: boolean;
   /** Phần của manifest để nơi gọi tự viết lời nhắc riêng (lượt của Levitate, server/desktop/codeturn.ts). */
   folders: DeskManifest["folders"];
   draft: string;
@@ -127,6 +129,7 @@ function fromManifest(
     seen: changes.commit,
     rules,
     paused,
+    full: !paused && origin === "desktop" && m.full === true,
     folders: m.folders,
     draft: m.draft,
     tree,

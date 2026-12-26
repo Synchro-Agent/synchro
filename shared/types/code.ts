@@ -3,7 +3,8 @@
 import type { CodeStyle } from "../codestyle";
 
 // Từ server/codestore.ts.
-export type PermMode = "ask" | "edits" | "auto";
+/** full (Toàn quyền): như auto, và không hỏi lại vì phiên đã đọc nội dung ngoài, trừ gửi đi và xóa. */
+export type PermMode = "ask" | "edits" | "auto" | "full";
 export type CookieMode = "keep" | "until-stop" | "session";
 export type CodePrefs = {
   /** Tự phân loại phiên: cần bạn / chờ xem lại / xong. */

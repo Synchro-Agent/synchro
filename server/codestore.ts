@@ -34,11 +34,13 @@ const host = (s: unknown) => {
 const hostList = (v: unknown) => [...new Set((Array.isArray(v) ? v : String(v ?? "").split(/[\s,]+/)).map(host).filter(Boolean))].slice(0, 300);
 const okPrefix = (s: unknown) => String(s ?? "").trim().replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^[-.]+|[-.]+$/g, "").slice(0, 40);
 
+export const isPermMode = (v: unknown): v is PermMode => v === "ask" || v === "edits" || v === "auto" || v === "full";
+
 /** Gộp và kiểm tra các trường hợp lệ (bỏ trường lạ, giữ giá trị cũ khi giá trị mới sai). */
 export function cleanPrefs(cur: CodePrefs, p: Record<string, unknown>): CodePrefs {
   const o = { ...cur };
   for (const k of ["classify", "sync", "allowBypass", "suggest", "siteAsk", "autoPr", "autoFix", "autoArchivePr"] as const) if (typeof p[k] === "boolean") o[k] = p[k] as boolean;
-  if (p.permMode === "ask" || p.permMode === "edits" || p.permMode === "auto") o.permMode = p.permMode;
+  if (isPermMode(p.permMode)) o.permMode = p.permMode;
   if (ARCHIVE_DAYS.includes(Number(p.archiveAfter))) o.archiveAfter = Number(p.archiveAfter);
   if (p.style === "default" || p.style === "explain" || p.style === "learn") o.style = p.style;
   if (p.cookies === "keep" || p.cookies === "until-stop" || p.cookies === "session") o.cookies = p.cookies;
@@ -46,7 +48,7 @@ export function cleanPrefs(cur: CodePrefs, p: Record<string, unknown>): CodePref
   if (p.blocked !== undefined) o.blocked = hostList(p.blocked);
   if (p.branchPrefix !== undefined) o.branchPrefix = okPrefix(p.branchPrefix);
   // Tắt "cho phép chế độ Tự động" thì phiên mới không được mặc định là Tự động.
-  if (!o.allowBypass && o.permMode === "auto") o.permMode = "edits";
+  if (!o.allowBypass && (o.permMode === "auto" || o.permMode === "full")) o.permMode = "edits";
   return o;
 }
 export function getPrefs(uid: string): CodePrefs {

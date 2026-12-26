@@ -49,7 +49,7 @@ export function answer(uid: string, id: string, a: Answer): boolean | string {
 
 // ------------------------------------------------------------------ chế độ quyền của Synchro Code
 export type Perm = { mode: PermMode; allow: string[] };
-const LEVEL: Record<PermMode, number> = { ask: 0, edits: 1, auto: 2 };
+const LEVEL: Record<PermMode, number> = { ask: 0, edits: 1, auto: 2, full: 3 };
 // Quyền của các lượt đang chạy (`uid:sid`): chính đối tượng mà chốt chặn của lượt đọc trước mỗi công cụ.
 const gp = globalThis as unknown as { __synchroLivePerms?: Map<string, Perm> };
 export const livePerms = (gp.__synchroLivePerms ??= new Map<string, Perm>());
@@ -67,7 +67,7 @@ export function tightenPerm(key: string, p: Perm): boolean {
 const GIT_PATH = /(^|[\\/])\s*(\.git\s*([\\/]|$)|HEAD\s*$)/i;
 /** Việc này có cần hỏi ở chế độ hiện tại không (null: làm luôn). */
 export function needAsk(perm: Perm, name: string, input: Record<string, unknown>): Omit<Ask, "id"> | null {
-  if (perm.mode === "auto") return null;
+  if (perm.mode === "auto" || perm.mode === "full") return null;
   if (name === "write_file" || name === "edit_file") {
     const p = String(input.path ?? ""), git = GIT_PATH.test(p), key = git ? `edit:${p}` : "edit";
     if (perm.allow.includes(key) || (perm.mode === "edits" && !git)) return null;
