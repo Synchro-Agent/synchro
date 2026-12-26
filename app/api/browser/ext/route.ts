@@ -2,7 +2,7 @@ import {
   AuthError, can, handle, limit, requireUser, sameOrigin, type UserRow,
 } from "../../../../server/authstore";
 import {
-  chromeDenied, extAllowed, extNotify, extOverview, newPairCode, removeDevice, setSurface, surfacePrefs,
+  chromeDenied, extAllowed, extNotify, extOverview, newPairCode, removeDevice, renameDevice, setSurface, surfacePrefs,
 } from "../../../../server/browserext";
 import { browserDefault, capsState } from "../../../../server/caps";
 import { surfaceOf } from "../../../../server/surface";
@@ -15,6 +15,7 @@ export const dynamic = "force-dynamic";
 // Desktop; here là nơi đang gọi. GET: các trình duyệt đã ghép nối, hai kết nối, trình duyệt nào đang làm gì, model mặc
 // định làm ở đâu. POST:
 // { op: "code" } mã ghép nối mới, thuộc nơi đang gọi · { op: "remove", id } gỡ một trình duyệt
+// { op: "rename", id, name } đặt tên cho một trình duyệt (trống: về tên tự báo)
 // { op: "stop", surface? } dừng việc Synchro đang làm trên Chrome ("task" là Autopilot). Trang mở từ trước khi có hai
 //   kết nối không ghi surface và chỉ có một nút Dừng chung: dừng mọi nơi
 // { op: "prefer", mine } nơi đang gọi có làm mặc định trên Chrome không
@@ -30,7 +31,7 @@ export const GET = handle(async (req) => {
   return Response.json(await overview(user, surfaceOf(req, session)));
 });
 
-type Body = { op?: string; id?: string; surface?: string; off?: boolean; mine?: boolean };
+type Body = { op?: string; id?: string; name?: string; surface?: string; off?: boolean; mine?: boolean };
 export const POST = handle(async (req) => {
   sameOrigin(req);
   const { user, session } = requireUser(req);
@@ -46,6 +47,11 @@ export const POST = handle(async (req) => {
       return Response.json(newPairCode(user.id, here));
     case "remove":
       if (!(await removeDevice(user.id, String(b.id ?? "")))) {
+        throw new AuthError("Không tìm thấy trình duyệt này.", 404);
+      }
+      return Response.json(await overview(user, here));
+    case "rename":
+      if (!renameDevice(user.id, String(b.id ?? ""), String(b.name ?? ""))) {
         throw new AuthError("Không tìm thấy trình duyệt này.", 404);
       }
       return Response.json(await overview(user, here));

@@ -5,6 +5,7 @@ import "server-only";
 import crypto from "node:crypto";
 import { AuthError, can, db, deniedMsg, getUser, type UserRow } from "./authstore";
 import { agent, wsConfigured } from "./workspace";
+import { extensionVersion } from "../extension/build.mjs";
 import {
   asSurface, isSurface, otherSurface, type Lane, type Surface,
 } from "../shared/surface";
@@ -12,7 +13,8 @@ import {
 // Hai nơi dùng Synchro (web, Synchro Desktop) mỗi nơi có kết nối riêng trong tiện ích: mã ghép nối ghi nơi tạo ra nó,
 // trình duyệt ghép bằng mã đó thuộc nơi đó. Nơi chưa có kết nối dùng chung kết nối của nơi kia (dịch vụ workspace
 // chọn).
-// Bảng: db/migrations 001 (browser_devices, browser_pair_codes), 007 (surface, install), 008 (browser_surface).
+// Bảng: db/migrations 001 (browser_devices, browser_pair_codes), 007 (surface, install), 008 (browser_surface),
+// 018 (label).
 function init() {
   return db();
 }
@@ -22,10 +24,10 @@ export type Device = {
 };
 type Row = {
   id: string; user_id: string; token_hash: string; name: string; browser: string | null; created_at: number;
-  last_seen: number | null; surface: string | null; install: string | null;
+  last_seen: number | null; surface: string | null; install: string | null; label: string | null;
 };
 const pub = (r: Row): Device => ({
-  id: r.id, name: r.name, browser: r.browser, createdAt: r.created_at, lastSeen: r.last_seen,
+  id: r.id, name: r.label || r.name, browser: r.browser, createdAt: r.created_at, lastSeen: r.last_seen,
   surface: asSurface(r.surface),
 });
 const sha = (s: string) => crypto.createHash("sha256").update(s).digest("hex");
@@ -36,7 +38,7 @@ export const CODE_TTL = 10 * 60_000;
 /** Mỗi tài khoản ghép nối tối đa chừng này trình duyệt (tính cả hai nơi). */
 export const MAX_DEVICES = 20;
 export const TOO_MANY_DEVICES =
-  "Tài khoản đã ghép nối 20 trình duyệt. Gỡ bớt trong Cài đặt → Khả năng.";
+  "Tài khoản đã ghép nối 20 trình duyệt. Gỡ bớt trong Cài đặt → Extension.";
 // Mã của bản tiện ích đang cài (tiện ích tự tạo một lần): ghép lại cùng một trình duyệt thì thay dòng cũ, không để lại
 // một trình duyệt "Ngoại tuyến" không còn ai dùng. Giá trị lạ thì coi như không có.
 const installOf = (v: unknown) => (typeof v === "string" && /^[\w-]{8,64}$/.test(v) ? v : null);
@@ -111,7 +113,7 @@ export function redeemPairCode(code: unknown, meta: { name?: unknown; browser?: 
     if (!row || row.expires_at < Date.now()) {
       // Một chuỗi liền: bảng dịch tra đúng cả câu này.
       throw new AuthError(
-        "Mã ghép nối không đúng hoặc đã hết hạn. Lấy mã mới trong Synchro: Cài đặt → Khả năng → Trình duyệt của bạn.",
+        "Mã ghép nối không đúng hoặc đã hết hạn. Lấy mã mới trong Synchro: Cài đặt → Extension.",
         400,
       );
     }
@@ -172,6 +174,13 @@ export function touchDevice(id: string, meta: { name?: unknown; browser?: unknow
     .run(Date.now(), name, browser, installOf(meta.install), id);
 }
 
+/** Đặt tên dễ nhớ cho một trình duyệt; để trống thì trở lại tên tiện ích tự báo (cập nhật mỗi lần nối). */
+export function renameDevice(uid: string, id: string, name: string) {
+  const label = name.replace(/\s+/g, " ").trim().slice(0, 60) || null;
+  return init().prepare("UPDATE browser_devices SET label = ? WHERE user_id = ? AND id = ?")
+    .run(label, uid, id).changes > 0;
+}
+
 /** Gỡ một thiết bị (đóng luôn kết nối đang mở của nó). */
 export async function removeDevice(uid: string, id: string) {
   const r = init().prepare("DELETE FROM browser_devices WHERE user_id = ? AND id = ?").run(uid, id);
@@ -199,7 +208,9 @@ export type ExtLive = {
   surface?: Surface; lane?: Partial<Record<Lane, LaneLive>>;
 };
 // recent: có kết nối vừa rớt trong vài phút qua, thường tự nối lại ngay (dịch vụ workspace bản trước không gửi).
-type Live = { connected: boolean; device: string | null; devices: ExtLive[]; recent?: boolean };
+// log: vài thao tác gần nhất, mới nhất đứng đầu; chỉ nằm trong bộ nhớ của dịch vụ workspace (bản trước không gửi).
+type Done = { s: Lane; d: string; kind: string; label: string; at: number };
+type Live = { connected: boolean; device: string | null; devices: ExtLive[]; recent?: boolean; log?: Done[] };
 /** Thiết bị đang kết nối (theo dịch vụ workspace). */
 export async function extLive(uid: string): Promise<Live> {
   const none: Live = { connected: false, device: null, devices: [] };
@@ -249,6 +260,17 @@ export function surfaceViews(
   };
   return { web: view("web"), desktop: view("desktop") };
 }
+let latest: string | null | undefined;
+function latestVersion() {
+  if (latest === undefined) {
+    // Không đọc được tệp của tiện ích (bản dựng thiếu thư mục extension/): không nhắc cập nhật, mọi thứ khác vẫn chạy.
+    try { latest = extensionVersion(process.cwd()); } catch (e) {
+      console.error("[browserext] không đọc được số bản tiện ích:", (e as Error).message);
+      latest = null;
+    }
+  }
+  return latest;
+}
 /** Danh sách thiết bị kèm trạng thái kết nối, cho Cài đặt và khung trình duyệt. */
 export async function extOverview(uid: string, mine = false) {
   const live = await extLive(uid);
@@ -264,6 +286,7 @@ export async function extOverview(uid: string, mine = false) {
   const tasks = live.devices.map((l) => l.lane?.task);
   const task = tasks.find((l) => l?.status.acting) ?? tasks.find((l) => l?.status.paused);
   return {
+    latest: latestVersion(), log: locked ? [] : (live.log ?? []).filter((x) => rows.some((d) => d.id === x.d)),
     allowed: extAllowed() && !locked, locked, connected: live.connected && !locked, devices,
     surfaces: surfaceViews(rows, locked ? [] : live.devices, surfacePrefs(uid), mine),
     // Autopilot làm trên làn riêng, không thuộc nơi nào: có nó thì giao diện hiện một dòng riêng kèm nút Dừng.

@@ -32,6 +32,8 @@ const STICKY_WAIT_MS = 5_000, STICKY_MS = 10 * 60_000;
 // Tiện ích báo { t: "ka" } mỗi 20 giây. Im lâu hơn chừng này là máy đã ngủ hay mất mạng mà cổng chưa kịp đóng: coi như
 // đã rớt. Để nguyên thì thao tác chờ hết giờ mới biết, còn giao diện vẫn ghi "Đã kết nối".
 const SILENT_MS = 65_000;
+// Số thao tác gần nhất giữ lại cho mục Hoạt động gần đây trong Cài đặt → Extension.
+const LOG_MAX = 12;
 const LANES = new Set(["web", "desktop", "task"]);
 const laneOf = (v) => (LANES.has(v) ? v : "");
 const surfaceOf = (v) => (v === "desktop" ? "desktop" : "web");
@@ -47,6 +49,7 @@ export function createRelay({ log = () => {}, stickyWait = STICKY_WAIT_MS, silen
   const gone = new Map(); // u -> Map<d, { at, s, c }>: kết nối vừa mất, có thể sắp nối lại
   const waiting = new Map(); // u -> Set<{ s, test, done, stop }>: thao tác đang đợi một kết nối nối lại
   const sticky = new Map(); // "u|s|turn" -> { d, at }: kết nối lượt này đang dùng
+  const logs = new Map(); // u -> thao tác gần nhất ở mọi kết nối, mới nhất đứng đầu; không ghi ra đĩa
   let seq = 0;
   // Kết nối im quá lâu: bỏ ngay ở đây, sự kiện close của một cổng đã chết có khi nửa phút sau mới tới.
   function sweep(u) {
@@ -164,6 +167,7 @@ export function createRelay({ log = () => {}, stickyWait = STICKY_WAIT_MS, silen
           kind: String(j.kind ?? "").slice(0, 20), label: String(j.label ?? "").slice(0, 200), at: Date.now(),
         };
         laneState(c, laneIn(c, j)).last = c.last;
+        logs.set(c.u, [{ s: laneIn(c, j), d: c.d, ...c.last }, ...(logs.get(c.u) ?? [])].slice(0, LOG_MAX));
         break;
       case "stopped": {
         // Có làn: chỉ thao tác của làn đó dừng. Bản cũ không ghi làn: nút Dừng của nó dừng tất cả.
@@ -248,6 +252,7 @@ export function createRelay({ log = () => {}, stickyWait = STICKY_WAIT_MS, silen
     const cur = pick(u);
     return {
       connected: !!cur, device: cur?.d ?? null, recent: recent(u, () => true),
+      log: logs.get(u) ?? [],
       devices: conns(u).map((c) => ({
         id: c.d, ...c.hello, ...c.status, since: c.at, seen: c.seen, last: c.last, active: c === cur, surface: c.s,
         lanes: !!c.lanes, lane: c.lane,
@@ -292,6 +297,7 @@ export function createRelay({ log = () => {}, stickyWait = STICKY_WAIT_MS, silen
   }
   // Gỡ thiết bị: đóng kết nối của thiết bị đó (vé cũ hết hạn sau một phút, tiện ích không lấy được vé mới).
   const kick = (u, d) => {
+    logs.set(u, (logs.get(u) ?? []).filter((x) => x.d !== d));
     for (const [k, x] of [...sticky]) if (x.d === d && k.startsWith(`${u}|`)) sticky.delete(k);
     gone.get(u)?.delete(d);
     const c = users.get(u)?.get(d);

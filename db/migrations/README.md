@@ -49,3 +49,5 @@ Một tệp mà mọi thứ nó khai đã có sẵn thì bộ chạy chỉ ghi `
 - `016_ship.columns.json`: trang nhiều tệp trong `apps` (`kind`, `rev`, `rev_at`, `entry`, `source`, `draft`: bản đang
   xem trước chưa công khai, `blocked_at`: quản trị viên đã gỡ), hạn và số lượt xem của liên kết chia sẻ (`shares`), loại
   của báo cáo (`share_reports.kind`, trống là phiên chia sẻ).
+- `018_ext_label.columns.json`: tên người dùng tự đặt cho một trình duyệt đã ghép nối (`browser_devices.label`); trống
+  thì dùng tên tiện ích tự báo.
