@@ -44,6 +44,12 @@ export function getArtifactByIdent(uid: string, conv: string, ident: string): Ar
 /** Người dùng chọn xóa cả artifact khi xóa đoạn chat. */
 export const removeConvArtifacts = (uid: string, conv: string) => init().prepare("DELETE FROM artifacts WHERE user_id = ? AND conv = ?").run(uid, conv).changes;
 
+/** Tên các artifact không lưu được vì quá dài: người dùng cần biết chúng chỉ còn trong đoạn chat. */
+export const tooLong = (items: unknown[]) => items.flatMap((x) => {
+  const o = x as Partial<ArtInput> | null;
+  return typeof o?.content === "string" && o.content.length > ART_LIMITS.content ? [String(o.title ?? "").slice(0, 200)] : [];
+});
+
 export type ArtInput = { ident: string; title: string; type: ArtType; lang?: string | null; content: string };
 export function validArt(x: unknown): ArtInput | null {
   const o = x as Partial<ArtInput>;
@@ -56,6 +62,8 @@ export function validArt(x: unknown): ArtInput | null {
   return { ident: o.ident, title: o.title.trim(), type: o.type as ArtType, lang, content: o.content };
 }
 
+// Đủ số mục thì không nhận thêm, chứ không lặng lẽ xóa artifact cũ nhất của người dùng để lấy chỗ.
+const MANY = `Trang Artifacts đã đủ ${ART_LIMITS.perUser} mục nên sản phẩm mới chỉ còn trong đoạn chat. Hãy xóa bớt để lưu tiếp.`;
 const FULL = "Artifact của bạn đã dùng hết dung lượng. Hãy xóa bớt ở trang Artifacts rồi thử lại.";
 // Đọc tổng dung lượng phải giải nén cả cột: chỉ đo lại mỗi phút, giữa các lần cộng dồn phần vừa ghi (ghi đè bản cũ thì đếm dư một chút, không sao).
 const usedCache = new Map<string, { b: number; at: number }>();
@@ -95,10 +103,7 @@ export function saveArtifact(uid: string, conv: string, a: ArtInput, opts?: { ma
 function addArtifact(uid: string, conv: string, a: ArtInput, versions: ArtVersion[]): string {
   const d = init();
   const n = (d.prepare("SELECT COUNT(*) AS n FROM artifacts WHERE user_id = ?").get(uid) as { n: number }).n;
-  if (n >= ART_LIMITS.perUser) {
-    const old = d.prepare("SELECT id FROM artifacts WHERE user_id = ? ORDER BY updated_at ASC LIMIT 1").get(uid) as { id: string } | undefined;
-    if (old) d.prepare("DELETE FROM artifacts WHERE id = ?").run(old.id);
-  }
+  if (n >= ART_LIMITS.perUser) throw new AuthError(MANY, 413);
   const id = randomToken(12);
   d.prepare(`INSERT INTO artifacts (id, user_id, conv, ident, title, type, lang, versions, created_at, updated_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
