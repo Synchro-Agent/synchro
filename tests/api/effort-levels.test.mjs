@@ -1,5 +1,5 @@
-// Mức nỗ lực theo từng model (shared/effortlevels.ts, shared/catalog.ts): bộ chọn chỉ hiện mức có tác dụng thật, máy chủ
-// chỉ gửi mức model nhận. Không cần máy chủ. Chạy: node tests/api/effort-levels.test.mjs
+// Mức nỗ lực theo từng model (shared/effortlevels.ts, shared/catalog.ts): bộ chọn chỉ hiện mức có tác dụng thật, máy
+// chủ chỉ gửi mức model nhận. Không cần máy chủ. Chạy: node tests/api/effort-levels.test.mjs
 import { loadTs } from "../lib/ts.mjs";
 
 let pass = 0, fail = 0;
@@ -14,17 +14,21 @@ const L = (kind, id, said) => effortLevels(kind, id, said).join(" ");
 console.log("1. Từng model theo tài liệu của hãng");
 const five = "low medium high extra max", three = "low medium high";
 for (const [kind, id, want] of [
-  ["anthropic", "claude-opus-5-6", five], ["anthropic", "claude-haiku-5-5", five], ["anthropic", "claude-opus-4-7", five],
+  ["anthropic", "claude-opus-5-6", five], ["anthropic", "claude-haiku-5-5", five], ["anthropic", "claude-opus-4-7",
+    five],
   ["anthropic", "claude-opus-4-6", "low medium high max"], ["anthropic", "claude-sonnet-4-6", "low medium high max"],
   ["anthropic", "claude-opus-4-5-20251101", three], ["anthropic", "claude-haiku-4-5-20251001", ""],
-  ["anthropic", "claude-sonnet-4-20250514", ""], ["anthropic", "claude-3-5-haiku-20241022", ""], ["anthropic", "opus", five],
+  ["anthropic", "claude-sonnet-4-20250514", ""], ["anthropic", "claude-3-5-haiku-20241022", ""],
+    ["anthropic", "opus", five],
   ["openai", "gpt-6.1-sol", five], ["openai", "gpt-6-luna", five], ["openai", "gpt-5.6-terra", five],
-  ["openai", "gpt-5.5", "low medium high extra"], ["openai", "gpt-5.5-pro", "medium high extra"], ["openai", "gpt-5.1", three],
+  ["openai", "gpt-5.5", "low medium high extra"], ["openai", "gpt-5.5-pro", "medium high extra"],
+    ["openai", "gpt-5.1", three],
   ["openai", "gpt-5-pro", "high"], ["openai", "o3", three], ["openai", "gpt-4.1", ""], ["openai", "gpt-4o", ""],
   ["openai", "chat-latest", ""],
   ["google", "gemini-4-neon", "low medium high extra"], ["google", "gemini-helium", "minimal low medium high extra"],
   ["google", "gemini-4-carbon", three], ["google", "gemini-3.8-flash", three],
-  ["google", "gemini-3.6-flash", "minimal low medium high"], ["google", "gemini-3.1-flash-lite", "minimal low medium high"],
+  ["google", "gemini-3.6-flash", "minimal low medium high"],
+    ["google", "gemini-3.1-flash-lite", "minimal low medium high"],
   ["google", "gemini-3.1-pro-preview", three], ["google", "gemini-3-pro-preview", "low high"],
   ["xai", "grok-4.7", "low medium high extra"], ["xai", "grok-4.5", three], ["xai", "grok-4.3", "low medium"],
   ["xai", "grok-4.20-0309-reasoning", ""], ["xai", "grok-build-0.1", ""],

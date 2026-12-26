@@ -1474,13 +1474,13 @@ Object.assign(VI2EN, {
     "When off, Desktop chats don't use your Chrome. Autopilot is unaffected.",
   "Tiện ích có bản mới: tải về, chép đè vào thư mục cũ rồi bấm tải lại.":
     "Extension update: download it, overwrite the old folder, then press reload.",
-  "Tài khoản đã ghép nối 20 trình duyệt. Gỡ bớt trong Cài đặt → Khả năng.":
-    "This account has 20 paired browsers. Remove some in Settings → Capabilities.",
+  "Tài khoản đã ghép nối 20 trình duyệt. Gỡ bớt trong Cài đặt → Extension.":
+    "This account has 20 paired browsers. Remove some in Settings → Extension.",
   "Chrome đang tắt ở đây": "Chrome is off here",
   "Tab đang được dùng": "Tab in use",
   "Chrome chưa kết nối": "Chrome not connected", "Trình duyệt của Synchro bị khóa": "Synchro's browser is locked", "Không thấy tệp": "File not found", "Tên tệp đính kèm trong chat": "Name of a file attached in the chat",
   "Mã ghép nối gồm 8 ký tự, ví dụ ABCD-EFGH.": "The pairing code has 8 characters, like ABCD-EFGH.",
-  "Mã ghép nối không đúng hoặc đã hết hạn. Lấy mã mới trong Synchro: Cài đặt → Khả năng → Trình duyệt của bạn.": "That pairing code is wrong or has expired. Get a new one in Synchro: Settings → Capabilities → Your browser.",
+  "Mã ghép nối không đúng hoặc đã hết hạn. Lấy mã mới trong Synchro: Cài đặt → Extension.": "That pairing code is wrong or has expired. Get a new one in Synchro: Settings → Extension.",
   "Tài khoản không còn dùng được.": "This account can no longer be used.", "Thiếu khóa của tiện ích.": "The extension key is missing.",
   "Trình duyệt này đã bị gỡ khỏi Synchro. Ghép nối lại bằng mã mới.": "This browser was removed from Synchro. Pair it again with a new code.",
   "Không tìm thấy trình duyệt này.": "Browser not found.", "Máy chủ Synchro này chưa bật dịch vụ workspace.": "This Synchro server has no workspace service yet.",

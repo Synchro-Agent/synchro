@@ -1,5 +1,6 @@
-// Mức nỗ lực thật của từng model, theo tài liệu công khai của hãng (tháng 12/2026): bộ chọn chỉ hiện mức có tác dụng, và
-// máy chủ chỉ gửi mức model nhận. Hãng tự báo khả năng (Claude, danh sách model của Codex) thì tin lời hãng hơn bảng này.
+// Mức nỗ lực thật của từng model, theo tài liệu công khai của hãng (tháng 12/2026): bộ chọn chỉ hiện mức có tác dụng,
+// và máy chủ chỉ gửi mức model nhận. Hãng tự báo khả năng (Claude, danh sách model của Codex) thì tin lời hãng hơn
+// bảng này.
 // - Claude: năm mức từ 4.7; Opus 4.6 và Sonnet 4.6 không có xhigh; Opus 4.5 tới high; đời cũ hơn không có.
 // - OpenAI: max từ GPT-5.6; xhigh từ 5.2; GPT-5 và 5.1 tới high; bản pro bắt đầu từ medium; GPT-4, bản chat không có.
 // - Gemini: low / medium / high; thêm xhigh ở Neon, Helium, Hydrogen; thêm minimal ở các bản Flash và Helium.

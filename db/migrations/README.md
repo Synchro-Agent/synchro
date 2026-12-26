@@ -49,3 +49,5 @@ Một tệp mà mọi thứ nó khai đã có sẵn thì bộ chạy chỉ ghi `
   tiếp, tính lại theo thời lượng khi đóng (`speech_holds`).
 - `016_task_hold.columns.json`: việc tự động ghim một gói mà hãng đã từ chối phiên đăng nhập (`tasks.hold`): số lần bị từ
   chối, và việc đã tự tạm dừng vì thế để đăng nhập lại là chạy tiếp.
+- `017_ext_label.columns.json`: tên người dùng tự đặt cho một trình duyệt đã ghép nối (`browser_devices.label`); trống
+  thì dùng tên tiện ích tự báo.
