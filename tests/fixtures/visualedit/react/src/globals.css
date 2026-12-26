@@ -1,0 +1,5 @@
+@import "tailwindcss";
+@theme { --color-brand: oklch(0.62 0.19 259); --font-sans: "Inter", sans-serif; }
+:root { --radius: 0.625rem; --primary: 222 47% 11%; }
+.dark { --primary: 210 40% 98%; }
+.foot { color: #64748b; }
