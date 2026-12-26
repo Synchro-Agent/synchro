@@ -128,11 +128,9 @@ html body .st .st-go svg{transition:transform var(--ds-mid) var(--ds-ease)}
 @media (max-width:640px){
   .tk-tabs .pl-seg button{padding:0 10px}
   /* Cơ sở 104px vừa chữ "Mọi việc" cùng mũi tên: flex:1 tính cơ sở là 0 nên hàng không xuống dòng mà bóp ô lọc còn
-     28px. */
-  .dd.tk-filter{max-width:100%;flex:1 1 104px}
+     28px. Dưới 360px ba thứ không vừa một hàng: cơ sở nhảy lên 100%, ô lọc nhận trọn một hàng, hai nút ở hàng dưới. */
+  .dd.tk-filter{max-width:100%;flex:1 1 clamp(104px,(360px - 100vw)*999,100%)}
 }
-/* Máy hẹp nhất: ba thứ không vừa một hàng thì ô lọc nhận trọn một hàng, hai nút ở hàng dưới. */
-@media (max-width:359px){.tk-page .dd.tk-filter{max-width:100%;flex-basis:100%}}
 .tk-tabs>.ds-seg{margin-right:auto}
 /* Hẹp thì nút chọn hàng loạt chỉ còn biểu tượng (như ở Kho kỹ năng) để ô lọc và hai nút vừa một hàng, nút này không rơi
    xuống một hàng riêng. */

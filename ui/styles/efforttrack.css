@@ -41,13 +41,12 @@
 .et-names>span.on{color:var(--ds-ink)}
 .et-names>span.locked{opacity:.45}
 /* Chừa sẵn chỗ một dòng (hai dòng ở điện thoại rất hẹp): kéo qua các mức mà chữ dài ngắn khác nhau thì menu không giật. */
-.eff-n{margin:2px 0 0;font-size:var(--fs-1);line-height:18px;min-height:18px;color:var(--ds-muted)}
+.eff-n{margin:2px 0 0;font-size:var(--fs-1);line-height:18px;min-height:clamp(18px,(360px - 100vw)*99,36px);
+  color:var(--ds-muted)}
+.eff-cap{min-height:18px}
 .eff-cap{display:flex;align-items:center;gap:6px;transition:color var(--sy-dur-2) var(--sy-ease-out)}
 .eff-cap svg{flex:none}
 .eff-cap.hit{color:var(--ds-ink)}
-@media (max-width:359px){
-  .eff-n:not(.eff-cap){min-height:36px}
-}
 @media (pointer:coarse){
   .et{min-height:56px}
   .et-rail{top:16px}
