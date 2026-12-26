@@ -63,12 +63,11 @@ html[data-code-space],html[data-code-space] body{height:100%;overflow:hidden;bac
   font-family:var(--font-sans)}
 /* Khung chờ trước khi trang chạy mã: đúng nền sáng hay tối của chủ nhà (data-theme đã đặt trước lần vẽ đầu). */
 .cs-boot{background:var(--background)}
-html[data-desktop]:not([data-fullscreen]) .cs-root{padding-top:var(--top-row)}
 .cs-flex{flex:1}
 .cs-split{flex:1;min-height:0;display:flex}
-.cs-side{width:256px;flex:none;display:flex;flex-direction:column;min-height:0;background:var(--sidebar);
+.cs-side{width:260px;flex:none;display:flex;flex-direction:column;min-height:0;background:var(--sidebar);
   border-right:1px solid var(--border);transition:margin-left .22s var(--ag-ease-out,ease)}
-.cs-split[data-collapsed] .cs-side{margin-left:-256px}
+.cs-split[data-collapsed] .cs-side{margin-left:-260px}
 .cs-sash{width:0;flex:none}
 .cs-side-top{display:flex;align-items:center;gap:4px;height:40px;padding:0 10px 0 12px;flex:none}
 /* Ô biểu tượng của chủ nhà 28x28 (như ô logo của cửa sổ chủ nhà gốc), tên không gian đứng sau, nét mảnh. */
@@ -131,18 +130,14 @@ html[data-ag-cs-style] .cs-row>.cs-spin{border:0}
 
 /* aux-pane-split của chủ nhà là hàng ngang: cột chính bên trái, Prism Dock ghim (Ch20) gắn làm con cuối bên phải. */
 .cs-main{flex:1;min-width:0;display:flex;flex-direction:row;min-height:0}
-.cs-mainbody{flex:1;min-height:0;min-width:0;display:flex;flex-direction:column}
+.cs-mainbody{flex:1;min-height:0;min-width:min(420px,100%);display:flex;flex-direction:column}
 /* Dải đầu khung có nền riêng như chủ nhà gốc: ảnh nền của Prism không lọt sau tên phiên và cụm nút. */
 .cs-head{display:flex;align-items:center;gap:8px;height:40px;padding:0 12px;flex:none;background:var(--background)}
 .cs-head-lead{flex:1;min-width:0;display:flex;align-items:center;gap:8px}
-/* Tên phiên chỉ rộng bằng chữ của nó (nền lúc rê không trải hết đầu khung); phần thừa đẩy GitHub về bên phải. */
-.cs-crumb{flex:0 1 auto;min-width:64px;margin-right:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+/* Tên phiên chỉ rộng bằng chữ của nó: nền lúc rê không trải hết đầu khung, mũi tên mở menu đứng ngay sau chữ. */
+.cs-crumb{flex:0 1 auto;min-width:64px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
   font-size:14px;color:var(--secondary-foreground)}
 .cs-tools{display:flex;align-items:center;gap:6px}
-.cs-exit{display:flex;align-items:center;gap:6px;height:28px;padding:0 12px;border-radius:999px;font:inherit;
-  font-size:12.5px;flex:none;white-space:nowrap;
-  color:var(--foreground);background:none;cursor:pointer;border:1px solid var(--border)}
-.cs-exit:hover{background:var(--secondary)}
 .cs-stage{flex:1;min-height:0;display:flex;flex-direction:column;position:relative}
 
 .cs-conv{flex:1;min-height:0;display:flex;flex-direction:column;position:relative}
@@ -533,8 +528,6 @@ html:is([data-ag-cs-theme="light"],[data-theme="light"]:not([data-ag-cs-theme]))
 @media (max-width:1100px){
   .cs-toast{right:auto;bottom:auto;left:50%;top:64px;translate:-50% 0;width:max-content}
 }
-/* App máy tính có thêm thanh thư mục trên đầu khung: thông báo đứng dưới cả hai thanh. */
-@media (max-width:1100px){ .cs-toast[data-cs-desk]{top:136px} }
 /* Prism Dock (420px bên phải, lớp 9992) đang mở: thông báo đứng cạnh Dock; màn hẹp Dock phủ kín thì nằm trên Dock. */
 html[data-code-space][data-cs-dock-open] .cs-toast{z-index:9993}
 @media (min-width:1101px){
@@ -550,7 +543,6 @@ html[data-code-space][data-cs-dock-open] .cs-toast{z-index:9993}
   /* Bóng chỉ có khi ngăn kéo mở: đóng rồi mà còn bóng thì mép trái trang có một dải xám. */
   .cs-split[data-drawer] .cs-side{translate:0 0;box-shadow:0 18px 48px -12px #0009}
   .cs-scrim{display:block;position:absolute;inset:0;z-index:29;background:#0006}
-  .cs-head{padding:0 10px}
   .cs-dock{padding-bottom:12px}
   .cs-home-col{padding:0 14px 8px}
 }
@@ -1006,27 +998,15 @@ html[data-code-space][data-cs-hud] .cs-tips{visibility:hidden}
 .cs-pad{padding:14px}
 .cs-wrap{flex-wrap:wrap}
 .cs-icon[aria-pressed="true"]{background:var(--secondary);color:var(--foreground)}
-.cs-proj{flex:none;display:flex;align-items:center;gap:2px;min-width:0;max-width:40%}
-.cs-proj-b{display:flex;align-items:center;gap:6px;min-width:0;height:28px;padding:0 8px;border:0;border-radius:8px;
-  background:none;color:inherit;font:inherit;font-size:13px;cursor:pointer}
-.cs-proj-b:hover{background:var(--secondary)}
 .cs-wsnote{display:flex;align-items:center;gap:8px;margin:0 16px 8px;padding:8px 10px;font-size:13px}
 .cs-work{position:relative;flex:1;min-height:0;display:flex}
-/* Hội thoại giữ tối thiểu 420px: khung bên phải co lại (tới 320px) khi bảng tổng quan cùng mở, không ép hội thoại. */
-.cs-work>.cs-stage{flex:1;min-width:min(420px,100%)}
-.cs-work[data-max]>.cs-stage,.cs-work[data-max]>.cs-ovw{display:none}
+.cs-work>.cs-stage{flex:1;min-width:0}
 /* Bảng tổng quan đứng cạnh hội thoại nhưng vầng sáng của Prism vẫn trải dưới nó: khung hội thoại rộng thêm đúng chỗ của
    bảng (300 + viền 2 + lề 10) và chừa lại chỗ đó bằng lề trong, nên nền không bị cắt thành một vạch dọc. */
-.cs-work[data-ov="side"]>.cs-stage{min-width:732px;margin-right:-312px;padding-right:312px}
-.cs-work[data-ov="float"]>.cs-ovw{position:absolute;right:0;top:0;z-index:20;margin:8px;
+.cs-cols[data-ov="side"]>.cs-mainbody{min-width:732px}
+.cs-cols[data-ov="side"] .cs-stage{margin-right:-312px;padding-right:312px}
+.cs-cols[data-ov="float"] .cs-ovw{position:absolute;right:0;top:0;z-index:20;margin:8px;
   max-height:calc(100% - 16px)}
-.cs-splitter{flex:none;width:6px;margin:0 -3px;position:relative;z-index:2;cursor:col-resize;touch-action:none}
-.cs-pane{flex:0 1 auto;display:flex;flex-direction:column;min-width:320px;max-width:100%;position:relative;
-  border-left:1px solid var(--border)}
-.cs-pane[data-max]{flex:1;width:auto}
-.cs-pane-host{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0}
-.cs-pane-h{container:cs-pane-h / inline-size;display:flex;align-items:center;gap:4px;height:40px;padding:0 8px;
-  flex:none}
 /* Khung hẹp: thẻ bỏ biểu tượng để tên còn trọn. */
 @container cs-pane-h (max-width:400px){.cs-pane-tabs>.cs-aux:not(:only-child)>svg{display:none}}
 .cs-pane-tabs{flex:1;display:flex;align-items:center;gap:2px;min-width:0;overflow-x:auto}
@@ -1096,7 +1076,6 @@ html[data-code-space][data-cs-hud] .cs-tips{visibility:hidden}
 .cs-ov-btn:hover{background:var(--secondary)}
 .cs-ov-row>.cs-chip:last-child{margin-right:-10px}
 .cs-ov-row>.cs-field{height:28px;padding:0 10px}
-.cs-proj-i{display:inline-flex;flex:none}
 .cs-ov-row>svg{flex:none}
 .cs-ov-row .cs-ell{flex:1}
 .cs-ov-list{display:flex;flex-direction:column;gap:2px}
@@ -1124,33 +1103,16 @@ html[data-code-space][data-cs-hud] .cs-tips{visibility:hidden}
 .cs-g-cmd>code{flex:0 0 88px}
 .cs-g-keylist{display:flex;flex-direction:column;gap:8px}
 .cs-g-keys{display:inline-flex;gap:4px;flex:none;min-width:120px}
-/* Đầu khung hẹp (điện thoại, Prism Dock ghim ở cửa sổ nhỏ): các nút khung workspace, tổng quan và GitHub vào menu •••,
-   tên phiên nhận phần còn lại. */
-.cs-head-more{display:none}
+/* Cột hội thoại hẹp (điện thoại, Prism Dock ghim ở cửa sổ nhỏ, khung bên phải kéo rộng). */
 .cs-mainbody[data-slim]{
-  & .cs-head-more{display:block}
-  & :is(.cs-proj,.cs-pane-max,.cs-tools>:is([data-testid="toggle-aux-sidebar"],[data-testid="cs-pane-browser"],
-    [data-testid="cs-pane-files"],[data-testid="toggle-overview-panel"])){display:none!important}
-  & .cs-exit{width:28px;padding:0;justify-content:center}
-  & .cs-exit-t{display:none}
   /* Bảng tổng quan nổi trên cột hẹp: phủ hết bề ngang, không chừa một dải chữ bị cắt bên cạnh. */
-  & .cs-work[data-ov="float"]>.cs-ovw{left:0}
+  & .cs-ovw{left:0}
   & .cs-ov{width:auto}
   & .cs-home-col{padding-inline:14px}
   /* Lời chú một dòng riêng, hai nút đứng cạnh nhau ở dòng dưới. */
   & .cs-edit-r .cs-muted{flex:1 0 100%}
 }
-/* Khung phủ cả vùng làm việc khi không đủ chỗ đứng cạnh hội thoại. Dưới lớp trang xem tệp của Prism
-   (#ag-prism-aux-portal, z-index 20), vốn phủ đúng lên khung tệp trong khung này. */
-.cs-work[data-over]>.cs-pane{position:absolute;inset:0;z-index:19;width:auto!important;border-left:0}
-/* Khung không có nền riêng (ảnh nền của Prism nằm dưới): ngừng vẽ phần nó che, không thì chữ hội thoại hiện xuyên qua.
-   Không dùng visibility: linh vật của Prism tự đặt visible nên vẫn hiện; content-visibility giữ chỗ cuộn. */
-.cs-work[data-over]:has(>.cs-pane)>.cs-stage{content-visibility:hidden}
-.cs-work[data-over]>.cs-splitter{display:none}
-/* Khung đã chiếm cả vùng làm việc: không còn gì để phóng to. */
-.cs-mainbody:has(>.cs-work[data-over]) .cs-pane-max{display:none}
 @media (max-width:860px){
-  .cs-proj{max-width:34%}
   .cs-ov{width:min(300px,calc(100vw - 16px))}
   .cs-g-body{grid-template-columns:1fr}
 }
@@ -1160,10 +1122,10 @@ html[data-code-space][data-cs-hud] .cs-tips{visibility:hidden}
 @media (max-width:600px),(pointer:coarse){
   .cs-strip{flex-wrap:nowrap!important;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
   .cs-strip>*{flex:none}
-  .cs-icon,.cs-brand,.cs-exit,.cs-send,.cs-att-x,.cs-tab-x,.cs-diffn[role="button"],
+  .cs-icon,.cs-brand,.cs-send,.cs-att-x,.cs-tab-x,.cs-diffn[role="button"],
   .cs-setdlg-seg>button,.cs-setdlg-switch,.cs-setdlg-btn,.cs-setdlg-chip button,.cs-turn .md-th,
   .cs-turn .cb-tools button{position:relative}
-  :is(.cs-icon,.cs-brand,.cs-exit,.cs-att-x,.cs-tab-x,.cs-diffn[role="button"],
+  :is(.cs-icon,.cs-brand,.cs-att-x,.cs-tab-x,.cs-diffn[role="button"],
     .cs-setdlg-seg>button,.cs-setdlg-switch,.cs-setdlg-btn,.cs-setdlg-chip button,.cs-turn .md-th,
     .cs-turn .cb-tools button)::after{content:"";display:block!important;position:absolute;left:50%;top:50%;
     width:max(100%,40px);height:40px;translate:-50% -50%;background:none;opacity:1}

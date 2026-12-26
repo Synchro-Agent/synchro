@@ -153,6 +153,7 @@ export const Archive = A.Archive;
 export const TextIn = A.TextIn;
 export const Home = A.Home;
 export const Slash = A.Slash;
+export const Cloud = A.Cloud;
 export const FileText = A.FileText;
 export const Flow = A.Flow;
 export const FileDoc = A.FileDoc;

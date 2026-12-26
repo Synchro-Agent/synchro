@@ -57,9 +57,10 @@ export function fixedPanel(blocks: { lang: string; code: string }[], n: number):
 /** Lỗi chạy mới mà khối đang trong vòng Auto-Fix (chưa quá MAX_FIX lần) thì tự sửa tiếp. */
 export const autoFixAgain = (fix: number | undefined) => (fix ?? 0) > 0 && (fix ?? 0) < MAX_FIX;
 
-/** Độ rộng khung bên phải: không hẹp hơn 320px, chừa ít nhất 380px cho hội thoại (và bảng tổng quan nếu mở). */
+/** Độ rộng khung bên phải: không hẹp hơn 320px, chừa ít nhất 380px cho hội thoại (và bảng tổng quan nếu mở); cửa sổ nhỏ
+ *  thì không quá nửa cửa sổ. */
 export const clampPaneW = (w: number, view: number, rail = 0) =>
-  Math.round(Math.max(320, Math.min(view - rail - 380, w)));
+  Math.round(Math.max(320, Math.min(view - rail - 380, view <= 1100 ? view / 2 : view, w)));
 export const PANE_W = 560;
 
 /** Tên nhánh gợi ý khi tạo nhánh mới: tiền tố trong Cài đặt cộng ngày hôm nay. */

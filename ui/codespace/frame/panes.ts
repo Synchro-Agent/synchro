@@ -8,13 +8,16 @@ import { screenPane } from "../machine/pane";
 import { dataPane } from "../ship/pane";
 import { changesPane } from "../solid/pane";
 import { previewPane } from "../studio/pane";
+import type { SpaceCtx } from "./spacectx";
 
 export type PaneKey = "preview" | "changes" | "files" | "terminal" | "browser" | "xcode" | "screen" | "data" | "block"
   | "web";
 /** desk: trong Synchro Desktop. folder: phiên mở thư mục trên máy. cloud: workspace trên đám mây dùng được. panels: khung
  *  mà bản app này có. */
 export type PaneCtx = { desk: boolean; folder: boolean; cloud: boolean; panels: PanelId[] };
-export type PaneProps = { sid: number | null; active: boolean; say: (m: string) => void; arg?: unknown };
+export type PaneProps = {
+  sid: number | null; active: boolean; say: (m: string) => void; arg?: unknown; c: SpaceCtx;
+};
 export type PaneDef = {
   k: PaneKey; label: string; icon: IconName; when: (c: PaneCtx) => boolean;
   /** Khung của app hiện vào chỗ này khi phiên mở thư mục trên máy. */
@@ -32,3 +35,7 @@ export const PANES: PaneDef[] = [
   screenPane,
   dataPane,
 ];
+/** Khung mở được lúc này: khung tự khai là có, hay app có khung đó cho thư mục đang mở. */
+export const panesFor = (c: PaneCtx) => PANES.filter((d) => d.when(c) || (!!d.mac && has(c, d.mac)));
+/** Bốn khung có nút riêng ở đầu khung hội thoại; các khung còn lại nằm trong menu ⋮. */
+export const HEAD_PANES: PaneKey[] = ["preview", "changes", "terminal", "files"];

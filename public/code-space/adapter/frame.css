@@ -1,6 +1,119 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* Khung của Levitate: ba cột tràn tới mép cửa sổ, thanh ngữ cảnh dưới ô soạn, dòng gọn của lượt đã xong, khung bên phải. */
 
+/* Ba cột: thanh bên, hội thoại, khung bên phải. Không có thanh nào nằm trên chúng, cột nào cũng chạm mép cửa sổ. */
+.cs-cols{position:relative;flex:1;min-width:0;min-height:0;display:flex}
+.cs-head{height:44px;padding:0 10px 0 var(--cs-lead,14px)}
+.cs-side-top{height:44px}
+.cs-crumb-w{flex:none;display:flex;margin-left:-6px}
+.cs-crumb-b{width:24px;color:var(--muted-foreground)}
+.cs-row-m-host{display:contents}
+/* Nút Thay đổi rộng theo số dòng đi kèm. */
+.cs-head-p:has(>.cs-head-n){width:auto;display:flex;align-items:center;gap:6px;padding:0 8px}
+.cs-head-n{display:flex;gap:4px;font-size:12px;font-variant-numeric:tabular-nums}
+.cs-head-one,.cs-head-ov{display:none!important}
+.cs-mainbody[data-slim]{
+  & .cs-head-p{display:none!important}
+  & .cs-head-one{display:grid!important}
+}
+
+/* Khung bên phải: dải thẻ ở mép trên, nút của khung đứng cuối dải (ngoài vỏ mà Prism trang trí). */
+.cs-splitter{flex:none;width:6px;margin:0 -3px;position:relative;z-index:2;cursor:col-resize;touch-action:none}
+.cs-pane{flex:0 1 auto;display:flex;flex-direction:column;min-width:320px;max-width:100%;position:relative;
+  border-left:1px solid var(--border)}
+.cs-pane-host{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0}
+.cs-pane-h{container:cs-pane-h / inline-size;box-sizing:border-box;display:flex;align-items:center;gap:4px;height:44px;
+  padding:0 104px 0 8px;flex:none}
+.cs-pane-acts{position:absolute;top:0;right:8px;z-index:3;display:flex;align-items:center;gap:2px;height:44px}
+.cs-pane-back{position:absolute;top:8px;left:var(--cs-lead,8px);z-index:3}
+/* Dải thẻ dọc của Prism: thân khung lùi xuống dưới hàng nút. */
+.cs-pane-host[data-ag-vtabs-host="1"]{padding-top:44px}
+.cs-pane-tabs{scrollbar-width:none}
+.cs-aux{flex:0 0 auto}
+.cs-aux>.cs-tab-x{opacity:0}
+.cs-aux:is(:hover,:focus-within,[aria-selected="true"])>.cs-tab-x{opacity:1}
+/* Phóng to: hội thoại nhường cả chỗ. Không đủ chỗ cạnh nhau: khung phủ cả hội thoại lẫn đầu khung của nó, có nút Quay
+   lại. Dưới lớp trang xem tệp của Prism (#ag-prism-aux-portal, z-index 20), vốn phủ đúng lên khung tệp trong khung này. */
+.cs-cols[data-max]>.cs-mainbody{display:none}
+.cs-pane[data-max]{flex:1;width:auto;border-left:0}
+.cs-cols[data-max] .cs-pane-h{padding-left:var(--cs-lead,8px)}
+.cs-pane[data-over]{position:absolute;inset:0;z-index:19;width:auto;border-left:0}
+.cs-pane[data-over] .cs-pane-h{padding-left:calc(var(--cs-lead,8px) + 36px);padding-right:76px}
+.cs-cols[data-over]>.cs-splitter{display:none}
+/* Khung không có nền riêng (ảnh nền của Prism nằm dưới): ngừng vẽ phần nó che, không thì chữ hội thoại hiện xuyên qua.
+   Không dùng visibility: linh vật của Prism tự đặt visible nên vẫn hiện; content-visibility giữ chỗ cuộn. */
+.cs-cols[data-over][data-pane] :is(.cs-stage,.cs-head){content-visibility:hidden}
+/* Chỗ của khung app: nền trơn và tên khung khi app tạm cất khung của nó. */
+.cs-slot{display:grid;place-items:center;font-size:13px;color:var(--muted-foreground)}
+.cs-slot[data-on]>span{visibility:hidden}
+.cs-pane-in>.cs-term-t{flex:none;display:flex;gap:2px;padding:0 8px 6px}
+.cs-term-t>button{display:flex;align-items:center;gap:6px;height:26px;padding:0 10px;border:0;border-radius:8px;
+  background:none;color:var(--muted-foreground);font:inherit;font-size:12.5px;cursor:pointer}
+.cs-term-t>button:hover{color:var(--foreground)}
+.cs-term-t>button[aria-selected="true"]{background:var(--secondary);color:var(--foreground)}
+.cs-term-c{display:flex;flex-direction:column}
+.cs-term-c[hidden]{display:none}
+.cs-term-c>*{flex:1;min-height:0}
+
+/* Thanh ngữ cảnh dưới ô soạn: phiên đang làm ở đâu. Chữ lặng, không khung; chip chữ dài thì cắt, không xuống dòng. */
+.cs-cxbar{display:flex;align-items:center;gap:2px;min-width:0;height:28px;margin-top:6px;padding:0 4px;font-size:12.5px;
+  color:var(--muted-foreground)}
+.cs-dock:has(>.cs-composer .cs-cxbar) .cs-composer{margin-bottom:0}
+.cs-cx-w{display:flex;min-width:0;flex:0 1 auto}
+.cs-cx-w[data-k="place"],.cs-cx-w[data-k="pending"]{flex:none}
+.cs-cx,.cs-cxbar>.cs-ship-chip{display:flex;align-items:center;gap:6px;min-width:0;height:28px;padding:0 9px;border:0;
+  border-radius:8px;background:none;color:inherit;font:inherit;font-size:12.5px;white-space:nowrap;cursor:pointer}
+.cs-cx:hover:not(:disabled),.cs-cx[aria-expanded="true"]{color:var(--foreground);
+  background:color-mix(in srgb,var(--foreground) 6%,transparent)}
+.cs-cx:disabled{opacity:.5;cursor:default}
+.cs-cx svg{flex:none}
+.cs-cx-t{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.cs-cx-w .cs-cx-t{max-width:200px}
+.cs-cx.cdk-pending{color:var(--foreground)}
+.cs-cx-n{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 6px;font-size:12px}
+.cs-cx-one{flex:0 1 auto}
+.cs-proj-i{display:inline-flex;flex:none}
+.cs-cx-sheet{display:flex;flex-direction:column;gap:12px;min-height:0;overflow-y:auto}
+.cs-cx-sheet>section{display:flex;flex-direction:column;gap:2px}
+.cs-cx-sh{display:flex;align-items:center;gap:8px;min-height:28px;padding:0 9px;font-size:13.5px}
+.cdk-part{display:flex;flex-direction:column;gap:1px}
+.cdk-info{max-width:300px;padding:6px 9px 7px;color:var(--muted-foreground);font-size:12px;line-height:1.45;
+  overflow-wrap:anywhere}
+.cs-cx-sheet .cdk-info{max-width:none}
+.cs-menu .cs-mi:disabled{opacity:.45;cursor:default}
+
+/* Thông báo đứng trên cột hội thoại, không đè khung bên phải (--cs-pane-w do frame/panehost.tsx đặt). */
+@media (min-width:1101px){.cs-toast{right:calc(18px + var(--cs-pane-w,0px))}}
+@media (max-width:1100px){
+  .cs-side{width:240px}
+  .cs-split[data-collapsed] .cs-side{margin-left:-240px}
+  .cs-toast{left:calc(50% - var(--cs-pane-w,0px) / 2);top:56px}
+}
+
+/* Synchro Desktop: cửa sổ tràn viền, đèn giao thông của macOS nổi trên đầu thanh bên. Hàng trên cùng của cả ba cột cao
+   --top-row nên mọi nút cùng đường tâm với đèn; chỗ trống của ba hàng đó kéo được cửa sổ. */
+html[data-desktop]:not([data-fullscreen]){
+  & .cs-side-top{display:grid;grid-template:var(--top-row) 34px / 28px 1fr auto auto;height:auto;padding-bottom:4px;
+    -webkit-app-region:drag}
+  & .cs-side-top>.cs-flex{display:none}
+  & .cs-brand{grid-area:2 / 1}
+  & .cs-name{grid-area:2 / 2 / 3 / -1}
+  & .cs-side-top>[data-testid="sidebar-search-button"]{grid-area:1 / 3}
+  & .cs-side-top>[data-testid="sidebar-toggle"]{grid-area:1 / 4}
+  & .cs-head,& .cs-pane-h,& .cs-pane-acts{height:var(--top-row)}
+  & .cs-head,& .cs-pane-h{-webkit-app-region:drag}
+  & .cs-crumb{-webkit-app-region:no-drag}
+  & .cs-pane-back{top:12px}
+  & .cs-pane-host[data-ag-vtabs-host="1"]{padding-top:var(--top-row)}
+  /* Thanh bên đóng, hay là ngăn kéo: cột kế tiếp bắt đầu ở mép trái cửa sổ, chừa chỗ cho đèn và Lùi / Tới. */
+  & .cs-split:is([data-collapsed],[data-narrow]){--cs-lead:calc(var(--nav-end) + 6px)}
+}
+/* Dải biểu tượng của Prism (thanh bên còn 52px): đèn và Lùi / Tới lấn sang đầu khung hội thoại. */
+html[data-desktop][data-ag-cs-sidebar="on"][data-ag-cs-sidebar-collapsed="1"]:not([data-fullscreen]){
+  & .cs-split:not([data-collapsed],[data-narrow]){--cs-lead:calc(var(--nav-end) - 46px)}
+  & .cs-side-top>:is([data-testid="sidebar-search-button"],[data-testid="sidebar-toggle"],.cs-name){display:none}
+}
+
 /* Lượt đã xong: một dòng chữ lặng thay cho các thẻ đứng hết cỡ (ui/codespace/frame/turnline.tsx). Chữ thẳng cột với câu trả
    lời, nền lúc rê thò ra 6px như "Đã làm trong…". */
 .cs-fold{display:flex;flex-direction:column;gap:6px;min-width:0;font-size:13px;line-height:20px;
@@ -45,4 +158,16 @@
   .cs-fold-a{min-width:44px}
   .cs-plan-h,.cs-changed-more{min-height:40px}
   .cs-plan-h{margin-block:-8px}
+}
+@media (max-width:600px),(pointer:coarse){
+  .cs-head,.cs-pane-h,.cs-pane-acts{height:48px}
+  .cs-pane-back{top:10px}
+  .cs-pane-acts{gap:12px}
+  .cs-pane-h{padding-right:132px}
+  .cs-pane[data-over] .cs-pane-h{padding-right:92px;padding-left:calc(var(--cs-lead,8px) + 42px)}
+  .cs-aux>.cs-tab-x{opacity:1}
+  .cs-crumb-w{margin-left:-12px}
+  .cs-cxbar{height:40px;margin-top:0}
+  .cs-cx{height:40px}
+  .cs-term-t>button{height:40px}
 }

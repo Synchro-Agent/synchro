@@ -30,14 +30,12 @@ import { movePermDraft, useCodeSession, type Meta } from "./session";
 import { type HostAsk, letScriptClicks, setPrismSession, startPrismHost } from "./prismhost";
 import { usePrismLang } from "./hostlang";
 import { watchPrismLayers } from "./hostlayers";
-import { Popper, type PalItem } from "./menus";
-import { Dialog } from "./attach";
-import { PaneHost, PaneToggles, useWorkspace } from "./panes";
+import { useMenu, type PalItem } from "./menus";
+import { useWorkspace } from "./panes";
 import { useMacPanes } from "./desk/macpanes";
 import { Overview } from "./review";
-import { AskLine, ProjectHeader, type ProjectApi } from "./repo";
 import { useHomeClear, useWholeOnly } from "./fit";
-import { HeadMenu, OV_ALL, OV_BESIDE, OV_PANE, SLIM, useWorkWidth } from "./workfit";
+import { OV_ALL, OV_BESIDE, OV_PANE, useSlim, useWorkWidth } from "./workfit";
 import { SettingsDialog } from "./settingsdialog";
 import { useHostTheme } from "./hosttheme";
 import { watchSmooth } from "./smooth";
@@ -47,12 +45,14 @@ import { WORK } from "../../shared/workroot";
 import { Guide } from "./guide";
 import { fixedPanel, fixPrompt } from "./work";
 import { commandItems } from "./frame/commands";
+import { ContextBar } from "./frame/contextbar";
+import { HeadTools } from "./frame/headtools";
+import { PaneHost } from "./frame/panehost";
+import { SessionMenu, type SessionOps } from "./frame/sessionmenu";
 import type { SpaceCtx } from "./frame/spacectx";
-import type { PaneKey } from "./frame/panes";
-import { LiveBar } from "./machine/livebar";
+import { lastStep, LiveBar } from "./machine/livebar";
 import { PlaceHost, Places } from "./powers/places";
 import { ShipHost } from "./ship/shiphost";
-import { gitOp } from "../wsclient";
 import { redact, unredact } from "../devtools";
 // Dấu trên lời chào: cùng ngôi sao Prism vẽ vào ô biểu tượng đầu thanh bên (style.css,
 // app-icon-new-conversation-button).
@@ -65,7 +65,7 @@ const SUGGEST = [
     q: "Lập kế hoạch kiến trúc cho app quản lý công việc" },
 ];
 // Chỉ Synchro Desktop tải phần này: trang trên web không mang mã và CSS của nó.
-const CodeDesk = dynamic(() => import("./desk/codedesk").then((m) => m.CodeDesk), { ssr: false });
+const DeskFrame = dynamic(() => import("./desk/deskbar").then((m) => m.DeskFrame), { ssr: false });
 const NARROW = "(max-width: 860px)";
 const NA_CHAT = "synPrismNaChat";
 function useNarrow() {
@@ -171,25 +171,11 @@ function age(ts: number) {
   if (m < 60) return tf("{n} phút", { n: m });
   return m < 1440 ? tf("{n} giờ", { n: Math.floor(m / 60) }) : tf("{n} ngày", { n: Math.floor(m / 1440) });
 }
-function Row({ c, cur, open, patch, remove }: {
-  c: CodeItem; cur: boolean; open: (id: number) => void; patch: (id: number, p: Partial<CodeItem>) => void;
-  remove: (id: number) => void;
+function Row({ c, cur, open, patch, remove }: SessionOps & {
+  c: CodeItem; cur: boolean; open: (id: number) => void;
 }) {
-  const [menu, setMenu] = useState(false);
-  const [ask, setAsk] = useState<"rename" | "delete" | null>(null);
+  const m = useMenu();
   const btn = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (!menu) return;
-    const away = (e: Event) => { if (!(e.target as Element | null)?.closest?.("[data-cs-rowmenu]")) setMenu(false); };
-    const k = (e: KeyboardEvent) => { if (e.key === "Escape") setMenu(false); };
-    document.addEventListener("pointerdown", away, true);
-    document.addEventListener("keydown", k);
-    return () => {
-      document.removeEventListener("pointerdown", away, true);
-      document.removeEventListener("keydown", k);
-    };
-  }, [menu]);
-  const pick = (f: () => void) => () => { setMenu(false); f(); };
   return (
     // data-cascade-id: mã hội thoại mà Prism đọc ở hàng đang chọn khi địa chỉ trang không mang /c/<mã> (/btw, …).
     <div data-testid="conversation-row-sidebar" data-selected={cur} data-cascade-id={cascadeOf(c.id)}
@@ -203,7 +189,7 @@ function Row({ c, cur, open, patch, remove }: {
         {c.branch && <span className="cs-row-b" data-notr><I.Branch size={11} /><span>{c.branch}</span></span>}
       </span>
       {!c.running && <span className="cs-row-age" data-notr>{age(c.upd ?? c.id)}</span>}
-      <span className="agy-row-actions cs-row-acts" data-open={menu || undefined} onClick={(e) => e.stopPropagation()}>
+      <span ref={m.ref} className="agy-row-actions cs-row-acts" data-open={m.open || undefined} onClick={(e) => e.stopPropagation()}>
         <button type="button" data-testid="conversation-pin-button" aria-label={c.pinned ? tr("Bỏ ghim") : tr("Ghim")}
           title={c.pinned ? tr("Bỏ ghim") : tr("Ghim")} onClick={() => patch(c.id, { pinned: !c.pinned })}>
           {c.pinned ? <I.PinOff size={14} /> : <I.Pin size={14} />}</button>
@@ -211,51 +197,27 @@ function Row({ c, cur, open, patch, remove }: {
           aria-label={c.archived ? tr("Bỏ lưu trữ") : tr("Lưu trữ")}
           title={c.archived ? tr("Bỏ lưu trữ") : tr("Lưu trữ")}
           onClick={() => patch(c.id, { archived: !c.archived })}><I.Archive size={14} /></button>
-        <button ref={btn} type="button" data-testid="cs-row-menu-button" aria-haspopup="menu" aria-expanded={menu}
-          aria-label={tr("Thêm")} title={tr("Thêm")} data-cs-rowmenu="" onClick={() => setMenu(!menu)}>
+        <button ref={btn} type="button" data-testid="cs-row-menu-button" aria-haspopup="menu"
+          aria-expanded={m.open} aria-label={tr("Thêm")} title={tr("Thêm")} onClick={() => m.setOpen(!m.open)}>
           <I.Dots size={14} /></button>
       </span>
-      {menu && (
-        <Popper anchor={btn} right>
-          <div data-testid="context-menu-popup" role="menu" className="cs-menu cs-menu-fit" data-cs-rowmenu=""
-            onClick={(e) => e.stopPropagation()}>
-            <button type="button" role="menuitem" className="agy-overlay-item cs-mi" data-testid="cs-row-rename"
-              onClick={pick(() => setAsk("rename"))}><span className="cs-mi-l"><I.Pencil size={15} />
-                {tr("Đổi tên")}</span></button>
-            <button type="button" role="menuitem" className="agy-overlay-item cs-mi"
-              onClick={pick(() => patch(c.id, { pinned: !c.pinned }))}><span className="cs-mi-l">
-                {c.pinned ? <I.PinOff size={15} /> : <I.Pin size={15} />}{c.pinned ? tr("Bỏ ghim") : tr("Ghim")}
-              </span></button>
-            <button type="button" role="menuitem" className="agy-overlay-item cs-mi"
-              onClick={pick(() => patch(c.id, { archived: !c.archived }))}><span className="cs-mi-l">
-                <I.Archive size={15} />{c.archived ? tr("Bỏ lưu trữ") : tr("Lưu trữ")}</span></button>
-            <button type="button" role="menuitem" className="agy-overlay-item cs-mi" data-testid="cs-row-delete"
-              data-danger="" onClick={pick(() => setAsk("delete"))}><span className="cs-mi-l"><I.Trash size={15} />
-                {tr("Xóa")}</span></button>
-          </div>
-        </Popper>
-      )}
-      {ask === "rename" && (
-        <span onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-          <AskLine title={tr("Đổi tên phiên")} init={c.title} ok={tr("Lưu")} need onCancel={() => setAsk(null)}
-            onOk={(t) => { setAsk(null); patch(c.id, { title: t.slice(0, 80) }); }} /></span>
-      )}
-      {ask === "delete" && (
-        <span onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-          <Dialog label={tr("Xóa phiên này?")} onClose={() => setAsk(null)}>
-            <p className="cs-muted" data-notr>{c.title}</p>
-            <p className="cs-muted">{trs(
-              "Phiên và toàn bộ hội thoại của nó bị xóa, cả ở các thiết bị đang đồng bộ.",
-              "Không hoàn tác được.")}</p>
-            <div className="cs-row-btns">
-              <button type="button" className="cs-chip" onClick={() => setAsk(null)}>{tr("Hủy")}</button>
-              <button type="button" className="cs-chip" data-primary data-testid="cs-row-delete-ok"
-                onClick={() => { setAsk(null); remove(c.id); }}>{tr("Xóa")}</button>
-            </div>
-          </Dialog></span>
-      )}
+      <SessionMenu c={c} anchor={btn} m={m} right patch={patch} remove={remove} />
     </div>
   );
+}
+/** Tên phiên ở đầu khung hội thoại; mũi tên cạnh nó mở đúng menu của hàng phiên. */
+function Crumb({ c, patch, remove }: SessionOps & { c: CodeItem | undefined }) {
+  const m = useMenu();
+  const btn = useRef<HTMLButtonElement>(null);
+  return <>
+    <span data-testid="breadcrumb-segment" className="cs-crumb" data-notr={!!c?.title || undefined} title={c?.title}>
+      {c?.title ?? trc("Phiên mới", "codeSpace")}</span>
+    {c && <span ref={m.ref} className="cs-crumb-w">
+      <button ref={btn} type="button" className="cs-icon cs-crumb-b" data-testid="cs-title-menu" aria-haspopup="menu"
+        aria-expanded={m.open} aria-label={tr("Việc với phiên này")} title={tr("Việc với phiên này")}
+        onClick={() => m.setOpen(!m.open)}><I.Chevron size={12} /></button>
+      <SessionMenu c={c} anchor={btn} m={m} patch={patch} remove={remove} /></span>}
+  </>;
 }
 
 /** Nhắc xác minh email (như dải nhắc của trang chat) bằng callout của Prism: gửi lại thư tại chỗ; xác minh ở tab khác
@@ -392,7 +354,10 @@ function Space({ me }: { me: BootData["user"] }) {
   const work = useWorkWidth();
   // Không đủ chỗ cạnh hội thoại thì khung phủ cả vùng làm việc.
   const fills = narrow || work.width < OV_PANE;
-  const { w, folder: macFolder, review } = useMacPanes(useWorkspace({ sid, ensureSid, say, fills }), sid);
+  const head = useSlim();
+  const mac = useMacPanes(sid);
+  const w = useWorkspace({ sid, ensureSid, say, fills, mac });
+  const macFolder = mac.folder;
   const tight = work.width < OV_ALL;
   // Khung và bảng không đủ chỗ cùng lúc: khung đang mở thì bảng nhường, đóng khung là bảng trở lại.
   const railOn = w.rail && !(w.pane && tight);
@@ -401,7 +366,6 @@ function Space({ me }: { me: BootData["user"] }) {
     if (w.pane && tight) w.close();
     w.setRail(true);
   };
-  const proj = useRef<ProjectApi>(null);
   // Nhánh git của phiên ghi vào hàng của nó ở thanh bên khi workspace báo, để phiên khác đang mở vẫn thấy.
   const branch = w.git?.git ? w.git.branch : "";
   useEffect(() => {
@@ -475,14 +439,14 @@ function Space({ me }: { me: BootData["user"] }) {
     setSid(null);
     say(tr("Đã xóa mọi phiên Code"));
   };
-  const openSettings = () => setOverlay("settings");
+  const [setTab, setSetTab] = useState<string>();
+  const openSettings = (tab?: string) => { setSetTab(tab); setOverlay("settings"); };
   useEffect(() => letScriptClicks(() => setOverlay("settings")), []);
   const pal = (): PalItem[] => [
     { t: tr("Cài đặt"), d: tf("Cài đặt của {name}", { name: codeSpaceName() }), f: () => openSettings() },
     { t: tr("Hướng dẫn"), d: tr("Chế độ, lệnh, phím tắt, chạy thử, ngữ cảnh, bảo mật"), f: () => setOverlay("guide") },
-    { t: tr("Mở Terminal"), d: tr("Terminal của workspace"), f: () => w.toggle("terminal") },
-    { t: tr("Mở Trình duyệt"), d: tr("Trình duyệt của workspace"), f: () => w.toggle("browser") },
-    { t: trc("Mở Tệp", "codeSpace"), d: tr("Cây thư mục của workspace"), f: () => w.toggle("files") },
+    ...w.avail.map((d) => ({ t: tf("Mở khung {name}", { name: trc(d.label, "khung") }), d: tr("Khung bên phải"),
+      f: () => w.toggle(d.k) })),
     { t: tr("Tổng quan phiên"), d: tr("Workspace, git, pull request"), f: toggleRail },
     ...commandItems(),
   ];
@@ -496,7 +460,7 @@ function Space({ me }: { me: BootData["user"] }) {
     if (cp?.sync) void deleteServerSession(id);
     if (sid === id) setSid(null);
   };
-  const title = list.find((c) => c.id === sid)?.title;
+  const cur = list.find((c) => c.id === sid);
   const shown = useMemo(() => {
     const k = (q ?? "").trim().toLowerCase();
     const f = list.filter((c) => !!c.archived === showArch && (!k || c.title.toLowerCase().includes(k)));
@@ -515,13 +479,14 @@ function Space({ me }: { me: BootData["user"] }) {
     <Composer s={s} model={model} setModel={setModel} bypass={bypass} say={say} home={home} sid={sid}
       seed={seed} onSeeded={() => setSeed(undefined)} onModK={() => kRef.current?.() ?? false}
       onNew={() => { go(null); say(tr("Đã tạo phiên mới")); }} onGuide={() => setOverlay("guide")}
-      onSettings={() => openSettings()} pal={pal} agentScripts={agentScripts} />
+      onSettings={() => openSettings()} pal={pal} agentScripts={agentScripts}
+      bar={<ContextBar c={ctx} w={w} used={hasPath} create={onCreate} />} />
   );
   // Gói truyền cho từng mảng của Levitate (frame/spacectx.ts).
   const ctx: SpaceCtx = {
     sid, ensureSid, busy: s.busy, desk: !!desk, folder: macFolder, narrow, say, send: s.sendOrLater, stop: s.stop, go,
     seed: (text, atts) => setSeed({ text, atts, n: Date.now() }), openSettings,
-    openPane: (k: PaneKey) => { if (k === "terminal" || k === "browser" || k === "files") w.open(k); },
+    openPane: w.show, step: lastStep(s.path.at(-1)?.steps), perm: { mode: s.perm.mode, set: s.setPermMode },
   };
   // Bám đáy: đo "đang ở đáy" lúc người dùng cuộn (không phải sau khi nội dung mới đã làm khung cao thêm, lúc đó thẻ
   // duyệt hay đầu ra dài đã đẩy đáy đi xa), rồi mỗi lần cột hội thoại đổi chiều cao thì kéo xuống nếu vẫn đang bám.
@@ -576,8 +541,7 @@ function Space({ me }: { me: BootData["user"] }) {
     <HostStore store={store} browser={w.web.browser}>
     {/* Bố cục hẹp mang mốc mobile-layout của chủ nhà gốc (Prism nhận bố cục điện thoại qua mốc này). */}
     <div className="cs-root" data-cs-desk={desk ? "" : undefined} data-testid={narrow ? "mobile-layout" : undefined}>
-      {desk && <CodeDesk sid={sid} used={s.path.length > 0} busy={s.busy} create={onCreate} say={say}
-        ask={s.sendOrLater} />}
+      {desk && <DeskFrame sid={sid} ask={s.sendOrLater} />}
       <div data-testid="sidebar-split" className="agy-shell cs-split"
         data-collapsed={(!narrow && collapsed) || undefined} data-narrow={narrow || undefined}
         data-drawer={(narrow && drawer) || undefined}>
@@ -626,48 +590,36 @@ function Space({ me }: { me: BootData["user"] }) {
                   : <>{tr("Đã lưu trữ")}<span>({nArch})</span></>}</button>
             )}
             <button type="button" data-testid="settings-button" className="cs-foot-btn"
-              aria-expanded={overlay === "settings"} onClick={openSettings}><I.Gear size={15} />
+              aria-expanded={overlay === "settings"} onClick={() => openSettings()}><I.Gear size={15} />
               {tr("Cài đặt")}</button>
+            {/* Tải hẳn trang chat: Prism đã đổi thuộc tính và kiểu của cả tài liệu, trang chat cần một tài liệu
+                sạch. */}
+            <button type="button" className="cs-foot-btn" data-testid="cs-exit" title={tr("Về khung chat của Synchro")}
+              onClick={() => location.assign("/")}><I.Back size={15} />{tr("Về Synchro")}</button>
           </div>
         </div>
         <div data-testid="sidebar-sash" className="cs-sash" aria-hidden />
         <div data-testid="aux-pane-split" className="cs-main">
-          {/* Thân khung chính của chủ nhà (main-content-body): thanh đầu khung, hội thoại, tổng quan và khung
-              workspace. */}
-          <main data-testid="main-content-body" className="cs-mainbody"
-            data-slim={work.width <= SLIM || undefined}>
+          {/* Hội thoại và khung bên phải là hai cột ngang hàng, cùng chạm mép trên của cửa sổ. Lớp bọc là section vì
+              Prism tô các div con trực tiếp của aux-pane-split. */}
+          <section className="cs-cols" ref={work.ref} data-over={fills || undefined}
+            data-max={(w.pane && w.max) || undefined} data-pane={w.pane || undefined}
+            data-ov={!railOn ? undefined : work.width < OV_BESIDE ? "float" : "side"}>
+          {/* Thân khung chính của chủ nhà (main-content-body): thanh đầu khung, hội thoại, tổng quan. */}
+          <main data-testid="main-content-body" className="cs-mainbody" ref={head.ref}
+            data-slim={head.slim || undefined}>
           <header className="cs-head">
-            {/* Nhóm trái như đầu khung của chủ nhà gốc (div > nút mở thanh bên, tên phiên, dự án), nhóm công cụ đứng
+            {/* Nhóm trái như đầu khung của chủ nhà gốc (div > nút mở thanh bên, tên phiên), nhóm công cụ đứng
                 cuối: Prism dời đúng hai nhóm này cùng cột chữ khi thu thanh bên. */}
             <div className="cs-head-lead">
               {(narrow || collapsed) && (
                 <button type="button" className="cs-icon" data-testid="cs-open-side" aria-label={tr("Mở thanh bên")}
                   title={tr("Mở thanh bên")} onClick={showSide}><I.Panel size={16} /></button>
               )}
-              <span data-testid="breadcrumb-segment" className="cs-crumb" data-notr={!!title || undefined}>
-                {title ?? trc("Phiên mới", "codeSpace")}</span>
-              <ProjectHeader git={w.git} available={w.status?.available !== false} reason={w.status?.reason}
-                api={proj} ensureSid={ensureSid} say={say} onCloned={(g, id) => { w.setGitOf(id, g); w.open("files"); }}
-                onBranch={(b) => {
-                  const id = ensureSid();
-                  gitOp(id, "branch", { name: b }).then((g) => {
-                    w.setGitOf(id, g); say(tf("Đã chuyển sang nhánh {b}", { b }));
-                  },
-                    (e: unknown) => say((e as Error).message));
-                }} />
+              <Crumb c={cur} patch={patch} remove={remove} />
             </div>
             <div data-testid="pane-titlebar-toolbar" className="agy-layout-vars cs-tools">
-              <HeadMenu w={w} rail={railOn} onRail={toggleRail} git={w.git} proj={proj} />
-              <PaneToggles w={w} />
-              <button type="button" className="cs-icon" data-testid="toggle-overview-panel" aria-pressed={railOn}
-                aria-label={tr("Tổng quan phiên")} title={tr("Tổng quan phiên")} onClick={toggleRail}>
-                <I.PanelR size={16} /></button>
-              {/* Tải hẳn trang chat: Prism đã đổi thuộc tính và kiểu của cả tài liệu, trang chat cần một tài liệu
-                  sạch. */}
-              <button type="button" className="cs-exit" data-testid="cs-exit" title={tr("Về khung chat của Synchro")}
-                aria-label={tf("Thoát {name}", { name: codeSpaceName() })} onClick={() => location.assign("/")}>
-                <I.Out size={15} /><span className="cs-exit-t">{tf("Thoát {name}", { name: codeSpaceName() })}</span>
-              </button>
+              <HeadTools w={w} sid={sid} rail={railOn} onRail={toggleRail} />
             </div>
           </header>
           {me?.verifyPending && <VerifyNote email={me.email} pending />}
@@ -681,16 +633,14 @@ function Space({ me }: { me: BootData["user"] }) {
                 onClick={() => setWsNote(true)}><I.X size={14} /></button>
             </div>
           )}
-          <div className="cs-work" ref={work.ref} data-max={(w.pane && w.max) || undefined}
-            data-over={fills || undefined}
-            data-ov={!railOn ? undefined : work.width < OV_BESIDE ? "float" : "side"}>
+          <div className="cs-work">
           <div data-testid="overview-panel-host" className="cs-stage">
             {s.path.length ? (
               <div data-testid="conversation-view" data-cascade-id={sid !== null ? cascadeOf(sid) : undefined}
                 className="cs-conv">
                 <TurnRail ids={s.path.map((n) => n.id)} scroller={scroller} />
                 <div data-testid="autoscroll-viewport" className="cs-scroll" ref={scroller}>
-                  <Thread s={s} sid={sid} say={say} kRef={kRef} onPanel={w.openPanel} onReview={review}
+                  <Thread s={s} sid={sid} say={say} kRef={kRef} onPanel={w.openPanel} onReview={w.review}
                     onQuote={(text, att) => setSeed({ text, atts: [att], n: Date.now() })} />
                 </div>
                 {/* Ô soạn phải là con đầu của dock: Prism dời đúng con đầu đó cùng cột chữ khi thu thanh bên. */}
@@ -736,12 +686,13 @@ function Space({ me }: { me: BootData["user"] }) {
           {railOn && (
             <div className="cs-ovw" data-testid="overview-panel-host-sibling">
               <Overview sid={sid} status={w.status} git={w.git} onGit={w.setGit} say={say} ctx={s.ctx}
-                setCtx={s.setCtx} onFile={w.viewFile} onStatus={w.refreshStatus} onPane={w.open} /></div>
+                setCtx={s.setCtx} onFile={w.viewFile} onStatus={w.refreshStatus} onPane={w.show} /></div>
           )}
-          <PaneHost w={w} sid={sid} say={say} onFix={autoFix} rail={railOn} />
           </div>
           <PlaceHost c={ctx} />
           </main>
+          <PaneHost w={w} c={ctx} onFix={autoFix} rail={railOn} over={fills} />
+          </section>
         </div>
         {/* Nền mờ của ngăn kéo đứng cuối khung chia: Prism vẽ con đầu của sidebar-split thành thanh bên và con thứ hai
             thành vạch 1px, nên thanh bên và vạch phải giữ đúng hai chỗ đó. */}
@@ -749,16 +700,17 @@ function Space({ me }: { me: BootData["user"] }) {
       </div>
       <ShipHost c={ctx} />
       {overlay === "settings" && (
-        <SettingsDialog onClose={closeOverlay} say={say} nSessions={list.length} onClearAll={clearAll} />
+        <SettingsDialog start={setTab} onClose={closeOverlay} say={say} nSessions={list.length}
+          onClearAll={clearAll} />
       )}
       {overlay === "guide" && <Guide onClose={closeOverlay} />}
       {/* Gắn vào body: cs-root là một lớp xếp chồng riêng, thông báo nằm trong đó không nổi lên trên Prism Dock
           được. */}
       {prismErr && createPortal(
-        <div className="agy-toast cs-toast" role="alert" data-cs-desk={desk ? "" : undefined}>
+        <div className="agy-toast cs-toast" role="alert">
           {prismErr}
         </div>, document.body)}
-      {msg && createPortal(<div className="agy-toast cs-toast" role="status" data-cs-desk={desk ? "" : undefined}>
+      {msg && createPortal(<div className="agy-toast cs-toast" role="status">
         {msg}</div>, document.body)}
       {cover !== "gone" && (
         <div className="cs-cover" data-testid="cs-cover" data-off={cover === "off" || undefined} aria-hidden>

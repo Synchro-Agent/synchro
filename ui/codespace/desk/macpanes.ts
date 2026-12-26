@@ -1,25 +1,33 @@
 "use client";
 // SPDX-License-Identifier: GPL-3.0-only (phần nối của Levitate với Obsidian Prism, xem ui/codespace/README.md)
-// Phiên mở thư mục trên máy Mac: nút Terminal, Trình duyệt, Tệp ở đầu khung (và trong bảng lệnh) mở khung của app trên
-// đúng thư mục đó, thay cho workspace trên đám mây mà phiên này không dùng tới. Nút Xem lại của thẻ tệp đã đổi mở khung
-// Thay đổi của app, vì tệp vừa sửa nằm trên máy.
+// Khung nào của phiên là khung của app: phiên mở thư mục trên máy Mac thì Terminal, Tệp, Thay đổi, Xem trước là khung
+// của app trên đúng thư mục đó, thay cho workspace trên đám mây mà phiên này không dùng tới. App hiện khung ngay trong
+// khung bên phải của Levitate (frame/useslot.ts); app bản cũ chưa làm được thì mở ở cột riêng của app như trước.
+import { useMemo } from "react";
 import { desk, useDeskFolders, useDeskStatus } from "../../desktop/bridge";
 import type { PanelId } from "../../../shared/desktop/webapi";
-import type { Workspace } from "../panes";
+import { PANES, type PaneCtx, type PaneKey } from "../frame/panes";
 
-const PANEL: Record<string, PanelId> = { terminal: "terminal", browser: "preview", files: "files" };
-
-export function useMacPanes(w: Workspace, sid: number | null): {
-  w: Workspace; folder: string | null; review: (path: string) => void;
-} {
+export type MacPanes = {
+  desk: boolean; folder: string | null; panels: PanelId[];
+  /** Khung của app hiện được trong khung bên phải của trang. */
+  slot: boolean;
+  /** Khung app đang mở ở cột riêng (app bản cũ). */
+  docked: PanelId | null;
+  /** Khung của app ứng với k trong phiên này, null khi k là khung của trang. */
+  panelOf: (k: PaneKey) => PanelId | null;
+};
+export function useMacPanes(sid: number | null): MacPanes {
   const folder = useDeskFolders(sid === null ? null : `code-${sid}`)[0]?.name ?? null;
-  const panels = useDeskStatus()?.shell?.panels;
-  if (!folder) return { w, folder, review: w.viewFile };
-  return { folder, review: () => desk()?.openPanel("diff"), w: { ...w, toggle: (k) => {
-    // Khung đám mây đang mở sẵn (agent vừa duyệt web) thì nút vẫn đóng được nó.
-    if (w.pane === k) w.close();
-    // App bản cũ chưa có khung này (Xem trước): mở khung đám mây thay vì nút bấm không làm gì.
-    else if (PANEL[k] && panels?.includes(PANEL[k])) desk()?.togglePanel(PANEL[k]);
-    else w.toggle(k);
-  } } };
+  const shell = useDeskStatus()?.shell;
+  return useMemo(() => {
+    const panels = shell?.panels ?? [], slot = !!shell?.slot && !!desk()?.slot;
+    return { desk: !!desk(), folder, panels, slot, docked: slot ? null : shell?.panel ?? null,
+      panelOf: (k) => {
+        const p = PANES.find((d) => d.k === k)?.mac;
+        return p && folder && panels.includes(p) ? p : null;
+      } };
+  }, [folder, shell]);
 }
+export const paneCtx = (m: MacPanes, cloud: boolean): PaneCtx =>
+  ({ desk: m.desk, folder: !!m.folder, cloud, panels: m.panels });

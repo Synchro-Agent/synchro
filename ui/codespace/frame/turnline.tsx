@@ -111,7 +111,7 @@ function PlanRows({ plan, id }: { plan: PlanItem[]; id: number }) {
 
 export function TurnLine({ n, fold, team, open, setOpen, onReview, sid, tool, teamCard }: {
   n: CNode; fold: Fold; team: TeamPart | null; open: boolean; setOpen: (v: boolean) => void;
-  onReview?: (path: string) => void; sid: number | null;
+  onReview?: (path: string, node?: number) => void; sid: number | null;
   /** Vẽ một bước hỏng (dòng công cụ của luồng, bấm để xem đầu ra). */
   tool: (t: ToolStep) => ReactNode;
   teamCard: ReactNode;
@@ -137,7 +137,7 @@ export function TurnLine({ n, fold, team, open, setOpen, onReview, sid, tool, te
           <I.ChevronR size={12} /></button>
         {!!files.length && onReview && (
           <button type="button" className="cs-fold-a" data-testid="changed-files-card-review"
-            onClick={() => onReview(files[0].path)}>{tr("Xem lại")}</button>
+            onClick={() => onReview(files[0].path, n.id)}>{tr("Xem lại")}</button>
         )}
         <TurnShip n={n} sid={sid} />
       </div>
@@ -150,7 +150,7 @@ export function TurnLine({ n, fold, team, open, setOpen, onReview, sid, tool, te
       )}
       {open && (
         <div className="cs-fold-b" data-testid="cs-fold-body">
-          {!!files.length && <Files files={files} onReview={onReview} />}
+          {!!files.length && <Files files={files} onReview={onReview && ((p) => onReview(p, n.id))} />}
           {!!fold.failed.length && <div className="cs-fold-rest">
             {fold.failed.map((t) => <div key={t.id}>{tool(t)}</div>)}</div>}
           {!!n.plan?.length && <PlanRows plan={n.plan} id={n.id} />}

@@ -5,7 +5,7 @@
 // vi là của Synchro Code: đính kèm mọi loại tệp, lệnh / và @, chế độ làm việc, luật dự án, kiểu trả lời, kiểu xem, chế
 // độ nghiêm ngặt (⌘↵), bảng ngữ cảnh, mức dùng, bảng lệnh ⌘K. Khi agent đang làm: ↵ ghép tin vào việc đang làm, ⌘↵ gửi
 // sau khi xong; chỉ nút Dừng mới dừng lượt.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import * as I from "../icons";
 import { tf, tr, trc } from "../i18n";
 import { codeSpaceName } from "./name";
@@ -139,7 +139,7 @@ function writeText(el: HTMLElement, text: string, caret = text.length) {
 }
 
 export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, onSeeded, onModK, onGuide, onSettings,
-  pal: palExtra, sid = null }: {
+  pal: palExtra, sid = null, bar }: {
   s: CodeSession; model: string; setModel: (k: string) => void; bypass: boolean; say: (m: string) => void;
   home?: boolean; onNew: () => void; seed?: { text: string; n: number; atts?: Att[] }; onSeeded?: () => void;
   /** Hướng dẫn và Cài đặt của không gian (menu ⋮), việc thêm cho bảng lệnh ⌘K (khung workspace, GitHub…). */
@@ -150,6 +150,8 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
   sid?: number | null;
   /** Không dùng ở đây: Prism đọc prop này trên fiber quanh ô soạn để biết gốc workspace. */
   agentScripts?: { workspaceScriptsDir: string };
+  /** Hàng dưới ô soạn: phiên đang làm ở đâu. */
+  bar?: ReactNode;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const card = useRef<HTMLDivElement>(null);
@@ -442,6 +444,7 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
           </div>
         </div>
       </div>
+      {bar}
       {!!slash.length && <SlashMenu anchor={card} items={slash} at={Math.min(si, slash.length - 1)} onHover={setSi}
         onPick={(cmd) => put(cmd + " ")} />}
       {mention && <MentionMenu anchor={card} items={mitems} at={mi} onHover={setMi} onPick={pickMention} doc={doc}

@@ -260,7 +260,7 @@ export function Thread({ s, sid, say, kRef, onQuote, onPanel, onReview }: {
   /** Mở một code block trong khung soạn / chạy thử bên phải (run: mở thẳng thẻ Xem trước / Chạy). */
   onPanel?: DevCtx["onPanel"];
   /** Mở một tệp đã đổi ở khung Tệp, chế độ so sánh. */
-  onReview?: (path: string) => void;
+  onReview?: (path: string, node?: number) => void;
   /** ⌘K: đang bôi chọn trong luồng thì mở Inline Edit (trả về true), không thì để ô soạn mở bảng lệnh. */
   kRef: MutableRefObject<(() => boolean) | null>;
   /** Đưa một đoạn trích (kèm câu hỏi) vào ô soạn, chưa gửi. */
