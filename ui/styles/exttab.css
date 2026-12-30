@@ -15,11 +15,13 @@
 .xt-pair .ext-step>div{padding-right:28px}
 .xt-wait{display:flex;align-items:center;gap:8px;margin-top:18px}
 .sy-settings .s-body>p.xt-after{margin:8px 0 0;font-size:var(--fs-1);line-height:17px}
+.sy-settings .s-body>p.xt-lead{margin-bottom:10px}
 .xt-log{list-style:none;margin-bottom:0;padding:4px 16px}
 .xt-log li{display:flex;align-items:center;gap:10px;min-height:36px;font-size:var(--fs-2)}
 .xt-log li+li{border-top:1px solid var(--ds-line)}
 .xt-log svg{flex:none;color:var(--ds-muted)}
 .xt-log-l{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.xt-log-l b{margin-right:3px;font-weight:inherit;color:var(--ds-muted)}
 .xt-log-s{flex:none;font-size:var(--fs-1);color:var(--ds-muted);font-variant-numeric:tabular-nums}
 .ext-row .ext-name{flex:1;min-width:0;height:34px;margin:0}
 @media (max-width:560px){

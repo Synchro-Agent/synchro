@@ -274,7 +274,11 @@ try {
   ok(["Điều khiển trình duyệt", "Ưu tiên Chrome của bạn", "Tiện ích Synchro", "Thêm trình duyệt", "Nhóm tab Synchro", "Mọi tab đang mở",
     "Giữ cookie"].every((x) => m.rows.includes(x)), "đủ công tắc, cài đặt, quyền, dữ liệu trình duyệt", m.rows);
   ok(/Bản mới nhất 1\.2\.1/.test(m.text) && /đang dùng bản cũ/.test(m.text), "bản cũ thì nhắc, kèm số bản mới", m.text);
-  ok(/Mua/.test(m.text) && /Desktop · /.test(m.text), "hoạt động gần đây ghi rõ nơi làm", m.text);
+  ok(/Bấm Mua/.test(m.text.replace(/\s+/g, " ")) && /Desktop · /.test(m.text), "hoạt động gần đây ghi rõ làm gì, ở đâu", m.text);
+  const touch = await t.ev(`[...document.querySelectorAll(".s-body > p.d")].map((p) => [p, p.nextElementSibling])
+    .filter(([p, n]) => n && !/^H/.test(n.tagName) && n.getBoundingClientRect().top - p.getBoundingClientRect().bottom < 6)
+    .map(([p]) => p.textContent)`);
+  ok(!touch.length, "lời mô tả cách thẻ ngay dưới nó", touch);
   await t.size(390, 844, true); await sleep(500);
   const tight = await t.ev(`(() => { const card = document.querySelector(".xt-links").getBoundingClientRect();
     const line = [...document.querySelectorAll(".ext-lnk-s,.ext-here,.ext-row-s")]

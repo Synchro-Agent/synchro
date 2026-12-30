@@ -8,7 +8,7 @@ import "./styles/exttab.css";
 import { useState } from "react";
 import type { Caps, CapsState } from "../shared/catalog";
 import { ExtSetup, useExt, useLinkOps, type Add } from "./browserhub";
-import { ExtLinks, hereOf, LANE_NAME, LaneIcon, outdated } from "./extlinks";
+import { DID, ExtLinks, hereOf, LANE_NAME, LaneIcon, outdated } from "./extlinks";
 import * as I from "./icons";
 import { locale, tf, tr } from "./i18n";
 import { Spinner } from "./spinner";
@@ -52,7 +52,7 @@ export function ExtTab({ kit, say, st, set, confirm, data }: Props) {
       <p className="d">Your administrator has not allowed your account to use your own Chrome with Synchro.</p></>
       : locks.mine !== "server" && <Links kit={kit} say={say} st={st} set={set} confirm={confirm} />}
     {locks.browse !== "server" && <><H>{tr("Trình duyệt của Synchro")}</H>
-      <p className="d">{tr("Synchro làm việc trong trình duyệt này khi không dùng Chrome của bạn. Hỏi trước và danh sách trang áp dụng cho trình duyệt này.")}</p>
+      <p className="d xt-lead">{tr("Synchro làm việc trong trình duyệt này khi không dùng Chrome của bạn. Hỏi trước và danh sách trang áp dụng cho trình duyệt này.")}</p>
       {data}</>}
   </>;
 }
@@ -110,7 +110,8 @@ function Links({ kit: { Row, H, Toggle }, say, st: { caps: v, paired }, set, con
     <p className="d xt-after">{tr("Đổi quyền ngay trong Chrome: bấm biểu tượng Synchro trên thanh công cụ, chọn ở mục Điều khiển.")}</p>
     <H>{tr("Hoạt động gần đây")}</H>
     {log.length ? <ul className="xt-card xt-log">{log.map((x, i) => (
-      <li key={`${x.at}-${i}`}><LaneIcon s={x.s} /><span className="xt-log-l" data-notr>{x.label || x.kind}</span>
+      <li key={`${x.at}-${i}`}><LaneIcon s={x.s} /><span className="xt-log-l">{DID[x.kind] && <b>{tr(DID[x.kind])}</b>}{" "}
+        <span data-notr>{x.label || (DID[x.kind] ? "" : x.kind)}</span></span>
         <span className="xt-log-s" data-notr>{LANE_NAME[x.s]} · {when(x.at)}</span></li>))}</ul>
       : <p className="d">{tr("Chưa có thao tác nào trên Chrome của bạn.")}</p>}
   </>;
