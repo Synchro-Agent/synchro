@@ -194,13 +194,33 @@ export function TurnRail({ ids, scroller }: { ids: number[]; scroller: RefObject
     vp.addEventListener("scroll", on, { passive: true });
     return () => { vp.removeEventListener("scroll", on); cancelAnimationFrame(raf); };
   }, [key, scroller]); // eslint-disable-line react-hooks/exhaustive-deps -- ids đổi khi key đổi
-  if (ids.length < 2) return null;
   const go = (id: number) => {
     const el = document.getElementById("cs-n" + id);
     if (el) el.scrollIntoView({ block: "start", behavior: "smooth" });
     // Lượt cũ chưa hiện (luồng dài mới hiện phần cuối): về đầu luồng, nơi có nút xem tin cũ hơn.
     else scroller.current?.scrollTo({ top: 0, behavior: "smooth" });
   };
+  // ⌥↑ / ⌥↓: sang lượt trước / lượt sau. Đang gõ dở thì phím này là của ô chữ (nhảy theo đoạn).
+  const onKey = useRef<(e: KeyboardEvent) => void>(() => {});
+  onKey.current = (e) => {
+    if (!e.altKey || e.metaKey || e.ctrlKey || e.shiftKey || !/^Arrow(Up|Down)$/.test(e.key) || ids.length < 2) return;
+    const t = e.target as HTMLElement;
+    const typed = t.isContentEditable ? t.textContent : (t as HTMLInputElement).value;
+    if (typed || t.closest?.("[role=dialog], [role=menu], .xterm")) return;
+    // Đang đọc giữa một lượt thì ⌥↑ về đầu chính lượt đó trước.
+    const vp = scroller.current!, cur = document.getElementById("cs-n" + ids[Math.min(at, ids.length - 1)]);
+    const inside = !!cur && cur.getBoundingClientRect().top < vp.getBoundingClientRect().top - 4;
+    const next = e.key === "ArrowDown" ? at + 1 : inside ? at : at - 1;
+    e.preventDefault();
+    if (ids[next] !== undefined) go(ids[next]);
+    else if (e.key === "ArrowDown") vp.scrollTo({ top: vp.scrollHeight, behavior: "smooth" });
+  };
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => onKey.current(e);
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  }, []);
+  if (ids.length < 2) return null;
   return (
     <nav data-testid="conversation-navigator" className="cs-rail absolute" aria-label={tr("Các lượt hỏi")}>
       {ids.map((id, i) => (

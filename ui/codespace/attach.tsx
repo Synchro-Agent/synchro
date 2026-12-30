@@ -118,8 +118,9 @@ export function useAttach(say: Say, onText?: (items: { name: string; text: strin
     files: files.map((name) => ({ name, folder: getStatus(name)?.folder || undefined, count: getStatus(name)?.count })),
     atts,
   });
-  const clear = () => { setFiles([]); setAtts([]); now.current = []; };
-  return { files, atts, setAtts, addFiles, onFiles, onDrop, pasteFiles, remove, take, clear };
+  const restore = (f: string[], t: Att[]) => { setFiles(f); setAtts(t); now.current = f; };
+  const clear = () => restore([], []);
+  return { files, atts, setAtts, addFiles, onFiles, onDrop, pasteFiles, remove, take, clear, restore };
 }
 export type Attach = ReturnType<typeof useAttach>;
 

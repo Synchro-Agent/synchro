@@ -13,7 +13,8 @@ import { MODES, PRESETS } from "../codeconst";
 import { STYLE_DESC, STYLE_LABEL, type CodeStyle } from "../../shared/codestyle";
 import { TVIEW_LABEL, type TView } from "../agentui";
 import { resetText, useUsage, vendorPct, type UsageState } from "../usagering";
-import { fmtK, MAX_TOK, ruleLabel, type Ctx, type MentionItem, type Queued, type Rules,
+import { fold } from "../listbox";
+import { fmtK, ruleLabel, type Ctx, type MentionItem, type Queued, type Rules,
   type SlashItem } from "./compose";
 
 // Khung nổi gắn vào <body> như popper của bản gốc (thanh dưới của ô soạn cắt phần tràn), đặt ngay trên nút mở, mang
@@ -180,7 +181,8 @@ export function MoreMenu(p: {
   return (
     <div ref={m.ref} className="cs-pop-anchor">
       <button type="button" className="cs-icon" data-testid="cs-more-button" aria-haspopup="menu" aria-expanded={m.open}
-        aria-label={tr("Thêm")} title={tr("Thêm")} onClick={() => m.setOpen(!m.open)}><I.Dots size={16} /></button>
+        aria-label={trc("Thêm", "menu")} title={trc("Thêm", "menu")}
+        onClick={() => m.setOpen(!m.open)}><I.Dots size={16} /></button>
       {m.open && !sub && (
         <Popper anchor={m.ref} right>
           <div data-testid="context-menu-popup" role="menu" className="cs-menu">
@@ -319,10 +321,14 @@ export type PalItem = { t: string; d: string; f: () => void; k?: string };
 export function Palette({ items, onClose }: { items: PalItem[]; onClose: () => void }) {
   const [q, setQ] = useState("");
   const [i, setI] = useState(0);
+  // Mọi lệnh đều hiện và cuộn được; gõ thì lọc theo từng từ, không cần dấu.
+  const keys = useMemo(() => items.map((x) => fold(`${x.t} ${x.d} ${x.k ?? ""}`)), [items]);
   const shown = useMemo(() => {
-    const k = q.toLowerCase();
-    return items.filter((x) => !k || `${x.t} ${x.d} ${x.k ?? ""}`.toLowerCase().includes(k)).slice(0, 9);
-  }, [items, q]);
+    const words = fold(q).split(/\s+/).filter(Boolean);
+    return items.filter((_, k) => words.every((w) => keys[k].includes(w)));
+  }, [items, keys, q]);
+  const list = useRef<HTMLDivElement>(null);
+  const byKey = (k: number) => { setI(k); list.current?.children[k]?.scrollIntoView({ block: "nearest" }); };
   const run = (x?: PalItem) => { onClose(); x?.f(); };
   return createPortal(
     <div className="cs-veil cs-veil-top" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
@@ -331,12 +337,13 @@ export function Palette({ items, onClose }: { items: PalItem[]; onClose: () => v
           placeholder={tr("Gõ lệnh: đổi chế độ, đổi luật, tìm lịch sử…")}
           onChange={(e) => { setQ(e.target.value); setI(0); }}
           onKeyDown={(e) => {
-            if (e.key === "ArrowDown") { e.preventDefault(); setI((i + 1) % Math.max(1, shown.length)); }
-            if (e.key === "ArrowUp") { e.preventDefault(); setI((i - 1 + shown.length) % Math.max(1, shown.length)); }
+            if (e.nativeEvent.isComposing) return;
+            if (e.key === "ArrowDown") { e.preventDefault(); byKey((i + 1) % Math.max(1, shown.length)); }
+            if (e.key === "ArrowUp") { e.preventDefault(); byKey((i - 1 + shown.length) % Math.max(1, shown.length)); }
             if (e.key === "Enter") { e.preventDefault(); run(shown[i]); }
-            if (e.key === "Escape") onClose();
+            if (e.key === "Escape") { e.stopPropagation(); onClose(); }
           }} />
-        <div role="listbox" aria-label={tr("Bảng lệnh")} className="cs-pal-list">
+        <div role="listbox" aria-label={tr("Bảng lệnh")} className="cs-pal-list" ref={list}>
           {shown.map((x, k) => (
             <div key={x.t + k} role="option" tabIndex={-1} aria-selected={k === i}
               data-highlighted={k === i || undefined}
@@ -379,16 +386,18 @@ function useRingApi(api: RingRef, m: ReturnType<typeof useMenu>) {
 }
 
 export type CtxUse = { hist: number; files: number; sys: number; draft: number; total: number; free: number;
-  pct: number };
+  pct: number; max: number };
 /** Bảng ngữ cảnh: phần đã dùng theo nhóm, tệp trong ngữ cảnh (bật / tắt, ghim, xóa), làm gọn phiên. */
-export function CtxRing({ use, ctx, setCtx, tok, onSummarize, canSum, api, alt }: {
+export function CtxRing({ use, ctx, setCtx, tok, cut, onSummarize, canSum, api, alt }: {
   use: CtxUse; ctx: Ctx[]; setCtx: (f: (c: Ctx[]) => Ctx[]) => void; tok: (s: string) => number;
+  /** Tệp dài hơn chỗ còn lại: số dòng được gửi trên số dòng của tệp. */
+  cut: Map<string, [number, number]>;
   onSummarize: () => void; canSum: boolean; api: RingRef; alt: RefObject<HTMLElement | null>;
 }) {
   const m = useMenu();
   useRingApi(api, m);
   const [list, setList] = useState(false);
-  const pc = (x: number) => `${((x / MAX_TOK) * 100).toFixed(1)}%`;
+  const pc = (x: number) => `${((x / use.max) * 100).toFixed(1)}%`;
   const segs = [
     { k: "Lịch sử hội thoại", v: use.hist }, { k: "Tệp đính kèm", v: use.files },
     { k: "Lời nhắc hệ thống", v: use.sys }, { k: "Đang soạn", v: use.draft },
@@ -404,14 +413,19 @@ export function CtxRing({ use, ctx, setCtx, tok, onSummarize, canSum, api, alt }
         <Popper anchor={m.ref} right alt={alt}>
           <div data-testid="agy-context-popup" role="dialog" aria-label={tr("Ngữ cảnh")} className="cs-menu cs-menu-w">
             <div className="cs-stat-h"><b>{tf("{pct}% đã dùng", { pct: Math.round(use.pct) })}</b>
-              <span className="cs-muted" data-notr>{fmtK(use.total)} / {fmtK(MAX_TOK)}</span></div>
-            <Bar parts={segs.map((x) => (x.v / MAX_TOK) * 100)} />
+              <span className="cs-muted" data-notr>{fmtK(use.total)} / {fmtK(use.max)}</span></div>
+            <Bar parts={segs.map((x) => (x.v / use.max) * 100)} />
             {segs.map((x) => (
               <div key={x.k} className="cs-stat-row"><span>{tr(x.k)}</span>
                 <span className="cs-muted" data-notr>{fmtK(x.v)} · {pc(x.v)}</span></div>
             ))}
             <div className="cs-stat-row"><span>{tr("Còn trống")}</span>
               <span className="cs-muted" data-notr>{fmtK(use.free)} · {pc(use.free)}</span></div>
+            {ctx.filter((c) => !c.off && cut.has(c.name)).map((c) => (
+              <div key={c.id} className="cs-menu-note" data-testid="cs-ctx-cut">
+                {tf("{name}: chỉ gửi {a} trên {b} dòng vì hết chỗ", { name: c.name.split("/").pop() ?? c.name,
+                  a: cut.get(c.name)![0], b: cut.get(c.name)![1] })}</div>
+            ))}
             {ctx.length > 0 && (
               <>
                 <button type="button" className="agy-overlay-item cs-mi" aria-expanded={list}

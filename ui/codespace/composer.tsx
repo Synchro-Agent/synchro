@@ -15,15 +15,18 @@ import { redact, unredact } from "../devtools";
 import { countTokens, loadEncoder, scrapeDoc } from "../heavy";
 import { useDev } from "../devstore";
 import {
-  type Att, ctxUse, docName, exportText, insertMention, lastCode, mentionAt, mentionItems, pasteAtt, RULES_SYS,
-  ruleText, slashItems, type Mention, type MentionItem,
+  type Att, ctxUse, docName, exportText, fitFiles, histOf, insertMention, lastCode, MAX_TOK, mentionAt, mentionItems,
+  pasteAtt, RULES_SYS, ruleText, slashItems, type Mention, type MentionItem,
+import { modelCtx } from "../models";
+import { useDraft } from "./solid/drafts";
+import { KeyNote } from "./solid/keynote";
 } from "./compose";
 import type { CodeSession } from "./session";
 import { AttachRow, ErrorBox, UploadDialog, useAttach } from "./attach";
 import { useFootFit } from "./fit";
 import { ModelMenu } from "./modelmenu";
 import {
-  CtxRing, MentionMenu, ModeMenu, MoreMenu, Palette, PlusMenu, Popper, QueueCard, SlashMenu, UsageRing, useMenu,
+  CtxRing, MentionMenu, ModeMenu, MoreMenu, Palette, PlusMenu, QueueCard, SlashMenu, UsageRing,
   type PalItem, type RingApi,
 } from "./menus";
 
@@ -55,6 +58,7 @@ function PermMenu({ mode, allow, setMode, resetAllow, bypass, say, over }: {
       <button type="button" data-testid="permissions-selector-trigger" data-ag-perm-mode={cur.tone} className="cs-chip"
         aria-haspopup="menu" aria-expanded={open} aria-label={`${tr("Quyền")}: ${tr(cur.label)}`}
         title={`${tr("Quyền")}: ${tr(cur.label)}`}
+  if (!focus) return;
         onClick={() => setOpen(!open)}>
         {permIcon(mode)}
         <span className="cs-chip-t">{tr(cur.label)}</span><I.Chevron size={13} />
@@ -126,14 +130,22 @@ function textOf(el: HTMLElement) {
   walk(el);
   return el.lastChild?.nodeType === Node.TEXT_NODE ? out.replace(/\n$/, "") : out;
 }
-function writeText(el: HTMLElement, text: string, caret = text.length) {
+function writeText(el: HTMLElement, text: string, caret = text.length, focus = true) {
   el.textContent = text;
   el.focus();
   const node = el.firstChild;
   const s = getSelection();
+  // Đổi phiên không giật bàn phím của điện thoại lên: chỉ giữ tiêu điểm khi ô soạn đang có.
+  const dropDraft = useDraft(sid, { text, atts: a.atts, files: a.files }, (d) => {
+    const el = box.current;
+    if (el) writeText(el, d.text, d.text.length, document.activeElement === el);
+    setText(d.text); setCaret(d.text.length); setMention(null); setDoc(false);
+    a.restore(d.files, d.atts);
+  });
   if (!s) return;
   const r = document.createRange();
   if (node) r.setStart(node, Math.min(caret, node.textContent?.length ?? 0)); else r.setStart(el, 0);
+    if (!t) dropDraft();
   r.collapse(true);
   s.removeAllRanges(); s.addRange(r);
 }
@@ -170,7 +182,6 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
   const [pal, setPal] = useState(false);
   const [narrow, setNarrow] = useState(false);
   const a = useAttach(say, (items) => s.addCtx(items.map((x) => ({ ...x, off: true }))));
-  useDev((d) => d.encVer);
   useEffect(() => { loadEncoder(); }, []);
   useEffect(() => { if (home) box.current?.focus(); }, [home]);
   useEffect(() => {
@@ -186,6 +197,10 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
   useEffect(() => {
     const el = box.current;
     if (el) Object.defineProperty(el, "__lexicalTextContent", { configurable: true, get: () => textOf(el) });
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setShut(text); return; }
+    }
+    if (mention && e.key === "Escape") {
+      e.preventDefault(); e.stopPropagation(); setMention(null); setDoc(false); return;
   }, []);
   // Chữ gợi ý trong ô trống theo độ rộng của ô (điện thoại hiện câu ngắn).
   useEffect(() => {
@@ -209,9 +224,25 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
     if (box.current) writeText(box.current, t, c);
     setText(t); setCaret(c); setMention(null); setDoc(false);
   };
-  const clearAll = () => { put(""); a.clear(); };
-  const slash = mention ? [] : slashItems(text);
+  const clearAll = () => { a.clear(); put(""); };
+  // Esc đóng bảng lệnh / cho đúng chữ đang gõ; gõ tiếp thì bảng mở lại.
+  const [shut, setShut] = useState("");
+  const slash = mention || text === shut ? [] : slashItems(text);
   const mitems = useMemo(() => (mention ? mentionItems(mention.q, s.ctx) : []), [mention, s.ctx]);
+  // Đếm lại cả hội thoại và các tệp ở từng phím thì gõ khựng ở phiên dài: chỉ đếm lại khi chính phần đó đổi. Đang có
+  // lượt chạy thì câu trả lời đổi liên tục, chờ xong mới đếm.
+  const enc = useDev((d) => d.encVer);
+  const still = s.busy ? s.path.length : s.path;
+  const hist = useMemo(() => histOf(s.path).reduce((n, x) => n + tok(unredact(x.user)) + tok(x.ai)
+    + x.atts.reduce((k, y) => k + tok(y.text), 0), 0), [still, enc]); // eslint-disable-line react-hooks/exhaustive-deps
+  const max = modelCtx(model) ?? MAX_TOK;
+  const { roomFor } = s;
+  const fit = useMemo(() => fitFiles(s.ctx.filter((c) => !c.off), roomFor(histOf(s.path))),
+    [s.ctx, still, max]); // eslint-disable-line react-hooks/exhaustive-deps
+  const files = useMemo(() => fit.reduce((n, c) => n + tok(c.text), 0),
+    [fit, enc]); // eslint-disable-line react-hooks/exhaustive-deps
+  const sys = useMemo(() => tok(MODE_SYS[s.mode] ?? "") + tok(RULES_SYS) + tok(ruleText(s.rules)),
+    [s.mode, s.rules, enc]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const submit = (strict = false) => {
     const t = text.trim();
@@ -226,6 +257,9 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
       return;
     }
     if (s.send(t, { files, atts, strict })) clearAll();
+    { t: trc("Phiên mới", "codeSpace"), d: tr("Bắt đầu phiên code mới"), f: onNew },
+    ...(palExtra?.() ?? []),
+    { t: tr("Xuất cuộc trò chuyện (.md)"), d: tr("Tải về toàn bộ hội thoại"), f: exportMd },
   };
   const pickMention = (it: MentionItem) => {
     if (it.g === "Docs") { setDoc(true); return; }
@@ -262,7 +296,6 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
       if (e.key === "ArrowDown") { e.preventDefault(); setMi((mi + 1) % mitems.length); return; }
       if (e.key === "ArrowUp") { e.preventDefault(); setMi((mi - 1 + mitems.length) % mitems.length); return; }
       if (e.key === "Enter" || e.key === "Tab") { e.preventDefault(); pickMention(mitems[mi]); return; }
-      if (e.key === "Escape") { e.preventDefault(); setMention(null); return; }
     }
     if (e.key !== "Enter" || e.shiftKey) return;
     e.preventDefault();
@@ -285,16 +318,14 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
 
   // Ước lượng ngữ cảnh của phiên: lịch sử, tệp ngữ cảnh đang bật, lời nhắc hệ thống (công cụ khi có workspace), bản
   // nháp.
+        {s.keyAsk && <KeyNote ask={s.keyAsk} onAnswer={(fill) => void s.answerKeys(fill)} />}
   const tok = countTokens;
   const use = ctxUse({
-    hist: s.path.reduce((n, x) => n + tok(unredact(x.user)) + tok(x.ai)
-      + x.atts.reduce((k, y) => k + tok(y.text), 0), 0),
-    files: s.ctx.filter((c) => !c.off).reduce((n, c) => n + tok(c.text), 0),
-    sys: tok(MODE_SYS[s.mode] ?? "") + tok(RULES_SYS) + tok(ruleText(s.rules)) + (s.wsOk ? 2400 : 0),
-    draft: tok(text) + a.atts.reduce((n, x) => n + tok(x.text), 0),
-  });
+    hist, files, sys: sys + (s.wsOk ? 2400 : 0), draft: tok(text) + a.atts.reduce((n, x) => n + tok(x.text), 0),
+  }, max);
+  const cut = new Map(fit.flatMap((f) => (f.cut ? [[f.name, f.cut] as const] : [])));
   const show = (t: string) => unredact(t);
-  const summarize = () => { if (s.summarize(show)) say(tr("Đã làm gọn luồng chat để giải phóng ngữ cảnh")); };
+  const summarize = () => void s.summarize();
   const exportMd = () => {
     const url = URL.createObjectURL(new Blob([exportText(s.path, codeSpaceName(), show)], { type: "text/markdown" }));
     const el = document.createElement("a");
@@ -311,9 +342,6 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
       t: `${trc("Đổi luật", "codeSpace")}: ${x.label}`, d: tr(x.rule),
       f: () => { s.setRules({ ...s.rules, preset: x.k }); say(tf("Đã áp dụng: {name}", { name: x.label })); },
     })),
-    { t: tr("Xuất cuộc trò chuyện (.md)"), d: tr("Tải về toàn bộ hội thoại"), f: exportMd },
-    { t: trc("Phiên mới", "codeSpace"), d: tr("Bắt đầu phiên code mới"), f: onNew },
-    ...(palExtra?.() ?? []),
     ...s.path.filter((n) => n.user).map((n) => ({
       t: `${tr("Tìm")}: ${unredact(n.user).slice(0, 60)}`, d: tr("Nhảy tới tin nhắn này"),
       f: () => document.getElementById("cs-n" + n.id)?.scrollIntoView({ behavior: "smooth", block: "center" }),

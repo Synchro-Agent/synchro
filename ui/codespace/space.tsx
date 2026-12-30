@@ -14,7 +14,7 @@ import { getLang, tf, tr, trc, trs, useLangVer } from "../i18n";
 import { AUTO, seedModels } from "../models";
 import { seedCaps } from "../capsclient";
 import {
-  deleteServerSession, listServerSessions, patchServerSession, pushSession, seedCodePrefs, useCodePrefs,
+  deleteServerSession, listServerSessions, patchServerSession, seedCodePrefs, useCodePrefs,
 } from "../codesync";
 import { setActiveModel } from "../llm";
 import { reloadPrefs, usePref } from "../store";
@@ -53,6 +53,8 @@ import type { SpaceCtx } from "./frame/spacectx";
 import { lastStep, LiveBar } from "./machine/livebar";
 import { PlaceHost, Places } from "./powers/places";
 import { ShipHost } from "./ship/shiphost";
+import { StudioHost } from "./studio/host";
+import { dropLocal, useHits, useSessionSync, useShown } from "./solid/sessionlist";
 import { redact, unredact } from "../devtools";
 // Dấu trên lời chào: cùng ngôi sao Prism vẽ vào ô biểu tượng đầu thanh bên (style.css,
 // app-icon-new-conversation-button).
@@ -124,46 +126,6 @@ function useCover(lift: boolean): "on" | "off" | "gone" {
   return st;
 }
 
-// Danh sách phiên đồng bộ với máy chủ khi bật "Đồng bộ phiên": phiên mở ở thiết bị khác, trạng thái mới, phiên đã xóa.
-function useSessionSync(list: CodeItem[], setList: (f: (l: CodeItem[]) => CodeItem[]) => void, on: boolean) {
-  const listRef = useRef(list); listRef.current = list;
-  useEffect(() => {
-    if (!on) return;
-    let since = 0, stop = false;
-    const tick = async () => {
-      const j = await listServerSessions(since ? since - 3000 : 0);
-      if (!j || stop || !j.sync) return;
-      const first = !since;
-      since = j.now;
-      const remote = new Map(j.sessions.map((x) => [x.id, x]));
-      for (const x of j.sessions) if (x.deleted) ls.remove("codeS:" + x.id);
-      setList((l) => {
-        let next = l.filter((x) => !remote.get(x.id)?.deleted);
-        for (const x of j.sessions) {
-          if (x.deleted) continue;
-          const item: CodeItem = {
-            id: x.id, title: x.title || next.find((y) => y.id === x.id)?.title || "Phiên code", pinned: x.pinned,
-            archived: x.archived, state: x.state, reason: x.reason, running: x.running, upd: x.touched, pr: x.pr,
-          };
-          const i = next.findIndex((y) => y.id === x.id);
-          next = i < 0 ? [item, ...next] : next.map((y, k) => (k === i ? { ...y, ...item } : y));
-        }
-        return next;
-      });
-      // Phiên chỉ có ở thiết bị này: đẩy lên một lần để thiết bị khác cũng thấy.
-      if (first) for (const x of listRef.current) if (!remote.has(x.id)) {
-        let data: Record<string, unknown> | null = null;
-        try { data = JSON.parse(ls.get("codeS:" + x.id) ?? "null"); }
-        catch (e) { console.warn("[code-space] phiên lưu trên máy hỏng", e); }
-        if (data) pushSession(x.id, x.title, data, undefined, !!x.pinned);
-      }
-    };
-    void tick();
-    const t = setInterval(() => { if (!document.hidden) void tick(); }, 15_000);
-    return () => { stop = true; clearInterval(t); };
-  }, [on, setList]);
-}
-
 /** Tuổi của phiên, ngắn như hàng hội thoại của chủ nhà gốc ("3m", "5h"). */
 function age(ts: number) {
   const m = Math.floor((Date.now() - ts) / 60000);
@@ -171,8 +133,10 @@ function age(ts: number) {
   if (m < 60) return tf("{n} phút", { n: m });
   return m < 1440 ? tf("{n} giờ", { n: Math.floor(m / 60) }) : tf("{n} ngày", { n: Math.floor(m / 1440) });
 }
-function Row({ c, cur, open, patch, remove }: SessionOps & {
+function Row({ c, cur, open, patch, remove, hit }: SessionOps & {
   c: CodeItem; cur: boolean; open: (id: number) => void;
+  /** Đang tìm: đoạn chữ khớp trong hội thoại. */
+  hit?: string;
 }) {
   const m = useMenu();
   const btn = useRef<HTMLButtonElement>(null);
@@ -186,7 +150,8 @@ function Row({ c, cur, open, patch, remove }: SessionOps & {
       {!c.running && c.state === "blocked" && <span className="cs-dot" aria-label={tr("Cần bạn")} />}
       <span className="cs-row-m">
         <span className="cs-row-t" data-notr>{c.title}</span>
-        {c.branch && <span className="cs-row-b" data-notr><I.Branch size={11} /><span>{c.branch}</span></span>}
+        {hit && <span className="cs-row-hit" data-notr data-testid="cs-row-hit">{hit}</span>}
+        {!hit && c.branch && <span className="cs-row-b" data-notr><I.Branch size={11} /><span>{c.branch}</span></span>}
       </span>
       {!c.running && <span className="cs-row-age" data-notr>{age(c.upd ?? c.id)}</span>}
       <span ref={m.ref} className="agy-row-actions cs-row-acts" data-open={m.open || undefined} onClick={(e) => e.stopPropagation()}>
@@ -198,7 +163,8 @@ function Row({ c, cur, open, patch, remove }: SessionOps & {
           title={c.archived ? tr("Bỏ lưu trữ") : tr("Lưu trữ")}
           onClick={() => patch(c.id, { archived: !c.archived })}><I.Archive size={14} /></button>
         <button ref={btn} type="button" data-testid="cs-row-menu-button" aria-haspopup="menu"
-          aria-expanded={m.open} aria-label={tr("Thêm")} title={tr("Thêm")} onClick={() => m.setOpen(!m.open)}>
+          aria-expanded={m.open} aria-label={trc("Thêm", "menu")} title={trc("Thêm", "menu")}
+          onClick={() => m.setOpen(!m.open)}>
           <I.Dots size={14} /></button>
       </span>
       <SessionMenu c={c} anchor={btn} m={m} right patch={patch} remove={remove} />
@@ -271,7 +237,8 @@ function Space({ me }: { me: BootData["user"] }) {
   const cp = useCodePrefs();
   const [list, setListRaw] = usePref<CodeItem[]>("codeList", []);
   const setList = useCallback((f: (l: CodeItem[]) => CodeItem[]) => setListRaw(f), [setListRaw]);
-  useSessionSync(list, setList, !!cp?.sync);
+  const goneRef = useRef<(ids: number[]) => void>(() => {});
+  useSessionSync(list, setList, !!cp?.sync, (ids) => goneRef.current(ids));
   // Tự lưu trữ phiên không hoạt động khi không đồng bộ (đồng bộ thì máy chủ tự làm). Phiên đang chạy, đã ghim thì giữ.
   useEffect(() => {
     const days = cp?.archiveAfter ?? 0;
@@ -397,7 +364,7 @@ function Space({ me }: { me: BootData["user"] }) {
       say(tr("Đã tải tệp về để mở bằng ứng dụng trên máy của bạn"));
     };
   });
-  const s = useCodeSession({ sid, model, say, onCreate, onMeta, onUi: w.onUi });
+  const s = useCodeSession({ sid, model, say, onCreate, onMeta, onUi: w.onUi, onMac: !!macFolder });
   // Auto-Fix: code chạy lỗi trong khung bên phải thì nhờ agent sửa (một tin ẩn, bong bóng chỉ ghi Auto-Fix); lượt
   // xong thì khối chạy được cuối của câu trả lời mở lại trong khung và chạy, đếm lần sửa (tối đa 3).
   const fixN = useRef(0);
@@ -420,24 +387,28 @@ function Space({ me }: { me: BootData["user"] }) {
     ran.current = s.busy ? sid : null;
     if (!s.busy && was !== null && was === sid && s.path.at(-1)?.steps?.length) void w.afterTurn(was);
   }, [s.busy, sid]); // eslint-disable-line react-hooks/exhaustive-deps
-  const clearAll = async () => {
-    if (cp?.sync) {
-      try {
-        const j = await listServerSessions(0);
-        const remote = (j?.sessions ?? []).filter((x) => !x.deleted).map((x) => x.id);
-        const ids = new Set([...list.map((x) => x.id), ...remote]);
-        await Promise.all([...ids].map((id) => deleteServerSession(id)));
-      } catch (e) {
-        // Máy chủ không xóa được (mất mạng): giữ phiên ở trình duyệt để không lệch với máy chủ, báo để thử lại.
-        console.warn("[code-space] xóa phiên trên máy chủ lỗi", e);
-        say(tr("Chưa xóa được phiên trên máy chủ. Thử lại sau."));
-        return;
-      }
-    }
-    ls.keys().filter((k) => k.startsWith("codeS:")).forEach((k) => ls.remove(k));
-    setList(() => []);
+  // Xóa luôn báo cho máy chủ, cả khi tắt đồng bộ: phiên có thể đã ở đó từ trước, hay lượt của nó còn đang chạy.
+  const forget = (ids: number[]) => {
+    ids.forEach(dropLocal);
+    s.forget(ids);
+    setList((l) => l.filter((x) => !ids.includes(x.id)));
+    if (sid !== null && ids.includes(sid)) setSid(null);
+  };
+  goneRef.current = (ids) => {
+    s.forget(ids);
+    if (sid === null || !ids.includes(sid)) return;
     setSid(null);
-    say(tr("Đã xóa mọi phiên Code"));
+    say(tr("Phiên này đã bị xóa ở nơi khác."));
+  };
+  const later = () => say(tr("Đã xóa ở đây. Máy chủ chưa nhận được, Levitate sẽ tự xóa nốt khi có mạng."));
+  const clearAll = async () => {
+    const j = await listServerSessions(0);
+    // Không biết máy chủ còn phiên nào thì chưa xóa gì: phiên của thiết bị khác sẽ hiện trở lại.
+    if (!j) { say(tr("Chưa xóa được phiên trên máy chủ. Thử lại sau.")); return; }
+    const ids = [...new Set([...list.map((x) => x.id), ...j.sessions.filter((x) => !x.deleted).map((x) => x.id)])];
+    ls.keys().filter((k) => k.startsWith("codeS:")).forEach((k) => ls.remove(k));
+    forget(ids);
+    if (await deleteServerSession(...ids)) say(tr("Đã xóa mọi phiên Code")); else later();
   };
   const [setTab, setSetTab] = useState<string>();
   const openSettings = (tab?: string) => { setSetTab(tab); setOverlay("settings"); };
@@ -455,17 +426,12 @@ function Space({ me }: { me: BootData["user"] }) {
     if (cp?.sync) void patchServerSession(id, { title: p.title, pinned: p.pinned, archived: p.archived });
   };
   const remove = (id: number) => {
-    setList((l) => l.filter((x) => x.id !== id));
-    ls.remove("codeS:" + id);
-    if (cp?.sync) void deleteServerSession(id);
-    if (sid === id) setSid(null);
+    forget([id]);
+    void deleteServerSession(id).then((ok) => { if (!ok) later(); });
   };
   const cur = list.find((c) => c.id === sid);
-  const shown = useMemo(() => {
-    const k = (q ?? "").trim().toLowerCase();
-    const f = list.filter((c) => !!c.archived === showArch && (!k || c.title.toLowerCase().includes(k)));
-    return { pinned: f.filter((c) => c.pinned), rest: f.filter((c) => !c.pinned) };
-  }, [list, q, showArch]);
+  const hits = useHits(q ?? "", list);
+  const shown = useShown(list, q, showArch, hits);
   const nArch = list.filter((c) => c.archived).length;
   const bypass = cp?.allowBypass !== false;
   // Chữ (và đính kèm) điền sẵn vào ô soạn đang mở: thẻ gợi ý ở màn phiên mới, đoạn trích từ code block trong luồng.
@@ -486,6 +452,7 @@ function Space({ me }: { me: BootData["user"] }) {
   const ctx: SpaceCtx = {
     sid, ensureSid, busy: s.busy, desk: !!desk, folder: macFolder, narrow, say, send: s.sendOrLater, stop: s.stop, go,
     seed: (text, atts) => setSeed({ text, atts, n: Date.now() }), openSettings,
+    turns: () => s.path.map((n) => ({ id: n.id, text: n.user })),
     openPane: w.show, step: lastStep(s.path.at(-1)?.steps), perm: { mode: s.perm.mode, set: s.setPermMode },
   };
   // Bám đáy: đo "đang ở đáy" lúc người dùng cuộn (không phải sau khi nội dung mới đã làm khung cao thêm, lúc đó thẻ
@@ -529,7 +496,8 @@ function Space({ me }: { me: BootData["user"] }) {
     if (el) el.scrollTop = el.scrollHeight;
   }, [s.path.length]);
   const rows = (cs: CodeItem[]) => cs.map((c) => (
-    <Row key={c.id} c={c} cur={c.id === sid} open={go} patch={patch} remove={remove} />
+    <Row key={c.id} c={c} cur={c.id === sid} open={go} patch={patch} remove={remove}
+      hit={shown.found ? hits.text.get(c.id) : undefined} />
   ));
   // Kho trạng thái mà Prism đọc qua fiber (người dùng, phiên đang mở, phiên đang chạy), dựng từ dữ liệu sẵn có.
   const runIds = list.filter((c) => c.running).map((c) => c.id).join(",");
@@ -576,8 +544,16 @@ function Space({ me }: { me: BootData["user"] }) {
             {!!shown.rest.length && <div data-testid="section-header" className="cs-sec">
               {showArch ? tr("Đã lưu trữ") : tr("Gần đây")}</div>}
             {rows(shown.rest)}
-            {!shown.pinned.length && !shown.rest.length && (
-              <div className="cs-empty">{q ? tr("Không có phiên nào khớp") : showArch ? tr("Chưa lưu trữ phiên nào")
+            {shown.found && rows(shown.found)}
+            {shown.found && (
+              <div className="cs-empty" role="status" data-testid="cs-search-note" data-few={!!shown.found.length || undefined}>
+                {hits.busy ? tr("Đang tìm trong hội thoại…")
+                  : hits.failed ? tr("Chưa tìm được trong hội thoại trên máy chủ, mới tìm ở máy này.")
+                    : hits.more ? tr("Còn phiên cũ hơn chưa tìm tới. Gõ rõ hơn để thu hẹp.")
+                      : !shown.found.length ? tr("Không có phiên nào khớp") : null}</div>
+            )}
+            {!shown.found && !shown.pinned.length && !shown.rest.length && (
+              <div className="cs-empty">{showArch ? tr("Chưa lưu trữ phiên nào")
                 : tr("Chưa có phiên Code nào")}</div>
             )}
           </div>
@@ -699,6 +675,7 @@ function Space({ me }: { me: BootData["user"] }) {
         {narrow && drawer && <div className="cs-scrim" aria-hidden onClick={() => setDrawer(false)} />}
       </div>
       <ShipHost c={ctx} />
+      <StudioHost c={ctx} />
       {overlay === "settings" && (
         <SettingsDialog start={setTab} onClose={closeOverlay} say={say} nSessions={list.length}
           onClearAll={clearAll} />

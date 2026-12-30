@@ -18,6 +18,7 @@ export type Rules = { preset: string; custom: string };
 export type Queued = { id: number; text: string; mode: "steer" | "later"; hid?: string; atts?: Att[]; files?: Sent[];
   strict?: boolean };
 
+/** Cửa sổ ngữ cảnh khi chưa biết model nào sẽ trả lời (Tự động, model của gói), tính bằng token. */
 export const MAX_TOK = 128_000;
 export const RULES_SYS = [
   "Mọi code block PHẢI có dòng đầu tiên là `// filepath: đường/dẫn/tệp.ext` (dùng `# filepath:` cho Python/shell).",
@@ -44,8 +45,36 @@ export const slashSys = (text: string) => {
 
 export type SysIn = {
   mode: string; text: string; atts?: Att[]; style: CodeStyle; strict?: boolean; rule?: string;
-  ctx?: { name: string; text: string }[]; noWs?: boolean; snips?: { file: string; name: string; code: string }[];
+  ctx?: CtxFile[]; noWs?: boolean; snips?: { file: string; name: string; code: string }[];
+  /** Chỗ dành cho tệp ngữ cảnh, tính bằng chữ (ctxRoom). */
+  room?: number;
 };
+type CtxFile = { name: string; text: string };
+export type Fitted = CtxFile & { /** Số dòng gửi đi và số dòng của cả tệp, khi tệp bị cắt. */ cut?: [number, number] };
+// Trung bình 3 chữ một token: tiếng Việt và mã nguồn đều tốn hơn tiếng Anh, ước lượng thiếu thì hãng từ chối cả lượt.
+const CHARS_PER_TOK = 3, ROOM_MIN = 12_000, ROOM_MAX = 450_000, REPLY_TOK = 16_000;
+/** Chỗ còn lại cho tệp ngữ cảnh sau hội thoại, lời nhắc hệ thống và phần để model viết câu trả lời. */
+export const ctxRoom = (max: number, used: number) =>
+  Math.max(ROOM_MIN, Math.min(ROOM_MAX, (max - used - REPLY_TOK) * CHARS_PER_TOK));
+/** Chia chỗ cho các tệp: tệp ngắn gửi nguyên, phần còn lại chia đều cho tệp dài và cắt ở cuối dòng. */
+export function fitFiles(files: CtxFile[], room: number): Fitted[] {
+  let left = room, n = files.length;
+  const give = new Map<CtxFile, number>();
+  for (const f of [...files].sort((a, b) => a.text.length - b.text.length)) {
+    const mine = Math.min(f.text.length, Math.floor(left / n--));
+    give.set(f, mine); left -= mine;
+  }
+  return files.map((f) => {
+    const mine = give.get(f)!;
+    if (mine >= f.text.length) return { name: f.name, text: f.text };
+    const end = f.text.lastIndexOf("\n", mine);
+    const text = f.text.slice(0, end > 0 ? end : mine);
+    return { name: f.name, text, cut: [text.split("\n").length, f.text.split("\n").length] };
+  });
+}
+const fileBlock = (f: Fitted) => `--- ${f.name} ---\n${f.text}`
+  + (f.cut ? `\n[Đã cắt vì hết chỗ: chỉ có dòng 1-${f.cut[0]} trên ${f.cut[1]}. Cần phần sau thì nói với người dùng.]`
+    : "");
 /** Lời dặn hệ thống của một lượt. noWs: lượt trả lời không có workspace (thêm quy tắc code block và @Codebase). */
 export function systemFor(o: SysIn): string {
   const live = o.ctx ?? [];
@@ -62,7 +91,7 @@ export function systemFor(o: SysIn): string {
     o.rule && `Luật dự án: ${o.rule}`,
     !o.noWs && SECRET_NOTE,
     live.length && (o.noWs ? "Tệp ngữ cảnh:\n" : "Tệp người dùng đính kèm làm ngữ cảnh (không nằm trong workspace):\n")
-      + live.map((c) => `--- ${c.name} ---\n${c.text.slice(0, 6000)}`).join("\n"),
+      + fitFiles(live, o.room ?? ctxRoom(MAX_TOK, 0)).map(fileBlock).join("\n"),
   ].filter(Boolean).join("\n\n");
 }
 
@@ -180,11 +209,34 @@ export const nextLater = (q: Queued[]) => q.find((x) => x.mode === "later");
 
 // ------------------------------------------------------------------------------------------------- phiên
 type Turn = { user: string; ai: string };
-/** Làm gọn phiên: một lượt tóm tắt các yêu cầu trước và tệp trong ngữ cảnh, thay cho cả luồng. */
-export function summaryText(path: Turn[], ctx: { name: string }[], show: (t: string) => string = (t) => t) {
-  return "**Tóm tắt phiên trước (đã làm gọn):**\n"
-    + path.map((n) => "- " + show(n.user).replace(/\s+/g, " ").slice(0, 90)).join("\n")
-    + (ctx.length ? `\n\nTệp trong ngữ cảnh: ${ctx.map((c) => c.name.split("/").pop()).join(", ")}` : "");
+/** Số lượt gần nhất vẫn gửi nguyên văn sau khi làm gọn: việc đang làm dở nằm ở đó. */
+export const KEEP_TURNS = 2;
+/**
+ * Các lượt gửi cho model. Làm gọn phiên không xóa gì trong luồng: nó thêm một lượt mang bản tóm tắt (sum), và từ đó
+ * model nhận bản tóm tắt cùng vài lượt ngay trước nó thay cho cả đoạn đầu.
+ */
+export function histOf<T extends { ai: string; sum?: boolean }>(path: T[]): T[] {
+  let i = path.length - 1;
+  while (i >= 0 && !(path[i].sum && path[i].ai)) i--;
+  const turns = (a: T[]) => a.filter((n) => !n.sum);
+  return i < 0 ? turns(path) : [path[i], ...turns(path.slice(0, i)).slice(-KEEP_TURNS), ...turns(path.slice(i + 1))];
+}
+/** Phần sẽ được tóm tắt khi làm gọn lúc này; rỗng khi phiên còn quá ngắn. */
+export function toSummarize<T extends { ai: string; sum?: boolean }>(path: T[]): T[] {
+  const old = histOf(path).slice(0, -KEEP_TURNS);
+  return old.some((n) => !n.sum) ? old : [];
+}
+export const SUMMARY_SYS = [
+  "Bạn viết bản tóm tắt một phiên lập trình để chính bạn đọc rồi làm tiếp: phần hội thoại này sẽ không còn được gửi.",
+  "Giữ: yêu cầu và ý thích người dùng đã nói, quyết định đã chốt và vì sao, tệp đã tạo hay sửa (đường dẫn, sửa gì),",
+  "lệnh quan trọng và kết quả, lỗi còn lại, việc chưa xong. Giữ nguyên tên, số, đường dẫn, các giá trị <REDACTED_KEY_N>.",
+  "Không thêm điều không có trong hội thoại. Viết gạch đầu dòng, tối đa 600 từ, bằng ngôn ngữ của người dùng.",
+].join(" ");
+/** Hội thoại dạng chữ cho lượt tóm tắt: lượt dài bị bớt phần giữa, vì yêu cầu ở đầu và kết luận ở cuối. */
+export function transcript(turns: Turn[], room = 240_000) {
+  const each = Math.max(2000, Math.floor(room / Math.max(1, turns.length) / 2));
+  const mid = (t: string) => (t.length <= each ? t : `${t.slice(0, each / 2)}\n[…]\n${t.slice(-each / 2)}`);
+  return turns.map((n) => `Người dùng:\n${mid(n.user)}\n\nLevitate:\n${mid(n.ai)}`).join("\n\n----\n\n");
 }
 /** Cuộc trò chuyện dạng Markdown để tải về. */
 export const exportText = (path: Turn[], name: string, show: (t: string) => string = (t) => t) =>
@@ -199,9 +251,9 @@ export function lastCode(path: Turn[]) {
 }
 
 /** Phần ngữ cảnh đã dùng theo từng nhóm (token), để bảng ngữ cảnh vẽ thanh và chú thích. */
-export function ctxUse(o: { hist: number; files: number; sys: number; draft: number }) {
+export function ctxUse(o: { hist: number; files: number; sys: number; draft: number }, max = MAX_TOK) {
   const total = o.hist + o.files + o.sys + o.draft;
-  return { ...o, total, free: Math.max(0, MAX_TOK - total), pct: Math.min(100, (total / MAX_TOK) * 100) };
+  return { ...o, total, max, free: Math.max(0, max - total), pct: Math.min(100, (total / max) * 100) };
 }
 export const fmtK = (n: number) => (n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1).replace(/\.0$/, "") + "k"
   : String(n));

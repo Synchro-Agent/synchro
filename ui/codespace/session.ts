@@ -21,9 +21,9 @@ import {
   agentRunInfo, alreadyRunning, attachAgent, GONE, stopAgent, streamAgent, wsStatus, type AgentLine, type PlanItem,
 } from "../wsclient";
 import { callLLM, getActiveEffort, hasLLM, LLMError, takeSkillsUsed, type LLMMsg } from "../llm";
-import { redact, unredact } from "../devtools";
+import { hasHidden, noteTags, redact, unredact } from "../devtools";
 import { refreshUsage } from "../usagering";
-import { refreshModels } from "../models";
+import { modelCtx, refreshModels } from "../models";
 import { fileContext, getStatus, readyFiles, saveDoc } from "../filestate";
 import { pickRelevantTS } from "../heavy";
 import { orchTag, watchOrch } from "../orchwatch";
@@ -33,9 +33,12 @@ import { ls } from "../userscope";
 import { keepDraft, readDraft } from "../formdraft";
 import { tf, tr } from "../i18n";
 import {
-  afterDone, nextLater, ruleText, sentNote, steerDelivered, steerRefused, summaryText, systemFor, userContent,
-  type Att, type Ctx, type Queued, type Rules, type Sent,
+  afterDone, ctxRoom, histOf, KEEP_TURNS, MAX_TOK, nextLater, ruleText, sentNote, steerDelivered, steerRefused,
+  SUMMARY_SYS, systemFor, toSummarize, transcript, userContent, type Att, type Ctx, type Queued, type Rules, type Sent,
 } from "./compose";
+import { draftFollows, keepQueue, keptQueue, undelivered } from "./solid/drafts";
+import { keysAfterTurn, type KeyAsk } from "./solid/keys";
+import { acceptCode, type Accepted, type AcceptOpts } from "./solid/accept";
 import { useViewPref } from "./viewpref";
 import { getCodeTeam } from "./teampref";
 
@@ -45,6 +48,8 @@ export type CNode = {
   usage?: { input: number; output: number }; auto?: boolean; wsWait?: string; noWs?: boolean; orch?: OrchState;
   /** Thời gian lượt chạy (ms), ghi lúc xong: dòng "Đã làm trong …" của lượt cũ. */
   took?: number;
+  /** Lượt làm gọn phiên: ai là bản tóm tắt thay cho phần đầu của hội thoại khi gửi cho model. */
+  sum?: boolean;
 };
 export type Meta = { state?: SessionState; reason?: string | null; running?: boolean };
 /** at: lúc người dùng chọn chế độ (hay bỏ các khóa đã cho phép), để so với bản của thiết bị khác. */
@@ -57,22 +62,25 @@ type Opts = {
   onCreate: (id: number, title: string) => void; onMeta: (id: number, m: Meta) => void;
   /** Agent mở một khung workspace (terminal khi chạy lệnh, trình duyệt, tệp vừa sửa). */
   onUi?: (e: Extract<AgentLine, { t: "ui" }>) => void;
+  /** Phiên làm trong một thư mục trên máy Mac: tệp không nằm trong workspace đám mây. */
+  onMac?: boolean;
 };
 
 // Lượt đã lưu mà chưa xong: coi là xong để hiện, nhưng nhớ lại để hỏi máy chủ phần còn thiếu.
 const settle = (n: CNode): CNode => (n.auto && !n.done ? n : closeFolded({ ...n, done: true }));
-const RULES0: Rules = { preset: "next", custom: "" };
+const RULES0: Rules = { preset: "none", custom: "" };
 const PERM_DRAFT = "codePerm";
 
 /** Phiên mới vừa có mã (tin đầu tiên, Terminal, thư mục trên máy): quyền đã chọn trước đó theo sang phiên. */
 export function movePermDraft(id: number) {
+  draftFollows(id);
   const perm = readDraft<Perm>(PERM_DRAFT);
   if (!perm) return;
   keepDraft(PERM_DRAFT, null);
   ls.set("codeS:" + id, JSON.stringify({ perm }));
 }
 
-export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi }: Opts) {
+export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi, onMac }: Opts) {
   const cp = useCodePrefs();
   const [nodes, setNodes] = useState<CNode[]>([]);
   const [sel, setSel] = useState<Record<number, number>>({});
@@ -82,7 +90,11 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi }: Opts
   const [style, setStyle] = useState<CodeStyle | null>(null);
   const [view, setView] = useState<TView | null>(null);
   const [suggest, setSuggest] = useState("");
-  const [queue, setQueue] = useState<QItem[]>([]);
+  const [kept] = useState(keptQueue);
+  const [queue, setQueue] = useState<QItem[]>(kept.items);
+  // Vừa mở phiên, chưa biết ở máy chủ có lượt đang chạy không: tin chờ từ lần mở trước khoan gửi.
+  const [asking, setAsking] = useState(false);
+  const [keyAsk, setKeyAsk] = useState<KeyAsk | null>(null);
   const [busy, setBusy] = useState(false);
   const [loaded, setLoaded] = useState(false);
   // Workspace dùng được không (lần hỏi gần nhất): chỉ để ước lượng phần lời nhắc công cụ trong bảng ngữ cảnh.
@@ -104,6 +116,8 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi }: Opts
   const uiRef = useRef(onUi); uiRef.current = onUi;
   const ctxRef = useRef(ctx); ctxRef.current = ctx;
   const loadedSid = useRef<number | null | undefined>(undefined);
+  const nodesRef = useRef(nodes); nodesRef.current = nodes;
+  const macRef = useRef(!!onMac); macRef.current = !!onMac;
   const gen = useRef(0);
   const abort = useRef<AbortController | null>(null);
   const live = useRef<number | null>(null);
@@ -140,9 +154,18 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi }: Opts
   ]);
 
   const apply = (s: Record<string, unknown> | null) => {
+  useEffect(() => { keepQueue(queue); }, [queue]);
+  useEffect(() => {
+    if (kept.lost.length) say(tf("Tệp {names} của tin chờ không còn sau khi tải lại trang. Hãy đính kèm lại nếu cần.",
+      { names: kept.lost.join(", ") }));
+  }, [kept, say]);
+
     skipPush.current = true;
     rawRef.current = s;
-    setNodes(((s?.nodes as CNode[] | undefined) ?? []).map((n) => settle({ ...n, atts: n.atts ?? [] })));
+    // Làm gọn bị ngắt giữa chừng (tải lại trang) thì chưa có bản tóm tắt: bỏ lượt đó, hội thoại vẫn nguyên.
+    const all = ((s?.nodes as CNode[] | undefined) ?? []).filter((n) => !n.sum || n.ai);
+    for (const n of all) noteTags([n.user, n.hid, n.ai, ...(n.atts ?? []).map((a) => a.text)].join("\n"));
+    setNodes(all.map((n) => settle({ ...n, atts: n.atts ?? [] })));
     setSel((s?.sel as Record<number, number>) ?? {});
     setCtx((s?.ctx as Ctx[] | undefined) ?? []);
     const pm = s?.perm as Partial<Perm> | undefined;
@@ -210,6 +233,25 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi }: Opts
     qFor(s, (q) => afterDone(q, []));
     metaRef.current(s, { running: false });
   };
+    void checkKeys(id, s);
+  };
+  // Phiên không có nhãn khóa nào thì không hỏi máy chủ.
+  const checkKeys = async (id: number, s: number) => {
+    // Bước cuối của lượt vừa tới, chờ trang vẽ xong mới có trong danh sách.
+    await new Promise((r) => setTimeout(r, 300));
+    const list = nodesRef.current, n = list.find((x) => x.id === id);
+    if (macRef.current || !n?.steps?.length) return;
+    if (!JSON.stringify([list, ctxRef.current]).includes("<REDACTED_KEY_")) return;
+    try {
+      const r = await keysAfterTurn(s, id, n.steps);
+      if (!r || loadedSid.current !== s) return;
+      setKeyAsk(r.ask ?? null);
+      if (!r.lost.length) return;
+      const note = tf("Khóa đã ẩn trong {files} không còn giữ ở trang này nên chỗ đó đang để trống. Hãy tự điền.",
+        { files: r.lost.join(", ") });
+      patchNode(id, (x) => ({ ...closeFolded(foldAgentEvent(x, { t: "text", text: `\n\n${note}` })), done: true }));
+      say(note);
+    } catch (e) { console.warn("[code-space] chưa kiểm tra được khóa đã ẩn trong tệp", e); }
   // Mở phiên: lượt còn ở máy chủ (đang chạy, hay xong khi không ai xem) thì nhận lại từ đầu và theo dõi tiếp.
   // force: vừa bị từ chối vì phiên đang có lượt; lượt đó có thể đã xong ngay sau đó, vẫn lấy kết quả về.
   const resume = async (s: number, undone: Set<number>, force = false) => {
@@ -254,7 +296,7 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi }: Opts
     loadedSid.current = sid;
     picked.current.clear();
     gen.current++; abort.current?.abort(); abort.current = null; live.current = null; agentOn.current = false;
-    setBusy(false);
+    setBusy(false); setKeyAsk(null);
     // Phiên mới chưa có mã nên chưa có chỗ lưu: quyền đã chọn nằm ở bản nháp của tab, tải lại trang không về mặc định.
     let s: Record<string, unknown> | null = sid === null ? { perm: readDraft(PERM_DRAFT) } : null;
     try { if (sid !== null) s = JSON.parse(ls.get("codeS:" + sid) ?? "null"); }
@@ -263,7 +305,15 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi }: Opts
     apply(s);
     setLoaded(true);
     if (sid === null) return;
+    setAsking(sid !== null);
     if (!s && codePrefsNow()?.sync !== false) {
+    // Hỏi xong máy chủ: tin nhắn thêm đã vào lượt thì bỏ, chưa vào mà lượt không còn chạy thì thành tin gửi sau.
+    const go = async () => {
+      await resume(sid, undone);
+      if (loadedSid.current !== sid) return;
+      qFor(sid, (q) => afterDone(undelivered(q, nodesRef.current), []));
+      setAsking(false);
+    };
       void getServerSession(sid).then((r) => {
         if (loadedSid.current !== sid) return;
         if (r?.data) {
@@ -272,9 +322,9 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi }: Opts
           apply(r.data);
           if (r.suggest) setSuggest(r.suggest);
         }
-        void resume(sid, undone);
+        void go();
       });
-    } else void resume(sid, undone);
+    } else void go();
   }, [sid]); // eslint-disable-line react-hooks/exhaustive-deps
   // Hỏi một lần workspace có dùng được không, cho bảng ngữ cảnh (lượt gửi luôn hỏi lại trước khi chạy).
   useEffect(() => {
@@ -289,7 +339,9 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi }: Opts
     if (!loaded || loadedSid.current !== sid) return;
     let id = sid;
     if (id === null) {
-      if (!nodes.length) return;
+      if (!nodes.length) { skipPush.current = false; return; }
+      // Phiên cũ vừa đóng (đổi sang phiên mới, hay bị xóa) mà lượt của nó còn trong bộ nhớ: không tạo lại phiên đó.
+      if (skipPush.current) return;
       id = nodes[0].id;
       loadedSid.current = id;
       onCreate(id, sessionTitle(nodes[0].user) || tr("Phiên code"));
@@ -333,12 +385,16 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi }: Opts
   }, [sid, cp?.sync]);
 
   const liveCtx = () => ctxRef.current.filter((c) => !c.off);
-  const sysOf = (cur: CNode, extra: { noWs?: boolean; snips?: { file: string; name: string; code: string }[] } = {}) =>
+  const sysOf = (cur: CNode, hist: CNode[],
+    extra: { noWs?: boolean; snips?: { file: string; name: string; code: string }[] } = {}) =>
     systemFor({
       mode: cur.mode, text: cur.user, atts: cur.atts, style: styleRef.current, strict: strictRef.current,
-      rule: ruleText(rulesRef.current), ctx: liveCtx(), ...extra,
+      rule: ruleText(rulesRef.current), ctx: liveCtx(), room: roomFor(hist), ...extra,
     });
 
+  // Chỗ còn lại cho tệp ngữ cảnh ở model đang chọn, sau phần hội thoại sẽ gửi (ước 3 chữ một token).
+  const roomFor = (hist: CNode[]) => ctxRoom(modelCtx(model) ?? MAX_TOK,
+    hist.reduce((n, x) => n + userContent(x).length + x.ai.length, 0) / 3);
   // Máy chủ từ chối vì phiên đang có lượt (tab hay thiết bị khác): không phải lỗi. Tin của người dùng vào hàng chờ,
   // trang nối vào lượt đang chạy (thấy chữ, bấm được Dừng), lượt đó xong thì tin tự gửi.
   const joinRun = async (s: number, cur: CNode) => {
@@ -373,7 +429,8 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi }: Opts
     metaRef.current(s, { running: false });
   };
 
-  const runAgent = (id: number, hist: CNode[], s: number) => {
+  const runAgent = (id: number, all: CNode[], s: number) => {
+    const hist = histOf(all);
     const g = ++gen.current, ac = new AbortController();
     abort.current = ac; live.current = s; agentOn.current = true;
     setBusy(true);
@@ -383,7 +440,7 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi }: Opts
       { role: "user", content: userContent(n) + (n.id !== id ? sentNote(n.files) : "") },
       ...(n.ai && n.id !== id ? [{ role: "assistant", content: n.ai + workLog(n.steps) }] : []),
     ]);
-    const system = sysOf(cur);
+    const system = sysOf(cur, hist);
     patchNode(id, (n) => ({ ...n, steps: [] }));
     void (async () => {
       try {
@@ -419,7 +476,8 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi }: Opts
   // Workspace không dùng được và người dùng chọn "Trả lời không cần workspace": một lượt chat với model, nói rõ là
   // không đọc hay sửa được tệp nào. Tệp gửi kèm đi thẳng cho model như khung chat, @codebase chọn đoạn code liên quan
   // trong tệp ngữ cảnh, và nhóm Orchestra (nếu luật chia việc) hiện tiến độ trong lúc chờ.
-  const runChat = (id: number, hist: CNode[], s: number) => {
+  const runChat = (id: number, all: CNode[], s: number) => {
+    const hist = histOf(all);
     const g = ++gen.current, ac = new AbortController();
     abort.current = ac; live.current = s; agentOn.current = false;
     setBusy(true);
@@ -440,7 +498,7 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi }: Opts
           if (last && fc.blocks.length) last.content = [{ type: "text", text: String(last.content) }, ...fc.blocks];
         }
         const snips = /@codebase\b/i.test(cur.user) ? await pickRelevantTS(liveCtx(), cur.user, 5) : [];
-        const system = sysOf(cur, { noWs: true, snips });
+        const system = sysOf(cur, hist, { noWs: true, snips });
         if (!hasLLM) throw new LLMError(tr("Synchro chưa được kết nối với model nào."), 503);
         const tag = orchTag("code");
         // Không bỏ qua bản chụp sau khi Dừng: bản "đã dừng" cuối cùng vẫn thuộc đúng tin này.
@@ -559,10 +617,23 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi }: Opts
     const snap = snapRef.current.get(id);
     if (snap) { setCtx(snap); say(tr("Đã khôi phục tệp theo nhánh này")); }
   };
-  /** Chấp nhận bản sửa của một code block: thay nội dung tệp cùng tên trong ngữ cảnh của phiên. */
-  const acceptFile = (name: string, code: string) => {
-    const same = (x: Ctx) => x.name === name || x.name.endsWith("/" + name);
-    setCtx((c) => (c.some(same) ? c.map((x) => (same(x) ? { ...x, text: redact(code).text } : x)) : c));
+  /** Chấp nhận bản sửa của một code block: ghi vào tệp trong workspace, và thay tệp cùng tên trong ngữ cảnh. Thư mục
+   *  trên máy Mac, hay code còn chỗ "existing code", thì nhờ agent áp dụng. */
+  const acceptFile = async (name: string, code: string, o: AcceptOpts = {}): Promise<Accepted> => {
+    const s = loadedSid.current;
+    if (macRef.current || hasHidden(code) || s == null) {
+      const ok = sendOrLater(tf("Áp dụng bản sửa này vào tệp {name}", { name }), {
+        hid: redact(`Sửa đúng tệp ${name} theo code dưới đây, giữ nguyên phần không nhắc tới:\n\n${code}`).text,
+      });
+      return ok ? { done: tf("Đã nhờ Levitate áp dụng vào {name}", { name }) }
+        : { error: tr("Chưa gửi được. Hãy thử lại.") };
+    }
+    const r = await acceptCode(s, name, code, o);
+    if ("done" in r) {
+      const same = (x: Ctx) => x.name === name || x.name.endsWith("/" + name);
+      setCtx((c) => (c.some(same) ? c.map((x) => (same(x) ? { ...x, text: redact(code).text } : x)) : c));
+    }
+    return r;
   };
   /** Code block còn chỗ "existing code": nhờ viết lại đầy đủ tệp đó. */
   const expandHidden = (name: string, code: string) => sendOrLater(
@@ -613,7 +684,7 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi }: Opts
   const curKey = sid ?? loadedSid.current ?? null;
   const mine = queue.filter((x) => x.sid === curKey);
   useEffect(() => {
-    if (busy) return;
+    if (busy || asking) return;
     const next = nextLater(mine);
     if (!next) return;
     const t = setTimeout(() => {
@@ -621,10 +692,11 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi }: Opts
       send(next.text, { atts: next.atts, files: next.files, hid: next.hid, strict: next.strict });
     }, 250);
     return () => clearTimeout(t);
-  }, [busy, queue]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [busy, asking, queue]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Trả lời câu hỏi duyệt; lỗi trả về cho thẻ để thẻ mở lại các nút và hiện lý do ngay tại chỗ.
-  const answer: OnAnswer = (id, ok, o = {}) => answerAsk(id, ok, { ...o, sid: String(live.current ?? loadedSid.current ?? "") });
+  const answer: OnAnswer = (id, ok, o = {}) =>
+    answerAsk(id, ok, { ...o, sid: String(live.current ?? loadedSid.current ?? "") });
   const pickPerm = (p: Perm) => {
     // Đồng hồ các thiết bị lệch nhau: lần chọn này luôn mới hơn lần đã thấy.
     const next = { ...p, at: Math.max(Date.now(), (permRef.current.at ?? 0) + 1) };
@@ -664,24 +736,66 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi }: Opts
       return next;
     });
   };
-  /** Làm gọn phiên: thay cả luồng bằng một lượt tóm tắt để giải phóng ngữ cảnh. */
-  const summarize = (show: (t: string) => string) => {
-    if (!path.length || busyRef.current) return false;
+  /** Làm gọn phiên: model tóm tắt phần đầu, từ đó chỉ gửi bản tóm tắt và vài lượt cuối. Hội thoại không mất gì: các
+   *  lượt cũ vẫn nằm trên màn hình, lỗi giữa chừng thì phiên như chưa bấm. */
+  const summarize = async () => {
+    if (busyRef.current) return;
+    const old = toSummarize(path), last = path.at(-1);
+    if (!old.length || !last) {
+      say(tf("Phiên còn ngắn, chưa cần làm gọn ({n} lượt gần nhất luôn được gửi nguyên văn).", { n: KEEP_TURNS }));
+      return;
+    }
+    const s = loadedSid.current ?? last.id, g = ++gen.current, ac = new AbortController();
     const nd: CNode = {
-      id: Date.now(), parent: 0, user: "Tóm tắt & làm gọn luồng chat", atts: [], ai: summaryText(path, ctx, show),
-      done: true, mode, time: Date.now(),
+      id: Date.now(), parent: last.id, user: tr("Làm gọn phiên"), atts: [], ai: "", sum: true, done: false, mode,
+      time: Date.now(),
     };
-    setNodes([nd]); setSel({});
-    return true;
+    abort.current = ac; live.current = null; agentOn.current = false;
+    setBusy(true); busyRef.current = true;
+    setNodes((ns) => [...ns, nd]);
+    setSel((x) => ({ ...x, [last.id]: nd.id }));
+    const text = transcript(old.map((n) => ({ user: userContent(n), ai: n.ai + workLog(n.steps) })));
+    try {
+      const ai = (await callLLM(SUMMARY_SYS, [{ role: "user", content: text }], 2500, undefined, false,
+        { feature: "code", signal: ac.signal })).trim();
+      if (!ai) throw new Error("bản tóm tắt trống");
+      if (g !== gen.current) return;
+      patchNode(nd.id, (n) => ({ ...n, ai }));
+      finish(nd.id, s, g);
+      say(tr("Đã làm gọn phiên. Các lượt cũ vẫn xem lại được ở trên."));
+    } catch (e) {
+      setNodes((ns) => ns.filter((n) => n.id !== nd.id));
+      if (ac.signal.aborted || g !== gen.current) return;
+      console.warn("[code-space] làm gọn phiên lỗi", e);
+      abort.current = null;
+      setBusy(false);
+      say(e instanceof LLMError && e.message ? e.message : tr("Chưa làm gọn được phiên. Hãy thử lại."));
+    }
+  };
+  /** Người dùng trả lời câu hỏi điền khóa đã ẩn vào tệp. */
+  const answerKeys = async (fill: boolean) => {
+    const a = keyAsk;
+    setKeyAsk(null);
+    try {
+      await a?.run(fill);
+      say(fill ? tr("Đã điền khóa vào tệp") : tr("Đã để trống chỗ của khóa"));
+    } catch (e) {
+      console.warn("[code-space] điền khóa vào tệp lỗi", e);
+      setKeyAsk(a);
+      say((e as Error).message);
+    }
   };
   return {
+  /** Phiên đã bị xóa: bỏ tin chờ của nó, không để chúng gửi vào phiên khác hay sống lại sau khi tải trang. */
+  const forget = (ids: number[]) => setQueue((q) => q.filter((x) => !ids.includes(x.sid)));
     path, busy, loaded, hasSession: sid !== null, perm: permNow, setPermMode, resetAllow, send, stop, steer, answer,
     wsRetry, wsSkip, queue: mine, unqueue, mode, setMode, rules, setRules, style: styleNow,
     setStyle: (v: CodeStyle) => { picked.current.add("style"); setStyle(v); },
     view: view ?? viewDef.view, thinking: view ? view !== "normal" : viewDef.thinking,
     setView: (v: TView) => { picked.current.add("view"); setView(v === viewDef.view ? null : v); },
     suggest, ctx, setCtx, addCtx,
-    summarize, wsOk, sendOrLater, kids, branch, retry, pickBranch, acceptFile, expandHidden,
+    summarize, keyAsk, answerKeys, forget, roomFor, wsOk,
+    sendOrLater, kids, branch, retry, pickBranch, acceptFile, expandHidden,
     copyText: (n: CNode) => unredact(n.ai),
   };
 }

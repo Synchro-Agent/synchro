@@ -1,11 +1,28 @@
 // Logic thuần (không React) cho Synchro Code: Secret Vault, phân tích paste, lệnh /, gói npm, cron, meta độ phức tạp.
 
 import { SECRET_ENV_LINE, SECRET_PATTERNS } from "../shared/secretscan";
+import { ls } from "./userscope";
 
 // ---------------------------------------------------------------- SECRET VAULT
 const vault = new Map<string, string>();
 const rev = new Map<string, string>();
 let seq = 0;
+const TAG = /<REDACTED_KEY_(\d+)>/g;
+// Phiên đã lưu còn mang số của những khóa mà trang này không giữ. Số trùng thì tin cũ hiện khóa mới, nên số chỉ tăng:
+// nhớ qua các lần mở trang, và bắt đầu ở chỗ ngẫu nhiên để hai máy đồng bộ cùng một phiên không cấp cùng số.
+function nextNo() {
+  const kept = Number(ls.get("keySeq")) || 100_000 + Math.floor(Math.random() * 800_000);
+  seq = Math.max(seq, kept) + 1;
+  ls.set("keySeq", String(seq));
+  return seq;
+}
+/** Nội dung vừa mở (phiên đã lưu, bản từ máy khác): khóa mới phải nhận số lớn hơn mọi số trong đó. */
+export function noteTags(text: string) {
+  for (const m of text.matchAll(TAG)) seq = Math.max(seq, Number(m[1]));
+}
+/** Khóa thật của các nhãn mà trang này còn giữ; nhãn không có ở kết quả là khóa không khôi phục được. */
+export const keysOf = (tags: string[]) =>
+  Object.fromEntries(tags.flatMap((t) => (vault.has(t) ? [[t, vault.get(t)!]] : [])));
 
 // Bảng mẫu chung với máy Mac và bộ quét trang công khai (shared/secretscan.ts).
 const P = SECRET_PATTERNS;
@@ -14,7 +31,7 @@ const SECRET_RES: RegExp[] = [P.db, P.sk, P.github, P.google, P.aws, P.jwt, P.sl
 function tag(secret: string): string {
   const old = rev.get(secret);
   if (old) return old;
-  const t = `<REDACTED_KEY_${++seq}>`;
+  const t = `<REDACTED_KEY_${nextNo()}>`;
   vault.set(t, secret); rev.set(secret, t);
   return t;
 }
@@ -27,7 +44,7 @@ export function redact(text: string): { text: string; count: number } {
   for (const re of SECRET_RES) out = out.replace(re, (m) => sub(m));
   return { text: out, count };
 }
-export const unredact = (text: string) => (vault.size ? text.replace(/<REDACTED_KEY_\d+>/g, (t) => vault.get(t) ?? t) : text);
+export const unredact = (text: string) => (vault.size ? text.replace(TAG, (t) => vault.get(t) ?? t) : text);
 
 // ---------------------------------------------------------------- SMART PASTE
 export type Pill = { label: string; prompt: string };

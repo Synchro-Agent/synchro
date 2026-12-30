@@ -1,6 +1,7 @@
 // Phần thuần của ô soạn Levitate (/code): lời dặn model của một lượt (chế độ, kiểu trả lời, nghiêm ngặt, lệnh /, luật
 // dự án, lượt không có workspace), @ nhắc đến, dán nhiều dòng, hàng chờ tin nhắn gửi trong lúc agent đang làm (tin
-// không bao giờ mất, không bao giờ thành lệnh dừng), làm gọn / xuất phiên, chép code block cuối, ước lượng ngữ cảnh;
+// không bao giờ mất, không bao giờ thành lệnh dừng), làm gọn / xuất phiên,
+// tệp ngữ cảnh dài, chép code block cuối, ước lượng ngữ cảnh;
 // khung workspace (chạy code block bằng gì, Auto-Fix tối đa 3 lần, độ rộng khung, tên nhánh).
 // Chạy không cần máy chủ: node tests/api/levitate-session.test.mjs
 import { loadTs } from "../lib/ts.mjs";
@@ -122,8 +123,6 @@ console.log("— phiên");
     { user: "Viết   hàm\nlogin", ai: "Đây:\n```ts\nconst a = 1;\n```\nvà\n```js\nlet b;\n```" },
     { user: "Giải thích", ai: "Không có code" },
   ];
-  const s = C.summaryText(path, [{ name: "src/api.ts" }]);
-  ok(s.includes("- Viết hàm login") && s.includes("Tệp trong ngữ cảnh: api.ts"), "làm gọn: tóm tắt yêu cầu và tệp", s);
   const md = C.exportText(path, "Levitate", (t) => t.toUpperCase());
   ok(md.includes("## Levitate") && md.includes("GIẢI THÍCH") && md.split("## Bạn").length === 3,
     "xuất .md đủ các lượt");
@@ -131,7 +130,50 @@ console.log("— phiên");
   ok(C.lastCode([{ user: "a", ai: "b" }]) === "", "không có code block thì không chép gì");
   const u = C.ctxUse({ hist: 100_000, files: 20_000, sys: 10_000, draft: 0 });
   ok(u.total === 130_000 && u.free === 0 && u.pct === 100, "vượt ngữ cảnh: còn trống 0, 100%", u);
+  const wide = C.ctxUse({ hist: 100_000, files: 0, sys: 0, draft: 0 }, 1_000_000);
+  ok(wide.max === 1_000_000 && wide.pct === 10 && wide.free === 900_000, "tính theo cửa sổ của model đang chọn", wide);
   ok(C.fmtK(950) === "950" && C.fmtK(1500) === "1.5k" && C.fmtK(2000) === "2k" && C.fmtK(128_000) === "128k", "số gọn");
+}
+
+console.log("— làm gọn phiên");
+{
+  const turn = (n) => ({ user: `câu ${n}`, ai: `trả lời ${n}` });
+  const names = (a) => a.map((x) => x.user).join(",");
+  const path = [1, 2, 3, 4, 5].map(turn);
+  ok(C.histOf(path) !== path && names(C.histOf(path)) === names(path), "chưa làm gọn thì gửi đủ các lượt");
+  ok(names(C.toSummarize(path)) === "câu 1,câu 2,câu 3", "tóm tắt phần đầu, hai lượt cuối gửi nguyên văn",
+    names(C.toSummarize(path)));
+  ok(!C.toSummarize(path.slice(0, 2)).length, "phiên ngắn thì chưa có gì để làm gọn");
+  const sum = { user: "Làm gọn phiên", ai: "đã làm X", sum: true };
+  const later = [...path, sum, turn(6)];
+  ok(names(C.histOf(later)) === "Làm gọn phiên,câu 4,câu 5,câu 6",
+    "sau khi làm gọn: bản tóm tắt, hai lượt ngay trước, rồi các lượt mới", names(C.histOf(later)));
+  ok(later.length === 7, "hội thoại trên màn hình không mất lượt nào");
+  ok(names(C.histOf([...path, { ...sum, ai: "" }])) === names(path), "chưa có bản tóm tắt thì vẫn gửi đủ như cũ");
+  ok(names(C.toSummarize([...later, turn(7), turn(8)])) === "Làm gọn phiên,câu 4,câu 5,câu 6",
+    "làm gọn lần nữa: bản tóm tắt cũ cũng được tóm tắt tiếp", names(C.toSummarize([...later, turn(7), turn(8)])));
+  ok(!C.toSummarize([...path, sum]).length, "vừa làm gọn xong thì không làm lại");
+  const long = C.transcript([{ user: "đầu" + "x".repeat(9000) + "cuối", ai: "ok" }], 8000);
+  ok(long.includes("đầu") && long.includes("cuối") && long.length < 9000, "lượt dài bớt phần giữa, giữ đầu và cuối");
+}
+
+console.log("— tệp ngữ cảnh gửi tới đâu nói tới đó");
+{
+  const big = { name: "to.ts", text: Array.from({ length: 3000 }, (_, i) => `const dong${i + 1} = ${i};`).join("\n") };
+  const small = { name: "nho.ts", text: "const a = 1;" };
+  const at = (room) => C.fitFiles([big, small], room);
+  ok(at(1_000_000).every((f) => !f.cut) && at(1_000_000)[0].text === big.text, "còn chỗ thì gửi cả tệp 3.000 dòng");
+  const f = at(10_000);
+  ok(!f[1].cut && f[1].text === small.text, "tệp ngắn luôn đi nguyên");
+  ok(f[0].cut?.[1] === 3000 && f[0].text.split("\n").length === f[0].cut[0],
+    "tệp dài: nói đúng số dòng đã gửi", f[0].cut);
+  ok(f[0].text.endsWith(";") && f[0].text.length + f[1].text.length <= 10_000, "cắt ở cuối dòng, không quá chỗ");
+  const sys = C.systemFor({ mode: "code", text: "đọc", style: "default", ctx: [big], room: 10_000 });
+  ok(sys.includes(`dòng 1-${C.fitFiles([big], 10_000)[0].cut[0]} trên 3000`), "model cũng biết tệp bị cắt");
+  ok(C.systemFor({ mode: "code", text: "đọc", style: "default", ctx: [big] }).includes("dong3000 ="),
+    "chưa biết model nào thì tệp 3.000 dòng vẫn tới dòng cuối");
+  ok(C.ctxRoom(1_000_000, 0) > C.ctxRoom(128_000, 0) && C.ctxRoom(128_000, 100_000) < C.ctxRoom(128_000, 0),
+    "chỗ theo cửa sổ của model và phần hội thoại đã dùng");
 }
 
 console.log("— luồng hội thoại");
@@ -187,12 +229,15 @@ console.log("— khung soạn / chạy thử và workspace");
   ok(W.clampPaneW(100, 1400) === 320 && W.clampPaneW(2000, 1400) === 1020 && W.clampPaneW(2000, 1400, 300) === 720,
     "khung bên phải không hẹp hơn 320px, luôn chừa 380px cho hội thoại và bảng tổng quan");
   ok(W.clampPaneW(560, 600) === 320, "màn hẹp: khung vẫn đủ 320px");
-  const d = new Date("2026-12-10T08:00:00Z");
+  ok(W.clampPaneW(900, 1024) === 512 && W.clampPaneW(400, 1024) === 400, "cửa sổ nhỏ: khung không quá nửa cửa sổ");
+  // 2 giờ sáng ở Việt Nam vẫn là hôm trước theo giờ quốc tế: tên nhánh phải mang ngày của người dùng.
+  process.env.TZ = "Asia/Ho_Chi_Minh";
+  const d = new Date("2026-12-09T19:00:00Z");
   ok(W.branchDefault("team/", d) === "team/2026-12-10" && W.branchDefault("", d) === "synchro/2026-12-10",
     "tên nhánh gợi ý: tiền tố trong Cài đặt cộng ngày");
   ok(W.okBranch("feat/login-2") && !W.okBranch("a..b") && !W.okBranch("-x") && !W.okBranch("có dấu") && !W.okBranch(""),
     "tên nhánh hợp lệ theo đúng điều kiện của máy chủ");
-  ok(W.repoShort("acme/web") === "web" && W.repoShort("solo") === "solo", "đầu khung ghi tên repo gọn");
+  ok(W.repoShort("acme/web") === "web" && W.repoShort("solo") === "solo", "chip repo ghi tên gọn");
 }
 
 console.log("— tên phiên");
