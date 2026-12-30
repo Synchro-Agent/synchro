@@ -1,0 +1,111 @@
+"use client";
+// Chép lời trực tiếp: nói tới đâu chữ hiện tới đó. Lời đã chép nằm trong bản nháp trên máy tới khi lưu vào lịch sử, nên
+// rời trang, mất mạng hay đăng xuất đều không mất.
+import { useEffect, useRef, useState } from "react";
+import { copySay } from "../copytext";
+import { tr, trc } from "../i18n";
+import { takeMic } from "../mic";
+import { PhIcon } from "../phicon";
+import { startScribe, type Scribe } from "../scribe";
+import { useApp } from "../store";
+import { STT_CREDIT_PER_MIN } from "../../shared/speech/data";
+import { fmtDur, micError } from "./client";
+import { LangRow } from "./controls";
+import { perMin, priceFor, useModel } from "./choose";
+import { liveDraft, useLiveDraft } from "./keep";
+import { KeyTermsRow, useKeyTerms } from "./keyterms";
+import { useLevels } from "./levels";
+import { In, Screen } from "./shell";
+import { Failed } from "./made";
+import type { ToolProps } from "./view";
+
+type Run = { ac: AbortController; free: () => void; x?: Scribe; timer?: ReturnType<typeof setInterval>;
+  /** Bấm Dừng và lưu: câu cuối về rồi mới lưu. */ keep?: boolean };
+
+export function LiveTool({ say }: ToolProps) {
+  const app = useApp(), d = useLiveDraft(), { lines, sec } = d, m = useModel("live"), [keys] = useKeyTerms();
+  const [st, setSt] = useState<"off" | "opening" | "on">("off"), [partial, setPartial] = useState("");
+  const [lang, setLang] = useState(d.lang), [blocked, setBlocked] = useState("");
+  const level = useRef(0), wave = useLevels(level, st === "on");
+  const run = useRef<Run | null>(null), last = useRef<Run | null>(null);
+  const save = async () => {
+    if (!liveDraft.get().lines.length || liveDraft.get().saved) return;
+    try { await liveDraft.save(); say("Đã lưu bản chép lời"); } catch (e) { say((e as Error).message); }
+  };
+  // Một chỗ dừng duy nhất cho mọi lý do. now: trang đang đóng, đăng xuất hay chỗ khác cần micro, không chờ câu cuối.
+  const halt = (now = false) => {
+    const r = run.current;
+    if (!r) return;
+    run.current = null; last.current = r;
+    clearInterval(r.timer); r.free();
+    if (r.x) r.x.stop(now); else r.ac.abort();
+    setSt("off");
+  };
+  const start = async () => {
+    // Vừa dừng đã bật lại: lần trước còn chờ câu cuối. Đóng nó ngay nhưng giữ chữ đang nghe dở làm câu chốt.
+    last.current?.x?.stop(true);
+    const r: Run = { ac: new AbortController(), free: takeMic(() => halt(true)) };
+    run.current = r;
+    // Bản trước đã lưu thì bắt đầu bản mới; chưa lưu thì chép tiếp vào đó, không xóa lời người dùng chưa kịp lưu.
+    if (liveDraft.get().saved) liveDraft.clear();
+    setPartial(""); setBlocked(""); setSt("opening");
+    try {
+      const x = await startScribe({ lang, level, keyterms: keys, signal: r.ac.signal }, {
+        onPartial: setPartial, onCommit: (t) => liveDraft.add(t, lang), onError: say,
+        onClose: () => {
+          if (r.keep) void save();
+          if (run.current !== r) return;
+          run.current = null; clearInterval(r.timer); r.free(); setSt("off");
+        },
+      });
+      if (run.current !== r) return;
+      if (!x) { halt(); say("Không mở được chép lời trực tiếp."); return; }
+      r.x = x; setSt("on");
+      r.timer = setInterval(() => liveDraft.sec(liveDraft.get().sec + 1), 1000);
+    } catch (e) {
+      if (r.ac.signal.aborted) return;
+      halt(); setBlocked(micError(e));
+    }
+  };
+  const finish = () => { if (run.current) run.current.keep = true; halt(); };
+  // Rời Chép lời trực tiếp (đổi công cụ, đổi mục): tắt micro ngay, câu cuối về sau vẫn vào bản nháp.
+  const leave = useRef(() => {});
+  useEffect(() => {
+    leave.current = () => {
+      if (!run.current) return;
+      halt();
+      say(liveDraft.get().lines.length ? "Đã tắt micro. Lời đã chép được giữ ở Chép lời trực tiếp." : "Đã tắt micro.");
+    };
+  });
+  useEffect(() => () => leave.current(), []);
+  const clear = () => {
+    if (d.saved) liveDraft.clear();
+    else app.confirm("Xóa bản chép này?", "Lời đã chép chưa lưu vào Đã tạo sẽ mất.", "Xóa", liveDraft.clear);
+  };
+  const toClip = () => void copySay(lines.join(" "), say, "Đã sao chép");
+  const copy = <button type="button" className="sx-btn" onClick={toClip}><PhIcon ph="copy" size={16} />
+    Chép chữ</button>;
+  const cost = m.model?.cost ?? perMin(STT_CREDIT_PER_MIN), live = st !== "off", text = !!lines.length || !!partial;
+  return <Screen
+    rack={<section>{m.row}<LangRow value={lang} codes={m.model?.langs} onChange={setLang} />
+      <KeyTermsRow max={m.limits.keyterms ?? 50} /></section>}
+    act={live
+      ? { label: "Dừng và lưu", icon: "stop", tone: "plain", run: finish, price: sec ? priceFor(cost, { sec }) : cost }
+      : { label: blocked ? "Thử lại" : "Bắt đầu", icon: "microphone", run: () => void start(), price: cost }}
+    deck={live ? { lanes: [{ id: "mic", name: "Micro", title: tr("Đang nghe"), peaks: wave, sec: Math.max(1, sec) }],
+      onActive: () => {}, title: tr(st === "on" ? "Đang nghe" : "Đang mở micro"), actions: !!lines.length && copy,
+      rec: { on: true, label: trc("Dừng", "Speech"), icon: "stop", onClick: finish, time: fmtDur(sec) } } : null}
+    page={<In>
+      {!text && <><h1>{blocked ? "Micro đang bị chặn" : live ? "Nói đi, đang nghe" : "Nói, chữ hiện ngay"}</h1>
+        <p className="sx-lead" role={blocked ? "alert" : undefined}>{blocked
+          || "Hợp để ghi biên bản họp hay đọc nháp. Chữ được giữ lại khi bạn rời trang."}</p></>}
+      {blocked && text && <Failed text={blocked} />}
+      {text && <div className="sx-livet" aria-live="polite">{lines.map((t, i) => <p key={i} data-notr>{t}</p>)}
+        {partial && <p className="part" data-notr>{partial}</p>}</div>}
+      {!live && !!lines.length && <div className="sx-btns">{copy}
+        {!d.saved && <button type="button" className="sx-btn" onClick={() => void save()}>
+          <PhIcon ph="check" size={16} />Lưu vào Đã tạo</button>}
+        <button type="button" className="sx-btn" onClick={clear}><PhIcon ph="trash" size={16} />
+          Xóa chữ này</button></div>}
+    </In>} />;
+}
