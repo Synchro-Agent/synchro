@@ -210,7 +210,9 @@ function explained(status: number, text: string, feat?: Feat): SpeechErr {
   if (status === 429 || /too_many_concurrent|system_busy|rate_limit/i.test(d.status)) return new SpeechErr("ElevenLabs đang bận hoặc bạn đang chạy quá nhiều yêu cầu cùng lúc. Thử lại sau vài giây.", 429, "busy");
   if (/voice_limit_reached|voice_slots/i.test(`${d.status} ${msg}`)) return new SpeechErr("Đã dùng hết chỗ lưu giọng của gói. Xóa bớt giọng trong Giọng của tôi rồi thử lại.", 409, "slots");
   if (status === 404) return new SpeechErr(/voice/i.test(msg) ? "Không tìm thấy giọng này (có thể đã bị xóa hoặc chưa được thêm vào tài khoản)." : "ElevenLabs không tìm thấy mục này.", 404, "missing");
-  return new SpeechErr(`ElevenLabs: ${msg.slice(0, 240)}`, status >= 500 ? 502 : 400, d.status || undefined);
+  // Câu lỗi có thể nhắc lại thứ đã gửi: chuỗi trông như khóa thì không đưa ra trang hay nhật ký.
+  const safe = msg.replace(/\b(?:sk|xi|key|tok)[_-][\w-]{8,}|[A-Za-z0-9_-]{32,}/g, "…");
+  return new SpeechErr(`ElevenLabs: ${safe.slice(0, 240)}`, status >= 500 ? 502 : 400, d.status || undefined);
 }
 
 // ---- chuyển sang nhà cung cấp dự phòng ----

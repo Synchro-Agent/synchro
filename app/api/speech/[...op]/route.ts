@@ -16,6 +16,7 @@ import {
 } from "../../../../server/speechapi";
 import { callTool, withQuery, type Picked } from "../../../../server/speechcall";
 import { catalog, followRev, speechOpened } from "../../../../server/speechfollow";
+import { moreJob, runMore } from "../../../../server/speechmore";
 import { findVoice, forgetVoices, gateVoices, voiceFor, voiceDeleted, voices } from "../../../../server/speechvoices";
 import type { SpeechUse } from "../../../../server/limitmsg";
 import { fileStream } from "../../../../server/filestream";
@@ -166,6 +167,7 @@ function sendCatalog(req: Request, u: UserRow, lang: string) {
 async function GETop(req: Request, u: UserRow, op: string) {
   const q = new URL(req.url).searchParams;
   if (op === "catalog") return sendCatalog(req, u, q.get("lang") === "en" ? "en" : "vi");
+  if (op === "more/job") return Response.json({ item: await moreJob(u, q.get("id") ?? "") });
   if (op === "plan") {
     const p = await plan({ fresh: q.get("fresh") === "1" });
     speechOpened();
@@ -998,6 +1000,7 @@ async function agentSession(u: UserRow, b: Record<string, unknown>) {
 const PAID: Record<string, SpeechUse> = {
   tts: "voice", dialogue: "voice", speak: "voice", "agent/session": "voice", stt: "stt", "live/token": "stt",
   sfx: "other", music: "other", "music/video": "other", "music/stems": "other", isolate: "other", changer: "other",
+    "more/run": "other",
   align: "other", dub: "other", podcast: "other", book: "other", native: "other", design: "other", remix: "other",
 };
 
@@ -1091,6 +1094,7 @@ async function dispatch(
     case "dicts/rules": return dictRules(u, b);
     case "dicts/archive": return dictArchive(u, b);
     case "native": return native(u, b);
+    case "more/run": return ok(await runMore(u, form ?? new FormData()));
     case "script": return script(u, b);
   }
   throw new SpeechErr("Không có thao tác này.", 404);

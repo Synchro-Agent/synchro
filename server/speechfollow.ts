@@ -127,7 +127,8 @@ const moreCost = (m: Mem, id: string): MoreTool["cost"] => { const c = measured(
 export function moreDesc(id: string, admin: boolean): { desc: Desc; name: string; cost: MoreTool["cost"] }
   | "unknown" | "off" {
   const m = load(), d = descs(m).find((x) => x.id === id);
-  if (!d) return m.state.more[id] || m.state.facts.spec?.listed.some((l) => l.id === id) ? "off" : "unknown";
+  if (!d) return Object.hasOwn(m.state.more, id) || m.state.facts.spec?.listed.some((l) => l.id === id) ? "off"
+    : "unknown";
   return mayRun(m, id, admin) ? { desc: d, name: moreTool(m, envOf(m), d).name, cost: moreCost(m, id) } : "off";
 }
 
