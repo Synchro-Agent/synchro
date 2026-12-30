@@ -781,6 +781,9 @@ html .cs-setdlg .cs-setdlg-body #ag-cs-settings-sec{margin-top:12px}
 .cs-veil-top{place-items:start center;padding-top:14vh}
 .cs-dialog{width:min(520px,100%);max-height:84vh;overflow:auto;display:flex;flex-direction:column;gap:12px;
   padding:16px;border-radius:16px;border:1px solid var(--border)}
+/* Nền và ô nhập do Prism vẽ. Lúc Prism chưa nạp xong hay không nạp được, hộp vẫn phải đục để đọc được. */
+:where(.cs-dialog){background:var(--card);color:var(--foreground);box-shadow:0 18px 48px -12px #0008}
+:where(.cs-dialog .agy-field){border:1px solid var(--border);border-radius:8px;background:var(--background)}
 .cs-dialog[data-wide]{width:min(820px,100%)}
 .cs-dialog-h{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14.5px}
 .cs-drop-zone{display:flex;flex-direction:column;align-items:center;gap:8px;padding:28px 16px;border-radius:12px;
