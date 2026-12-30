@@ -69,6 +69,8 @@ export const EXTRA = [
   "book-open", "headphones", "broadcast", "squares-four", "house-simple", "music-notes", "vinyl-record",
   "book-bookmark",
   "browser", "play-circle",
+  // Bàn nghe của Speech: lặp, mở rộng trình phát, menu của bản nghe; quay về một giọng; video.
+  "repeat", "caret-up", "dots-three", "user", "film-strip", "phone", "phone-x", "microphone-slash",
 ];
 
 const DIR = "node_modules/@phosphor-icons/core/assets/regular";
