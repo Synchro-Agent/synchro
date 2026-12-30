@@ -51,3 +51,5 @@ Một tệp mà mọi thứ nó khai đã có sẵn thì bộ chạy chỉ ghi `
   chối, và việc đã tự tạm dừng vì thế để đăng nhập lại là chạy tiếp.
 - `017_ext_label.columns.json`: tên người dùng tự đặt cho một trình duyệt đã ghép nối (`browser_devices.label`); trống
   thì dùng tên tiện ích tự báo.
+- `018_task_effort.columns.json`: mức nỗ lực riêng của một việc tự động (`tasks.effort`); trống là Tự động, mức theo độ khó
+  của việc như trong chat.

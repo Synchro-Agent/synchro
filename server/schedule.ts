@@ -155,6 +155,21 @@ export function nextRun(s: Schedule, after: number, ranOnce = false): number | n
   return null;
 }
 
+/** Các lần chạy sắp tới của một lịch, từ sau `from` tới hết `days` ngày, nhiều nhất `max` lần. Đi đúng vòng nextRun của
+ *  bộ hẹn giờ nên việc mỗi N giờ hiện đúng giờ sẽ chạy, không tròn giờ. Việc một lần chạy ngay thì không có lần nào hẹn
+ *  trước. first: lần kế tiếp đã biết (next_run_at của việc đang bật); việc mới tạo thì để trống. */
+export function fires(s: Schedule, from: number, o: { days?: number; max?: number; first?: number | null } = {}) {
+  const end = from + (o.days ?? 7) * 86_400_000, max = o.max ?? 200, out: number[] = [];
+  if (s.kind === "once") {
+    const at = o.first ?? atUtc(s);
+    return at !== null && at > from && at < end ? [at] : [];
+  }
+  for (let t = o.first ?? nextRun(s, from); t !== null && t < end && out.length < max; t = nextRun(s, t)) {
+    if (t > from) out.push(t);
+  }
+  return out;
+}
+
 const KINDS: ScheduleKind[] = ["once", "hourly", "daily", "weekdays", "weekly", "cron"];
 /** Lịch do trình duyệt hay model gửi → lịch hợp lệ. Giá trị lạ về mặc định, không ném lỗi (bộ lên kế hoạch dùng hàm
  *  này); kiểm tra chặt (cron sai, giờ hẹn đã qua) nằm ở checkSchedule lúc tạo / sửa việc. */
