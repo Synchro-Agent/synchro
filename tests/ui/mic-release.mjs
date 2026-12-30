@@ -137,28 +137,24 @@ const open = async () => {
   await need(`!!document.querySelector(".composer textarea")`, "mở app", 90_000);
   await sleep(1200);
 };
-// Công cụ Speech nằm trong nhóm gập dưới mục Speech của thanh bên; nhóm chỉ dựng nút khi mở bằng mũi tên
-// (bấm mục khác thì nhóm tự gập), nên mở nhóm trước khi tìm nút công cụ. Chờ nhóm mở xong (.28s) rồi mới lấy
-// tọa độ nút: lấy giữa chừng thì nút còn đang trượt xuống và cú bấm rơi vào chỗ khác.
-const spItem = async (t) => {
-  if (!(await ev(`!!document.querySelector(".nav-chev.open")`))) { await click(".nav-chev"); await sleep(450); }
-  await click('[data-nav^="sp-"]', t);
-};
-const tool = async (t) => {
-  if (!(await ev(`!!document.querySelector(".sp-body")`))) await click(".nav-item", "Speech");
-  await spItem(t);
+// Mỗi công cụ Speech là một việc ở hàng trên và một mục con bên dưới nó.
+const tool = async (job, sub) => {
+  if (!(await ev(`!!document.querySelector(".sx-verbs")`))) await click(".nav-item", "Speech");
+  await click(".sx-verbs button", job);
+  if (sub) await click(".sx-tabl .sx-tab", sub);
 };
 const chat = () => click(".nav-item", "Mới");
+/** Nút chính ở góc: Bắt đầu, Dừng và lưu. Trong lúc nghe, bàn nghe có thêm nút tròn đỏ. */
+const MIC = ".sx-act .sx-btn.big", LISTENING = `!!document.querySelector(".sx-deck .sx-play.rec")`;
 const live = async () => {
-  await tool("Chép lời");
-  await click(".sp-head button", "Trực tiếp");
-  await need(`!!${at(".sp-live .sp-mic")}`, "Chép lời trực tiếp");
+  await tool("Chép lời", "Trực tiếp");
+  await need(`!!${at(MIC)}`, "Chép lời trực tiếp");
 };
-const lines = () => ev(`[...document.querySelectorAll(".sp-live-text p")].map((e) => e.textContent)`);
+const lines = () => ev(`[...document.querySelectorAll(".sx-livet p")].map((e) => e.textContent)`);
 const liveOn = async () => {
   await live();
-  await click(".sp-live .sp-mic");
-  await need(`document.querySelectorAll(".sp-live-text p:not(.partial)").length > 0`, "câu chốt đầu tiên");
+  await click(MIC);
+  await need(`document.querySelectorAll(".sx-livet p:not(.part)").length > 0`, "câu chốt đầu tiên");
 };
 const word = () => ev(`document.querySelector(".composer textarea")?.value ?? ""`);
 /** Đã tắt hết: cho 1,3 giây để câu chốt cuối về, rồi không còn gì sống và không gửi thêm gì trong một giây nữa. */
@@ -185,24 +181,24 @@ const CASES = {
     await quiet("rời mục Speech");
     await live();
     ok((await lines()).some((l) => l.includes("Xin chào Synchro")), "quay lại: lời đã chép còn nguyên", await lines());
-    ok(await ev(`!!${at(".sp-live button", "Lưu vào lịch sử")}`), "vẫn lưu được vào lịch sử");
-    ok(!(await now()).tracks && await ev(`${at(".sp-live .sp-mic")}.getAttribute("aria-pressed") === "false"`),
+    ok(await ev(`!!${at(".sx-page button", "Lưu vào Đã tạo")}`), "vẫn lưu được vào lịch sử");
+    ok(!(await now()).tracks && !(await ev(LISTENING)),
       "quay lại không tự bật micro");
   },
   "chép trực tiếp: đổi công cụ Speech": async () => {
     await liveOn();
-    await spItem("Đọc văn bản");
-    await quiet("sang Đọc văn bản");
+    await tool("Đọc");
+    await quiet("sang Đọc");
   },
   "chép trực tiếp: đổi nguồn sang Từ tệp": async () => {
     await liveOn();
-    await click(".sp-head button", "Từ tệp");
+    await click(".sx-tabl .sx-tab", "Từ tệp");
     await quiet("sang Từ tệp");
   },
   "chép trực tiếp: cho phép micro sau khi đã rời": async () => {
     await live();
     await ev(`window.__mic.gate(true)`);
-    await click(".sp-live .sp-mic");
+    await click(MIC);
     await need(`window.__mic.now().asked > 0`, "hỏi quyền");
     await chat();
     await ev(`window.__mic.gate(false)`);
@@ -211,9 +207,9 @@ const CASES = {
   "chép trực tiếp: bấm micro hai lần khi đang chờ quyền": async () => {
     await live();
     await ev(`window.__mic.gate(true)`);
-    await click(".sp-live .sp-mic");
+    await click(MIC);
     await need(`window.__mic.now().asked > 0`, "hỏi quyền");
-    await click(".sp-live .sp-mic");
+    await click(MIC);
     await ev(`window.__mic.gate(false)`);
     await quiet("bấm lần hai là thôi");
   },
@@ -221,21 +217,21 @@ const CASES = {
     await liveOn();
     await ev(`window.__mic.cut()`);
     await quiet("hãng đóng kết nối");
-    ok(await ev(`${at(".sp-live .sp-mic")}.getAttribute("aria-pressed") === "false"`), "nút micro về trạng thái tắt");
+    ok(!(await ev(LISTENING)), "nút chính về Bắt đầu");
     ok((await lines()).length > 0, "lời đã chép còn nguyên", await lines());
   },
   "chép trực tiếp: dừng rồi bật lại ngay": async () => {
     await liveOn();
     const before = await lines();
-    await click(".sp-live .sp-mic");
+    await click(MIC);
     await sleep(200);
-    await click(".sp-live .sp-mic");
+    await click(MIC);
     await sleep(1500);
     const n = await now();
     ok(n.tracks === 1 && n.socks === 1, "chỉ một phiên đang chạy", n);
-    ok(await ev(`${at(".sp-live .sp-mic")}.getAttribute("aria-pressed") === "true"`), "nút vẫn báo đang nghe");
+    ok(await ev(LISTENING), "vẫn báo đang nghe");
     ok((await lines()).join(" ").includes(before[0]), "lời của lần trước chưa lưu không bị xóa", await lines());
-    await click(".sp-live .sp-mic");
+    await click(MIC);
     await quiet("bấm dừng");
   },
   "chép trực tiếp: trang bị ẩn đi (pagehide) rồi tải lại": async () => {
@@ -312,50 +308,49 @@ const CASES = {
     await quiet("bấm Cho phép sau khi đóng");
   },
   "ghi âm: sang mục khác giữa chừng": async () => {
-    await tool("Chép lời");
-    await click(".sp-body button", "Ghi âm để chép");
-    await need(`!!${at(".sp-recon")}`, "đang ghi âm");
+    await tool("Chép lời", "Từ tệp");
+    await click(".sx-deck button", "Ghi âm");
+    await need(`!!${at(".sx-recn", "Đang ghi")}`, "đang ghi âm");
     await sleep(2300);
     await chat();
     await fast("rời khi đang ghi âm");
     await quiet("rời khi đang ghi âm");
-    await tool("Chép lời");
-    await click(".sp-body .sp-kept button");
-    const drop = `document.querySelector(".sp-body .sp-drop")?.textContent ?? ""`;
-    await need(`/Ghi âm/.test(${drop})`, "bản ghi dở vào ô tệp");
+    await tool("Chép lời", "Từ tệp");
+    await click(".sx-kept button", "Dùng");
+    await need(`/Ghi âm/.test(document.querySelector(".sx-src")?.textContent ?? "")`, "bản ghi dở thành tệp nguồn");
     ok(true, "quay lại: dùng được bản ghi dở");
   },
   "ghi âm: tải lại trang giữa chừng": async () => {
-    await tool("Chép lời");
-    await click(".sp-body button", "Ghi âm để chép");
-    await need(`!!${at(".sp-recon")}`, "đang ghi âm");
+    await tool("Chép lời", "Từ tệp");
+    await click(".sx-deck button", "Ghi âm");
+    await need(`!!${at(".sx-recn", "Đang ghi")}`, "đang ghi âm");
     await sleep(600);
     const n = dialogs.length;
     await open();
     ok(dialogs.slice(n).includes("beforeunload"), "trình duyệt hỏi trước khi bỏ bản ghi đang dở", dialogs);
   },
   "ghi âm: cho phép micro sau khi đã rời": async () => {
-    await tool("Chép lời");
+    await tool("Chép lời", "Từ tệp");
     await ev(`window.__mic.gate(true)`);
-    await click(".sp-body button", "Ghi âm để chép");
+    await click(".sx-deck button", "Ghi âm");
     await need(`window.__mic.now().asked > 0`, "hỏi quyền");
     await chat();
     await ev(`window.__mic.gate(false)`);
     await quiet("bấm Cho phép sau khi rời");
   },
   "gọi thử agent: kết thúc khi đang nối": async () => {
-    await tool("Voice Agent");
+    await tool("Trò chuyện");
     await ev(`window.__mic.gate(true)`);
-    await click(".sp-call .sp-go");
+    await click(MIC, "Gọi thử");
     await need(`window.__mic.now().asked > 0`, "hỏi quyền");
-    await click(".sp-round.end");
+    await click(MIC, "Kết thúc");
     await ev(`window.__mic.gate(false)`);
     await quiet("kết thúc khi đang nối");
   },
   "gọi thử agent: sang mục khác giữa cuộc gọi": async () => {
-    await tool("Voice Agent");
-    await click(".sp-call .sp-go");
-    await need(`document.querySelectorAll(".sp-ctrans .sp-bub:not(.partial)").length > 0`, "có lời thoại", 60_000);
+    await tool("Trò chuyện");
+    await click(MIC, "Gọi thử");
+    await need(`document.querySelectorAll(".sx-page .sx-sl1").length > 0`, "có lời thoại", 60_000);
     await chat();
     await quiet("rời giữa cuộc gọi");
     const saved = await waitFor(async () => (await api("/api/speech/items?kinds=call")).items?.length, 6000);
@@ -363,11 +358,11 @@ const CASES = {
   },
   "gọi thử agent nối tiếp: rời khi agent đang chào": async () => {
     await ev(`window.__mic.session({ cascade: true })`);
-    await tool("Voice Agent");
-    await click(".sp-call .sp-go");
+    await tool("Trò chuyện");
+    await click(MIC, "Gọi thử");
     await need(`window.__mic.now().socks === 1`, "phiên nghe");
     await sleep(700);
-    await spItem("Đọc văn bản");
+    await tool("Đọc");
     await quiet("rời cuộc gọi nối tiếp");
   },
   "chế độ giọng nói nối tiếp: hãng đóng phiên nghe rồi đóng": async () => {

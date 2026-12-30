@@ -145,14 +145,16 @@ try {
 
   console.log("1c. Mục Speech khi chưa có khóa: có đường đi tiếp");
   await click(byText(".nav-item", "Speech"), "speech nav");
-  await until(`!!document.querySelector(".sp-bv textarea")`, 15000, "browser voice card");
-  ok(await ev(`[...document.querySelectorAll(".sp-detect .btn")].some((b) => /Providers|Nhà cung cấp/.test(b.textContent))`), "quản trị viên có nút mở Cài đặt → Providers");
+  await until(`!!${byText(".sx-page .sx-btn", "Đọc bằng giọng trình duyệt")}`, 15000, "browser voice button");
+  ok(await ev(`!!${byText(".sx-page .sx-btn", "Mở Cài đặt")}`), "quản trị viên có nút mở Cài đặt");
   await shot("1c-speech-nokey");
-  await ev(`document.querySelector(".sp-bv textarea").focus(); 1`);
+  await click(byText(".sx-page .sx-btn", "Đọc bằng giọng trình duyệt"), "open browser voice");
+  await until(`!!document.querySelector(".sx-page .sx-paper")`, 5000, "browser voice paper");
+  await ev(`document.querySelector(".sx-page .sx-paper").focus(); 1`);
   await P("Input.insertText", { text: "Xin chào, đây là giọng của trình duyệt." });
   await sleep(200);
   await ev(`window.__say.length = 0; 1`);
-  await click(`document.querySelector(".sp-bv .sp-go")`, "read browser voice");
+  await click(byText(".sx-page .sx-btn", "Đọc bằng giọng trình duyệt"), "read browser voice");
   await until(`window.__say.length >= 1`, 5000, "browser voice read");
   ok(await ev(`window.__say[0].text.includes("Xin chào")`), "nghe được ngay bằng giọng của trình duyệt, không cần khóa", await ev(`JSON.stringify(window.__say)`));
   await click(byText(".nav-item", "Mới"), "back to chat"); await sleep(600);
