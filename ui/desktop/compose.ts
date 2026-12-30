@@ -17,6 +17,7 @@ export type Composed = {
   chat?: string;
   folder: string | null;
   ship?: string;
+  keep?: ComposeRequest["keep"];
 };
 
 export function useDeskCompose(fn: (c: Composed) => void): void {
@@ -28,7 +29,7 @@ export function useDeskCompose(fn: (c: Composed) => void): void {
     return d.onCompose((c: ComposeRequest) => {
       const { files, big } = pickedToFiles(c.files);
       ref.current({ text: c.text, files, big: big.map((b) => b.name), send: c.send, chat: c.chat,
-        folder: c.folder?.name ?? null, ship: c.ship });
+        folder: c.folder?.name ?? null, ship: c.ship, keep: c.keep });
     });
   }, []);
 }

@@ -45,7 +45,7 @@ export class EditLog {
   private files: Record<string, { before: string; after: string }> = {};
   private n = 0;
   private t = 0;
-  constructor(private sid: number, private page: () => string, private saved: () => void) {}
+  constructor(private sid: number, private page: () => string) {}
   wrote(path: string, before: string, after: string) {
     this.files[path] = { before: this.files[path]?.before ?? before, after };
     this.n++;
@@ -56,7 +56,7 @@ export class EditLog {
     clearTimeout(this.t);
     if (!this.n) return;
     site(this.sid, "keep", { id: this.id, n: this.n, page: this.page(), files: this.files })
-      .then(this.saved, (e: unknown) => console.warn("[studio] chưa giữ được bản trước khi chỉnh", e));
+      .catch((e: unknown) => console.warn("[studio] chưa giữ được bản trước khi chỉnh", e));
   }
 }
 

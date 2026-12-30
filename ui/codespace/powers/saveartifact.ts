@@ -59,18 +59,24 @@ async function inline(page: string, html: string, get: (path: string) => Promise
  * Lưu một tệp của phiên thành artifact. text: nội dung đang có trong tay (thư mục trên máy Mac, máy chủ không đọc
  * được); không có thì đọc từ workspace. Lỗi ném ra mang câu đọc được cho người dùng.
  */
-export async function saveAsArtifact(o: { sid: number; path: string; text?: string; title?: string }): Promise<{
-  id: string; title: string; missing: string[] }> {
+export async function saveAsArtifact(o: { sid: number; path: string; text?: string; title?: string;
+  /** Tệp đi cùng trang khi nội dung không nằm trong workspace; tên là đường dẫn tính từ gốc thư mục. */
+  files?: File[] }): Promise<{ id: string; title: string; missing: string[] }> {
   const type = TYPES[ext(o.path)] ?? "code", name = o.path.split("/").pop() ?? o.path;
   const base = o.text === undefined ? await siteApi.base(o.sid) : "";
-  const get = async (path: string) => {
+  const get = async (path: string): Promise<Blob> => {
+    if (o.files) {
+      const f = o.files.find((x) => x.name === path);
+      if (!f) throw new Error(path);
+      return f;
+    }
     const r = await fetch(pathUrl(base, path));
     if (!r.ok) throw new Error(`${path}: ${r.status}`);
     return r.blob();
   };
   let content = o.text ?? await (await get(o.path)).text(), missing: string[] = [];
   const named = type === "html" ? /<title[^>]*>([^<]{1,200})<\/title>/i.exec(content)?.[1].trim() : "";
-  if (type === "html" && base) ({ html: content, missing } = await inline(o.path, content, get));
+  if (type === "html" && (base || o.files)) ({ html: content, missing } = await inline(o.path, content, get));
   if (!content.trim()) throw new Error(tr("Tệp này chưa có nội dung."));
   if (content.length > MAX) throw new Error(tr("Tệp quá lớn để thành artifact (tối đa 400 KB)."));
   const title = (o.title || named || name).slice(0, 200);

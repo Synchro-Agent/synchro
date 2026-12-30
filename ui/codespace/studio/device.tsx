@@ -19,7 +19,8 @@ export function useFit(w: number) {
   const high = (room.h - 2 * EDGE) / k;
   // Điện thoại và máy tính bảng giữ đúng dáng máy; màn hình lớn thì dùng hết chiều cao.
   const tall = h > w ? Math.min(h, high) : high;
-  return { ref, style: { width: w, height: tall, left: (room.w - w * k) / 2, top: Math.max(EDGE, (room.h - tall * k) / 2),
+  return { ref, style: { width: w, height: tall, left: (room.w - w * k) / 2,
+    top: Math.max(EDGE, (room.h - tall * k) / 2),
     transform: k < 1 ? `scale(${k})` : undefined } };
 }
 /** Chỗ xem: khung lấp đầy khi không chọn cỡ. */

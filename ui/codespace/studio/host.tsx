@@ -1,9 +1,9 @@
 "use client";
 // SPDX-License-Identifier: GPL-3.0-only (phần nối của Levitate với Obsidian Prism, xem ui/codespace/README.md)
-// Chỗ gắn của khung Xem trước trong trang: nhận lời xin mở, đặt lệnh vào ⌘K, và sau mỗi lượt thì xem phiên có máy chủ thử
-// nào vừa chạy để mời mở.
+// Chỗ gắn của khung Xem trước trong trang: nhận lời xin mở, đặt lệnh vào ⌘K, và sau mỗi lượt thì xem phiên có máy chủ
+// thử nào vừa chạy để mời mở.
 import { useEffect, useRef } from "react";
-import { tr } from "../../i18n";
+import { tf, tr } from "../../i18n";
 import { filesOf } from "../frame/fold";
 import { addCommands } from "../frame/commands";
 import type { SpaceCtx } from "../frame/spacectx";
@@ -20,6 +20,17 @@ export function StudioHost({ c }: { c: SpaceCtx }) {
     useStudio.setState({ ask: null });
     ctx.current.openPane("preview", ask.path || ask.url ? { ...ask, n: Date.now() } : undefined);
   }, [ask]);
+  const keep = useStudio((s) => s.keep);
+  useEffect(() => {
+    const { sid, say } = ctx.current;
+    if (!keep) return;
+    useStudio.setState({ keep: null });
+    if (!sid) return;
+    void import("../powers/saveartifact").then((m) => m.saveAsArtifact({ sid, ...keep })).then((r) => {
+      say(r.missing.length ? tf("Đã lưu “{t}” vào Artifacts, thiếu tệp: {l}", { t: r.title, l: r.missing.join(", ") })
+        : tf("Đã lưu “{t}” vào Artifacts", { t: r.title }));
+    }).catch((e: unknown) => { console.warn("[studio] lưu thành artifact", e); say((e as Error).message); });
+  }, [keep]);
   const st = useCodeUi((s) => s.status), cloud = !!st?.available && !c.folder;
   useEffect(() => (c.sid && (cloud || c.folder) ? addCommands("studio", () => [{ t: tr("Mở xem trước"),
     d: tr("Xem trang, slide, ảnh của phiên và chỉnh ngay trên đó"), f: () => openPreview() }]) : undefined),

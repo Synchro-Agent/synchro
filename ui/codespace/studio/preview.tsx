@@ -4,21 +4,22 @@
 // nào trên trang là sửa được phần đó, ghi thẳng vào tệp. Tự nạp lại khi tệp đổi, giữ chỗ đang cuộn.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { parseColor } from "../../../shared/visualedit/color";
+import { unroot } from "../../../shared/visualedit/page";
+import { imagePlace } from "../../../shared/visualedit/place";
 import type { FromPage } from "../../../shared/visualedit/protocol";
 import * as I from "../../icons";
-import { tf, tr } from "../../i18n";
+import { tf, tr, trc } from "../../i18n";
 import { Stage } from "../../previewstage";
 import { Spinner } from "../../spinner";
 import { useCodeUi } from "../../wsclient";
 import type { PaneProps } from "../frame/panes";
-import { imagePlace } from "../../../shared/visualedit/place";
 import { openShip } from "../ship/open";
 import { type Dev, type Page, pathUrl, siteApi } from "./api";
 import { Bar, type Dark, nameOf, type Target } from "./bar";
 import { Device } from "./device";
 import { type Surface, useEditing } from "./editing";
 import { Live, type LiveApi } from "./live";
-import { canSee, portUrl, type PreviewAsk, setPorts, useStudio } from "./open";
+import { canSee, keepArt, portUrl, type PreviewAsk, setPorts, useStudio } from "./open";
 import { Compare, type Version, Versions } from "./versions";
 
 /** Trang đang xem của từng phiên: đóng khung rồi mở lại vẫn ở đó. */
@@ -37,20 +38,22 @@ export function PreviewPane(p: PaneProps) {
 }
 function Studio({ sid, active, say, arg, c }: PaneProps & { sid: number }) {
   const [target, setTarget] = useState<Target | null>(seen.get(sid) ?? null);
-  const [pages, setPages] = useState<Page[] | null>(null), [dev, setDev] = useState<Dev[]>([]), [bad, setBad] = useState("");
+  const [pages, setPages] = useState<Page[] | null>(null), [dev, setDev] = useState<Dev[]>([]);
+  const [bad, setBad] = useState("");
   const [size, setSize] = useState(0), [mode, setMode] = useState<Dark>("auto"), [auto, setAuto] = useState(pageDark);
   const [full, setFull] = useState(false), [edit, setEdit] = useState(false), [busy, setBusy] = useState(false);
   const [ver, setVer] = useState<Version | null>(null), [slides, setSlides] = useState({ n: 0, cur: 0 });
-  const [errs, setErrs] = useState<string[]>([]);
+  const [errs, setErrs] = useState<string[]>([]), [wide, setWide] = useState(0);
   const ports = useStudio((s) => s.ports[sid]) ?? NO_PORTS, dark = mode === "auto" ? auto : mode === "dark";
   const running = useCodeUi((s) => s.status?.running), file = target?.k === "file" ? target.path : "";
   const box = useRef<HTMLDivElement>(null), side = useRef<HTMLDivElement>(null), stage = useRef<Stage | null>(null);
-  const surface = useRef<Surface | null>(null), live = useRef<LiveApi | null>(null), stamp = useRef(""), base = useRef("");
+  const surface = useRef<Surface | null>(null), live = useRef<LiveApi | null>(null), stamp = useRef(""),
+    base = useRef("");
   const editing = useRef<ReturnType<typeof useEditing> | null>(null);
   const fail = useCallback((e: unknown) => { setBusy(false); setBad((e as Error).message); }, []);
 
   const go = useCallback((t: Target | null) => {
-    setTarget(t); setVer(null); setErrs([]); setSlides({ n: 0, cur: 0 }); setBad("");
+    setTarget(t); setVer(null); setErrs([]); setSlides({ n: 0, cur: 0 }); setWide(0); setBad("");
     if (t) seen.set(sid, t); else seen.delete(sid);
     if (t?.k !== "file" || !EDITS.test(t.path)) setEdit(t?.k === "url" ? (v) => v : false);
   }, [sid]);
@@ -86,20 +89,27 @@ function Studio({ sid, active, say, arg, c }: PaneProps & { sid: number }) {
   const restamp = useCallback(() => {
     clearTimeout(nudge.current);
     nudge.current = window.setTimeout(() => {
-      if (file) siteApi.stamp(sid, file).then((s) => { stamp.current = s; }, (e: unknown) => console.warn("[studio] dấu tệp", e));
+      if (file) siteApi.stamp(sid, file).then((s) => { stamp.current = s; },
+        (e: unknown) => console.warn("[studio] dấu tệp", e));
     }, 150);
   }, [sid, file]);
   const images = useMemo(() => imagePlace(file, pages ?? []), [file, pages]);
+  const editShot = useRef({ id: "", before: "" });
   const ed = editing.current = useEditing({
-    c, sid, box: side, surface, page: file, on: edit && !ver, images, wrote: restamp, kept: () => undefined,
-    leave: () => setEdit(false),
+    c, sid, box: side, surface, page: file, on: edit && !ver, images, wrote: restamp, leave: () => setEdit(false),
+    began: (id) => { editShot.current = { id, before: live.current?.picture() ?? "" }; },
     show: (src) => (file && /^\/(?!\/)/.test(src) ? `${base.current}~${encodeURIComponent(dirOf(file))}${src}` : src),
   });
+  const page = useRef("");
+  page.current = file;
   const heard = useCallback((m: FromPage) => {
     if (m.t === "ready") editing.current?.ready(m.rev);
     else if (m.t === "err") setErrs((l) => (l.includes(m.m) || l.length > 19 ? l : [...l, m.m]));
     else if (m.t === "open") follow.current(m.href);
-    else editing.current?.msg(m);
+    else if (m.t === "pick") {
+      const f = page.current;
+      editing.current?.msg(f ? { ...m, pick: unroot(m.pick, `${base.current}~${encodeURIComponent(dirOf(f))}/`) } : m);
+    } else editing.current?.msg(m);
   }, []);
   /** Bấm liên kết trong trang: tệp của phiên thì mở ở đây, trang ngoài thì mở thẻ mới của trình duyệt. */
   const follow = useRef((_href: string) => {});
@@ -131,7 +141,7 @@ function Studio({ sid, active, say, arg, c }: PaneProps & { sid: number }) {
   useEffect(() => {
     if (!file || !box.current) return;
     const s = stage.current = new Stage(box.current, { msg: heard,
-      ready: (rev) => { setBusy(false); editing.current?.ready(rev); },
+      ready: (rev, w) => { setBusy(false); if (w) setWide(w); editing.current?.ready(rev); },
       slides: (n, cur) => setSlides({ n, cur }) }, nameOf({ k: "file", path: file }));
     s.dark(dark);
     surface.current = { hot: false, send: (m) => s.send(m), shot: () => s.send({ t: "shot" }),
@@ -193,7 +203,7 @@ function Studio({ sid, active, say, arg, c }: PaneProps & { sid: number }) {
       if (!before || !after || before === after) return;
       Promise.all([siteApi.shot(sid, id, "before", before), siteApi.shot(sid, id, "after", after)])
         .catch((e: unknown) => console.warn("[studio] giữ ảnh của trang", e));
-    }, 1500);
+    }, 2500);
   }, [sid]);
   useEffect(() => {
     if (!url) return;
@@ -202,10 +212,8 @@ function Studio({ sid, active, say, arg, c }: PaneProps & { sid: number }) {
     taken.current = "";
     if (id && before) keepShots(String(id), before);
   }, [c.busy, url, keepShots]); // eslint-disable-line react-hooks/exhaustive-deps
-  const editShot = useRef({ id: "", before: "" });
   useEffect(() => {
-    if (!url) return;
-    if (edit) { editShot.current = { id: String(Date.now()), before: live.current?.picture() ?? "" }; return; }
+    if (!url || edit) return;
     const { id, before } = editShot.current;
     editShot.current = { id: "", before: "" };
     if (id) keepShots(id, before);
@@ -233,52 +241,64 @@ function Studio({ sid, active, say, arg, c }: PaneProps & { sid: number }) {
     return () => removeEventListener("keydown", key);
   }, [active, full, edit]);
 
-  const runDev = () => c.send(tf("Chạy máy chủ thử của dự án ({cmd}{dir}) ở nền để tôi xem trước, rồi cho tôi biết địa chỉ.",
+  const runDev = () => c.send(tf(
+    "Chạy máy chủ thử của dự án ({cmd}{dir}) ở nền để tôi xem trước, rồi cho tôi biết địa chỉ.",
     { cmd: dev[0].cmd, dir: dev[0].dir && dev[0].dir !== "." ? tf(", trong thư mục {d}", { d: dev[0].dir }) : "" }));
   const fixErrs = () => {
     c.send(tr("Trang xem trước báo lỗi, hãy tìm nguyên nhân và sửa."), { atts: [{ k: "error", name: tr("Lỗi của trang"),
-      text: [`${tr("Trang")}: ${target ? file || url : ""}`, ...errs].join("\n") }] });
+      text: [`${trc("Trang", "codeSpace")}: ${target ? file || url : ""}`, ...errs].join("\n") }] });
     setErrs([]);
   };
+  // Slide đặt cỡ cố định rộng hơn khung: thu nhỏ cho thấy trọn trang. Trang thường thì để tràn đúng như thật.
+  const fit = size || (slides.n > 1 ? wide : 0);
   const canEdit = !!target && !ver && (target.k === "url" || EDITS.test(target.path));
   return (
-    <div className="cs-st" data-testid="cs-studio" data-full={full || undefined} data-edit={(edit && canEdit) || undefined}>
+    <div className="cs-st" data-testid="cs-studio" data-full={full || undefined}
+      data-edit={(edit && canEdit) || undefined}>
       <Bar target={target} pages={pages ?? []} ports={ports} busy={busy} size={size} setSize={setSize} dark={mode}
         setDark={setMode} pick={go} canEdit={canEdit} edit={edit} setEdit={setEdit} full={() => setFull(!full)}
-        isFull={full} opened={() => {
+        isFull={full} keep={EDITS.test(file) ? () => keepArt({ path: file }) : null} opened={() => {
           void list().catch((e: unknown) => console.warn("[studio] danh sách trang", e));
           siteApi.ports(sid).then((l) => setPorts(sid, l), (e: unknown) => console.warn("[studio] máy chủ thử", e));
         }}
         reload={() => { editing.current?.stale(); setErrs([]); if (file) open(true); else live.current?.reload(); }}
-        undo={ed.can.undo ? ed.undo : null} redo={ed.can.redo ? ed.redo : null} ship={() => openShip(file ? { path: file } : {})}
-        versions={target && <Versions c={c} sid={sid} target={target} cur={ver} pick={(v) => { setEdit(false); setVer(v); }} />} />
+        undo={ed.can.undo ? ed.undo : null} redo={ed.can.redo ? ed.redo : null}
+        ship={() => openShip(file ? { path: file } : {})}
+        versions={target && <Versions c={c} sid={sid} target={target} cur={ver}
+          pick={(v) => { setEdit(false); setVer(v); }} />} />
       <div className="cs-st-main">
-        {ver && target ? <Compare key={ver.id} sid={sid} v={ver} target={target} size={size} dark={dark}
+        {ver && target ? <Compare key={ver.id} sid={sid} v={ver} target={target} size={fit} dark={dark}
           close={() => setVer(null)} /> : null}
         <div className="cs-st-col" hidden={!!ver}>
-          {file && <Device size={size}><div ref={box} className="cs-st-box" data-testid="cs-st-box" /></Device>}
+          {file && <Device size={fit}><div ref={box} className="cs-st-box" data-testid="cs-st-box" /></Device>}
           {url && <Live sid={sid} url={url} active={active} size={size} dark={dark} on={edit} msg={heard} api={live}
+            load={setBusy}
             went={(u) => { setTarget({ k: "url", url: u }); seen.set(sid, { k: "url", url: u }); }} />}
           {!target && !bad && (pages === null ? <div className="cs-st-wait"><Spinner size={16} /></div>
             : <Empty dev={dev} busy={c.busy} run={runDev} />)}
           {bad && <div className="cs-st-wait" role="alert">{bad}
-            <button type="button" className="cs-chip" onClick={() => { setBad(""); if (file) open(true); else void list().catch(fail); }}>
+            <button type="button" className="cs-chip" onClick={() => { setBad(""); if (file) open(true);
+              else void list().catch(fail); }}>
               <I.Retry size={14} />{tr("Thử lại")}</button></div>}
           {(slides.n > 1 || !!errs.length) && (
             <div className="cs-st-foot">
               {slides.n > 1 && <div className="cs-st-slides">
                 <button type="button" className="cs-icon" aria-label={tr("Slide trước")} disabled={!slides.cur}
-                  onClick={() => stage.current?.send({ t: "slide", to: slides.cur - 1 })}><I.ChevronL size={14} /></button>
+                  onClick={() => stage.current?.send({ t: "slide", to: slides.cur - 1 })}>
+                  <I.ChevronL size={14} /></button>
                 <span data-testid="cs-st-slide">{slides.cur + 1} / {slides.n}</span>
                 <button type="button" className="cs-icon" aria-label={tr("Slide sau")} data-testid="cs-st-next"
-                  disabled={slides.cur >= slides.n - 1} onClick={() => stage.current?.send({ t: "slide", to: slides.cur + 1 })}>
+                  disabled={slides.cur >= slides.n - 1}
+                  onClick={() => stage.current?.send({ t: "slide", to: slides.cur + 1 })}>
                   <I.ChevronR size={14} /></button></div>}
-              {!!errs.length && <button type="button" className="cs-chip cs-st-errs" data-testid="cs-st-errs" title={errs.join("\n")}
+              {!!errs.length && <button type="button" className="cs-chip cs-st-errs" data-testid="cs-st-errs"
+                title={errs.join("\n")}
                 onClick={fixErrs}><I.Alert size={14} />{tf("{n} lỗi, nhờ sửa", { n: errs.length })}</button>}
             </div>
           )}
         </div>
-        {edit && canEdit && <aside ref={side} className="cs-st-side" data-testid="cs-st-side-panel" aria-label={tr("Chỉnh trên trang")} />}
+        {edit && canEdit && <aside ref={side} className="cs-st-side" data-testid="cs-st-side-panel"
+          aria-label={tr("Chỉnh trên trang")} />}
       </div>
     </div>
   );
@@ -289,7 +309,8 @@ function Empty({ dev, busy, run }: { dev: Dev[]; busy: boolean; run: () => void 
       <I.Eye size={22} />
       <p>{dev.length ? tr("Dự án này cần máy chủ thử để xem được trang.")
         : tr("Chưa có gì để xem. Trang, slide, ảnh, PDF Levitate làm ra sẽ hiện ở đây.")}</p>
-      {!!dev.length && <button type="button" className="cs-chip" data-primary data-testid="cs-st-dev" disabled={busy} onClick={run}>
+      {!!dev.length && <button type="button" className="cs-chip" data-primary data-testid="cs-st-dev" disabled={busy}
+        onClick={run}>
         <I.Play size={14} />{tr("Nhờ Levitate chạy")}</button>}
     </div>
   );

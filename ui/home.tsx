@@ -2438,7 +2438,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     const { editedArtifact } = await import("./artpatch");
     const now = Date.now();
     const ai = `${tr("Đã lưu phần bạn tự chỉnh thành phiên bản mới.")}\n\n${editedArtifact(a, after)}`;
-    patch(id, (m) => [...m, { role: "user", text: `${tr("Tự chỉnh")} “${a.title}”`, time: now },
+    patch(id, (m) => [...m, { role: "user", text: `${trc("Tự chỉnh", "artifact")} “${a.title}”`, time: now },
       { role: "ai", text: ai, done: true, time: now }]);
     setArtSel({ chat: id, ident: a.ident, v: 0, follow: true });
     setTimeout(() => afterArtifacts(id, ai), 0);

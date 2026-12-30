@@ -1,16 +1,18 @@
 "use client";
-// Người dùng tự chỉnh artifact: trang web, slide, hình SVG, ứng dụng React thì bấm vào phần nào sửa phần đó (cùng bộ chỉnh
-// với khung Xem trước của Levitate); tài liệu thì sửa chữ từng đoạn. Bấm Lưu mới thành một phiên bản mới của artifact.
+// Người dùng tự chỉnh artifact: trang web, slide, hình SVG, ứng dụng React thì bấm vào phần nào sửa phần đó (cùng bộ
+// chỉnh với khung Xem trước của Levitate); tài liệu thì sửa chữ từng đoạn. Bấm Lưu mới thành một phiên bản mới của
+// artifact.
 import { type RefObject, useContext, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { buildDocCore, externalImageUrls, H2I, isDeck, libUrls, swapUrls } from "../shared/artdoc";
 import type { Ask } from "../shared/visualedit/ask";
 import { Engine, sum } from "../shared/visualedit/engine";
 import { pageHtml, pickerScript } from "../shared/visualedit/page";
 import { EditSession } from "../shared/visualedit/session";
-import { answerFrame, type ArtVersion, bridge, dataUrl, isDark, type StoreRef, useDark, useDeckFit } from "./artifactui";
+import { answerFrame, type ArtVersion, bridge, dataUrl, isDark, type StoreRef,
+  useDark, useDeckFit } from "./artifactui";
 import { rebase } from "./artpatch";
 import * as I from "./icons";
-import { tr } from "./i18n";
+import { tr, trc } from "./i18n";
 import { IconSetContext } from "./iconset";
 import { Markdown } from "./md";
 import { mdBlocks, setBlock } from "./mdblocks";
@@ -36,8 +38,10 @@ export type ArtifactEditProps = {
 
 export default function ArtifactEdit({ art, ai, store, say, busy, onSave, onAsk, close }: ArtifactEditProps) {
   const key = `${store && "art" in store ? store.art.conv : ""}/${art.ident}`, kept = drafts.get(key);
-  const base = useRef(art), text = useRef(kept?.base === art.content ? kept.text : art.content), part = useRef<Parts>(null);
-  const [can, setCan] = useState({ undo: false, redo: false }), [dirty, setDirty] = useState(text.current !== art.content);
+  const base = useRef(art), text = useRef(kept?.base === art.content ? kept.text : art.content),
+    part = useRef<Parts>(null);
+  const [can, setCan] = useState({ undo: false, redo: false }),
+    [dirty, setDirty] = useState(text.current !== art.content);
   const last = useRef({ busy, onSave, onAsk, close });
   last.current = { busy, onSave, onAsk, close };
   const [start] = useState(text.current);
@@ -55,7 +59,8 @@ export default function ArtifactEdit({ art, ai, store, say, busy, onSave, onAsk,
     if (art.content === base.current.content) return;
     const mine = text.current, next = rebase(base.current.content, mine, art.content);
     base.current = art;
-    if (next === null) say(tr("Artifact vừa có bản mới sửa đúng chỗ bạn đang chỉnh, nên phần chỉnh tay không giữ được."));
+    if (next === null)
+      say(tr("Artifact vừa có bản mới sửa đúng chỗ bạn đang chỉnh, nên phần chỉnh tay không giữ được."));
     text.current = next ?? art.content;
     setDirty(text.current !== art.content);
     part.current?.reset(text.current);
@@ -95,17 +100,20 @@ export default function ArtifactEdit({ art, ai, store, say, busy, onSave, onAsk,
   const common = { art, start, part, changed };
   return (
     <div className="ae" data-testid="art-edit">
-      <div className="ae-bar" role="toolbar" aria-label={tr("Tự chỉnh")}>
+      <div className="ae-bar" role="toolbar" aria-label={trc("Tự chỉnh", "artifact")}>
         <button type="button" className="icon-btn" disabled={!can.undo} onClick={() => part.current?.back("undo")}
           aria-label="Hoàn tác" data-tip="Hoàn tác" data-testid="ae-undo"><I.Restore size={16} /></button>
-        <button type="button" className="icon-btn ae-flip" disabled={!can.redo} onClick={() => part.current?.back("redo")}
+        <button type="button" className="icon-btn ae-flip" disabled={!can.redo}
+          onClick={() => part.current?.back("redo")}
           aria-label="Làm lại" data-tip="Làm lại" data-testid="ae-redo"><I.Restore size={16} /></button>
         <span className="ae-said" role="status">{busy ? tr("Chờ trả lời xong rồi lưu") : ""}</span>
-        <button type="button" className="btn" onClick={drop} data-testid="ae-drop">{dirty ? tr("Bỏ thay đổi") : tr("Đóng")}</button>
+        <button type="button" className="btn" onClick={drop} data-testid="ae-drop">
+          {dirty ? tr("Bỏ thay đổi") : tr("Đóng")}</button>
         <button type="button" className="btn dark" disabled={!dirty || busy} data-testid="ae-save"
           onClick={() => { save(); close(); }}>{tr("Lưu bản mới")}</button>
       </div>
-      {art.type === "markdown" ? <DocEdit {...common} say={say} /> : <PageEdit {...common} ai={ai} store={store} say={say}
+      {art.type === "markdown" ? <DocEdit {...common} say={say} /> : <PageEdit {...common} ai={ai} store={store}
+        say={say}
         ask={onAsk ? ask : undefined} />}
     </div>
   );
@@ -141,7 +149,8 @@ function PageEdit({ art, start, part, changed, ai, store, say, ask }: PartProps 
     const s = stage.current = new Stage(box.current, {
       msg: (m) => {
         if (m.t === "ready") return;
-        if (m.t === "open") { if (/^https?:/i.test(m.href)) window.open(m.href, "_blank", "noopener,noreferrer"); return; }
+        if (m.t === "open") { if (/^https?:/i.test(m.href)) window.open(m.href, "_blank", "noopener,noreferrer");
+          return; }
         if (m.t === "pick") {
           // Trong khung ảnh đã được nhúng: trả lại địa chỉ viết trong mã.
           const src = m.pick.attrs.src;
@@ -179,7 +188,8 @@ function PageEdit({ art, start, part, changed, ai, store, say, ask }: PartProps 
       box: side.current, writer: eng, t: chat, icon: veIcon(icons), hot: false, send: (m) => s.send(m),
       reload: (p) => { sel = p; void open(true); },
       ask: (a) => { if (last.current.ask) last.current.ask(a); else ses.settled(); },
-      page: () => (page ? path : ""), show: (src) => imgs.get(src) ?? src, leave: () => s.send({ t: "sel", path: null }),
+      page: () => (page ? path : ""), show: (src) => imgs.get(src) ?? src,
+        leave: () => s.send({ t: "sel", path: null }),
       open: () => undefined,
       pickImage: async () => {
         const f = await chooseImage();
@@ -201,7 +211,8 @@ function PageEdit({ art, start, part, changed, ai, store, say, ask }: PartProps 
     <div className="ae-main">
       <div className="ae-col">
         <div className={`ae-room${deck ? " deck" : ""}`} ref={room}>
-          <div className={deck ? "ae-box deck-frame" : "ae-box"} ref={box} style={deck ? fit : undefined} data-testid="ae-box" />
+          <div className={deck ? "ae-box deck-frame" : "ae-box"} ref={box} style={deck ? fit : undefined}
+            data-testid="ae-box" />
         </div>
         {slides.n > 1 && <div className="ae-foot">
           <button type="button" className="icon-btn" disabled={!slides.cur} onClick={() => go(slides.cur - 1)}
@@ -210,7 +221,7 @@ function PageEdit({ art, start, part, changed, ai, store, say, ask }: PartProps 
           <button type="button" className="icon-btn" disabled={slides.cur >= slides.n - 1} data-testid="ae-next"
             onClick={() => go(slides.cur + 1)} aria-label="Slide sau"><I.ChevronR size={16} /></button></div>}
       </div>
-      <aside className={`ae-side${ask ? "" : " no-ask"}`} ref={side} aria-label={tr("Tự chỉnh")} />
+      <aside className={`ae-side${ask ? "" : " no-ask"}`} ref={side} aria-label={trc("Tự chỉnh", "artifact")} />
     </div>
   );
 }
@@ -240,8 +251,10 @@ function DocEdit({ start, part, changed, say }: PartProps & { say: (m: string) =
     else if (b && draft !== text.slice(b.from, b.to)) commit(setBlock(text, b, draft));
   };
   const commit = (t: string) => { past.current.push(now.current); next.current = []; put(t); };
-  const area = <textarea className="ae-text" value={draft} autoFocus aria-label={tr("Sửa đoạn này")} data-testid="ae-text"
-    ref={(e) => { if (e) { e.style.height = "0"; e.style.height = `${e.scrollHeight}px`; } }} spellCheck={false} data-notr
+  const area = <textarea className="ae-text" value={draft} autoFocus aria-label={tr("Sửa đoạn này")}
+    data-testid="ae-text"
+    ref={(e) => { if (e) { e.style.height = "0"; e.style.height = `${e.scrollHeight}px`; } }} spellCheck={false}
+      data-notr
     onChange={(e) => setDraft(e.target.value)} onBlur={done}
     onFocus={(e) => e.target.setSelectionRange(draft.length, draft.length)}
     onKeyDown={(e) => {
@@ -251,12 +264,14 @@ function DocEdit({ start, part, changed, say }: PartProps & { say: (m: string) =
   return (
     <div className="ae-doc art-md mdx">
       {bs.map((b, i) => (at === i ? <div key={i}>{area}</div>
-        : <div key={i} className="ae-block" role="button" tabIndex={0} data-testid="ae-block" aria-label={tr("Sửa đoạn này")}
+        : <div key={i} className="ae-block" role="button" tabIndex={0} data-testid="ae-block"
+          aria-label={tr("Sửa đoạn này")}
           onClick={(e) => { if (!(e.target as Element).closest("button")) { e.preventDefault(); open(i); } }}
-          onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) { e.preventDefault(); open(i); } }}>
+          onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) {
+            e.preventDefault(); open(i); } }}>
           <Markdown text={text.slice(b.from, b.to)} say={say} viz /></div>))}
       {at === bs.length ? area : <button type="button" className="btn ae-add" data-testid="ae-add"
-        onClick={() => { setAt(bs.length); setDraft(""); }}><I.Plus size={14} />{tr("Thêm đoạn")}</button>}
+        onClick={() => { setAt(bs.length); setDraft(""); }}><I.Plus size={14} />{trc("Thêm đoạn", "artifact")}</button>}
     </div>
   );
 }

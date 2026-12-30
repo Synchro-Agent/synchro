@@ -65,6 +65,8 @@ export type ComposeRequest = {
   chat?: string;
   /** Mở hộp Đưa lên web của phiên, với tệp này đứng đầu ("" là chưa chọn tệp nào). */
   ship?: string;
+  /** Lưu tệp này của phiên thành artifact; files là CSS, JS, hình nó dùng, tên là đường dẫn trong thư mục. */
+  keep?: { path: string; text: string };
 };
 export type PanelId = "terminal" | "files" | "computer" | "simulator" | "preview" | "diff" | "scan"
   | "data";

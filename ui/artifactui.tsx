@@ -7,7 +7,7 @@ import { createContext, Fragment, useCallback, useContext, useEffect, useLayoutE
 import { isAway } from "./clickaway";
 import * as I from "./icons";
 import { fold } from "./listbox";
-import { isEn, locale, tf, tr } from "./i18n";
+import { isEn, locale, tf, tr, trc } from "./i18n";
 import { Markdown } from "./md";
 import { artifactComplete, type OutFile } from "./llm";
 import { parseVbhc, vbhcHtml } from "../shared/vbhc";
@@ -852,7 +852,8 @@ Yêu cầu: ${req.trim()}`);
             data-tip={busy ? "Chờ trả lời xong rồi sửa" : "Chỉ vào phần muốn sửa (hoặc giữ Alt rồi bấm)"}
             aria-label="Chỉ và sửa" aria-pressed={picking}><I.Pointer size={16} /></button>}
           {canEdit && <button className="icon-btn" disabled={busy} onClick={() => { if (picking) togglePick(); dropPick(); setEditOf(art.ident); }}
-            data-tip={busy ? "Chờ trả lời xong rồi sửa" : "Tự chỉnh"} aria-label="Tự chỉnh"
+            data-tip={busy ? tr("Chờ trả lời xong rồi sửa") : trc("Tự chỉnh", "artifact")}
+            aria-label={trc("Tự chỉnh", "artifact")}
             data-testid="art-edit-b"><I.Pencil size={16} /></button>}
           {runnable && !partial && art.type !== "markdown" && art.type !== "mermaid" && art.type !== "d2" && !showCode && <button className="icon-btn" onClick={() => setReload((x) => x + 1)} aria-label="Chạy lại" data-tip="Chạy lại"><I.Retry size={16} /></button>}
           <button className="icon-btn" onClick={copy} aria-label="Sao chép" data-tip="Sao chép">{copied ? <I.M icon="Check" size={16} /> : <I.M icon="Copy" size={16} />}</button>

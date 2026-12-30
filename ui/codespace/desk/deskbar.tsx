@@ -18,6 +18,7 @@ import { Sum } from "../frame/headtools";
 import { hostTheme, useHostTheme } from "../hosttheme";
 import { projectChip } from "../powers/projectchip";
 import { openShip } from "../ship/open";
+import { keepArt } from "../studio/open";
 import { ShipChip } from "../ship/shiphost";
 import { MacMenu } from "./macmenu";
 import { MenuItem } from "./menu";
@@ -56,6 +57,7 @@ export function DeskFrame({ sid, ask, seed }: {
   useDeskCompose((c) => {
     if (!chat || c.chat !== chat) return;
     if (c.ship !== undefined) return openShip(c.ship ? { path: c.ship } : {});
+    if (c.keep) return keepArt({ ...c.keep, files: c.files });
     if (!c.text) return;
     if (c.send) ask(c.text);
     // Khung của app chỉ gợi ý câu hỏi (bảng dữ liệu): điền vào ô soạn, người dùng tự gửi.

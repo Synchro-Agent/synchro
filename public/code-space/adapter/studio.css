@@ -39,7 +39,7 @@
 .cs-st-addr input{width:100%}
 .cs-st-own label{display:flex;align-items:center;gap:8px;padding:4px 10px 6px 34px;font-size:13px}
 .cs-st-own input{width:64px;height:26px;margin-left:auto;text-align:right}
-.cs-st-own span{color:var(--muted-foreground);font-size:12px}
+.cs-st-own label::after{content:"px";color:var(--muted-foreground);font-size:12px}
 
 .cs-st-main{flex:1;display:flex;min-width:0;min-height:0}
 .cs-st-col{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0;position:relative}

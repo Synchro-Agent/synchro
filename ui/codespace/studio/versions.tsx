@@ -4,7 +4,7 @@
 // kéo vạch chia. Chỉ để xem: không có nút quay lại bản cũ.
 import { useEffect, useRef, useState } from "react";
 import * as I from "../../icons";
-import { getLang, tf, tr } from "../../i18n";
+import { getLang, tf, tr, trc } from "../../i18n";
 import { Spinner } from "../../spinner";
 import { MenuItem, MenuList } from "../desk/menu";
 import type { SpaceCtx } from "../frame/spacectx";
@@ -17,8 +17,10 @@ import { Stage } from "../../previewstage";
 export type Version = { k: "node" | "edit"; id: string; name: string; when: string; shots: boolean };
 
 const when = (ms: number) => {
-  const d = new Date(ms), l = getLang() === "en" ? "en-GB" : "vi-VN", day = d.toDateString() === new Date().toDateString();
-  return d.toLocaleString(l, { hour: "2-digit", minute: "2-digit", ...(day ? {} : { day: "numeric", month: "numeric" }) });
+  const d = new Date(ms), l = getLang() === "en" ? "en-GB" : "vi-VN",
+    day = d.toDateString() === new Date().toDateString();
+  return d.toLocaleString(l, { hour: "2-digit", minute: "2-digit",
+    ...(day ? {} : { day: "numeric", month: "numeric" }) });
 };
 async function load(c: SpaceCtx, sid: number, target: Target): Promise<Version[]> {
   const [turns, kept] = await Promise.all([siteApi.turns(sid), siteApi.edits(sid)]);
@@ -35,11 +37,13 @@ async function load(c: SpaceCtx, sid: number, target: Target): Promise<Version[]
 function List({ c, sid, target, cur, pick, close }: { c: SpaceCtx; sid: number; target: Target; cur: Version | null;
   pick: (v: Version | null) => void; close: () => void; }) {
   const [list, setList] = useState<Version[] | string | null>(null);
-  useEffect(() => { load(c, sid, target).then(setList, (e: Error) => setList(e.message)); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { load(c, sid, target).then(setList, (e: Error) => setList(e.message)); }, []);
   if (!list) return <div className="cs-st-none"><Spinner size={14} /></div>;
   if (typeof list === "string") return <div className="cs-st-none">{list}</div>;
   return <>
-    <MenuItem icon={<I.Eye size={14} />} label={tr("Bản hiện tại")} checked={!cur} onPick={() => { close(); pick(null); }} />
+    <MenuItem icon={<I.Eye size={14} />} label={tr("Bản hiện tại")} checked={!cur}
+      onPick={() => { close(); pick(null); }} />
     {!!list.length && <div className="cs-st-sec">{tr("Xem trước và sau")}</div>}
     {list.map((v) => <MenuItem key={v.id} icon={v.k === "node" ? <I.Sparkle size={14} /> : <I.Pencil size={14} />}
       label={v.name} desc={v.when} checked={cur?.id === v.id} testid="cs-st-ver"
@@ -50,8 +54,9 @@ function List({ c, sid, target, cur, pick, close }: { c: SpaceCtx; sid: number; 
 export function Versions(p: { c: SpaceCtx; sid: number; target: Target; cur: Version | null;
   pick: (v: Version | null) => void }) {
   return (
-    <Drop cls="cs-icon" testid="cs-st-vers" title={tr("Các bản")} face={<I.History size={15} />} right>
-      {(close, btn) => <MenuList close={close} from={btn} testid="cs-st-vers-menu"><List {...p} close={close} /></MenuList>}
+    <Drop cls="cs-icon" testid="cs-st-vers" title={trc("Các bản", "codeSpace")} face={<I.History size={15} />} right>
+      {(close, btn) => <MenuList close={close} from={btn} testid="cs-st-vers-menu">
+        <List {...p} close={close} /></MenuList>}
     </Drop>
   );
 }
@@ -116,27 +121,30 @@ export function Compare({ sid, v, target, size, dark, close }: {
     <div className="cs-st-half" data-side={k} style={split && k === "before" ? { clipPath: `inset(0 ${100 - x}% 0 0)` }
       : undefined}>
       {file ? <div ref={s.box} className="cs-st-box" /> : pics?.[k]
-        && <img src={`data:image/jpeg;base64,${pics[k]}`} alt={k === "before" ? tr("Trước") : tr("Sau")} />}
+        && <img src={`data:image/jpeg;base64,${pics[k]}`} alt={k === "before" ? trc("Trước", "codeSpace")
+          : trc("Sau", "codeSpace")} />}
       {(file ? s.none : pics && !pics[k]) && <p className="cs-st-gone">{tr("Lúc đó chưa có trang này")}</p>}
-      <span className="cs-st-tag">{k === "before" ? tr("Trước") : tr("Sau")}</span>
+      <span className="cs-st-tag">{k === "before" ? trc("Trước", "codeSpace") : trc("Sau", "codeSpace")}</span>
     </div>
   );
   return (
     <div className="cs-st-cmp" data-testid="cs-st-compare" data-split={split || undefined}>
       <div className="cs-st-cmp-h">
         <span className="cs-ell" data-notr title={v.name}>{v.name}</span><em>{v.when}</em>
-        <div className="cs-st-seg" role="group" aria-label={tr("Cách so")}>
-          <button type="button" aria-pressed={split} onClick={() => setSplit(true)}>{tr("Vạch chia")}</button>
+        <div className="cs-st-seg" role="group" aria-label={trc("Cách so", "codeSpace")}>
+          <button type="button" aria-pressed={split} onClick={() => setSplit(true)}>
+            {trc("Vạch chia", "codeSpace")}</button>
           <button type="button" aria-pressed={!split} data-testid="cs-st-side" onClick={() => setSplit(false)}>
-            {tr("Cạnh nhau")}</button>
+            {trc("Cạnh nhau", "codeSpace")}</button>
         </div>
         <button type="button" className="cs-icon" data-testid="cs-st-compare-x" aria-label={tr("Về bản hiện tại")}
           title={tr("Về bản hiện tại")} onClick={close}><I.X size={14} /></button>
       </div>
       <Device size={split ? size : 0}>
         {side("after", b)}{side("before", a)}
-        {split && <div className="cs-st-bar-x" role="slider" tabIndex={0} aria-label={tr("Vạch chia")}
-          aria-valuenow={Math.round(x)} aria-valuemin={0} aria-valuemax={100} style={{ left: `${x}%` }} onPointerDown={drag}
+        {split && <div className="cs-st-bar-x" role="slider" tabIndex={0} aria-label={trc("Vạch chia", "codeSpace")}
+          aria-valuenow={Math.round(x)} aria-valuemin={0} aria-valuemax={100} style={{ left: `${x}%` }}
+            onPointerDown={drag}
           onKeyDown={(e) => {
             const d = e.key === "ArrowLeft" ? -5 : e.key === "ArrowRight" ? 5 : 0;
             if (d) { e.preventDefault(); setX((n) => Math.max(2, Math.min(98, n + d))); }
