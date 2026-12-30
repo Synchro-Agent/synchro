@@ -35,7 +35,8 @@ export const AUTOP_VI2EN: Record<string, string> = {
   "Máy chủ chưa trả lời. Các việc vẫn chạy theo lịch.": "The server did not answer. Jobs still run on schedule.",
   "Kết quả đã quá cũ, không còn lưu": "This result is too old and no longer kept",
   // Bảng việc
-  "{n} việc": "{n} job|{n} jobs", "Chọn nhiều việc": "Select jobs", "Việc ‹autopilot›": "Job", "Lần tới ‹autopilot›": "Next run",
+  "{n} việc": "{n} job|{n} jobs", "Chọn nhiều việc": "Select jobs", "Việc ‹autopilot›": "Job",
+  "Lần tới ‹autopilot›": "Next run",
   "Ngày ‹autopilot›": "Day", "Tuần ‹autopilot›": "Week", "Đang bật ‹autopilot›": "On",
   "Đang tạm dừng ‹autopilot›": "Paused", "tạm dừng ‹autopilot›": "paused", "chờ đăng nhập": "needs sign-in",
   "đang chạy ‹autopilot›": "running", "Khoảng thời gian ‹autopilot›": "Range",
