@@ -101,6 +101,8 @@ async function main() {
     external: EXTERNAL,
   });
   copyStatic(src, join(DIST, "main"), (f) => f.endsWith(".ts"));
+  // Mã tìm cơ sở dữ liệu: khung Dữ liệu đưa nguyên tệp này cho node của người dùng (src/ship/data.ts).
+  cpSync(join(WEB, "shared", "datawalk.cjs"), join(DIST, "main", "datawalk.cjs"));
   await build({
     ...common,
     entryPoints: [join(src, "preload", "web.ts"), join(src, "preload", "local.ts")],

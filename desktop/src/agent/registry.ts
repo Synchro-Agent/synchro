@@ -62,11 +62,12 @@ export class Registry implements ToolRegistry {
     };
   }
   list(): DeskToolDef[] {
-    return [...this.tools.values()].map((t) => t.def);
+    return [...this.tools.values()].filter((t) => !t.hidden).map((t) => t.def);
   }
   /** Công cụ khai cho một đoạn chat: bỏ công cụ của plugin đang tắt ở đoạn chat đó (menu + → Plugins). */
   listFor(conv: string | null): DeskToolDef[] {
-    return [...this.tools.values()].filter((t) => (t as ChatAware).available?.(conv) !== false).map((t) => t.def);
+    return [...this.tools.values()].filter((t) => !t.hidden && (t as ChatAware).available?.(conv) !== false)
+      .map((t) => t.def);
   }
   has(name: string) {
     return this.tools.has(name);

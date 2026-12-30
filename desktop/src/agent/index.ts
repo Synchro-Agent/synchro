@@ -24,6 +24,7 @@ import { screenLockedNow } from "./screenlock";
 import { bridgeEn } from "../i18n/bridge";
 import { registerCodeChannels } from "../code/channels";
 import { registerPreview } from "../preview";
+import { registerShip } from "../ship";
 import { makeXcode, registerXcode } from "../xcode";
 import { isChatId, isCodeKey, isDraftKey } from "../chatkeys";
 import type { Mode } from "./policy";
@@ -246,6 +247,7 @@ export function createAgent(h: ShellHooks): AgentExtra {
   const viewXcode = registerXcode(h, core, xcode);
   const preview = registerPreview(h, core);
   registerPanels(h);
+  const viewShip = registerShip(h, core, makeHttp(server));
 
   const policyView = () => ({
     ask: core.policy.mode !== "auto",
@@ -318,6 +320,7 @@ export function createAgent(h: ShellHooks): AgentExtra {
       core.code.follow(chat);
       viewXcode(chat);
       preview.view(chat);
+      viewShip(chat);
     },
     tools: core.registry,
     grants: core.grants,

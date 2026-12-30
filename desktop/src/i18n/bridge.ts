@@ -3,9 +3,15 @@
 // Chuỗi có giá trị chèn ({n}, {title}) dịch theo khóa; tiêu đề thẻ duyệt có tên tệp, tên chương trình thì dịch bằng
 // luật.
 import { PREVIEW_EN, PREVIEW_RULES } from "./preview";
+import { DATA_EN } from "../../../shared/datagrid/en";
 import { XCODE_EN, XCODE_RULES } from "./xcode";
 
 export const VI2EN: Record<string, string> = {
+  // Khung Dữ liệu (desktop/ui/panels/data) và gửi tệp của phiên (desktop/src/ship).
+  ...DATA_EN,
+  "Dữ liệu": "Data",
+  "Máy này chưa nối với tài khoản.": "This Mac isn't connected to your account.",
+  "Phiên này không có quyền với thư mục đó.": "This session has no access to that folder.",
   // Tấm duyệt: dấu máy chủ thử nghiệm (desktop/ui/approval).
   "Máy chủ thử nghiệm": "Test server",
   // Tiến trình chính (desktop/src/agent/index.ts).
