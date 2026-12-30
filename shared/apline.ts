@@ -14,7 +14,8 @@ const plain = (s: string) => s
 const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export function firstLine(text: string, max = 160): string {
-  const body = text.replace(/<artifact[\s\S]*?(?:<\/artifact>|$)/g, "\n").replace(/^(```|~~~)[\s\S]*?(?:^\1.*$|$(?![\s\S]))/gm, "");
+  const body = text.replace(/<artifact[\s\S]*?(?:<\/artifact>|$)/g, "\n")
+    .replace(/^(```|~~~)[\s\S]*?(?:^\1.*$|$(?![\s\S]))/gm, "");
   let head = "", intro = "";
   for (const raw of body.split("\n")) {
     const s = raw.trim();
