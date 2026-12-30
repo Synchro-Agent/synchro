@@ -1,5 +1,6 @@
 "use client";
 import "../styles/skills.css";
+import "../styles/autopilot.css";
 // Autopilot (trước đây là Hộp thư): giao việc bằng câu thường → Synchro lên kế hoạch (tên, lịch, trình duyệt, hướng dẫn
 // chi tiết), người dùng xem / sửa rồi tạo. Việc chạy trên máy chủ ngay hoặc theo lịch (một lần vào lúc hẹn, mỗi N giờ,
 // mỗi ngày, mỗi tuần, cron), kể cả khi người dùng đóng tab hay gập máy, như một lượt chat thường đủ công cụ; xong thì

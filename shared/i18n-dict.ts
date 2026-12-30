@@ -13,6 +13,8 @@ import { CODESPACE_RULES_EN, CODESPACE_SAME, CODESPACE_VI2EN } from "./i18n-code
 import { ERR_RULES_EN, ERR_VI2EN } from "./i18n-chaterr";
 import { PLANLOGIN_RULES_EN, PLANLOGIN_VI2EN } from "./i18n-planlogin";
 import { WORK_VI2EN } from "./i18n-work";
+import { AUTOP_VI2EN } from "./i18n-autopilot";
+import { AUTOJOB_VI2EN } from "./i18n-autopilot-job";
 import { CONN_RULES_EN, CONN_VI2EN } from "./i18n-connect";
 import { CX_VI2EN, cxActEn } from "./cxactions";
 export { cxActEn };
@@ -1518,6 +1520,8 @@ RULES_EN.push(...ERR_RULES_EN);
 addNew(VI2EN, PLANLOGIN_VI2EN);
 RULES_EN.push(...PLANLOGIN_RULES_EN);
 addNew(VI2EN, WORK_VI2EN);
+// Autopilot.
+addNew(VI2EN, { ...AUTOJOB_VI2EN, ...AUTOP_VI2EN });
 addNew(VI2EN, CONN_VI2EN);
 // Đứng trước: câu riêng của phần này phải thắng luật chung như "Không tải được …".
 RULES_EN.unshift(...CONN_RULES_EN);
