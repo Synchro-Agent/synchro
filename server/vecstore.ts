@@ -356,8 +356,9 @@ export const SKILL_SCOPE = "skills";
 export const SKILL_OWNER = "catalog";
 /** Có provider embedding (khóa OpenAI / Gemini quản trị viên đã nhập) hay không. Không có: skillroute lùi về bộ chấm từ khóa. */
 export const embeddingsConfigured = () => !!embedTarget();
-/** Cách Synchro đang tự chọn skill, cho trang Sức khỏe hệ thống: theo nghĩa (n skill đã có vector) hay theo từ khóa. */
-export const skillPickState = () => ({ meaning: embeddingsConfigured(), n: vecCount(SKILL_SCOPE, SKILL_OWNER) });
+/** Cách Synchro đang tự chọn skill, cho trang Sức khỏe hệ thống: theo nghĩa (n skill đã có vector) hay theo từ khóa. Có
+ *  khóa mà chưa skill nào có vector thì vẫn là theo từ khóa. */
+export const skillPickState = () => ({ key: embeddingsConfigured(), n: vecCount(SKILL_SCOPE, SKILL_OWNER) });
 /** Đưa tập vector danh mục skill vào hàng embed ở nền (gọi khi dựng / cập nhật danh mục). */
 export const queueSkillEmbed = () => queueEmbed(SKILL_SCOPE, SKILL_OWNER);
 /**
