@@ -105,40 +105,40 @@ const shot = async (n) => { const { data } = await P("Page.captureScreenshot", {
 try {
   await sleep(800);
   await click(byText(".nav-item", "Autopilot"), "inbox");
-  ok(await waitFor(() => ev(`!!document.querySelector(".tk-top")`), 8000), "trang Autopilot mở từ thanh bên");
-  // Autopilot thành trung tâm tự động hóa (5917e17): nút "Tác vụ nền mới" và chip mẫu .tk-tpl được thay bằng ô giao
-  // việc (.tk-comp):
-  // chip ví dụ điền sẵn câu, "Lên kế hoạch" mở thẻ kế hoạch (.tk-modal) đã điền tên, yêu cầu, lịch.
-  await click(byText(".tk-comp .tk-ex .chip", "Bản tin AI buổi sáng"), "example"); await sleep(200);
-  await click(byText(".tk-comp .btn.dark", "Lên kế hoạch"), "plan");
-  await until(`!!document.querySelector(".tk-modal")`, 30000, "plan modal");
-  ok(await ev(`document.querySelector(".tk-modal textarea").value.length > 20`), "lên kế hoạch từ ví dụ: điền sẵn tên, yêu cầu, lịch");
-  // Tên cố định để các bước sau tìm đúng kết quả "Bản tin buổi sáng" (model lên kế hoạch tự đặt tên khác).
-  await ev(`(() => { const i = document.querySelector(".tk-modal input.field"); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(i, "Bản tin buổi sáng"); i.dispatchEvent(new Event("input", { bubbles: true })); return 1; })()`);
-  await shot("1-form");
-  await pickDd(`document.querySelector(".tk-modal .tk-kind")`, "once");
+  ok(await waitFor(() => ev(`!!document.querySelector(".au-top")`), 8000), "trang Autopilot mở từ thanh bên");
+  // Việc mẫu điền sẵn câu vào ô giao việc, "Lên kế hoạch" mở tờ việc đã điền tên, yêu cầu, lịch. Tài khoản chưa có việc
+  // nào thì ô giao việc đã ở giữa trang.
+  await until(`!!document.querySelector(".au-panel") && !document.querySelector(".au-panel [aria-busy=true]")`, 20000, "tải xong");
+  if (await ev(`!document.querySelector(".auj-wr textarea")`)) await click(`document.querySelector(".au-top>.btn.dark")`, "Việc mới");
+  await until(`!!document.querySelector(".auj-exs button")`, 8000, "việc mẫu");
+  await click(`[...document.querySelectorAll(".auj-exs button")].find((e) => e.textContent.includes("Bản tin AI buổi sáng"))`, "việc mẫu");
   await sleep(200);
-  await click(`document.querySelector(".tk-modal .modal-foot .btn.dark")`, "save");
-  await until(`!document.querySelector(".tk-modal")`, 10000, "form closed");
-  await click(byText(".pl-seg button", "Kết quả"), "results tab");
-  // Chỉ tính kết quả mới (chưa đọc): tài khoản test có thể còn kết quả cũ từ lần chạy trước.
-  await until(`[...document.querySelectorAll(".tk-item.unread")].some((e) => e.textContent.includes("Bản tin buổi sáng") && !e.querySelector(".tk-dot.running"))`, 60000, "result in inbox");
-  ok(true, "tác vụ chạy ở nền, kết quả hiện trong Autopilot");
-  await P("Page.reload", {});
-  // Chờ app tải lại xong (thanh bên có số chưa đọc) thay vì 3 giây cố định (H2.3).
-  await waitFor(() => ev(`Number(document.querySelector(".nav-badge")?.textContent) >= 1`), 20000);
-  const badge = await ev(`document.querySelector(".nav-badge")?.textContent ?? ""`);
-  ok(Number(badge) >= 1, "thanh bên hiện số kết quả chưa đọc: " + badge);
-  await click(byText(".nav-item", "Autopilot"), "inbox");
-  // Danh sách kết quả tải sau khung chờ (máy chậm: hơn 1,5 giây): chờ đúng mục thay vì chờ cố định (H2.3).
-  const item = `[...document.querySelectorAll(".tk-item.unread .tk-row")].find((e) => e.textContent.includes("Bản tin buổi sáng"))`;
-  await until(`!!${item}`, 15000, "result row");
-  await click(item, "open item");
-  ok(await waitFor(() => ev(`!!document.querySelector(".tk-body .mdx")`), 6000), "mở kết quả: hiện nội dung đầy đủ");
+  await click(byText(".auj-wr-b .btn.dark", "Lên kế hoạch"), "Lên kế hoạch");
+  await until(`!!document.querySelector(".auj-sheet .auj-clamp")`, 30000, "tờ việc");
+  ok(await ev(`document.querySelector(".auj-sheet .auj-clamp").textContent.length > 20`), "lên kế hoạch từ việc mẫu: điền sẵn tên, yêu cầu, lịch");
+  // Tên cố định để các bước sau tìm đúng kết quả "Bản tin buổi sáng" (model lên kế hoạch tự đặt tên khác).
+  await ev(`(() => { const i = document.querySelector("textarea.auj-ttl"); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(i, "Bản tin buổi sáng"); i.dispatchEvent(new Event("input", { bubbles: true })); return 1; })()`);
+  await shot("1-form");
+  await click(`document.querySelectorAll(".auj-row>button")[1]`, "Khi nào");
+  await click(byText(".auj-chs button", "Ngay bây giờ"), "Ngay bây giờ");
+  await sleep(200);
+  await click(byText(".au-df .btn.dark", "Chạy ngay"), "Chạy ngay");
+  // Trang mở luôn lượt vừa chạy: xem nó làm, xong thì thấy kết quả ở ngay đó.
+  await until(`!!document.querySelector(".au-read .auj-md")`, 60000, "kết quả");
+  ok(true, "việc chạy ở máy chủ, xong thì kết quả hiện ngay trong khung đọc");
   await shot("2-result");
-  // Kết quả đã là một đoạn chat thường máy chủ tạo sẵn (thẻ Autopilot, đồng bộ về mọi thiết bị): nút mở đúng đoạn
-  // chat đó.
-  await click(byText(".tk-acts .btn", "Mở đoạn chat để hỏi tiếp"), "as chat");
+  // Kết quả chỉ để đọc không cộng vào số trên thanh bên: số đó là việc cần người dùng.
+  await P("Page.reload", {});
+  await waitFor(() => ev(`!!document.querySelector(".au-row[data-go^='run:']")`), 30000);
+  const badge = await ev(`Number(document.querySelector(".nav-badge")?.textContent ?? 0)`);
+  const needs = await ev(`fetch("/api/autopilot?count=1").then((r) => r.json()).then((j) => j.needs)`);
+  ok(badge === needs, "số trên thanh bên là số việc cần bạn", { badge, needs });
+  const item = `[...document.querySelectorAll(".au-row[data-go^='run:']")].find((e) => e.textContent.includes("Bản tin buổi sáng"))`;
+  await until(`!!${item}`, 15000, "dòng kết quả");
+  await click(item, "mở kết quả");
+  ok(await waitFor(() => ev(`!!document.querySelector(".au-read .auj-md")`), 6000), "mở kết quả: hiện nội dung đầy đủ");
+  // Kết quả đã là một đoạn chat thường máy chủ tạo sẵn (đồng bộ về mọi thiết bị): Hỏi tiếp mở đúng đoạn chat đó.
+  await click(byText(".au-df .btn", "Hỏi tiếp"), "Hỏi tiếp");
   ok(await waitFor(() => ev(`document.querySelectorAll(".ai-msg").length >= 1 && /Bản tin buổi ` +
     `sáng/.test(document.body.innerText)`), 10000),
     "mở đoạn chat kết quả để hỏi tiếp");
@@ -148,7 +148,7 @@ try {
   await shot("3-chat");
   // Địa chỉ cũ #v=inbox (dấu trang, email cũ) mở đúng trang Autopilot và tự đổi sang #v=autopilot.
   await ev(`(location.hash = "#v=inbox", 1)`);
-  ok(await waitFor(() => ev(`!!document.querySelector(".tk-top") && location.hash === "#v=autopilot"`), 8000),
+  ok(await waitFor(() => ev(`!!document.querySelector(".au-top") && location.hash === "#v=autopilot"`), 8000),
     "#v=inbox → trang Autopilot, địa chỉ #v=autopilot");
 } catch (e) { ok(false, "lỗi khi chạy", e.stack); await shot("fail"); }
 const fails = results.filter((r) => !r[0]).length;

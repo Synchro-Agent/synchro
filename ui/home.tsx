@@ -147,7 +147,7 @@ const SpeechView = lazyView(() => import("./speech/view").then((m) => m.SpeechVi
 const DesignStylePop = lazyView(() => import("./designstyleui").then((m) => m.DesignStylePop), null);
 const DesignChipCard = lazyView(() => import("./designstyleui").then((m) => m.DesignChipCard), null);
 const BrainWorkspace = lazyView(() => import("./brainui").then((m) => m.BrainWorkspace));
-const AutopilotPage = lazyView(() => import("./tasksui").then((m) => m.AutopilotPage));
+const AutopilotPage = lazyView(() => import("./autopilot/page").then((m) => m.AutopilotPage));
 const CustomizePage = lazyView(() => import("./pluginsui").then((m) => m.CustomizePage));
 const ConnectorsPanel = lazyView(() => import("./connectorsui").then((m) => m.ConnectorsPanel));
 const ProjectsPage = lazyView(() => import("./projects").then((m) => m.ProjectsPage));

@@ -363,8 +363,8 @@ const CHECK = `(() => {
     }
   }
   // Các phần tử cùng hàng không được đè lên nhau.
-  for (const box of root.querySelectorAll(".au-top,.au-gr,.au-row,.au-rw,.au-jr,.au-ft,.au-bar,.au-df>*,
-    .au-dh,.au-hrs:not(.week)")) {
+  for (const box of root.querySelectorAll(".au-top,.au-gr,.au-row,.au-rw,.au-jr,.au-ft,.au-bar,.au-df>*,"
+    + ".au-dh,.au-hrs:not(.week)")) {
     const kids = [...box.children].filter((k) => seen(k) && !k.matches(".au-gap")
       && !(box.matches(".au-rw") && k.matches(".au-row"))).map((k) => [k, k.getBoundingClientRect()]);
     if (box.matches(".au-rw") && box.querySelector(".btn")) {

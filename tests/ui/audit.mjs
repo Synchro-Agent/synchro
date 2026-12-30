@@ -457,10 +457,14 @@ for (const theme of THEMES) for (const size of SIZES) {
   await step0("artifacts", async () => { await nav("Artifacts"); await shot("artifacts"); await click(byText("button", "Ứng dụng"), "apps tab").catch(() => {}); await ready(); await shot("ung-dung"); });
   await step0("du-an", async () => { await nav("Dự án"); await shot("du-an"); });
   await step0("hop-thu", async () => { await nav("Autopilot"); await shot("hop-thu"); });
-  // Tạo / sửa việc tự động: ô Hướng dẫn nhiều dòng (gõ nội dung dài như người dùng), ô chọn model.
+  // Tờ việc tự động: ô Làm gì nhiều dòng (gõ nội dung dài như người dùng).
   await step0("viec-tu-dong", async () => {
-    await click(byText(".tk-page button", "Tự đặt"), "manual task"); await until(`!!document.querySelector(".modal textarea")`, 8000, "task editor");
-    await click(`document.querySelector(".modal textarea")`, "task prompt");
+    // Tài khoản chưa có việc nào thì ô giao việc đã ở giữa trang, không có nút Việc mới.
+    if (await ev(`!!document.querySelector(".au-top>.btn.dark")`)) await click(`document.querySelector(".au-top>.btn.dark")`, "Việc mới");
+    await until(`!!document.querySelector(".auj-wr-b .btn.ghost")`, 8000, "ô giao việc");
+    await click(`document.querySelector(".auj-wr-b .btn.ghost")`, "Tự điền từng mục");
+    await until(`!!document.querySelector(".auj-sheet textarea")`, 8000, "tờ việc");
+    await click(`document.querySelector(".auj-sheet textarea")`, "task prompt");
     await P("Input.insertText", { text: "Mục tiêu: Tìm kiếm, chọn lọc và đánh giá các repository đỉnh cao trên GitHub về design, motion graphics, animation, UI/UX.\n\nCác bước thực hiện:\n1. Tìm kiếm trên GitHub và các danh sách awesome lists.\n2. Đánh giá và chọn lọc những repo tốt nhất.\n3. Trình bày kết quả gửi vào Hộp thư." });
     await sleep(400); await shot("viec-tu-dong"); await esc(); await sleep(400);
   });

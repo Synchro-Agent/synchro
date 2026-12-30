@@ -3,7 +3,7 @@
 // - Cài đặt: thẻ chống bot cách hàng dưới như các nhóm khác, mô tả trong thẻ là chữ nhỏ, một kiểu công tắc, nhãn trung
 // tính.
 // - Gợi ý khi rê chuột không biến mất khi một vùng khác cuộn.
-// - Autopilot trên điện thoại: nút cuối hộp xếp dọc, không rớt lẻ; ô giờ cao bằng ô ngày.
+// - Autopilot trên điện thoại: nút cuối tờ việc một hàng, không tràn; ô giờ cao bằng ô ngày.
 // - Levitate: tiêu đề lớn hơn chữ thường, danh sách có dấu, vòng quay cạnh việc đang làm, thẻ tệp có đủ lề, nút model
 //   không trống, tên phiên trên điện thoại còn đọc được, trang chỉ tải trước phông nó dùng.
 // Chạy tay: BASE=http://localhost:3200 node tests/ui/look-app.mjs   SHOTS=<thư mục>: giữ ảnh.
@@ -161,23 +161,23 @@ async function autopilot() {
   await P("Network.setCookie", { name: "synchro_session", value: u.cookie.split("=")[1], url: B });
   await t.size(390, 844, true);
   await P("Page.navigate", { url: B + "/?look=1#v=autopilot" });
-  await need(`!!document.querySelector(".tk-top h1")`, "Autopilot"); await sleep(800);
-  await click(byText(".tk-comp .btn", "Tự đặt"), "Tự đặt");
-  await need(`!!document.querySelector(".tk-modal")`, "hộp tạo việc");
-  const foot = await ev(`(() => { const f = document.querySelector(".tk-modal .modal-foot"), w = f.clientWidth;
-    f.scrollIntoView(); return [...f.querySelectorAll(".btn")].map((b) => { const r = b.getBoundingClientRect();
-      return [Math.round(r.top), Math.round(r.width / w * 100), b.className.includes("dark")]; }); })()`);
+  // Tài khoản mới: ô giao việc ở giữa trang.
+  await need(`!!document.querySelector(".auj-wr-b .btn.ghost")`, "Autopilot"); await sleep(800);
+  await click(`document.querySelector(".auj-wr-b .btn.ghost")`, "Tự điền từng mục");
+  await need(`!!document.querySelector(".auj-sheet")`, "tờ việc");
+  const foot = await ev(`(() => { const f = document.querySelector(".au-df>.au-dc"), w = f.clientWidth;
+    return [...f.querySelectorAll(".btn")].map((b) => { const r = b.getBoundingClientRect();
+      return [Math.round(r.top), Math.round(r.height), r.left >= 0 && r.right <= innerWidth, w]; }); })()`);
   await sleep(300); await t.shot("autopilot-foot");
-  const rows = new Set(foot.map((x) => x[0]));
-  ok(foot.length === 3 && (rows.size === 1 || (rows.size === 3 && foot.every((x) => x[1] > 95))),
-    "ba nút cuối hộp: một hàng, hoặc mỗi nút một hàng rộng bằng nhau", foot);
-  await click(`document.querySelector(".tk-modal .tk-kind")`, "loại lịch");
-  await click(`document.querySelector('.dd-pop [role=option][data-value="at"]')`, "một lần, vào lúc đã hẹn");
-  await need(`!!document.querySelector(".tk-modal .field.tpk")`, "ô chọn giờ"); await sleep(300);
-  const h = await ev(`[...document.querySelectorAll(".tk-modal .tk-sch :is(.field,.tk-kind,.dd)")]
+  ok(foot.length >= 2 && new Set(foot.map((x) => x[0])).size === 1 && foot.every((x) => x[1] === 44 && x[2]),
+    "nút cuối tờ việc: một hàng, cao 44px, không tràn", foot);
+  await click(`document.querySelectorAll(".auj-row>button")[1]`, "Khi nào");
+  await click(`[...document.querySelectorAll(".auj-chs button")].find((b) => b.textContent.trim() === "Một lần")`, "Một lần");
+  await need(`!!document.querySelector(".auj-flds .field.tpk")`, "ô chọn giờ"); await sleep(300);
+  const h = await ev(`[...document.querySelectorAll(".auj-flds :is(.field,.dd)")]
     .map((e) => Math.round(e.getBoundingClientRect().height)).filter(Boolean)`);
   await t.shot("autopilot-gio");
-  ok(h.length >= 2 && new Set(h).size === 1, "ô loại lịch, ngày và giờ cao bằng nhau", h);
+  ok(h.length >= 2 && new Set(h).size === 1, "ô ngày, giờ và múi giờ cao bằng nhau", h);
 }
 
 const MD = "# Tiêu đề một\n\n## Tiêu đề hai\n\n### Tiêu đề ba\n\n"

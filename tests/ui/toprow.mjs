@@ -185,6 +185,7 @@ try {
     ok(await t.until(`!!document.querySelector(".verify-banner")`, 90_000), "tài khoản mới: có dải xác minh");
     // Nội dung ngay dưới dải của từng màn (dải công cụ của Speech ẩn khi danh sách công cụ nằm ở thanh bên).
     const cases = [["Speech", "speech", ".sp-bar", ".sp-body"], ["Bộ não", "brain", ".bw-top", ".bw-left"],
+      ["Autopilot", "autopilot", ".au-top", ".au-panel"],
       ["Trang chủ", "new", ".main>.topbar", ".composer"]];
     for (const [name, nav, bar, target] of cases) {
       if (nav === "new") await goNew();
@@ -300,9 +301,10 @@ try {
     await t.ev(`document.querySelector('.workbar [data-wb="terminal"]').click()`);
 
     // Code là trang riêng (/code, Levitate) với hàng trên của nó, không còn là một màn của trang chat.
-    console.log("━━ Speech, Bộ não: thanh trên riêng của màn nằm đúng trên hàng, thanh công cụ ở cuối");
+    console.log("━━ Speech, Bộ não, Autopilot: thanh trên riêng của màn nằm đúng trên hàng, thanh công cụ ở cuối");
     // Tìm mục theo khóa màn (data-nav), không theo chữ: trang đang ở ngôn ngữ của vòng cuối.
-    for (const [name, bar, nav] of [["Speech", ".sp-bar", "speech"], ["Bộ não", ".bw-top", "brain"]]) {
+    for (const [name, bar, nav] of [["Speech", ".sp-bar", "speech"], ["Bộ não", ".bw-top", "brain"],
+      ["Autopilot", ".au-top", "autopilot"]]) {
       await t.ev(openView(nav));
       ok(await t.until(`!!document.querySelector(${JSON.stringify(`${bar} .wb-btn`)})`, 30_000),
         `${name}: thanh công cụ`);

@@ -63,8 +63,8 @@ try {
   const r = JSON.parse(await ev(`JSON.stringify({ thumbs: document.querySelectorAll(".art-thumb").length, live: [...document.querySelectorAll(".art-thumb")].filter((t) => !t.inert).length, nested: document.querySelectorAll(".art-tile[role=button] button").length })`));
   ok(r.live === 0 && r.nested === 0, "ảnh thu nhỏ đều inert, không còn nút lồng", r);
   console.log("4. Nhóm thẻ báo trạng thái");
-  await nav("autopilot"); await until(`!!document.querySelector(".tk-tabs [role=tab]")`, 8000);
-  ok(await ev(`document.querySelectorAll(".tk-tabs [role=tab][aria-selected=true]").length === 1`),
+  await nav("autopilot"); await until(`!!document.querySelector(".au-top [role=tab]")`, 8000);
+  ok(await ev(`document.querySelectorAll(".au-top [role=tab][aria-selected=true]").length === 1`),
     "Autopilot có đúng một thẻ đang chọn");
   console.log("5. Tiếng Anh");
   await P("Page.addScriptToEvaluateOnNewDocument", { source: `try { localStorage.setItem("p:uilang", '"en"'); } catch {}` });

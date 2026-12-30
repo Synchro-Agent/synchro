@@ -172,7 +172,7 @@ try {
   }
   rows = await palette("hop thu");
   await key("Enter", "Enter", 13);
-  await until(`!!document.querySelector(".tk-top")`, 8000, "inbox page");
+  await until(`!!document.querySelector(".au-top")`, 8000, "inbox page");
   await sleep(600);
   ok(!(await ev(`!!document.querySelector(".pal") && !document.querySelector(".pal").closest(".closing")`)),
     "Enter mở trang Autopilot, bảng lệnh đóng");
