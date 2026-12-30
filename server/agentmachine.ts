@@ -99,6 +99,6 @@ export function machineFor(o: {
 export type Machine = ReturnType<typeof machineFor>;
 
 const MAC_BESIDE = "Phiên này viết mã ở workspace đám mây: bash, read_file, write_file, edit_file, list_files, grep,"
-  + " git_push chạy ở đó. Các công cụ nói trong khối <desktop> dưới đây (shell_*, fs_*, mac_*, computer…) chạy trên máy Mac thật"
-  + " của người dùng. Hai nơi không chung tệp: việc trên máy của họ thì dùng công cụ của máy, việc của dự án thì ở"
-  + " workspace.\n\n";
+  + " git_push chạy ở đó. Các công cụ nói trong khối <desktop> dưới đây (shell_*, fs_*, mac_*, computer…) chạy trên máy"
+  + " Mac thật của người dùng. Hai nơi không chung tệp: việc trên máy của họ thì dùng công cụ của máy, việc của dự án"
+  + " thì ở workspace.\n\n";

@@ -1,6 +1,6 @@
 // Lượt Levitate dùng được gì của người dùng ngoài workspace: trình duyệt nào là mặc định ở web, app Mac và việc nền;
-// máy Mac góp công cụ khi phiên không mở thư mục; Toàn quyền chỉ có khi chính máy Mac nói vậy (app) hay người dùng chọn ở
-// menu quyền (web), không bao giờ từ phần trang gửi lên và không bao giờ ở việc không ai theo dõi.
+// máy Mac góp công cụ khi phiên không mở thư mục; Toàn quyền chỉ có khi chính máy Mac nói vậy (app) hay người dùng
+// chọn ở menu quyền (web), không bao giờ từ phần trang gửi lên và không bao giờ ở việc không ai theo dõi.
 import { counter, noteServer, openPowers, tool } from "../lib/powerlab.mjs";
 
 const { ok, end } = counter();
