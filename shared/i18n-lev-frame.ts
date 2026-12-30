@@ -10,7 +10,7 @@ export const LEV_FRAME_VI2EN: Record<string, string> = {
   "Phóng to": "Maximize",
   "Terminal của máy Mac": "Terminal on this Mac",
   "Terminal chạy ở đâu": "Where the terminal runs",
-  "Máy Mac": "This Mac",
+  "Máy Mac ‹nơi chạy›": "This Mac",
   "Đám mây ‹nơi chạy›": "Cloud",
   "Mở thêm khung": "Open another pane",
   "Mở khung {name}": "Open {name}",

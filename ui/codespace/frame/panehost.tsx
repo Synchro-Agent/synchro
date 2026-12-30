@@ -5,10 +5,10 @@
 // Desktop bên trong nó chọn máy Mac hay đám mây. Khung của app (terminal, tệp, thay đổi, Xcode… của máy Mac) hiện ngay
 // trong khung này qua MacSlot. Vỏ ngoài mang móc của ứng dụng gốc mà Prism trang trí (tiling-splitter, .agy-aux-tab,
 // toggle-maximize-pane, agy-inset-shell, sidecar-iframe).
-import dynamic from "next/dynamic";
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 import * as I from "../../icons";
 import { tr, trc } from "../../i18n";
+import { lazyView } from "../../lazy";
 import { TerminalPane } from "../../codepanes";
 import type { PanelId } from "../../../shared/desktop/webapi";
 import { useCodeUi } from "../../wsclient";
@@ -22,10 +22,10 @@ import type { SpaceCtx } from "./spacectx";
 import { useSlot } from "./useslot";
 
 // Khung trình duyệt kéo theo các bước ghép Chrome của người dùng: chỉ tải khi mở.
-const BrowserWork = dynamic(() => import("../machine/browserwork").then((m) => m.BrowserWork), { ssr: false });
+const BrowserWork = lazyView(() => import("../machine/browserwork").then((m) => m.BrowserWork));
 // Cây thư mục và trình soạn cũng chỉ tải khi mở khung Tệp hay đóng một tệp đang sửa dở.
-const FilesPane = dynamic(() => import("../solid/filespane").then((m) => m.FilesPane), { ssr: false });
-const CloseAsk = dynamic(() => import("../solid/fileview").then((m) => m.CloseAsk), { ssr: false });
+const FilesPane = lazyView(() => import("../solid/filespane").then((m) => m.FilesPane));
+const CloseAsk = lazyView(() => import("../solid/fileview").then((m) => m.CloseAsk), null);
 const paneIcon = (d: PaneDef, size: number) => <I.Icon name={d.icon} size={size} />;
 
 /** Một thẻ của dải: hình, tên, nút đóng. raw: tên riêng (tệp, trang), không đi qua bộ dịch. */
@@ -76,7 +76,7 @@ function TermHost({ w, sid, visible, hold }: { w: Workspace; sid: number; visibl
           <button key={k} type="button" role="tab" aria-selected={side === k} data-testid={`cs-term-${k}`}
             onClick={() => setPick(k)}>
             {k === "mac" ? <I.Monitor size={13} /> : <I.Cloud size={13} />}
-            {k === "mac" ? tr("Máy Mac") : trc("Đám mây", "nơi chạy")}</button>
+            {k === "mac" ? trc("Máy Mac", "nơi chạy") : trc("Đám mây", "nơi chạy")}</button>
         ))}
       </div>
     )}
