@@ -129,10 +129,10 @@ export const CODESPACE_VI2EN: Record<string, string> = {
     "Use + to add files, folders, .zip archives or error logs; you can also drag and drop or paste into " +
     "the message box.",
   "3. Xem và chạy kết quả": "3. Review and run the result",
-  "{name} làm trong workspace riêng: sửa tệp, chạy lệnh, mở Terminal, Trình duyệt, Tệp ở đầu khung.":
-    "{name} works in its own workspace: it edits files and runs commands. Open Terminal, Browser and Files at the top.",
-  "Bấm GitHub ở đầu khung để kết nối và clone repo vào phiên; bấm tên nhánh để tạo hoặc chuyển nhánh.":
-    "Click GitHub at the top to connect and clone a repo into the session; click the branch name to " +
+  "{name} làm trong workspace riêng: sửa tệp, chạy lệnh, mở Xem trước, Terminal, Tệp ở đầu khung.":
+    "{name} works in its own workspace: it edits files and runs commands. Open Preview, Terminal and Files at the top.",
+  "Bấm GitHub dưới ô soạn để kết nối và clone repo vào phiên; bấm tên nhánh để tạo hoặc chuyển nhánh.":
+    "Click GitHub under the message box to connect and clone a repo into the session; click the branch name to " +
     "create or switch branches.",
   "Menu ⋮ của ô soạn → Luật dự án: chọn bộ công cụ có sẵn hoặc tự viết luật riêng, gắn vào mọi yêu cầu.":
     "Message box ⋮ menu → Project rules: pick a ready-made stack or write your own rules, added to every request.",
@@ -162,9 +162,18 @@ export const CODESPACE_VI2EN: Record<string, string> = {
     "When a run fails, the Auto-Fix bar asks for a fix and runs it again, up to 3 times.",
   "Bôi chọn trong code block để Giải thích, Inline Edit (⌘ K) hoặc Báo lỗi dòng này, kèm số dòng.":
     "Select code in a block to Explain it, Inline Edit (⌘ K) or report an error on those lines, with line numbers.",
-  "Terminal, Trình duyệt, Tệp": "Terminal, Browser, Files",
-  "Ba nút ở đầu khung mở khung bên phải; kéo mép để đổi độ rộng, nút phóng to để xem rộng.":
-    "The three buttons at the top open the right pane; drag its edge to resize, maximize to see it wide.",
+  "Khung bên phải": "The side pane",
+  "Các nút ở đầu khung mở Xem trước, Thay đổi, Terminal và Tệp; nút + của khung mở thêm Trình duyệt.":
+    "The buttons at the top open Preview, Changes, Terminal and Files; the pane's + button adds a Browser.",
+  "Kéo mép để đổi độ rộng, nút phóng to để xem rộng.": "Drag its edge to resize, maximize to see it wide.",
+  "Khung Thay đổi cho biết từng lượt hay cả phiên đã sửa những dòng nào, kể cả khi lượt đó đã tự commit.":
+    "The Changes pane shows which lines a turn or the whole session edited, even when the turn committed its work.",
+  "Xem lại thay đổi": "Review changes",
+  "Thư mục trên máy của bạn": "Folders on your computer",
+  "Synchro Desktop mở thẳng một thư mục trên máy Mac, chạy lệnh và Terminal ngay ở đó.":
+    "Synchro Desktop opens a folder on your Mac directly, with commands and the Terminal running right there.",
+  "Ứng dụng còn duyệt từng đoạn thay đổi, làm trên bản sao riêng của nhánh và chạy app iPhone bằng Xcode.":
+    "It also reviews changes piece by piece, works in a separate copy of a branch and runs iPhone apps with Xcode.",
   "Thanh ngữ cảnh": "Context bar",
   "Vòng tròn ở ô soạn cho biết ngữ cảnh đã dùng bao nhiêu; gần đầy thì bấm Làm gọn phiên.":
     "The ring in the message box shows how much context is used; when it is nearly full, use Compact session.",

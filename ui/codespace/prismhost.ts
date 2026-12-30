@@ -22,6 +22,7 @@ import { watch } from "../domwatch";
 import { ls, userScope } from "../userscope";
 import { installHostLocale } from "./hostlocale";
 import { installHostPage } from "./hostpage";
+import { markPacks } from "./hostpacks";
 import { sawPrismCall } from "./smooth";
 
 type PrismHostState = {
@@ -104,8 +105,9 @@ export function masterImages(dock: ParentNode) {
   }
 }
 
-/** Theo dõi Prism Dock (nằm trong shadow root của nó) để đổi src của ảnh xem trước ngay khi Dock đặt. */
-function watchMasterImages() {
+/** Theo dõi Prism Dock (nằm trong shadow root của nó) để đổi src của ảnh xem trước và ghi chú gói tải thêm ngay khi Dock
+ *  vẽ. */
+function watchDock() {
   let dock: ShadowRoot | null = null, inDock: MutationObserver | null = null;
   const scan = () => {
     const sr = document.querySelector('[data-testid="ag-prism-dock-host"]')?.shadowRoot ?? null;
@@ -113,9 +115,10 @@ function watchMasterImages() {
     inDock?.disconnect();
     dock = sr; inDock = null;
     if (!sr) return;
-    inDock = new MutationObserver(() => masterImages(sr));
+    const fix = () => { masterImages(sr); markPacks(sr); };
+    inDock = new MutationObserver(fix);
     inDock.observe(sr, { subtree: true, childList: true, attributes: true, attributeFilter: ["src"] });
-    masterImages(sr);
+    fix();
   };
   watch(scan, { types: ["childList"] });
   scan();
@@ -203,7 +206,7 @@ export function startPrismHost(onRefused?: (reason: string) => void, onAsk?: (a:
   // đệm mức dùng của Prism cho tài khoản này ở đây (trước khi daemon gửi biểu thức nào).
   installHostLocale(window);
   installHostPage(window);
-  watchMasterImages();
+  watchDock();
   if (userScope() !== "anon") {
     claimPrismUsageCache(userScope(), localStorage, typeof indexedDB === "undefined" ? undefined : indexedDB);
   }

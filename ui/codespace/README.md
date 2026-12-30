@@ -80,6 +80,16 @@ Files:
     panel (Mac terminal, files, changes, Xcode) there. The page never sees what is inside. A menu or dialog that would
     lie under the panel hides it for that time.
   - `spacectx.ts`, `commands.ts`: what a mounted part gets from the page, and the registry for its palette and menu entries.
+- `solid/`: what a session keeps and how its files are handled on the cloud.
+  - `drafts.ts`, `keys.ts`, `sessionlist.ts`, `keynote.tsx`: unsent text and queued messages per session, the hidden keys
+    of a session, search in session titles and messages, deleting a session everywhere. Nothing secret is written to disk.
+  - `filedocs.ts`, `fileops.ts`, `filespane.tsx`, `fileview.tsx`: the Files pane. Open files live outside React, so edits
+    survive a session change; a save names the version it was based on and the server refuses to overwrite a newer one.
+  - `changes.tsx`, `difflines.tsx`, `pane.ts`: the Changes pane, a turn or the whole session against the snapshots of
+    `server/codesnap.ts`.
+  - `accept.ts`, `gitacts.tsx`: writing a code block into the workspace; commit, push, pull and pull request from the
+    overview and the palette.
+- `hostpacks.ts`: Prism's optional packs that cannot run here say why on their card in the Dock instead of Install.
 - `panes.tsx`, `work.ts`: the state of the right pane (which panes are open, opened by the user or by the agent) and the
   code block editor / runner with Auto-Fix; `work.ts` holds the pure parts.
 - `review.tsx`: the session overview (workspace status and stop, git status, commit, pull, push, new branch, pull

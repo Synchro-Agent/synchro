@@ -7,6 +7,7 @@ import { useState, type ReactNode } from "react";
 import * as I from "../icons";
 import { tf, tr, trc, trs } from "../i18n";
 import { SLASH } from "../devtools";
+import { useDesk } from "../desktop/bridge";
 import { Dialog } from "./attach";
 import { toMiddle } from "./strip";
 import { codeSpaceName } from "./name";
@@ -31,7 +32,8 @@ const KEYS: [string, string][] = [
 
 // Thẻ của từng mục: tiêu đề (tên chế độ giữ nguyên), nội dung một câu hay nhiều câu (mỗi câu một khóa dịch); n: câu
 // có tên không gian ({name}).
-type CardDef = { i: ReactNode; t: string; raw?: true; d: string | string[]; n?: true };
+// web: thẻ nói về thứ chỉ có trong ứng dụng, kèm đường tới trang tải; trong ứng dụng thì không cần.
+type CardDef = { i: ReactNode; t: string; raw?: true; d: string | string[]; n?: true; web?: true };
 const CARDS: Partial<Record<Tab, CardDef[]>> = {
   start: [
     { i: <I.Chat2 size={15} />, t: "1. Mô tả việc cần làm",
@@ -39,9 +41,12 @@ const CARDS: Partial<Record<Tab, CardDef[]>> = {
     { i: <I.Clip size={15} />, t: "2. Đính kèm ngữ cảnh",
       d: "Nút + để thêm tệp, thư mục, .zip hay log lỗi; kéo thả hoặc dán thẳng vào ô soạn cũng được." },
     { i: <I.Play size={15} />, t: "3. Xem và chạy kết quả", n: true,
-      d: "{name} làm trong workspace riêng: sửa tệp, chạy lệnh, mở Terminal, Trình duyệt, Tệp ở đầu khung." },
+      d: "{name} làm trong workspace riêng: sửa tệp, chạy lệnh, mở Xem trước, Terminal, Tệp ở đầu khung." },
     { i: <I.GitHub size={15} />, t: "Repo GitHub",
-      d: "Bấm GitHub ở đầu khung để kết nối và clone repo vào phiên; bấm tên nhánh để tạo hoặc chuyển nhánh." },
+      d: "Bấm GitHub dưới ô soạn để kết nối và clone repo vào phiên; bấm tên nhánh để tạo hoặc chuyển nhánh." },
+    { i: <I.Monitor size={15} />, t: "Thư mục trên máy của bạn", web: true,
+      d: ["Synchro Desktop mở thẳng một thư mục trên máy Mac, chạy lệnh và Terminal ngay ở đó.",
+        "Ứng dụng còn duyệt từng đoạn thay đổi, làm trên bản sao riêng của nhánh và chạy app iPhone bằng Xcode."] },
     { i: <I.Sliders size={15} />, t: "Luật dự án",
       d: "Menu ⋮ của ô soạn → Luật dự án: chọn bộ công cụ có sẵn hoặc tự viết luật riêng, gắn vào mọi yêu cầu." },
   ],
@@ -69,8 +74,11 @@ const CARDS: Partial<Record<Tab, CardDef[]>> = {
       d: "Chạy lỗi thì thanh Auto-Fix nhờ sửa và chạy lại, tối đa 3 lần." },
     { i: <I.Pencil size={15} />, t: "Bôi chọn code",
       d: "Bôi chọn trong code block để Giải thích, Inline Edit (⌘ K) hoặc Báo lỗi dòng này, kèm số dòng." },
-    { i: <I.Terminal size={15} />, t: "Terminal, Trình duyệt, Tệp",
-      d: "Ba nút ở đầu khung mở khung bên phải; kéo mép để đổi độ rộng, nút phóng to để xem rộng." },
+    { i: <I.Terminal size={15} />, t: "Khung bên phải",
+      d: ["Các nút ở đầu khung mở Xem trước, Thay đổi, Terminal và Tệp; nút + của khung mở thêm Trình duyệt.",
+        "Kéo mép để đổi độ rộng, nút phóng to để xem rộng."] },
+    { i: <I.Compare size={15} />, t: "Xem lại thay đổi",
+      d: "Khung Thay đổi cho biết từng lượt hay cả phiên đã sửa những dòng nào, kể cả khi lượt đó đã tự commit." },
   ],
   ctx: [
     { i: <I.Gauge size={15} />, t: "Thanh ngữ cảnh",
@@ -100,7 +108,8 @@ function Card({ c, name }: { c: CardDef; name: string }) {
   return (
     <div className="agy-tip-card cs-g-card">
       <b className="cs-g-t">{c.i}{c.raw ? c.t : tr(c.t)}</b>
-      <p className="cs-muted">{Array.isArray(c.d) ? trs(...c.d) : c.n ? tf(c.d, { name }) : whole(tr(c.d))}</p>
+      <p className="cs-muted">{Array.isArray(c.d) ? trs(...c.d) : c.n ? tf(c.d, { name }) : whole(tr(c.d))}
+        {c.web && <>{" "}<a href="/download" target="_blank" rel="noreferrer">{tr("Tải ứng dụng")}</a></>}</p>
     </div>
   );
 }
@@ -111,7 +120,7 @@ const Kbd = ({ k }: { k: string }) => (
 
 export function Guide({ onClose }: { onClose: () => void }) {
   const [t, setT] = useState<Tab>("start");
-  const name = codeSpaceName();
+  const name = codeSpaceName(), desk = useDesk();
   return (
     <Dialog label={tf("Hướng dẫn dùng {name}", { name })} onClose={onClose} wide>
       <div className="cs-g" data-testid="cs-guide">
@@ -123,7 +132,7 @@ export function Guide({ onClose }: { onClose: () => void }) {
           ))}
         </div>
         <div className="cs-g-body" role="tabpanel" key={t}>
-          {CARDS[t]?.map((c) => <Card key={c.t} c={c} name={name} />)}
+          {CARDS[t]?.filter((c) => !c.web || !desk).map((c) => <Card key={c.t} c={c} name={name} />)}
           {t === "cmd" && <>
             <div className="agy-tip-card cs-g-card">
               <b className="cs-g-t"><I.Slash size={15} />{trc("Lệnh /", "codeSpace")}</b>
@@ -136,8 +145,8 @@ export function Guide({ onClose }: { onClose: () => void }) {
                 {tr("Tự chọn các hàm, lớp liên quan nhất trong tệp đã đính kèm.")}</span></div>
               <div className="cs-g-line cs-g-cmd"><code>@Docs</code><span className="cs-muted">
                 {tr("Dán URL tài liệu, Synchro tải nội dung về làm ngữ cảnh.")}</span></div>
-              <div className="cs-g-line cs-g-cmd"><code>@tệp</code><span className="cs-muted">
-                {tr("Nhắc đến một tệp, thư mục hay hàm trong ngữ cảnh.")}</span></div>
+              <div className="cs-g-line cs-g-cmd"><code data-notr>@{trc("tệp", "codeSpace")}</code>
+                <span className="cs-muted">{tr("Nhắc đến một tệp, thư mục hay hàm trong ngữ cảnh.")}</span></div>
             </div>
             <p className="cs-muted cs-small">{tr("↑ ↓ để chọn, Tab hoặc ↵ để chèn vào ô soạn.")}</p>
           </>}

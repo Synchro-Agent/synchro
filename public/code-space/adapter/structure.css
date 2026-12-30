@@ -876,8 +876,8 @@ html[data-code-space][data-cs-hud] .cs-tips{visibility:hidden}
   .cs-home-col{padding-bottom:8px}
   .cs-tip{padding:8px 14px}
   /* Prism chừa 68px trống trên lời chào; lấy lại phần đó để cả thẻ Home Studio, ô soạn và gợi ý cùng nằm trọn trong
-     khung. */
-  .cs-home .cs-hello{margin-top:-60px}
+     khung. Prism chưa vào hay không vào được thì không có phần trống đó, kéo lên là lời chào chui sau ô soạn. */
+  html[data-ag-cs-style] .cs-home .cs-hello{margin-top:-60px}
   /* Có linh vật thì Prism đệm sẵn dưới thẻ, nên lùi lại một phần; tắt linh vật thì không có phần đệm đó. */
   .cs-home .cs-composer{margin-top:8px}
   html[data-ag-cs-has-crab="1"] .cs-home .cs-composer{margin-top:-28px}
