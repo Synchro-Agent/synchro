@@ -2,7 +2,7 @@
 // Credit của Speech: con số ở hàng trên, bảng nhỏ của nó, và lời nhắc cạnh nút chính khi không đủ. Chủ sở hữu thấy
 // credit của tài khoản theo tháng; thành viên thấy phần của mình trong ngày.
 import { useEffect, useState } from "react";
-import { locale, tf, tr, trc } from "../i18n";
+import { getLang, locale, tf, tr, trc } from "../i18n";
 import type { Plan } from "../../shared/types/speech";
 import type { SpeechAdmin } from "../../shared/types/speechfollow";
 import { fmtNum, refreshPlan, usePlan, usePlanFailed } from "./client";
@@ -12,7 +12,9 @@ import type { ActProps } from "./shell";
 /** Credit còn dùng được; null khi không có hạn mức để đếm. */
 export const leftOf = (p: Plan | null) => (p?.connected && p.credits.limit > 0
   ? p.credits.shared ? 0 : Math.max(0, p.credits.limit - p.credits.used) : null);
-const dayMonth = (t: number) => new Date(t).toLocaleDateString(locale(), { day: "numeric", month: "numeric" });
+// 12/1 trong tiếng Anh có thể là 1 tháng 12: viết tên tháng.
+const dayMonth = (t: number) => new Date(t).toLocaleDateString(locale(), { day: "numeric",
+  month: getLang() === "en" ? "short" : "numeric" });
 /** Bao giờ có lại: theo ngày với credit tháng, theo giờ với phần trong ngày. */
 function backText({ credits: { resetAt }, owner }: Plan): string {
   if (!resetAt) return "";

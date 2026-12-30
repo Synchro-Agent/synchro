@@ -104,7 +104,7 @@ export function SpeechView({ say, tool: raw, setTool, sideOpen, onSide, workbar,
     give(t.k, { item: it });
     go(t.tool, it.kind === "dialogue" ? "dialogue" : t.sub ?? "single");
   };
-  const hist = useHistory({ on: aside === "hist", tab, say, onOpen: openItem });
+  const hist = useHistory({ on: aside === "hist", sheet: phone || !wide, tab, say, onOpen: openItem });
   const jobs = useLongJobs(tab.k, (it) => {
     const text = tf(it.meta.status === "failed" ? "Không làm xong “{name}”" : "Đã xong “{name}”",
       { name: itemTitle(it) });
@@ -175,7 +175,7 @@ export function SpeechView({ say, tool: raw, setTool, sideOpen, onSide, workbar,
   };
 
   // ---- vùng làm việc ----
-  const help = <Help tab={tab} phone={phone} onClose={() => setAside(null)} />;
+  const help = <Help tab={tab} phone={phone} sheet={phone || !wide} onClose={() => setAside(null)} />;
   const frame: Frame = {
     tab, phone, wide: wide && !phone, loading, say, announce: setSaid, tabs: row,
     aside: !wide || phone ? null : aside === "hist" ? { body: hist.body, act: hist.act }
@@ -240,7 +240,7 @@ export function SpeechView({ say, tool: raw, setTool, sideOpen, onSide, workbar,
       </div>
       <p className="sr-only" role="status" aria-live="polite" data-notr>{said}</p>
       {(phone || !wide) && aside === "hist" && <Sheet title={trc("Đã tạo", "Speech")} onClose={() => setAside(null)}
-        foot={hist.act}>
+        right={hist.right} foot={hist.act}>
         {hist.body}</Sheet>}
       {(phone || !wide) && aside === "help" && <Sheet title={tr("Cách dùng")}
         onClose={() => setAside(null)}>{help}</Sheet>}

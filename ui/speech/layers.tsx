@@ -123,9 +123,10 @@ export function MenuItem({ icon, label, hint, bad, onClick }: {
   );
 }
 
-/** Tấm bên: từ phải ở máy tính; từ dưới ở điện thoại, vuốt xuống để đóng. */
-export function Sheet({ title, onClose, foot, children }: {
-  title: string; onClose: () => void; foot?: React.ReactNode; children: React.ReactNode;
+/** Tấm bên: từ phải ở máy tính; từ dưới ở điện thoại, vuốt xuống để đóng. right: việc nhỏ cạnh
+ *  tiêu đề. foot: hàng đứng yên ở đáy tấm. */
+export function Sheet({ title, onClose, right, foot, children }: {
+  title: string; onClose: () => void; right?: React.ReactNode; foot?: React.ReactNode; children: React.ReactNode;
 }) {
   const box = useRef<HTMLDivElement>(null), grip = useRef<{ y: number; at: number } | null>(null);
   useLayer(onClose);
@@ -155,7 +156,7 @@ export function Sheet({ title, onClose, foot, children }: {
       <div ref={box} className="sx-sheet" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1}
         onKeyDown={trap}>
         <div className="sx-grab" {...drag}><i /></div>
-        <header {...drag}><span>{title}</span>
+        <header {...drag}><span className="grow">{title}</span>{right}
           <button type="button" className="sx-ib" aria-label="Đóng" onClick={onClose}>
             <PhIcon ph="x" /></button></header>
         <div className="sx-ri">{children}</div>

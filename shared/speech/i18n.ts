@@ -1,5 +1,7 @@
 // Bản dịch tiếng Anh cho mục Speech và chế độ trò chuyện bằng giọng nói (gộp vào VI2EN / RULES_EN của i18n-dict).
 // Tên riêng (Lan, Minh, Đà Nẵng…) giữ nguyên.
+import { FRAME_VI2EN } from "./i18n-frame";
+import { TOOLS_VI2EN } from "./i18n-tools";
 
 export const SPEECH_VI2EN: Record<string, string> = {
   // Khung, thanh trên, thanh bên
@@ -760,3 +762,4 @@ SPEECH_RULES_EN.push(
   [/^([\d,]+) giây$/, (m) => `${m[1].replace(",", ".")} s`],
   [/^≈ ([\d.]+) credit$/, (m) => `≈ ${m[1].replace(/\./g, ",")} credits`],
 );
+Object.assign(SPEECH_VI2EN, FRAME_VI2EN, TOOLS_VI2EN);

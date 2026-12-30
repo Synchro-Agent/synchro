@@ -40,7 +40,7 @@ export function NativeTool({ say, go, voice, setVoice }: ToolProps) {
   const [text, setText] = useTextDraft("native", ""), [title, setTitle] = useState(""),
     [author, setAuthor] = useState("");
   const [ink, setInk] = useState(INK), [paper, setPaper] = useState(PAPER);
-  const box = useVoiceBox({ label: trc("Giọng", "Speech"), voice, onVoice: setVoice, note: m.note("voice"),
+  const box = useVoiceBox({ label: tr("Giọng"), voice, onVoice: setVoice, note: m.note("voice"),
     onCreate: () => go("create") });
   const run = () => void job.run(async (signal) => {
     const j = await sendJson<{ item: Item }>("native", { title, author, text, voice: voice?.id, voiceName: voice?.name,
@@ -56,11 +56,11 @@ export function NativeTool({ say, go, voice, setVoice }: ToolProps) {
       note: tr("Mã dùng được ngay, tiếng có sau vài phút."),
       fail: tr("ElevenLabs không đọc được bài này."), onDelete: () => all.remove(cur) });
     return <Screen page={<In><h1 data-notr>{itemTitle(cur)}</h1><p className="sx-lead">{ago(cur.createdAt)}</p>
-      <H2 right={d.snippet && <button type="button" className="sx-lk"
+      <div className="sx-col"><H2 right={d.snippet && <button type="button" className="sx-lk"
         onClick={() => void copySay(d.snippet!, say, "Đã chép mã nhúng")}>
         {trc("Chép", "Speech")}</button>}>Mã nhúng</H2>
       {d.snippet && <pre className="sx-code" data-notr>{d.snippet}</pre>}
-      <p className="sx-p">Dán mã này vào chỗ muốn hiện trình phát trên trang của bạn.</p>
+      <p className="sx-p">Dán mã này vào chỗ muốn hiện trình phát trên trang của bạn.</p></div>
       <h2 className="sx-gap">Người đọc web thấy</h2>
       <Embed title={itemTitle(cur)} voice={d.voiceName ?? ""} src={d.audioUrl} />
       <p className="sx-next"><button type="button" className="sx-btn" onClick={all.close}>
@@ -82,7 +82,7 @@ export function NativeTool({ say, go, voice, setVoice }: ToolProps) {
     foot={!box.page && !!text && <><span className="grow" /><span className="mut num">
       {tf("{n} ký tự", { n: fmtNum(text.length) })}</span>
       <button type="button" className="sx-tb" onClick={() => setText("")}>{trc("Xóa hết", "Speech")}</button></>}
-    rack={box.bare ? null : <>{box.box}
+    voice={box.bare ? null : voice} rack={box.bare ? null : <>{box.box}
       <section><Field label={trc("Tiêu đề", "Speech")} value={title} onChange={setTitle} maxLength={200} />
         <Field label={trc("Tác giả", "Speech")} value={author} onChange={setAuthor} maxLength={100} /></section>
       <section>{m.row}<Row id="colour" label="Màu trình phát" value={colours ? "Mực trên giấy"

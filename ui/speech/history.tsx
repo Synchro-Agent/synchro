@@ -38,11 +38,14 @@ function dayOf(t: number): string {
 /** Giờ trong hôm nay, ngày với bản cũ hơn: một cột hẹp là đủ. */
 export const stamp = (t: number) => (new Date(t).toDateString() === new Date().toDateString() ? clock(t)
   : new Date(t).toLocaleDateString(locale(), { day: "numeric", month: "numeric" }));
-const clock = (t: number) => new Date(t).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" });
+const clock = (t: number) => new Date(t).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit",
+  hourCycle: "h23" });
 
 /** Phần thân và phần chân (tải, xóa khi đang chọn nhiều) của tấm Đã tạo. */
-export function useHistory({ on, tab, say, onOpen }: {
-  on: boolean; tab: Tab; say: (m: string) => void; onOpen: (it: Item) => void;
+export function useHistory({ on, sheet, tab, say, onOpen }: {
+  on: boolean; tab: Tab;
+  /** Nằm trong tấm kéo lên: tấm đã có tiêu đề, nút Chọn nhiều đứng ở đó. */
+  sheet: boolean; say: (m: string) => void; onOpen: (it: Item) => void;
 }) {
   const app = useApp();
   const [items, setItems] = useState<Item[] | null>(null), [more, setMore] = useState(false),
@@ -100,12 +103,12 @@ export function useHistory({ on, tab, say, onOpen }: {
     setPick(null);
   };
   let day = "";
+  const right = !!items?.length && <button type="button" className="sx-lk"
+    onClick={() => setPick(pick ? null : new Set())}>{pick ? "Xong" : "Chọn nhiều"}</button>;
   const body = (
     <>
       <section>
-        <H2 right={!!items?.length && <button type="button" className="sx-lk"
-          onClick={() => setPick(pick ? null : new Set())}>
-          {pick ? "Xong" : "Chọn nhiều"}</button>}>{trc("Đã tạo", "Speech")}</H2>
+        {!sheet && <H2 right={right}>{trc("Đã tạo", "Speech")}</H2>}
         <Find value={q} onChange={setQ} placeholder={tr("Tìm theo chữ, giọng")} />
         {kinds.length > 0 && <Seg label="Loại" showLabel={false} value={mine} onChange={setMine}
           options={[["all", trc("Mọi loại", "Speech")], ["this", nameOf(tab)]]} />}
@@ -143,5 +146,5 @@ export function useHistory({ on, tab, say, onOpen }: {
       <button type="button" className="sx-btn bad" disabled={!chosen.length}
         onClick={remove}>{trc("Xóa", "Speech")}</button></div>
   ) : null;
-  return { body, act };
+  return { body, act, right };
 }

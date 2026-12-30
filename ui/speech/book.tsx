@@ -49,8 +49,9 @@ export function BookTool({ say, go, voice, setVoice }: ToolProps) {
     page={box.page || (file ? <><SourceRow name={file.name} info={sizeText(file.size)} source={source}
       onOther={() => setFile(null)} />
       {!lanes.length && <In><p className="sx-lead">
-        Bấm Chuyển sách để ElevenLabs đọc cả cuốn. Sách dài có thể mất vài chục phút.</p></In>}</> : null)}
-    rack={box.bare ? null : <>{box.box}<section><Seg label={trc("Chất lượng", "Speech")} value={q} onChange={setQ}
+        ElevenLabs sẽ đọc cả cuốn. Sách dài có thể mất vài chục phút.</p></In>}</> : null)}
+    voice={box.bare ? null : voice} rack={box.bare ? null : <>{box.box}<section><Seg label={trc("Chất lượng", "Speech")}
+      value={q} onChange={setQ}
       options={[["standard", trc("Thường", "Speech")], ["high", trc("Cao", "Speech")],
         ["ultra", trc("Rất cao", "Speech")], ["ultra_lossless", trc("Gốc", "Speech")]]} /></section></>}
     act={box.bare ? null : { label: "Chuyển sách", short: trc("Chuyển", "Speech"), icon: "book-open", run,

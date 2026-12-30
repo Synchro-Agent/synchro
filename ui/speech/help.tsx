@@ -10,15 +10,17 @@ import type { Job, Tab } from "./tabs";
 export const nameOf = (t: Tab | Job) => trc(t.name, "Speech");
 
 const isMac = () => typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.userAgent);
-export function Help({ tab, onClose, phone }: { tab: Tab; onClose: () => void; phone: boolean }) {
+/** sheet: nằm trong tấm kéo lên, đã có tiêu đề và nút đóng. phone: không có bàn phím nên bỏ phím tắt. */
+export function Help({ tab, onClose, phone, sheet }: { tab: Tab; onClose: () => void; phone: boolean;
+  sheet: boolean }) {
   const g = HELP[tab.k] ?? HELP.more;
   const keys: [string, string][] = [["Tạo", isMac() ? "⌘ Enter" : "Ctrl Enter"], ["Phát, dừng", "Space"],
     ["Lùi, tới 5 giây", "← →"], ["Đổi bản nghe", "1 … 9"], ["Lặp", "L"], ["Tải về", "D"]];
   return (
     <>
       <section>
-        <H2 right={!phone && <button type="button" className="sx-ib sm" aria-label="Đóng" onClick={onClose}>
-          <PhIcon ph="x" size={16} /></button>}>Cách dùng</H2>
+        {!sheet && <H2 right={<button type="button" className="sx-ib sm" aria-label="Đóng" onClick={onClose}>
+          <PhIcon ph="x" size={16} /></button>}>Cách dùng</H2>}
         {g.steps.map((x, i) => <div key={x} className="sx-hp"><i className="num">{i + 1}</i><span>{x}</span></div>)}
       </section>
       {!!g.tips.length && <section>{g.tips.map((x) => <p key={x} className="sx-p">{x}</p>)}</section>}

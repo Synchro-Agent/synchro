@@ -16,10 +16,15 @@ export type EditorHandle = {
 type EditorProps = {
   value: string; onChange: (v: string) => void; label: string; placeholder?: string; className?: string; z?: string;
   ref?: React.Ref<EditorHandle>; maxLength?: number; onKeyDown?: (e: React.KeyboardEvent) => void;
+  /** Sau mỗi lần gõ, kể cả khi chữ vẫn thế (dán đè đúng chữ cũ): nút chữ có thể là nút mới, phần tô phải đặt lại. */
+  onNode?: () => void;
 };
+/** Các đoạn [thẻ] trong một nút chữ. */
+const tagsIn = (n: Node | null | undefined, text: string) => (n?.nodeType !== Node.TEXT_NODE ? []
+  : [...text.matchAll(/\[[^\]\n]{1,40}\]/g)].map((m) => rangeOf(n, m.index, m.index + m[0].length)));
 /** Ô gõ chữ thường trải theo nội dung, không khung. */
 export function Editor({ value, onChange, label, placeholder = "", className = "", z, ref, maxLength,
-  onKeyDown }: EditorProps) {
+  onKeyDown, onNode }: EditorProps) {
   const el = useRef<HTMLDivElement>(null), caret = useRef<number | null>(null);
   useLayoutEffect(() => {
     if (el.current && el.current.textContent !== value) el.current.textContent = value;
@@ -63,6 +68,7 @@ export function Editor({ value, onChange, label, placeholder = "", className = "
       }
     }
     onChange(n.textContent ?? "");
+    onNode?.();
   };
   return <div ref={el} className={className} data-z={z} data-ph={tr(placeholder)} data-notr role="textbox" tabIndex={0}
     aria-multiline="true" aria-label={tr(label)} aria-placeholder={tr(placeholder)} contentEditable="plaintext-only"
@@ -96,12 +102,12 @@ export function Paper({ value, onChange, placeholder, label, run, tags, fixed, r
     at.current = -2;
   }, [same, raw, said.length, value]);
   useEffect(() => { const k = me.current; return () => unmark(k); }, []);
-  useEffect(() => {
+  const paint = () => {
     const n = hand.current?.el()?.firstChild;
-    const l = tags && n ? [...value.matchAll(/\[[^\]\n]{1,40}\]/g)].map((m) =>
-      rangeOf(n, m.index, m.index + m[0].length)) : [];
-    mark("sx-tag", me.current, l);
-  }, [value, tags]);
+    at.current = -2;
+    mark("sx-tag", me.current, tags ? tagsIn(n, n?.textContent ?? "") : []);
+  };
+  useEffect(paint, [value, tags]);
   useFrame(() => {
     const el = hand.current?.el(), n = el?.firstChild, t = same ? player.at(run?.src) : 0;
     const i = t > 0 && run?.words ? wordAt(run.words, t) : -1, key = t > 0 ? i : -1;
@@ -112,7 +118,8 @@ export function Paper({ value, onChange, placeholder, label, run, tags, fixed, r
     mark("sx-said", me.current, w && n ? [rangeOf(n, 0, m[w[1]] ?? 0)] : []);
     mark("sx-now", me.current, w && n ? [rangeOf(n, m[w[0]] ?? 0, (m[w[1] - 1] ?? 0) + 1)] : []);
   });
-  return <Editor ref={hand} className="sx-paper" value={value} onChange={onChange} label={label ?? placeholder}
+  return <Editor ref={hand} className="sx-paper" value={value} onChange={onChange} onNode={paint}
+    label={label ?? placeholder}
     placeholder={placeholder} z={fixed ?? sizeOf(value.length)} maxLength={maxLength} />;
 }
 
@@ -130,12 +137,18 @@ export type ScriptProps = {
   onSeek?: (start: number) => void; onRename?: (who: string, name: string) => void;
   /** Chữ của một dòng vẽ theo cách khác (đánh dấu tên, chỗ khớp từ đang tìm). */
   render?: (l: ScriptLine) => React.ReactNode;
+  /** Gạch chân các thẻ cảm xúc. */
+  tags?: boolean;
 };
-export function Script({ lines, names = {}, src, edit, onSeek, onRename, render }: ScriptProps) {
+export function Script({ lines, names = {}, src, edit, onSeek, onRename, render, tags }: ScriptProps) {
   const box = useRef<HTMLDivElement>(null), me = useRef({}), was = useRef(""), key = useId();
   const [naming, setNaming] = useState("");
   useEffect(() => { const k = me.current; return () => unmark(k); }, []);
   useEffect(() => { was.current = ""; }, [lines, src]);
+  useEffect(() => {
+    const all = tags ? [...box.current?.querySelectorAll(".ln") ?? []] : [];
+    mark("sx-tag", me.current, all.flatMap((x, i) => tagsIn(x.firstChild, lines[i]?.text ?? "")));
+  }, [lines, tags]);
   // Một vòng cho cả kịch bản: chỉ chạm vào trang khi sang từ khác.
   useFrame(() => {
     const el = box.current, t = player.at(src);

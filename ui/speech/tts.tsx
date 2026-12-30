@@ -205,12 +205,13 @@ export function TTS({ say, sub, setSub, go, voice, setVoice }: ToolProps) {
     return { ...base, name: trc("Hội thoại", "Speech"), words: undefined, menu: extra.menu(it),
       // Chưa có mốc từ thì không biết ai nói lúc nào: một sóng chung, đúng hơn là chia bừa.
       ...(who.length > 1 && who.every((w) => w.segs.length)
-        ? { who: who.map((w) => ({ id: w.id, name: w.name, sub: tf("{n} lượt", { n: w.turns }), segs: w.segs })) }
+        ? { who: who.map((w) => ({ id: w.id, name: w.name, sub: tf("{n} lượt nói", { n: w.turns }), segs: w.segs })) }
         : {}) };
   };
-  const title = (talk ? lines.find((l) => l.text.trim())?.text ?? "" : text).trim().split("\n")[0].slice(0, 80);
-  const busyLane = jobLane(job, { name: talk ? trc("Hội thoại", "Speech") : voice?.name ?? "", title: stripTags(title),
-    again: () => run() });
+  const title = stripTags(talk ? lines.find((l) => l.text.trim())?.text ?? "" : text).trim().split("\n")[0].slice(0,
+    80);
+  const busyLane = jobLane(job, { name: talk ? trc("Hội thoại", "Speech") : voice?.name ?? "", title,
+    again: () => run() }).map((l) => ({ ...l, sub: m.model?.name }));
   const lanes = [...busyLane, ...made.items.map(laneOf)];
   const active = at === "run" && busyLane.length ? "run" : made.active || lanes.find((l) => l.src)?.id;
   const cur = made.items.find((x) => x.id === active), said = cur && saidOf(cur);
@@ -219,7 +220,7 @@ export function TTS({ say, sub, setSub, go, voice, setVoice }: ToolProps) {
   // ---- giọng ----
   const [who, setWho] = useState<number | null>(null), find = useVoiceFind("pick", who !== null);
   const [turn, setTurn] = useState<{ id: string; by: HTMLElement } | null>(null);
-  const box = useVoiceBox({ label: trc("Giọng", "Speech"), voice, onVoice: setVoice, note: m.note("voice"),
+  const box = useVoiceBox({ label: tr("Giọng"), voice, onVoice: setVoice, note: m.note("voice"),
     onCreate: () => go("create") });
   const leave = () => { find.setQ(""); setWho(null); };
   const list = talk ? who !== null && <VoiceList mode="pick" find={find} value={speakers[who]?.id} onBack={leave}
@@ -243,21 +244,20 @@ export function TTS({ say, sub, setSub, go, voice, setVoice }: ToolProps) {
       { n: fmtNum(chars - max), model: m.model?.name ?? "" })
       : has && !m.model?.cost ? tr("Chưa rõ giá. Trừ theo số ElevenLabs báo khi xong.") : undefined };
 
-  const out = leftOf(plan) === 0;
+  const out = leftOf(plan) === 0, readWith = browser.on ? trc("Dừng", "Speech") : tr("Giọng trình duyệt");
   const foot = !list && <>
     {can?.tags && <MenuButton width={340} pad label={trc("Thẻ cảm xúc", "Speech")}
       sheet={phone && trc("Thẻ cảm xúc", "Speech")}
       menu={(close) => <Tags onPick={(t) => { close(); requestAnimationFrame(() => tag(t)); }} />}>
-      <PhIcon ph="smiley" /><span>{trc("Thẻ cảm xúc", "Speech")}</span></MenuButton>}
+      <PhIcon ph="smiley" />{!phone && <span>{trc("Thẻ cảm xúc", "Speech")}</span>}</MenuButton>}
     {canTalk && <button type="button" className="sx-tb" onClick={talk ? toOne : toTalk}>
       <PhIcon ph={talk ? "user" : "chats-circle"} />
       <span>{talk ? "Về một giọng" : "Thêm người nói"}</span></button>}
     <span className="grow" />
-    {out && has && <button type="button" className="sx-tb"
+    {out && has && <button type="button" className="sx-tb" aria-label={phone ? readWith : undefined}
       onClick={() => browser.read(talk ? lines.map((l) => l.text).join("\n") : text)}>
-      <PhIcon ph={browser.on ? "stop" : "speaker-simple-high"} /><span>
-        {browser.on ? trc("Dừng", "Speech") : "Giọng trình duyệt"}</span></button>}
-    {chars > 0 && <span className="mut num">{phone ? fmtNum(chars) : `${fmtNum(chars)} / ${fmtNum(max)}`}</span>}
+      <PhIcon ph={browser.on ? "stop" : "speaker-simple-high"} />{!phone && <span>{readWith}</span>}</button>}
+    {chars > 0 && <span className="mut num">{phone || out ? fmtNum(chars) : `${fmtNum(chars)} / ${fmtNum(max)}`}</span>}
     {has && <button type="button" className="sx-tb" onClick={clear}>{trc("Xóa hết", "Speech")}</button>}
   </>;
   const rack = <>
@@ -267,6 +267,7 @@ export function TTS({ say, sub, setSub, go, voice, setVoice }: ToolProps) {
       {speakers.map((v, i) => <div key={i} className="sx-sp">{v && <Hear voice={v} size="s" />}
         <button type="button" className="grow" onClick={() => setWho(i)}>
           <b className="cut" data-notr>{nameAt(i)}</b><small className="cut" data-notr>{v?.desc}</small></button>
+        <PhIcon ph="caret-right" size={16} />
         {speakers.length > 2 && <button type="button" className="sx-ib sm" title={tf("Bỏ {name}", { name: nameAt(i) })}
           aria-label={tf("Bỏ {name}", { name: nameAt(i) })}
           onClick={() => { setCast(speakers.filter((_, j) => j !== i)); setLines((l) => dropSpeaker(l, i)); }}>
@@ -313,7 +314,7 @@ export function TTS({ say, sub, setSub, go, voice, setVoice }: ToolProps) {
     return { id: String(l.id), who: String(l.sp), text: l.text, ...(w?.length ? { words: w, start: w[0][2] } : {}) };
   });
   const talkBy = (i: number) => setLines((l) => l.map((x) => (String(x.id) === turn?.id ? { ...x, sp: i } : x)));
-  const talking = <In><div ref={stage}><Script lines={rows} src={match ? heard?.src : undefined}
+  const talking = <In><div ref={stage}><Script lines={rows} tags={can?.tags} src={match ? heard?.src : undefined}
     names={Object.fromEntries(speakers.map((_, i) => [String(i), nameAt(i)]))}
     onSeek={(t) => { if (heard?.src) {
       player.load(heard.src, { at: t, title: heard.title, home: "tts", sec: heard.sec }); player.play();
