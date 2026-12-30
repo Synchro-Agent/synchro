@@ -123,14 +123,6 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
   const a = useAttach(say, (items) => s.addCtx(items.map((x) => ({ ...x, off: true }))));
   useEffect(() => { loadEncoder(); }, []);
   useEffect(() => { if (home) box.current?.focus(); }, [home]);
-  useEffect(() => {
-    if (!seed || !box.current) return;
-    writeText(box.current, seed.text); setText(seed.text); setCaret(seed.text.length);
-    const add = seed.atts;
-    if (add?.length) a.setAtts((x) => [...x, ...add]);
-    // Câu gợi ý chỉ điền một lần: ô soạn mở lại (vào phiên rồi về trang chủ) không điền lại câu cũ.
-    onSeeded?.();
-  }, [seed]); // eslint-disable-line react-hooks/exhaustive-deps
   // Ô soạn của chủ nhà gốc (Lexical) đưa chữ đúng của nó qua thuộc tính này; Prism so nó với bản viết lại trước khi
   // khôi phục bản nháp (prompt-enhancer-client.js).
   useEffect(() => {
@@ -163,6 +155,15 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
     a.restore(d.files, d.atts);
     setPicks(d.picks);
   });
+  // Đứng sau useDraft: câu gợi ý tới cùng lúc với đổi phiên thì nó là chữ cần thấy, không phải bản nháp vừa trả lại.
+  useEffect(() => {
+    if (!seed || !box.current) return;
+    writeText(box.current, seed.text); setText(seed.text); setCaret(seed.text.length);
+    const add = seed.atts;
+    if (add?.length) a.setAtts((x) => [...x, ...add]);
+    // Câu gợi ý chỉ điền một lần: ô soạn mở lại (vào phiên rồi về trang chủ) không điền lại câu cũ.
+    onSeeded?.();
+  }, [seed]); // eslint-disable-line react-hooks/exhaustive-deps
   const put = (t: string, c = t.length) => {
     if (box.current) writeText(box.current, t, c);
     setText(t); setCaret(c); setMention(null); setDoc(false);
