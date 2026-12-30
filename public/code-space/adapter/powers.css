@@ -191,6 +191,8 @@
 .cs-nav-i:hover{background:var(--secondary);color:var(--foreground)}
 .cs-nav-i[aria-current]{background:color-mix(in srgb,var(--foreground) 7%,transparent);color:var(--foreground)}
 
+/* Thanh bên của Prism chừa sẵn chỗ đầu hàng; khi nó tắt (hay Prism không chạy) thì dấu của phiên đè lên chữ đầu. */
+.cs-row:has(>:is(.cs-spin,.cs-dot)){padding-left:26px}
 /* Hàng phiên đang chờ người dùng: chữ thay cho tuổi của phiên. */
 .cs-row-age[data-need]{color:var(--foreground)}
 

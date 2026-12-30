@@ -130,6 +130,9 @@ console.log("Cả nhóm đang làm");
   team("work");
   ok(await until(`${tid("cs-row-note")}?.innerText === "Nhóm đang làm"`), "hàng phiên nói nhóm đang làm",
     await text(`document.querySelector(".cs-row")`));
+  ok(await ev(`(() => { const r = document.querySelector(".cs-row"), a = r.querySelector(".cs-spin"),
+    b = r.querySelector(".cs-row-t"); return a.getBoundingClientRect().right <= b.getBoundingClientRect().left; })()`),
+  "vòng quay không đè lên tên phiên");
   await t.shot("row-team");
   team("done");
   ok(await until(`!${tid("cs-row-note")}`), "nhóm xong thì thôi");
