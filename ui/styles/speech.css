@@ -871,8 +871,9 @@
 @keyframes spPulse{50%{transform:scale(1.06)}}
 @keyframes vmOut{to{opacity:0}}
 @keyframes sp-blink{50%{opacity:.25}}
-@keyframes sp-ind{0%{left:-35%}100%{left:100%}
+@keyframes sp-ind{0%{left:-35%}100%{left:100%}}
 
+@layer syn {
 /* ================================================================ giao diện mới (lớp sx-)
    Chữ nằm thẳng trên phông lụa; chỉ hai tấm kính: bàn nghe dưới trang và giá cài đặt bên phải. Menu và tấm gắn vào
    <body> nên mỗi lớp nổi mang lại lớp .sx. Luật nền dùng :where để một lớp sx- luôn thắng. */
@@ -941,6 +942,11 @@
 .sx-new::before{content:"";display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--ds-info);
   margin-right:5px;vertical-align:2px}
 .sx-new.end::before{background:var(--ds-warn)}
+/* ---- khung ---- */
+.sx-app{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;position:relative}
+.sx-room{flex:1;min-height:0;display:flex;flex-direction:column;position:relative}
+.sx-app>.verify-banner{margin:4px 12px 0;border:0;border-radius:14px;padding:6px 8px 6px 14px}
+.sx-app>.verify-banner>.btn{margin-left:auto}
 /* ---- hàng trên ---- */
 .sx-top{height:58px;flex:none;display:flex;align-items:center;gap:4px;padding:6px 14px 0 14px}
 .sx-top>.sx-btn{margin-left:6px}
@@ -955,9 +961,9 @@
 .sx-work.slim{grid-template-columns:minmax(0,1fr)}
 .sx-page{grid-area:1/1;min-width:0;min-height:0;display:flex;flex-direction:column}
 .sx-low{grid-area:2/1;min-width:0;min-height:0;display:flex;flex-direction:column;gap:8px}
-.sx-work.tall,.sx-work.quiet:has(.drop){grid-template-rows:auto minmax(0,1fr)}
+.sx-work.tall,.sx-work.quiet:has(.sx-drop){grid-template-rows:auto minmax(0,1fr)}
 .sx-work.bare{grid-template-columns:minmax(0,1fr)}
-.sx-work.slim.quiet:has(.drop){grid-template-rows:minmax(0,1fr) auto}
+.sx-work.slim.quiet:has(.sx-drop){grid-template-rows:minmax(0,1fr) auto}
 /* giá: tấm cài đặt cao vừa nội dung, tấm việc chính luôn neo góc phải dưới */
 .sx-rack{grid-area:1/2/3/3;display:flex;flex-direction:column;gap:10px;min-height:0}
 .sx-gl,.sx-do{border-radius:26px;background:var(--sx-glass);backdrop-filter:blur(26px) saturate(1.5);
@@ -971,11 +977,16 @@
   color:color-mix(in srgb,var(--ds-ink) 48%,transparent);white-space:nowrap;border-radius:8px}
 .sx-tab:hover{color:var(--ds-ink-2)}
 .sx-tab.on{color:var(--ds-ink)}
+.sx-tabl{display:flex;align-items:center;gap:22px;min-width:0}
 .sx-tabs .sx-ib{margin-left:-8px}
 .sx-in{flex:1;min-height:0;overflow:auto;padding:14px 28px 28px var(--sx-x);scrollbar-width:thin;
   scrollbar-color:var(--ds-line-2) transparent}
 .sx h1{font:300 28px/1.32 var(--font-display);letter-spacing:-.035em;margin:6px 0 16px;max-width:660px;
   text-wrap:balance}
+.sx-parts{margin:0 0 18px;padding:0 0 0 22px;max-width:560px;font-size:16px;line-height:2}
+.sx-parts li::marker{color:var(--ds-muted);font-size:14px}
+.sx-parts small{margin-left:12px}
+.sx-next{margin-top:26px}
 .sx-lead{font-size:16px;line-height:1.55;color:var(--ds-muted);max-width:560px;margin-bottom:18px}
 .sx-btns{display:flex;gap:10px;flex-wrap:wrap}
 .sx-in h2,.sx-rec h2{font-size:13px;font-weight:var(--fw-ui);color:var(--ds-muted);margin-bottom:6px;display:flex;
@@ -1195,7 +1206,7 @@ button.sx-opt:hover{background:var(--sx-hov)}
 .sx-lane{display:grid;grid-template-columns:var(--sx-lab) minmax(0,1fr);align-items:center;height:112px}
 .sx-lane.multi{grid-auto-rows:1fr;height:max(112px,calc(var(--n)*42px))}
 .tall .sx-deck{flex:1}
-.quiet .sx-low:has(.drop){min-height:0}
+.quiet .sx-low:has(.sx-drop){min-height:0}
 .sx-deck.tall .sx-big{flex:1;gap:8px;justify-content:center}
 .sx-deck.tall .sx-lane.off .sx-pd{opacity:.32}
 .sx-deck.tall .sx-lane{flex:1;max-height:220px;min-height:52px}
@@ -1259,13 +1270,13 @@ button.sx-opt:hover{background:var(--sx-hov)}
   box-shadow:var(--sx-edge)}
 .sx-row:hover .sx-xa:has(button),.sx-xa:focus-within{opacity:1}
 /* chỗ thả tệp: bàn nghe đang im */
-.sx-deck.drop{padding:0 var(--sx-x) 22px;overflow:hidden}
+.sx-deck.sx-drop{padding:0 var(--sx-x) 22px;overflow:hidden}
 .sx-hush{position:relative;height:clamp(60px,15vh,132px);flex:none}
 .sx .sx-dz h1{margin:0 0 8px}
 .sx-deck.flat{background:none;box-shadow:none;backdrop-filter:none;padding:0;overflow:visible;border-radius:0}
 .sx-dz p{color:var(--ds-muted);font-size:15px;max-width:560px}
 .sx-dzb{display:flex;gap:8px;margin-top:22px;max-width:640px}
-.sx-deck.drop .sx-rec{padding-top:40px}
+.sx-deck.sx-drop .sx-rec{padding-top:40px}
 .sx-recn{display:flex;align-items:center;gap:14px;margin-top:22px}
 .sx-recn b,.sx-recn small{display:block}
 .sx-recn b{font-size:16px}
@@ -1313,7 +1324,7 @@ button.sx-opt:hover{background:var(--sx-hov)}
 .sx-sheet:focus-visible,.sx-full:focus-visible{box-shadow:none}
 @keyframes sxu{from{transform:translateY(40px);opacity:0}}
 /* ---- hẹp: giá thành tấm mở từ phải, việc chính xuống chân bàn nghe ---- */
-.slim .sx-in>.sx-deck.drop{background:none;box-shadow:none;backdrop-filter:none;padding:0;overflow:visible;
+.slim .sx-in>.sx-deck.sx-drop{background:none;box-shadow:none;backdrop-filter:none;padding:0;overflow:visible;
   border-radius:0}
 .slim .sx-in .sx-hush{height:72px}
 .slim .sx-low{border-radius:26px;background:var(--sx-glass);backdrop-filter:blur(26px) saturate(1.5);
@@ -1346,7 +1357,8 @@ button.sx-opt:hover{background:var(--sx-hov)}
   .sx-top .sx-tb{padding:0 8px}
   .sx-work,.sx-work.tall{margin:0;grid-template:minmax(0,1fr) auto/minmax(0,1fr)}
   .sx-work.tall{grid-template-rows:auto minmax(0,1fr)}
-  .sx-tabs{height:50px;gap:20px;overflow-x:auto;scrollbar-width:none;padding-right:18px}
+  .sx-tabs{height:50px;overflow:hidden;padding-right:0}
+  .sx-tabl{gap:20px;overflow-x:auto;scrollbar-width:none;padding-right:18px}
   .sx-tab{font-size:18px;height:44px}
   .sx-tabs .sx-ib,.sx-tabs .grow{display:none}
   .sx h1{font-size:23px;margin-bottom:12px}
@@ -1435,7 +1447,7 @@ button.sx-opt:hover{background:var(--sx-hov)}
     animation:none}
   .sx-hd i{display:none}
   .sx-vb1{white-space:nowrap}
-  .sx-in>.sx-deck.drop{background:none;box-shadow:none;backdrop-filter:none;padding:0;overflow:visible;
+  .sx-in>.sx-deck.sx-drop{background:none;box-shadow:none;backdrop-filter:none;padding:0;overflow:visible;
     border-radius:0}
   .sx-in .sx-hush{height:56px}
   .sx-dzb{flex-wrap:wrap}
