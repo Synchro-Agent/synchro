@@ -2,7 +2,7 @@
 // cho hỏng theo ý. Cũng là nơi dựng tài khoản và mô tả API mà bản giả lập (tools/mock-eleven.mjs) dùng chung hình dạng.
 import { readFileSync } from "node:fs";
 
-const DIR = "tests/fixtures/eleven/", fix = (f) => readFileSync(DIR + f, "utf8");
+const DIR = new URL("../fixtures/eleven/", import.meta.url), fix = (f) => readFileSync(new URL(f, DIR), "utf8");
 const langs = (...l) => l.map((x) => ({ language_id: x, name: x }));
 export const speechModel = (id, name, over = {}) => ({ model_id: id, name, can_do_text_to_speech: true,
   can_do_voice_conversion: false, can_use_style: false, can_use_speaker_boost: true, requires_alpha_access: false,

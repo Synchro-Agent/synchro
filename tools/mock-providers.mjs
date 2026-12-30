@@ -1137,7 +1137,8 @@ async function handler(req, res) {
     if (!valid(req.headers["xi-api-key"])) return send(res, 401, { detail: { status: "invalid_api_key", message: "Invalid API key" } });
     if (elevenNo(req, "agents") || (EL.cfg.noPerms ?? []).includes("convai_write")) return send(res, 401, { detail: { status: "missing_permissions", message: "The API key you used is missing the permission convai_write to execute this operation." } });
     const sess = b.session ?? {};
-    if (sess.model !== "eleven_realtime_v1_max" && sess.model !== "eleven_realtime_v1_mini") return send(res, 422, { detail: { message: "Unknown model" } });
+    if (EL.refuse.some((r) => r.model === sess.model) || !(/^eleven_realtime_v1_(max|mini)$/.test(sess.model)
+      || EL.docs.includes(`\`${sess.model}\``))) return send(res, 422, { detail: { message: "Unknown model" } });
     if (sess.tools && !RT.cfg.tools) return send(res, 422, { detail: { message: "Unknown field: session.tools" } });
     if (sess.tools && !(Array.isArray(sess.tools) && sess.tools.every((t) => t.type === "function" && t.name && t.parameters?.type === "object"))) return send(res, 422, { detail: { message: "Invalid tools" } });
     const value = `ek_mock_${Math.random().toString(36).slice(2, 10)}`;
