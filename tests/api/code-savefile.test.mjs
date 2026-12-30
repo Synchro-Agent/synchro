@@ -50,5 +50,14 @@ ok(t.files.map((x) => x.path).sort().join() === ".env,api/.env.local,cấu-hình
   "tìm nhãn khóa đã che, cả trong .env không có ở danh sách thay đổi", t);
 await F.untagFile(U, D, ".env", { "<REDACTED_KEY_12>": "sk-$&-1", khác: "x" });
 ok(s.get(".env") === "A=sk-$&-1\nB=\n", "điền khóa thật, nhãn không còn khóa thì để trống", s.get(".env"));
+console.log("Ghi thay cả tệp, không ai đọc phải bản dở");
+s.put("chạy.sh", "a".repeat(200_000));
+s.sh("chmod 755 'chạy.sh' && ln -s 'chạy.sh' nối");
+const inode = () => s.sh("ls -Li 'chạy.sh'").trim().split(/\s+/)[0], was = inode();
+await F.saveFile(U, D, "nối", "mới");
+ok(s.get("chạy.sh") === "mới" && inode() !== was, "bản mới thế chỗ một lần, không cắt trống tệp đang có", [was, inode()]);
+ok(/^lrwx/.test(s.sh("ls -l nối")) && /^-rwxr-xr-x/.test(s.sh("ls -l 'chạy.sh'")), "liên kết và quyền chạy còn nguyên",
+  s.sh("ls -l"));
+ok(!s.sh("ls -A").includes(".tmp"), "không để lại tệp tạm", s.sh("ls -A"));
 lab.close();
 end();

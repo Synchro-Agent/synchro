@@ -29,6 +29,22 @@ const fold = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/
 const gz = (x) => zlib.gzipSync(x).toString("base64");
 const view = (x, max) => ({ size: x.length, hash: hash(x),
   ...(binary(x) ? { binary: true } : { gz: gz(x.subarray(0, max)), truncated: x.length > max }) });
+// Ghi ra tệp tạm rồi thay cả tệp: máy chủ thử hay trang đang xem không bao giờ đọc phải bản mới ghi dở.
+function put(p, data) {
+  let to = p, mode = 0o644;
+  try { to = fs.realpathSync(p); mode = fs.statSync(to).mode & 0o7777; } catch (e) { if (e.code !== "ENOENT") throw e; }
+  const tmp = path.join(path.dirname(to), "." + path.basename(to).slice(0, 80) + "." + process.pid + ".tmp");
+  try {
+    fs.writeFileSync(tmp, data);
+    fs.chmodSync(tmp, mode);
+    fs.renameSync(tmp, to);
+  } catch (e) {
+    fs.rmSync(tmp, { force: true });
+    // Thư mục không cho tạo tệp mới nhưng tệp thì sửa được: ghi thẳng.
+    if (e.code !== "EACCES" && e.code !== "EPERM") throw e;
+    fs.writeFileSync(to, data);
+  }
+}
 const TAG = /<REDACTED_KEY_\d+>/g;
 const SKIP = new Set([".git", "node_modules", ".next", "dist", "build", ".venv", "venv", "__pycache__", ".cache",
   ".turbo"]);
@@ -64,7 +80,7 @@ try {
       process.exit(0);
     }
     fs.mkdirSync(path.dirname(p), { recursive: true });
-    fs.writeFileSync(p, next);
+    put(p, next);
     out({ ok: true, size: next.length, created: !cur, hash: hash(next) });
   } else if (op === "new") {
     if (fs.existsSync(p)) fail("Tên này đã có");
