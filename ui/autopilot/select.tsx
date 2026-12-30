@@ -20,8 +20,11 @@ export function PickBar<T>({ b, acts }: { b: Bulk<T>; acts: BulkAct<T>[] }) {
     if (c) app.confirm(c.title, c.text, c.ok, () => { void go(); });
     else void go();
   };
+  const full = b.count > 0 && b.count === b.total;
   return <div className="au-ft pick" role="toolbar" aria-label={tf("Đã chọn {n}", { n: b.count })}>
-    <b role="status">{tf("Đã chọn {n}", { n: b.count })}</b><span className="au-gap" />
+    <b role="status">{tf("Đã chọn {n}", { n: b.count })}</b>
+    <button type="button" className="all" disabled={!b.total || !!busy} onClick={full ? b.none : b.all}>
+      {tr(full ? "Bỏ chọn" : "Chọn tất cả")}</button><span className="au-gap" />
     {acts.map((a) => <button key={a.id} type="button" disabled={!b.count || !!busy || (!!a.when && !a.when(b.picked))}
       aria-busy={busy === a.id} onClick={() => run(a)}>{busy === a.id ? <Spinner className="art-spin sm" /> : a.icon}
       <span>{a.label}</span></button>)}

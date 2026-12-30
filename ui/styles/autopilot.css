@@ -149,7 +149,7 @@ html[data-theme=dark] .au{--au-solid:color-mix(in srgb,var(--ds-plate) 96%,var(-
 .au-ft.pick>b{white-space:nowrap}
 .au-ft.pick button{height:32px;color:var(--ds-ink);font-size:var(--fs-label)}
 .au-ft.pick button:disabled{cursor:default;opacity:.4}
-.au-ft.pick .fin{color:var(--ds-muted)}
+.au-ft.pick :is(.all,.fin){flex:none;color:var(--ds-muted)}
 
 /* Mọi việc: mỗi việc một làn trên cùng trục giờ */
 .au-bar{display:flex;flex:none;align-items:center;gap:8px;height:52px;padding:0 12px 0 20px}
@@ -362,10 +362,11 @@ html[data-theme=dark] .au{--au-solid:color-mix(in srgb,var(--ds-plate) 96%,var(-
   .au-rh .au-bars{flex:1}
   .au-cap{display:none}
   .au-ft.pick{flex-wrap:wrap;gap:0;height:auto;padding:6px 8px max(8px,env(safe-area-inset-bottom))}
-  .au-ft.pick>b{flex:1;padding-left:12px}
+  .au-ft.pick>b{padding-left:12px}
+  .au-ft.pick>.all{height:40px;margin-right:auto;padding:0 12px}
   .au-ft.pick>.au-gap{display:none}
   .au-ft.pick>.fin{order:1;height:40px;padding:0 14px}
-  .au-ft.pick>button:not(.fin){flex:1;flex-direction:column;order:2;justify-content:center;gap:3px;height:48px;
+  .au-ft.pick>button:not(.all,.fin){flex:1;flex-direction:column;order:2;justify-content:center;gap:3px;height:48px;
     padding:4px 0;font-size:var(--fs-1)}
   .au-mfi{height:44px}
 }
