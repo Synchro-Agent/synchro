@@ -159,7 +159,8 @@ const VT_STRIP = `(() => { const s = document.querySelector('[data-side-panel-st
       .length, beside: Math.abs(b.right - r.left) <= 1, body: Math.round(b.width),
     cluster: !!document.querySelector('[data-ag-vtabs-top-cluster="1"]'),
     header: top.every((x) => x && !x.closest('.agy-inset-shell') && x.getBoundingClientRect().bottom <= r.top + 1),
-    trees: document.querySelectorAll('.fp-tree').length }; })()`;
+    // Khung Tệp giữ nguyên trong DOM khi xem thẻ khác: chỉ cây đang thấy mới là cột thứ hai.
+    trees: [...document.querySelectorAll('.fp-tree')].filter((x) => x.offsetWidth).length }; })()`;
 
 // ── Ch17 projectPartitions ───────────────────────────────────────────────────────────────────────────────────────
 const PP = `window.__agPrismProjectPartitions`;
