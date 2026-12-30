@@ -18,6 +18,8 @@ html[data-code-space]:not(#_) .cs-split:is([data-collapsed],[data-narrow])>.cs-s
   & .cs-head-p{display:none!important}
   & .cs-head-one{display:grid!important}
 }
+/* Hình khung phải của Synchro là hình khung trái lật gương; Prism thay bằng hình khung phải vẽ thẳng, nên thôi lật. */
+.cs-head-one .ph-flip>svg.ag-anim-icon{transform:none}
 
 /* Khung bên phải: dải thẻ ở mép trên, nút của khung đứng cuối dải (ngoài vỏ mà Prism trang trí). */
 .cs-splitter{flex:none;width:6px;margin:0 -3px;position:relative;z-index:2;cursor:col-resize;touch-action:none}

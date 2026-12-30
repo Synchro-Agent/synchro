@@ -137,6 +137,9 @@ try {
   ok(pane.r - pane.l <= 512 && body.r - body.l >= 380, "khung không quá nửa cửa sổ, hội thoại còn đọc được", c);
   b = await ev(BAR);
   ok(b.in && !b.hit && b.bottom <= 768, "thanh ngữ cảnh không tràn", b);
+  ok(await ev(`(() => { const b = document.querySelector('[data-testid="toggle-aux-sidebar"]'), r = b.getBoundingClientRect(),
+    v = b.querySelector(".ai-part-rail")?.getBoundingClientRect(); return !!v && v.left > r.left + r.width / 2; })()`),
+    "hội thoại hẹp: một nút khung, vạch của hình nằm bên phải như khung");
   await shot("1024-khung");
   await click("cs-pane-close");
   await shot("1024");
