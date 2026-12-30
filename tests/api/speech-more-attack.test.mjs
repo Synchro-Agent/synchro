@@ -189,10 +189,36 @@ EL.tools.get("/v1/audio-mix").job.end = undefined;
 const C = user("c");
 clear();
 const many = await Promise.all(Array.from({ length: 50 }, () => run(C, "audio-mix", { text: "x" })));
-const fine = many.filter((q) => q.s === 200).length;
-ok(fine === 2 && many.filter((q) => q.j.code === "limit" || q.j.code === "budget").length === 48
-  && S.spentToday(C.id) === 6000 && calls().length === 2, "B12: 50 lần cùng lúc, chỉ 2 lần vừa mức 7.000",
-  [fine, S.spentToday(C.id), calls().length, many.find((q) => q.s !== 200)?.j]);
+ok(many.filter((q) => q.s === 200).length === 1 && many.filter((q) => q.s === 409 && q.j.code === "busy").length === 49
+  && S.spentToday(C.id) === 3000 && calls().length === 1, "B12: 50 lần cùng lúc, mỗi lúc chỉ một lần chạy",
+  [S.spentToday(C.id), calls().length, many.find((q) => q.s !== 200)?.j]);
+r = await run(C, "audio-mix", { text: "x" });
+ok(r.s === 200 && S.spentToday(C.id) === 6000, "xong lần trước thì lần sau chạy được", r.j);
+for (let i = 0; i < 2; i++) {
+  r = await run(C, "audio-mix", { text: "x" }, {}, { run: "het-phan-hom-nay" });
+  ok(r.s === 429 && r.j.code === "limit" && S.spentToday(C.id) === 6000,
+    "hết phần hôm nay: bấm lại cùng mã vẫn nói đúng lý do, không báo đang chạy", [i, r.j]);
+}
+// Giá đo từ những lần nhỏ không được thành cửa để chạy nhiều lần lớn cùng lúc.
+const E = user("e"), echo = EL.tools.get("/v1/voice-echo");
+for (let i = 0; i < 3; i++) await run(E, "voice-echo", {}, { audio: file() });
+echo.reply.cost = 6900;
+clear();
+const big = await Promise.all(Array.from({ length: 20 }, () => run(E, "voice-echo", {}, { audio: file() })));
+ok(calls().length === 1 && big.filter((q) => q.s === 200).length === 1 && S.spentToday(E.id) === 7050,
+  "20 lần đắt cùng lúc với giá đo rẻ: chỉ một lần tới ElevenLabs", [calls().length, S.spentToday(E.id)]);
+r = await run(E, "voice-echo", {}, { audio: file() });
+ok(r.s === 429 && calls().length === 1 && S.spentToday(E.id) === 7050, "đã quá mức ngày: không chạy thêm", r.j);
+echo.reply.cost = 50;
+// Máy chủ tắt giữa chừng: dòng giữ chỗ còn lại không khóa người dùng mãi.
+const F2 = user("f");
+net.hook = (q) => (q.url.endsWith("/v1/voice-echo") ? new Promise(() => {}) : null);
+void run(F2, "voice-echo", {}, { audio: file() });
+await new Promise((z) => { setTimeout(z, 100); });
+net.hook = null;
+ok((await run(F2, "voice-echo", {}, { audio: file() })).s === 409, "lần trước chưa trả lời: chờ");
+later(0.2);
+ok((await run(F2, "voice-echo", {}, { audio: file() })).s === 200, "quá thời gian chờ dài nhất: chạy lại được");
 const D = user("d");
 r = await run(D, "content-provenance-watermark", {}, { file: file() });
 ok(r.s === 200 && S.spentToday(D.id) === 0, "xem thông tin mà gói không tăng: miễn phí", [r.j, S.spentToday(D.id)]);

@@ -4,6 +4,7 @@
 import "server-only";
 import crypto from "node:crypto";
 import { db, getUser, isAdmin, type UserRow } from "./authstore";
+import { onCut } from "./drain";
 import { SpeechErr, addSpend, adjustSpend, el, getItem, plan, saveItem, speechBudget, speechShared, spendDay, spender,
   spentToday, updateItem, usageNow, type Item } from "./speechapi";
 import { withQuery } from "./speechcall";
@@ -111,7 +112,7 @@ async function start(u: UserRow, form: FormData, run: string): Promise<MoreResul
   const found = moreDesc(text(form, "tool", 100), isAdmin(u));
   if (found === "unknown") throw new SpeechErr("Không có công cụ này.", 404, "missing");
   if (found === "off") throw new SpeechErr("Công cụ này đang tắt.", 403, "off");
-  const { desc, name, cost } = found;
+  const { desc } = found;
   if (text(form, "ver", 60) !== desc.ver) {
     throw new SpeechErr("ElevenLabs vừa đổi công cụ này. Tải lại mẫu nhập rồi chạy lại.", 409, "stale");
   }
@@ -120,12 +121,34 @@ async function start(u: UserRow, form: FormData, run: string): Promise<MoreResul
     : []));
   await gateVoices(u, voices);
   if (!(await plan()).connected) throw new SpeechErr("Chưa kết nối được ElevenLabs.", 503, "net");
+  const free = turn(u);
+  try { return await pay(u, found, run, values, files); } finally { free(); }
+}
+/**
+ * Giá đo được là giá của những lần trước, không phải của tệp hay bài chữ sắp gửi: một lần nặng gấp trăm chỉ lộ ra khi
+ * hãng trả lời. Nên mỗi thành viên chạy từng lần một; lần sau thấy đủ số đã tiêu của lần trước rồi mới được giữ tiền.
+ */
+function turn(u: UserRow): () => void {
+  if (isAdmin(u)) return () => {};
+  const d = db(), id = crypto.createHash("sha256").update(`more-turn:${u.id}`).digest("hex"), now = Date.now();
+  // Máy chủ tắt giữa chừng để lại dòng này: quá thời gian chờ dài nhất thì coi như đã xong.
+  d.prepare("DELETE FROM speech_holds WHERE id = ? AND at < ?").run(id, now - 2 * WAIT);
+  const { changes } = d.prepare(`INSERT OR IGNORE INTO speech_holds (id, user_id, day, credits, per_min, at, done)
+    VALUES (?, ?, ?, 0, 0, ?, 1)`).run(id, u.id, spendDay(), now);
+  if (!changes) throw new SpeechErr("Bạn đang có một lần chạy khác. Chờ lần đó xong rồi chạy tiếp.", 409, "busy");
+  const free = () => { d.prepare("DELETE FROM speech_holds WHERE id = ? AND at = ?").run(id, now); };
+  onCut(free);
+  return free;
+}
+async function pay(u: UserRow, { desc, name, cost }: Exclude<ReturnType<typeof moreDesc>, string>, run: string,
+  values: Awaited<ReturnType<typeof valuesOf>>, files: Record<string, File>): Promise<MoreResult> {
+  const day = spendDay(), kept = cost ? Math.max(1, Math.round(cost.credits)) : PROJECT_HOLD;
   const old = reserve(u, run);
   if (old) return { item: old };
-  const day = spendDay(), kept = cost ? Math.max(1, Math.round(cost.credits)) : PROJECT_HOLD;
-  hold(u, kept);
-  let paid = 0;
+  let paid = 0, held = 0;
   try {
+    // Hết phần hôm nay thì mã của lần bấm cũng được trả lại, để mai bấm tiếp không bị báo là đang chạy.
+    hold(u, kept); held = kept;
     const before = cost ? null : await usageNow();
     const { path, r } = await send(desc, values, files);
     paid = told(r);
@@ -148,7 +171,7 @@ async function start(u: UserRow, form: FormData, run: string): Promise<MoreResul
     return made;
   } catch (e) {
     // Hãng đã báo số credit thì khoản đó mất thật dù kết quả không dùng được; còn lại thì hoàn đủ.
-    adjustSpend(u.id, paid - kept, day);
+    adjustSpend(u.id, paid - held, day);
     release(u, run);
     throw e;
   }
