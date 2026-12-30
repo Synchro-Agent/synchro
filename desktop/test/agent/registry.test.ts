@@ -120,7 +120,7 @@ test("Toàn quyền: manifest của đúng phiên báo full, nhật ký ghi mứ
     assert.equal((await t.core.manifest("7", "desktop")).full, undefined);
     for (const conv of ["code-7", "chat1"])
       await t.core.invoke(env({ tool: "probe_fs_read", conv }), new AbortController().signal, () => {});
-    const day = new Date().toISOString().slice(0, 10);
+    const day = t.core.audit.days().at(-1)!;
     assert.deepEqual(t.core.audit.read(day).map((l) => l.full), [true, undefined]);
     assert.deepEqual(t.core.audit.verify(day), { ok: true });
   } finally {
