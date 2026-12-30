@@ -5,9 +5,11 @@
 // - Duyệt, bỏ qua, sửa SKILL.md (sai thì còn nguyên chữ đã sửa), bấm đúp không duyệt nhầm mục kế.
 // - Lần lỗi: lý do, chạy lại, đổi model, bỏ qua; gói phải đăng nhập lại; chờ Chrome.
 // - Mất mạng ở mọi nút: báo lỗi, không mất chữ, có mạng lại thì làm được. Hai tab: tab kia thấy và không làm hai lần.
+// - Sản phẩm của kết quả: thẻ, tải PowerPoint, mở đoạn chat.
 // - Thông báo, liên kết cũ và mới, Lùi và Tới, tìm, lọc, chọn nhiều, đã đọc, gỡ.
 // Chạy tay: BASE=http://localhost:3200 node tests/ui/autopilot-flows.mjs   ONLY=tạo,mạng: chỉ các phần có tên đó.
 // WHO=thường|quản trị   SCREEN=máy tính|điện thoại   SHOTS=<thư mục>: giữ ảnh.   CDP_PORT=9430
+import { readdirSync, rmSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { openChrome, sleep } from "../lib/cdp.mjs";
@@ -347,6 +349,35 @@ const PARTS = {
     for (const s of [S1, S2]) await api("DELETE", `/api/skills/${s}`);
   },
 
+  async "trang web và công cụ"({ h, api, props, db, uid, tag }) {
+    // Hai loại này chỉ sinh ra khi việc mở trang thật hay gọi connector: ghi thẳng đề xuất, phần quyết vẫn đi qua app.
+    const prefs = async () => (await api("GET", "/api/code/prefs")).j, before = (await prefs()).sites;
+    const put = (id, kind, title, payload) => db((d) => d.prepare(`INSERT INTO proposals
+      (id, owner, kind, key, title, summary, payload, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
+      .run(id, uid, kind, id, title, "Để đọc giá.", JSON.stringify(payload), Date.now()));
+    const site = `prs${tag}`, tool = `prt${tag}`, host = `gia-${tag}.example.com`;
+    put(site, "site", `Mở trang ${host}`, { host, url: `https://${host}/bang-gia` });
+    put(tool, "tool", `Gửi thư ${tag}`, { connector: "Thư thử", tool: "mail_send", input: { to: "a@example.com" } });
+    const st = async (id) => (await props(null)).find((x) => x.id === id);
+    await h.open(); await h.back();
+    await h.click(h.row("need", host), "xin mở trang");
+    ok(await h.saw(new RegExp(`${host}/bang-gia`)), "nói rõ trang nào", (await h.said()).slice(0, 200));
+    await h.twice(h.q("button", "Cho phép trang này", h.PANE), "Cho phép trang này");
+    ok(await wait(async () => (await st(site))?.status === "done", 6000), "cho phép trang");
+    ok((await prefs()).sites.includes(host), "trang vào danh sách được phép", (await prefs()).sites);
+    await sleep(700);
+    ok((await st(tool))?.status === "pending", "bấm đúp: không cho chạy công cụ kế tiếp");
+    await h.back();
+    await h.click(h.row("need", `Gửi thư ${tag}`), "xin chạy công cụ");
+    ok(await h.saw(/mail_send/) && /a@example\.com/.test(await h.said()), "thấy đúng công cụ và nội dung sẽ gửi");
+    await h.btn("Cho phép chạy");
+    ok(await h.told(/Công cụ này không còn/), "connector đã gỡ: nói lý do", await h.toast());
+    ok(await h.ev(`!!${h.q("button", "Bỏ qua", h.PANE)}`), "vẫn ở mục đó để bỏ qua");
+    await h.btn("Bỏ qua");
+    ok(await wait(async () => (await st(tool))?.status === "rejected", 6000), "bỏ qua công cụ");
+    await api("PATCH", "/api/code/prefs", { sites: before });
+  },
+
   async "lỗi"({ h, api, mk, runs, db }) {
     const t = await mk("Việc hay lỗi", { kind: "once", tz: HCM }, { prompt: "Kiểm tra #500" });
     const failed = (l) => l.length === 3 && l.every((x) => x.status === "error");
@@ -664,6 +695,31 @@ const PARTS = {
     }
   },
 
+  async "sản phẩm"({ h, mk, runs }) {
+    const t = await mk("Bản trình bày tuần", { kind: "once", tz: HCM }, { prompt: "Làm bản trình bày #deck4" });
+    ok(await wait(async () => (await runs(t.id))[0]?.status === "done", 60_000), "việc làm bản trình bày xong");
+    await h.open(); await h.back();
+    await h.click(h.row("run", t.title), "kết quả");
+    const card = `${h.PANE}?.querySelector(".auj-out>button")`;
+    ok(await h.until(`!!(${card})`, 8000), "bản trình bày là một thẻ trong kết quả", (await h.said()).slice(0, 200));
+    await h.btn("PowerPoint");
+    // Máy thử không có Chromium của workspace thì máy chủ từ chối kèm lý do; có thì tệp phải về thật.
+    let said = "";
+    await wait(async () => { said = await h.toast(); return /PowerPoint/.test(said); }, 40_000, 100);
+    if (/chưa có Chromium/.test(said)) ok(true, "không xuất được PowerPoint ở máy này: nói đúng lý do");
+    else {
+      ok(/Đã tải tệp PowerPoint/.test(said), "tải được PowerPoint", said);
+      const file = await wait(async () => readdirSync(h.t.downloads).find((f) => f.endsWith(".pptx")), 10_000);
+      ok(file && statSync(path.join(h.t.downloads, file)).size > 5000, "tệp .pptx có trong thư mục tải về", file);
+      if (file) rmSync(path.join(h.t.downloads, file));
+    }
+    await h.click(card, "thẻ bản trình bày");
+    ok(await h.until(`/#c=/.test(location.hash) && !!document.querySelector("iframe")`, 15_000),
+      "bấm thẻ: mở đoạn chat kèm khung xem", await h.ev("location.hash"));
+    await h.ev("history.back()");
+    ok(await h.until(`!!document.querySelector(".au-panel")`, 8000), "Lùi: về Autopilot");
+  },
+
   async "danh sách"({ h, api, mk, runs }) {
     const a = await mk("Giá vàng sáng nay", { kind: "once", tz: HCM }, { prompt: "Viết một câu về giá vàng." });
     const b = await mk("Tin bóng đá", { kind: "once", tz: HCM }, { prompt: "Viết một câu về bóng đá." });
@@ -719,6 +775,8 @@ const PARTS = {
     const load = async () => { all2 = (await api("GET", "/api/tasks")).j.tasks; return st(); };
     await h.open(); await h.tab(1);
     const pick = async (name) => {
+      // Thao tác trước xong hẳn mới bắt đầu chọn lại, không thì bấm trúng lúc đang thoát.
+      await h.until(`!document.querySelector(".au-ft.pick")`, 10_000);
       await h.click(`document.querySelector('.au-bar [aria-label="Chọn nhiều việc"]')`, "Chọn nhiều việc");
       for (const x of two) await h.click(h.q(".au-jr", x.title), x.title);
       await h.click(h.q(".au-ft.pick button", name), name); await sleep(400);
@@ -756,9 +814,11 @@ async function tour(who, phone, port) {
   }
   const me = u ?? { cookie: root.cookie(), uid: (await api("GET", "/api/auth/me")).j.user.id };
   const t = await openChrome({ base: B, port, name: "autopilot-flows", shots: SHOTS });
+  const titles = new Set(["Tin giáo dục"]), began = Date.now();
   const ctx = { api, db, admin, uid: me.uid, tag: `${TAG}${admin ? "a" : "m"}${phone ? "p" : "d"}`, fresh: true,
     h: hands(t, phone),
     mk: async (title, schedule, o = {}) => {
+      titles.add(title);
       const r = await api("POST", "/api/tasks", { title, prompt: "Tóm tắt tin công nghệ.", schedule, model: MODEL,
         ...o });
       if (!r.j?.task) throw new Error(`không tạo được việc: ${JSON.stringify(r)}`);
@@ -766,7 +826,20 @@ async function tour(who, phone, port) {
     },
     runs: async (id) => (await api("GET", `/api/tasks/${id}/runs`)).j?.runs ?? [],
     props: async (id) => ((await api("GET",
-      "/api/autopilot/proposals?all=1")).j?.proposals ?? []).filter((x) => x.task === id) };
+      "/api/autopilot/proposals?all=1")).j?.proposals ?? [])
+      .filter((x) => x.task === id) };
+  // Đoạn chat kết quả ở lại khi xóa việc. Người dùng tạm bị xóa hẳn nên đi theo; tài khoản quản trị thì phải tự dọn.
+  const dropChats = async () => {
+    const mine = [];
+    for (let since = 0, more = true; more;) {
+      const { j } = await api("GET", `/api/chats?since=${since}`), last = Math.max(since, ...j.items.map((x) => x.rev));
+      mine.push(...j.items.filter((x) => x.kind === "chat" && !x.deleted && Number(x.id) > began
+        && [...titles].some((t) => String(JSON.parse(x.data).title).startsWith(`${t} · `))));
+      more = !!j.more && last > since; since = last;
+    }
+    const upd = Date.now(), items = mine.map(({ id }) => ({ kind: "chat", id, upd, deleted: true }));
+    await api("PUT", "/api/chats", { items });
+  };
   const clear = async () => {
     for (const x of (await api("GET", "/api/tasks")).j?.tasks ?? []) await api("DELETE", `/api/tasks/${x.id}`);
     for (const p of (await api("GET", "/api/autopilot/proposals")).j?.proposals ?? []) {
@@ -807,6 +880,7 @@ async function tour(who, phone, port) {
   } finally {
     t.close(); second?.close();
     await clear();
+    if (root) await dropChats();
     await u?.remove();
   }
 }
