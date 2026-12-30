@@ -421,9 +421,11 @@ function DeckFitFrame({ art, ai, slide = 0 }: { art: DeckArt; ai: boolean; slide
   const style = useDeckFit(box);
   return <div className="deck-fit" ref={box}><ArtifactFrame type="html" content={art.content} ai={ai} title={art.title} className="deck-frame" deck={{ fixed: slide }} style={style} /></div>;
 }
-function DeckView({ art, ai, onError, onMsg, ctl, store, loc, start }: { art: ArtVersion; ai: boolean; onError: (m: string) => void; onMsg: (d: FrameMsg) => void; ctl: (s: FrameSend) => void; store?: StoreRef; loc?: boolean;
+function DeckView({ art, ai, onError, onMsg, ctl, store, loc, start, onUp }: { art: ArtVersion; ai: boolean; onError: (m: string) => void; onMsg: (d: FrameMsg) => void; ctl: (s: FrameSend) => void; store?: StoreRef; loc?: boolean;
   /** Slide người dùng đang xem lúc bộ slide còn đang viết: mở đúng slide đó. */
   start?: React.RefObject<number>;
+  /** Khung đã vẽ xong và đang đứng ở slide của start. */
+  onUp?: () => void;
 }) {
   const [st, setSt] = useState({ n: 0, cur: 0 });
   const [full, setFull] = useState(false);
@@ -437,6 +439,8 @@ function DeckView({ art, ai, onError, onMsg, ctl, store, loc, start }: { art: Ar
   const go = (i: number) => { const t = Math.max(0, Math.min(i, st.n - 1)); want.current = { i: t, at: Date.now() }; send.current?.({ t: "go", i: t }); };
   const step = (d: number) => go((want.current && Date.now() - want.current.at < 1500 ? want.current.i : st.cur) + d);
   const fit = useDeckFit(stage);
+  const first = useRef(start?.current ?? 0);
+  useEffect(() => { if (st.n && (st.cur === first.current || first.current >= st.n)) onUp?.(); }, [st, onUp]);
   // Bộ slide vừa viết xong: về đúng slide đang xem dở, một lần.
   useEffect(() => {
     if (!start?.current || start.current >= st.n) return;
@@ -679,6 +683,17 @@ export function ArtifactPanel({
   const closed = art.complete || art.type !== "html" ? -1 : art.content.lastIndexOf("</section>");
   const partial = useMemo(() => (closed < 0 ? null : partialDeck(art.content)), [closed, art.ident]); // eslint-disable-line react-hooks/exhaustive-deps
   const slideAt = useRef(0);
+  // Viết xong thì khung của cả bộ còn phải nạp ảnh, có khi vài giây: giữ slide đang xem tới lúc nó vẽ xong, không để
+  // khung trắng xen vào giữa. Khung không báo (mã trong slide lỗi) thì cũng thôi giữ sau DECK_WAIT.
+  const [held, setHeld] = useState<{ ident: string; deck: PartialDeck } | null>(null);
+  const drop = useCallback(() => setHeld(null), []);
+  const holding = !partial && art.complete && held?.ident === art.ident ? held.deck : null;
+  useEffect(() => { if (partial) setHeld({ ident: art.ident, deck: partial }); }, [partial, art.ident]);
+  useEffect(() => {
+    if (!holding) return;
+    const t = setTimeout(drop, DECK_WAIT);
+    return () => clearTimeout(t);
+  }, [holding, drop]);
   const showCode = tab === "code" || !runnable || (!art.complete && !partial);
   const deck = art.complete && isDeck(art);
   // Tab Mã: tô màu cú pháp (Shiki, tải chậm) khi artifact đã viết xong; đang viết thì chữ đơn sắc như cũ.
@@ -880,10 +895,15 @@ Yêu cầu: ${req.trim()}`);
             return <Fragment key={i}><div className={cls || undefined}><span>{n}</span>{toks?.[i] ? (toks[i].length ? <code className="art-tl"><TokLine toks={toks[i]} /></code> : " ") : l || " "}</div>{end.map((f, k) => <CriticNote key={`${f.title}:${f.line_start}:${k}`} f={f} canFix={!!onApplyFix && !!fixPatch(art.content, f)}
               onFix={() => onApplyFix?.(art, f)} onSkip={() => setSkip((x) => new Set(x).add(`${ver}:${f.line_start}:${f.title}`))} />)}</Fragment>;
           })}{!art.complete && live && <div className="art-caret"><span />▍</div>}</pre>
-        ) : partial ? (
-          <LiveDeck key={art.ident} deck={partial} live={!!live} title={art.title} at={slideAt} />
-        ) : deck ? (
-          <DeckView key={reload} start={slideAt} art={art} ai={ai} onError={setErr} onMsg={onMsg} ctl={(s) => { send.current = s; }} store={conv ? { art: { conv, ident: art.ident } } : undefined} loc={!!onAsk} />
+        ) : partial || deck ? (<>
+          {(partial || holding) && <LiveDeck key={art.ident} deck={(partial ?? holding)!} live={!!live || !!holding}
+            title={art.title} at={slideAt} />}
+          {deck && !partial && <div className={holding ? "deck-wait" : "deck-up"}>
+            <DeckView key={reload} start={slideAt} onUp={drop} art={art} ai={ai} onError={setErr} onMsg={onMsg}
+              ctl={(s) => { send.current = s; }} store={conv ? { art: { conv, ident: art.ident } } : undefined}
+              loc={!!onAsk} />
+          </div>}
+        </>
         ) : art.type === "markdown" ? (
           <div className={`art-md mdx${art.complete ? "" : " ai-streaming"}`}>
             <Markdown text={art.content} say={say} viz streaming={!art.complete} /></div>
