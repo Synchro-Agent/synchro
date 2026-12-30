@@ -1,0 +1,144 @@
+/* Khung "Dữ liệu" (shared/datagrid): dùng ở Levitate trên web và khung trong app máy Mac. Màu lấy từ nơi chứa nó
+   qua các biến --dg-*, nên theo giao diện và thế giới đang chọn. */
+.dg{
+  --dg-line:var(--border);--dg-soft:var(--secondary,var(--bg-2,rgba(127,127,127,.1)));
+  --dg-dim:var(--muted-foreground,var(--text-2));--dg-bg:var(--dg-face,var(--background,var(--bg)));
+  --dg-on:color-mix(in srgb,currentColor 9%,transparent);--dg-mono:ui-monospace,SFMono-Regular,Menlo,monospace;
+  position:relative;display:grid;grid-template-columns:clamp(168px,30%,230px) minmax(0,1fr);width:100%;height:100%;
+  min-height:0;font-size:13px;line-height:18px}
+.dg *,.dg :before,.dg :after{box-sizing:border-box}
+.dg :is(p,dl,dd){margin:0}
+.dg b{font-weight:500}
+.dg :is(input,select,textarea,button){font:inherit;color:inherit}
+.dg-dim{color:var(--dg-dim);font-size:12.5px}
+.dg-gap{flex:1}
+
+/* Cột trái: cơ sở dữ liệu đang mở, rồi các bảng của nó. */
+.dg-rail{display:flex;flex-direction:column;min-width:0;min-height:0;border-right:1px solid var(--dg-line)}
+.dg-src{display:flex;align-items:center;gap:4px;flex:none;padding:8px 6px 6px 10px}
+.dg-src:empty{display:none}
+.dg-pick{flex:1;min-width:0;height:28px;padding:0 6px;border:1px solid var(--dg-line);border-radius:8px;
+  background:transparent;text-overflow:ellipsis;outline:none}
+.dg-pick option,.dg-pick optgroup,.dg-sel option{background:Canvas;color:CanvasText}
+.dg-list{display:flex;flex:1;flex-direction:column;gap:6px;min-height:0;padding:2px 6px 8px}
+.dg-find{flex:none;height:28px;margin:0 4px;padding:0 8px;border:1px solid var(--dg-line);border-radius:8px;
+  background:transparent;outline:none}
+.dg-tables{display:flex;flex-direction:column;flex:0 1 auto;min-height:0;overflow:auto}
+.dg-t{display:flex;align-items:center;gap:8px;flex:none;width:100%;height:28px;padding:0 8px;border:0;border-radius:8px;
+  background:none;text-align:left;cursor:pointer}
+.dg-t>svg{flex:none;color:var(--dg-dim)}
+.dg-t>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dg-t:hover{background:var(--dg-soft)}
+.dg-t[aria-current]{background:var(--dg-on)}
+.dg-t-sql{margin-top:auto}
+.dg-conn{display:flex;flex-direction:column;align-items:flex-start;gap:12px;padding:8px}
+.dg-conn dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px}
+.dg-conn dt{color:var(--dg-dim)}
+.dg-conn dd{overflow-wrap:anywhere}
+
+.dg-main{display:flex;flex-direction:column;min-width:0;min-height:0}
+.dg-bar{display:flex;align-items:center;gap:4px;flex:none;min-height:42px;padding:6px 8px 6px 12px}
+.dg-bar:empty,.dg-foot:empty{display:none}
+.dg-bar b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dg-btn,.dg-ib{display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:none;height:28px;
+  padding:0 10px;border:0;border-radius:8px;background:none;white-space:nowrap;cursor:pointer}
+.dg-ib{width:28px;padding:0;color:var(--dg-dim)}
+.dg :is(.dg-btn,.dg-ib):hover{background:var(--dg-soft);color:inherit}
+.dg-btn[aria-pressed="true"]{background:var(--dg-on)}
+.dg .dg-btn[data-primary]{background:var(--foreground,var(--text));color:var(--dg-bg)}
+.dg .dg-btn[data-primary]:hover{opacity:.88}
+.dg :is(.dg-btn,.dg-ib):disabled{opacity:.45;cursor:default}
+.dg :is(button,select,input,textarea,.dg-grid):focus-visible{
+  outline:1.5px solid color-mix(in srgb,currentColor 45%,transparent);
+  outline-offset:-1.5px}
+.dg-work{position:relative;display:flex;flex-direction:column;flex:1;min-height:0}
+.dg-foot{display:flex;align-items:center;gap:12px;flex:none;min-height:32px;padding:2px 8px 2px 12px;
+  border-top:1px solid var(--dg-line);color:var(--dg-dim);font-size:12px;font-variant-numeric:tabular-nums;
+  white-space:nowrap;overflow:hidden}
+.dg-foot .dg-btn{height:24px;padding:0 8px}
+.dg-foot .dg-btn+.dg-btn{margin-left:-8px}
+
+/* Lưới: đầu bảng và cột số dòng đứng yên khi cuộn. */
+.dg-grid{position:relative;flex:1;min-height:0;overflow:auto;border-top:1px solid var(--dg-line);outline:none;
+  overscroll-behavior:contain;contain:strict}
+.dg[data-busy] .dg-body{opacity:.5}
+.dg-head{position:sticky;top:0;z-index:3;min-width:100%;background:var(--dg-bg);border-bottom:1px solid var(--dg-line)}
+.dg-corner{position:sticky;left:0;z-index:1;width:48px;height:100%;background:var(--dg-bg)}
+.dg-h{position:absolute;top:0;height:100%}
+.dg-name{display:flex;align-items:center;gap:6px;width:100%;height:30px;padding:0 12px 0 8px;border:0;background:none;
+  text-align:left;cursor:pointer}
+.dg-cn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dg-ty{flex:0 1000 auto;min-width:0;overflow:hidden;color:var(--dg-dim);font-size:11px;white-space:nowrap;
+  text-overflow:ellipsis}
+.dg-k{flex:none;color:var(--dg-dim);font-size:10px;letter-spacing:.02em}
+.dg-s{flex:none;margin-left:auto;font-size:12px}
+.dg-grip{position:absolute;top:0;right:-4px;z-index:1;width:9px;height:30px;cursor:col-resize;touch-action:none}
+.dg-grip:after{content:"";position:absolute;inset:7px 4px;background:var(--dg-line)}
+.dg-f{display:flex;align-items:center;gap:2px;height:26px;margin:0 8px 0 4px;border:1px solid var(--dg-line);
+  border-radius:7px;overflow:hidden}
+.dg-f input{flex:1;min-width:0;height:100%;padding:0 4px;border:0;background:none;font-size:12px;outline:none}
+.dg-sel{position:relative;flex:none;width:22px;height:100%}
+.dg-op{position:absolute;inset:0;display:grid;place-items:center;color:var(--dg-dim);font:12px var(--dg-mono)}
+.dg-sel select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.dg-sel:has(select:focus-visible){background:var(--dg-on)}
+.dg-body{position:relative}
+.dg-r{position:absolute;top:0;left:0;width:var(--dg-w);height:28px;contain:layout style}
+.dg-n{position:sticky;left:0;z-index:1;width:48px;height:28px;padding-right:10px;background:var(--dg-bg);
+  color:var(--dg-dim);font-size:11px;line-height:28px;text-align:right;font-variant-numeric:tabular-nums}
+.dg-c{position:absolute;top:0;height:28px;padding:0 8px;overflow:hidden;line-height:28px;text-overflow:ellipsis;
+  white-space:pre;cursor:default;user-select:none}
+.dg-c[data-k="num"]{font-variant-numeric:tabular-nums}
+.dg-c:is([data-k="null"],[data-k="hid"]),.dg-v[data-k="null"]{color:var(--dg-dim)}
+.dg-c[data-k="null"]{font-size:11px}
+.dg-c[data-k="hid"]{cursor:pointer;letter-spacing:1px}
+.dg-c[aria-selected]{background:var(--dg-on)}
+.dg-c[data-at]{box-shadow:inset 0 0 0 1.5px color-mix(in srgb,currentColor 55%,transparent)}
+
+/* Lời báo: đang đọc, trống, lỗi. */
+.dg-state{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;margin:auto;
+  max-width:340px;padding:24px 16px;text-align:center;overflow-wrap:anywhere}
+.dg-list>.dg-state{padding:24px 8px}
+.dg-state .dg-btn{border:1px solid var(--dg-line)}
+.dg-spin{width:16px;height:16px;border:1.5px solid var(--dg-line);border-top-color:currentColor;border-radius:50%;
+  animation:dg-spin .9s linear infinite}
+@keyframes dg-spin{to{transform:rotate(1turn)}}
+.dg-none,.dg-fault{position:absolute;inset:50% 16px auto;z-index:2;text-align:center;color:var(--dg-dim);
+  pointer-events:none}
+.dg-fault{color:inherit}
+
+/* Một hàng: danh sách tên cột và giá trị, phủ lên lưới từ bên phải. */
+.dg-row{position:absolute;inset:0 0 0 auto;z-index:5;width:min(360px,100%);padding:0 0 16px;overflow:auto;
+  border-left:1px solid var(--dg-line);background:var(--dg-bg);outline:none}
+.dg-row header{position:sticky;top:0;display:flex;align-items:center;min-height:42px;padding:6px 8px 6px 14px;
+  background:var(--dg-bg)}
+.dg-row dl{display:flex;flex-direction:column;padding:0 14px}
+.dg-row dt{margin-top:10px;font-size:12px;color:var(--dg-dim)}
+.dg-row dd{overflow-wrap:anywhere;white-space:pre-wrap;user-select:text}
+.dg-hid{padding:0;border:0;background:none;letter-spacing:1px;cursor:pointer}
+
+.dg-q{display:flex;flex-direction:column;flex:none;gap:8px;padding:0 12px 10px}
+.dg-sql{width:100%;min-height:72px;max-height:40vh;padding:10px 12px;border:1px solid var(--dg-line);border-radius:10px;
+  background:transparent;font:12.5px/19px var(--dg-mono)!important;resize:vertical;outline:none}
+.dg-q-acts{display:flex;align-items:center;gap:8px}
+.dg-q-acts .dg-dim{flex:0 1 auto;min-width:0}
+.dg .dg-past{flex:0 1 150px}
+.dg-out{position:relative;display:flex;flex:1;flex-direction:column;min-height:0}
+
+/* Khung hẹp và điện thoại: danh sách bảng, rồi từng bảng có nút quay lại. */
+.dg:is([data-narrow],[data-none]){grid-template-columns:minmax(0,1fr)}
+.dg[data-none] .dg-main,.dg[data-narrow][data-view="list"] .dg-main,.dg[data-narrow][data-view="table"] .dg-rail{
+  display:none}
+.dg:is([data-narrow],[data-none]) .dg-rail{border-right:0}
+.dg:not([data-narrow]) .dg-back{display:none}
+.dg[data-narrow] .dg-bar{padding-left:6px}
+.dg[data-narrow] .dg-row{width:100%;border-left:0}
+.dg[data-narrow] .dg-q-acts{flex-wrap:wrap}
+.dg[data-narrow] .dg-q-acts .dg-dim{flex-basis:100%}
+@media (pointer:coarse){
+  .dg-t{height:44px}
+  .dg-btn,.dg-ib,.dg-pick,.dg-find{height:36px}
+  .dg-ib{width:36px}
+  .dg-foot .dg-btn{height:32px}
+  .dg :is(.dg-find,.dg-sql,.dg-pick){font-size:16px!important}
+}
+@media (prefers-reduced-motion:reduce){.dg-spin{animation-duration:2.4s}}
