@@ -29,6 +29,7 @@ const fold = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/
 const gz = (x) => zlib.gzipSync(x).toString("base64");
 const view = (x, max) => ({ size: x.length, hash: hash(x),
   ...(binary(x) ? { binary: true } : { gz: gz(x.subarray(0, max)), truncated: x.length > max }) });
+const TAG = /<REDACTED_KEY_\d+>/g;
 const SKIP = new Set([".git", "node_modules", ".next", "dist", "build", ".venv", "venv", "__pycache__", ".cache",
   ".turbo"]);
 function walk(dir, list) {
@@ -92,6 +93,24 @@ try {
     // Khớp ở tên tệp đứng trước khớp ở tên thư mục, rồi đường dẫn ngắn trước.
     const inName = (f) => (words.every((w) => fold(path.basename(f)).includes(w)) ? 0 : 1);
     out({ files: hits.sort((x, y) => inName(x) - inName(y) || x.length - y.length || x.localeCompare(y)), more });
+  } else if (op === "tags") {
+    // Tệp .env thường nằm trong .gitignore nên không có trong danh sách thay đổi: luôn xem thêm ở gốc và một cấp dưới.
+    const envs = (dir) => fs.readdirSync(path.join(root, dir)).filter((x) => x.startsWith(".env"))
+      .map((x) => path.join(dir, x));
+    const subs = fs.readdirSync(root, { withFileTypes: true }).filter((e) => e.isDirectory() && !SKIP.has(e.name));
+    const asked = JSON.parse(String(fs.readFileSync(0))).map((f) => path.relative(root, path.resolve(root, f)));
+    const files = [...new Set([...asked, ...[".", ...subs.map((e) => e.name)].flatMap(envs)])].flatMap((f) => {
+      const at = path.resolve(root, f);
+      const st = inRoot(at) && fs.statSync(at, { throwIfNoEntry: false });
+      if (!st || !st.isFile() || st.size > 1 << 20) return [];
+      const tags = [...new Set(String(fs.readFileSync(at)).match(TAG) || [])];
+      return tags.length ? [{ path: f, tags }] : [];
+    });
+    out({ files });
+  } else if (op === "untag") {
+    const values = JSON.parse(String(fs.readFileSync(0)));
+    fs.writeFileSync(p, String(fs.readFileSync(p)).replace(TAG, (t) => (Object.hasOwn(values, t) ? values[t] : "")));
+    out({ ok: true });
   } else if (op === "part") {
     const st = fs.statSync(p);
     if (!st.isFile()) fail("Chỉ tải được tệp");
@@ -156,6 +175,16 @@ export const movePath = async (u: string, d: string, path: unknown, to: unknown)
 /** Tìm theo tên trong cả cây (theo .gitignore nếu là repo), không phân biệt dấu và hoa thường. */
 export const findFiles = (u: string, d: string, q: unknown) =>
   run<{ files: string[]; more: boolean }>(u, d, ["find", ".", String(q ?? "").slice(0, 200), String(FIND_MAX)]);
+
+/** Trong các tệp này, tệp nào còn mang nhãn của khóa đã che (trình duyệt che khóa trước khi gửi cho model). */
+export const taggedFiles = (u: string, d: string, paths: string[]) =>
+  run<{ files: { path: string; tags: string[] }[] }>(u, d, ["tags", "."], JSON.stringify(paths.slice(0, 500)));
+/** Thay nhãn bằng khóa thật người dùng vừa cho phép điền; nhãn không có khóa thì để trống. */
+export function untagFile(u: string, d: string, path: unknown, values: unknown) {
+  const v = Object.entries(values && typeof values === "object" ? values : {})
+    .filter(([k, x]) => /^<REDACTED_KEY_\d+>$/.test(k) && typeof x === "string" && x.length < 20_000);
+  return run<{ ok: true }>(u, d, ["untag", own(path)], JSON.stringify(Object.fromEntries(v)));
+}
 
 /** Tải lên: tên đã có thì thêm số vào sau, không đè lên tệp của người dùng. */
 export async function uploadFile(u: string, d: string, dir: unknown, name: string, buf: Buffer): Promise<string> {

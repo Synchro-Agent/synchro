@@ -1,5 +1,7 @@
 import { AuthError, bodyOf, can, handle, requireUser, sameOrigin } from "../../../server/authstore";
-import { findFiles, movePath, newPath, readFile, saveFile } from "../../../server/codefiles";
+import {
+  findFiles, movePath, newPath, readFile, saveFile, taggedFiles, untagFile,
+} from "../../../server/codefiles";
 import { gitOp } from "../../../server/codegit";
 import { readAt, turnDiff, turnPatch, turnsOf } from "../../../server/codesnap";
 import { agent, exec, fsop, requireWs, sdir, ticket, wsConfigured, wsDenied } from "../../../server/workspace";
@@ -45,6 +47,18 @@ export const POST = handle(async (req) => {
     case "mkdir": return Response.json(await fsop(u, d, "mkdir", str(b.path)));
     case "rm": return Response.json(await fsop(u, d, "rm", str(b.path)));
     case "mv": return Response.json(await movePath(u, d, str(b.path), str(b.to)));
+    // Khóa đã che mà lượt vừa rồi ghi vào tệp dưới dạng nhãn; untag điền khóa người dùng cho phép, hay để trống.
+    case "tags": {
+      // Không có bản chụp của lượt (thư mục quá lớn) thì vẫn xem được tệp mà các bước của lượt đã ghi.
+      const files = await turnDiff(u, d.slice(1), b.node).catch((e: Error) => {
+        console.warn("[ws] tìm khóa đã che không có bản chụp:", e.message);
+        return [];
+      });
+      const told = (Array.isArray(b.paths) ? b.paths : []).filter((x) => typeof x === "string" && x);
+      const paths = [...files.filter((f) => f.state !== "gone").map((f) => f.path), ...told];
+      return Response.json(await taggedFiles(u, d, paths));
+    }
+    case "untag": return Response.json(await untagFile(u, d, str(b.path), b.values));
     // Thay đổi của từng lượt, chỉ để xem. node: mã lượt, bỏ trống hay 0 là cả phiên.
     case "snap.turns": return Response.json({ turns: await turnsOf(u, d.slice(1)) });
     case "snap.diff": return Response.json({ files: await turnDiff(u, d.slice(1), b.node) });

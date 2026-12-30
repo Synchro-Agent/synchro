@@ -39,5 +39,16 @@ s.put("lớn.txt", `${big}thêm`);
 ok((await F.readFile(U, D, "lớn.txt")).hash !== l.hash, "mã băm tính cả phần bị cắt");
 s.put("a.bin", Buffer.from([1, 0, 2]));
 ok((await F.readFile(U, D, "a.bin")).binary, "tệp nhị phân");
+
+s.put(".env", "A=<REDACTED_KEY_12>\nB=<REDACTED_KEY_9>\n");
+s.put("ghi.md", "không có khóa");
+s.put("api/.env.local", "C=<REDACTED_KEY_12>");
+s.put("cấu-hình.ts", "k='<REDACTED_KEY_12>'");
+const t = await F.taggedFiles(U, D, ["./cấu-hình.ts", "ghi.md", "đã-xóa", "../ngoài"]);
+ok(t.files.map((x) => x.path).sort().join() === ".env,api/.env.local,cấu-hình.ts"
+  && t.files.find((x) => x.path === ".env").tags.join() === "<REDACTED_KEY_12>,<REDACTED_KEY_9>",
+  "tìm nhãn khóa đã che, cả trong .env không có ở danh sách thay đổi", t);
+await F.untagFile(U, D, ".env", { "<REDACTED_KEY_12>": "sk-$&-1", khác: "x" });
+ok(s.get(".env") === "A=sk-$&-1\nB=\n", "điền khóa thật, nhãn không còn khóa thì để trống", s.get(".env"));
 lab.close();
 end();
