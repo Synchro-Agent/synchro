@@ -6,6 +6,7 @@ import { createContext, Fragment, useCallback, useContext, useEffect, useLayoutE
   useSyncExternalStore } from "react";
 import { isAway } from "./clickaway";
 import * as I from "./icons";
+import { fold } from "./listbox";
 import { isEn, locale, tf, tr } from "./i18n";
 import { Markdown } from "./md";
 import { artifactComplete, type OutFile } from "./llm";
@@ -1005,7 +1006,7 @@ export function ArtifactsGallery({ tab, q, ai, say, onOpenChat, onUse, refreshKe
     if (r?.ok) { setList((l) => l?.filter((x) => x.id !== id) ?? null); setOpen((o) => (o?.id === id ? null : o)); say(tr("Đã xóa artifact")); }
     else say(tr("Chưa xóa được artifact. Hãy thử lại."));
   });
-  const shown = (list ?? []).filter((a) => !q || a.title.toLowerCase().includes(q.toLowerCase()));
+  const shown = (list ?? []).filter((a) => !q || fold(a.title).includes(fold(q)));
   // Chọn hàng loạt: xóa nhiều artifact cùng lúc.
   const bk = useBulk(shown, (a) => a.id);
   const pg = usePage(shown, 24, `${tab}|${q}`);

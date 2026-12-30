@@ -253,5 +253,7 @@ export function installA11y() {
   // Bộ theo dõi <body> dùng chung (domwatch.ts): hộp thoại mở / đóng (thêm / bớt phần tử).
   const unwatch = watch(() => syncModals(), { types: ["childList"] });
   syncModals();
-  return () => { installed = false; document.removeEventListener("focusin", onFocus, true); window.removeEventListener("keydown", onKey, true); window.removeEventListener("pointerdown", onPointer, true); unwatch(); };
+  return () => { installed = false; document.removeEventListener("focusin", onFocus, true); window.removeEventListener("keydown", onKey, true); window.removeEventListener("pointerdown", onPointer, true); unwatch();
+    // Gỡ lúc còn hộp thoại mở (một mục của Levitate đóng cùng hộp của nó): không để lại phần trang bị khóa.
+    modals.length = 0; wall(); };
 }
