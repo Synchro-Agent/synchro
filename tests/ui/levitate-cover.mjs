@@ -37,10 +37,10 @@ const click = async (expr, what) => {
   await t.click(x, y); await sleep(250);
 };
 const seen = (id) => ev(`!!${tid(id)}?.offsetWidth`);
-// Màn hẹp thì các nút khung nằm trong menu ••• ở đầu khung.
+// Màn hẹp thì các nút khung nằm trong menu ⋮ ở đầu khung.
 const pane = async (id, item) => {
   if (await seen(id)) { await click(tid(id), id); return; }
-  await click(tid("cs-head-more"), "menu •••"); await click(tid(item), item);
+  await click(tid("cs-head-more"), "menu ⋮"); await click(tid(item), item);
 };
 const LAST = `[...document.querySelectorAll(".cs-turn")].at(-1)`;
 const send = async (steps) => {
@@ -97,7 +97,7 @@ try {
   const BAR = `[...document.querySelectorAll(".ag-omni-aux-bar")].find((e) => e.getClientRects().length)`;
   const ROW = `[...document.querySelectorAll(".fp-row")].find((e) => /index\\.html/.test(e.textContent))`;
   const diff = () => ev(`(() => {
-    const p = document.querySelector(".fp-diff"), one = p?.firstElementChild;
+    const p = document.querySelector('[data-testid="cs-changes"] .fp-diff'), one = p?.firstElementChild;
     if (!one?.getClientRects().length) return { diff: false };
     const r = one.getBoundingClientRect(), h = document.elementFromPoint(r.x + 20, r.y + r.height / 2);
     return { diff: true, first: one.textContent, top: p.contains(h), over: !!${BAR} }; })()`);
@@ -107,10 +107,11 @@ try {
     await until(`!!${BAR}`, 20000, "trang xem trước của tệp"); await sleep(1500);
     await t.shot(`xem-lai-${w}-truoc`);
     // Khung phủ kín hội thoại thì đóng khung mới bấm được thẻ tệp đã đổi, như người dùng làm.
-    if (await ev(`!!document.querySelector(".cs-work[data-over]")`)) await click(tid("cs-pane-close"), "đóng khung");
-    await click(`${LAST}.querySelector('[data-testid="changed-files-card-review"]')`, "Xem lại"); await sleep(1500);
+    if (await ev(`!!document.querySelector(".cs-cols[data-over]")`)) await click(tid("cs-pane-back"), "về hội thoại");
+    await click(`${LAST}.querySelector('[data-testid="changed-files-card-review"]')`, "Xem lại");
+    await t.until(`!!document.querySelector('[data-testid="cs-changes"] .fp-diff')`, 20000); await sleep(400);
     const d = await diff();
-    ok(d.diff && d.top && !d.over && d.first.startsWith("diff --git"), `${w}px: Xem lại ra ngay bản so sánh`, d);
+    ok(d.diff && d.top && !d.over && d.first.startsWith("+<!doctype"), `${w}px: Xem lại ra ngay phần đã đổi của lượt`, d);
     await both(`xem-lai-${w}`);
     await click(`document.querySelector('[data-testid="cs-pane-tab-doc"]:not([aria-selected="true"])')`,
       "thẻ index.html");
@@ -119,7 +120,7 @@ try {
 
   console.log("— thẻ danh sách việc và linh vật; điện thoại không tự mở khung");
   await eachSize("viec", "#s=" + sid, async (w) => {
-    const fills = await ev(`!!document.querySelector(".cs-work[data-over]")`);
+    const fills = await ev(`!!document.querySelector(".cs-cols[data-over]")`);
     await send([{ tool: "update_plan", args: { items: PLAN } },
       { tool: "write_file", args: { path: "gio.txt", content: String(w) } },
       { tool: "bash", args: { command: `echo lenh-${w} && sleep 7`, description: "Đóng gói" } }]);
@@ -158,7 +159,7 @@ try {
     }
     ok(!auto && !(await ev(`!!${tid("cs-pane")}`)), `${w}px: chạy lệnh không tự mở khung che câu trả lời`);
     await both(`lenh-${w}`);
-    await pane("toggle-aux-sidebar", "cs-head-terminal");
+    await pane("cs-pane-terminal", "cs-head-terminal");
     ok(await t.until(`(${tid("bottom-terminal-panel")}?.querySelector(".xterm-rows")?.textContent ?? "")
       .includes("lenh-${w}")`, 15000), `${w}px: mở Terminal thì thấy nhật ký của lệnh vừa chạy`);
     await t.shot(`lenh-${w}-terminal`);

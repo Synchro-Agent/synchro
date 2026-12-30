@@ -121,7 +121,7 @@ try {
   await sleep(2500);
   ok((await label()) === ask, "tải lại trang trước tin đầu tiên vẫn là Hỏi trước", await label());
   // Mở Terminal ở màn phiên mới thì phiên ra đời ngay, trước cả tin đầu tiên.
-  await click("toggle-aux-sidebar");
+  await click("cs-pane-terminal");
   await must(`/^#s=\\d+$/.test(location.hash)`, 15000, "phiên trống");
   await sleep(1500);
   ok((await label()) === ask, "mở Terminal tạo phiên trống: vẫn là Hỏi trước", await label());
