@@ -31,19 +31,21 @@ export function DeleteAsk({ sid, title, say, onCancel, onOk }: {
   };
   return (
     <Dialog label={tr("Xóa phiên này?")} onClose={onCancel}>
-      <p className="cs-muted" data-notr>{title}</p>
-      <p className="cs-muted">{trs(
-        "Phiên và toàn bộ hội thoại của nó bị xóa, cả ở các thiết bị đang đồng bộ.",
-        "Không hoàn tác được.")}</p>
-      {site && !site.blocked && (
-        <label className="cs-ship-tick" data-testid="cs-row-delete-page"><input type="checkbox" checked={page}
-          onChange={() => setPage(!page)} /><span>{tr("Gỡ luôn trang đã đưa lên web")}
-            <span className="cs-muted" data-notr>{site.title}</span></span></label>
-      )}
-      <div className="cs-row-btns">
-        <button type="button" className="cs-chip" onClick={onCancel}>{tr("Hủy")}</button>
-        <button type="button" className="cs-chip" data-primary data-testid="cs-row-delete-ok" disabled={busy || !known}
-          onClick={() => void ok()}>{tr("Xóa")}</button>
+      <div className="cs-ship">
+        <p className="cs-muted" data-notr>{title}</p>
+        <p className="cs-muted">{trs(
+          "Phiên và toàn bộ hội thoại của nó bị xóa, cả ở các thiết bị đang đồng bộ.",
+          "Không hoàn tác được.")}</p>
+        {site && !site.blocked && (
+          <label className="cs-ship-tick" data-testid="cs-row-delete-page"><input type="checkbox" checked={page}
+            onChange={() => setPage(!page)} /><span>{tr("Gỡ luôn trang đã đưa lên web")}
+              <span className="cs-muted" data-notr>{site.title}</span></span></label>
+        )}
+        <div className="cs-row-btns">
+          <button type="button" className="cs-chip" onClick={onCancel}>{tr("Hủy")}</button>
+          <button type="button" className="cs-chip" data-primary data-testid="cs-row-delete-ok"
+            disabled={busy || !known} onClick={() => void ok()}>{tr("Xóa")}</button>
+        </div>
       </div>
     </Dialog>
   );

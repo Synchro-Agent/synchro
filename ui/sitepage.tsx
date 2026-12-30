@@ -4,7 +4,7 @@
 // dữ liệu chung. Khung không có allow-same-origin nên mã trong đó không đụng được Synchro (thêm CSP sandbox ở từng
 // tệp).
 import { useState } from "react";
-import { tr, useLangReady } from "./i18n";
+import { tr, trc, useLangReady } from "./i18n";
 import "./styles/sitepage.css";
 
 export const SITE_SANDBOX = "allow-scripts allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox"
@@ -35,7 +35,7 @@ function Report({ id }: { id: string }) {
     setSt(r?.ok ? "sent" : "err");
   };
   if (st === "sent") return <span role="status">{tr("Đã gửi báo cáo. Cảm ơn bạn.")}</span>;
-  if (!st) return <button className="site-report" onClick={() => setSt("form")}>{tr("Báo cáo")}</button>;
+  if (!st) return <button className="site-report" onClick={() => setSt("form")}>{trc("Báo cáo", "đưa lên web")}</button>;
   return (
     <form className="site-form" onSubmit={(e) => { e.preventDefault(); void send(); }}>
       <input autoFocus maxLength={1000} value={why} onChange={(e) => setWhy(e.target.value)}

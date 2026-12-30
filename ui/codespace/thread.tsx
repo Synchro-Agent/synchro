@@ -18,6 +18,7 @@ import { Dialog, TextViewer } from "./attach";
 import { blocksOf, inlineEdit, PAGE_TURNS, quoteAtt, QUOTE_ASK, type Att, type Sent } from "./compose";
 import { PickChips } from "./powers/pickui";
 import type { CNode, CodeSession } from "./session";
+import { openShare } from "./ship/open";
 import type { AcceptOpts } from "./solid/accept";
 
 type Say = (m: string) => void;
@@ -376,6 +377,9 @@ export function Thread({ s, sid, say, kRef, onQuote, onPanel, onReview }: {
                 <button type="button" className="cs-icon" data-testid="cs-copy-answer" aria-label={tr("Sao chép")}
                   title={tr("Sao chép")} onClick={() => copy(s.copyText(n), say, tr("Đã sao chép"))}>
                   <I.Copy size={14} /></button>
+                {!!sid && <button type="button" className="cs-icon" data-testid="cs-share-here"
+                  aria-label={tr("Chia sẻ tới câu trả lời này")} title={tr("Chia sẻ tới câu trả lời này")}
+                  onClick={() => openShare({ node: n.id })}><I.Connect size={14} /></button>}
                 {last && !s.busy && (
                   <button type="button" className="cs-icon" data-testid="cs-retry" aria-label={tr("Thử lại")}
                     title={tr("Thử lại")} onClick={() => s.retry()}><I.Retry size={14} /></button>

@@ -4,7 +4,7 @@
 // lâu, rồi một nút. Đã có đường dẫn thì mở ra là địa chỉ, hạn, lượt xem, cập nhật, ngừng.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { fmtSize } from "../../fileicon";
-import { tf, tr, trs } from "../../i18n";
+import { tf, tr, trc, trs, useLangVer } from "../../i18n";
 import { CodeShareBody } from "../../codeshareview";
 import type { SharePreview } from "../../../shared/types/share";
 import { Dialog } from "../attach";
@@ -13,7 +13,8 @@ import type { ShareAsk } from "./open";
 import { Choice, LinkRow, Note, Wait, when } from "./parts";
 import { shareApi, shareUrl, type ShareLink, Unsynced } from "./shareapi";
 
-const DAYS = [{ k: 1, t: "1 ngày" }, { k: 7, t: "7 ngày" }, { k: 30, t: "30 ngày" }, { k: 0, t: "Không hạn" }];
+const days4 = () => [{ k: 1, t: trc("1 ngày", "đưa lên web") }, { k: 7, t: trc("7 ngày", "đưa lên web") },
+  { k: 30, t: trc("30 ngày", "đưa lên web") }, { k: 0, t: trc("Không hạn", "đưa lên web") }];
 const DAY = 86_400_000;
 /** Lựa chọn đủ dài cho hạn đang có, để "Cập nhật" không lặng lẽ rút ngắn hạn người dùng đã chọn. */
 const daysOf = (s: ShareLink | null) => {
@@ -27,6 +28,7 @@ type Step = "load" | "live" | "stop" | "make";
 export function ShareDialog({ c, sid, ask, onClose }: {
   c: SpaceCtx; sid: number; ask: ShareAsk; onClose: () => void;
 }) {
+  useLangVer();
   const [link, setLink] = useState<ShareLink | null>(null);
   const [st, setSt] = useState<Step>("load");
   const [err, setErr] = useState("");
@@ -103,7 +105,7 @@ function Make({ c, sid, node, link, back, done, close }: {
           <button type="button" className="cs-chip" data-primary data-testid="cs-share-local" onClick={() => {
             setLocal("yes");
             void look({ code, atts, local: true });
-          }}>{tr("Tiếp tục")}</button>
+          }}>{trc("Tiếp tục", "đưa lên web")}</button>
         </div></>
     );
   }
@@ -166,14 +168,14 @@ function Make({ c, sid, node, link, back, done, close }: {
             ))}</div>
           </section>
         )}
-        <Choice legend={tr("Đường dẫn mở được trong")} name="cs-share-days" row value={days} items={DAYS}
+        <Choice legend={tr("Đường dẫn mở được trong")} name="cs-share-days" row value={days} items={days4()}
           onChange={setDays} />
         <p className="cs-muted">{tr("Ai có đường dẫn đều đọc được, không cần tài khoản.")}</p>
         <div className="cs-row-btns">
           {back && <button type="button" className="cs-chip" onClick={back}>{tr("Quay lại")}</button>}
           <button type="button" className="cs-chip" data-primary data-testid="cs-share-go" disabled={!!busy}
             onClick={() => void send()}>
-            {busy === "send" ? tr("Đang tạo") : link ? tr("Cập nhật") : tr("Tạo đường dẫn")}</button>
+            {busy === "send" ? trc("Đang tạo", "đưa lên web") : link ? tr("Cập nhật") : tr("Tạo đường dẫn")}</button>
         </div>
       </div>
     </div>
@@ -207,11 +209,11 @@ function Live({ link, sid, say, asking, ask, set, update, onStop }: {
       <div className="cs-ship-live">
         <LinkRow url={shareUrl(link)} say={say} testid="cs-share" />
         <p className="cs-muted">{[tf("Bản chụp lúc {when}", { when: when(link.updatedAt) }),
-          link.expiresAt ? tf("hết hạn {when}", { when: when(link.expiresAt) }) : tr("không hạn"),
+          link.expiresAt ? tf("hết hạn {when}", { when: when(link.expiresAt) }) : trc("không hạn", "đưa lên web"),
           tf("{n} lượt xem", { n: link.views })].join(" · ")}</p>
       </div>
       <Choice legend={tr("Đổi hạn, tính từ bây giờ")} name="cs-share-days" row busy={busy} value={days}
-        items={DAYS} onChange={(d) => { setDays(d); run(shareApi.expiry(sid, d).then(set), tr("Đã đổi hạn")); }} />
+        items={days4()} onChange={(d) => { setDays(d); run(shareApi.expiry(sid, d).then(set), tr("Đã đổi hạn")); }} />
       <div className="cs-row-btns">
         <button type="button" className="cs-chip" data-testid="cs-share-stop" onClick={() => ask(true)}>
           {tr("Ngừng chia sẻ")}</button>

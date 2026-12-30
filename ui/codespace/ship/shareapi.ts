@@ -27,7 +27,7 @@ export async function finish<T>(
     const { job } = r;
     if (signal?.aborted) {
       void postJson(url, { op: "job", sid, job, stop: true }).catch((e: unknown) => console.warn("[ship] dừng", e));
-      throw new DOMException("đã đóng", "AbortError");
+      throw new DOMException("closed", "AbortError");
     }
     r = await json<T | { job: string }>(await postJson(url, { op: "job", sid, job }));
   }

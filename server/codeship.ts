@@ -187,7 +187,8 @@ c.on("close",k=>k===0?go(i+1):end(k==null?1:k))};go(0);`;
 const START = `const{spawn}=require("child_process"),fs=require("fs");fs.mkdirSync(".synchro/ship",{recursive:true});
 fs.rmSync(".synchro/ship/build.json",{force:true});
 const c=spawn(process.execPath,["-e",process.argv[1],process.argv[2]],{detached:true,stdio:"ignore"});c.unref();
-const t=Date.now(),w=setInterval(()=>{if(fs.existsSync(".synchro/ship/build.json")||Date.now()-t>20000)clearInterval(w)},30);`;
+const t=Date.now(),w=setInterval(()=>{
+if(fs.existsSync(".synchro/ship/build.json")||Date.now()-t>20000)clearInterval(w)},30);`;
 const READ = `const fs=require("fs");let s=null,t="";
 try{s=JSON.parse(fs.readFileSync(".synchro/ship/build.json","utf8"))}catch{}
 try{const f=fs.openSync(".synchro/ship/build.log","r"),n=fs.fstatSync(f).size,k=Math.min(n,24000),b=Buffer.alloc(k);

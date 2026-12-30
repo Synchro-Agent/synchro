@@ -5,6 +5,6 @@ import dynamic from "next/dynamic";
 import type { PaneDef, PaneProps } from "../frame/panes";
 
 export const dataPane: PaneDef = {
-  k: "data", label: "Dữ liệu", icon: "Grid", mac: "data", when: (c) => c.cloud && !c.folder,
+  k: "data", label: "Dữ liệu dự án", icon: "Grid", mac: "data", when: (c) => c.cloud && !c.folder,
   View: dynamic<PaneProps>(() => import("./datapane").then((m) => m.DataPane), { ssr: false }),
 };

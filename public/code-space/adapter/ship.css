@@ -79,7 +79,7 @@
 .cs-ship-url>.cs-chip{flex:none}
 
 /* Khung Dữ liệu: trình xem dùng chung (shared/datagrid/datagrid.css) chiếm trọn khung, nền của khung. */
-.cs-data{flex:1;height:100%;min-height:0;min-width:0;--dg-face:var(--card,var(--background))}
+.cs-data{flex:1;height:100%;min-height:0;min-width:0;--dg-face:var(--background)}
 
 @media (max-width:760px){
   /* Điện thoại: hộp thoại thành tấm trượt từ đáy, xem trước nằm trên. */
@@ -89,6 +89,10 @@
   .cs-ship-review{grid-template-columns:minmax(0,1fr);gap:14px}
   .cs-ship-view{position:static;height:34vh}
   .cs-share-view{height:40vh;padding:14px}
+  /* Nút chính luôn thấy, dù danh sách phía trên dài hơn màn. */
+  .cs-ship-review .cs-row-btns{position:sticky;bottom:calc(-16px - env(safe-area-inset-bottom));z-index:1;
+    margin:0 -16px calc(-16px - env(safe-area-inset-bottom));
+    padding:10px 16px calc(16px + env(safe-area-inset-bottom));background:var(--card,var(--background))}
   .cs-ship-url{flex-wrap:wrap}
   .cs-ship-url input{flex-basis:100%;height:40px;font-size:16px}
   .cs-ship-url>.cs-chip{flex:1;justify-content:center;height:40px}

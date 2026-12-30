@@ -4,7 +4,7 @@
 // nhiều.
 import type { ReactNode } from "react";
 import * as I from "../../icons";
-import { locale, tr } from "../../i18n";
+import { locale, tr, trc } from "../../i18n";
 
 export const Wait = ({ children }: { children: ReactNode }) => (
   <div className="cs-ship-wait" role="status"><span className="cs-spin" aria-hidden />{children}</div>
@@ -19,12 +19,12 @@ export const when = (ms: number) =>
 /** Địa chỉ đã có: ô để bôi đen, nút chép, nút mở. */
 export function LinkRow({ url, say, testid }: { url: string; say: (m: string) => void; testid: string }) {
   return (
-    <div className="cs-ship-url"><input readOnly value={url} aria-label={tr("Đường dẫn")} data-testid={`${testid}-url`}
-      onFocus={(e) => e.target.select()} />
+    <div className="cs-ship-url"><input readOnly value={url} data-testid={`${testid}-url`}
+      aria-label={trc("Đường dẫn", "đưa lên web")} onFocus={(e) => e.target.select()} />
       <button type="button" className="cs-chip" data-testid={`${testid}-copy`} onClick={() => {
         navigator.clipboard.writeText(url).then(() => say(tr("Đã chép đường dẫn")),
           () => say(tr("Không chép được, hãy bôi đen đường dẫn rồi chép.")));
-      }}><I.Copy size={14} />{tr("Chép")}</button>
+      }}><I.Copy size={14} />{trc("Chép", "đưa lên web")}</button>
       <a className="cs-chip" data-primary href={url} target="_blank" rel="noreferrer">
         <I.External size={14} />{tr("Mở")}</a></div>
   );

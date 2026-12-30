@@ -4,7 +4,7 @@
 // Đã đưa lên thì mở ra là địa chỉ, người xem, cập nhật, gỡ. Mọi bước là cú bấm của người dùng; máy chủ kiểm lại hết.
 import { useCallback, useEffect, useRef, useState } from "react";
 import * as I from "../../icons";
-import { tf, tr, trs } from "../../i18n";
+import { tf, tr, trc, trs, useLangVer } from "../../i18n";
 import { fmtSize } from "../../fileicon";
 import type { ShipBuildState, ShipCheck, ShipSite } from "../../../shared/types/ship";
 import type { ShipChoice, ShipPlan } from "../../../shared/shippack";
@@ -18,11 +18,15 @@ type Step = { k: "plan" } | { k: "pick"; plan: ShipPlan } | { k: "build"; b: Shi
   | { k: "wait" } | { k: "review"; c: ShipCheck; err?: string } | { k: "live" } | { k: "down" }
   | { k: "err"; msg: string; again: () => void };
 const msg = (e: unknown) => (e as Error).message;
+/** Đúng những lệnh sẽ chạy: "npm install, npm run build · web". */
+const buildLine = (b: NonNullable<ShipPlan["build"]>) => [b.install && "install", "run build"].filter(Boolean)
+  .map((x) => `${b.tool} ${x}`).join(", ") + (b.dir === "." ? "" : ` · ${b.dir}`);
 const tick = (h: ShipCheck["hits"][number]) => `${h.file}:${h.line}:${h.what}`;
 
 export function ShipDialog({ c, sid, ask, onClose }: {
   c: SpaceCtx; sid: number; ask: ShipAsk; onClose: () => void;
 }) {
+  useLangVer();
   const site = useSite(sid);
   const [st, setSt] = useState<Step>({ k: "plan" });
   const alive = useRef(true);
@@ -69,7 +73,8 @@ export function ShipDialog({ c, sid, ask, onClose }: {
           : st.k === "err" ? (
             <><Note bad>{tr(st.msg)}</Note>
               <div className="cs-row-btns">
-                <button type="button" className="cs-chip" onClick={() => void plan()}>{tr("Chọn lại")}</button>
+                <button type="button" className="cs-chip" onClick={() => void plan()}>
+                  {trc("Chọn lại", "đưa lên web")}</button>
                 <button type="button" className="cs-chip" data-primary onClick={st.again}>{tr("Thử lại")}</button>
               </div></>
           )
@@ -117,10 +122,9 @@ function Pick({ plan, source, pick, build, seed, c }: {
       {plan.build && (
         <div className="cs-ship-build">
           <div><b>{plan.choices.some((x) => x.old) ? tr("Bản đã dựng cũ hơn mã nguồn") : tr("Dự án cần dựng trước")}</b>
-            <span className="cs-muted" data-notr>{plan.build.install && `${plan.build.tool} install, `}
-              {plan.build.tool} run build{plan.build.dir !== "." && ` · ${plan.build.dir}`}</span></div>
+            <span className="cs-muted" data-notr>{buildLine(plan.build)}</span></div>
           <button type="button" className="cs-chip" data-primary data-testid="cs-ship-build" onClick={build}>
-            {tr("Dựng trang")}</button>
+            {trc("Dựng trang", "đưa lên web")}</button>
         </div>
       )}
       {!!list.length && <div className="cs-ship-list" role="list">{list.map((x) => (
@@ -227,7 +231,7 @@ function Review({ c, err, site, seed, back, open, publish }: {
           <Note bad><p>{tr("Phải bỏ những giá trị này trước khi công khai")}</p>
             <ul>{stop.slice(0, 6).map((h) => <li key={tick(h)}>{hitName(h)}<br />{at(h)}
               {!inFile && <button type="button" className="cs-link" onClick={() => open(h.file)}>
-                {tr("Mở tệp")}</button>}
+                {trc("Mở tệp", "đưa lên web")}</button>}
             </li>)}</ul>
             {stop.length > 6 && <p className="cs-muted">{tf("và {n} chỗ khác", { n: stop.length - 6 })}</p>}
             <div className="cs-ship-acts"><button type="button" className="cs-chip" data-testid="cs-ship-fixkey"
@@ -237,7 +241,7 @@ function Review({ c, err, site, seed, back, open, publish }: {
         )}
         <section>
           <h3>{tr("Sẽ công khai")}</h3>
-          <p>{[c.pages > 1 && tf("{n} trang", { n: c.pages }), tf("{n} tệp", { n: c.files }), fmtSize(c.bytes)]
+          <p>{[c.pages > 1 && tf("có {n} trang", { n: c.pages }), tf("{n} tệp", { n: c.files }), fmtSize(c.bytes)]
             .filter(Boolean).join(" · ")}{" "}
             {c.list.length > 1 && <button type="button" className="cs-link" aria-expanded={all}
               onClick={() => setAll(!all)}>{all ? tr("Ẩn danh sách") : tr("Xem danh sách")}</button>}</p>
@@ -259,12 +263,13 @@ function Review({ c, err, site, seed, back, open, publish }: {
           {!!c.left.length && <p className="cs-muted">{tf("{n} tệp riêng tư hoặc không cần thiết được bỏ lại.",
             { n: c.left.length })}</p>}
         </section>
-        <label className="cs-ship-field"><span>{tr("Tên trang")}</span>
+        <label className="cs-ship-field"><span>{trc("Tên trang", "đưa lên web")}</span>
           <input className="agy-field cs-field" value={title} maxLength={120} data-testid="cs-ship-title"
             onChange={(e) => setTitle(e.target.value)} /></label>
         <Audience value={vis} onChange={setVis} />
         <div className="cs-row-btns">
-          {!inFile && <button type="button" className="cs-chip" onClick={back}>{tr("Chọn lại")}</button>}
+          {!inFile && <button type="button" className="cs-chip" onClick={back}>
+            {trc("Chọn lại", "đưa lên web")}</button>}
           <button type="button" className="cs-chip" data-primary data-testid="cs-ship-go" disabled={!ok}
             onClick={() => { setBusy(true); void publish({ title, visibility: vis, ticks: [...ticks] })
               .finally(() => setBusy(false)); }}>
@@ -302,7 +307,8 @@ function Live({ site, sid, say, asking, ask, other, update, onDown }: {
         <div className="cs-row-btns">
           <button type="button" className="cs-chip" onClick={() => ask(false)}>{tr("Hủy")}</button>
           <button type="button" className="cs-chip" data-primary data-testid="cs-ship-down-ok" disabled={busy}
-            onClick={() => run(shipApi.down(sid).then(onDown), tr("Đã gỡ trang"))}>{tr("Gỡ xuống")}</button>
+            onClick={() => run(shipApi.down(sid).then(onDown), tr("Đã gỡ trang"))}>
+            {trc("Gỡ xuống", "đưa lên web")}</button>
         </div></>
     );
   }
@@ -324,7 +330,7 @@ function Live({ site, sid, say, asking, ask, other, update, onDown }: {
         onChange={(v) => run(shipApi.visibility(sid, v), tr("Đã đổi người xem"))} />
       <div className="cs-row-btns">
         <button type="button" className="cs-chip" data-testid="cs-ship-down" onClick={() => ask(true)}>
-          {tr("Gỡ xuống")}</button>
+          {trc("Gỡ xuống", "đưa lên web")}</button>
         <button type="button" className="cs-chip" data-testid="cs-ship-other" onClick={other}>
           {tr("Đưa lên thứ khác")}</button>
       </div>
