@@ -25,6 +25,8 @@ export const LEV_FRAME_VI2EN: Record<string, string> = {
   "Levitate đọc, sửa tệp và chạy lệnh ngay trên máy này, trong thư mục của phiên.":
     "Levitate reads and edits files and runs commands on this Mac, inside the session's folder.",
   "Mở thư mục khác ‹phiên›": "Open another folder",
+  "Mở thư mục trên máy": "Open a folder on this Mac",
+  "Levitate làm việc ngay trong thư mục đó": "Levitate works right in that folder",
   "ở phiên mới": "in a new session",
   "{n} việc chờ duyệt": "{n} to approve",
 };
