@@ -12,6 +12,7 @@ import * as I from "./icons";
 import { Mark } from "./brand";
 import { AskText } from "./modals";
 import { gitOp, isLocalUrl, readGit, useCodeUi, wsOp, type GitState, type PrInfo, type WsStatus } from "./wsclient";
+import { useScreenInput } from "./screeninput";
 import { Spinner } from "./spinner";
 import { toastBelow } from "./toastplace";
 import { createScreenView, type ScreenState, type ScreenView } from "./screenview";
@@ -166,9 +167,6 @@ function Term({ sid, kind, visible }: { sid: number; kind: "log" | "term"; visib
 }
 
 // ------------------------------------------------------------------ trình duyệt
-const MOD = (e: React.KeyboardEvent | React.MouseEvent) => (e.altKey ? 1 : 0) | (e.ctrlKey ? 2 : 0) | (e.metaKey ? 4 : 0) | (e.shiftKey ? 8 : 0);
-const BTN = ["left", "middle", "right"] as const;
-
 type BTab = { id: string; title: string; url: string; icon?: string };
 // Tên tab từ DevTools có thể còn mã HTML (&#39;, &amp;…): đổi về chữ thường.
 const unesc = (t: string) => t.replace(/&(#\d+|#x[0-9a-f]+|amp|lt|gt|quot|apos);/gi, (_m, k: string) => k[0] === "#" ? String.fromCodePoint(k[1] === "x" || k[1] === "X" ? parseInt(k.slice(2), 16) : +k.slice(1)) : ({ amp: "&", lt: "<", gt: ">", quot: "\"", apos: "'" } as Record<string, string>)[k.toLowerCase()] ?? _m);
@@ -229,9 +227,6 @@ export function BrowserPane({
   // Màn hình trang: ui/screenview.ts (kết nối, giải mã video / JPEG, vẽ đúng cỡ khung, tự nối lại, chuột, bánh xe).
   const cv = useRef<HTMLCanvasElement>(null);
   const sv = useRef<ScreenView | null>(null);
-  // Ô nhập ẩn nhận bàn phím: bộ gõ tiếng Việt (Telex, VNI…), dán chữ.
-  const kb = useRef<HTMLTextAreaElement>(null);
-  const composing = useRef(false);
   const addrIn = useRef<HTMLInputElement>(null);
   const htmlIn = useRef<HTMLInputElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -340,29 +335,12 @@ export function BrowserPane({
     return () => document.removeEventListener("mousedown", h);
   }, [menu]);
 
-  const focusKb = () => kb.current?.focus({ preventScroll: true });
-  // Di chuột: tối đa một lần mỗi nhịp làm tươi (rê chuột, kéo thả mượt); bấm / nhả gửi ngay, sau vị trí chuột mới nhất.
-  const mouse = (type: string) => (e: React.MouseEvent) => {
-    const v = sv.current;
-    if (!v) return;
-    const moved = type === "mouseMoved";
-    const button = moved ? (e.buttons & 1 ? "left" : e.buttons & 2 ? "right" : "none") : BTN[e.button] ?? "left";
-    const ev = { t: "mouse", type, ...v.pt(e.clientX, e.clientY), button, buttons: e.buttons,
-      clickCount: moved ? 0 : e.detail || 1, mod: MOD(e) };
-    if (type === "mouseMoved") return v.move(ev);
-    if (type === "mousePressed") { e.preventDefault(); focusKb(); }
-    v.input(ev);
+  const inp = useScreenInput(sv, "Gõ vào trang");
+  const go = (to: string) => {
+    editing.current = false;
+    if (to.trim()) { send({ t: "go", url: to.trim() }); setAddr(to.trim()); }
+    addrIn.current?.blur(); inp.focus();
   };
-  const key = (type: "down" | "up") => (e: React.KeyboardEvent) => {
-    // Bộ gõ (Telex, VNI, tiếng Nhật…) đang ghép chữ: để ô nhập ẩn nhận, ghép xong mới gửi cả chữ.
-    if (composing.current || e.nativeEvent.isComposing || e.keyCode === 229) return;
-    if ((e.metaKey || e.ctrlKey) && ["v", "c", "x"].includes(e.key.toLowerCase())) return; // để trình duyệt xử lý dán / sao chép
-    e.preventDefault();
-    const printable = e.key.length === 1 && !e.ctrlKey && !e.metaKey;
-    const text = printable ? e.key : e.key === "Enter" ? "\r" : undefined;
-    send({ t: "key", type: type === "up" ? "keyUp" : text ? "keyDown" : "rawKeyDown", key: e.key, code: e.code, text: type === "down" ? text : undefined, kc: e.keyCode, mod: MOD(e) });
-  };
-  const go = (to: string) => { editing.current = false; if (to.trim()) { send({ t: "go", url: to.trim() }); setAddr(to.trim()); } addrIn.current?.blur(); focusKb(); };
   const local = blankUrl(url) || isLocalUrl(url) || url.startsWith("data:");
   const shot = () => {
     if (!cv.current || blank) return say("Chưa có hình để lưu");
@@ -431,16 +409,11 @@ export function BrowserPane({
         </span>
         <button type="button" className="icon-btn" disabled={local} onClick={() => window.open(url, "_blank", "noopener")} title={local ? "Địa chỉ localhost chỉ có trong workspace" : "Mở trong trình duyệt của bạn"} aria-label="Mở trong trình duyệt của bạn"><I.External size={15} /></button>
       </form>
-      <div ref={view} className={`bp-view ${fixed ? "fixed" : ""}`} onMouseDown={mouse("mousePressed")} onMouseUp={mouse("mouseReleased")} onMouseMove={mouse("mouseMoved")} onContextMenu={(e) => e.preventDefault()}>
+      <div ref={view} className={`bp-view ${fixed ? "fixed" : ""}`} {...inp.view}>
         {loading && <div className="bp-load" aria-hidden />}
         <canvas ref={cv} aria-label="Trang đang mở" className={st === "retrying" || st === "closed" ? "dim" : undefined}
           style={{ visibility: blank || isNew ? "hidden" : "visible" }} />
-        <textarea ref={kb} className="bp-kb" aria-label="Gõ vào trang" autoCapitalize="off" autoComplete="off" autoCorrect="off" spellCheck={false} data-notr
-          onKeyDown={key("down")} onKeyUp={key("up")}
-          onCompositionStart={() => { composing.current = true; }}
-          onCompositionEnd={(e) => { composing.current = false; const t = e.data || e.currentTarget.value; if (t) send({ t: "text", text: t }); e.currentTarget.value = ""; }}
-          onInput={(e) => { if (composing.current) return; const t = e.currentTarget.value; if (t) send({ t: "text", text: t }); e.currentTarget.value = ""; }}
-          onPaste={(e) => { e.preventDefault(); send({ t: "text", text: e.clipboardData.getData("text") }); }} />
+        {inp.keys}
         {act && Date.now() - act.at < 900 && act.x != null && cv.current && sv.current?.frame().w ? (() => {
           const im = cv.current!.getBoundingClientRect(), vr = view.current!.getBoundingClientRect();
           const z = sv.current!.frame();
