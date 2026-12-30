@@ -4,6 +4,7 @@ import { UX_RULES_EN, UX_VI2EN } from "./i18n-ux";
 import { OPS_RULES_EN, OPS_VI2EN } from "./i18n-ops";
 import { DESIGN_VI2EN } from "./i18n-design";
 import { MODELS_RULES_EN, MODELS_VI2EN } from "./i18n-models";
+import { EXT_VI2EN } from "./i18n-ext";
 import { AUTH_VI2EN } from "./i18n-auth";
 import { FX_VI2EN } from "./i18n-features";
 import { ORCH_RULES_EN, ORCH_VI2EN } from "./i18n-orchestra";
@@ -1549,6 +1550,7 @@ RULES_EN.push([/^(\d+) ảnh không đưa được vào bản chia sẻ nên ng�
 addNew(VI2EN, OPS_VI2EN);
 RULES_EN.push(...OPS_RULES_EN);
 addNew(VI2EN, MODELS_VI2EN);
+addNew(VI2EN, EXT_VI2EN);
 RULES_EN.push(...MODELS_RULES_EN);
 // Dịch một mảnh chèn trong chuỗi ghép (qua từ điển rồi luật dịch).
 const enDeep = (s: string): string => { if (Object.prototype.hasOwnProperty.call(VI2EN, s)) return VI2EN[s]; for (const [re, f] of RULES_EN) { const m = s.match(re); if (m) return f(m); } return s; };

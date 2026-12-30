@@ -3,6 +3,7 @@ import { DIRECTORY } from "./connectordir";
 import { UX_EN2VI, UX_RULES_VI } from "./i18n-ux";
 import { OPS_EN2VI, OPS_RULES_VI } from "./i18n-ops";
 import { MODELS_EN2VI } from "./i18n-models";
+import { EXT_EN2VI } from "./i18n-ext";
 import { AUTH_EN2VI } from "./i18n-auth";
 import { FX_EN2VI } from "./i18n-features";
 import { BUG_EN2VI } from "./i18n-bugreport";
@@ -914,6 +915,7 @@ EN2VI["Signed in inside Synchro Desktop"] = "Đăng nhập ngay trong Synchro De
 // Synchro Code: chế độ quyền, thẻ duyệt, kiểu xem / kiểu trả lời, trạng thái phiên, đồng bộ, trang được phép, cookie, tự sửa / tự lưu trữ PR.
 // Chỉ thêm mục chưa có (không ghi đè bản dịch sẵn có của cùng chữ ở chỗ khác).
 const addNew = (d: Record<string, string>, o: Record<string, string>) => { for (const [k, v] of Object.entries(o)) if (!Object.prototype.hasOwnProperty.call(d, k)) d[k] = v; };
+addNew(EN2VI, EXT_EN2VI);
 addNew(EN2VI, UX_EN2VI);
 RULES_VI.push(...UX_RULES_VI);
 addNew(EN2VI, OPS_EN2VI);
