@@ -33,7 +33,10 @@ export function useDraft(sid: number | null, now: Draft, put: (d: Draft) => void
   useEffect(() => {
     const from = at.current;
     at.current = sid;
-    if (from === null && sid !== null && sid === born) {
+    // Chỉ một lần, ngay lúc phiên ra đời: lần sau từ màn phiên mới mở lại phiên đó là hai bản nháp riêng.
+    const follows = sid !== null && sid === born;
+    if (follows) born = null;
+    if (from === null && follows) {
       keepDraft(textKey(null), null);
       save();
       return save;
@@ -43,8 +46,10 @@ export function useDraft(sid: number | null, now: Draft, put: (d: Draft) => void
     const next = old ? { ...old, text: unredact(old.text), files: old.files.filter((f) => getStatus(f)),
       picks: old.picks ?? [] } : EMPTY;
     const some = (d: Draft) => d.text || d.atts.length || d.files.length || d.picks.length;
-    if (some(next) || some(cur.current))
-      putRef.current(next);
+    if (some(next) || some(cur.current)) putRef.current(next);
+    // Hội thoại vừa nạp xong thì ô soạn được dựng lại ở chỗ khác, có khi trước lúc ô này kịp vẽ chữ vừa trả lại: phần
+    // cần giữ là chữ đó, không phải ô trống.
+    cur.current = next;
     return save;
   }, [sid, save]);
   // Không ghi ở từng phím: chờ tay dừng một nhịp.
