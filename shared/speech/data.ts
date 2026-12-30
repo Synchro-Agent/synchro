@@ -58,9 +58,6 @@ export const FX_VI: Record<string, string> = {
 export const DISTANCES: [string, string, number][] = [["near", "Gần", 0.15], ["medium", "Vừa", 0.5], ["far", "Xa", 0.9]];
 
 // ---- giọng ----
-// Danh mục của thư viện giọng: nhãn tiếng Việt → giá trị use_cases của ElevenLabs.
-export const CATEGORIES: [string, string][] = [["Hội thoại", "conversational"], ["Kể chuyện", "narrative_story"], ["Nhân vật", "characters_animation"], ["Mạng xã hội", "social_media"],
-  ["Giáo dục", "informative_educational"], ["Quảng cáo", "advertisement"], ["Giải trí", "entertainment_tv"]];
 export const GENDERS: [string, string][] = [["Nữ", "female"], ["Nam", "male"], ["Trung tính", "neutral"]];
 export const AGES: [string, string][] = [["Trẻ", "young"], ["Trung niên", "middle_aged"], ["Lớn tuổi", "old"]];
 /** Gợi ý Thiết kế giọng (như các mẫu Evil Ogre, Little Mouse… của ElevenLabs, viết lại cho người Việt). */

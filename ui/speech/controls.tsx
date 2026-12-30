@@ -280,7 +280,7 @@ export function ControlView({ control: c, value, onChange }: ControlProps) {
   }
 }
 /** Thông số mới của một công cụ đã có. Hợp model đang chọn thì hiện; không hợp thì ẩn nhưng giá trị vẫn giữ. */
-export const extrasFor = (list: Control[] | undefined, model: string) =>
+const extrasFor = (list: Control[] | undefined, model: string) =>
   (list ?? []).filter((c) => !c.models?.length || c.models.includes(model));
 export function Extras({ list, model, values, onChange }: {
   list: Control[] | undefined; model: string; values: Values; onChange: (v: Values) => void;
@@ -289,11 +289,6 @@ export function Extras({ list, model, values, onChange }: {
     <ControlView key={c.name} control={c} value={values[c.name]}
       onChange={(v) => onChange({ ...values, [c.name]: v })} />
   ))}</>;
-}
-/** Phần gửi đi: chỉ thông số đang hiện và đã đổi khỏi mặc định. */
-export function sendExtras(list: Control[] | undefined, model: string, values: Values): Values | undefined {
-  const out = extrasFor(list, model).filter((c) => values[c.name] !== undefined && values[c.name] !== c.def);
-  return out.length ? Object.fromEntries(out.map((c) => [c.name, values[c.name]])) : undefined;
 }
 
 /** Một dòng báo thứ đã chọn được thay (giọng không còn, model đã ngừng). */

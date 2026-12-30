@@ -133,10 +133,6 @@ export const LANGS: [string, string][] = [["", "Tự nhận diện"], ["vi", "Ti
   ["de", "Tiếng Đức"], ["es", "Tiếng Tây Ban Nha"], ["th", "Tiếng Thái"], ["id", "Tiếng Indonesia"], ["hi", "Tiếng Hindi"], ["pt", "Tiếng Bồ Đào Nha"], ["it", "Tiếng Ý"], ["ru", "Tiếng Nga"]];
 export const KIND_LABEL: Record<string, string> = { tts: "Đọc văn bản", dialogue: "Hội thoại", stt: "Chép lời", sfx: "Tiếng động", music: "Nhạc", isolate: "Lọc tạp âm", changer: "Đổi giọng",
   align: "Căn phụ đề", dub: "Lồng tiếng", podcast: "Podcast", book: "Sách nói", call: "Cuộc gọi thử", live: "Chép lời trực tiếp", stems: "Tách stem", native: "Audio Native" };
-/** Công cụ mở lại một sản phẩm trong lịch sử. */
-export const KIND_TOOL: Record<string, string> = { tts: "tts", dialogue: "tts", stt: "stt", live: "stt", align: "stt", sfx: "sfx", music: "music", stems: "music", isolate: "isolate", changer: "changer",
-  dub: "dub", podcast: "studio", book: "studio", call: "agent", native: "native" };
-export const CAT_LABEL: Record<string, string> = { premade: "Có sẵn", cloned: "Nhân bản nhanh", generated: "Thiết kế", professional: "Thư viện / chuyên sâu", famous: "Nổi tiếng", high_quality: "Chất lượng studio" };
 export const download = (url: string) => { const a = document.createElement("a"); a.href = url + (url.includes("?") ? "&" : "?") + "dl=1"; a.rel = "noopener"; document.body.appendChild(a); a.click(); a.remove(); };
 export const saveText = (name: string, text: string, mime = "text/plain") => {
   const url = URL.createObjectURL(new Blob([text], { type: `${mime};charset=utf-8` }));

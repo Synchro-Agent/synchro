@@ -57,7 +57,6 @@ export function useModel(tool: ToolKey) {
     }} />{note("format")}</>,
   };
 }
-export type ModelChoice = ReturnType<typeof useModel>;
 
 /** Dán vào FormData như các trường khác: đối tượng thành JSON. */
 export function setFields(fd: FormData, o: Record<string, unknown>) {
