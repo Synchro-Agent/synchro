@@ -197,6 +197,7 @@
   .auj-ops button{align-items:center;min-height:44px}
   .auj-chs button{height:40px;padding:0 14px}
   .auj-kv{grid-template-columns:112px minmax(0,1fr)}
+  .auj-kv dd:has(.auj-chs){padding:2px 0}
   .auj-trust>button{min-height:50px}
   .auj-tt{padding:8px 0;line-height:20px;white-space:normal}
   .auj-trust .auj-fig,.auj-ti,.auj-swl>span{display:none}
@@ -212,6 +213,9 @@
   .auj-first{padding:28px 20px}
   .auj-first h2{font-size:var(--fs-6);line-height:31px}
   .auj-lk{padding-block:4px}
+  /* Tên việc dài thì cắt ở tên, giờ đứng sau vẫn còn. */
+  .au-ov:has(>.auj-lk){display:flex;align-items:center}
+  .au-ov>.auj-lk{min-width:0;overflow:hidden;text-overflow:ellipsis}
 }
 }
 /* Đè luật chung của nút và ô nhập (synchro-ds.css), vốn viết cho hộp thoại và trang Cài đặt. */

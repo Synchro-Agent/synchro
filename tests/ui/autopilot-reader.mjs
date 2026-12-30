@@ -71,7 +71,8 @@ createRoot(document.getElementById("app")).render(<App />);
 window.ready = true;
 `);
 const CSS = ["app/_shell/tokens.css", "app/_shell/globals.css", "app/_shell/glass.css", "app/_shell/synchro-ds.css",
-  "app/_shell/features.css", "ui/styles/efforttrack.css", "ui/styles/autopilot.css", "ui/styles/autopilot-job.css"]
+  "app/_shell/features.css", "ui/styles/efforttrack.css", "ui/styles/orchestra.css", "ui/styles/autopilot.css",
+    "ui/styles/autopilot-job.css"]
   .map((f) => fs.readFileSync(f, "utf8").replace(/^@import .*$/gm, "")).join("\n");
 
 // ---------------------------------------------------------------- dữ liệu mẫu
@@ -170,10 +171,24 @@ const LOG = { "r-shopee": ["Mở banhang.shopee.vn trong Chrome của bạn", "�
     "Chạy lệnh: npm test"],
 "r-stock": ["Đang tìm trên web “giá cổ phiếu FPT”", "Đang đọc trang web “hsx.vn”", "Đang đọc trang web “cafef.vn/fpt”",
   "Đang chạy code"] };
+// Tên việc, tiêu đề và câu tóm tắt dài hết cỡ, kèm sơ đồ nhóm của Orchestra: không gì được tràn hay đẩy nút đi.
+const LONG = "Tổng hợp tin tuyển dụng, đơn ứng tuyển, lịch phỏng vấn và phản hồi của từng trưởng bộ phận trong tuần";
+const orch = (live) => ({ v: 1, title: LONG, surface: "chat", phase: live ? "work" : "done", tokens: 48_000,
+  usd: 0, started: NOW - 5 * MIN, ended: live ? undefined : NOW - 1 * MIN, log: [],
+  members: [["boss", "Claude Opus 5.6"], ["staff", "Gemini 3.5 Pro"], ["intern", "GPT 5.6"]].map(([role, name], i) => ({
+    role, name, model: `m${i}`, status: live && i ? "working" : "done", tokens: 9000 })),
+  tasks: [["Đọc mail ứng tuyển", "staff"], ["So lịch phỏng vấn của các trưởng bộ phận", "intern"]].map(([title, role],
+    i) => ({
+    id: `b${i}`, title, role, model: `m${i + 1}`, name: ["Gemini 3.5 Pro", "GPT 5.6"][i], deps: [], tokens: 9000,
+    status: live ? "run" : "done", ms: 40_000 })) });
 const run = (x, o) => ({ sel: { k: "run", id: x.run }, data: data({ run: x, proposals: [], ...o }) });
 const STATES = {
   "02-ket-qua": run(R.stock), "02c-ket-qua-dang-hoi": run({ ...R.stock }, { proposals: [P.action] }),
-  "03-dang-chay": run(R.live), "04-loi": { sel: { k: "need", id: "r-deps" }, data: data() },
+  "02d-dai-co-nhom": run({ ...R.stock, title: LONG, line: `${LONG}, kèm việc cần bạn quyết trước thứ Sáu.`,
+    orch: orch() },
+    { proposals: Array.from({ length: 6 }, (_, i) => ({ ...P.action, id: `p${i}`, run: R.stock.run, title: LONG })) }),
+  "03-dang-chay": run(R.live), "03b-dang-chay-nhom": run({ ...R.live, title: LONG, orch: orch(true) }),
+    "04-loi": { sel: { k: "need", id: "r-deps" }, data: data() },
   "04b-loi-dang-nhap": run(R.sent), "05-cho-chrome": { sel: { k: "need", id: "wait_flight" }, data: data() },
   "06-dang-nhap": { sel: { k: "need", id: "login_Gemini" }, data: data() },
   "07-duyet-skill": { sel: { k: "need", id: "p-skill" }, data: data(), api: { admin: true } },
@@ -321,7 +336,8 @@ const load = async (name, o = {}) => {
 };
 
 // ---------------------------------------------------------------- mọi trạng thái, mọi bề rộng
-// Chữ của người dùng (tên việc, kết quả) giữ nguyên ngôn ngữ của họ: chỉ xét chữ của giao diện.
+// Chữ của người dùng (tên việc, kết quả, tên việc của nhóm trong nhãn của sơ đồ Orchestra) giữ nguyên ngôn ngữ của họ:
+// chỉ xét chữ của giao diện.
 const CHECK = `(() => {
   const box = document.querySelector(".au-panel").getBoundingClientRect(), W = innerWidth, out = [], raw = [],
     small = [];
@@ -351,7 +367,7 @@ const CHECK = `(() => {
   }
   for (const e of document.querySelectorAll(".au-panel [placeholder], .au-panel [aria-label]")) {
     for (const a of ["placeholder", "aria-label"]) if (/[ăâđêôơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]/i
-      .test(e.getAttribute(a) ?? "") && !e.closest(".au-bars")) raw.push(a + ": " + e.getAttribute(a));
+      .test(e.getAttribute(a) ?? "") && !e.closest(".au-bars,.orc")) raw.push(a + ": " + e.getAttribute(a));
   }
   const db = document.querySelector(".au-db"), df = document.querySelector(".au-df");
   return { out: [...new Set(out)], raw, small: [...new Set(small)], wide: document.documentElement.scrollWidth - W,
