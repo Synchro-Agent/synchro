@@ -239,5 +239,15 @@ export const TOOLS_VI2EN: Record<string, string> = {
   "Gói hiện tại không dùng được {from}, đã chuyển sang {to}.": "Your plan does not include {from}, so {to} is used.",
   "Thay cho {from}, giọng này không còn ở ElevenLabs.": "Replaces {from}, which is no longer at ElevenLabs.",
   "{from} đã ngừng, đã chuyển sang {to}.": "{from} has been retired, so {to} is used.", "Không có ‹Speech›": "None",
-  "{name}: xong": "{name}: done",
+  "{name}: xong": "{name}: done", "{n} người nói": "{n} speaker|{n} speakers",
+  "Đang mở bản chép": "Opening the transcript", "Đã chỉnh": "Adjusted", "Chạy ‹Speech›": "Run",
+  "Đã kết thúc cuộc gọi và tắt micro. Lời thoại nằm trong Đã tạo.":
+    "Call ended and the microphone is off. The transcript is under Created.",
+  // Nút và nhãn dùng ở nhiều công cụ
+  "Chi tiết giọng": "Voice details", "Thêm ý tưởng": "More ideas", "Về mặc định": "Reset",
+  "Để trống thì trợ lý chờ bạn nói trước": "Leave empty and the assistant waits for you to speak",
+  "Chọn nhiều": "Select", "Dùng giọng này": "Use this voice", "Lọc giọng": "Filter voices", "Về trang trước": "Back",
+  "Mẫu khác": "More samples", "Model không dùng": "Models not in use", "giây ‹Speech›": "seconds",
+  "Tới {n} tệp, mỗi tệp tới {m} MB": "Up to {n} files, {m} MB each", "{name}, bản {n}": "{name}, version {n}",
+  "Tệp khác": "Another file",
 };

@@ -8,6 +8,7 @@ import { PhIcon } from "../phicon";
 import type { Cost, Swap, ToolKey } from "../../shared/types/speechfollow";
 import { useMyVoices, type Voice } from "./client";
 import { Extras, FormatRow, H2, ModelRow, SwapNote, type Values } from "./controls";
+import { seedOf } from "../../shared/speech/follow/seed";
 import { creditsFor, extraValues, savedModel, toolInfo, useCatalogState } from "./follow";
 import { useFrameInfo } from "./frame";
 import { Hear, Stroke, type StrokeVoice } from "./stroke";
@@ -16,7 +17,7 @@ import { useVoiceFind } from "./voicefind";
 
 const swapText = (s: Swap) => tf(s.why === "plan" ? "Gói hiện tại không dùng được {from}, đã chuyển sang {to}."
   : s.kind === "voice" ? "Thay cho {from}, giọng này không còn ở ElevenLabs."
-    : "{from} đã ngừng, đã chuyển sang {to}.", { from: s.from, to: s.to });
+    : "{from} đã ngừng, đã chuyển sang {to}.", { from: seedOf(s.from)?.name ?? s.from, to: s.to });
 /** Model, thông số mới và định dạng của một công cụ. fields: phần gửi kèm lời gọi. */
 export function useModel(tool: ToolKey) {
   const { cat, ready } = useCatalogState(), info = toolInfo(cat, tool);

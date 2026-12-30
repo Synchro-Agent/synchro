@@ -158,7 +158,8 @@ function Form({ tool, off, go, admin }: { tool: Tool; off: boolean } & Pick<Tool
   const cost = tool.cost && (tool.cost.per === "char" || tool.cost.per === "run")
     ? creditsFor(tool.cost, { chars }) : null;
   const gone = off ? "Công cụ này vừa tắt." : undefined;
-  const act = { label: tool.name, icon: "play", run: () => void start(), disabled: off, price: cost ?? tool.cost,
+  const act = { label: trc("Chạy", "Speech"), icon: "play", run: () => void start(), disabled: off,
+    price: cost ?? tool.cost ?? undefined,
     busy: busy ? { since: busy } : null,
     note: gone ?? (tool.cost ? undefined : "Chưa rõ giá. Trừ theo số ElevenLabs báo khi xong.") };
   return <Screen page={page} rack={rack} act={act} deck={lanes.length
