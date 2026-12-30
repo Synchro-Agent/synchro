@@ -5,6 +5,6 @@ import dynamic from "next/dynamic";
 import type { PaneDef, PaneProps } from "../frame/panes";
 
 export const screenPane: PaneDef = {
-  k: "screen", label: "Màn hình", icon: "Monitor", when: (c) => c.desk && c.panels.includes("computer"),
+  k: "screen", label: "Màn hình máy Mac", icon: "Monitor", when: (c) => c.desk && c.panels.includes("computer"),
   View: dynamic<PaneProps>(() => import("./screen").then((m) => m.ScreenPane), { ssr: false }),
 };

@@ -6,7 +6,7 @@ import * as I from "../../icons";
 import { tf, tr } from "../../i18n";
 import type { PermMode } from "../../../shared/types/code";
 import { Popper, useMenu } from "../menus";
-import { DOWNLOAD, PERM_LABEL, useMode } from "./mode";
+import { DOWNLOAD, permName, useMode } from "./mode";
 
 // tone: tên tông màu của Prism (safe, edit, turbo); nó không biết tông nào khác.
 const PERMS: { k: PermMode; desc: string; tone: string }[] = [
@@ -32,7 +32,7 @@ export function PermMenu({ sid, mode, allow, setMode, resetAllow, bypass, say, o
 }) {
   const { open, setOpen, ref } = useMenu();
   const ui = useMode({ sid, mode, setMode, say });
-  const name = tr(PERM_LABEL[ui.mode]);
+  const name = permName(ui.mode);
   const tone = PERMS.find((p) => p.k === ui.mode)?.tone ?? "turbo";
   const locked = (k: PermMode) => (k === "full" && ui.old)
     || (!bypass && (k === "auto" || (k === "full" && !ui.onMac)));
@@ -44,7 +44,7 @@ export function PermMenu({ sid, mode, allow, setMode, resetAllow, bypass, say, o
         className="agy-overlay-item cs-perm-row" onClick={() => { if (!off) { setOpen(false); ui.pick(k); } }}>
         <span data-icon="" className="cs-perm-i">{permIcon(k)}</span>
         <span className="cs-perm-t">
-          <b>{tr(PERM_LABEL[k])}</b>
+          <b>{permName(k)}</b>
           <em>{off && !(k === "full" && ui.old)
             ? tr("Đang tắt ở Cài đặt → Quyền và an toàn (Cho phép chế độ Tự động).") : tr(desc)}</em>
         </span>
@@ -67,7 +67,7 @@ export function PermMenu({ sid, mode, allow, setMode, resetAllow, bypass, say, o
               chọn. */}
           <div data-testid="permissions-menu" role="menu" className="cs-menu cs-perm">
             {PERMS.map((p) => row(p.k, p.tone, p.desc))}
-            <div className="cs-perm-full" role="group" aria-label={tr(PERM_LABEL.full)}>
+            <div className="cs-perm-full" role="group" aria-label={permName("full")}>
               {row("full", "turbo", ui.old ? FULL_OLD : ui.onMac ? FULL_MAC : FULL_WEB)}
               {!ui.onMac && !ui.old && (
                 <p className="cs-perm-note">{tr("Ứng dụng và màn hình cần Synchro trên máy Mac.")}{" "}

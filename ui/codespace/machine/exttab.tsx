@@ -112,8 +112,9 @@ export function ExtTab({ say }: { say: Say }) {
     </Card>
     <Card title={tr("Cài và cập nhật")}>
       <Line t={tr("Tiện ích Synchro")} d={<>{st.latest && tf("Bản mới nhất {v}.", { v: st.latest })}{" "}
-        {olds.length ? <span className="cs-setdlg-warn">{tf("{names} đang dùng bản cũ. Tải về, chép đè vào thư mục cũ "
-          + "rồi bấm tải lại ở trang tiện ích.", { names: [...new Set(olds.map((d) => d.name))].join(", ") })}</span>
+        {olds.length ? <span className="cs-setdlg-warn">{tf(
+          "{names} đang dùng bản cũ. Tải về, chép đè vào thư mục cũ rồi bấm tải lại ở trang tiện ích.",
+          { names: [...new Set(olds.map((d) => d.name))].join(", ") })}</span>
           : tr("Dùng cho Chrome, Edge, Brave.")}</>}>
         <a className="cs-setdlg-btn" href="/api/browser/ext/download" download>
           <I.Download size={14} />{tr("Tải về")}</a></Line>

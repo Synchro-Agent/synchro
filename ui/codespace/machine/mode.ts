@@ -6,11 +6,11 @@ import { useEffect, useRef } from "react";
 import type { PermMode } from "../../../shared/types/code";
 import { desk, useDesk } from "../../desktop/bridge";
 import { setLowerNext, useLowerNext, useMachine } from "../../desktop/machine";
-import { tr } from "../../i18n";
+import { tr, trc } from "../../i18n";
 
-export const PERM_LABEL: Record<PermMode, string> = {
-  ask: "Hỏi trước", edits: "Tự sửa tệp", auto: "Tự động", full: "Toàn quyền",
-};
+export const PERMS: PermMode[] = ["ask", "edits", "auto", "full"];
+export const permName = (m: PermMode): string => (m === "ask" ? tr("Hỏi trước") : m === "edits" ? tr("Tự sửa tệp")
+  : m === "auto" ? tr("Tự động") : trc("Toàn quyền", "mức quyền"));
 export const DOWNLOAD = "/download";
 
 export type ModeUi = {
@@ -31,7 +31,7 @@ export function useMode({ sid, mode, setMode, say }: {
   const old = !!app && !app.machine;
   const full = !!mac?.full && !(low && sid === null);
   const shown: PermMode = full ? "full" : mode === "full" && (mac || old) ? "auto" : mode;
-  const said = (m: PermMode) => say(`${tr("Chế độ quyền")}: ${tr(PERM_LABEL[m])}`);
+  const said = (m: PermMode) => say(`${tr("Chế độ quyền")}: ${permName(m)}`);
   // Người dùng bỏ Toàn quyền ở chỗ khác (menu của app, cài đặt) khi lượt đang chạy: lượt này cũng phải siết lại ngay.
   const was = useRef({ chat, full });
   useEffect(() => {

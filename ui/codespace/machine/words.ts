@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only (phần nối của Levitate với Obsidian Prism, xem ui/codespace/README.md)
-// Một bước điều khiển máy hay Chrome nói bằng lời thường: "Đang bấm Lưu trong Notes", không phải tên công cụ.
+// Một bước điều khiển máy hay Chrome nói bằng lời thường: "Đang chọn Lưu ở Ghi chú", không phải tên công cụ.
 import type { ToolStep } from "../../agentui";
 import { tf, tr } from "../../i18n";
 import { macText } from "../desk/macsteps";
@@ -8,14 +8,14 @@ const COMPUTER: Record<string, string> = {
   screenshot: "Đang xem màn hình", zoom: "Đang xem kỹ một góc màn hình", cursor: "Đang xem vị trí con trỏ",
   wait: "Đang chờ màn hình đổi", move: "Đang di chuột", click: "Đang bấm trên màn hình",
   double_click: "Đang bấm đúp trên màn hình", right_click: "Đang bấm chuột phải", drag: "Đang kéo thả",
-  scroll: "Đang cuộn", type: "Đang gõ chữ", key: "Đang bấm phím",
+  scroll: "Đang cuộn màn hình", type: "Đang gõ chữ", key: "Đang bấm phím",
 };
 const APP: Record<string, string> = {
   tree: "Đang đọc giao diện", press: "Đang bấm nút", set_value: "Đang điền ô", menu: "Đang chọn trong menu",
 };
 const APPS: Record<string, string> = {
   running: "Đang xem các ứng dụng đang chạy", installed: "Đang xem các ứng dụng đã cài",
-  open: "Đang mở ứng dụng", focus: "Đang chuyển sang", hide: "Đang ẩn", quit: "Đang thoát",
+  open: "Đang mở ứng dụng", focus: "Đang chuyển sang", hide: "Đang ẩn ứng dụng", quit: "Đang thoát ứng dụng",
   windows: "Đang xem các cửa sổ",
 };
 const NAMES: Record<string, string> = {
@@ -33,7 +33,7 @@ export function macWords(s: ToolStep, app = ""): string {
     const what = tr(APP[act] ?? "Đang dùng ứng dụng");
     const path = Array.isArray(i.path) ? i.path.map(text).filter(Boolean).at(-1) : "";
     const verb = path ? tf("Đang chọn {name}", { name: path }) : what;
-    return at ? tf("{verb} trong {app}", { verb, app: at }) : verb;
+    return at ? tf("{verb} ở {app}", { verb, app: at }) : verb;
   }
   if (s.name === "apps") {
     const verb = tr(APPS[act] ?? "Đang dùng ứng dụng");

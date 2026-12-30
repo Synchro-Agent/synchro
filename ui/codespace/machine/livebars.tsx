@@ -61,7 +61,7 @@ function Bar({ c, kind, text, paused, onPause, onResume, onStop, log }: {
           </Popper>}
         </div>
         {act && <Act id={paused ? "resume" : "pause"} icon={paused ? <I.Play size={14} /> : <I.Pause size={14} />}
-          label={paused ? tr("Tiếp tục") : tr("Tạm dừng")} run={act} />}
+          label={paused ? trc("Tiếp tục", "tạm dừng") : tr("Tạm dừng")} run={act} />}
         <Act id="stop" icon={<I.Stop size={12} />} label={tr("Dừng")} run={onStop} />
       </div>
     </div>

@@ -6,15 +6,14 @@ import type { CodePrefs } from "../../codesync";
 import { desk, useDesk } from "../../desktop/bridge";
 import { useMachine } from "../../desktop/machine";
 import { Badge, Card, Choice, Line, Toggle } from "../settingskit";
-import { DOWNLOAD, PERM_LABEL } from "./mode";
+import { DOWNLOAD, permName, PERMS } from "./mode";
 
 export function PermTab({ cp, save, say }: {
   cp: CodePrefs; save: (p: Partial<CodePrefs>) => void; say: (m: string) => void;
 }) {
   const mac = useMachine(null), app = useDesk();
   // Trên máy Mac, Toàn quyền có dòng riêng: nó do app bật và áp cho mọi phiên, không phải một mức nhớ ở máy chủ.
-  const perms = (Object.keys(PERM_LABEL) as CodePrefs["permMode"][])
-    .filter((k) => (k === "full" ? !app && cp.allowBypass : k !== "auto" || cp.allowBypass));
+  const perms = PERMS.filter((k) => (k === "full" ? !app && cp.allowBypass : k !== "auto" || cp.allowBypass));
   const full = (on: boolean) => {
     const api = desk()?.machine;
     if (!api) return;
@@ -57,7 +56,7 @@ export function PermTab({ cp, save, say }: {
         {!app && <>{" "}{tr("Ứng dụng và màn hình cần Synchro trên máy Mac.")}{" "}
           <a href={DOWNLOAD} target="_blank" rel="noopener">{tr("Tải về")}</a></>}</>}>
         <Choice label={tr("Quyền mặc định")} value={app && cp.permMode === "full" ? "auto" : cp.permMode}
-          set={(k) => save({ permMode: k })} options={perms.map((k) => [k, tr(PERM_LABEL[k])])} /></Line>
+          set={(k) => save({ permMode: k })} options={perms.map((k) => [k, permName(k)])} /></Line>
     </Card>
     <Card title={tr("An toàn và ngữ cảnh")}>
       <Line t={tr("Che thông tin bí mật")}

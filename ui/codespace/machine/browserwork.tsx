@@ -93,7 +93,7 @@ function Chrome({ c, w, state }: { c: SpaceCtx; w: Web; state: WebState }) {
       {(state === "acting" || state === "other") && v.holds && <button type="button" className="cs-setdlg-btn"
         onClick={() => void w.hold(true)}>{tr("Tạm dừng")}</button>}
       {state === "paused" && v.far && <button type="button" className="cs-setdlg-btn"
-        onClick={() => void w.hold(false)}>{tr("Tiếp tục")}</button>}
+        onClick={() => void w.hold(false)}>{trc("Tiếp tục", "tạm dừng")}</button>}
       {(state === "acting" || state === "paused") && <button type="button" className="cs-setdlg-btn"
         onClick={() => { c.stop(); w.stop(); }}>{tr("Dừng")}</button>}
       {state === "off" && <button type="button" className="cs-setdlg-btn"

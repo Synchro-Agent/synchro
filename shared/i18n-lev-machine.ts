@@ -1,7 +1,7 @@
 // Tiếng Anh cho Levitate: điều khiển máy và Chrome, quyền, thẻ Extension.
 export const LEV_MACHINE_VI2EN: Record<string, string> = {
   // Mức quyền (machine/permmenu.tsx, permtab.tsx, mode.ts)
-  "Toàn quyền": "Full control",
+  "Toàn quyền ‹mức quyền›": "Full control",
   "Tệp, lệnh, ứng dụng, màn hình và Chrome của bạn. Đọc trang web hay thư xong cũng không hỏi.":
     "Files, commands, apps, the screen and your Chrome. No questions even after reading web pages or mail.",
   "Cập nhật Synchro trên máy này để dùng Toàn quyền.": "Update Synchro on this Mac to use Full control.",
@@ -29,7 +29,6 @@ export const LEV_MACHINE_VI2EN: Record<string, string> = {
   "Về Tự động": "Back to Auto",
   "Xem ‹điều khiển máy›": "Watch",
   "Nhật ký ‹điều khiển máy›": "Log",
-  "Tiếp tục": "Continue",
   "Synchro trên máy này đang tạm dừng": "Synchro on this Mac is paused",
   "Đã tạm dừng trong Chrome của bạn": "Paused in your Chrome",
   "Bạn đã tạm dừng trong Chrome, bấm Tiếp tục ở đó": "You paused it in Chrome. Press Resume there",
@@ -42,7 +41,7 @@ export const LEV_MACHINE_VI2EN: Record<string, string> = {
   "Đang bấm đúp trên màn hình": "Double-clicking on the screen",
   "Đang bấm chuột phải": "Right-clicking",
   "Đang kéo thả": "Dragging",
-  "Đang cuộn": "Scrolling",
+  "Đang cuộn màn hình": "Scrolling",
   "Đang gõ chữ": "Typing",
   "Đang bấm phím": "Pressing keys",
   "Đang đọc giao diện": "Reading the window",
@@ -50,13 +49,13 @@ export const LEV_MACHINE_VI2EN: Record<string, string> = {
   "Đang điền ô": "Filling in a field",
   "Đang chọn trong menu": "Choosing from a menu",
   "Đang chọn {name}": "Choosing {name}",
-  "{verb} trong {app}": "{verb} in {app}",
+  "{verb} ở {app}": "{verb} in {app}",
   "Đang xem các ứng dụng đang chạy": "Listing running apps",
   "Đang xem các ứng dụng đã cài": "Listing installed apps",
   "Đang mở ứng dụng": "Opening",
   "Đang chuyển sang": "Switching to",
-  "Đang ẩn": "Hiding",
-  "Đang thoát": "Quitting",
+  "Đang ẩn ứng dụng": "Hiding",
+  "Đang thoát ứng dụng": "Quitting",
   "Đang xem các cửa sổ": "Listing windows",
   "Đang dùng Ghi chú": "Using Notes",
   "Đang dùng Lịch": "Using Calendar",
@@ -130,8 +129,7 @@ export const LEV_MACHINE_VI2EN: Record<string, string> = {
   "Kết nối Chrome của bạn trước.": "Connect your Chrome first.",
   "Đổi trong Chrome": "Change it in Chrome",
   // Khung Màn hình
-  "Màn hình ‹khung›": "Screen",
-  "Màn hình": "Screen",
+  "Màn hình máy Mac ‹khung›": "Mac screen",
   "Màn hình máy Mac": "The Mac's screen",
   "Phiên này ở Toàn quyền: không hỏi trước khi dùng ứng dụng và màn hình.":
     "This session has Full control: it doesn't ask before using apps and the screen.",

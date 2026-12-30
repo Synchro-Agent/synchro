@@ -8,8 +8,15 @@ import { desk } from "../../desktop/bridge";
 import type { ExtState } from "../../extlinks";
 import { chromeWords } from "./words";
 
-const STOPPED: Record<string, string> = {
-  denied: "Bị từ chối", blocked: "Bị chặn", paused: "Đang tạm dừng", locked: "Máy đang khóa", timeout: "Hết giờ chờ",
+const stopped = (decision: string): string | undefined => {
+  switch (decision) {
+    case "denied": return trc("Bị từ chối", "hoạt động");
+    case "blocked": return trc("Bị chặn", "hoạt động");
+    case "paused": return trc("Đang tạm dừng", "hoạt động");
+    case "locked": return trc("Máy đang khóa", "hoạt động");
+    case "timeout": return trc("Hết giờ chờ", "hoạt động");
+    default: return undefined;
+  }
 };
 export type LogRow = { at: number; text: string; bad?: boolean; note?: string };
 const time = (at: number) => new Date(at).toLocaleTimeString(locale(),
@@ -37,7 +44,7 @@ export function MacLog({ chat }: { chat: string | null }) {
     desk()?.activity().then((a) => {
       if (live) setRows(a.lines.filter((l) => l.chat === chat).sort((x, y) => y.ts - x.ts).slice(0, 40).map((l) => ({
         at: l.ts, text: l.summary || l.target || l.tool, bad: !l.ok,
-        note: STOPPED[l.decision] ? trc(STOPPED[l.decision], "hoạt động") : l.ok ? undefined : tr("Lỗi"),
+        note: stopped(l.decision) ?? (l.ok ? undefined : tr("Lỗi")),
       })));
     }, (e: unknown) => { console.warn("[code-space] nhật ký máy:", e); if (live) setRows([]); });
     return () => { live = false; };

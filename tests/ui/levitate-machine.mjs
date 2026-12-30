@@ -266,7 +266,7 @@ const inApp = async (o) => {
   await ev(`put({ step: step("app_ui", { action: "tree", app: "Ghi chú" }) })`);
   ok(await until(`!!${id("cs-live")}`), "chạm vào ứng dụng: dòng trạng thái hiện");
   await ev(`put({ step: step("app_ui", { action: "press", path: ["Lưu"] }) })`);
-  ok(await until(`${id("cs-live")}?.innerText.includes("Đang chọn Lưu trong Ghi chú")`),
+  ok(await until(`${id("cs-live")}?.innerText.includes("Đang chọn Lưu ở Ghi chú")`),
     "chọn lệnh: nói lệnh nào, trong ứng dụng nào",
     await text('[data-testid="cs-live"]'));
   await shot("dong-trang-thai-app");
