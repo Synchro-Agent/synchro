@@ -178,6 +178,12 @@ try {
       await text(".sx-paper"));
     await lab.press("Thêm người nói");
     ok(await count() === was + 1, "sang hội thoại lần nữa: các câu còn nguyên", await count());
+    const box = `[...document.querySelectorAll(".sx-sl1")].map((e) => e.querySelector("[contenteditable],textarea"))`;
+    const tall = `(() => { const l = ${box}.map((e) => e.offsetHeight); return [l[0], l.at(-1)]; })()`;
+    await t.ev(`${box}.at(-1).focus()`);
+    await t.type(" Tin gì thế?".repeat(24)); await sleep(200);
+    const [low, high] = await t.ev(tall);
+    ok(low < 60 && high > low * 2, "câu ngắn chỉ cao một dòng, câu dài cao theo chữ", [low, high]);
     state.items = [TALK()];
     await tts(); await openMade("Ê, cậu");
     ok(await count() === 4 && /2 lượt nói/.test(await text(".sx-deck")), "mở bản hội thoại: bốn câu, mỗi người một làn",
@@ -337,6 +343,16 @@ try {
     ok((await text(".sx-paper")).startsWith("Sáng nào bà Tư"), "đi rồi về: chữ còn nguyên", await text(".sx-paper"));
     await lab.main(); await sleep(400);
     ok(lab.last("POST tts")?.voice === "bacsau", "gửi giọng vừa chọn", lab.last("POST tts"));
+    // Danh sách chỉ mang phần đầu của bài dài: mở lại phải lấy bản đủ, lấy không được thì không dán nửa bài.
+    const long = "Đoạn văn dài phải còn nguyên. ".repeat(250).trim();
+    const cut = item("dai", "tts", "Đoạn văn dài", 15,
+      { meta: { text: long.slice(0, 5000), more: true, voice: "maianh" } });
+    over["GET items"] = (q) => (q.id ? { http: 503, error: "Máy chủ đang bận." } : { items: [cut] });
+    await tts(); await lab.type(".sx-paper", "Bài đang viết."); await openMade("Đoạn văn dài");
+    ok(await text(".sx-paper") === "Bài đang viết.", "bài dài lấy không được: bài đang viết còn nguyên");
+    over["GET items"] = (q) => (q.id ? { item: cut, data: { text: long } } : { items: [cut] });
+    await openMade("Đoạn văn dài");
+    ok(await text(".sx-paper") === long, "mở lại bài dài: đủ cả bài", (await text(".sx-paper")).length);
   });
 
   await step("13. Điện thoại: tấm việc, tấm tùy chỉnh, bàn nghe gọn và đầy màn", async () => {
@@ -352,6 +368,28 @@ try {
     ok(await has(".sx-full"), "bàn nghe đầy màn");
     await t.key("Escape"); await sleep(400);
     ok(!(await has(".sx-full")), "Esc: đóng");
+  });
+
+  await step("16. Tên người nói lưu theo bản chép; bản gốc còn phát được sau khi chọn tệp khác", async () => {
+    state.items = [item("t1", "stt", "Họp tuần", 18, { meta: { lang: "vie" } })];
+    await lab.open("stt", "file"); await openMade("Họp tuần");
+    await lab.type(".sx-nm input", "Chị Lan");
+    await lab.press("Khớp lời", ".sx-tabl"); await sleep(300);
+    ok(Object.values(lab.last("POST items/names")?.names ?? {})[0] === "Chị Lan", "đổi tên rồi đi ngay: tên đã gửi lưu",
+      lab.last("POST items/names"));
+    await lab.press("Từ tệp", ".sx-tabl"); await openMade("Họp tuần");
+    ok(await t.ev(`document.querySelector(".sx-nm input")?.value`) === "Chị Lan", "mở lại: vẫn là tên đã đặt");
+    await lab.open("changer"); await lab.file("ban-mot.wav");
+    await lab.main(); await t.until(`document.querySelectorAll(".sx-deck .sx-wv[data-lane]").length > 1`, 6000);
+    await blur(); await t.key(" "); await sleep(200);
+    let first = "";
+    for (const k of ["1", "2"]) {
+      await t.key(k); await sleep(150);
+      if ((await now()).src?.startsWith("blob:")) first = (await now()).src;
+    }
+    await lab.file("ban-hai.wav"); await sleep(300);
+    ok(first && await t.ev(`fetch(${s(first)}).then(() => true, () => false)`),
+      "chọn tệp khác: bản gốc của kết quả cũ vẫn phát được", first);
   });
 
   const more = (chapters) => item("b1", "book", "Chuyện con hẻm", 44, { seed: 3, meta: { status: "done", chapters } });
