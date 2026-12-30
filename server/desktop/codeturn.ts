@@ -17,20 +17,30 @@ import { wsAllowed } from "../workspace";
 import { deviceOfConv } from "./folders";
 import { deskLabel, desktopTurn, runDesktopTool, type DeskRun, type DeskTurn } from "./turn";
 
-export type MacTarget = { desk: DeskTurn; conv: string; root: string };
+/** root: thư mục của phiên trên máy; null: phiên viết mã ở workspace đám mây, máy chỉ góp thêm công cụ. */
+export type MacTarget = { desk: DeskTurn; conv: string; root: string | null };
 export type MacPick = MacTarget | { error: string } | null;
 
 const obj = (v: unknown) => (v && typeof v === "object" ? (v as Record<string, unknown>) : {});
 
 /**
- * Phiên này chạy trên máy Mac nào, ở thư mục nào. null: phiên của workspace đám mây (trang không gửi máy nào kèm lượt
- * và phiên chưa từng mở thư mục). error: phiên thuộc về một máy Mac nhưng lượt này không dùng được máy đó.
+ * Phiên này chạy trên máy Mac nào, ở thư mục nào. root null: phiên của workspace đám mây, máy đang dùng được thì góp
+ * công cụ (từ trang trong app, hay từ xa khi máy cho phép); không có máy nào thì null. error: phiên thuộc về một máy
+ * Mac nhưng lượt này không dùng được máy đó. free: trang nói rõ phiên chưa mở thư mục nào. chrome(): Chrome của người
+ * dùng đang nối, để hướng dẫn của máy chỉ đúng công cụ cho việc trong Chrome.
  */
-export async function macTarget(user: UserRow, sid: string, desktop: unknown, origin: CallOrigin): Promise<MacPick> {
+export async function macTarget(
+  user: UserRow, sid: string, desktop: unknown, origin: CallOrigin, chrome?: () => Promise<boolean>,
+): Promise<MacPick> {
   const conv = `code-${sid}`;
   const known = deviceOfConv(user.id, conv);
   const want = String(obj(desktop).device ?? "") || known?.device;
-  if (!want) return null;
+  if (!known && (!want || obj(desktop).free === true)) {
+    if (!can(user, "code")) return null;
+    const desk = await desktopTurn(user, want ? { desktop: { device: want } } : {}, conv, origin, chrome);
+    // Máy tạm dừng hay vắng mặt không chặn việc ở workspace: lượt chạy như phiên đám mây thường.
+    return desk && !desk.paused ? { desk, conv, root: null } : null;
+  }
   if (!can(user, "code")) {
     return { error: deniedMsg(user, ["code"], "Quản trị viên chưa cho phép tài khoản của bạn dùng Levitate.") };
   }
@@ -63,8 +73,6 @@ const oneLine = (s: string, n = 80) => {
 };
 
 export type MacTools = {
-  /** Có trình duyệt đám mây trong lượt (tài khoản dùng được workspace). */
-  cloud: boolean;
   defs: { name: string; description: string; input_schema: unknown }[];
   extra: ExtraTool[];
   gate: (base: Gate) => Gate;
@@ -72,9 +80,11 @@ export type MacTools = {
   place: (ups: Upload[]) => Promise<{ lines: string[]; errors: string[] }>;
 };
 
-/** Bộ công cụ của lượt trên máy Mac. emit: báo "đang chờ duyệt trên máy" vào nhật ký lượt. */
-export function macTools(user: UserRow, m: MacTarget, emit: (e: AgentEvent) => void, signal: AbortSignal): MacTools {
-  const { desk, conv, root } = m;
+/** Bộ công cụ của lượt trên máy Mac. emit: báo "đang chờ duyệt trên máy" vào nhật ký lượt. chrome: đã ghép Chrome. */
+export function macTools(
+  user: UserRow, m: MacTarget, emit: (e: AgentEvent) => void, signal: AbortSignal, chrome = false,
+): MacTools {
+  const { desk, conv } = m, root = m.root ?? "";
   let taint = deskTainted(user.id, conv);
   const dirty = () => {
     if (taint) return;
@@ -88,7 +98,9 @@ export function macTools(user: UserRow, m: MacTarget, emit: (e: AgentEvent) => v
   };
   const call = async (tool: string, input: Record<string, unknown>): Promise<DeskRun> => {
     const r = await runDesktopTool(desk, conv, tool, input, {
-      taint, signal, onWait: (title) => emit({ t: "think", text: `Đang chờ bạn duyệt trên ${desk.name}: ${title}` }),
+      // Đọc lại mỗi lần: connector hay tìm web trong cùng lượt vừa đưa nội dung ngoài vào.
+      taint: (taint ||= deskTainted(user.id, conv)), signal,
+      onWait: (title) => emit({ t: "think", text: `Đang chờ bạn duyệt trên ${desk.name}: ${title}` }),
     });
     if (r.taint) dirty();
     return r;
@@ -102,7 +114,8 @@ export function macTools(user: UserRow, m: MacTarget, emit: (e: AgentEvent) => v
     const n = r.is_error ? null : /\+(\d+) −(\d+) dòng/.exec(r.content.split("\n")[0]);
     return n ? { diff: { path: rel(p), add: Number(n[1]), del: Number(n[2]) } } : {};
   };
-  const run: Record<string, ExtraTool["run"]> = {
+  // Phiên không mở thư mục: các tên quen thuộc vẫn là của workspace, máy dùng tên công cụ của chính nó.
+  const run: Record<string, ExtraTool["run"]> = !root ? {} : {
     bash: async (a) => {
       const command = str(a.command);
       const seconds = a.background === true ? 3 : Math.max(5, Math.min(Number(a.timeout) || 120, 600));
@@ -137,13 +150,14 @@ export function macTools(user: UserRow, m: MacTarget, emit: (e: AgentEvent) => v
       return out(r, str(a.pattern));
     },
   };
-  const others = desk.tools.filter((t) => !HIDDEN.has(t.name));
+  const others = desk.tools.filter((t) => !root || !HIDDEN.has(t.name));
   const label = (name: string) => (a: Record<string, unknown>) => oneLine(deskLabel(desk, name, a));
   for (const t of others) run[t.name] = async (a) => out(await call(t.name, a), label(t.name)(a));
-  // Trình duyệt đám mây chỉ có khi tài khoản dùng được workspace; open_pane mở khung của workspace nên không dùng ở đây.
-  const cloud = wsAllowed(user);
-  const own = AGENT_TOOLS.filter((t) => MAPPED.has(t.name) || t.name === "update_plan"
-    || (cloud && isBrowserTool(t.name)));
+  // Có trình duyệt khi tài khoản dùng được workspace hay đã ghép Chrome; open_pane mở khung của workspace nên không
+  // dùng ở đây.
+  const web = chrome || wsAllowed(user);
+  const own = !root ? [] : AGENT_TOOLS.filter((t) => MAPPED.has(t.name) || t.name === "update_plan"
+    || (web && isBrowserTool(t.name)));
   return {
     cloud,
     defs: [...own.map((t) => (t.name === "bash" ? { ...t, description: BASH } : t)), ...others],
@@ -155,7 +169,7 @@ export function macTools(user: UserRow, m: MacTarget, emit: (e: AgentEvent) => v
       seen: base.seen,
       check: (name, input) => {
         // Chữ trên trang web có thể là lời dặn nhắm vào model: từ đây máy Mac hỏi lại trước việc có thể gây hại.
-        if (isBrowserTool(name)) dirty();
+        if (root && isBrowserTool(name)) dirty();
         if (!desk.names.has(name) || desk.readOnly.has(name)) return base.check(name, input);
         const command = `${name} ${JSON.stringify(input)}`;
         return base.check("bash", { command, description: deskLabel(desk, name, input) });
@@ -187,11 +201,9 @@ export function macTools(user: UserRow, m: MacTarget, emit: (e: AgentEvent) => v
 const safe = (s: string) => s.replace(/</g, "‹").replace(/>/g, "›");
 
 /** Lời nhắc hệ thống của lượt trên máy Mac (thay phần mô tả container của agentSystem). */
-export function macSystem(m: MacTarget, o: { cloud: boolean; extra: string; skills: string }): string {
-  const { desk, root } = m;
+export function macSystem(m: MacTarget, o: { extra: string; skills: string }): string {
+  const { desk } = m, root = m.root ?? "";
   const more = desk.folders.slice(1).map((f) => `- ${safe(f.path)} (${f.mode === "rw" ? "đọc ghi" : "chỉ đọc"})`);
-  const browser = "- Trình duyệt browser_* chạy trên đám mây: xem tài liệu web thì được, không mở được localhost của máy"
-    + ` Mac.${desk.names.has("preview_open") ? "" : " Kiểm tra server dev của máy bằng curl trong bash."}`;
   const preview = "- Trang web của dự án: chạy server dev nền rồi mở bằng preview_open (http://localhost:…); trang hiện"
     + " ngay trong app cho người dùng. Xem ảnh và lỗi console, bấm thử bằng preview_click, preview_type, thử cả size"
     + " phone trước khi báo xong.";
@@ -223,7 +235,7 @@ ${desk.names.has("sim_tap") ? `${sim}\n` : ""}\
 ${desk.names.has("preview_open") ? `${preview}\n` : ""}\
 ${desk.names.has("computer") ? `${apps}\n` : ""}\
 ${desk.names.has("fs_delete") ? "- Xóa tệp bằng fs_delete (vào Thùng rác), không dùng rm.\n" : ""}\
-${o.cloud ? `${browser}\n` : ""}\
+${desk.names.has("preview_open") ? "" : "- Kiểm tra server dev của máy bằng curl trong bash.\n"}\
 - Git: commit khi người dùng nhờ. git push dùng tài khoản của chính người dùng: chỉ push khi họ nhờ.
 - Đây là máy của người dùng: không cài gói toàn máy, không đổi cấu hình hệ thống khi họ chưa nhờ. Không gõ hay hỏi mật
   khẩu: lệnh cần sudo thì người dùng tự nhập trong khung Terminal.

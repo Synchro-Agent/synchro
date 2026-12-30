@@ -166,11 +166,11 @@ try {
   ok(live.calls.at(-1).taint === true, "lượt sau của phiên vẫn nhớ");
 
   console.log("4. Lời nhắc, xóa phiên");
-  const sys = C.macSystem(mac, { cloud: false, extra: "QUY TẮC", skills: "" });
+  const sys = C.macSystem(mac, { extra: "QUY TẮC", skills: "" });
   ok(sys.includes(ROOT) && sys.includes("QUY TẮC") && !/container Debian/.test(sys), "lời nhắc nói đúng máy thật");
   ok(sys.split("</tree>").length === 2, "tên tệp không đóng được khối dữ liệu", sys.slice(0, 900));
   ok(/xcode_build/.test(sys), "máy có công cụ Xcode: lời nhắc nói dùng nó thay xcodebuild");
-  ok(!sys.includes("browser_"), "tài khoản không có workspace: không nhắc trình duyệt đám mây");
+  ok(!sys.includes("browser_"), "lời nhắc của máy không tự nói về trình duyệt");
   CS.deleteSession(u.id, Number(SID));
   ok(F.deviceOfConv(u.id, CONV) === null, "xóa phiên là xóa kết nối thư mục trên máy chủ");
 } finally {

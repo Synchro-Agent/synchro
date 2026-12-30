@@ -1,7 +1,8 @@
 import { bodyOf, current, getUser, handle, limit, sameOrigin } from "../../../server/authstore";
 import { agentInbox, inboxWake, ModelError, type AgentEvent } from "../../../server/agentcore";
 import { livePerms, tightenPerm } from "../../../server/approvals";
-import { effectivePerm, pickAgentModel, runAgentTurn, sessionMeta } from "../../../server/agentturn";
+import { pickAgentModel, runAgentTurn, sessionMeta } from "../../../server/agentturn";
+import { effectivePerm } from "../../../server/agentmachine";
 import { cleanPicks } from "../../../server/agentpowers";
 import { getPrefs, patchSession, type TurnNode } from "../../../server/codestore";
 import { liveCount, MAX_LIVE_RUNS } from "../../../server/runs/store-memory";
@@ -17,6 +18,7 @@ import type { Upload } from "../../../server/uploads";
 import { timed } from "../../../server/servertiming";
 import { drainingResponse } from "../../../server/drain";
 import { surfaceOf } from "../../../server/surface";
+import { chromeReady, hasDevice } from "../../../server/browserext";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -46,15 +48,18 @@ export const POST = handle(async (req: Request) => {
   try { sdir(sid); } catch { return Response.json({ error: "Phiên không hợp lệ." }, { status: 400 }); }
   // Phiên mở thư mục trên máy Mac chạy ở máy đó, không cần workspace đám mây; máy vắng mặt thì báo lỗi, không chạy nhầm
   // sang workspace. Nguồn của lượt theo phiên đăng nhập: chỉ phiên của Synchro Desktop là "từ chính máy này".
-  const mac = await macTarget(c.user, sid, desktop, c.session?.method === "desktop" ? "desktop" : "remote");
+  // Phiên chưa mở thư mục nào vẫn ở workspace, máy (nếu đang nối) chỉ góp công cụ.
+  const at = surfaceOf(req, c.session);
+  const mac = await macTarget(c.user, sid, desktop, c.session?.method === "desktop" ? "desktop" : "remote",
+    () => chromeReady(c.user.id, hasDevice(c.user.id), at));
   if (mac && "error" in mac) return Response.json({ error: mac.error }, { status: 503 });
-  if (!mac && !wsAllowed(c.user)) {
+  if (!mac?.root && !wsAllowed(c.user)) {
     return Response.json({ error: wsDenied(c.user) }, { status: 403 });
   }
   const msgs = (Array.isArray(messages) ? messages : []).slice(-30).map((m: { role: string; content: unknown }) => ({ role: m.role === "assistant" ? "assistant" : "user", content: String(m.content ?? "").slice(0, 100_000) }));
   const pick = await pickAgentModel(c.user, picked, msgs, wanted, ups.length, { code: true });
   if ("error" in pick) return Response.json({ error: pick.error, ...(pick.usageLimit ? { usageLimit: true } : {}) }, { status: pick.status });
-  const p = effectivePerm(c.user.id, perm);
+  const p = effectivePerm(c.user.id, perm, { surface: at, mac });
 
   // Một phiên chỉ chạy một lượt; lượt giờ không dừng theo kết nối nên phải chặn lượt thứ hai, và chặn một tài khoản giữ quá nhiều lượt nền.
   if (RunService.activeCode(c.user.id, sid)) return Response.json({ error: "Phiên này đang có một lượt chạy.", running: true }, { status: 409 });
@@ -85,7 +90,7 @@ export const POST = handle(async (req: Request) => {
       try {
         const out = await withSlot(slot, () => runAgentTurn({ user: c.user, sid, pick, system: String(system), messages: msgs, project, skills: !!wantSkills, emit, signal,
           inbox: () => box.splice(0), wake: inboxWake(box), perm: p, files: ups, mode, team: rawTeam === true, mac,
-          picks: cleanPicks(picks), surface: surfaceOf(req, c.session), node: node?.id,
+          picks: cleanPicks(picks), surface: at, node: node?.id,
           onStop: () => { RunService.stopCode(c.user.id, sid); } }));
         text = out.text; d = out.d;
         const left = box.splice(0);
@@ -102,7 +107,7 @@ export const POST = handle(async (req: Request) => {
       if (!getUser(c.user.id)) return;
       // Xếp phiên (cần bạn / chờ xem lại / xong) và gợi ý câu nhắn tiếp: người dùng thấy ngay ở danh sách phiên và khung soạn tin.
       try {
-        const m = await sessionMeta(c.user, { d: mac ? undefined : d ?? sdir(sid), ask, reply: text, stopped: signal.aborted, error, edited: [...edited] });
+        const m = await sessionMeta(c.user, { d: mac?.root ? undefined : d ?? sdir(sid), ask, reply: text, stopped: signal.aborted, error, edited: [...edited] });
         if (m) {
           if (getPrefs(c.user.id).sync) patchSession(c.user.id, Number(sid), { state: m.state, reason: m.reason, suggest: m.suggest });
           emit({ t: "meta", state: m.state, reason: m.reason, suggest: m.suggest });
@@ -135,7 +140,9 @@ export const PATCH = handle(async (req: Request) => {
   if (!c) return Response.json({ error: "Bạn cần đăng nhập." }, { status: 401 });
   try { sameOrigin(req); } catch { return Response.json({ error: "Yêu cầu không hợp lệ." }, { status: 403 }); }
   const b = (await bodyOf(req)) as { sid?: unknown; perm?: unknown };
-  const applied = tightenPerm(`${c.user.id}:${String(b.sid ?? "")}`, effectivePerm(c.user.id, b.perm));
+  // Không kèm máy Mac: từ app thì "full" thành Tự động, đường này chỉ siết xuống.
+  const next = effectivePerm(c.user.id, b.perm, { surface: surfaceOf(req, c.session) });
+  const applied = tightenPerm(`${c.user.id}:${String(b.sid ?? "")}`, next);
   return Response.json({ applied });
 });
 

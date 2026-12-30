@@ -40,9 +40,28 @@ export async function noteServer() {
   return { url: `http://127.0.0.1:${srv.address().port}/mcp`, got };
 }
 
-export async function openPowers({ more = [] } = {}) {
+/** Một câu trả lời kiểu Anthropic, nguyên khối hay chảy từng đoạn tùy yêu cầu. */
+function speak(s, q, text) {
+  const usage = { input_tokens: 10, output_tokens: 10 }, head = { id: "msg_lab", type: "message", role: "assistant",
+    model: q.model, stop_reason: null, stop_sequence: null, usage };
+  if (!q.stream) {
+    s.writeHead(200, { "content-type": "application/json" });
+    return s.end(JSON.stringify({ ...head, stop_reason: "end_turn", content: [{ type: "text", text }] }));
+  }
+  s.writeHead(200, { "content-type": "text/event-stream" });
+  for (const e of [{ type: "message_start", message: { ...head, content: [] } },
+    { type: "content_block_start", index: 0, content_block: { type: "text", text: "" } },
+    { type: "content_block_delta", index: 0, delta: { type: "text_delta", text } },
+    { type: "content_block_stop", index: 0 },
+    { type: "message_delta", delta: { stop_reason: "end_turn", stop_sequence: null }, usage },
+    { type: "message_stop" }]) s.write(`event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`);
+  return s.end();
+}
+
+/** plan: false thì tài khoản chỉ có khóa API, không đăng nhập gói nào. */
+export async function openPowers({ more = [], relay, plan = true } = {}) {
   process.env.MCP_ALLOW_PRIVATE = "1";
-  const S = await openServer({ more: ["server/connectors", "server/mcpbridge", "server/convtrust", "server/brain",
+  const S = await openServer({ relay, more: ["server/connectors", "server/mcpbridge", "server/convtrust", "server/brain",
     "ai/cli_auth", ...more] });
   const HOME = process.env.SYNCHRO_ENGINE_HOME, BIN = path.join(HOME, ".local", "bin");
   fs.mkdirSync(BIN, { recursive: true });
@@ -77,12 +96,13 @@ export async function openPowers({ more = [] } = {}) {
   process.env.SYNCHRO_INTERNAL_URL = `http://127.0.0.1:${port}`;
   serveBridge(S.m["server/mcpbridge"], port);
   let n = 100;
-  /** Chạy một lượt. on(e): trả lời thẻ ngay khi nó hiện (hàm nhận sự kiện, trả thân của /api/approve hoặc null). */
+  /** Chạy một lượt. from: "desktop" là gửi từ app Mac. on(e): trả lời thẻ ngay khi nó hiện (hàm nhận sự kiện, trả thân của /api/approve hoặc null). */
   const turn = async (o) => {
     const sid = o.sid ?? String(++n), evs = [], answers = [];
     const ctl = new AbortController();
     const res = await S.call("POST", "/api/agent", { system: "", perm: { mode: "ask", allow: [] }, node: { id: n, user: o.text },
-      messages: [...(o.before ?? []), { role: "user", content: o.text }], model: o.model ?? API, ...o.body, sid }, ctl.signal);
+      messages: [...(o.before ?? []), { role: "user", content: o.text }], model: o.model ?? API, ...o.body, sid }, ctl.signal,
+      o.from);
     if (!res.ok) throw new Error(`POST /api/agent ${res.status}: ${await res.text()}`);
     const dec = new TextDecoder();
     // Lượt treo thì bài thử phải nói được đang kẹt ở đâu, không đứng im.

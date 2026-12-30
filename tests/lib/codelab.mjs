@@ -25,13 +25,16 @@ const ROUTES = { "/api/agent": "app/api/agent/route", "/api/code/sessions": "app
   "/api/ws": "app/api/ws/route" };
 
 /** Máy chủ. ran: các lệnh workspace đã nhận; call: một yêu cầu tới route thật, từ thiết bị bất kỳ của tài khoản. more: các
- *  mô-đun máy chủ khác mà bài thử cần, nạp cùng bản với route. */
-export async function openServer({ more = [] } = {}) {
+ *  mô-đun máy chủ khác mà bài thử cần, nạp cùng bản với route. relay(đường dẫn, thân): trả lời thay dịch vụ workspace
+ *  (máy Mac, tiện ích Chrome, trình duyệt đám mây); không trả gì thì là workspace thường. */
+export async function openServer({ more = [], relay } = {}) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "synchro-codelab-")), ran = [];
   process.once("exit", () => fs.rmSync(tmp, { recursive: true, force: true }));
   const ws = http.createServer(async (q, s) => {
     let body = "";
     for await (const c of q) body += c;
+    const given = relay?.(q.url, JSON.parse(body || "{}"));
+    if (given) { s.setHeader("content-type", "application/json"); return s.end(`${JSON.stringify(given)}\n`); }
     const cmd = JSON.parse(body || "{}").env?.SYN_CMD;
     if (cmd) ran.push(cmd);
     // "sleep n" chạy lâu thật, để bài thử kịp bấm khi lượt đang ở giữa.
@@ -55,13 +58,15 @@ export async function openServer({ more = [] } = {}) {
   const AS = m.authstore, id = AS.createUser({ email: "lab@synchro.test", name: "Lab", verified: true }).id;
   AS.db().prepare("UPDATE users SET role = 'admin' WHERE id = ?").run(id);
   const user = AS.getUser(id);
-  const cookie = AS.createSession(user, new Request("http://localhost/"), "password").split(";")[0];
-  const call = async (method, p, body, signal) => {
+  const cookieOf = (how) => AS.createSession(user, new Request("http://localhost/"), how).split(";")[0];
+  const cookies = { password: cookieOf("password"), desktop: cookieOf("desktop") };
+  /** how: đăng nhập trên web hay trong app Mac. */
+  const call = async (method, p, body, signal, how = "password") => {
     const u = new URL(p, "http://localhost"), h = m[ROUTES[u.pathname]]?.[method];
     if (!h) return new Response("{}", { status: 404 });
     return h(new Request(u, { method, signal, body: typeof body === "string" ? body : JSON.stringify(body),
-      headers: { host: "localhost", origin: "http://localhost", cookie, "content-type": "application/json",
-        accept: "text/event-stream" } }), { params: Promise.resolve({}) });
+      headers: { host: "localhost", origin: "http://localhost", cookie: cookies[how],
+        "content-type": "application/json", accept: "text/event-stream" } }), { params: Promise.resolve({}) });
   };
   return { m, user, call, ran, tmp, mock, prefs: (p) => m["server/codestore"].setPrefs(user.id, p) };
 }
