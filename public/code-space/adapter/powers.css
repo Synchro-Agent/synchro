@@ -173,3 +173,76 @@
 @media (max-width:640px){
   .cs-wf-row,.cs-wf-file-b{min-height:44px}
 }
+
+/* Các mục của Synchro ở thanh bên: cùng nhịp với nút Phiên mới. */
+.cs-nav-i{position:relative;display:flex;align-items:center;gap:8px;width:100%;min-height:30px;padding:4px 8px;border:0;
+  border-radius:9px;background:none;color:var(--secondary-foreground);font:inherit;font-size:13.5px;text-align:left;
+  cursor:pointer}
+.cs-nav-i>svg{flex:none}
+.cs-nav-i>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cs-nav-i:hover,.cs-nav-i[aria-current]{background:var(--secondary);color:var(--foreground)}
+
+/* Một mục mở trong vùng hội thoại. Hội thoại bên dưới giữ nguyên chỗ cuộn nhưng không hiện và không nhận phím. */
+.cs-mainbody{position:relative}
+.cs-mainbody[data-place]>:is(.cs-head,.cs-work,.cs-wsnote){visibility:hidden}
+.cs-place{position:absolute;inset:0;z-index:4;display:flex;flex-direction:column;min-width:0;background:var(--background);
+  outline:none;animation:cs-place-in .16s ease-out}
+@keyframes cs-place-in{from{opacity:0}}
+.cs-place-h{flex:none;display:flex;align-items:center;gap:8px;height:44px;padding:0 10px 0 var(--cs-lead,14px)}
+.cs-place-h h2{margin:0;min-width:0;font-size:13.5px;font-weight:450;overflow:hidden;text-overflow:ellipsis;
+  white-space:nowrap}
+.cs-place-b{flex:1;min-height:0;display:flex;flex-direction:column;container:cs-place / inline-size}
+.cs-place-err{flex:1;display:grid;place-content:center;justify-items:center;gap:12px;padding:24px;
+  color:var(--muted-foreground);font-size:13.5px}
+.cs-place-err p{margin:0}
+.cs-proj-go{display:flex;flex-wrap:wrap;gap:8px}
+
+/* Màu và chữ mà các thành phần của Synchro đọc, lấy từ bảng màu đang dùng của Levitate. Hộp thoại và menu của chúng gắn
+   thẳng vào body nên cùng một bảng đó. Tên biến nào Prism cũng có (--card, --border, --accent…) thì đã là của Prism. */
+.cs-place,body[data-cs-place]>:is(.overlay,.menu,.toast){
+  --bg:var(--background);--border-strong:color-mix(in srgb,var(--foreground) 16%,var(--background));
+  --hover:var(--secondary);--active:color-mix(in srgb,var(--foreground) 11%,var(--background));
+  --text:var(--foreground);--text-2:var(--secondary-foreground);--text-3:var(--muted-foreground);--input:var(--background);
+  --on-accent:var(--primary-foreground);--accent-deep:var(--primary);--brand:var(--foreground);--pill:var(--secondary);
+  --btn-dark:var(--foreground);--btn-dark-text:var(--background);--overlay:var(--scrim);--toggle-on:var(--primary);
+  --ds-bg:var(--background);--ds-plate:var(--card);--ds-plate-a:color-mix(in srgb,var(--card) 80%,transparent);
+  --ds-sunken:var(--secondary);--ds-hover:color-mix(in srgb,var(--foreground) 6%,transparent);
+  --ds-press:color-mix(in srgb,var(--foreground) 11%,transparent);--ds-line:var(--border);
+  --ds-line-2:color-mix(in srgb,var(--foreground) 14%,var(--background));--ds-ink:var(--foreground);
+  --ds-ink-2:var(--secondary-foreground);--ds-muted:var(--secondary-foreground);--ds-faint:var(--muted-foreground);
+  --ds-inv:var(--foreground);--ds-inv-fg:var(--background);--ds-ok:var(--success);--ds-warn:var(--warning);
+  --ds-bad:var(--error,var(--destructive));--ds-info:var(--link);--font-display:var(--font-sans);
+  --bn-bg:var(--background);--bn-text:var(--foreground);--bn-label:var(--foreground);--bn-label-bg:var(--background);
+  --bn-line:var(--border)}
+/* Đầu mục đã mang tên trang: tên lớn trong trang thành thừa. Lề và cỡ theo khung của Levitate. */
+.cs-place-b .ds-page:not(.sy-projpage) .ds-head h1{display:none}
+.cs-place-b .page{padding:8px 0 40px}
+.cs-place-b .ds-head-t>p{margin:0;font-size:13.5px;color:var(--muted-foreground)}
+.cs-place-arts>.ds-search{margin:0 0 14px;max-width:320px}
+
+/* Trang con của nút + và chip của thứ đã chọn. */
+.cs-pk-menu{display:flex;flex-direction:column;width:320px;padding:6px;overflow:hidden}
+.cs-pk-h{flex:none;display:flex;align-items:center;gap:4px;padding-bottom:6px}
+.cs-pk-h>input{flex:1;min-width:0;height:30px;padding:0 8px;border:0;background:none;color:inherit;font:inherit;
+  font-size:13px;outline:none}
+.cs-pk-list{flex:0 1 auto;min-height:0;max-height:300px;overflow-y:auto;display:flex;flex-direction:column;gap:1px}
+.cs-pk-row{flex:none;display:flex;align-items:center;gap:6px}
+.cs-pk-row>.cs-chip{flex:none}
+button.cs-pk{display:flex;align-items:center;gap:10px;flex:1;min-width:0;padding:6px 10px}
+.cs-pk-i{flex:none;display:grid;place-items:center;width:20px;color:var(--muted-foreground)}
+.cs-pk-t{flex:1;min-width:0;display:flex;flex-direction:column}
+.cs-pk-t>*{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cs-pk-t>b{font-weight:inherit}
+.cs-pk-t>.cs-muted{font-size:12px;line-height:1.4}
+.cs-pk>svg:last-child{flex:none;color:var(--primary)}
+.cs-pk-bad{display:flex;align-items:center;justify-content:space-between;gap:8px}
+button.cs-pk-all{flex:none;margin-top:6px;color:var(--muted-foreground)}
+.cs-pick>svg{flex:none;color:var(--muted-foreground)}
+
+@media (max-width:860px){
+  .cs-nav-i{min-height:40px}
+  .cs-pk-menu{width:min(320px,calc(100vw - 16px))}
+  .cs-pk-h>input{height:40px;font-size:16px}
+  button.cs-pk{min-height:44px}
+}
+@media (prefers-reduced-motion:reduce){.cs-place{animation:none}}

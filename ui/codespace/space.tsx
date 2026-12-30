@@ -52,10 +52,11 @@ import { SessionMenu, type SessionOps } from "./frame/sessionmenu";
 import type { SpaceCtx } from "./frame/spacectx";
 import { lastStep, LiveBar } from "./machine/livebar";
 import { PlaceHost, Places } from "./powers/places";
+import { placeHash, placeOf, setPlace, usePlace } from "./powers/placestore";
 import { ShipHost } from "./ship/shiphost";
 import { StudioHost } from "./studio/host";
-import { dropLocal, useHits, useSessionSync, useShown } from "./solid/sessionlist";
 import { useFloating } from "../esclayer";
+import { dropLocal, useHits, useSessionSync, useShown } from "./solid/sessionlist";
 import { redact, unredact } from "../devtools";
 // Dấu trên lời chào: cùng ngôi sao Prism vẽ vào ô biểu tượng đầu thanh bên (style.css,
 // app-icon-new-conversation-button).
@@ -156,7 +157,8 @@ function Row({ c, cur, open, patch, remove, say, hit }: SessionOps & {
         {!hit && c.branch && <span className="cs-row-b" data-notr><I.Branch size={11} /><span>{c.branch}</span></span>}
       </span>
       {!c.running && <span className="cs-row-age" data-notr>{age(c.upd ?? c.id)}</span>}
-      <span ref={m.ref} className="agy-row-actions cs-row-acts" data-open={m.open || undefined} onClick={(e) => e.stopPropagation()}>
+      <span ref={m.ref} className="agy-row-actions cs-row-acts" data-open={m.open || undefined}
+        onClick={(e) => e.stopPropagation()}>
         <button type="button" data-testid="conversation-pin-button" aria-label={c.pinned ? tr("Bỏ ghim") : tr("Ghim")}
           title={c.pinned ? tr("Bỏ ghim") : tr("Ghim")} onClick={() => patch(c.id, { pinned: !c.pinned })}>
           {c.pinned ? <I.PinOff size={14} /> : <I.Pin size={14} />}</button>
@@ -267,7 +269,9 @@ function Space({ me }: { me: BootData["user"] }) {
   useEffect(() => { if (!narrow) setDrawer(false); }, [narrow]);
   const hideSide = narrow ? () => setDrawer(false) : () => setCollapsed(true);
   const showSide = narrow ? () => setDrawer(true) : () => setCollapsed(false);
-  const go = (id: number | null) => { setSid(id); if (narrow) setDrawer(false); };
+  // Mục của Synchro (Kỹ năng, Brain, Dự án, Artifacts) mở trong vùng hội thoại; sang phiên nào cũng là rời mục đó.
+  const place = usePlace((x) => x.at);
+  const go = (id: number | null) => { setPlace(null); setSid(id); if (narrow) setDrawer(false); };
   // Hộp thoại Cài đặt gốc của chủ nhà (thẻ cài đặt của Prism tự gắn vào mục Giao diện; các mục khác là của Synchro) và
   // Hướng dẫn: mở bằng nút settings-button, menu ⋮, bảng lệnh hay địa chỉ /code#settings, #guide.
   const [overlay, setOverlay] = useState<"settings" | "guide" | null>(hashOverlay);
@@ -288,14 +292,20 @@ function Space({ me }: { me: BootData["user"] }) {
   // Sáng / tối của chủ nhà theo cài đặt giao diện của Synchro (class trên <body>); Prism với themeOverride "auto" theo.
   useHostTheme();
   useEffect(() => {
-    history.replaceState(null, "", overlay ? `#${overlay}` : sid === null ? location.pathname : `#s=${sid}`);
-  }, [sid, overlay]);
+    history.replaceState(null, "", overlay ? `#${overlay}` : place ? placeHash(place)
+      : sid === null ? location.pathname : `#s=${sid}`);
+  }, [sid, overlay, place]);
   useEffect(() => {
     const f = (e: HashChangeEvent) => {
       // Đọc địa chỉ từ sự kiện: lúc trang vừa mở, bộ định tuyến còn ghi lại /code trước khi sự kiện này tới, đọc
       // location.hash khi đó ra rỗng và mất phiên mà liên kết trỏ tới.
       const h = new URL(e.newURL).hash, o = hashOverlay(h);
-      if (o) setOverlay(o); else { setOverlay(null); setSid(hashSid(h)); }
+      if (o) { setOverlay(o); return; }
+      setOverlay(null);
+      // Mở một mục thì phiên bên dưới vẫn là phiên đó.
+      const p = placeOf(h);
+      setPlace(p);
+      if (!p) setSid(hashSid(h));
     };
     window.addEventListener("hashchange", f);
     return () => window.removeEventListener("hashchange", f);
@@ -327,6 +337,9 @@ function Space({ me }: { me: BootData["user"] }) {
   const mac = useMacPanes(sid);
   const w = useWorkspace({ sid, ensureSid, say, fills, mac });
   const macFolder = mac.folder;
+  // Khung bên phải đang phủ hết vùng làm việc thì che luôn mục vừa mở: đóng khung.
+  const covered = !!w.pane && (fills || w.max);
+  useEffect(() => { if (place && covered) w.close(); }, [place]); // eslint-disable-line react-hooks/exhaustive-deps
   const tight = work.width < OV_ALL;
   // Khung và bảng không đủ chỗ cùng lúc: khung đang mở thì bảng nhường, đóng khung là bảng trở lại.
   // Màn hẹp thì bảng phủ lên hội thoại: chỉ mở khi người dùng vừa bấm, không theo lựa chọn đã nhớ của màn rộng.
@@ -339,6 +352,7 @@ function Space({ me }: { me: BootData["user"] }) {
     if (w.pane && tight) w.close();
     setRail(true);
   };
+  useFloating(railOn && floats, ".cs-ovw", ".cs-stage", () => setFloatRail(false));
   // Nhánh git của phiên ghi vào hàng của nó ở thanh bên khi workspace báo, để phiên khác đang mở vẫn thấy.
   const branch = w.git?.git ? w.git.branch : "";
   useEffect(() => {
@@ -351,7 +365,6 @@ function Space({ me }: { me: BootData["user"] }) {
       if (a.op === "na") {
         if (a.what === "wallpaper") {
           say(trs("Không áp dụng trên web: Synchro không đọc được tệp và thư viện game trên máy của bạn."));
-  useFloating(railOn && floats, ".cs-ovw", ".cs-stage", () => setFloatRail(false));
           return;
         }
         // Prism hỏi dịch vụ Trò chuyện mỗi lần trang mở khi công tắc đang bật: nói một lần cho mỗi tab.
@@ -372,6 +385,9 @@ function Space({ me }: { me: BootData["user"] }) {
     };
   });
   const s = useCodeSession({ sid, model, say, onCreate, onMeta, onUi: w.onUi, onMac: !!macFolder });
+  // Gửi tin hay sang phiên khác là quay về hội thoại.
+  useEffect(() => { setFloatRail(false); }, [sid]);
+  useEffect(() => { if (s.busy) setFloatRail(false); }, [s.busy]);
   // Auto-Fix: code chạy lỗi trong khung bên phải thì nhờ agent sửa (một tin ẩn, bong bóng chỉ ghi Auto-Fix); lượt
   // xong thì khối chạy được cuối của câu trả lời mở lại trong khung và chạy, đếm lần sửa (tối đa 3).
   const fixN = useRef(0);
@@ -384,9 +400,6 @@ function Space({ me }: { me: BootData["user"] }) {
     if (s.busy || !fixN.current) return;
     const last = s.path[s.path.length - 1];
     const n = fixN.current; fixN.current = 0;
-  // Gửi tin hay sang phiên khác là quay về hội thoại.
-  useEffect(() => { setFloatRail(false); }, [sid]);
-  useEffect(() => { if (s.busy) setFloatRail(false); }, [s.busy]);
     const p = last?.done ? fixedPanel(blocksOf(unredact(last.ai)), n) : null;
     if (p) w.setPanel(p);
   }, [s.busy]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -435,9 +448,9 @@ function Space({ me }: { me: BootData["user"] }) {
     setList((l) => l.map((x) => (x.id === id ? { ...x, ...p } : x)));
     if (cp?.sync) void patchServerSession(id, { title: p.title, pinned: p.pinned, archived: p.archived });
   };
-  const remove = (id: number) => {
-    forget([id]);
-    void deleteServerSession(id).then((ok) => { if (!ok) later(); });
+  const remove = (...ids: number[]) => {
+    forget(ids);
+    void deleteServerSession(...ids).then((ok) => { if (!ok) later(); });
   };
   const cur = list.find((c) => c.id === sid);
   const hits = useHits(q ?? "", list);
@@ -456,11 +469,14 @@ function Space({ me }: { me: BootData["user"] }) {
       seed={seed} onSeeded={() => setSeed(undefined)} onModK={() => kRef.current?.() ?? false}
       onNew={() => { go(null); say(tr("Đã tạo phiên mới")); }} onGuide={() => setOverlay("guide")}
       onSettings={() => openSettings()} pal={pal} agentScripts={agentScripts}
+      can={(f) => me?.perms.features[f] !== false} folder={macFolder}
       bar={<ContextBar c={ctx} w={w} used={hasPath} create={onCreate} />} />
   );
   // Gói truyền cho từng mảng của Levitate (frame/spacectx.ts).
   const ctx: SpaceCtx = {
-    sid, ensureSid, busy: s.busy, desk: !!desk, folder: macFolder, narrow, say, send: s.sendOrLater, stop: s.stop, go,
+    sid, ensureSid, busy: s.busy, me, project: s.project, setProject: s.setProject, remove,
+    desk: !!desk, folder: macFolder, narrow, say, send: s.sendOrLater,
+    stop: s.stop, go,
     seed: (text, atts) => setSeed({ text, atts, n: Date.now() }), openSettings,
     turns: () => s.path.map((n) => ({ id: n.id, text: n.user })),
     openPane: w.show, step: lastStep(s.path.at(-1)?.steps), perm: { mode: s.perm.mode, set: s.setPermMode },
@@ -515,6 +531,10 @@ function Space({ me }: { me: BootData["user"] }) {
   const st = useMemo(() => hostState(me, sid, runIds ? runIds.split(",").map(Number) : [], s.busy, team),
     [me, sid, runIds, s.busy, team]);
   const store = useHostStore(st, w.web.store);
+  const openSide = (narrow || collapsed) && (
+    <button type="button" className="cs-icon" data-testid="cs-open-side" aria-label={tr("Mở thanh bên")}
+      title={tr("Mở thanh bên")} onClick={showSide}><I.Panel size={16} /></button>
+  );
   return (
     <HostStore store={store} browser={w.web.browser}>
     {/* Bố cục hẹp mang mốc mobile-layout của chủ nhà gốc (Prism nhận bố cục điện thoại qua mốc này). */}
@@ -541,7 +561,7 @@ function Space({ me }: { me: BootData["user"] }) {
           <nav data-testid="sidebar-navigation-items" className="cs-nav">
             <button type="button" data-testid="new-conversation-button" className="cs-new" onClick={() => go(null)}>
               <I.Plus size={15} />{trc("Phiên mới", "codeSpace")}</button>
-            <Places c={ctx} />
+            <Places c={ctx} onPick={() => setDrawer(false)} />
           </nav>
           {q !== null && (
             <input className="cs-search agy-fastpick" autoFocus value={q} placeholder={trc("Tìm phiên…", "codeSpace")}
@@ -556,7 +576,8 @@ function Space({ me }: { me: BootData["user"] }) {
             {rows(shown.rest)}
             {shown.found && rows(shown.found)}
             {shown.found && (
-              <div className="cs-empty" role="status" data-testid="cs-search-note" data-few={!!shown.found.length || undefined}>
+              <div className="cs-empty" role="status" data-testid="cs-search-note"
+                data-few={!!shown.found.length || undefined}>
                 {hits.busy ? tr("Đang tìm trong hội thoại…")
                   : hits.failed ? tr("Chưa tìm được trong hội thoại trên máy chủ, mới tìm ở máy này.")
                     : hits.more ? tr("Còn phiên cũ hơn chưa tìm tới. Gõ rõ hơn để thu hẹp.")
@@ -593,15 +614,12 @@ function Space({ me }: { me: BootData["user"] }) {
             data-ov={!railOn ? undefined : floats ? "float" : "side"}>
           {/* Thân khung chính của chủ nhà (main-content-body): thanh đầu khung, hội thoại, tổng quan. */}
           <main data-testid="main-content-body" className="cs-mainbody" ref={head.ref}
-            data-slim={head.slim || undefined}>
+            data-slim={head.slim || undefined} data-place={place?.k}>
           <header className="cs-head">
             {/* Nhóm trái như đầu khung của chủ nhà gốc (div > nút mở thanh bên, tên phiên), nhóm công cụ đứng
                 cuối: Prism dời đúng hai nhóm này cùng cột chữ khi thu thanh bên. */}
             <div className="cs-head-lead">
-              {(narrow || collapsed) && (
-                <button type="button" className="cs-icon" data-testid="cs-open-side" aria-label={tr("Mở thanh bên")}
-                  title={tr("Mở thanh bên")} onClick={showSide}><I.Panel size={16} /></button>
-              )}
+              {openSide}
               <Crumb c={cur} patch={patch} remove={remove} say={say} />
             </div>
             <div data-testid="pane-titlebar-toolbar" className="agy-layout-vars cs-tools">
@@ -675,7 +693,7 @@ function Space({ me }: { me: BootData["user"] }) {
                 setCtx={s.setCtx} onFile={w.viewFile} onStatus={w.refreshStatus} onPane={w.show} /></div>
           )}
           </div>
-          <PlaceHost c={ctx} />
+          <PlaceHost c={ctx} lead={openSide} />
           </main>
           <PaneHost w={w} c={ctx} onFix={autoFix} rail={railOn} over={fills} />
           </section>

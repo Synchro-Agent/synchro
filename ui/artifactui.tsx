@@ -968,7 +968,9 @@ function Thumb({ a }: { a: Summary }) {
   );
 }
 
-export function ArtifactsGallery({ tab, q, ai, say, onOpenChat, refreshKey }: { tab: number; q: string; ai: boolean; say: (m: string) => void; onOpenChat: (conv: string) => boolean; refreshKey?: number }) {
+export function ArtifactsGallery({ tab, q, ai, say, onOpenChat, onUse, refreshKey }: { tab: number; q: string; ai: boolean; say: (m: string) => void; onOpenChat: (conv: string) => boolean;
+  /** Nút chính ở chân hộp xem: đưa artifact này vào nơi đang mở bộ sưu tập. */
+  onUse?: { label: string; run: (id: string) => void }; refreshKey?: number }) {
   const app = useApp();
   const [list, setList] = useState<Summary[] | null>(null);
   const casc = useCascade(!!list?.length);
@@ -1047,7 +1049,8 @@ export function ArtifactsGallery({ tab, q, ai, say, onOpenChat, refreshKey }: { 
         <div className="overlay art-modal" onMouseDown={(e) => e.target === e.currentTarget && setOpen(null)}>
           <ArtifactPanel versions={open.versions} index={open.index} setIndex={(i) => setOpen({ ...open, index: i })}
             ai={ai} onClose={() => setOpen(null)} expanded={full} setExpanded={setFull} say={say}
-            footer={<div className="art-foot"><button className="btn" onClick={() => { if (!onOpenChat(open.conv)) say(tr("Cuộc trò chuyện gốc không còn trên thiết bị này")); }}>{tr("Mở cuộc trò chuyện")}</button><button className="btn danger" onClick={() => del(open.id, open.versions[open.index]?.title ?? "artifact")}>{tr("Xóa")}</button></div>} />
+            footer={<div className="art-foot">{onUse && <button className="btn dark" onClick={() => { setOpen(null); onUse.run(open.id); }}>
+              {onUse.label}</button>}<button className="btn" onClick={() => { if (!onOpenChat(open.conv)) say(tr("Cuộc trò chuyện gốc không còn trên thiết bị này")); }}>{tr("Mở cuộc trò chuyện")}</button><button className="btn danger" onClick={() => del(open.id, open.versions[open.index]?.title ?? "artifact")}>{tr("Xóa")}</button></div>} />
         </div>
       )}
     </>
