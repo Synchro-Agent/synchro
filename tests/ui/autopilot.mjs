@@ -58,7 +58,8 @@ const click = async (expr, what) => {
 };
 const byText = (sel, text) => `[...document.querySelectorAll(${JSON.stringify(sel)})]`
   + `.find((e) => e.textContent.trim().startsWith(${JSON.stringify(text)}) && e.getBoundingClientRect().width > 0)`;
-const READ = `document.querySelector(".au-read")`;
+// Tài khoản chưa có việc nào thì tờ việc mới đứng giữa trang, có rồi thì ở khung đọc.
+const READ = `document.querySelector(".au-read,.auj-plan")`;
 const inRead = (sel, text) => `[...(${READ}?.querySelectorAll(${JSON.stringify(sel)}) ?? [])]`
   + `.find((e) => e.textContent.trim().startsWith(${JSON.stringify(text)}))`;
 // Gõ vào ô (React): đặt giá trị qua setter gốc rồi phát sự kiện input.
