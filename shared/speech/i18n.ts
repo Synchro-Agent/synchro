@@ -606,7 +606,6 @@ Object.assign(SPEECH_VI2EN, {
   "Không tìm thấy từ điển này. Có thể nó đã được lưu trữ.": "This dictionary was not found. It may have been archived.",
   "Máy chủ hết mức hôm nay": "Server limit reached today",
   "Ghi âm {time}": "Recording {time}",
-  "MP3 44,1 kHz · 128 kbps": "MP3 44.1 kHz · 128 kbps", "MP3 44,1 kHz · 192 kbps": "MP3 44.1 kHz · 192 kbps", "WAV 44,1 kHz": "WAV 44.1 kHz",
   "nhân bản nhanh từ vài phút ghi âm": "instant cloning from a few minutes of audio", "nhân bản chuyên sâu giống thật nhất": "professional cloning for the most lifelike result",
   "thiết kế giọng từ một câu mô tả": "voice design from a description", "remix một giọng sẵn có": "remixing an existing voice", "{a} hoặc {b}": "{a} or {b}",
   "Tạo giọng của riêng bạn bằng cách {list}.": "Make your own voice with {list}.", "Tạo giọng của riêng bạn theo hai cách: {list}.": "Make your own voice two ways: {list}.",

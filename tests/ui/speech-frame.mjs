@@ -379,6 +379,11 @@ try {
   });
 
   await step("16. Tên người nói lưu theo bản chép; bản gốc còn phát được sau khi chọn tệp khác", async () => {
+    state.catalog.tools.stt.extras = [{ name: "numbers_format", kind: "choice", label: "Cách viết số",
+      options: [{ value: "digits", label: "Chữ số (42)" }, { value: "words", label: "Bằng chữ (bốn mươi hai)" }] }];
+    await lab.open("stt", "file"); await lab.file("hop.wav");
+    const rack = await text(".sx-rack");
+    ok(/Cách viết số Mặc định/.test(rack), "thông số mà hãng không nói mặc định: để hãng tự chọn, không để trống", rack);
     state.items = [item("t1", "stt", "Họp tuần", 18, { meta: { lang: "vie" } })];
     await lab.open("stt", "file"); await openMade("Họp tuần");
     await lab.type(".sx-nm input", "Chị Lan");

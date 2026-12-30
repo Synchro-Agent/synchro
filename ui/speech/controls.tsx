@@ -265,6 +265,12 @@ export function ControlView({ control: c, value, onChange }: ControlProps) {
     }
     case "choice": {
       const l = c.options ?? [];
+      // Hãng không nói giá trị mặc định: để hãng tự chọn là một lựa chọn thật, và là lựa chọn ban đầu.
+      if (c.def === undefined) {
+        return <Pick id={`x-${c.name}`} label={label} value={text} isNew={c.isNew}
+          onChange={(k) => onChange(k || undefined)}
+          options={[{ k: "", name: tr("Mặc định") }, ...l.map((o) => ({ k: o.value, name: o.label }))]} />;
+      }
       return l.length < 4 && l.every((o) => o.label.length < 13)
         ? <Seg label={label} value={text} options={l.map((o) => [o.value, o.label])} isNew={c.isNew}
           onChange={onChange} />
