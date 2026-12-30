@@ -78,10 +78,15 @@ try {
       // Màn thấp thì menu tự cuộn: cuộn tới dòng cần chỉ như người dùng làm, điểm bị khuất không nhận chuột.
       const pt = await ev(`(() => { const e = [...document.querySelectorAll(".model-menu .menu-item")].filter((x) => !x.closest(".model-sub")).find((x) => x.textContent.trim().startsWith(${JSON.stringify(names[i])})); if (!e) return null; e.scrollIntoView({ block: "nearest" }); const b = e.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; })()`);
       if (!pt) { ok(false, `${h}px: không thấy dòng ${names[i]}`); continue; }
+      // Cuộn thì menu con đóng (mất chỗ neo), mà sự kiện cuộn tới trễ một khung hình: như người dùng, cuộn xong mới chỉ.
+      await P("Input.dispatchMouseEvent", { type: "mouseMoved", x: 5, y: 5 });
+      await sleep(250);
       await P("Input.dispatchMouseEvent", { type: "mouseMoved", x: pt[0], y: pt[1] });
+      const openSub = `[...document.querySelectorAll(".msub-models")].find((e) => !e.classList.contains("out"))`;
+      // Máy bận thì menu con hiện trễ: chờ nó có thật rồi mới chờ hiệu ứng mở chạy xong.
+      await until(`!!${openSub}`, 8000, "menu con").catch(() => {});
       await sleep(450);
       // Menu con chỉ hiện đội hình ngắn: mở "Xem tất cả model" để có danh sách dài thật sự phải cuộn.
-      const openSub = `[...document.querySelectorAll(".msub-models")].find((e) => !e.classList.contains("out"))`;
       if (await ev(`!!${openSub}?.querySelector(".mall")`)) {
         await click(`${openSub}.querySelector(".mall")`, "Xem tất cả model");
         await sleep(450);
