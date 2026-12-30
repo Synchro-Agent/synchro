@@ -79,9 +79,11 @@ export function markProviderCall(at = Date.now()) {
 export function noteProviderResponse(kind: string, start: number, status: number) {
   const t = als.getStore();
   if (!t) return;
-  markProviderCall(start);
   const end = Date.now();
   add(t, { name: `provider.call ${kind}`, start, end, attrs: { "http.status_code": status, "gen_ai.system": kind } });
+  // Chưa dựng lời nhắc: đây là lời gọi phụ (chọn skill, nhớ lại), thời gian của nó đã nằm trong chặng "retrieval".
+  if (t.promptFrom === undefined) return;
+  markProviderCall(start);
   if (!t.ttfbDone) { t.ttfbDone = true; add(t, { name: "provider_ttfb", stage: "provider_ttfb", start, end }); }
 }
 /** Chữ đầu tiên tới trình duyệt (runs.delta). Gói (CLI) không có header HTTP: byte đầu tiên của CLI cũng là TTFB của hãng. */

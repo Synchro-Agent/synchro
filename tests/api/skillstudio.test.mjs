@@ -64,7 +64,7 @@ ok(autoNames("docs").includes("bao-cao-tuan") && st.docs.auto.find((a) => a.name
 ok(autoNames("slides").includes("slide-ban-hang") && autoNames("slides").includes("pitch-deck-dep"), "Trình bày: có slide-ban-hang và pitch-deck-dep", JSON.stringify(st.slides?.auto));
 ok(autoNames("design").includes("nhan-dien-thuong-hieu") && autoNames("design").includes("pitch-deck-dep"), "Thiết kế: có nhan-dien-thuong-hieu và pitch-deck-dep (một skill ở hai mục)", JSON.stringify(st.design?.auto));
 ok(!["docs", "slides", "design"].some((k) => autoNames(k).includes("toi-uu-sql")), "toi-uu-sql không vào mục nào", JSON.stringify(st));
-ok(/Kho kỹ năng của bạn/.test(st.design?.name ?? "") && st.design.skills >= 30, `số skill của Thiết kế gồm cả skill tự thêm (${st.design?.skills})`, JSON.stringify(st.design));
+ok(/Kho kỹ năng của bạn/.test(st.design?.name ?? "") && st.design.skills > st.design.autoTotal + 10, `số skill của Thiết kế gồm cả skill tự thêm (${st.design?.skills})`, JSON.stringify(st.design));
 
 console.log("4. Trong chat: skill vừa tạo thuộc thư viện Tài liệu");
 let r = await me("POST", "/api/llm", { system: "", messages: [{ role: "user", content: "Viết báo cáo công việc tuần cho sếp" }], model: "anthropic/claude-opus-5-5", skills: true });
@@ -122,7 +122,7 @@ let plugins = [];
 const by = (s) => plugins.find((p) => p.studio === s && p.scope === "org");
 for (let i = 0; i < 90; i++) { plugins = (await admin("GET", "/api/plugins")).j.plugins; if (by("docs")?.skills.some((s) => s.name === "doc-coauthoring")) break; await sleep(2000); }
 ok(by("docs")?.skills.some((s) => s.name === "doc-coauthoring"), "Docs Studio có doc-coauthoring", JSON.stringify(by("docs")?.skills.map((s) => s.name)));
-ok(["slack-gif-creator", "remove-animations"].every((n) => by("design")?.skills.some((s) => s.name === n)) && !by("design")?.skills.some((s) => s.name === "slides"), "Design Studio có slack-gif-creator, remove-animations (skill slides chỉ ở Trình bày)", JSON.stringify(by("design")?.skills.map((s) => s.name)));
+ok(["slack-gif-creator", "improve-animations"].every((n) => by("design")?.skills.some((s) => s.name === n)) && !by("design")?.skills.some((s) => s.name === "slides"), "Design Studio có slack-gif-creator, improve-animations (skill slides chỉ ở Trình bày)", JSON.stringify(by("design")?.skills.map((s) => s.name)));
 
 for (const s of (await me("GET", "/api/skills")).j?.skills ?? []) await me("DELETE", `/api/skills/${s.name}`);
 console.log(`\n${pass}/${pass + fail} đạt`);
