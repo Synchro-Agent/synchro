@@ -44,7 +44,8 @@ type Spec = { name: string; label: string; description: string; readOnly?: boole
   run(p: Page, i: Input, ctx: ToolCtx): Promise<ToolResult> };
 const SPECS: Spec[] = [
   { name: "preview_open", label: "Mở trang xem trước", required: ["url"],
-    props: { url: { type: "string", description: "http://localhost:3000/… hoặc đường dẫn tệp trang/index.html" }, size: SIZE,
+    props: { url: { type: "string", description: "http://localhost:3000/… hoặc đường dẫn tệp trang/index.html" },
+      size: SIZE,
       ...MORE },
     description: "Mở trang web đang chạy trên máy (server dev), hay một tệp HTML, SVG, ảnh, PDF trong thư mục của phiên,"
       + " ở khung Xem trước; trả ảnh trang và lỗi console."

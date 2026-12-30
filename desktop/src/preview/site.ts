@@ -56,6 +56,14 @@ export class Sites {
       out.push(`${d}/${p}`, `${d}/public/${p}`);
     return out.filter((x) => !x.split("/").includes(".."));
   }
+  /** Nội dung nguyên vẹn của một tệp khung này được phép mở; null khi không có, hay là tệp bí mật. */
+  async raw(at: SitePage, rel: string): Promise<Buffer | null> {
+    if (!this.allowed(at.chat, at.root)) return null;
+    const got = walker(fs, path, at.root).first(this.list(rel, at.path).map((p) => p || "."));
+    if (!got || !canShip(got.path) || got.size > MAX) return null;
+    const real = await fs.promises.realpath(path.join(at.root, got.path));
+    return isSecretPath(real) ? null : fs.promises.readFile(real);
+  }
   async serve(url: string): Promise<Response> {
     const at = this.site(url), s = this.find(url);
     if (!at || !s) return none("Thư mục này không còn được mở.", 403);

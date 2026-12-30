@@ -11,12 +11,15 @@ import { SITE } from "./scheme";
 const BOOT = `(() => {
   const q = []; let wake = null;
   const post = (m) => { if (q.length < 200) q.push(m); wake?.(); };
-  globalThis.__sx ??= { run: (${String(pagePicker)})(post, ${JSON.stringify({ props: STYLE_PROPS })}), next: async () => {
+  globalThis.__sx ??= { run: (${String(pagePicker)})(post,
+    ${JSON.stringify({ props: STYLE_PROPS })}), next: async () => {
     if (!q.length) await new Promise((y) => { wake = y; });
     wake = null; return q.splice(0);
   }, deck() {
     const tell = () => { const s = [...document.querySelectorAll("[data-sx-slide]")];
-      post({ t: "slides", n: s.length, cur: Math.max(0, s.findIndex((e) => e.hasAttribute("data-sx-on"))) }); };
+      post({ t: "slides", n: s.length, wide: Math.max(...s.map((e) => e.scrollWidth), 0) > innerWidth + 1
+        ? document.documentElement.scrollWidth : 0,
+        cur: Math.max(0, s.findIndex((e) => e.hasAttribute("data-sx-on"))) }); };
     new MutationObserver(tell).observe(document.body, { subtree: true, attributeFilter: ["data-sx-on"] });
     tell();
   } };
@@ -47,6 +50,7 @@ export class Picking {
   }
   private async put() {
     const my = ++this.gen, url = this.page.url(), was = url === this.url ? this.slides.cur : 0;
+    if (url !== this.url) this.page.widen(0);
     this.url = url;
     this.slides = { n: 0, cur: 0 };
     try {
@@ -71,9 +75,11 @@ export class Picking {
     }
   }
   private hear(raw: unknown) {
-    const o = raw as { t?: unknown; n?: unknown; cur?: unknown } | null;
+    const o = raw as { t?: unknown; n?: unknown; cur?: unknown; wide?: unknown } | null;
     if (o?.t === "slides") {
       this.slides = { n: Math.min(500, Number(o.n) || 0), cur: Number(o.cur) || 0 };
+      const w = Number(o.wide) || 0;
+      if (w > 0 && w < 8000 && this.slides.n > 1) this.page.widen(Math.round(w));
       return this.changed();
     }
     const m = this.on && parseMsg(raw);

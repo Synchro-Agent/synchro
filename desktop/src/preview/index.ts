@@ -9,6 +9,7 @@ import type { ShellHooks } from "../contracts";
 import { bridgeEn } from "../i18n/bridge";
 import { run } from "../xcode/run";
 import { registerEditing, type EditCore } from "./editing";
+import { keepRequest } from "./keep";
 import { isSite, type Page, Pages, SIZES, type PageLog, type PageLook, type PageSize } from "./pages";
 import { devServers, type DevServer } from "./servers";
 import { Sites } from "./site";
@@ -48,7 +49,8 @@ export function registerPreview(h: ShellHooks, core: Pick<Core, "registry"> & Ed
   const sites = new Sites((chat, root) => core.grants.views(chat).some((g) => g.root === root),
     (chat, point, f) => core.code.at(chat, point, f));
   const pages: Pages = new Pages({ sites, said: (p, m) => edit.said(p, m),
-    escape: (chat) => { if (chat === viewed) h.ipc.send("preview", "preview:escape", null); }, changed: (chat) => h.ipc.send("preview", "preview:changed", { chat }),
+    escape: (chat) => { if (chat === viewed) h.ipc.send("preview", "preview:escape", null); },
+    changed: (chat) => h.ipc.send("preview", "preview:changed", { chat }),
     lay: () => lay(), add: (p) => h.panels.guest("preview", p.view, null),
     drop: (p) => { edit.drop(p.chat); h.panels.guest("preview", p.view, null, true); } });
   /** Tên của trang cho người dùng và model: tệp thì là đường dẫn trong thư mục, không phải địa chỉ nội bộ. */
@@ -127,7 +129,8 @@ export function registerPreview(h: ShellHooks, core: Pick<Core, "registry"> & Ed
   });
   h.ipc.handle("preview:size", V, (p) => {
     const s = obj(p).size, own = Number(obj(p).own) || 0;
-    if (own ? own < 240 || own > 3840 : typeof s !== "string" || !(s in SIZES)) throw new Error("Bề rộng từ 240 tới 3840.");
+    if (own ? own < 240 || own > 3840 : typeof s !== "string" || !(s in SIZES))
+      throw new Error("Bề rộng từ 240 tới 3840.");
     page(p).resize(own ? "fit" : s as PageSize, Math.round(own));
     return view(key(p));
   });
@@ -142,6 +145,11 @@ export function registerPreview(h: ShellHooks, core: Pick<Core, "registry"> & Ed
   h.ipc.handle("preview:publish", V, (p) => {
     const chat = key(p), at = sites.find(pages.get(chat)?.url() ?? "");
     h.compose({ text: "", files: [], folder: null, send: false, chat, ship: at?.path ?? "" });
+  });
+  h.ipc.handle("preview:keep", V, async (p) => {
+    const at = sites.find(page(p).url());
+    if (!at) throw new Error("Chỉ lưu được trang là tệp trong thư mục.");
+    h.compose(await keepRequest(sites, at));
   });
   registerVersions(h, core, { page, sites, pages });
   h.ipc.handle("preview:outside", V, async (p) => {

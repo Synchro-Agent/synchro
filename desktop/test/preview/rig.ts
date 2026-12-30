@@ -9,7 +9,8 @@ import { tmpDir } from "../agent/helpers";
 
 const ROOT = path.resolve(".");
 const SHOTS = process.env.PREVIEW_SHOTS ?? "";
-export const bundle = () => void execFileSync(process.execPath, ["scripts/bundle.mjs"], { cwd: ROOT, stdio: "inherit" });
+export const bundle = () => void execFileSync(process.execPath, ["scripts/bundle.mjs"], { cwd: ROOT,
+  stdio: "inherit" });
 
 export type Out = { content: string; isError?: boolean; images?: { data: string }[]; taint?: boolean;
   perms: { cls: string; key: string; title: string }[] };
@@ -27,6 +28,7 @@ export async function rig(lang: "vi" | "en", html: string) {
   fs.writeFileSync(path.join(dir, "server.js"), `require("http").createServer((q, r) => {
     if (q.url === "/tai") { r.setHeader("content-disposition", "attachment; filename=a.bin"); return r.end("x"); }
     r.setHeader("content-type", "text/html; charset=utf-8");
+    if (q.url === "/cham") return setTimeout(() => r.end("<p>đến nơi</p>"), 2000);
     r.end(q.url === "/dev/xem" ? require("fs").readFileSync("src/trang.html") : ${JSON.stringify(html)});
   }).listen(0, "127.0.0.1", function () { console.log(this.address().port); });`);
   const srv = spawn(process.execPath, ["server.js"], { cwd: dir, stdio: ["ignore", "pipe", "inherit"] });
@@ -55,19 +57,27 @@ export async function rig(lang: "vi" | "en", html: string) {
     dir, data, srv, port, t, until,
     tool: (n: string, i: Record<string, unknown> = {}) => t((x, q: [string, unknown]) => x.tool(q[0], q[1]),
       [n, i] as [string, unknown]),
-    find: (part: string) => until(() => el.windows().find((w) => w.url().includes(part)), part),
+    find: (part: string) => until(() => el.windows().find((w) => w.url().includes(part)), part)
+      .catch((e: Error) => { throw new Error(`${e.message}; đang mở: ${el.windows().map((w) => w.url()).join(", ")}`);
+        }),
     /** Trang web có đang hiện trong cửa sổ không. */
     shown: () => t((x) => x.win.contentView.children.some((v) => v.getVisible()
       && (v as Electron.WebContentsView).webContents.getURL().includes("/xem"))),
     /** Bề ngang của khung, và giao diện sáng tối. */
-    look: (dark: boolean, width: number) => t((x, a: [boolean, number]) => x.look(a), [dark, width] as [boolean, number]),
+    look: (dark: boolean, width: number) => t((x, a: [boolean, number]) => x.look(a), [dark, width] as [boolean,
+      number]),
     /** Ảnh cả cửa sổ: ghép ảnh từng view theo đúng vị trí và thứ tự chồng. */
     async shot(name: string) {
       if (!SHOTS) return;
       fs.mkdirSync(SHOTS, { recursive: true });
       const got = await t(async (x) => Promise.all(x.win.contentView.children.filter((v) => v.getVisible())
-        .map(async (v) => ({ b: v.getBounds(), png: (await (v as Electron.WebContentsView).webContents.capturePage())
-          .toPNG().toString("base64") }))));
+        .map(async (v) => {
+          // Máy đang nặng thì bộ dựng hình có lúc từ chối: xin lại, ảnh không phải thứ đang được kiểm.
+          const take = (n: number): Promise<Electron.NativeImage> => (v as Electron.WebContentsView).webContents
+            .capturePage().catch((e: Error) => { if (!n) throw e;
+              return new Promise<void>((r) => setTimeout(r, 400)).then(() => take(n - 1)); });
+          return { b: v.getBounds(), png: (await take(5)).toPNG().toString("base64") };
+        })));
       const sharp = createRequire(path.join(ROOT, "../package.json"))("sharp");
       await sharp({ create: { width: 1280, height: 820, channels: 4, background: "#ddd" } })
         .composite(await Promise.all(got.filter((g) => g.b.width && g.b.height).map(async (g) => ({ left: g.b.x,

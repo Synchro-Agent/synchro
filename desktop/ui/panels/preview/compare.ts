@@ -39,7 +39,8 @@ export function compareView(c: Compared, name: string, when: string, close: () =
   const seg = h("div", { class: "pv-seg", role: "group", "aria-label": t("Cách so") }, pick(true, t("Vạch chia")),
     pick(false, t("Cạnh nhau")));
   return h("div", { class: "pv-versus" },
-    h("div", { class: "xc-line pv-vh" }, h("span", { class: "ell" }, name), h("span", { class: "muted grow" }, when), seg,
+    h("div", { class: "xc-line pv-vh" }, h("span", { class: "ell" }, name), h("span", { class: "muted grow" }, when),
+      seg,
       h("button", { class: "xc-ib", type: "button", title: t("Về bản hiện tại"), "aria-label": t("Về bản hiện tại"),
         onclick: close }, icon("X", 15))),
     h("div", { class: "pv-fit" }, box));

@@ -227,6 +227,8 @@ function drawBar() {
       { off, on: v!.look !== "auto" }),
     edit ? null : tool("Camera", t("Chụp và vẽ"), () => void snap(), { off }),
     tool("History", t("Các bản"), () => void showVersions(), { off, on: !!(versions || versus) }),
+    chat.startsWith("code-") && !edit && /\.(?:html?|svg)$/i.test(v!.file)
+      ? tool("Shapes", t("Lưu thành artifact"), () => void act(() => call("keep")), { off }) : null,
     n ? h("button", { class: "pv-bad", type: "button", "aria-expanded": String(open),
       onclick: () => { open = !open; draw(); } }, icon("Alert", 14), t("{n} lỗi", { n })) : null,
     h("span", { class: "xc-state ell", role: "status" }, v!.loading ? t("Đang tải…") : said1),
@@ -268,7 +270,8 @@ function drawStage() {
 }
 /** Trang, slide, ảnh có trong thư mục, mới sửa đứng trước. */
 const pages = () => {
-  const all = files.flatMap((f) => f.pages.map((p) => ({ ...p, root: f.root }))).sort((a, b) => b.at - a.at).slice(0, 40);
+  const all = files.flatMap((f) => f.pages.map((p) => ({ ...p, root: f.root })))
+    .sort((a, b) => b.at - a.at).slice(0, 40);
   return all.length ? h("div", { class: "pv-run pv-files" }, ...all.map((p) =>
     h("button", { type: "button", onclick: () => void go(files.length > 1 ? `${p.root}/${p.path}` : p.path) },
       icon(/\.html?$/i.test(p.path) ? "Globe" : /\.pdf$/i.test(p.path) ? "File" : "Image", 15),
@@ -308,7 +311,8 @@ let sent = "";
 function place() {
   if (!chat) return;
   const b = stage.getBoundingClientRect();
-  const rect = v?.url && !v.dead && !pic && !versions && !versus ? { x: b.x, y: b.y, width: b.width, height: b.height } : null;
+  const rect = v?.url && !v.dead && !pic && !versions && !versus
+    ? { x: b.x, y: b.y, width: b.width, height: b.height } : null;
   const now = JSON.stringify([chat, rect]);
   if (now === sent) return;
   sent = now;

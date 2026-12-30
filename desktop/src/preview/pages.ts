@@ -50,6 +50,8 @@ export class Page {
   size: PageSize = "fit";
   /** Bề rộng người dùng tự gõ, 0 khi dùng một cỡ có sẵn. */
   own = 0;
+  /** Bộ slide đặt cỡ cố định rộng hơn khung: bề rộng của nó, để thu nhỏ cho thấy trọn trang. 0: trang tự co được. */
+  private wide = 0;
   look: PageLook = "auto";
   readonly picking: Picking;
   /** Lý do trang không mở được, hay việc vừa bị chặn. */
@@ -161,6 +163,18 @@ export class Page {
     await this.wc.loadURL(url).catch((e: Error) => console.warn("[preview]", e.message));
   }
 
+  private waiting = false;
+  /** Tệp của trang vừa đổi: dựng lại. Đang mở trang khác thì đợi xong, vì dựng lại lúc này sẽ hủy việc mở trang đó. */
+  fresh(mine: () => boolean) {
+    if (!this.wc.isLoadingMainFrame()) return void (mine() && this.wc.reloadIgnoringCache());
+    if (this.waiting) return;
+    this.waiting = true;
+    this.wc.once("did-stop-loading", () => {
+      this.waiting = false;
+      if (mine()) this.wc.reloadIgnoringCache();
+    });
+  }
+
   // ---- Cỡ màn hình
   place(r: Rectangle | null) {
     this.rect = r;
@@ -176,7 +190,7 @@ export class Page {
   /** Bề rộng trang thấy, và tỉ lệ thu nhỏ để vừa chỗ trống của khung. */
   private frame() {
     const box = this.rect ?? AWAY;
-    const want = this.own || SIZES[this.size];
+    const want = this.own || SIZES[this.size] || this.wide;
     if (!want) return { box, w: box.width, h: box.height, scale: 1 };
     const scale = Math.min(1, box.width / want);
     const width = Math.round(want * scale);
@@ -194,13 +208,19 @@ export class Page {
     this.lay();
     this.changed();
   }
+  widen(w: number) {
+    if (w === this.wide) return;
+    this.wide = w;
+    this.fit();
+    this.lay();
+  }
   private fit() {
     if (this.wc.isDestroyed()) return;
     const { w, h, scale } = this.frame();
     if (!this.rect) this.view.setBounds(AWAY);
     // Chưa tải trang nào thì chưa có tiến trình trang: đổi cỡ lúc này làm app dừng hẳn. did-navigate gọi lại.
     if (!this.url()) return;
-    if (this.size === "fit" && !this.own) return this.wc.disableDeviceEmulation();
+    if (this.size === "fit" && !this.own && !this.wide) return this.wc.disableDeviceEmulation();
     this.wc.enableDeviceEmulation({ screenPosition: "desktop",
       screenSize: { width: w, height: h }, viewPosition: { x: 0, y: 0 }, deviceScaleFactor: 0,
       viewSize: { width: w, height: h }, scale });

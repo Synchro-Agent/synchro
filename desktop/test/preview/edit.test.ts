@@ -6,6 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import type { Page as Win } from "playwright-core";
+import { linked } from "../../src/preview/keep";
 import { Sites } from "../../src/preview/site";
 import { tmpDir } from "../agent/helpers";
 import { bundle, rig } from "./rig";
@@ -69,6 +70,27 @@ const press = async (page: Win, sel: string) => {
   await page.mouse.click(b.x + Math.min(b.width / 2, 40), b.y + b.height / 2);
 };
 
+test("tệp trang dùng: CSS, JS, hình trong thư mục; bỏ trang ngoài, liên kết thường và icon", () => {
+  assert.deepEqual(linked(`<link rel="icon" href="i.png"><link rel="preload stylesheet" href="../css/a%20b.css?v=2">
+    <a href="khac.html">x</a><script src="/js/x.js"></script><script src="https://cdn.x/y.js"></script>
+    <img src="data:image/png;base64,AA"><img src="anh/1.png"><img src="anh/1.png">`, "trang/p.html"),
+  ["css/a b.css", "js/x.js", "trang/anh/1.png"]);
+});
+
+test("chỉ lấy tệp khung này được phép mở để lưu thành artifact", async () => {
+  const dir = fs.realpathSync(tmpDir("keep")), at = { chat: "c", root: dir, path: "a.html" };
+  for (const [f, x] of [["a.html", "<p>a"], [".env", "KHOA=1"], ["../ngoai.css", "b{}"]]) fs.writeFileSync(path.join(
+    dir, f), x);
+  let open = true;
+  const sites = new Sites(() => open, async () => null);
+  assert.equal(String(await sites.raw(at, "a.html")), "<p>a");
+  assert.equal(await sites.raw(at, ".env"), null);
+  assert.equal(await sites.raw(at, "../ngoai.css"), null);
+  open = false;
+  assert.equal(await sites.raw(at, "a.html"), null, "thư mục đã gỡ quyền");
+  fs.rmSync(path.join(dir, "../ngoai.css"));
+});
+
 test("chỉnh trang tĩnh, slide và trang của máy chủ dev, đúng từng ký tự trên đĩa", async () => {
   const r = await rig("vi", "<!doctype html><p>trống</p>");
   const { t, until, dir, shot, port } = r;
@@ -78,6 +100,7 @@ test("chỉnh trang tĩnh, slide và trang của máy chủ dev, đúng từng k
   try {
     put(file, PAGE); put(css, CSS); put(path.join(dir, "xem/anh/hoa.svg"), SVG);
     put(path.join(dir, "xem/slide.html"), DECK);
+    put(path.join(dir, "xem/co-dinh.html"), DECK.replace("width:100vw;height:100vh", "width:1280px;height:720px"));
     put(path.join(dir, "src/trang.html"), PAGE.replace("/css/hoa.css", "/khong"));
     await t((x) => x.panels.showPanel("preview"));
     const panel = await r.find("/panels/preview/");
@@ -127,7 +150,8 @@ test("chỉnh trang tĩnh, slide và trang của máy chủ dev, đúng từng k
 
     // Trang vẫn là của người dùng: mã trong trang tự bấm, tự gửi tin thì không ghi được gì.
     const before = read();
-    await until(() => page.locator("h1", { hasText: "Sương" }).count().catch(() => 0), "trang dựng lại sau khi làm lại");
+    await until(() => page.locator("h1", { hasText: "Sương" }).count().catch(() => 0),
+      "trang dựng lại sau khi làm lại");
     await new Promise((k) => setTimeout(k, 500));
     await page.evaluate(() => { document.querySelector("p")!.click();
       dispatchEvent(new MessageEvent("message", { data: { t: "text", i: 0, value: "giả" } })); });
@@ -142,7 +166,8 @@ test("chỉnh trang tĩnh, slide và trang của máy chủ dev, đúng từng k
     await until(async () => (await words.first().inputValue()) === "Hồng", "chọn mục");
     await words.first().fill("Hồng đỏ");
     await words.first().blur();
-    await until(() => read() === before.replace("7 giờ.", "cả ngày.").replace("từ cả", "cả").replace(">Hồng<", ">Hồng đỏ<"),
+    await until(() => read() === before.replace("7 giờ.", "cả ngày.").replace("từ cả", "cả").replace(">Hồng<",
+      ">Hồng đỏ<"),
       "giữ cả hai thay đổi");
 
     // Đổi chỗ, ngay trong tệp.
@@ -160,7 +185,8 @@ test("chỉnh trang tĩnh, slide và trang của máy chủ dev, đúng từng k
 
     // Thư mục chỉ đọc, đường dẫn ra ngoài: từ chối, không ghi.
     const send = (ch: string, p: Record<string, unknown>) => panel.evaluate(([c, q]) =>
-      window.synchroLocal!.invoke(c as string, { chat: "code-1", ...(q as object) }).then(() => "được", (e: Error) => e.message),
+      window.synchroLocal!.invoke(c as string, { chat: "code-1", ...(q as object) }).then(() => "được",
+        (e: Error) => e.message),
     [`preview:${ch}`, p] as [string, unknown]);
     const now = await panel.evaluate(() => window.synchroLocal!.invoke("preview:read", { chat: "code-1",
       path: "xem/index.html" })) as { rev: string };
@@ -187,7 +213,8 @@ test("chỉnh trang tĩnh, slide và trang của máy chủ dev, đúng từng k
     await panel.getByRole("button", { name: "Các bản" }).click();
     await panel.getByRole("button", { name: /Trước khi chỉnh trên trang/ }).last().click();
     await until(async () => await panel.locator(".pv-half img").count() === 2, "hai ảnh");
-    const size = await panel.locator(".pv-half img").evaluateAll((l) => l.map((i) => (i as HTMLImageElement).naturalWidth));
+    const size = await panel.locator(".pv-half img").evaluateAll((l) => l.map((i) =>
+      (i as HTMLImageElement).naturalWidth));
     assert.ok(size[0] > 300 && size[0] === size[1], String(size));
     // Ảnh giữ đúng tỉ lệ của trang: ảnh hoa 80 điểm vẫn tròn (đo hàng và cột đỏ quanh tâm).
     const round = await panel.locator(".pv-half img").first().evaluate((el) => {
@@ -201,7 +228,8 @@ test("chỉnh trang tĩnh, slide và trang của máy chủ dev, đúng từng k
       return span(xs) / span(ys);
     });
     assert.ok(Math.abs(round - 1) < 0.06, `ảnh bị kéo méo: ${round}`);
-    const same = await panel.locator(".pv-half img").evaluateAll((l) => new Set(l.map((i) => (i as HTMLImageElement).src)).size);
+    const same = await panel.locator(".pv-half img").evaluateAll((l) => new Set(l.map((i) =>
+      (i as HTMLImageElement).src)).size);
     assert.equal(same, 2, "hai bản khác nhau");
     await shot("so-vach-chia");
     await panel.getByRole("button", { name: "Cạnh nhau" }).click();
@@ -227,6 +255,16 @@ test("chỉnh trang tĩnh, slide và trang của máy chủ dev, đúng từng k
     await panel.getByRole("button", { name: "Đưa lên web" }).click();
     assert.equal(await until(() => t((x) => (x.sent.at(-1) as unknown as { ship?: string }).ship), "xin đưa lên web"),
       "xem/index.html");
+    // Lưu thành artifact: đúng nội dung trên đĩa, kèm CSS và hình trang dùng; trang Levitate lo phần nhúng và lưu.
+    await panel.getByRole("button", { name: "Lưu thành artifact" }).click();
+    const keep = await until(() => t((x) => {
+      const m = x.sent.at(-1) as unknown as { chat: string; keep?: { path: string; text: string };
+        files: { name: string; mime: string; size: number }[] };
+      return m.keep ? { chat: m.chat, keep: m.keep, files: m.files.map((f) => [f.name, f.mime, f.size]) } : null;
+    }), "xin lưu thành artifact");
+    assert.deepEqual(keep, { chat: "code-1", keep: { path: "xem/index.html", text: read() },
+      files: [["css/hoa.css", "text/css", Buffer.byteLength(read(css))], ["xem/anh/hoa.svg", "image/svg+xml",
+        SVG.length]] });
 
     // Bộ slide: từng trang, sửa chữ ở slide 2, dấu cách gõ được.
     await panel.getByLabel("Địa chỉ trang").fill("xem/slide.html");
@@ -244,10 +282,35 @@ test("chỉnh trang tĩnh, slide và trang của máy chủ dev, đúng từng k
     await page.keyboard.press("Meta+A");
     await page.keyboard.type("Trang hai");
     await page.keyboard.press("Enter");
-    await until(() => read(path.join(dir, "xem/slide.html")) === DECK.replace(">Hai<", ">Trang hai<"), "gõ ngay trên slide");
+    await until(() => read(path.join(dir, "xem/slide.html")) === DECK.replace(">Hai<", ">Trang hai<"),
+      "gõ ngay trên slide");
     await until(async () => (await words.first().inputValue()) === "Trang hai", "khung chỉnh theo chữ vừa gõ");
     await shot("slide");
     await panel.getByRole("button", { name: "Xong" }).click();
+    // Slide cỡ cố định rộng hơn khung: thu nhỏ cho thấy trọn trang, trang khác thì trở lại bình thường.
+    await panel.getByLabel("Địa chỉ trang").fill("xem/co-dinh.html");
+    await panel.getByLabel("Địa chỉ trang").press("Enter");
+    page = await r.find("co-dinh.html");
+    await until(() => page.evaluate(() => innerWidth >= 1280 && document.documentElement.scrollWidth <= innerWidth),
+      "slide 1280 nằm gọn trong khung");
+    await shot("slide-co-dinh");
+    await panel.getByLabel("Địa chỉ trang").fill("xem/slide.html");
+    await panel.getByLabel("Địa chỉ trang").press("Enter");
+    page = await r.find("slide.html");
+    await until(() => page.evaluate(() => innerWidth < 1200), "trang khác về cỡ của khung");
+
+    // Tệp của trang đang xem đổi đúng lúc trang khác đang mở: việc mở trang đó không bị hủy.
+    await panel.getByLabel("Địa chỉ trang").fill(`localhost:${port}/cham`);
+    await panel.getByLabel("Địa chỉ trang").press("Enter");
+    put(path.join(dir, "xem/slide.html"), `${read(path.join(dir, "xem/slide.html"))}\n`);
+    await (await r.find("/cham")).getByText("đến nơi").waitFor();
+    // Rồi tệp đổi khi đang xem nó: trang tự dựng lại.
+    await panel.getByLabel("Địa chỉ trang").fill("xem/slide.html");
+    await panel.getByLabel("Địa chỉ trang").press("Enter");
+    page = await r.find("slide.html");
+    await page.locator("h2").first().waitFor();
+    put(path.join(dir, "xem/slide.html"), read(path.join(dir, "xem/slide.html")).replace(">Một<", ">Trang đầu<"));
+    await page.getByText("Trang đầu").waitFor();
 
     // Trang của máy chủ dev: tìm đúng tệp nguồn theo nội dung.
     const src = read(path.join(dir, "src/trang.html")), twin = path.join(dir, "src/sao.html");
@@ -278,7 +341,8 @@ test("chỉnh trang tĩnh, slide và trang của máy chủ dev, đúng từng k
     await panel.getByRole("button", { name: "Xong" }).click();
     await panel.getByRole("button", { name: "Các bản" }).click();
     await panel.getByRole("button", { name: /Bạn chỉnh trên trang/ }).click();
-    await until(async () => await panel.locator(".pv-half img").count() === 2, "ảnh trước và sau của trang máy chủ dev");
+    await until(async () => await panel.locator(".pv-half img").count() === 2,
+      "ảnh trước và sau của trang máy chủ dev");
 
     // Khung hẹp và nền tối: khung chỉnh nằm dưới trang, không tràn ngang.
     await panel.getByRole("button", { name: "Về bản hiện tại" }).click();

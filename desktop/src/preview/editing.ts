@@ -16,7 +16,8 @@ import { devServers } from "./servers";
 import type { Sites } from "./site";
 import { Watch } from "./watch";
 
-export type EditCore = Pick<Core, "grants" | "draftDir" | "backups" | "deny"> & { code: Pick<Core["code"], "point" | "points" | "at"> };
+export type EditCore = Pick<Core, "grants" | "draftDir" | "backups" | "deny">
+  & { code: Pick<Core["code"], "point" | "points" | "at"> };
 export type EditText = { text: string; rev: string } | null;
 export type EditSaved = { rev: string } | { moved: true };
 export type SeenPages = { root: string; pages: { path: string; at: number }[]; dev: { dir: string; cmd: string }[] }[];
@@ -63,7 +64,7 @@ export function registerEditing(h: ShellHooks, core: EditCore, d: { page(p: unkn
       if (!now) return;
       // Đang chỉnh: khung chỉnh còn việc đang ghi, để nó tự dựng lại trang. Máy chủ dev thì tự nạp phần vừa đổi.
       if (now.picking.on) h.ipc.send("preview", "preview:moved", { chat: now.chat });
-      else if (d.sites.find(now.url())) now.wc.reloadIgnoringCache();
+      else now.fresh(() => !!d.sites.find(now.url()));
     }));
     w.follow(root);
     return root;
