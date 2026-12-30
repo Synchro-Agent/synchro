@@ -306,9 +306,10 @@ c.commit()`], { cwd: db });
     s.dispatchEvent(new Event("change", { bubbles: true })); })()`);
   await sleep(100);
   await pg();
-  await sleep(2500);
+  for (let i = 0; i < 600 && !S.late; i++) await sleep(100);
+  await sleep(400);
   S.slow = "";
-  ok(await ev(`!!${id("dg-connect")} && !${id("dg-table")}`),
+  ok(S.late === 1 && await ev(`!!${id("dg-connect")} && !${id("dg-table")}`),
     "đổi nguồn lúc tệp cũ còn đang đọc: bảng của tệp cũ không hiện dưới tên nguồn mới", await text("dg"));
   await shots("data-ketnoi", async () => {
     await until(`!!${id("dg-src")} || !!${id("dg-lib")}`);

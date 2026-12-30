@@ -47,7 +47,7 @@ createRoot(document.getElementById("app")).render(<App />);
 window.ready = true;`;
 
 /** user: email của người đang mở trang. Trả thêm S (phòng thử), me. S.slow = "tables": lời gọi op đó về chậm, để thử
- *  người dùng đổi ý trong lúc chờ. */
+ *  người dùng đổi ý trong lúc chờ; S.late đếm số câu trả lời chậm đã về. */
 export async function openShipPage({ port, user = "an@synchro.test" }) {
   const S = await openShip(), me = S.as(user);
   const page = await openLev(ENTRY, { port, name: "levship", css: ["ship", "ui/styles/codeshareview.css",
@@ -58,8 +58,11 @@ export async function openShipPage({ port, user = "an@synchro.test" }) {
         return S.raw(u.pathname, { host: await page.ev("location.host") });
       }
       const known = S.routes.includes(u.pathname);
-      if (S.slow && body?.op === S.slow) await sleep(1500);
-      return known ? S.answer(me.cookie, u.pathname + u.search, body, method) : undefined;
+      const late = S.slow && body?.op === S.slow;
+      if (late) await sleep(1500);
+      const r = known ? await S.answer(me.cookie, u.pathname + u.search, body, method) : undefined;
+      if (late) S.late = (S.late ?? 0) + 1;
+      return r;
     } });
   const id = (k, n = 0) => `document.querySelectorAll('[data-testid="${k}"]')[${n}]`;
   /** Chụp và soi một màn: không chữ nào tràn, không nút nào ra ngoài màn hình, không chữ bị cắt ngang. */
