@@ -101,8 +101,12 @@ export class Engine {
   private async commit(label: string, make: (fresh: boolean) => Promise<{ edits: Edit[];
     via: Via } | { ask: Why }>): Promise<Done> {
     for (let i = 0; i < TRIES; i++) {
-      const got = await make(i > 0);
-      if ("ask" in got) return { ok: false, ask: got.ask };
+      const had = this.pr, got = await make(i > 0);
+      if ("ask" in got) {
+        // Tính từ bản đã đọc trước đó: tệp có thể vừa đổi mà nơi giữ tệp chưa kịp báo. Đọc lại rồi mới nhờ model.
+        if (had && this.pr === had) continue;
+        return { ok: false, ask: got.ask };
+      }
       if (!got.edits.length) return { ok: true, via: got.via, edits: [] };
       const path = got.edits[0].path, src = this.pr!.files.find((f) => f.path === path)!;
       const disk = await this.store.read(path);

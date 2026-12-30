@@ -217,6 +217,22 @@ console.log("— hoàn tác, làm lại, và tệp bị sửa ở nơi khác");
     "ghi trúng lúc người khác vừa ghi: đọc lại, tìm lại, giữ cả hai", r);
 }
 
+{
+  // Trang do máy chủ dev dựng, phần này nằm y hệt ở hai tệp; rồi một tệp mất đi mà chưa ai báo cho bộ ghi.
+  const text = "<main><p>Mở cửa từ 7 giờ.</p></main>\n", m = memory([{ path: "a.html", text }, { path: "b.html", text }], {});
+  const e = new V.engine.Engine(m.store), p = { ...pick({ path: "a.html", text }, (x) => x.name === "p"), at: null };
+  const op = { k: "text", i: 0, value: "Mở từ 5 giờ." }, load = m.store.load;
+  let reads = 0;
+  m.store.load = async (x) => { reads++; const pr = await load(x);
+    return { ...pr, files: pr.files.filter((f) => m.at.has(f.path)) }; };
+  const two = await e.apply(p, op);
+  ok(two.ask && reads === 1 && m.at.get("a.html") === text, "hai tệp giống nhau: nhờ model, chỉ đọc một lần", [two, reads]);
+  m.at.delete("b.html");
+  const one = await e.apply(p, op);
+  ok(one.ok && m.at.get("a.html") === text.replace("Mở cửa từ 7 giờ.", "Mở từ 5 giờ."),
+    "bản đã đọc là bản cũ: đọc lại rồi tự ghi, không nhờ thừa", one);
+}
+
 console.log("— bộ slide, biến màu, và dữ liệu từ trang");
 {
   const files = project("deck"), page = files[0];
