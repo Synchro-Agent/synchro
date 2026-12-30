@@ -24,9 +24,9 @@ const ROUTES = { "/api/agent": "app/api/agent/route", "/api/code/sessions": "app
   "/api/code/prefs": "app/api/code/prefs/route", "/api/approve": "app/api/approve/route",
   "/api/ws": "app/api/ws/route", "/api/orchestra": "app/api/orchestra/route" };
 
-/** Máy chủ. ran: các lệnh workspace đã nhận; call: một yêu cầu tới route thật, từ thiết bị bất kỳ của tài khoản. more: các
- *  mô-đun máy chủ khác mà bài thử cần, nạp cùng bản với route. relay(đường dẫn, thân): trả lời thay dịch vụ workspace
- *  (máy Mac, tiện ích Chrome, trình duyệt đám mây); không trả gì thì là workspace thường. real: workspace giả lập của
+/** Máy chủ. ran: các lệnh workspace đã nhận; call: một yêu cầu tới route thật, từ thiết bị bất kỳ của tài khoản.
+ *  more: các mô-đun máy chủ khác mà bài thử cần, nạp cùng bản với route. relay(đường dẫn, thân): trả lời thay dịch vụ
+ *  workspace (máy Mac, tiện ích Chrome, trình duyệt đám mây); không trả gì thì là workspace thường. real: workspace giả lập của
  *  dev:mock, lệnh chạy thật trong tmp/ws/<người dùng>/s<phiên>. */
 export async function openServer({ more = [], relay, real } = {}) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "synchro-codelab-")), ran = [];
@@ -58,13 +58,16 @@ export async function openServer({ more = [], relay, real } = {}) {
   const key = () => crypto.randomBytes(24).toString("hex");
   Object.assign(process.env, { DATA_DIR: path.join(tmp, "data"), SYNCHRO_ENGINE_HOME: path.join(tmp, "engine"),
     DATA_KEY: key(), DESKTOP_SECRET: key(), WS_AGENT_SECRET: key(), SYNCHRO_MIN_FREE_MB: "1", SYNCHRO_MODEL_CHECK: "0",
-    WS_AGENT_URL: `http://127.0.0.1:${ws.address().port}` });
+    WS_AGENT_URL: `http://127.0.0.1:${ws.address().port}`,
+    // Thư báo cho quản trị viên ghi ra tệp: thiếu dòng này thì máy chủ gửi thật ra ngoài.
+    MAIL_CAPTURE_DIR: path.join(tmp, "mail") });
   delete process.env.SYNCHRO_ENGINE_USER;
   fs.mkdirSync(process.env.DATA_DIR, { recursive: true });
   if (real) {
     process.env.MOCK_BROWSER = "fake";
     const { startMockWs } = await import("../../tools/mock-workspace.mjs");
-    inner = `http://127.0.0.1:${(await startMockWs(0, path.join(tmp, "ws"), process.env.WS_AGENT_SECRET)).address().port}`;
+    const ws = await startMockWs(0, path.join(tmp, "ws"), process.env.WS_AGENT_SECRET);
+    inner = `http://127.0.0.1:${ws.address().port}`;
   }
   const { startMock, MOCK_KEYS } = await import("../../tools/mock-providers.mjs");
   const mock = await startMock(0);

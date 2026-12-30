@@ -11,16 +11,20 @@ import { counter, openShip, wait } from "../lib/shiplab.mjs";
 process.chdir(path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../.."));
 const { ok, end } = counter();
 const S = await openShip(), U = "/api/codeshare";
-const an = S.as("an@synchro.test"), binh = S.as("binh@synchro.test"), moi = S.as("moi@synchro.test", { verified: false });
+const an = S.as("an@synchro.test"), binh = S.as("binh@synchro.test"), moi = S.as("moi@synchro.test",
+  { verified: false });
 const boss = S.as("lab@synchro.test");
 const SID = 1001, CS = S.L.m["server/codestore"], SH = S.L.m["server/sharestore"], SN = S.L.m["server/codesnap"];
-const go = (who, op, more = {}, sid = SID) => who.post(U, { op, sid, lang: "vi", ...more });
+// Máy đang bận thì việc quá bốn giây trả về mã để hỏi lại: chờ như trang vẫn chờ.
+const go = async (who, op, more = {}, sid = SID) =>
+  wait(who, U, sid, await who.post(U, { op, sid, lang: "vi", ...more }));
 const rnd = () => crypto.randomBytes(16).toString("hex");
 const KEY = `sk_${"live"}_${rnd()}`, ENV = rnd(), THINK = "suy nghĩ riêng của model", OUT = "đầu ra dài của công cụ";
 
 const root = S.project(an.id, SID, { "src/gia.js": "export const gia = 1;\n", ".env": `API_TOKEN=${ENV}\n` });
 await SN.before(an.id, SID, 1);
-fs.writeFileSync(path.join(root, "src/gia.js"), `export const gia = 2;\n// </script><script>alert(1)</script> ${ENV}\n`);
+fs.writeFileSync(path.join(root, "src/gia.js"),
+  `export const gia = 2;\n// </script><script>alert(1)</script> ${ENV}\n`);
 fs.appendFileSync(path.join(root, ".env"), `KHOA_MOI=${rnd()}\n`);
 await SN.after(an.id, SID, 1);
 const tool = (name, input, more = {}) => ({ k: "tool", name, input, ok: true, done: true, output: OUT, ...more });
@@ -91,7 +95,8 @@ S.db.prepare("UPDATE shares SET expires_at = ? WHERE token = ?").run(Date.now() 
 ok(SH.publicShare(token) === null && (await go(an, "status")).j.share === null, "hết hạn: đường dẫn chết ngay");
 r = await go(an, "preview");
 p = await go(an, "publish", { key: r.j.key, days: 7 });
-ok(p.j.share.token !== token && SH.publicShare(token) === null, "tạo lại sau khi hết hạn: địa chỉ mới, địa chỉ cũ vẫn chết");
+ok(p.j.share.token !== token && SH.publicShare(token) === null,
+  "tạo lại sau khi hết hạn: địa chỉ mới, địa chỉ cũ vẫn chết");
 const now = p.j.share.token;
 S.db.prepare("UPDATE shares SET expires_at = 5 WHERE token = ?").run(now);
 ok(SH.sweepShares() === 1 && !S.db.prepare("SELECT 1 FROM shares WHERE token = ?").get(now), "dọn hẳn bản hết hạn");
@@ -106,14 +111,17 @@ ok((await S.post("", U, { op: "status", sid: SID })).s === 401, "chưa đăng nh
 ok((await an.post(U, { op: "stop", sid: SID }, { origin: "https://ke-xau.test" })).s === 403, "trang khác gọi thay");
 r = await go(an, "preview");
 ok((await go(binh, "publish", { key: r.j.key, days: 7 })).s === 409, "mã xem trước của người khác không dùng được");
-CS.putSession(moi.id, 5, { title: "x", data: { nodes: [{ id: 1, parent: 0, done: true, user: "a", ai: "b" }], sel: {} } });
+CS.putSession(moi.id, 5, { title: "x", data: { nodes: [{ id: 1, parent: 0, done: true, user: "a", ai: "b" }],
+  sel: {} } });
 r = await go(moi, "preview", {}, 5);
-ok(r.s === 200 && (await go(moi, "publish", { key: r.j.key, days: 7 }, 5)).s === 403, "chưa xác minh: không công khai được", r);
+ok(r.s === 200 && (await go(moi, "publish", { key: r.j.key, days: 7 }, 5)).s === 403,
+  "chưa xác minh: không công khai được", r);
 r = await go(an, "preview", {}, 7);
 ok(r.s === 409 && r.j.unsynced, "phiên chỉ có ở trình duyệt: nói rõ để hỏi người dùng", r);
 r = await go(an, "preview", { data: { title: "Tắt đồng bộ", nodes: [{ id: 1, parent: 0, done: true, user: `k ${KEY}`,
   ai: "trả lời" }], sel: {} } }, 7);
-ok(r.s === 200 && !JSON.stringify(r.j).includes(KEY) && !CS.getSession(an.id, 7), "gửi một lần: vẫn lọc, không lưu phiên", r);
+ok(r.s === 200 && !JSON.stringify(r.j).includes(KEY) && !CS.getSession(an.id, 7),
+  "gửi một lần: vẫn lọc, không lưu phiên", r);
 for (const data of [{ nodes: "x" }, { nodes: [null, 1, { id: 1, parent: 1 }], sel: 5 }, []]) {
   const x = await go(an, "preview", { data }, 8);
   ok(x.s >= 400 && x.s < 500, "dữ liệu méo: từ chối gọn", x);
@@ -139,17 +147,17 @@ CS.putSession(boss.id, M, { title: "Máy", data: { nodes: [{ id: 1, parent: 0, d
 mac.changes.files = [{ path: "a.js", state: "edit", add: 1, del: 0 }];
 mac.changes.patches["a.js"] = { path: "a.js", add: 1, del: 0, hunks: [{ head: "@@ -1 +1,2 @@",
   lines: [" let a", `+let token = "${ENV}"`] }] };
-r = await wait(boss, U, M, await go(boss, "preview", {}, M));
+r = await go(boss, "preview", {}, M);
 const txt = JSON.stringify(r.j);
 ok(r.s === 200 && mac.asked.length === 1 && txt.includes("let token"), "code đã đổi đi qua thẻ hỏi trên máy", r);
 ok(!txt.includes(ENV) && !txt.includes(home) && !txt.includes("MacBook của Lan"),
   "khóa trong .env của máy, đường dẫn, tên máy bị che", txt);
-r = await wait(boss, U, M, await go(boss, "preview", { again: true }, M));
+r = await go(boss, "preview", { again: true }, M);
 ok(r.s === 200 && mac.asked.length === 1, "đổi lựa chọn trong hộp thoại: không hỏi lại");
 mac.say = () => false;
-r = await wait(boss, U, M, await go(boss, "preview", {}, M));
+r = await go(boss, "preview", {}, M);
 ok(r.s === 409 && /từ chối/.test(r.j.error), "từ chối trên máy: không có bản xem trước", r);
-r = await wait(boss, U, M, await go(boss, "preview", { code: false }, M));
+r = await go(boss, "preview", { code: false }, M);
 ok(r.s === 200 && mac.asked.length === 2 && !JSON.stringify(r.j).includes(ENV),
   "không kèm code: không hỏi, khóa trong câu trả lời vẫn bị che", r);
 ok(!mac.sent.join().includes(ENV) && mac.sent.length > 3, "giá trị khóa chưa bao giờ rời máy", mac.sent.length);
