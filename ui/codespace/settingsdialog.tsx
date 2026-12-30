@@ -77,10 +77,12 @@ function Appearance() {
 /** Hộp thoại Cài đặt của chủ nhà, mở bằng nút settings-button ở chân thanh bên, menu ⋮, bảng lệnh hay địa chỉ
  *  /code#settings. Esc, nút đóng hay bấm nền để đóng (Prism cũng đóng nó bằng cách phát Esc lên hộp thoại khi chuyển
  *  người dùng sang Prism Dock). */
-export function SettingsDialog({ onClose, say, nSessions, onClearAll }: {
+export function SettingsDialog({ start, onClose, say, nSessions, onClearAll }: {
+  /** Mục mở sẵn. */
+  start?: string;
   onClose: () => void; say: (m: string) => void; nSessions: number; onClearAll: () => Promise<void>;
 }) {
-  const [tab, setTab] = useState<SetTab>("appearance");
+  const [tab, setTab] = useState<SetTab>(SYN_TABS.find((k) => k === start) ?? "appearance");
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
     document.addEventListener("keydown", k);
