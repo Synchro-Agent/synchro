@@ -3,7 +3,7 @@
 import { Dropdown } from "../listbox";
 import { tf, tr, trc } from "../i18n";
 import { TimePick } from "../timepick";
-import { sameZone } from "./clock";
+import { sameZone, zoneName } from "./clock";
 import type { JobDraft } from "./draft";
 import { DAYS, dayStr, tz, ZONES, type Kind } from "./time";
 
@@ -12,10 +12,6 @@ const KINDS: [Kind, string][] = [
   ["weekdays", "Ngày làm việc"], ["weekly", "Mỗi tuần"], ["cron", "Cron"],
 ];
 const HOURS = [1, 2, 3, 4, 6, 8, 12];
-/** "Asia/Ho_Chi_Minh" là "Việt Nam", còn lại là tên thành phố. */
-export const zoneName = (z: string) => (z === "Asia/Ho_Chi_Minh" ? trc("Việt Nam", "autopilot")
-  : z.split("/").pop()!.replace(/_/g, " "));
-
 /** savedDay: ngày hẹn đang lưu của việc. Ngày đó có thể đã qua (việc chạy xong, hay đang chờ Chrome từ hôm qua): không
  *  đổi ngày thì vẫn lưu được phần khác; chọn ngày khác thì sớm nhất là hôm nay. */
 export function WhenEdit({ d, set, savedDay }: {

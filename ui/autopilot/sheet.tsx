@@ -8,12 +8,12 @@ import { EFFORT_NAMES } from "../modelpicker";
 import { AUTO, modelName, useModels } from "../models";
 import { useApp } from "../store";
 import { resendVerify } from "../verify";
-import { sameZone } from "./clock";
+import { sameZone, zoneName } from "./clock";
 import { draftSchedule, type JobDraft } from "./draft";
 import { scheduleText, tz } from "./time";
 import type { Plan, Task } from "./types";
 import { ModelEdit, UseEdit, useOf, USES } from "./using";
-import { WhenEdit, zoneName } from "./when";
+import { WhenEdit } from "./when";
 
 export type Part = "prompt" | "when" | "use" | "model";
 type Props = {

@@ -71,11 +71,14 @@ const say = (x: Local, at: (t: number) => Local) => {
 };
 /** "10:30" trong hôm nay, "08:30 ngày mai", "09:00 25/12". */
 export const whenAt = (t: number) => say(here(t), here);
+/** "Asia/Ho_Chi_Minh" là "Việt Nam", còn lại là tên thành phố. */
+export const zoneName = (z: string) => (z === "Asia/Ho_Chi_Minh" ? trc("Việt Nam", "autopilot")
+  : z.split("/").pop()!.replace(/_/g, " "));
 /** Như whenAt nhưng theo múi giờ của việc, kèm tên múi giờ khi giờ ở đó khác giờ máy này: dòng "Khi nào" và "Lần tới"
  *  của cùng một việc không được nói hai giờ khác nhau. */
 export function zoneWhen(zone: string, t: number) {
   const x = zoned(zone, t), me = here(t);
-  return `${say(x, (u) => zoned(zone, u))}${x.day === me.day && x.hm === me.hm ? "" : ` (${zone})`}`;
+  return `${say(x, (u) => zoned(zone, u))}${x.day === me.day && x.hm === me.hm ? "" : ` (${zoneName(zone)})`}`;
 }
 /** Khoảng thời gian: "48 giây", "2 phút", "1 giờ 12 phút". */
 export function dur(ms: number) {
