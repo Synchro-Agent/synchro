@@ -73,7 +73,7 @@ function Form({ tool, off, go, admin }: { tool: Tool; off: boolean } & Pick<Tool
         void moreJob(id).then((j) => {
           if (!live) return;
           setItems((l) => l?.map((x) => (x.id === id ? j.item : x)) ?? null);
-          if (!isUp(j.item)) announce(tf("{name}: xong", { name: tool.name }));
+          if (!isUp(j.item)) announce(tf("Đã xong “{name}”", { name: tool.name }));
         }).catch((e: Error) => console.warn("[speech] chưa hỏi được việc đang chạy:", e.message));
       }
     }, 5000);
@@ -140,7 +140,7 @@ function Form({ tool, off, go, admin }: { tool: Tool; off: boolean } & Pick<Tool
       {(tool.gives === "image" || tool.gives === "file") && list.filter((x) => x.url).map((x) => (
         <div key={x.id} className="sx-got"><PhIcon ph="package" size={20} />
           <span className="grow"><b className="cut" data-notr>
-          {x.title}</b><small className="num">{tf("{n} KB", { n: fmtNum(x.size / 1024) })}</small></span>
+          {x.title}</b><small className="num">{fmtNum(x.size / 1024)} KB</small></span>
           <button type="button" className="sx-btn" onClick={() => download(x.url!)}>
             <PhIcon ph="download-simple" size={16} />Tải về</button></div>))}
     </div>
