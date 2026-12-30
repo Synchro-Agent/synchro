@@ -12,6 +12,7 @@ declare module "node:sqlite" {
     constructor(path: string | URL, o?: { readOnly?: boolean; allowExtension?: boolean; timeout?: number });
     exec(sql: string): void;
     prepare(sql: string): StatementSync;
+    function(name: string, o: { deterministic?: boolean }, f: (s: unknown) => unknown): void;
     setAuthorizer(f: ((action: number, a: string | null, b: string | null) => number) | null): void;
     close(): void;
   }

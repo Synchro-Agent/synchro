@@ -45,6 +45,8 @@ function lock(k: DatabaseSync) {
   k.setAuthorizer((action, a, b) => (action === C.SQLITE_SELECT || action === C.SQLITE_READ
     || action === C.SQLITE_RECURSIVE || (action === C.SQLITE_FUNCTION && !NOFUNC.has((b ?? "").toLowerCase()))
     || (action === C.SQLITE_PRAGMA && READS.has(a ?? "")) ? C.SQLITE_OK : C.SQLITE_DENY));
+  // lower() của SQLite chỉ biết A-Z: tìm "đặng" phải thấy cả "Đặng".
+  k.function("synchro_low", { deterministic: true }, (s) => (typeof s === "string" ? s.toLowerCase() : s));
 }
 
 const ident = (s: string) => `"${s.replace(/"/g, '""')}"`;
@@ -82,7 +84,11 @@ function where(cols: Column[], filters: DataFilter[] = []) {
   for (const f of filters.slice(0, 20)) {
     if (!known.has(f.col)) throw new DataFail("nocol");
     const n = ident(f.col), v = String(f.value), num = v.trim() && Number.isFinite(Number(v)) ? Number(v) : null;
-    if (f.op === "has") { parts.push(`instr(lower(CAST(${n} AS TEXT)), lower(?)) > 0`); args.push(v); }
+    if (f.op === "has") {
+      const low = /^[\x00-\x7f]*$/.test(v) ? "lower" : "synchro_low";
+      parts.push(`instr(${low}(CAST(${n} AS TEXT)), ${low}(?)) > 0`);
+      args.push(v);
+    }
     else if (f.op === "empty") parts.push(`(${n} IS NULL OR CAST(${n} AS TEXT) = '')`);
     else if (f.op === "eq") {
       parts.push(`(CAST(${n} AS TEXT) = ?${num === null ? "" : ` OR ${n} = ?`})`);

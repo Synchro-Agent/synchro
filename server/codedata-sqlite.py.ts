@@ -63,6 +63,8 @@ def guard(k):
             return sqlite3.SQLITE_OK
         return sqlite3.SQLITE_DENY
     k.set_authorizer(may)
+    # lower() của SQLite chỉ biết A-Z: tìm "đặng" phải thấy cả "Đặng".
+    k.create_function("synchro_low", 1, lambda s: s.lower() if isinstance(s, str) else s, deterministic=True)
     end = time.monotonic() + float(q.get("seconds") or 5)
     k.set_progress_handler(lambda: 1 if time.monotonic() > end else 0, 5000)
 
@@ -105,7 +107,8 @@ def where(cols, filters):
         except (TypeError, ValueError):
             num = None
         if op == "has":
-            parts.append("instr(lower(CAST(" + n + " AS TEXT)), lower(?)) > 0"); args.append(str(v))
+            low = "lower" if str(v).isascii() else "synchro_low"
+            parts.append("instr(" + low + "(CAST(" + n + " AS TEXT)), " + low + "(?)) > 0"); args.append(str(v))
         elif op == "eq":
             parts.append("(CAST(" + n + " AS TEXT) = ?" + (" OR " + n + " = ?)" if num is not None else ")"))
             args += [str(v)] + ([num] if num is not None else [])

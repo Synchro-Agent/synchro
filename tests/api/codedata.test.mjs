@@ -36,7 +36,10 @@ r = await go(an, "columns", { ...db, table: "lon" });
 ok(r.j.columns?.length === 3 && r.j.columns[0].pk, "cột của bảng", r.j);
 
 console.log("2. Một triệu dòng");
-const timed = async (n, more) => { const t = Date.now(), x = await go(an, n, { ...db, ...more }); return [x, Date.now() - t]; };
+const timed = async (n, more) => {
+  const t = Date.now(), x = await go(an, n, { ...db, ...more });
+  return [x, Date.now() - t];
+};
 let [x, ms] = await timed("rows", { table: "lon", limit: 100, count: true });
 ok(x.s === 200 && x.j.rows.length === 100 && x.j.total === 100_001 && x.j.more && ms < 6000,
   "trang đầu; đếm tới 100.000 rồi thôi",
@@ -68,7 +71,8 @@ for (const sql of ["DELETE FROM lon", "UPDATE lon SET ten=''", "DROP TABLE nho",
 ok(hash() === was && fs.readdirSync(root).sort().join() === ".env,package.json,quan.db", "tệp còn nguyên từng byte");
 S.project(binh.id, SID, { "cua-binh.txt": "x" });
 fs.copyFileSync(path.join(root, "quan.db"), path.join(S.L.tmp, "ws", binh.id, `s${SID}`, "binh.db"));
-for (const file of [`../../${binh.id}/s${SID}/binh.db`, path.join(S.L.tmp, "ws", binh.id, `s${SID}`, "binh.db"), "../x.db",
+for (const file of [`../../${binh.id}/s${SID}/binh.db`, path.join(S.L.tmp, "ws", binh.id, `s${SID}`, "binh.db"),
+  "../x.db",
   ".env", "."]) {
   const y = await go(an, "tables", { file });
   ok(y.s === 422 && !y.j.tables, `không mở: ${file.slice(0, 40)}`, y);

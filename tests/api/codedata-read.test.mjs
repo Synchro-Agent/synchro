@@ -64,6 +64,8 @@ ok(f("name", "has", "bì") === "2" && f("id", "gt", "1") === "2,3" && f("id", "l
   "5") === "2"
   && f("name", "empty") === "3" && f("password_hash", "empty") === "2", "lọc: chứa, lớn hơn, nhỏ hơn, bằng, trống",
 [f("name", "has", "bì"), f("id", "gt", "1"), f("big", "eq", "5")]);
+ok(f("name", "has", "BÌ") === "2" && f("name", "has", "aN") === "1", "tìm không phân biệt hoa thường, cả chữ có dấu",
+  [f("name", "has", "BÌ")]);
 ok(f("name", "has", "' OR 1=1 --") === "", "giá trị lọc là tham số, không thành lệnh");
 ok(lite({ op: "rows", file: "shop.db", table: "users", filters: [{ col: "1=1 OR id", op: "eq",
   value: "1" }] }).error === "nocol"
@@ -169,7 +171,8 @@ print(json.dumps({"r":json.loads(r.stdout),"same":a==h(),"k":json.loads(k.stdout
 
 console.log("5. Tìm nguồn dữ liệu");
 const SECRET = "bi-mat-9Kx2";
-fs.writeFileSync(path.join(P, ".env"), `DATABASE_URL="postgres://app:${SECRET}@db.vi.du:6543/kho"\nMYSQL_HOST=127.0.0.1\n`
+fs.writeFileSync(path.join(P, ".env"),
+  `DATABASE_URL="postgres://app:${SECRET}@db.vi.du:6543/kho"\nMYSQL_HOST=127.0.0.1\n`
   + `MYSQL_DATABASE=shop\nMYSQL_USER=root\nMYSQL_PASSWORD=${SECRET}\nLAN_URL=postgres://a:${SECRET}@10.0.0.4/x\n`);
 fs.writeFileSync(path.join(P, ".env.example"), "DATABASE_URL=postgres://mau:mau@mau/mau\n");
 fs.mkdirSync(path.join(P, "node_modules/x"), { recursive: true });
@@ -178,7 +181,8 @@ const find = () => JSON.parse(spawnSync("node", ["-e", FIND, "data-run"], { cwd:
 r = find();
 ok(r.files.some((x) => x.p === "shop.db") && !r.files.some((x) => /gia\.db|noi\.db|trong\.db|thu-muc/.test(x.p)),
   "tệp SQLite thật của dự án; bỏ tệp giả, liên kết, node_modules", r.files.map((x) => x.p));
-ok(r.conns.map((x) => `${x.kind}:${x.host}:${x.port}:${x.place}`).join() === "postgres:db.vi.du:6543:public,postgres:10.0.0.4:5432:"
+ok(r.conns.map((x) => `${x.kind}:${x.host}:${x.port}:${x.place}`).join()
+  === "postgres:db.vi.du:6543:public,postgres:10.0.0.4:5432:"
   + "private,mysql:127.0.0.1:3306:local", "kết nối trong .env, bỏ .env.example", r.conns);
 ok(!JSON.stringify(r).includes(SECRET), "mật khẩu không có trong danh sách");
 
@@ -267,7 +271,8 @@ ok(db(".env#LAN_URL", { op: "tables" }).error === "private", "mạng riêng: nó
 ok(db(".env#KHONG_CO", { op: "tables" }).error === "gone", "kết nối không có trong dự án thì không mở");
 mod("mysql2", `const E=require("events");exports.createConnection=(o)=>{
   log({open:o});const k=new E();k.connect=(f)=>f();k.destroy=()=>log({destroy:1});
-  k.query=(q)=>{const e=new E();setImmediate(()=>{try{const a=answer(q.sql,q.values);e.emit("fields",a.f.map(name=>({name})));
+  k.query=(q)=>{const e=new E();setImmediate(()=>{try{
+    const a=answer(q.sql,q.values);e.emit("fields",a.f.map(name=>({name})));
   for(const x of a.r)e.emit("result",x);e.emit("end")}catch(x){e.emit("error",x)}});return e};return k}`);
 r = db(MY, { op: "rows", table: "public.users".slice(7), filters: [{ col: "name", op: "has", value: "a" }] });
 ok(r.rows?.length === 2 && r.log.find((l) => l.open).open.multipleStatements === false

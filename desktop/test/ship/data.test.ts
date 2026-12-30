@@ -38,6 +38,7 @@ test("đọc: nguồn, bảng, kiểu ô, lọc, sắp xếp, đếm", o, async 
       (await r.data.rows(CHAT, S, { table: "users", offset: 0, limit: 9, filters: [{ col, op, value }] }))
         .rows.map((x) => x[0]).join();
     assert.equal(await f("name", "has", "nh"), "2");
+    assert.equal(await f("name", "has", "BÌ"), "2", "chữ có dấu cũng không phân biệt hoa thường");
     assert.equal(await f("id", "gt", "1"), "2,3");
     assert.equal(await f("big", "eq", "5"), "2");
     assert.equal(await f("name", "empty"), "3");
