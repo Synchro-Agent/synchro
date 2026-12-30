@@ -5,6 +5,7 @@ import type { AgentEvent, PlanItem } from "../shared/types/agent";
 import { readCodeStream } from "../shared/runstream";
 import { postTurn } from "./turnretry";
 import { desk, deskAfterTurn, deskSync, deskTurn } from "./desktop/bridge";
+import { settleLower } from "./desktop/machine";
 
 export type { AgentEvent, PlanItem };
 export type WsStatus = { available: boolean; reason?: string; running?: boolean; idleMin?: number };
@@ -111,7 +112,13 @@ export async function streamAgent(body: Record<string, unknown>, on: (e: AgentLi
   const st = { seq: 0, ended: false, started: false };
   const seen = (e: AgentLine) => { if (e.s) st.seq = e.s; if (e.t === "run") st.started = true; if (e.t === "end") st.ended = true; on(e); };
   // Phiên trên thư mục của máy: quét lại thư mục rồi gửi kèm máy nào, để máy chủ chạy lượt ở đúng máy đó.
+  if (desk()) await settleLower(`code-${String(body.sid)}`);
   const mac = await macKey(body.sid);
+  if (!mac && desk()) {
+    // Chưa mở thư mục: mã nằm ở workspace đám mây, nhưng ứng dụng và màn hình của máy này vẫn dùng được nếu máy đang nối.
+    const here = await deskTurn(`code-${String(body.sid)}`);
+    if (here) body = { ...body, desktop: { ...here, free: true } };
+  }
   if (mac) {
     await deskSync(mac);
     const desktop = await deskTurn(mac);
