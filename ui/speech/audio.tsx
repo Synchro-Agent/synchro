@@ -41,7 +41,8 @@ export function ChangerTool({ say, voice, setVoice, go }: ToolProps) {
   });
   const lanes = [
     ...jobLane(job, { name: voice?.name ?? "", title: file?.name ?? "", again: () => void run() }),
-    ...t.items.map((it) => itemLane(it, { name: String(it.meta.voiceName || tr("Giọng mới")), sub: tr("Giọng mới"),
+    ...t.items.map((it) => itemLane(it, {
+      name: String(it.meta.voiceName || trc("Giọng mới", "Speech")), sub: trc("Giọng mới", "Speech"),
       fresh: it.id === made.fresh, onDelete: () => made.remove(it) })),
     ...t.src()];
   const plain = style === 0 && boost && !m.fields.extra;
@@ -54,7 +55,7 @@ export function ChangerTool({ say, voice, setVoice, go }: ToolProps) {
     <section>
       <Toggle label="Lọc tạp âm trước" checked={den} onChange={setDen} />
       {m.row}
-      <Row id="fine" label="Chi tiết giọng" value={plain ? "Mặc định" : style ? pct(style) : "Đã chỉnh"}>
+      <Row id="fine" label="Chi tiết giọng" value={plain ? "Mặc định" : style ? pct(style) : trc("Đã chỉnh", "Speech")}>
         <Slider label="Phong cách" min={0} max={100} step={1} value={style} show={pct(style)} onChange={setStyle} />
         <Toggle label="Rõ người nói" checked={boost} onChange={setBoost} />
         {m.extras}
@@ -106,7 +107,8 @@ export function IsolateTool({ say, go }: ToolProps) {
   </section> : m.row && m.info.models.length > 1 ? <section>{m.row}{m.extras}</section> : null;
   const songs = <>{tf("Giữ lại giọng nói, bỏ nhạc nền và tiếng ồn. Tới {n} MB.", { n: m.limits.maxMB ?? MAX_MB })}
     {on(plan, "music") && <>{" "}{tr("Bài hát thì dùng")}{" "}
-      <button type="button" className="sx-lk" onClick={() => go("music", "stems")}>{tr("Tách nhạc")}</button>.</>}</>;
+      <button type="button" className="sx-lk" onClick={() => go("music", "stems")}>
+        {trc("Tách nhạc", "Speech")}</button>.</>}</>;
   return <Screen tall={t.has} rack={rack} page={t.has ? t.row() : null}
     act={done && !job.on
       ? { label: "Tải bản đã lọc", icon: "download-simple",

@@ -3,7 +3,7 @@
 // danh sách chọn của trang chữ và các công cụ khác dùng chung.
 import { useEffect, useRef, useState } from "react";
 import { AGES, GENDERS } from "../../shared/speech/data";
-import { tr } from "../i18n";
+import { trc } from "../i18n";
 import { SpeechError, api } from "./plan";
 import { useMyVoices, type Voice } from "./client";
 
@@ -26,7 +26,7 @@ const PLACES = new Map([["northern", "Miền Bắc"], ["southern", "Miền Nam"]
 export const placeOf = (v: Pick<Voice, "accent" | "langCode">) => {
   const name = PLACES.get(v.accent.trim().toLowerCase());
   // "Southern" ở giọng tiếng Anh là miền Nam nước Mỹ, không phải miền Nam Việt Nam.
-  return name && (!name.startsWith("Miền") || v.langCode.startsWith("vi")) ? tr(name) : v.accent;
+  return name && (!name.startsWith("Miền") || v.langCode.startsWith("vi")) ? trc(name, "Speech") : v.accent;
 };
 export const kindOf = (v: Pick<Voice, "category" | "lib">) =>
   v.lib ? "library" : v.category === "premade" ? "premade" : v.category === "generated" ? "designed" : "cloned";

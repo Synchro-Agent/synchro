@@ -14,19 +14,19 @@ import { Hear } from "./stroke";
 import { NO_FILTER, kindOf, placeOf, useVoiceFind,
   type VoiceFilter, type VoiceFind, type VoiceMode } from "./voicefind";
 
-const CHIPS: [string, string][] = [["", "Tất cả"], ["own", "Tôi tạo"], ["female", "Nữ"], ["male", "Nam"],
-  ["vi", "Tiếng Việt"], ["en", "Tiếng Anh"]];
+const chips = (): [string, string][] => [["", "Tất cả"], ["own", trc("Tôi tạo", "Speech")], ["female", "Nữ"],
+  ["male", "Nam"], ["vi", "Tiếng Việt"], ["en", "Tiếng Anh"]];
 const LIB_CHIPS: [string, string][] = [["", "Tất cả"], ["new", "Mới nhất"], ["female", "Nữ"], ["male", "Nam"],
   ["north", "Miền Bắc"], ["south", "Miền Nam"]];
 // Cách dùng: của tài khoản lọc theo nhãn máy chủ trả về, thư viện hỏi theo mã của ElevenLabs.
-const USES: [name: string, mine: string, lib: string][] = [["Kể chuyện", "Kể chuyện", "narrative_story"],
-  ["Trò chuyện", "Hội thoại", "conversational"], ["Quảng cáo", "Quảng cáo", "advertisement"],
-  ["Dạy học", "Giáo dục", "informative_educational"], ["Mạng xã hội", "Mạng xã hội", "social_media"],
+const uses = (): [name: string, mine: string, lib: string][] => [["Kể chuyện", "Kể chuyện", "narrative_story"],
+  [trc("Trò chuyện", "Speech"), "Hội thoại", "conversational"], ["Quảng cáo", "Quảng cáo", "advertisement"],
+  [trc("Dạy học", "Speech"), "Giáo dục", "informative_educational"], ["Mạng xã hội", "Mạng xã hội", "social_media"],
   ["Nhân vật", "Nhân vật", "characters_animation"]];
-export const kindName = (v: Voice) => ({ library: "Thư viện", premade: trc("Có sẵn", "Speech"), cloned: "Nhân bản",
-  designed: trc("Thiết kế", "Speech") })[kindOf(v)];
+const kindNames = () => ({ library: "Thư viện", premade: trc("Có sẵn", "Speech"),
+  cloned: trc("Nhân bản", "Speech"), designed: trc("Thiết kế", "Speech") });
+export const kindName = (v: Voice) => kindNames()[kindOf(v)];
 const KINDS = ["premade", "cloned", "designed", "library"] as const;
-const KIND_NAME = { library: "Thư viện", premade: "Có sẵn", cloned: "Nhân bản", designed: "Thiết kế" };
 
 function Filters({ find, close }: { find: VoiceFind; close: () => void }) {
   const { f, setF } = find, lib = find.mode === "library";
@@ -37,18 +37,18 @@ function Filters({ find, close }: { find: VoiceFind; close: () => void }) {
   );
   return (
     <>
-      {group("Tuổi", "age", AGES.map(([n, k]) => [k, n]))}
-      {group("Dùng để", "use", USES.map(([n, m, k]) => [lib ? k : m, n]))}
+      {group(trc("Tuổi", "Speech"), "age", AGES.map(([n, k]) => [k, n]))}
+      {group(trc("Dùng để", "Speech"), "use", uses().map(([n, m, k]) => [lib ? k : m, n]))}
       {lib ? group("Ngôn ngữ", "lang", LANGS.filter(([c]) => c))
-        : group("Loại", "kind", KINDS.map((k) => [k, KIND_NAME[k]]))}
+        : group(trc("Loại", "Speech"), "kind", KINDS.map((k) => [k, kindNames()[k]]))}
     </>
   );
 }
 /** Tên các điều kiện đang bật trong "Lọc thêm", để nút tự nói nó đang lọc gì. */
 function moreName({ f, mode }: VoiceFind) {
   const lib = mode === "library";
-  return [AGES.find((x) => x[1] === f.age)?.[0], USES.find((x) => x[lib ? 2 : 1] === f.use)?.[0],
-    f.kind && KIND_NAME[f.kind as keyof typeof KIND_NAME], f.lang && LANGS.find((x) => x[0] === f.lang)?.[1]]
+  return [AGES.find((x) => x[1] === f.age)?.[0], uses().find((x) => x[lib ? 2 : 1] === f.use)?.[0],
+    f.kind && kindNames()[f.kind as (typeof KINDS)[number]], f.lang && LANGS.find((x) => x[0] === f.lang)?.[1]]
     .filter((x): x is string => !!x).map((x) => tr(x)).join(", ");
 }
 
@@ -141,12 +141,12 @@ export function VoiceList(p: VoiceListProps) {
         {onBack && <button type="button" className="sx-ib" aria-label="Về trang trước" title="Về trang trước"
           onClick={onBack}><PhIcon ph="arrow-left" /></button>}
         <Find big value={find.q} onChange={find.setQ} placeholder="Tên, chất giọng, vùng, hoặc Voice ID" /></div>
-      <div className="sx-fil" role="group" aria-label="Lọc giọng">
-        {(mode === "library" ? LIB_CHIPS : CHIPS).map(([k, n]) => (
+      <div className="sx-fil" role="group" aria-label={trc("Lọc giọng", "Speech")}>
+        {(mode === "library" ? LIB_CHIPS : chips()).map(([k, n]) => (
           <Pill key={k} on={f.chip === k} onClick={() => setF({ ...f, chip: k })}>{n}</Pill>))}
-        <MenuButton className={`sx-pill ${more ? "set" : ""}`} width={320} pad label="Lọc thêm"
-          sheet={phone && "Lọc giọng"} menu={(close) => <Filters find={find} close={close} />}>
-          <PhIcon ph="sliders-horizontal" size={16} />{more || "Lọc thêm"}</MenuButton>
+        <MenuButton className={`sx-pill ${more ? "set" : ""}`} width={320} pad label={trc("Lọc thêm", "Speech")}
+          sheet={phone && trc("Lọc giọng", "Speech")} menu={(close) => <Filters find={find} close={close} />}>
+          <PhIcon ph="sliders-horizontal" size={16} />{more || trc("Lọc thêm", "Speech")}</MenuButton>
         {more && <button type="button" className="sx-ib sm" aria-label="Bỏ lọc thêm" title="Bỏ lọc thêm"
           onClick={() => setF({ ...NO_FILTER, chip: f.chip })}><PhIcon ph="x" size={14} /></button>}
       </div>
@@ -158,7 +158,7 @@ export function VoiceList(p: VoiceListProps) {
                 busy={busy === v.id} full={full} onPick={onPick} onUse={use} />)}
               {shelf.err ? <Note again={shelf.again}>{shelf.err}</Note> : !list.length && (
                 <p className="sx-p pad">{onCreate ? <>Không có giọng khớp. Thử chữ khác, hoặc{" "}
-                  <button type="button" className="sx-lk" onClick={onCreate}>tạo giọng</button></>
+                  <button type="button" className="sx-lk" onClick={onCreate}>{trc("tạo giọng", "Speech")}</button></>
                   : "Không có giọng khớp."}</p>)}
               {shelf.more && <div ref={end} className="sx-live pad"><span className="sx-spin" /></div>}
               {foot}

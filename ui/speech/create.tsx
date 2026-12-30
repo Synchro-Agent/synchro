@@ -35,7 +35,8 @@ export function CreateTool(p: ToolProps) {
   const plan = usePlan(), slots = useSlots(), { phone } = useFrameInfo();
   const want = OLD[p.sub] ?? p.sub, open = WAYS.filter((w) => on(plan, w.feat)),
     way = open.find((w) => w.k === want)?.k;
-  const back = !phone && <button type="button" className="sx-btn" onClick={() => p.setSub("")}>Cách khác</button>;
+  const back = !phone && <button type="button" className="sx-btn" onClick={() => p.setSub("")}>
+    {trc("Cách khác", "Speech")}</button>;
   if (way === "clone") return <Clone {...p} back={back} />;
   if (way === "pvc") return <Pro {...p} back={back} />;
   if (way === "design" || way === "remix") return <Draft key={way} {...p} way={way} back={back} />;
@@ -50,7 +51,8 @@ export function CreateTool(p: ToolProps) {
 type Sub = ToolProps & { back: React.ReactNode };
 /** Điện thoại không có nút "Cách khác" ở hàng tên, nên nó đứng đầu tấm cài đặt. */
 function Other({ setSub }: { setSub: (s: string) => void }) {
-  return useFrameInfo().phone ? <section><Line label="Cách khác" icon="arrow-left" onClick={() => setSub("")} />
+  return useFrameInfo().phone ? <section><Line label={trc("Cách khác", "Speech")} icon="arrow-left"
+    onClick={() => setSub("")} />
     </section> : null;
 }
 
@@ -87,7 +89,8 @@ const sampleDeck = (s: ReturnType<typeof useSamples>, rec: RecorderState, more: 
   if (rec.state !== "off") {
     return { lanes: s.lanes, active: s.active, onActive: s.setActive,
       rec: { on: true, label: tr("Dừng ghi"), icon: "stop",
-      onClick: rec.stop, title: tr(rec.state === "opening" ? "Đang mở micro" : "Đang ghi"), time: clock(rec.sec) } };
+      onClick: rec.stop, title: rec.state === "opening" ? tr("Đang mở micro") : trc("Đang ghi", "Speech"),
+      time: clock(rec.sec) } };
   }
   return s.lanes.length ? { lanes: s.lanes, active: s.active || s.lanes[0].id, onActive: s.setActive, keep: "none",
     actions: more && <button type="button" className="sx-btn" onClick={() => void rec.start()}>
@@ -150,7 +153,7 @@ function Recorded({ sec, need, best, text }: { sec: number; need: number; best: 
   text: (enough: boolean) => string }) {
   const min = sec >= 60;
   return <section>
-    <H2>Đã ghi</H2>
+    <H2>{trc("Đã ghi", "Speech")}</H2>
     <p className="sx-bigno num">{min ? clock(sec) : Math.floor(sec)}<small>{min ? trc("phút", "Speech")
       : trc("giây", "Speech")}</small></p>
     <b className="sx-meter" style={{ "--p": Math.min(1, sec / best) } as React.CSSProperties} />
@@ -182,7 +185,7 @@ function Clone({ say, go, setSub, back }: Sub) {
   const act: ActProps = rec.state !== "off" ? { label: "Dừng ghi", icon: "stop", tone: "plain", run: rec.stop }
     : !s.list.length ? { label: trc("Ghi âm", "Speech"), icon: "microphone", run: () => void rec.start(),
       price: tr("Miễn phí") }
-      : { label: "Lưu giọng", icon: "check", run: () => void save(), disabled: !mine || slots.full,
+      : { label: trc("Lưu giọng", "Speech"), icon: "check", run: () => void save(), disabled: !mine || slots.full,
         price: tr("Miễn phí"),
         note: slots.full ? "Đã hết chỗ lưu giọng của gói. Xóa bớt một giọng rồi thêm." : undefined,
         busy: job.busy && { since: job.busy.since } };
@@ -246,7 +249,8 @@ function Pro({ say, go, setSub, back }: Sub) {
       : step === 2 ? { label: trc("Huấn luyện", "Speech"), icon: "sparkle", run: () => void train(), busy }
         : !s.list.length ? { label: trc("Ghi âm", "Speech"), icon: "microphone", run: () => void rec.start(),
           price: tr("Miễn phí") }
-          : { label: "Gửi mẫu", icon: "arrow-right", run: () => void send(), disabled: !mine || slots.full, busy,
+          : { label: trc("Gửi mẫu", "Speech"), icon: "arrow-right", run: () => void send(),
+            disabled: !mine || slots.full, busy,
             note: slots.full ? "Đã hết chỗ lưu giọng của gói. Xóa bớt một giọng rồi thêm." : undefined };
   const steps: [string, string][] = [
     ["Ghi âm", m >= 10 ? tf("{n} phút, đủ để bắt đầu. Tới {m} giờ thì giống nhất.", { n: m, m: 2 })
@@ -288,7 +292,8 @@ function Draft({ way, say, go, setSub, voice, back }: Sub & { way: "design" | "r
   const [src, setSrc] = useState<Voice | null>(voice && voice.category !== "premade" ? voice : null),
     [shift, setShift] = useState(0);
   const own = (v: Voice) => v.category !== "premade" && !v.lib;
-  const from = useVoiceBox({ label: "Phối từ", voice: src, onVoice: setSrc, only: own, onCreate: () => setSub("") });
+  const from = useVoiceBox({ label: trc("Phối từ", "Speech"), voice: src, onVoice: setSrc, only: own,
+    onCreate: () => setSub("") });
   const setText = (v: string) => { kept[way].text = v; setText0(v); };
   const least = m.limits.minChars ?? (remix ? 5 : 20), shortLine = !!line.trim() && line.trim().length < 100;
   const ready = text.trim().length >= least && (remix ? !!src : !shortLine);
@@ -316,7 +321,7 @@ function Draft({ way, say, go, setSub, voice, back }: Sub & { way: "design" | "r
   // Lời tả đã đổi sau khi ra bản nháp: việc chính trở lại là tạo bản mới, bản cũ vẫn nghe được.
   const done = !!cur && of === text && !job.on;
   const price = priceFor(m.model?.cost, { chars: line.trim().length }) ?? undefined;
-  const lanes: Lane[] = [...jobLane(job, { name: tr("Bản nháp"), title: text, again: () => void make() }),
+  const lanes: Lane[] = [...jobLane(job, { name: trc("Bản nháp", "Speech"), title: text, again: () => void make() }),
     ...list.map((p, k) => ({ id: p.id, name: tf("Giọng {n}", { n: k + 1 }), title: of, src: p.audio,
       sec: p.dur || undefined,
       dl: { url: p.audio, name: `${tf("Giọng {n}", { n: k + 1 })}.mp3` } }))];
@@ -325,7 +330,8 @@ function Draft({ way, say, go, setSub, voice, back }: Sub & { way: "design" | "r
     ? { label: "Lưu giọng này", icon: "check", run: () => void save(), disabled: slots.full,
       busy: saving ? { since: saving } : null,
       note: slots.full ? "Đã hết chỗ lưu giọng của gói. Xóa bớt một giọng rồi thêm." : undefined }
-    : { label: remix ? "Phối giọng" : "Ra ba bản", icon: "magic-wand", run: () => void make(), disabled: !ready,
+    : { label: remix ? trc("Phối giọng", "Speech") : "Ra ba bản", icon: "magic-wand", run: () => void make(),
+      disabled: !ready,
       price: ready ? price : undefined, busy: job.busy };
   const rack = <>
     <Other setSub={setSub} />
@@ -348,10 +354,12 @@ function Draft({ way, say, go, setSub, voice, back }: Sub & { way: "design" | "r
   return <Screen tools={back} act={from.bare ? null : act} rack={from.bare ? null : rack} page={from.page ?? <In>
     <Paper value={text} onChange={setText} maxLength={m.limits.chars ?? 1000} label="Lời tả giọng"
       placeholder={remix ? "Muốn giọng này đổi thế nào" : "Tả giọng: tuổi, vùng, chất giọng, cách nói"} />
-    {remix ? <Words text={text} groups={[["Ý tưởng", REMIX_IDEAS]]} onPick={(w) => setText(addWord(text, w))} />
-      : <><div className="sx-words"><Group name="Mẫu">{ideas.map(([n, v]) => (
+    {remix ? <Words text={text} groups={[[trc("Ý tưởng", "Speech"), REMIX_IDEAS]]}
+      onPick={(w) => setText(addWord(text, w))} />
+      : <><div className="sx-words"><Group name={trc("Mẫu", "Speech")}>{ideas.map(([n, v]) => (
         <button key={n} type="button" onClick={() => setText(tr(v))}>{n}</button>))}</Group></div>
-      <button type="button" className="sx-btn sx-gap" onClick={() => setShift(shift + 4)}>Mẫu khác</button></>}
+      <button type="button" className="sx-btn sx-gap" onClick={() => setShift(shift + 4)}>
+        {trc("Mẫu khác", "Speech")}</button></>}
   </In>} deck={from.page || !lanes.length ? null
     : { lanes, active: active || lanes[0].id, onActive: setActive, keep: "none" }} />;
 }

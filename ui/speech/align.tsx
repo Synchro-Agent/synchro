@@ -3,7 +3,7 @@
 // được thành phụ đề.
 import { useRef, useState } from "react";
 import { usePref } from "../store";
-import { tr } from "../i18n";
+import { tr, trc } from "../i18n";
 import { PhIcon } from "../phicon";
 import { STT_CREDIT_PER_MIN } from "../../shared/speech/data";
 import { saveText } from "./client";
@@ -50,10 +50,12 @@ export function AlignTool({ say }: ToolProps) {
   };
   const src = file ? fileUrl(file) : undefined, words = ok ? placeWords(text, ok.words) : undefined;
   return <Screen
-    rack={ok ? <section><H2>Tải thành</H2><Seg label="Tải thành" showLabel={false} value={fmt} onChange={setFmt}
+    rack={ok ? <section><H2>{trc("Tải thành", "Speech")}</H2>
+      <Seg label={trc("Tải thành", "Speech")} showLabel={false} value={fmt} onChange={setFmt}
       options={[["srt", "SRT"], ["vtt", "VTT"], ["json", "JSON"]]} /></section> : null}
     act={ok ? { label: "Tải phụ đề", icon: "download-simple", run: save }
-      : { label: "Khớp lời", icon: "subtitles", run: () => void run(), disabled: !file || !text.trim(), busy: job.busy,
+      : { label: trc("Khớp lời", "Speech"), icon: "subtitles", run: () => void run(),
+        disabled: !file || !text.trim(), busy: job.busy,
         price: file ? priceFor(perMin(STT_CREDIT_PER_MIN), { sec }) : undefined }}
     deck={file ? { lanes: [{ id: "al", name: tr("Tệp của bạn"), title: file.name, src, sec, words, text }],
       onActive: () => {} } : null}
@@ -68,7 +70,8 @@ export function AlignTool({ say }: ToolProps) {
           if (f) giveFile(source, f, say);
         }} />
       <button type="button" className="sx-btn big sx-up" onClick={() => pick.current?.click()}>
-        <PhIcon ph="upload-simple" /><span>{file ? "Tệp khác" : "Chọn tệp âm thanh, video"}</span></button>
+        <PhIcon ph="upload-simple" />
+        <span>{file ? trc("Tệp khác", "Speech") : "Chọn tệp âm thanh, video"}</span></button>
       {job.err && <Failed text={job.err} />}
     </In>} />;
 }

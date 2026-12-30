@@ -181,7 +181,7 @@ export function AgentTool({ say, go, voice: shared }: ToolProps) {
   const shown: Turn[] = old ? (past?.id === old.id ? past.lines : []) : [...lines,
     ...(heard ? [{ who: "me" as const, text: heard }] : []), ...(caption ? [{ who: "ai" as const, text: caption }]
       : [])];
-  const text = shown.map((l) => `${l.who === "me" ? tr("Bạn") : c.name}: ${l.text}`).join("\n");
+  const text = shown.map((l) => `${l.who === "me" ? trc("Bạn", "Speech") : c.name}: ${l.text}`).join("\n");
   const cost = rt ? m.model?.cost ?? perMin(AGENT_CREDIT_PER_MIN) : null, open = live || !!old || !!lines.length;
   const eager = c.eager < 34 ? tr("Kiên nhẫn") : c.eager < 67 ? tr("Vừa") : tr("Nhanh");
   const copy = <section><Line label="Chép lời thoại" icon="copy"
@@ -192,7 +192,8 @@ export function AgentTool({ say, go, voice: shared }: ToolProps) {
     {box.box}
     <section>
       <Field label="Tên" value={c.name} onChange={(name) => set({ name })} maxLength={60} />
-      <Area label="Lời chào" value={c.first} onChange={(first) => set({ first })} rows={2} maxLength={1000}
+      <Area label={trc("Lời chào", "Speech")} value={c.first} onChange={(first) => set({ first })} rows={2}
+        maxLength={1000}
         placeholder={tr("Để trống thì trợ lý chờ bạn nói trước")} />
       <Area label="Cách làm việc" value={c.prompt} onChange={(prompt) => set({ prompt })} rows={4} maxLength={8000} />
     </section>
@@ -221,22 +222,22 @@ export function AgentTool({ say, go, voice: shared }: ToolProps) {
       onOpen={(it) => openMade("agent", it)} /></div>
   </In>;
   const call = <In>
-    {live && !shown.length && <><h1>{phase === "connecting" ? "Đang nối" : "Nói đi, đang nghe"}</h1>
+    {live && !shown.length && <><h1>{phase === "connecting" ? trc("Đang nối", "Speech") : "Nói đi, đang nghe"}</h1>
       <p className="sx-lead">Lời của hai bên hiện ở đây.</p></>}
     {!live && !shown.length && <p className="sx-p">{old && past?.id !== old.id ? "Đang mở lời thoại"
       : "Cuộc gọi này không có lời thoại."}</p>}
     <div aria-live="polite"><Script lines={shown.map((l, i) => ({ id: String(i), who: l.who, text: l.text }))}
-      names={{ me: tr("Bạn"), ai: old ? old.title.split(" · ")[0] : c.name }} /></div>
+      names={{ me: trc("Bạn", "Speech"), ai: old ? old.title.split(" · ")[0] : c.name }} /></div>
   </In>;
   return <Screen voice={live ? undefined : voice ?? undefined} rack={rack} page={box.page ?? (open ? call : list)}
     tools={open && !live && <button type="button" className="sx-btn" onClick={back}>Trợ lý khác</button>}
     act={box.bare ? null : live
       ? { label: trc("Kết thúc", "Speech"), icon: "phone-x", tone: "plain", run: () => end(),
         price: cost ? priceFor(cost, { sec }) : undefined }
-      : { label: open ? tr("Gọi lại") : trc("Gọi thử", "Speech"), icon: "phone", run: () => void start(),
+      : { label: open ? trc("Gọi lại", "Speech") : trc("Gọi thử", "Speech"), icon: "phone", run: () => void start(),
         price: cost ?? undefined }}
     deck={live ? { lanes: [{ id: "call", name: c.name, title: c.name, peaks: wave, sec: Math.max(1, sec) }],
-      onActive: () => {}, title: phase === "connecting" ? tr("Đang nối")
+      onActive: () => {}, title: phase === "connecting" ? trc("Đang nối", "Speech")
         : tf("Đang nói chuyện với {name}", { name: c.name }),
       actions: <button type="button" className="sx-btn" aria-pressed={muted} onClick={() => setMuted(!muted)}>
         <PhIcon ph={muted ? "microphone" : "microphone-slash"} size={16} />{muted ? "Bật micro" : "Tắt micro"}</button>,

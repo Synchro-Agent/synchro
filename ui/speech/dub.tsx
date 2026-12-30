@@ -99,7 +99,7 @@ export function DubTool({ say }: ToolProps) {
       setItems((l) => l?.filter((x) => x.id !== it.id) ?? null);
     }).catch((e: Error) => say(e.message)));
   const lanes: Lane[] = [
-    ...jobLane(job, { name: tr("Đang gửi"), title: name, again: () => void run() }),
+    ...jobLane(job, { name: trc("Đang gửi", "Speech"), title: name, again: () => void run() }),
     ...mine.map((it) => itemLane(it, { name: langName(it.meta.target), title: name, onDelete: () => remove(it),
       ...(running(it) ? { run: { part: dubPart(it, now).part, note: waitNote(it, now) } }
         : it.meta.status === "failed"
@@ -119,11 +119,12 @@ export function DubTool({ say }: ToolProps) {
         <Option key={c} label={n} onClick={() => { flip(c); close(); }} />))}</Row>}
     </section>
     <section>
-      <LangRow id="src" label="Tiếng gốc" value={from} onChange={setFrom} />
-      <Row id="nsp" label="Số người nói" value={people ? <span className="num">{people}</span> : "Tự đếm"}>
-        <Slider label="Số người" min={0} max={MOST} step={1} value={people}
-          show={people ? String(people) : tr("Tự đếm")}
-          left={tr("Tự đếm")} right={String(MOST)} onChange={setPeople} /></Row>
+      <LangRow id="src" label={trc("Tiếng gốc", "Speech")} value={from} onChange={setFrom} />
+      <Row id="nsp" label="Số người nói"
+        value={people ? <span className="num">{people}</span> : trc("Tự đếm", "Speech")}>
+        <Slider label={trc("Số người", "Speech")} min={0} max={MOST} step={1} value={people}
+          show={people ? String(people) : trc("Tự đếm", "Speech")}
+          left={trc("Tự đếm", "Speech")} right={String(MOST)} onChange={setPeople} /></Row>
       <Toggle label="Giữ nhạc nền" checked={bg} onChange={setBg} />
       <Toggle label="Gắn watermark" checked={marked} onChange={setWm} disabled={!clean} hint={clean
         ? tf("Tắt thì tốn thêm {n}%",
@@ -132,12 +133,13 @@ export function DubTool({ say }: ToolProps) {
     </section>
     <section>
       <Row id="cut" label="Đoạn cần lồng" value={s0 || s1 ? <span
-        className="num">{fmtDur(s0)} – {s1 ? fmtDur(s1) : tr("hết")}</span>
+        className="num">{fmtDur(s0)} – {s1 ? fmtDur(s1) : trc("hết", "Speech")}</span>
         : trc("Cả bài", "Speech")}><div className="sx-two">
         <Field label={trc("Từ", "Speech")} value={a} onChange={setA} placeholder="0:00" maxLength={8} />
-        <Field label={trc("Đến", "Speech")} value={b} onChange={setB} placeholder={tr("hết")} maxLength={8} />
+        <Field label={trc("Đến", "Speech")} value={b} onChange={setB} placeholder={trc("hết", "Speech")}
+          maxLength={8} />
           </div></Row>
-      <Row id="fine" label={trc("Thêm", "Speech")} value={hd || stock ? "Đã chỉnh" : "Mặc định"}>
+      <Row id="fine" label={trc("Thêm", "Speech")} value={hd || stock ? trc("Đã chỉnh", "Speech") : "Mặc định"}>
         <Toggle label="Hình nét nhất" checked={hd} onChange={setHd} />
         <Toggle label="Dùng giọng có sẵn" checked={stock} onChange={setStock} /></Row>
     </section>

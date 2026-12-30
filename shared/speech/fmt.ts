@@ -25,6 +25,11 @@ export function itemTitleKey(it: { kind: string; meta: Record<string, unknown> }
   if (it.kind === "music" && m.video) return ["Nhạc cho {name}", { name: String(m.video) }];
   return null;
 }
+/** "MP3 44,1 kHz · 128 kbps", "PCM 48 kHz (dữ liệu thô)": danh mục viết theo tiếng Việt, đổi dấu thập phân và phần trong
+ *  ngoặc theo ngôn ngữ giao diện. */
+export const formatLabelOf = (label: string, loc: string, tr: (s: string) => string) => label
+  .replace(/(\d+),(\d+)/, (_, a, b) => Number(`${a}.${b}`).toLocaleString(loc))
+  .replace(/\((.+)\)$/, (_, w: string) => `(${tr(w)})`);
 /** Lời báo khi không mở được micro, theo tên lỗi của trình duyệt (DOMException.name), kèm cách cho phép micro. */
 export function micErrorOf(name: string): string {
   if (name === "NotFoundError" || name === "OverconstrainedError") return "Không tìm thấy micro trên máy này. Cắm micro hoặc tai nghe có micro rồi thử lại.";

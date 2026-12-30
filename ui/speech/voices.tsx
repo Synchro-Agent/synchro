@@ -83,7 +83,7 @@ function Voices({ say, sub, go, voice, setVoice, admin }: ToolProps) {
   return <Screen act={act}
     tools={!phone && <><span className="mut num sx-slot">{slots.text}</span>
       {many && <button type="button" className="sx-btn" onClick={() => setTicks(ticks ? null : new Set())}>
-        {ticks ? "Xong" : "Chọn nhiều"}</button>}</>}
+        {ticks ? "Xong" : trc("Chọn nhiều", "Speech")}</button>}</>}
     rack={cur && !ticks ? <>
       {phone && many && <section><Line label="Chọn nhiều để xóa" onClick={() => setTicks(new Set())} /></section>}
       <Facts v={cur} lib={lib && !added} say={say} admin={admin} canDel={canDel(cur) && !lib}
@@ -98,9 +98,9 @@ function Voices({ say, sub, go, voice, setVoice, admin }: ToolProps) {
 
 /** Cao độ trung bình của bản nghe thử, thành một chữ. */
 const pitchOf = (s: StrokeVoice["stroke"]) => {
-  if (!s?.length) return "chưa đo";
+  if (!s?.length) return trc("chưa đo", "Speech");
   const n = s.reduce((a, x) => a + x[0], 0) / s.length;
-  return n < 33 ? "Trầm" : n < 66 ? "Vừa" : "Cao";
+  return n < 33 ? trc("Trầm", "Speech") : n < 66 ? "Vừa" : "Cao";
 };
 function Facts({ v, lib, say, admin, canDel, onDelete, onRemix }: {
   v: Voice; lib: boolean; say: (m: string) => void; admin: boolean; canDel: boolean; onDelete: () => void;
@@ -113,9 +113,9 @@ function Facts({ v, lib, say, admin, canDel, onDelete, onRemix }: {
         <div className="sx-vn"><span className="grow"><b className="cut" data-notr>{v.name}</b>
           <small className="cut" data-notr={untranslated(v.desc) || undefined}>{v.desc}</small></span></div></section>
       <section>
-        {v.accent && <Line label="Vùng" value={<span data-notr>{placeOf(v)}</span>} />}
-        <Line label="Tiếng" value={v.lang || tr("chưa đo")} />
-        <Line label="Cao độ" value={pitchOf((v as StrokeVoice).stroke)} />
+        {v.accent && <Line label={trc("Vùng", "Speech")} value={<span data-notr>{placeOf(v)}</span>} />}
+        <Line label={trc("Tiếng", "Speech")} value={v.lang || trc("chưa đo", "Speech")} />
+        <Line label={trc("Cao độ", "Speech")} value={pitchOf((v as StrokeVoice).stroke)} />
         {lib ? <Line label={trc("Đang dùng", "Speech")} value={tf("{n} người", { n: fmtNum(v.uses ?? 0) })} />
           : <Line label={trc("Nguồn", "Speech")} value={kindName(v)} />}
         <Line label="Voice ID" icon="copy" onClick={() => void copySay(v.id, say, "Đã chép Voice ID")} />

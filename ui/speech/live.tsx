@@ -87,7 +87,7 @@ export function LiveTool({ say, go }: ToolProps) {
   };
   const toClip = () => void copySay(lines.join(" "), say, "Đã sao chép");
   const copy = <button type="button" className="sx-btn" onClick={toClip}><PhIcon ph="copy" size={16} />
-    Chép chữ</button>;
+    {trc("Chép chữ", "Speech")}</button>;
   const cost = m.model?.cost ?? perMin(STT_CREDIT_PER_MIN), live = st !== "off", text = !!lines.length || !!partial;
   return <Screen
     rack={<section>{m.row}<LangRow value={lang} codes={m.model?.langs} onChange={setLang} />

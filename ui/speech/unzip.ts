@@ -3,7 +3,7 @@ import { tr, trc } from "../i18n";
 
 export type Part = { id: string; name: string; url: string; file: string };
 const NAME: [RegExp, () => string][] = [
-  [/vocal|voice/, () => tr("Giọng hát")], [/drum/, () => tr("Trống")], [/bass/, () => "Bass"],
+  [/vocal|voice/, () => trc("Giọng hát", "Speech")], [/drum/, () => trc("Trống", "Speech")], [/bass/, () => "Bass"],
     [/guitar/, () => "Guitar"],
   [/piano|keys/, () => "Piano"], [/instrumental|accompan|no_vocals|music/, () => trc("Nhạc nền", "Speech")],
   [/other|rest/, () => tr("Phần còn lại")],

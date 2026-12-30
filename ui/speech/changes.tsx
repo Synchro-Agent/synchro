@@ -21,19 +21,20 @@ async function admin(body?: SpeechAdminAction): Promise<SpeechAdmin & { changed?
   return j;
 }
 
-const TOOL_NAME: Record<ToolKey, string> = { tts: "Đọc văn bản", dialogue: "Hội thoại", speak: "Đọc câu trả lời",
-  stt: "Chép lời", live: "Chép lời trực tiếp", agent: "Trợ lý giọng nói", sfx: "Tiếng động", music: "Nhạc",
-  videoMusic: "Nhạc cho video", stems: "Tách nhạc", isolate: "Lọc tạp âm", changer: "Đổi giọng", design: "Tạo giọng",
-  remix: "Phối giọng", dub: "Lồng tiếng", podcast: "Podcast",
-  book: "Sách nói", native: "Nhúng web", align: "Khớp lời" };
+const toolNames = (): Record<ToolKey, string> => ({ tts: "Đọc văn bản", dialogue: "Hội thoại",
+  speak: "Đọc câu trả lời", stt: trc("Chép lời", "Speech"), live: "Chép lời trực tiếp", agent: "Trợ lý giọng nói",
+  sfx: "Tiếng động", music: "Nhạc", videoMusic: "Nhạc cho video", stems: trc("Tách nhạc", "Speech"),
+  isolate: trc("Lọc tạp âm", "Speech"), changer: trc("Đổi giọng", "Speech"), design: "Tạo giọng",
+  remix: trc("Phối giọng", "Speech"), dub: trc("Lồng tiếng", "Speech"), podcast: "Podcast", book: "Sách nói",
+  native: trc("Nhúng web", "Speech"), align: trc("Khớp lời", "Speech") });
 type Change = FollowChange["items"][number];
 const KIND = (k: Change["kind"]) => ({ model: "Model", voice: "Giọng", tool: trc("Công cụ", "Speech"),
-  param: "Thông số", format: trc("Tệp", "Speech"), default: "Mặc định", plan: "Gói", price: "Giá",
-  source: trc("Nguồn", "Speech") })[k];
-const WHAT = (w: Change["what"]) => ({ new: trc("mới", "Speech"), changed: "đổi", ending: "sắp ngừng",
-  gone: "đã ngừng", back: "đã trở lại" })[w];
-const SOURCE: Record<FollowSource["key"], string> = { models: "Model và gói", spec: "Mô tả API", docs: "Trang model",
-  live: "Chép lời trực tiếp" };
+  param: trc("Thông số", "Speech"), format: trc("Tệp", "Speech"), default: "Mặc định", plan: "Gói",
+  price: trc("Giá", "Speech"), source: trc("Nguồn", "Speech") })[k];
+const WHAT = (w: Change["what"]) => ({ new: trc("mới", "Speech"), changed: trc("đổi", "Speech"),
+  ending: trc("sắp ngừng", "Speech"), gone: trc("đã ngừng", "Speech"), back: "đã trở lại" })[w];
+const sourceName = (k: FollowSource["key"]) => ({ models: "Model và gói", spec: "Mô tả API",
+  docs: trc("Trang model", "Speech"), live: "Chép lời trực tiếp" })[k];
 const clock = (t: number) => new Date(t).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" });
 const dayOf = (t: number) => new Date(t).toLocaleDateString(locale(),
   { day: "numeric", month: "long", year: "numeric" });
@@ -49,7 +50,7 @@ export function byDay(l: FollowChange[]): [day: string, items: Change[]][] {
 
 export function ChangesTool({ say }: ToolProps) {
   const { phone } = useFrameInfo();
-  const [d, setD] = useState<SpeechAdmin | null>(null);
+  const [d, setD] = useState<SpeechAdmin | null>(null), name = toolNames();
   const [err, setErr] = useState(""), [busy, setBusy] = useState("");
   const sayRef = useRef(say);
   useEffect(() => { sayRef.current = say; });
@@ -76,7 +77,8 @@ export function ChangesTool({ say }: ToolProps) {
       {t.state !== "listed" && t.state !== "gone" && (
         <Seg label={t.name} showLabel={false} value={t.state}
           onChange={(state) => void send(t.id, { action: "tool", id: t.id, state })}
-          options={[["off", trc("Tắt", "Speech")], ["admin", "Quản trị"], ["open", "Mọi người"]]} />)}
+          options={[["off", trc("Tắt", "Speech")], ["admin", trc("Quản trị", "Speech")],
+            ["open", trc("Mọi người", "Speech")]]} />)}
     </div>
   );
   const days = byDay(d?.changes ?? []);
@@ -100,16 +102,17 @@ export function ChangesTool({ say }: ToolProps) {
   const rack = d && (
     <>
       <section><H2>Tự kiểm tra</H2>
-        <Line label="Lần cuối" value={d.state.last ? ago(d.state.last) : "chưa có"} />
-        <Line label="Lần tới" value={d.state.off || !d.state.next ? "đang tắt" : clock(d.state.next)} /></section>
+        <Line label={trc("Lần cuối", "Speech")} value={d.state.last ? ago(d.state.last) : "chưa có"} />
+        <Line label={trc("Lần tới", "Speech")}
+          value={d.state.off || !d.state.next ? "đang tắt" : clock(d.state.next)} /></section>
       <section><H2>Nguồn</H2>
-        {d.sources.map((s) => <Line key={s.key} label={SOURCE[s.key]} value={s.ok ? "tốt"
+        {d.sources.map((s) => <Line key={s.key} label={sourceName(s.key)} value={s.ok ? trc("tốt", "Speech")
           : <span className="sx-bad" title={s.why}>{tf("lỗi từ {time}",
             { time: s.since ? clock(s.since) : "?" })}</span>} />)}
         <p className="sx-p">Nguồn lỗi thì giữ danh mục cũ, người dùng không bị ảnh hưởng.</p></section>
       <section><H2>Mặc định</H2>
         {d.defaults.filter((x) => x.options.length).map((x) => (
-          <Row key={x.tool} id={`def-${x.tool}`} label={TOOL_NAME[x.tool]}
+          <Row key={x.tool} id={`def-${x.tool}`} label={name[x.tool]}
             value={<span data-notr>{x.options.find((o) => o.id === x.id)?.name ?? "—"}</span>}>
             {(close) => {
               const put = (id: string | null) => { close(); void send(x.tool,
@@ -121,8 +124,8 @@ export function ChangesTool({ say }: ToolProps) {
             }}
           </Row>))}
         <Row id="block" label="Model không dùng" value={blocked ? fmtNum(blocked) : "Không có"}>
-          {(Object.keys(TOOL_NAME) as ToolKey[]).filter((k) => used(k).length).map((k) => (
-            <div key={k}><h3>{TOOL_NAME[k]}</h3>{used(k).map((m) => (
+          {(Object.keys(name) as ToolKey[]).filter((k) => used(k).length).map((k) => (
+            <div key={k}><h3>{name[k]}</h3>{used(k).map((m) => (
               <Toggle key={m.id} label={m.name} hint={m.blocked && !m.blocked.byAdmin ? m.blocked.why : undefined}
                 checked={!m.blocked} disabled={!!busy}
                 onChange={(v) => void send(m.id, { action: "block", model: m.id, on: !v })} />))}</div>))}

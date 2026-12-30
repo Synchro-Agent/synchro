@@ -140,7 +140,7 @@ export function DictTool({ say, voice }: ToolProps) {
   const cost = savedModel(cat, "tts", null).model?.cost;
   const lanes = [...jobLane(job, { name: tr("Nghe thử"), title: edit?.name ?? "" }),
     ...made.items.slice(0, 1).map((it) => itemLane(it, { name: tr("Nghe thử"), fresh: it.id === made.fresh }))];
-  const kinds: [Rule["type"], string][] = [["alias", "Đọc thay"], ["phoneme", "IPA"]];
+  const kinds: [Rule["type"], string][] = [["alias", trc("Đọc thay", "Speech")], ["phoneme", "IPA"]];
   const rack = <>
     <section>
       <H2 right={<button type="button" className="sx-lk" onClick={() => fresh()}>{trc("Tạo",
@@ -166,18 +166,21 @@ export function DictTool({ say, voice }: ToolProps) {
       disabled: !words.length, price: words.length ? creditsFor(cost, { chars: text(words).length }) ?? undefined
         : undefined }}
     foot={<span className={state === "bad" ? "sx-bad" : "mut"} role="status">{state === "bad" ? why : state === "save"
-      ? "Đang lưu"
-      : gone ? <>{tf("Đã bỏ {word}", { word: gone.r.word || tr("dòng trống") })}{" "}
-        <button type="button" className="sx-lk" onClick={undo}>Lấy lại</button></> : "Tự lưu khi bạn gõ xong"}</span>}
+      ? trc("Đang lưu", "Speech")
+      : gone ? <>{tf("Đã bỏ {word}", { word: gone.r.word || trc("dòng trống", "Speech") })}{" "}
+        <button type="button" className="sx-lk" onClick={undo}>{trc("Lấy lại", "Speech")}</button></>
+        : "Tự lưu khi bạn gõ xong"}</span>}
     page={<In>
       {blank && <><h1>Dạy Synchro đọc đúng một chữ</h1>
         <p className="sx-lead">Tên riêng, chữ viết tắt, đơn vị. Bật từ điển nào thì mọi bản đọc theo từ điển đó.</p></>}
       {!edit ? <div className="sx-sk" role="status" aria-label={tr("Đang mở từ điển")}><i /><i /><i /><i /></div>
-        : <div className="sx-dt"><span>Gặp chữ</span><span>Cách dạy</span><span>{trc("Đọc là", "Speech")}</span><span />
+        : <div className="sx-dt"><span>{trc("Gặp chữ", "Speech")}</span><span>{trc("Cách dạy", "Speech")}</span>
+          <span>{trc("Đọc là", "Speech")}</span><span />
           {edit.rows.map((r) => <Entry key={r.key} r={r} kinds={kinds} put={put}
             full={!!(r.word.trim() && r.say.trim())}
             onHear={() => void hear([r])} onDrop={() => drop(r)} busy={job.on} />)}</div>}
-      {edit && !words.length && <div className="sx-words"><span>Mẫu</span><p>{EXAMPLES.map(([w, s]) => (
+      {edit && !words.length && <div className="sx-words"><span>{trc("Mẫu", "Speech")}</span>
+        <p>{EXAMPLES.map(([w, s]) => (
         <button key={w} type="button" data-notr onClick={() => setEdit({ ...edit,
           rows: [...edit.rows.filter((x) => x.word || x.say), row({ word: w, say: s }), row()] })}>{w}</button>))}</p>
             </div>}
@@ -190,14 +193,17 @@ function Entry({ r, kinds, put, full, busy, onHear, onDrop }: {
   const any = !!(r.word || r.say);
   return (
     <>
-      <input value={r.word} maxLength={100} placeholder={tr("Từ mới")} aria-label={tr("Gặp chữ")} data-notr
+      <input value={r.word} maxLength={100} placeholder={trc("Từ mới", "Speech")}
+        aria-label={trc("Gặp chữ", "Speech")} data-notr
         onChange={(e) => put(r.key, { word: e.target.value })} />
-      <MenuButton className="k" label={tr("Cách dạy")} menu={(close) => kinds.map(([k, n]) => (
+      <MenuButton className="k" label={trc("Cách dạy", "Speech")} menu={(close) => kinds.map(([k, n]) => (
         <button key={k} type="button" role="menuitemradio" aria-checked={r.type === k} className="sx-opt"
           onClick={() => { put(r.key, { type: k }); close(); }}>
             <span>{n}</span>{r.type === k && <PhIcon ph="check" size={16} />}
-        </button>))}>{r.type === "alias" ? "Đọc thay" : "IPA"}<PhIcon ph="caret-down" size={12} /></MenuButton>
-      <input value={r.say} maxLength={200} placeholder={r.type === "alias" ? tr("Cách đọc") : "eɪ aɪ"} data-notr
+        </button>))}>{r.type === "alias" ? trc("Đọc thay", "Speech") : "IPA"}
+        <PhIcon ph="caret-down" size={12} /></MenuButton>
+      <input value={r.say} maxLength={200}
+        placeholder={r.type === "alias" ? trc("Cách đọc", "Speech") : "eɪ aɪ"} data-notr
         aria-label={trc("Đọc là", "Speech")} onChange={(e) => put(r.key, { say: e.target.value })} />
       <span className="ac">{full && <button type="button" className="sx-ib sm" title="Nghe thử" disabled={busy}
         aria-label={tf("Nghe thử {name}", { name: r.word })} onClick={onHear}><PhIcon ph="play" size={16} /></button>}

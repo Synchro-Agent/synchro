@@ -60,7 +60,8 @@ function Music({ say }: ToolProps) {
   const empty = !text && !made.items.length;
   const rack = <>
     <section><Seg label={trc("Lời", "Speech")} value={lyr} onChange={setLyr}
-      options={[["none", trc("Không lời", "Speech")], ["auto", "AI viết"], ["mine", "Của tôi"]]} /></section>
+      options={[["none", trc("Không lời", "Speech")], ["auto", trc("AI viết", "Speech")],
+        ["mine", trc("Của tôi", "Speech")]]} /></section>
     <section>
       {!auto && <Slider label="Độ dài" min={Math.max(10, m.limits.minSec ?? 10)} max={max} step={5}
         value={Math.min(sec, max)}
@@ -85,7 +86,7 @@ function Music({ say }: ToolProps) {
           placeholder="Dòng [Verse], [Chorus] để chia đoạn" /></>}
       <Words text={text} groups={MUSIC_CHIPS.map((g) => [g.label, g.items])}
         onPick={(w) => setText(addWord(text, w))} />
-      {!text && <div className="sx-words"><Group name="Mẫu">{MUSIC_EX.map(([n, v]) => (
+      {!text && <div className="sx-words"><Group name={trc("Mẫu", "Speech")}>{MUSIC_EX.map(([n, v]) => (
         <button key={n} type="button" onClick={() => setText(tr(v))}>{n}</button>))}</Group></div>}
       {!made.items.length && <div className="sx-rec"><Recent kinds={["music"]} icon="music-notes" onOpen={made.open} />
         </div>}
@@ -154,7 +155,7 @@ function VideoMusic({ say }: ToolProps) {
   const n = t.items.length, lanes = [
     ...jobLane(job, { name: takeName(n), title: file?.name ?? "", again: () => void run() }),
     ...t.items.map((it, i) => itemLane(it, { name: takeName(n - 1 - i), fresh: it.id === made.fresh,
-      onDelete: () => made.remove(it) })), ...t.src(tr("Video gốc"))];
+      onDelete: () => made.remove(it) })), ...t.src(trc("Video gốc", "Speech"))];
   const deck = t.has ? t.deck(lanes) : t.drop(tr("Video nào cần nhạc?"),
     tf("MP4, MOV, WEBM, tới {n} MB. AI xem hình rồi viết nhạc theo nhịp cảnh.", { n: m.limits.maxMB ?? MAX_MB }));
   const at = lanes.find((l) => l.id === deck.active);
@@ -167,7 +168,8 @@ function VideoMusic({ say }: ToolProps) {
       <section><Toggle label="Thêm tiếng động theo cảnh" checked={sfx}
         onChange={setSfx} />{m.row}{m.extras}{m.formatRow}</section>
     </>}
-    act={{ label: "Làm nhạc", icon: "film-strip", run: () => void run(), disabled: !file || !!t.old, busy: job.busy,
+    act={{ label: trc("Làm nhạc", "Speech"), icon: "film-strip", run: () => void run(),
+      disabled: !file || !!t.old, busy: job.busy,
       price: file && !t.old ? priceFor(m.model?.cost, { sec }) : undefined }}
     page={t.has ? <>{t.row(file && <VideoButton on={show} onClick={() => setShow(!show)} />)}
       {show && file && <Picture file={file} src={at?.src} />}</> : null} />;
@@ -204,8 +206,9 @@ function Stems({ say }: ToolProps) {
   });
   const title = file?.name ?? done?.title ?? "";
   const lanes = [
-    ...jobLane(job, { name: tr("Tách nhạc"), title, again: () => void run() }),
-    ...(pack?.bad ? [{ id: "bad", name: tr("Tách nhạc"), title, err: { text: tr("Không mở được gói đã tách") } }] : []),
+    ...jobLane(job, { name: trc("Tách nhạc", "Speech"), title, again: () => void run() }),
+    ...(pack?.bad ? [{ id: "bad", name: trc("Tách nhạc", "Speech"), title,
+      err: { text: tr("Không mở được gói đã tách") } }] : []),
     ...(pack?.parts ?? []).map((p) => ({ id: p.id, name: p.name, title, src: p.url, sec: sec || undefined,
       dl: { url: p.url, name: p.file } })),
     ...t.src()];
@@ -218,7 +221,8 @@ function Stems({ say }: ToolProps) {
     {(m.info.formats.length > 1 || m.extras) && <section>{m.extras}{m.formatRow}</section>}</>}
     act={ok ? { label: "Tải cả gói", icon: "download-simple",
       run: () => download(done.url!) }
-      : { label: "Tách nhạc", icon: "vinyl-record", run: () => void run(), disabled: !file, busy: job.busy,
+      : { label: trc("Tách nhạc", "Speech"), icon: "vinyl-record", run: () => void run(),
+        disabled: !file, busy: job.busy,
         price: file ? priceFor(m.model?.cost ?? perMin(STEM_CREDIT_PER_SEC * 60), { sec }) : undefined }}
     deck={t.has ? t.deck(lanes, { title }) : t.drop(tr("Tách bài hát nào?"),
       tf("MP3, WAV, M4A, tới {n} MB. Mỗi phần tách ra là một làn.", { n: m.limits.maxMB ?? MAX_MB }),

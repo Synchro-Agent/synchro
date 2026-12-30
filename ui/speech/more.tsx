@@ -166,7 +166,7 @@ function Form({ tool, off, go, admin }: { tool: Tool; off: boolean } & Pick<Tool
     ? { lanes, active: cur?.id, onActive: setNow } : null} />;
 }
 
-const fact = (v: MoreFact["value"]) => typeof v === "boolean" ? (v ? "Có" : "Không")
+const fact = (v: MoreFact["value"]) => typeof v === "boolean" ? (v ? trc("Có", "Speech") : "Không")
   : typeof v === "number" ? v.toLocaleString(locale(), { maximumFractionDigits: 3 }) : v;
 
 function FileBox({ control: c, file, bad, onFile }: {

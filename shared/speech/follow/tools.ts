@@ -127,9 +127,9 @@ const CODEC: Record<string, { name: string; ext: string; mime: string; order: nu
   mp3: { name: "MP3", ext: "mp3", mime: "audio/mpeg", order: 0 },
   wav: { name: "WAV", ext: "wav", mime: "audio/wav", order: 1 },
   opus: { name: "Opus", ext: "opus", mime: "audio/ogg", order: 2 },
-  pcm: { name: "PCM", ext: "pcm", mime: "application/octet-stream", order: 3, note: "thô" },
-  ulaw: { name: "μ-law", ext: "ulaw", mime: "application/octet-stream", order: 4, note: "điện thoại" },
-  alaw: { name: "A-law", ext: "alaw", mime: "application/octet-stream", order: 5, note: "điện thoại" },
+  pcm: { name: "PCM", ext: "pcm", mime: "application/octet-stream", order: 3, note: "dữ liệu thô" },
+  ulaw: { name: "μ-law", ext: "ulaw", mime: "application/octet-stream", order: 4, note: "cho điện thoại" },
+  alaw: { name: "A-law", ext: "alaw", mime: "application/octet-stream", order: 5, note: "cho điện thoại" },
 };
 export const BASE_FORMAT = "mp3_44100_128";
 const kHz = (hz: number) => (hz === 22050 ? "22" : hz === 11025 ? "11" : String(hz / 1000).replace(".", ","));

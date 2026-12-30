@@ -28,7 +28,8 @@ type Set = { diar: boolean; nsp: number; roles: boolean; lib: boolean; lang: str
   verb: boolean; ents: boolean; redact: boolean };
 const SET: Set = { diar: true, nsp: 0, roles: false, lib: false, lang: "", gran: "word", events: true, verb: false,
   ents: false, redact: false };
-const GRAN = [["word", "Từng từ"], ["character", "Từng ký tự"], ["none", "Không ghi"]] as const;
+const stamps = (): { k: string; name: string }[] => [{ k: "word", name: "Từng từ" },
+  { k: "character", name: "Từng ký tự" }, { k: "none", name: trc("Không ghi", "Speech") }];
 const ACCEPT = "audio/*,video/*";
 type Open = { item: Item; data: Transcript };
 // Bản chép đang mở giữ qua việc sang công cụ khác, như các làn của những công cụ tạo ra tiếng.
@@ -86,10 +87,13 @@ function FileTool({ say }: ToolProps) {
     <section>
       <Toggle label="Tách người nói" checked={s.diar} onChange={(diar) => put({ diar })} />
       {s.diar && <>
-        <Row id="nsp" label="Số người" value={s.nsp ? <span className="num">{s.nsp}</span> : "Tự đếm"}>
-          <Slider label="Số người" min={0} max={speakers} value={s.nsp} show={s.nsp ? String(s.nsp) : tr("Tự đếm")}
-            left={tr("Tự đếm")} right={String(speakers)} onChange={(nsp) => put({ nsp })} /></Row>
-        <Toggle label="Nhận vai" hint="Nhân viên, khách hàng" checked={s.roles} onChange={(roles) => put({ roles })} />
+        <Row id="nsp" label={trc("Số người", "Speech")}
+          value={s.nsp ? <span className="num">{s.nsp}</span> : trc("Tự đếm", "Speech")}>
+          <Slider label={trc("Số người", "Speech")} min={0} max={speakers} value={s.nsp}
+            show={s.nsp ? String(s.nsp) : trc("Tự đếm", "Speech")}
+            left={trc("Tự đếm", "Speech")} right={String(speakers)} onChange={(nsp) => put({ nsp })} /></Row>
+        <Toggle label={trc("Nhận vai", "Speech")} hint="Nhân viên, khách hàng" checked={s.roles}
+          onChange={(roles) => put({ roles })} />
         <Toggle label="Nhận người đã lưu" checked={s.lib} onChange={(lib) => put({ lib })} /></>}
     </section>
     <section>
@@ -97,7 +101,7 @@ function FileTool({ say }: ToolProps) {
       <LangRow value={s.lang} codes={m.model?.langs} onChange={(lang) => put({ lang })} />
       <KeyTermsRow max={max} />
       <Pick id="ts" label="Mốc thời gian" value={s.gran} onChange={(gran) => put({ gran })}
-        options={GRAN.map(([k, name]) => ({ k: k as string, name }))} />
+        options={stamps()} />
     </section>
     <section>
       <Toggle label="Ghi cả tiếng cười, vỗ tay" checked={s.events} onChange={(events) => put({ events })} />
@@ -118,9 +122,10 @@ function FileTool({ say }: ToolProps) {
     run: () => void run(), price: has ? priceFor(cost, { sec }) : undefined, busy: job.busy };
   const lanes: Lane[] = file ? [{ id: "src", name: tr("Tệp của bạn"), title: file.name, src: fileUrl(file), sec }] : [];
   return <Screen rack={rack} act={act}
-    tools={has && !job.on && <button type="button" className="sx-btn" onClick={fresh}>Tệp khác</button>}
+    tools={has && !job.on && <button type="button" className="sx-btn" onClick={fresh}>
+      {trc("Tệp khác", "Speech")}</button>}
     page={has ? <In>
-      <h1>{job.on ? tr("Đang chép") : "Sẵn sàng chép"}</h1>
+      <h1>{job.on ? trc("Đang chép", "Speech") : "Sẵn sàng chép"}</h1>
       <p className="sx-lead">{job.on ? <span className="cut" data-notr>{name}</span>
         : "Biết trước số người nói thì đặt trong Số người, bản chép tách đúng hơn."}</p>
       {!file && !job.on && <p className="sx-p cut" data-notr>{url}</p>}
@@ -199,8 +204,8 @@ function Done({ open: { item, data }, say, onNew, onDelete }: {
         onBlur={() => void saver.flush()} />
         <small className="num">{Math.round((part.get(w) ?? 0) * 100)}%</small></div>))}</section>}
     <section>
-      <H2>Tải thành</H2>
-      <Seg label="Tải thành" showLabel={false} value={as} onChange={setFmt} options={timed
+      <H2>{trc("Tải thành", "Speech")}</H2>
+      <Seg label={trc("Tải thành", "Speech")} showLabel={false} value={as} onChange={setFmt} options={timed
         ? [["txt", "TXT"], ["srt", "SRT"], ["vtt", "VTT"], ["json", "JSON"]] : [["txt", "TXT"], ["json", "JSON"]]} />
       <Line label="Chép toàn bộ" icon="copy" onClick={() => void copySay(whole, say, "Đã sao chép")} />
     </section>
