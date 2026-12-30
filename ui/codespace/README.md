@@ -67,11 +67,24 @@ Files:
   the trigger and every row, a per-row effort label Prism colours, a per-row effort submenu Prism replaces with its
   slider, the Orchestra row with its leader submenu, View usage and the plan row with Upgrade); the brand icons as
   host `data-icon` images; the Orchestra choice sent with the next turn (`team: true`).
-- `panes.tsx`, `work.ts`: the right pane (Terminal, Browser, Files of the workspace and the code block editor / runner
-  with Auto-Fix), its resize and maximize; `work.ts` holds the pure parts.
+- `frame/`: the frame of the page. No bar stands above the columns: sidebar, conversation and right pane touch all four
+  window edges.
+  - `fold.ts`, `turnline.tsx`, `steady.tsx`: a finished turn folds to one line ("17 files changed · 10 tasks done") that
+    opens on click; failed or unfinished parts stay. `fold.ts` is pure and works from the saved steps, so a reload looks
+    the same. `steady.tsx` keeps the reader's place while a part folds.
+  - `contextbar.tsx`, `chips.tsx`, `desk/deskbar.tsx`, `desk/usefolder.ts`: the row under the composer (folder or repo,
+    branch, Mac or cloud, waiting approvals, published page); one chip with a sheet where the row is narrow.
+  - `panes.ts`, `panehost.tsx`, `headtools.tsx`: one list of panes, one tab strip, one Terminal. A part adds its pane in
+    its own `pane.ts`; the header buttons, the "+" menu, the more menu and the palette read the same list.
+  - `useslot.ts`, `palette.ts`: in Synchro Desktop the page names a rectangle and its colours, and the app puts its own
+    panel (Mac terminal, files, changes, Xcode) there. The page never sees what is inside. A menu or dialog that would
+    lie under the panel hides it for that time.
+  - `spacectx.ts`, `commands.ts`: what a mounted part gets from the page, and the registry for its palette and menu entries.
+- `panes.tsx`, `work.ts`: the state of the right pane (which panes are open, opened by the user or by the agent) and the
+  code block editor / runner with Auto-Fix; `work.ts` holds the pure parts.
 - `review.tsx`: the session overview (workspace status and stop, git status, commit, pull, push, new branch, pull
   request, open pull requests, context files).
-- `repo.tsx`: the GitHub repo button and branch chip in the header, and the one-line question dialog.
+- `repo.tsx`: the GitHub repo dialog, the branch question and the one-line question dialog.
 - `settingsdialog.tsx`: the host's native Settings dialog. Prism mounts its own settings card under Appearance; the
   rest of the dialog (frame, tabs, the thinking switch) is the host's.
 - `sourcerow.tsx`: the licence row in that dialog, with the link to this source.

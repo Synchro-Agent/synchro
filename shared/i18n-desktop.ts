@@ -53,13 +53,11 @@ export const DESK_VI2EN: Record<string, string> = {
   "chỉ đọc ‹thư mục›": "read-only",
   "Chỉ đọc ‹thư mục›": "Read-only",
   "Gỡ thư mục {name}": "Remove folder {name}",
-  // Thanh thư mục của phiên Levitate trong Synchro Desktop (ui/codespace/desk/codedesk.tsx).
-  "Thư mục của phiên": "Session folder",
+  // Thanh thư mục của phiên Levitate trong Synchro Desktop (ui/codespace/desk/deskbar.tsx).
   "Mở thư mục ‹phiên›": "Open folder",
   "Chọn lại thư mục": "Pick folder again",
   "{name} nằm trên máy Mac khác": "{name} is on another Mac",
   "Máy này mất quyền với {name}": "This Mac lost access to {name}",
-  "Đang chạy trên đám mây ‹phiên Levitate›": "Running in the cloud",
   "Phiên làm việc trong thư mục {name}": "This session now works in {name}",
   "Chưa mở được thư mục, hãy thử lại": "Couldn't open the folder. Please try again",
   "Đã ngắt thư mục. Lượt sau của phiên chạy trên đám mây":

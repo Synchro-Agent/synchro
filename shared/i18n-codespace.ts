@@ -3,7 +3,6 @@
 export const CODESPACE_VI2EN: Record<string, string> = {
   "Levitate ‹codeSpace.name›": "Levitate",
   "Mở {name}: phiên code, agent và workspace của bạn": "Open {name}: your code sessions, agent and workspace",
-  "Thoát {name}": "Exit {name}",
   "Về khung chat của Synchro": "Back to Synchro chat",
   "Hôm nay bạn muốn xây gì?": "What do you want to build today?",
   "{name} làm việc trong workspace riêng của bạn: đọc, sửa tệp và chạy lệnh.":
