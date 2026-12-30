@@ -319,7 +319,13 @@ try {
   ok(m.text.indexOf("Tải tiện ích Synchro") < m.text.indexOf("Kết nối Web và Desktop")
     && /Lấy mã ghép nối/.test(m.text),
     "chưa ghép: các bước cài đứng trước", m.text);
-  if (process.env.SHOTS) { await t.size(390, 844, true); await sleep(300); await t.shot("tab-new"); }
+  await t.size(390, 844, true); await t.ev(`window.lang("en")`); await sleep(400);
+  const wider = await t.ev(`[...document.querySelectorAll(".xt-setup .ext-step a, .xt-setup .ext-step button")]
+    .filter((e) => e.getBoundingClientRect().right > e.closest(".ext-step").getBoundingClientRect().right + 0.5)
+    .map((e) => e.innerText)`);
+  ok(!wider.length, "điện thoại, tiếng Anh: nút của các bước cài nằm trong cột", wider);
+  if (process.env.SHOTS) await t.shot("tab-new");
+  await t.ev(`window.lang("vi")`);
   await t.size(1280, 900);
   m = await modal("Capabilities");
   const lines = await t.ev(`[...document.querySelectorAll(".s-body .row")].filter((e) => /rình duyệt|Chrome/.test(e.innerText)).length`);
