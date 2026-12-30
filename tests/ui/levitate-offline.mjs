@@ -66,7 +66,8 @@ ok(await until(`/Phần này tự mở khi có mạng lại/.test(${tid("cs-pane
   "khung nói đang mất mạng", await page());
 ok(await ev(`${tid("cs-editor")}?.innerText.trim()`) === "chữ đang gõ dở", "trang và chữ đang gõ còn nguyên",
   await page());
-const over = await ev(`(() => { const top = document.querySelector(".surface-composer-card").getBoundingClientRect().top;
+const over = await ev(`(() => {
+  const top = document.querySelector(".surface-composer-card").getBoundingClientRect().top;
   return [...document.querySelectorAll(".cs-toast")].map((e) => e.getBoundingClientRect().bottom - top); })()`);
 ok(over.every((x) => x <= 0), "thông báo không đè ô soạn", over);
 if (process.env.SHOTS) await t.shot("khung-mat-mang");

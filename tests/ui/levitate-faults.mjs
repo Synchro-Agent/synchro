@@ -14,7 +14,8 @@ const becomes = async (id, path, want) => {
   for (let i = 0; i < 20; i++, await sleep(400)) if (await read(id, path) === want) return true;
   return false;
 };
-const toast = (s) => `[...document.querySelectorAll(".cs-toast")].some((e) => e.innerText.includes(${JSON.stringify(s)}))`;
+const toast = (s) =>
+  `[...document.querySelectorAll(".cs-toast")].some((e) => e.innerText.includes(${JSON.stringify(s)}))`;
 const fresh = async () => { await click(tid("new-conversation-button")); await sleep(300); };
 const far = async (id) => (await u.api("GET", "/api/code/sessions?since=0")).j?.sessions?.find((x) => x.id === id);
 const waitFar = async (id, want, ms = 20000) => {
