@@ -31,6 +31,7 @@ export const SHEETS = [
     prefix: /^(perm-|cap-(?!ext$)|adm-(?!(pager|pg|pg-n|pg-b)$)|pv-(?!open$)|cn-(?!(logo|mono|link)$)|us-(?!(note|wrap|ring|ring-n|pop|h|row|row-t|bar|empty|more|v|v-h|tag|money|ctx|sub)$))/ },
   { css: "ui/styles/skills.css", entries: ["ui/pluginsui.tsx", "ui/skillsui.tsx", "ui/skillscanui.tsx", "ui/claudedirui.tsx", "ui/studio.tsx", "ui/appsui.tsx"], prefix: /^pl-/ },
   { css: "ui/styles/autopilot.css", entries: ["ui/autopilot/page.tsx"], prefix: /^au-/ },
+  { css: "ui/styles/autopilot-job.css", entries: ["ui/autopilot/reader.tsx"], prefix: /^auj-/ },
 ];
 // Mốc @media trong danh sách của tools/css-metrics.mjs: luật nằm trong @media ngoài danh sách thì không chuyển (chuyển sẽ tách khối, tăng mediaWidth).
 const WIDTHS = new Set([480, 640, 760, 761, 860, 1100]);

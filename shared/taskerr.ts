@@ -3,8 +3,6 @@
 // Hàm thuần, dùng chung cho ui/autopilot/ và kiểm thử tests/api/task-fail-row.test.mjs.
 import { chatError, type ChatErr } from "./chaterror";
 
-type Row = { run: string; task: string; status: string; at: number; kind?: "task" | "notice" | "action"; error?: string };
-
 /** Kết quả quá cũ đã bị dọn (giữ tối đa INBOX_KEEP kết quả, lượt chạy chỉ giữ 7 ngày): không biết lần đó lỗi hay xong,
  *  nên không phải lần chạy lỗi — dòng ghi trạng thái "expired", không chữ đỏ, không nút Chạy lại. */
 export const TOO_OLD = "Kết quả này đã quá cũ nên không còn lưu.";
@@ -24,12 +22,5 @@ export function failLine(text: string, max = 120): string {
 
 /** Kết quả đang mở có nút "Chạy lại" việc của nó không. Hành động đã duyệt thì không: "Chạy lại" ở đó chạy cả việc mẹ
  *  thêm một lần, không phải làm lại hành động vừa xem. */
-export const canRunAgain = (x: Pick<Row, "status" | "kind">) =>
+export const canRunAgain = (x: { status: string; kind?: string }) =>
   x.status !== "running" && x.status !== "waiting" && x.kind !== "action" && x.kind !== "notice";
-
-/** Dòng lỗi còn nên có nút "Chạy lại": việc tự động còn tồn tại, là lần chạy theo lịch (không phải việc đã duyệt hay thông báo),
- *  và chưa có lần chạy nào mới hơn của cùng việc (đã chạy lại, đang chạy hay lịch đã chạy tiếp thì nút trên dòng cũ thừa). */
-export function canRerun(x: Row, items: Row[], taskExists: boolean): boolean {
-  if (!taskExists || x.status !== "error" || x.kind === "notice" || x.kind === "action" || !x.task) return false;
-  return !items.some((y) => y.task === x.task && y.run !== x.run && y.kind !== "action" && y.kind !== "notice" && y.at > x.at);
-}
