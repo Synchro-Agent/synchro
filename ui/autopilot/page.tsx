@@ -27,6 +27,7 @@ import { Reader } from "./reader";
 import { Foot, Said } from "./said";
 import { PickBar } from "./select";
 import { usePhone, useWidth } from "./size";
+import { trailSel, useTrail } from "./trail";
 import type { Need, OpenChat, Sel, Task } from "./types";
 
 /** Bảng rộng chừng này trở lên thì khung đọc đứng cạnh danh sách. */
@@ -51,7 +52,8 @@ export function AutopilotPage({ say, onOpenChat, workbar, lead, notice, sideOpen
   const { openSettings } = useApp(), phone = usePhone(), now = useNow(), lang = useLangVer();
   const [box, width] = useWidth<HTMLDivElement>(), panel = phone ? width : width - EDGES;
   const [view, setView] = useState<"today" | "jobs">("today"), [range, setRange] = useState<Range>("day");
-  const [open, setOpen] = useState<Opened | null>(null), [filter, setFilter] = useState("");
+  const [open, setOpen] = useState<Opened | null>(() => { const sel = trailSel(); return sel && { sel }; });
+  const [filter, setFilter] = useState("");
   const [find, setFind] = useState<string | null>(null), q = useDeferredValue(fold((find ?? "").trim()));
   const [allNeeds, setAllNeeds] = useState(false), [allComing, setAllComing] = useState(false);
   const [days, setDays] = useState(2), [olderBusy, setOlderBusy] = useState(false);
@@ -79,13 +81,18 @@ export function AutopilotPage({ say, onOpenChat, workbar, lead, notice, sideOpen
   // Khung đọc
   const list = useRef<HTMLDivElement>(null), dim = useRef<((task: string | null) => void) | null>(null);
   const moved = useFlip(list), focus = useRef<"" | "title" | "row">(""), row = useRef(""), top = useRef(0);
-  const go = (s: Sel, key = false) => {
+  const trail = useTrail(!split, (sel) => {
+    if (sel && "id" in sel) row.current = sel.id;
+    setOpen(sel && { sel });
+  });
+  const go = (s: Sel, key = false, swap = false) => {
     // Lần chưa xong còn nằm trong "Cần bạn" thì mở như một mục cần quyết: có vị trí, có Bỏ qua.
     const sel = s?.k === "run" && needs.some((n) => n.id === s.id) ? { k: "need" as const, id: s.id } : s;
     if (!cover) top.current = scroller(list.current)?.scrollTop ?? 0;
     if (sel && "id" in sel) row.current = sel.id;
     focus.current = sel ? (key ? "title" : "") : key ? "row" : "";
     setOpen(sel && { sel });
+    if (sel) trail.opened(sel, swap); else trail.closed();
   };
   const auto = () => {
     const need = needs.find((n) => !n.busy), ready = all.filter((x) => !isLive(x) && x.status !== "error");
@@ -124,9 +131,9 @@ export function AutopilotPage({ say, onOpenChat, workbar, lead, notice, sideOpen
 
   const show = (v: "today" | "jobs", sel?: Sel) => {
     setView(v); bulkRuns.exit(); bulkJobs.exit(); top.current = 0;
-    if (sel !== undefined) setOpen(sel && { sel });
-    else if (v === "today" && panel >= SPLIT.today) auto();
-    else setOpen(null);
+    if (sel) { setOpen({ sel }); trail.opened(sel, true); return; }
+    trail.closed();
+    if (sel === undefined && v === "today" && panel >= SPLIT.today) auto(); else setOpen(null);
   };
   const { act, sending, read, runActs, jobActs } = useActs({ ap, say, needs, view, split, onOpenChat, moved, setGone,
     go, show, opened, setFilter: (f) => { setFilter(f); setFind(null); top.current = 0; } });
