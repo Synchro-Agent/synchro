@@ -1,5 +1,8 @@
 // Tiếng Anh cho Levitate: khung Thay đổi, khung Tệp, lịch sử phiên, bản nháp và hàng chờ.
 export const LEV_SOLID_VI2EN: Record<string, string> = {
+  // Tên khung khi đứng trong một câu ("Mở khung …")
+  "Trình duyệt ‹khung›": "Browser",
+  "Xem trước ‹khung›": "Preview", "Thay đổi ‹khung›": "Changes", "Dữ liệu dự án ‹khung›": "Project data",
   "Ảnh quá lớn (tối đa 12 MB).": "The picture is too large (12 MB at most).",
   "Chỉ dùng được ảnh PNG, JPEG, WebP hay GIF.": "Only PNG, JPEG, WebP or GIF pictures can be used.",
   "Hết chỗ lưu tệp. Xóa bớt tệp cũ rồi thử lại.": "Out of file storage. Delete some old files and try again.",

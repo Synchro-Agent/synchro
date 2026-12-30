@@ -60,10 +60,12 @@ console.log("— Mở khung chưa tải lúc mất mạng");
 await click(row("Phiên giữ lại")); await sleep(300);
 await click(tid("cs-editor")); await t.type("chữ đang gõ dở");
 await net(true); await sleep(300);
-if (await ev(`!!${tid("cs-pane-files")}?.offsetWidth`)) await click(tid("cs-pane-files"));
-else { await click(tid("cs-head-more")); await click(tid("cs-head-files")); }
-ok(await until(`/Phần này tự mở khi có mạng lại/.test(${tid("cs-pane")}?.innerText ?? "")`, 8000),
-  "khung nói đang mất mạng", await page());
+for (const [k, name] of [["changes", "Thay đổi"], ["files", "Tệp"]]) {
+  if (await ev(`!!${tid("cs-pane-" + k)}?.offsetWidth`)) await click(tid("cs-pane-" + k));
+  else { await click(tid("cs-head-more")); await click(tid("cs-head-" + k)); }
+  ok(await until(`/Phần này tự mở khi có mạng lại/.test(${tid("cs-pane")}?.innerText ?? "")`, 8000),
+    `khung ${name} nói đang mất mạng`, await page());
+}
 ok(await ev(`${tid("cs-editor")}?.innerText.trim()`) === "chữ đang gõ dở", "trang và chữ đang gõ còn nguyên",
   await page());
 const over = await ev(`(() => {
