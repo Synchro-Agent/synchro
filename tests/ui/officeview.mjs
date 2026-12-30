@@ -148,7 +148,13 @@ function pdfBook(n) {
 const docs = new Map();
 const srv = http.createServer((q, r) => {
   const u = new URL(q.url, "http://x");
-  if (u.pathname === "/htmlblocks.mjs") { r.writeHead(200, { "content-type": "text/javascript", "access-control-allow-origin": "*" }); return r.end(R("typescript").transpileModule(fs.readFileSync("ui/htmlblocks.ts", "utf8"), { compilerOptions: { module: 99, target: 9 } }).outputText); }
+  // htmlblocks tự nhập mathtree bằng đường dẫn không đuôi: phục vụ cả hai từ mã nguồn.
+  const src = /^\/(htmlblocks|mathtree)(\.mjs)?$/.exec(u.pathname)?.[1];
+  if (src) {
+    r.writeHead(200, { "content-type": "text/javascript", "access-control-allow-origin": "*" });
+    const ts = fs.readFileSync(`ui/${src}.ts`, "utf8"), compilerOptions = { module: 99, target: 9 };
+    return r.end(R("typescript").transpileModule(ts, { compilerOptions }).outputText);
+  }
   if (u.pathname.startsWith("/vendor/")) { const f = path.join(process.cwd(), "public", "vendor", path.basename(u.pathname)); if (fs.existsSync(f)) { r.writeHead(200, { "content-type": "text/javascript", "access-control-allow-origin": "*" }); return r.end(fs.readFileSync(f)); } r.writeHead(404); return r.end(); }
   r.writeHead(200, { "content-type": "text/html; charset=utf-8" }); r.end(docs.get(u.pathname) ?? "<!doctype html>");
 });
@@ -156,7 +162,7 @@ await new Promise((o) => srv.listen(0, "127.0.0.1", o));
 const B = `http://127.0.0.1:${srv.address().port}`;
 const PROF = path.join(os.tmpdir(), "synchro-ui", "chrome-prof-officeview");
 fs.rmSync(PROF, { recursive: true, force: true }); fs.mkdirSync(PROF, { recursive: true });
-const PORT = 9361;
+const PORT = Number(process.env.CDP_PORT ?? 9361);
 const chrome = spawn(process.env.CHROME_PATH ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", ["--headless=new", `--remote-debugging-port=${PORT}`, `--user-data-dir=${PROF}`, "--no-first-run", "--no-default-browser-check", "about:blank"], { stdio: "ignore" });
 const quit = (c) => { chrome.kill(); srv.close(); console.log(`\nKết quả: ${pass} đạt, ${fail} lỗi`); process.exit(c); };
 chrome.on("error", () => { console.log("  (bỏ qua: máy không có Chrome)"); srv.close(); process.exit(0); });
