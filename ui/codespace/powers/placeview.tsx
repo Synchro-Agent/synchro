@@ -147,6 +147,7 @@ function ArtifactsPlace({ c, close }: { c: SpaceCtx; close: () => void }) {
       <label className="ds-search"><I.Search size={16} /><input value={q} placeholder={tr("Tìm artifact")}
         aria-label={tr("Tìm artifact")} onChange={(e) => setQ(e.target.value)} /></label>
       <Gallery tab={0} q={q} ai={caps.caps.ai} say={c.say} onOpenChat={openChat}
+        hint={tr("Lưu một trang hay tài liệu từ khung Xem trước, hoặc nhờ Synchro làm trong khung chat.")}
         onUse={{ label: tr("Mở trong Levitate"), run: (id) => void openHere(id) }} />
     </div></div>
   );

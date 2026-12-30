@@ -50,6 +50,8 @@ export const LEV_POWERS_VI2EN: Record<string, string> = {
   "Mở Kho kỹ năng": "Open Skill Hub",
   "Ghi chú Brain ‹Levitate›": "Brain notes",
   "Mở Brain ‹Levitate›": "Open Brain",
+  "Lưu một trang hay tài liệu từ khung Xem trước, hoặc nhờ Synchro làm trong khung chat.":
+    "Save a page or document from the Preview pane, or ask Synchro to make one in the chat.",
   "Mở trang dự án": "Open the projects page",
   "Quản trị viên chưa cho phép": "Not allowed by the administrator",
   "Không có connector nào khớp.": "No matching connector.",

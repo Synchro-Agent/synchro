@@ -969,9 +969,11 @@ function Thumb({ a }: { a: Summary }) {
   );
 }
 
-export function ArtifactsGallery({ tab, q, ai, say, onOpenChat, onUse, refreshKey }: { tab: number; q: string; ai: boolean; say: (m: string) => void; onOpenChat: (conv: string) => boolean;
+export function ArtifactsGallery({ tab, q, ai, say, onOpenChat, onUse, refreshKey, hint }: { tab: number; q: string; ai: boolean; say: (m: string) => void; onOpenChat: (conv: string) => boolean;
   /** Nút chính ở chân hộp xem: đưa artifact này vào nơi đang mở bộ sưu tập. */
-  onUse?: { label: string; run: (id: string) => void }; refreshKey?: number }) {
+  onUse?: { label: string; run: (id: string) => void }; refreshKey?: number;
+  /** Lời chỉ đường khi chưa có artifact nào, cho nơi không có hàng mẫu ở trên. */
+  hint?: string }) {
   const app = useApp();
   const [list, setList] = useState<Summary[] | null>(null);
   const casc = useCascade(!!list?.length);
@@ -1024,7 +1026,7 @@ export function ArtifactsGallery({ tab, q, ai, say, onOpenChat, onUse, refreshKe
           <div className="empty"><I.Shapes size={24} /><b>{q ? tr("Không tìm thấy artifact nào")
             : tr("Các artifact của bạn nằm ở đây")}</b>
             <span>
-              {tr("Bắt đầu từ một mẫu ở trên, hoặc yêu cầu Synchro tạo thứ gì đó trong bất kỳ đoạn chat nào.")}
+              {hint ?? tr("Bắt đầu từ một mẫu ở trên, hoặc yêu cầu Synchro tạo thứ gì đó trong bất kỳ đoạn chat nào.")}
             </span></div>
         ) : (
           <>
