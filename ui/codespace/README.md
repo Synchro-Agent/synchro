@@ -99,6 +99,18 @@ Files:
     `server/codesnap.ts`.
   - `accept.ts`, `gitacts.tsx`: writing a code block into the workspace; commit, push, pull and pull request from the
     overview and the palette.
+- `ship/`: what leaves the session, each step a click of the user. No tool of the model reaches it.
+  - `shipdialog.tsx`, `turnship.tsx`, `shiphost.tsx`, `open.ts`: "Publish": pick a page or folder, build it with
+    the project's own command, look at the exact copy that becomes public, publish, update, take down. The server
+    (`server/codeship.ts`, `server/appfiles.ts`) reads the files again, scans them for secrets and serves each one from a
+    signed address with its own CSP sandbox. For a folder on the Mac the app reads, scans and asks
+    (`desktop/src/ship/pack.ts`) and sends the files with its own signature.
+  - `sharedialog.tsx`, `shareapi.ts`: "Share session": a read-only copy that the server builds from the saved session
+    without keys, home folders, reasoning or tool output (`server/codeshare.ts`), with an end date.
+  - `datapane.tsx`, `pane.ts`: the Data pane, always read-only: SQLite files, and Postgres or MySQL through the driver
+    the project has (`server/codedata.ts`). The grid is shared plain code (`shared/datagrid/`); a folder on the Mac is
+    read by the app's own panel (`desktop/ui/panels/data/`) and no row leaves the Mac.
+  - `deleteask.tsx`: deleting a session asks what happens to its published page.
 - `hostpacks.ts`: Prism's optional packs that cannot run here say why on their card in the Dock instead of Install.
 - `panes.tsx`, `work.ts`: the state of the right pane (which panes are open, opened by the user or by the agent) and the
   code block editor / runner with Auto-Fix; `work.ts` holds the pure parts.
