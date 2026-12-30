@@ -65,8 +65,8 @@ function FileRow({ f, sid, node, first, stamp, onOpen }: {
           {!f.binary && <span className="cs-diffn"><span className="cs-add">+{f.add}</span>{" "}
             <span className="cs-del">−{f.del}</span></span>}</button>
         {f.state !== "gone" && <button type="button" className="cs-icon" data-testid="cs-chg-open" onClick={onOpen}
-          aria-label={tf("Mở {name}", { name: baseName(f.path) })} title={tr("Mở tệp")}><I.External size={14} />
-        </button>}
+          aria-label={tf("Mở {name}", { name: baseName(f.path) })} title={trc("Mở tệp", "codeSpace")}>
+          <I.External size={14} /></button>}
       </div>
       {open && <Patch key={stamp} sid={sid} node={node} path={f.path} />}
     </div>

@@ -16,7 +16,7 @@ import {
 import { DiffLines } from "./difflines";
 import { download } from "./fileops";
 
-const Loading = () => <div className="cv-ed-load">{tr("Đang mở trình soạn…")}</div>;
+const Loading = () => <div className="cs-ed-load">{tr("Đang mở trình soạn…")}</div>;
 const Editor = dynamic(() => import("@monaco-editor/react"), { ssr: false, loading: Loading });
 const Compare = dynamic(() => import("@monaco-editor/react").then((m) => m.DiffEditor),
   { ssr: false, loading: Loading });

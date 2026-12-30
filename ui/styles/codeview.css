@@ -32,8 +32,6 @@
 }
 .cv-mh.big .icon-btn {margin-left:auto
 }
-.cv-ed-load {padding:16px;font-size:var(--fs-2);opacity:.6
-}
 .bp-bar .icon-btn:disabled {opacity:.35;pointer-events:none
 }
 .bp-bar input:focus {border-color:var(--accent)

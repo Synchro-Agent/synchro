@@ -4,6 +4,8 @@ export const LEV_SOLID_VI2EN: Record<string, string> = {
   "{files} cần khóa đã ẩn. Điền khóa thật vào tệp trong workspace?":
     "{files} needs a hidden key. Put the real key into the file in the workspace?",
   "Điền khóa ‹codeSpace›": "Fill in key",
+  "Mở tệp ‹codeSpace›": "Open file",
+  "bản tóm tắt trống": "the summary came back empty",
   "Để trống ‹codeSpace›": "Leave blank",
   "Đã điền khóa vào tệp": "The key is in the file",
   "Đã để trống chỗ của khóa": "The place for the key is left blank",
