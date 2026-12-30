@@ -2,8 +2,8 @@
 // (tests/lib/uibundle.mjs) trong Chrome ẩn, API do bài kiểm đóng vai và ghi lại mọi yêu cầu.
 // - Lọc theo việc rồi xóa việc: hết lọc, không kẹt ở danh sách trống. Việc chưa có kết quả trong trang: có lối ra.
 // - Chạy ngay bấm hai lần: một lệnh; máy chủ nói đang chạy rồi thì báo đúng vậy.
-// - Gói cần đăng nhập lại: nút Đăng nhập lại ở dòng lỗi, thông báo và thẻ việc. Đề xuất đã quyết hết: nhãn thường.
-// - Form việc, hộp hướng dẫn và văn bản của dự án: lỡ đóng thì mở lại còn chữ, Hủy thì bỏ.
+// - Gói cần đăng nhập lại: đứng ở "Cần bạn", lần chạy hỏng và tờ việc đều có lối tới chỗ đăng nhập.
+// - Tờ việc mới, hộp hướng dẫn và văn bản của dự án: lỡ đóng thì mở lại còn chữ, Bỏ hay Hủy thì mất thật.
 // - Dự án đầy: hộp ở lại kèm lý do. Công tắc skill không lưu được: về chỗ cũ. Thẻ vừa chọn hiện trọn ở 390px.
 // - Bộ nhớ sửa tại chỗ, xóa rồi hoàn tác, lời nhắc sao chép đúng chữ đang hiện. Khung Bộ não có tiếng Anh.
 // Chạy tay: node tests/ui/work-states.mjs   SHOTS=<thư mục>: giữ ảnh (1440 / 390, sáng / tối, hai ngôn ngữ).
@@ -21,7 +21,7 @@ const ok = (c, n, x = "") => {
 const bundle = await bundleUi(`
 import { createRoot } from "react-dom/client";
 import { useState } from "react";
-import { AutopilotPage } from "./ui/tasksui";
+import { AutopilotPage } from "./ui/autopilot/page";
 import { ProjectPage } from "./ui/projects";
 import { SettingsBody } from "./ui/settings";
 import { BrainWorkspace } from "./ui/brainui";
@@ -45,7 +45,8 @@ function App() {
   const [p, setP] = useState(P0);
   window.go = go; window.proj = p;
   const app = { say, me: ME, setMe() {}, confirm: (a, b, c, f) => f(), ask() {}, upgrade() {}, goCode() {},
-    exportData() {}, wipe() {}, close() {}, logout() {}, allow: () => true, openSettings: (t) => window.__open.push(t) };
+    exportData() {}, wipe() {}, close() {}, logout() {}, allow: () => true, openSettings: (t) =>
+      window.__open.push(t) };
   return <AppCtx.Provider value={app}><I18n />
     {v === "ap" ? <AutopilotPage say={say} onOpenChat={() => {}} />
       : v === "pj" ? <ProjectPage proj={p} chats={[]} composer={null} patch={(id, f) => setP((o) => ({ ...o, ...f }))}
@@ -60,7 +61,8 @@ window.ready = true;
 `);
 const CSS = ["app/_shell/tokens.css", "app/_shell/globals.css", "app/_shell/glass.css", "app/_shell/synchro-ds.css",
   "app/_shell/features.css", "ui/styles/skills.css", "ui/styles/settings.css", "ui/styles/projects.css",
-  "ui/styles/brainview.css"].map((f) => fs.readFileSync(f, "utf8").replace(/^@import .*$/gm, "")).join("\n");
+  "ui/styles/brainview.css", "ui/styles/efforttrack.css", "ui/styles/autopilot.css",
+    "ui/styles/autopilot-job.css"].map((f) => fs.readFileSync(f, "utf8").replace(/^@import .*$/gm, "")).join("\n");
 
 // ---------------------------------------------------------------- API đóng vai
 const NOW = Date.now(), HCM = "Asia/Ho_Chi_Minh";
@@ -93,7 +95,10 @@ outgoing: [{ title: "Về bạn", exists: true }], backlinks: [], unlinked: [], 
 const route = async (m, u, body) => {
   const p = u.pathname, j = body && /^[[{]/.test(body) ? JSON.parse(body) : {};
   if (m !== "GET") S.sent.push({ m, p, j });
-  if (p === "/api/autopilot") return m === "GET" ? { items: S.items, more: true, unread: 0, pending: 0 } : {};
+  if (p === "/api/autopilot") return m === "GET" ? { items: S.items, stuck: [], more: true, needs: 1 } : {};
+  if (p === "/api/autopilot/view") return { marks: [], latest: {}, fires: {} };
+  if (p.endsWith("/runs")) return { runs: [] };
+  if (p === "/api/tasks/fires") return { fires: [NOW + 9e6] };
   if (p === "/api/tasks") return { tasks: S.tasks };
   if (p.endsWith("/run")) { await sleep(400); return { run: "r9", ...(S.already ? { already: true } : {}) }; }
   if (p.startsWith("/api/tasks/") && m === "DELETE") {
@@ -107,7 +112,8 @@ const route = async (m, u, body) => {
   if (p === "/api/models") return { models: [], default: null };
   if (p === "/api/skills") return S.skills++ ? { skills: [{ name: "bao-cao", description: "", enabled: false,
     projects: [] }] } : { status: 500, error: "Lỗi máy chủ. Vui lòng thử lại." };
-  if (p.startsWith("/api/skills/")) return S.patch === 200 ? { ok: true } : { status: S.patch, error: "Chưa lưu được." };
+  if (p.startsWith("/api/skills/")) return S.patch === 200 ? { ok: true } : { status: S.patch,
+    error: "Chưa lưu được." };
   if (p === "/api/memory") {
     const id = u.searchParams.get("id");
     if (m === "DELETE") S.mem = S.mem.filter((x) => x.id !== id);
@@ -119,7 +125,8 @@ const route = async (m, u, body) => {
   if (p === "/api/brain") {
     if (u.searchParams.get("log")) return { log: [{ at: NOW, text: "Học từ [[Kế hoạch]]: cập nhật [[Về bạn]]" }] };
     if (u.searchParams.get("tags")) return { tags: [{ tag: "bo-nao", count: 2 }] };
-    return { nodes: NODES, edges: [], links: [], cfg: { gen: true, sens: false, autoIns: true }, stats: { notes: 5, links: 1, pending: 0, chats: 0, topics: 0,
+    return { nodes: NODES, edges: [], links: [], cfg: { gen: true, sens: false, autoIns: true }, stats: { notes: 5,
+      links: 1, pending: 0, chats: 0, topics: 0,
       entities: 0 } };
   }
   return { status: 404, error: "không có" };
@@ -174,8 +181,8 @@ const load = async (view, o = {}) => {
   await t.ev(`window.go(${s(view)}); 1`);
   await sleep(500);
 };
-const tab = (name) => click(by(".tk-tabs [role=tab]", name), "thẻ " + name);
-const MODAL = `document.querySelector(".tk-modal")`, PJ = `document.querySelector(".pj-modal")`;
+const tab = (n) => click(`document.querySelectorAll(".au-top [role=tab]")[${n}]`, "góc nhìn " + n);
+const PANE = `document.querySelector(".au-read")`, PJ = `document.querySelector(".pj-modal")`;
 const outside = async (box) => {
   await t.click(6, 6);
   if (!(await t.until(`!(${box})`, 4000))) throw new Error("bấm ra ngoài mà hộp chưa đóng: "
@@ -186,96 +193,96 @@ const parts = [];
 const part = (name, f) => parts.push([name, f]);
 
 part("1. Lọc kết quả theo một việc", async () => {
-  await load("ap"); await tab("Kết quả");
-  const pick = async (id) => {
-    await click(`document.querySelector(".dd.tk-filter button, button.dd.tk-filter")`, "ô lọc");
-    await click(`document.querySelector('.dd-pop [role=option][data-value="${id}"]')`, "việc trong ô lọc");
+  await load("ap");
+  const pick = async (name) => {
+    await click(`document.querySelector(".au-gt .icon-btn")`, "nút lọc");
+    await click(by(".au-menu .menu-item", name), "mục lọc " + name);
   };
-  const titles = () => t.ev(`[...document.querySelectorAll(".tk-item .tk-t b")].map((e) => e.textContent)`);
-  await pick("t3");
-  ok(await see(by(".apps-empty b", "Việc này chưa có kết quả nào ở đây")), "việc chưa có kết quả: nói đúng vậy");
-  ok(await see(by(".apps-empty button", "Xem kết quả cũ hơn")), "còn kết quả cũ hơn thì tải được ngay đó");
-  await click(by(".apps-empty button", "Xem mọi việc"), "Xem mọi việc");
-  ok((await titles()).length === 4, "bấm Xem mọi việc: đủ kết quả trở lại", await titles());
-  await pick("t2");
-  ok((await titles()).join() === "Theo dõi giá", "lọc đúng việc", await titles());
+  const rows = () => t.ev(`[...document.querySelectorAll('.au-row[data-go^="run:"]')].map((e) =>
+    e.querySelector(".au-tx").innerText.replace("\\n", " / "))`);
+  const all = (await rows()).length;
+  await pick("Việc chưa chạy lần nào");
+  ok(await see(by(".au-st", "Không có gì khớp")), "việc chưa có kết quả: nói đúng vậy");
+  ok(await see(by("button", "Xem ngày trước đó")), "còn kết quả cũ hơn thì tải được ngay đó");
+  await click(by(".au-lk", "Bỏ lọc"), "Bỏ lọc");
+  ok((await rows()).length === all && all > 1, "bỏ lọc: đủ kết quả trở lại", await rows());
+  await pick("Theo dõi giá");
+  ok((await rows()).length === 1 && /Theo dõi giá/.test((await rows())[0]), "lọc đúng việc", await rows());
   S.tasks = S.tasks.filter((x) => x.id !== "t2"); // xóa ở thiết bị khác
   await t.ev(`window.dispatchEvent(new Event("focus")); document.dispatchEvent(new Event("visibilitychange")); 1`);
-  await tab("Việc tự động"); await tab("Kết quả");
-  ok(await t.until(`document.querySelectorAll(".tk-item").length === 4`, 25_000), "việc bị xóa: tự hết lọc",
-    await titles());
+  ok(await t.until(`!(${by(".au-lk", "Bỏ lọc")})`, 25_000), "việc bị xóa: tự hết lọc", await rows());
 });
 
 part("2. Chạy ngay bấm hai lần", async () => {
-  await load("ap"); await tab("Việc tự động");
-  const btn = inside(by(".tk-job", "Bản tin sáng"), "button", "Chạy ngay");
+  await load("ap"); await tab(1);
+  await click(by(".au-jr", "Bản tin sáng"), "Bản tin sáng");
+  const btn = inside(PANE, "button", "Chạy ngay");
   await see(btn);
-  await t.ev(`(() => { const b = ${btn}; b.click(); b.click(); return 1; })()`);
+  await t.ev(`(async () => { const b = ${btn}; b.click(); await new Promise((y) => setTimeout(y)); b.click(); return 1; })()`);
   await sleep(100);
   ok(await t.ev(`${btn}?.disabled === true`), "đang gửi thì nút khóa");
   await sleep(700);
   ok(runs() === 1, "chỉ một lệnh tới máy chủ", S.sent);
   S.already = true;
-  await tab("Việc tự động"); await click(btn, "Chạy ngay");
+  await click(by(".au-jr", "Bản tin sáng"), "Bản tin sáng"); await click(btn, "Chạy ngay");
   ok(await said(/đang chạy rồi/), "máy chủ có lượt đang chạy: báo đúng vậy", await t.ev("window.__say"));
 });
 
 part("2b. Chọn hàng loạt, một việc hỏng", async () => {
-  await load("ap"); await tab("Việc tự động");
-  await click(by("button", "Chọn hàng loạt"), "Chọn hàng loạt");
-  await click(`document.querySelector(".bk-all")`, "chọn hết");
+  await load("ap"); await tab(1);
+  await click(`document.querySelector('[aria-label="Chọn nhiều việc"]')`, "Chọn nhiều việc");
+  for (const name of ["Bản tin sáng", "Theo dõi giá", "Việc chưa chạy"]) await click(by(".au-jr", name), name);
   S.stuck = "t1";
-  await click(by(".bk-act", "Xóa"), "Xóa");
+  await click(by(".au-ft button", "Xóa"), "Xóa");
   ok(await said(/Làm được 2\/3 mục\. Phần còn lại: Máy chủ bận/), "việc đầu hỏng: vẫn làm các việc sau, báo đúng số",
     await t.ev("window.__say"));
-  ok(await t.until(`document.querySelectorAll(".tk-job").length === 1`, 5000), "danh sách đọc lại, còn việc chưa xóa được");
+  ok(await t.until(`document.querySelectorAll(".au-jr").length === 1`, 5000),
+    "danh sách đọc lại, còn việc chưa xóa được");
 });
 
-part("3. Gói cần đăng nhập lại, nhãn đề xuất", async () => {
-  await load("ap"); await tab("Kết quả");
-  const row = by(".tk-line", "Theo dõi giá"), fresh = inside(row, "button", "Đăng nhập lại");
-  ok(await see(fresh) && !(await t.ev(`!!${inside(row, "button", "Chạy lại")}`)),
-    "dòng lỗi: nút Đăng nhập lại thay cho Chạy lại");
+part("3. Gói cần đăng nhập lại", async () => {
+  await load("ap");
+  ok(await see(`[...document.querySelectorAll('.au-row[data-go^="need:"]')].find((e) => /gói Grok/.test(e.innerText))`),
+    "đứng ở Cần bạn", await t.ev(`document.querySelector(".au-ls")?.innerText`));
+  await click(`document.querySelector('.au-row[data-go="run:r2"]')`, "lần chạy hỏng");
+  const fresh = inside(PANE, "button", "Đăng nhập lại");
+  ok(await see(fresh) && !(await t.ev(`!!${inside(PANE, "button", "Chạy lại")}`)),
+    "lần hỏng: Đăng nhập lại thay cho Chạy lại");
   await click(fresh, "Đăng nhập lại");
   ok((await t.ev("window.__open")).join() === "Providers", "mở đúng chỗ đăng nhập", await t.ev("window.__open"));
-  await click(by(".tk-item", "Autopilot cần bạn"), "thông báo");
-  ok(await see(inside(`document.querySelector(".tk-body")`, "button", "Đăng nhập lại")), "thông báo có nút đó");
-  const chips = await t.ev(`[...document.querySelectorAll(".tk-item .tk-chip")].map((e) =>
-    [e.textContent, e.classList.contains("warn")])`);
-  ok(s(chips) === s([["3 đề xuất", false], ["1 chờ duyệt", true]]), "chỉ đề xuất còn chờ mới màu nhắc", chips);
-  await tab("Việc tự động");
-  const card = by(".tk-job", "Theo dõi giá");
-  ok(await t.ev(`/tạm dừng: gói Grok cần đăng nhập lại/.test(${card}.textContent)`), "thẻ việc nói vì sao dừng",
-    await t.ev(`${card}?.textContent`));
-  ok(await t.ev(`!!${inside(card, "button", "Đăng nhập lại")}`), "thẻ việc có nút đó");
+  await click(`document.querySelector('.au-row[data-go="run:r3"]')`, "thông báo");
+  ok(await see(inside(PANE, "h2", "Autopilot cần bạn")) && await see(fresh), "thông báo có nút đó");
+  await tab(1); await click(by(".au-jr", "Theo dõi giá"), "tờ việc");
+  ok(await see(inside(PANE, ".au-meta", "Tạm dừng, chờ đăng nhập lại gói Grok")), "tờ việc nói vì sao dừng",
+    await t.ev(`${PANE}?.innerText`));
+  await click(inside(PANE, ".auj-ask button", "Xem"), "Xem");
+  ok(await see(fresh), "từ tờ việc sang chỗ đăng nhập");
 });
 
-part("4. Form việc đang gõ dở", async () => {
-  const NAME = `${MODAL}?.querySelector("input.field")`, ASK = `${MODAL}?.querySelector("textarea")`;
-  const open = async () => { await click(by(".tk-acts button, .ds-acts button, .tk-top button, button.btn", "Tự đặt"),
-    "Tự đặt"); await see(MODAL); await sleep(300); };
-  await load("ap"); await tab("Việc tự động");
-  await open();
+part("4. Việc mới đang gõ dở", async () => {
+  const NAME = `${PANE}?.querySelector(".auj-ttl")`, ASK = `${PANE}?.querySelector(".auj-ed textarea")`;
+  const open = async () => { await click(`document.querySelector(".au-top>.btn.dark")`,
+    "Việc mới"); await sleep(300); };
+  await load("ap"); await tab(1); await open();
+  await click(inside(PANE, "button", "Tự điền từng mục"), "Tự điền từng mục");
   await fill(NAME, "Báo cáo tuần"); await fill(ASK, "Tổng hợp số liệu"); await sleep(200);
-  await outside(MODAL);
-  await open();
-  ok(await value(NAME) === "Báo cáo tuần" && await value(ASK) === "Tổng hợp số liệu", "bấm ra ngoài: mở lại còn chữ",
-    [await value(NAME), await value(ASK)]);
-  ok(await see(by(".tk-modal .tk-note", "Đã mở lại phần bạn đang gõ dở.")), "nói rõ đây là phần gõ dở");
-  await click(inside(MODAL, "button", "Bỏ phần này"), "Bỏ phần này");
-  ok(await value(NAME) === "" && await value(ASK) === "", "bỏ được để bắt đầu lại", await value(NAME));
-  await fill(NAME, "Thử"); await sleep(200);
-  await click(inside(MODAL, ".modal-foot button", "Hủy"), "Hủy"); await sleep(500);
-  await open();
-  ok(await value(NAME) === "", "Hủy thì bỏ thật", await value(NAME));
+  await tab(0); await tab(1); await open();
+  ok(await value(NAME) === "Báo cáo tuần" && /Tổng hợp số liệu/.test(await t.ev(`${PANE}.innerText`)),
+    "đi chỗ khác: mở lại còn chữ", [await value(NAME), await t.ev(`${PANE}.innerText`)]);
+  ok(await see(inside(PANE, ".auj-kept", "Đã mở lại phần bạn đang gõ dở.")), "nói rõ đây là phần gõ dở");
+  await click(inside(PANE, "button", "Bỏ phần này"), "Bỏ phần này");
+  ok(await see(inside(PANE, "h2", "Việc mới")), "bỏ được để bắt đầu lại");
+  await tab(0); await tab(1); await open();
+  ok(await see(inside(PANE, "h2", "Việc mới")) && !(await t.ev(`!!(${NAME})`)), "bỏ là mất thật");
 });
 
 part("5. Gửi email khi email chưa xác minh", async () => {
-  await load("ap", { q: { mail: "0" } }); await tab("Việc tự động");
-  await click(by("button.btn", "Tự đặt"), "Tự đặt");
-  const sw = `${MODAL}?.querySelector('[role=switch][aria-label="Gửi email khi xong"]')`;
+  await load("ap", { q: { mail: "0" } });
+  await click(`document.querySelector(".au-top>.btn.dark")`, "Việc mới");
+  await click(inside(PANE, "button", "Tự điền từng mục"), "Tự điền từng mục");
+  const sw = `${PANE}?.querySelector('[role=switch][aria-label="Gửi thêm email"]')`;
   ok(await see(sw) && await t.ev(`${sw}.disabled`), "công tắc khóa");
-  ok(await see(inside(MODAL, "button", "Gửi thư xác minh")), "kèm nút gửi thư xác minh");
+  ok(await see(inside(PANE, "button", "Gửi thư xác minh")), "kèm nút gửi thư xác minh");
 });
 
 part("6. Dự án: hộp văn bản, hướng dẫn", async () => {
@@ -293,7 +300,8 @@ part("6. Dự án: hộp văn bản, hướng dẫn", async () => {
   ok(/Biên bản/.test(await value(TXT) ?? ""), "lỡ đóng: mở lại còn chữ");
   await fill(TXT, "abc"); await sleep(150);
   await click(inside(PJ, ".modal-foot button", "Thêm"), "Thêm"); await sleep(400);
-  ok(await t.ev(`window.proj.ctx.length === 2 && window.__say.includes("Đã thêm nội dung văn bản")`), "vừa chỗ thì thêm");
+  ok(await t.ev(`window.proj.ctx.length === 2 && window.__say.includes("Đã thêm nội dung văn bản")`),
+    "vừa chỗ thì thêm");
   await click(by(".pj-tabbar [role=tab]", "Hướng dẫn"), "thẻ Hướng dẫn");
   const ins = async () => { await click(by(".pj-tabbar button", "Chỉnh sửa hướng dẫn"), "Chỉnh sửa hướng dẫn");
     await see(PJ); await sleep(300); };
@@ -324,7 +332,8 @@ part("7. Dự án: công tắc skill, thẻ ở 390px, dấu chấm", async () =
   // Dấu chấm vẽ bằng ::before: mục đứng đầu một hàng thì chấm phải nằm ngoài khung (bị cắt).
   const dots = await t.ev(`(() => { const f = document.querySelector(".pj-facts"), L = f.getBoundingClientRect().left;
     return [...f.children].map((e) => { const c = getComputedStyle(e, "::before"), b = e.getBoundingClientRect();
-      return [e.textContent, b.left - L, c.content === "none" ? null : b.left - L + parseFloat(c.marginLeft)]; }); })()`);
+      return [e.textContent, b.left - L, c.content === "none" ? null : b.left - L
+        + parseFloat(c.marginLeft)]; }); })()`);
   ok(dots.filter(([, x]) => x < 1).length > 1 && dots.every(([, x, d]) => x >= 1 || d === null || d + 3 <= 0),
     "hàng mới không bắt đầu bằng dấu chấm lẻ", dots);
   await t.size(1440, 900);
@@ -346,14 +355,15 @@ part("8. Bộ nhớ: sửa, xóa, hoàn tác, sao chép lời nhắc", async () 
   const shown = await t.ev(`document.querySelector(".cb-copy span")?.textContent`);
   await click(`document.querySelector(".cb-copy .cb-btn")`, "Sao chép"); await sleep(200);
   const copied = await t.ev("window.__copied");
-  ok(copied.length === 1 && copied[0] === shown && /[ạảấầ]/.test(shown), "sao chép đúng chữ đang hiện", [shown, copied]);
+  ok(copied.length === 1 && copied[0] === shown && /[ạảấầ]/.test(shown), "sao chép đúng chữ đang hiện", [shown,
+    copied]);
 });
 
 part("9. Giao diện tiếng Anh", async () => {
-  await load("ap", { lang: "en" }); await click(`document.querySelectorAll(".tk-tabs [role=tab]")[2]`, "thẻ việc");
-  await sleep(300);
-  const jobs = await t.ev(`[...document.querySelectorAll(".tk-job")].map((e) => e.innerText).join("\\n")`);
-  ok(!/Tự động|tạm dừng/.test(jobs) && /sign in to Grok again/i.test(jobs), "thẻ việc không còn tiếng Việt", jobs);
+  await load("ap", { lang: "en" }); await tab(1); await click(by(".au-jr", "Theo dõi giá"), "tờ việc");
+  const job = await t.ev(`${PANE}.innerText`);
+  ok(!/Tự động|[Tt]ạm dừng/.test(job) && /sign in to the Grok plan again/i.test(job), "tờ việc không còn tiếng Việt",
+    job);
   await load("brain", { lang: "en" });
   await click(by(".bw-entry button", "Brain"), "Brain");
   ok(await see(by(".bn-title", "Brain")), "tên trang", await t.ev(`document.querySelector(".bn-title")?.textContent`));
@@ -362,7 +372,8 @@ part("9. Giao diện tiếng Anh", async () => {
     "khung và thẻ dịch, thẻ riêng giữ nguyên", note);
   ok(/Your notes/.test(note) && /Liên kết\s+Chữ của tôi/.test(note), "chữ người dùng viết không bị dịch", note);
   const heads = await t.ev(`[...document.querySelectorAll(".bw-outline button")].map((e) => e.textContent)`);
-  ok(s(heads) === s(["Start here", "Your notes", "Liên kết"]), "mục lục trang: đề mục của người dùng giữ nguyên", heads);
+  ok(s(heads) === s(["Start here", "Your notes", "Liên kết"]), "mục lục trang: đề mục của người dùng giữ nguyên",
+    heads);
   await click(by("button", "Activity"), "Activity");
   ok(await see(by(".bw-act-t", "Learned from")), "dòng hoạt động", await t.ev("document.body.innerText.slice(0, 400)"));
 });
@@ -371,15 +382,7 @@ if (process.env.SHOTS) part("Ảnh", async () => {
   for (const [w, h] of [[1440, 900], [390, 844]]) for (const [theme, lang] of [["light", "vi"], ["dark", "en"]]) {
     await t.size(w, h, w < 500); reset();
     const shot = (n) => t.shot(`${n}-${w}-${theme}-${lang}`), o = { lang, q: { theme } };
-    await load("ap", o); await click(`document.querySelectorAll(".tk-tabs [role=tab]")[0]`, "thẻ 1"); await shot("ket-qua");
-    await click(`document.querySelectorAll(".tk-tabs [role=tab]")[2]`, "thẻ 2"); await shot("viec");
-    await load("ap", { lang, q: { theme, mail: "0" } });
-    await click(`document.querySelectorAll(".tk-tabs [role=tab]")[2]`, "thẻ 2");
-    await click(by("button.btn", lang === "en" ? "Set up manually" : "Tự đặt"), "Tự đặt");
-    await fill(`${MODAL}.querySelector("input.field")`, "Báo cáo"); await sleep(200); await outside(MODAL);
-    await click(by("button.btn", lang === "en" ? "Set up manually" : "Tự đặt"), "Tự đặt"); await sleep(400);
-    await shot("form"); await t.ev(`${MODAL}.querySelector(".tk-mem:last-of-type")?.scrollIntoView(); 1`);
-    await shot("form-duoi");
+    await load("ap", o); await shot("hom-nay"); await tab(1); await shot("moi-viec");
     await load("pj", { lang, q: { theme, full: "1" } });
     await click(`[...document.querySelectorAll(".pj-tabbar [role=tab]")].at(-1)`, "thẻ cuối"); await sleep(700);
     await shot("du-an");
