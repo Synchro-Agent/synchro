@@ -181,7 +181,7 @@ html[data-ag-cs-style] .cs-row>.cs-spin{border:0}
 .cs-scroll{flex:1;min-height:0;overflow-y:auto}
 /* Linh vật của Prism đứng trên mép ô soạn, tranh của chúng (nhận chuột) cao tới 74px trên mép đó: cuộn hết cỡ thì dòng
    cuối và hàng nút của nó đứng trên khoảng này. Lượt cuối đã tự chừa 6px. */
-html[data-ag-cs-has-crab="1"] .cs-col{padding-bottom:70px}
+html[data-ag-cs-has-crab="1"] .cs-col{padding-bottom:72px}
 /* Lề 28px: nút mục lục Prism đặt ở mép trái khung rộng tới 24px, chữ phải đứng ngoài nó. */
 .cs-col{max-width:784px;margin:0 auto;padding:8px 28px 32px;display:flex;flex-direction:column;gap:14px}
 .cs-turn{display:flex;flex-direction:column;gap:14px}

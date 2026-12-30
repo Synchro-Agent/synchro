@@ -97,7 +97,7 @@
 @media (max-width:600px),(pointer:coarse){
   .cs-live{height:44px;padding-left:10px}
   .cs-live-b{height:40px;min-width:40px;justify-content:center}
-  .cs-bw-seg>button{height:36px}
+  .cs-bw-seg>button{height:40px}
   .cs-scr-mb{height:40px}
   .cs-ext-d{padding-left:14px!important}
   /* Dòng chỉ có một công tắc: đủ chỗ cho công tắc đứng cạnh chữ. */
