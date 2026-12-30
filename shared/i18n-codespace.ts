@@ -32,7 +32,7 @@ export const CODESPACE_VI2EN: Record<string, string> = {
   "Trả lời không cần workspace": "Answer without a workspace",
   "Đã bảo vệ {n} thông tin nhạy cảm tại trình duyệt":
     "Protected {n} sensitive value in your browser|Protected {n} sensitive values in your browser",
-  "Không tải được giao diện Prism. Khung Code vẫn dùng được.": "Couldn't load the Prism look. Code still works.",
+  "Không tải được giao diện Prism. Levitate vẫn dùng được.": "Couldn't load the Prism look. Levitate still works.",
   "Levitate đang có nhiều người dùng nên giao diện đầy đủ chưa mở được.":
     "Levitate is busy, so the full look can't open yet.",
   "Synchro sẽ tự thử lại.": "Synchro will try again by itself.",

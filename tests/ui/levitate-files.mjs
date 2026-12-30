@@ -27,6 +27,7 @@ const list = (dir) => {
 };
 const SNAP = { 1: [{ path: "src/gia.ts", state: "edit", add: 2, del: 1, binary: false },
   { path: "src/lịch hẹn.ts", state: "new", add: 1, del: 0, binary: false }],
+3: [],
 0: [{ path: "src/gia.ts", state: "edit", add: 3, del: 1, binary: false },
   { path: "cũ.css", state: "gone", add: 0, del: 9, binary: false }, { path: "anh.png", state: "new", add: 0, del: 0, binary: true }] };
 const git = () => ({ git: true, repo: "quan/ca-phe", branch: "trang-chu", ahead: 1, behind: 0,
@@ -231,6 +232,11 @@ disk.set("src/gia.ts", "export const gia = 9;\n");
 await ev(`window.D.refreshDoc(5, "src/gia.ts")`);
 ok(await until(`!!${tid("cs-clash")}`), "tệp đổi ở nơi khác: hỏi giữ bản nào");
 await sleep(300);
+const bg = (q) => `getComputedStyle(document.querySelector("${q}")).backgroundColor`;
+await L.theme("dark");
+ok(await until(`${bg(".fp-ed .monaco-editor")} === ${bg("body")}`), "trình soạn mang nền của khung",
+  await ev(`[${bg(".fp-ed .monaco-editor")}, ${bg("body")}]`));
+await L.theme("light");
 await shots("trung");
 await click(tid("cs-clash-compare"));
 ok(await until(`!!${tid("cs-compare")} && !document.querySelector("[data-active-file-uri]")`), "xem hai bản cạnh nhau");
@@ -277,6 +283,10 @@ await put({ arg: { node: 2 } });
 ok(await until(`${tid("cs-chg-none")}?.innerText.includes("không còn bản chụp")`), "lượt không còn bản chụp thì nói rõ");
 await click(`${tid("cs-chg-none")}.querySelector("button")`);
 ok(await until(`document.querySelectorAll('[data-testid="cs-chg-file"]').length === 3`), "có lối sang cả phiên");
+await put({ arg: { node: 3 } });
+ok(await until(`${tid("cs-chg-none")}?.innerText.includes("Lượt này không đổi tệp nào")`), "lượt không đổi tệp thì nói rõ");
+await click(tid("cs-chg-all"));
+ok(await until(`document.querySelectorAll('[data-testid="cs-chg-file"]').length === 3`), "và cũng có lối sang cả phiên");
 await click(tid("cs-chg-open"));
 ok(await until(`window.act === "src/gia.ts" && !!document.querySelector("[data-active-file-uri]")`), "mở tệp từ khung Thay đổi");
 

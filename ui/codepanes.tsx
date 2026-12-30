@@ -396,7 +396,7 @@ export function BrowserPane({
         {/* Không gõ: tên miền nổi, đường dẫn mờ (như thanh địa chỉ của trình duyệt thường); bấm vào thì sửa cả địa chỉ. */}
         <span className="bp-addr-w">
           <input ref={addrIn} className={focus || !addr ? "" : "rest"} value={addr}
-            placeholder="Nhập địa chỉ" spellCheck={false} data-notr
+            placeholder={tr("Nhập địa chỉ")} spellCheck={false} data-notr
             onFocus={(e) => { editing.current = true; setFocus(true); setTimeout(() => e.target.select(), 0); }}
             onBlur={() => { editing.current = false; setFocus(false); }} onChange={(e) => setAddr(e.target.value)} />
           {!focus && addr && (

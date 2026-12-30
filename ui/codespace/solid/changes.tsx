@@ -165,8 +165,9 @@ export function ChangesPane({ sid, active, arg, c, say }: PaneProps) {
           : say1 ? <div className="fp-note" data-testid="cs-chg-none"><span>{say1}</span>
             {"bad" in diff && <button type="button" className="cs-chip" onClick={() => void load()}>
               <I.Retry size={13} />{tr("Thử lại")}</button>}
-            {"none" in diff && node !== WHOLE && diff.none !== "big" && <button type="button" className="cs-chip"
-              onClick={() => setNode(WHOLE)}>{tr("Xem cả phiên")}</button>}</div>
+            {node !== WHOLE && !("bad" in diff) && !("none" in diff && diff.none === "big")
+              && <button type="button" className="cs-chip" data-testid="cs-chg-all"
+                onClick={() => setNode(WHOLE)}>{tr("Xem cả phiên")}</button>}</div>
           : files.map((f) => <FileRow key={`${node}:${f.path}`} f={f} sid={sid!} node={node} stamp={stamp}
             first={f.path === first} onOpen={() => open(f.path)} />)}
       </div>

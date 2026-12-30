@@ -305,7 +305,7 @@ export function startPrismHost(onRefused?: (reason: string) => void, onAsk?: (a:
       console.warn("[prism-host] đường truyền Prism mất kết nối, đang nối lại", es.readyState);
       // Chưa nối được lần nào mà hỏng tới lần thứ hai (lần đầu có thể chỉ là máy chủ đang đổi bản): nói ra để trang bỏ màn
       // che, vẫn thử lại phía sau. Đã nối được rồi mới đứt thì giao diện còn nguyên, không cần báo.
-      if (!met && ++misses === 2) onRefused?.(tr("Không tải được giao diện Prism. Khung Code vẫn dùng được."));
+      if (!met && ++misses === 2) onRefused?.(tr("Không tải được giao diện Prism. Levitate vẫn dùng được."));
       if (es.readyState !== EventSource.CLOSED) return;
       setTimeout(connect, wait);
       wait = Math.min(wait * 2, RETRY_MAX_MS);
@@ -316,7 +316,7 @@ export function startPrismHost(onRefused?: (reason: string) => void, onAsk?: (a:
       console.error("[prism-host] máy chủ không mở đường truyền:", reason);
       onRefused?.(full
         ? trs("Levitate đang có nhiều người dùng nên giao diện đầy đủ chưa mở được.", "Synchro sẽ tự thử lại.")
-        : tr("Không tải được giao diện Prism. Khung Code vẫn dùng được."));
+        : tr("Không tải được giao diện Prism. Levitate vẫn dùng được."));
       if (full) setTimeout(connect, FULL_RETRY_MS);
     });
   };
