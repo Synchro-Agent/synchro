@@ -1,17 +1,18 @@
 // Công cụ preview_* cho model: mở trang web đang chạy trên máy trong khung Xem trước, xem ảnh, đọc lỗi console, bấm và
 // gõ thử. Chỉ trang trên chính máy này; trang ngoài người dùng tự mở thì model không đọc và không bấm được. Chữ và ảnh
 // của trang có thể chứa nội dung lấy từ mạng, nên luôn bị coi là nội dung bên ngoài.
+import path from "node:path";
 import type { DeskToolDef } from "../../../shared/desktop/protocol";
 import type { LocalTool, PermSpec, ToolCtx, ToolResult } from "../contracts";
 import * as inpage from "./inpage";
-import { SIZES, type Page, type PageSize } from "./pages";
+import { isSite, SIZES, type Page, type PageSize } from "./pages";
 import { isLocal, typedUrl } from "./url";
 
 type Input = Record<string, unknown>;
 const str = (v: unknown, n = 1000) => (typeof v === "string" && v.trim() ? v.trim().slice(0, n) : undefined);
 const KEYS = ["Enter", "Tab", "Escape", "Backspace", "Up", "Down", "Left", "Right"];
 const SIZE = { type: "string", enum: Object.keys(SIZES),
-  description: "Bề rộng trang: phone 390, tablet 768, desktop 1280, fit theo khung" };
+  description: "Bề rộng trang: phone 390, tablet 768, laptop 1024, desktop 1280, wide 1440, fit theo khung" };
 const MORE = {
   elements: { type: "boolean", description: "true: kèm danh sách nút, liên kết, ô nhập và tâm của chúng" },
   text: { type: "boolean", description: "true: kèm chữ trên trang" },
@@ -43,13 +44,15 @@ type Spec = { name: string; label: string; description: string; readOnly?: boole
   run(p: Page, i: Input, ctx: ToolCtx): Promise<ToolResult> };
 const SPECS: Spec[] = [
   { name: "preview_open", label: "Mở trang xem trước", required: ["url"],
-    props: { url: { type: "string", description: "http://localhost:3000/…" }, size: SIZE, ...MORE },
-    description: "Mở trang web đang chạy trên máy (server dev) trong khung Xem trước; trả ảnh trang và lỗi console."
+    props: { url: { type: "string", description: "http://localhost:3000/… hoặc đường dẫn tệp trang/index.html" }, size: SIZE,
+      ...MORE },
+    description: "Mở trang web đang chạy trên máy (server dev), hay một tệp HTML, SVG, ảnh, PDF trong thư mục của phiên,"
+      + " ở khung Xem trước; trả ảnh trang và lỗi console."
       + " Mở lại đúng địa chỉ để tải lại.",
     title: (_i, where) => `Mở ${where} trong khung Xem trước?`,
     run: async (p, i, ctx) => {
       if (i.size) p.resize(i.size as PageSize);
-      await p.load(typedUrl(str(i.url, 4096)!)!.href, "model");
+      await p.load(String(i.url), "model");
       await p.settle(ctx.signal, 800);
       return report(p, i, "Đã mở");
     } },
@@ -115,7 +118,9 @@ const SPECS: Spec[] = [
 ];
 
 export function previewTools(d: { get(chat: string): Page | undefined; open(chat: string): Page;
-  show(chat: string): void; folders(chat: string): boolean }): LocalTool[] {
+  show(chat: string): void; folders(chat: string): boolean;
+  /** Địa chỉ xem của một tệp trong thư mục đã cấp, null khi không có tệp đó. */
+  file(chat: string, path: string): string | null; name(p: Page): string }): LocalTool[] {
   const chatOf = (ctx: ToolCtx) => {
     if (!ctx.env.conv) throw new Error("Lượt này không gắn đoạn chat nào.");
     return ctx.env.conv;
@@ -126,8 +131,10 @@ export function previewTools(d: { get(chat: string): Page | undefined; open(chat
     if (!p.local()) throw new Error(OUT);
     return p;
   };
-  const goal = (i: Input) => {
-    const u = typedUrl(str(i.url, 4096) ?? "");
+  const goal = (i: Input, ctx: ToolCtx) => {
+    const at = str(i.url, 4096) ?? "", file = d.file(chatOf(ctx), at);
+    if (file) return { href: file, host: path.basename(at) };
+    const u = typedUrl(at);
     if (!u) throw new Error("Địa chỉ không hợp lệ. Ví dụ: http://localhost:3000");
     if (!isLocal(u)) throw new Error("Khung Xem trước chỉ mở trang chạy trên máy này (localhost).");
     return u;
@@ -142,16 +149,18 @@ export function previewTools(d: { get(chat: string): Page | undefined; open(chat
       // Cùng lớp với máy giả lập: thử app của chính dự án trong một khung kín, không đụng tới ứng dụng khác của máy.
       classify: async (i, ctx): Promise<PermSpec[]> => {
         if (i.size !== undefined && !(String(i.size) in SIZES)) throw new Error("size không hợp lệ.");
-        const host = (q.name === "preview_open" ? goal(i) : new URL(now(ctx).url())).host;
+        const page = q.name === "preview_open" ? null : now(ctx);
+        const { host } = !page ? goal(i, ctx) : isSite(page.url()) ? { host: path.basename(d.name(page)) }
+          : new URL(page.url());
         return [{ cls: "simulator", target: { kind: "url", id: host, label: host }, key: `preview:${host}`,
           title: q.title(i, host), detail: str(i.text, 300) ?? str(i.url, 300) ?? "", session: true, always: true,
           ...(q.readOnly ? { readOnly: true } : {}) }];
       },
       run: async (i, ctx) => {
         if (q.name !== "preview_open") return q.run(now(ctx), i, ctx);
-        const p = d.open(chatOf(ctx));
+        const to = goal(i, ctx).href, p = d.open(chatOf(ctx));
         d.show(chatOf(ctx));
-        return q.run(p, i, ctx);
+        return q.run(p, { ...i, url: to }, ctx);
       },
     };
   });

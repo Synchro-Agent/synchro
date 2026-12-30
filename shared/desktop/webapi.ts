@@ -63,6 +63,8 @@ export type ComposeRequest = {
   folder: FolderChip | null;
   send: boolean;
   chat?: string;
+  /** Mở hộp Đưa lên web của phiên, với tệp này đứng đầu ("" là chưa chọn tệp nào). */
+  ship?: string;
 };
 export type PanelId = "terminal" | "files" | "computer" | "simulator" | "preview" | "diff" | "scan"
   | "data";

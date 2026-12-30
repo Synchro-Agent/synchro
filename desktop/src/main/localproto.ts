@@ -3,6 +3,7 @@
 // nào ở đây.
 import { protocol, type Session } from "electron";
 import { readFile } from "node:fs/promises";
+import { SITE } from "../preview/scheme";
 import { extname, join, normalize, sep } from "node:path";
 
 export const LOCAL_SCHEME = "app";
@@ -39,10 +40,12 @@ export const LOCAL_CSP = [
   "form-action 'none'",
 ].join("; ");
 
-/** Gọi trước app.whenReady: app:// là nguồn chuẩn, an toàn (có origin riêng, localStorage, fetch tới chính nó). */
+/** Gọi trước app.whenReady: app:// là nguồn chuẩn, an toàn (có origin riêng, localStorage, fetch tới chính nó).
+ *  synchro-site:// là trang tĩnh của dự án trong khung Xem trước (src/preview/site.ts), mỗi thư mục một nguồn riêng. */
 export function registerLocalScheme(): void {
   protocol.registerSchemesAsPrivileged([
     { scheme: LOCAL_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, codeCache: true } },
+    { scheme: SITE, privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } },
   ]);
 }
 

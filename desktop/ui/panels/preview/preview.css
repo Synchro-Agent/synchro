@@ -28,3 +28,63 @@ textarea.pv-in{height:auto;padding:7px 10px;resize:none;line-height:1.5}
 .pv-errs{flex:none;max-height:42%;overflow:auto;border-top:.5px solid var(--border);padding-bottom:6px}
 .pv-errs li{padding:6px 12px;font-size:var(--fs-2)}
 .pv-note{margin:0;padding:7px 12px;color:var(--text-2);font-size:var(--fs-2);border-bottom:.5px solid var(--border)}
+
+/* Chỉnh trên trang: khung chỉnh đứng cạnh trang, khung hẹp thì nằm dưới. */
+.pv-main{--vx-fg:var(--text);--vx-dim:var(--text-2);--vx-line:var(--border-strong);--vx-field:var(--hover);
+  --vx-bg:var(--bg);--vx-accent:var(--accent);--vx-bad:var(--danger);
+  flex:1;min-height:0;display:flex;container:pv-main / inline-size}
+.pv-side{display:none;flex:none;width:272px;min-height:0;border-left:.5px solid var(--border)}
+.pv-main[data-edit]>.pv-side{display:block}
+.pv-flip svg{scale:-1 1}
+.pv-own{width:58px;flex:none;text-align:right}
+.pv-tools .xc-state{min-width:0}
+.pv-slides{justify-content:center;font-size:var(--fs-2);color:var(--text-2);font-variant-numeric:tabular-nums}
+@media (max-width:640px){
+  .pv-main{flex-direction:column}
+  .pv-side{width:auto;height:45%;border-left:0;border-top:.5px solid var(--border)}
+}
+/* Toàn màn hình: chừa chỗ cho đèn giao thông của cửa sổ. */
+[data-full] .pv-nav{padding-left:76px}
+.pv-files{margin-top:0}
+.pv-files .grow{max-width:none;flex:1}
+.pv-files .muted{flex:none}
+.xc-empty+.pv-files{margin-top:-34px}
+
+/* Các bản và so hai bản. */
+.pv-list{display:flex;flex-direction:column;padding:4px 0 12px}
+.pv-row{display:flex;align-items:center;gap:10px;min-height:38px;padding:6px 12px;border:0;background:none;
+  text-align:left;font-size:var(--fs-2)}
+.pv-row:hover:not(:disabled){background:var(--hover)}
+.pv-row .muted{flex:none;font-variant-numeric:tabular-nums}
+.pv-none{margin:0;padding:8px 12px;color:var(--text-2);font-size:var(--fs-2)}
+.pv-versus{flex:1;min-height:0;display:flex;flex-direction:column}
+.pv-vh{flex:none;padding:7px 8px 7px 12px;border-bottom:.5px solid var(--border);font-size:var(--fs-2)}
+.pv-vh>.ell{min-width:0}
+.pv-vh>.muted{flex:1 0 auto}
+.pv-seg{flex:none;display:flex;gap:2px;padding:2px;border-radius:var(--r-2);background:var(--hover)}
+.pv-seg button{height:22px;padding:0 9px;border:0;border-radius:6px;background:none;color:var(--text-2);
+  font-size:var(--fs-2);white-space:nowrap}
+.pv-seg button[aria-pressed="true"]{background:var(--card);color:var(--text);box-shadow:0 0 0 .5px var(--border-strong)}
+.pv-cmp{--x:50%;position:relative;width:min(100cqw,100cqh * var(--ratio,1.6));aspect-ratio:var(--ratio,1.6);
+  overflow:hidden;box-shadow:0 0 0 .5px var(--border-strong)}
+.pv-half{position:absolute;inset:0;background:var(--card)}
+.pv-half img{display:block;width:100%;height:100%;object-fit:cover;object-position:top}
+.pv-cmp:not([data-side-by-side])>.pv-half[data-side="before"]{clip-path:inset(0 calc(100% - var(--x)) 0 0)}
+.pv-cmp[data-side-by-side]{display:flex;flex-direction:row-reverse;gap:10px;aspect-ratio:calc(var(--ratio,1.6) * 2);
+  width:min(100cqw,100cqh * var(--ratio,1.6) * 2);box-shadow:none}
+.pv-cmp[data-side-by-side]>.pv-half{position:relative;inset:auto;flex:1;min-width:0;
+  box-shadow:inset 0 0 0 .5px var(--border-strong)}
+.pv-cmp[data-side-by-side]>.pv-x{display:none}
+.pv-tag{position:absolute;bottom:10px;padding:2px 8px;border-radius:6px;background:#141414b8;color:#fff;
+  font-size:var(--fs-1);line-height:18px;pointer-events:none}
+.pv-half[data-side="before"]>.pv-tag{left:10px}
+.pv-half[data-side="after"]>.pv-tag{right:10px}
+.pv-gone{position:absolute;inset:0;display:grid;place-items:center;margin:0;color:var(--text-2);font-size:var(--fs-2)}
+.pv-x{position:absolute;top:0;bottom:0;left:var(--x);width:28px;margin-left:-14px;cursor:ew-resize;touch-action:none;
+  outline:none}
+.pv-x::before{content:"";position:absolute;inset:0 auto 0 13.5px;width:1px;background:#141414;
+  box-shadow:0 0 0 .5px #ffffffb0}
+.pv-x i{position:absolute;left:4px;top:50%;width:20px;height:28px;margin-top:-14px;border-radius:7px;
+  background:#141414;box-shadow:0 0 0 1px #ffffff90}
+.pv-x i::before{content:"";position:absolute;inset:9px 7px;border-inline:1px solid #ffffffb0}
+.pv-x:focus-visible i{outline:2px solid var(--accent);outline-offset:2px}

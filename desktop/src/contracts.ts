@@ -121,6 +121,8 @@ export interface PanelHost {
   // gắn vào cửa sổ, chưa hiện; view null: ẩn view đang hiện.
   // gone: view sắp bị hủy, gỡ khỏi cửa sổ.
   guest(id: PanelId, view: WebContentsView | null, rect: Rectangle | null, gone?: boolean): void;
+  /** Khung chiếm cả cửa sổ (true) hay về chỗ của nó (false). */
+  fill(id: PanelId, on: boolean): void;
 }
 // Cài đặt của app nằm trong Cài đặt của trang Synchro (mục "This Mac", Connectors → Nâng cao): open mở đúng mục.
 export interface SettingsHost {

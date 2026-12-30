@@ -1,21 +1,14 @@
 // Khung Xem trước trong Electron thật: trang web của một máy chủ dev thật nằm đúng chỗ trống của khung, công cụ của
 // model xem, bấm, gõ được mà không động tới con trỏ của người dùng, trang không tự nhảy ra ngoài, không có quyền của
 // app. Ảnh cả cửa sổ lưu ở PREVIEW_SHOTS nếu có.
-import { build } from "esbuild";
 import assert from "node:assert/strict";
-import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
-import { createRequire } from "node:module";
-import path from "node:path";
 import test from "node:test";
-import { _electron } from "playwright-core";
 import { run } from "../../src/xcode/run";
 import { devServers, parseListen } from "../../src/preview/servers";
 import { isLocal, typedUrl } from "../../src/preview/url";
-import { tmpDir } from "../agent/helpers";
+import { bundle, rig } from "./rig";
 
-const ROOT = path.resolve(".");
-const SHOTS = process.env.PREVIEW_SHOTS ?? "";
 
 test("địa chỉ gõ vào: cổng trần, tên máy, trang ngoài, và thứ không phải web", () => {
   const go = (s: string) => typedUrl(s)?.href ?? null;
@@ -53,75 +46,10 @@ i.onkeydown=(e)=>{if(e.key==="Enter")s.textContent="Tìm: "+i.value};
 console.error("Không tải được giá",{ma:7});alert("chặn");s.textContent="sẵn sàng "+typeof window.synchroLocal;
 </script>`;
 
-type Out = { content: string; isError?: boolean; images?: { data: string }[]; taint?: boolean;
-  perms: { cls: string; key: string; title: string }[] };
-type T = { sent: { text: string; chat: string }[]; win: Electron.BaseWindow; view(c: string | null): void;
-  look(a: [boolean, number]): void; available(n: string): boolean; tool(n: string, i: unknown): Promise<Out>;
-  panels: { showPanel(id: string): boolean; hidePanel(): void; panelOpen(): string | null } };
-type G = { __t: T };
-
-/** App thật với một trang do máy chủ dev thật (tiến trình riêng, chạy trong thư mục dự án) trả về. */
-async function rig(lang: "vi" | "en") {
-  const dir = tmpDir("trang");
-  const data = tmpDir("trang-data");
-  const out = tmpDir("trang-app");
-  fs.writeFileSync(path.join(dir, "server.js"), `require("http").createServer((q, r) => {
-    if (q.url === "/tai") { r.setHeader("content-disposition", "attachment; filename=a.bin"); return r.end("x"); }
-    r.setHeader("content-type", "text/html"); r.end(${JSON.stringify(HTML)});
-  }).listen(0, "127.0.0.1", function () { console.log(this.address().port); });`);
-  const srv = spawn(process.execPath, ["server.js"], { cwd: dir, stdio: ["ignore", "pipe", "inherit"] });
-  const port = Number(await new Promise<string>((r) => srv.stdout.once("data", (d) => r(String(d)))));
-  await build({ entryPoints: [path.join(ROOT, "test/preview/e2e/harness.ts")], outfile: path.join(out, "main.js"),
-    bundle: true, platform: "node", format: "cjs", target: "node22", external: ["electron"], logLevel: "warning" });
-  fs.writeFileSync(path.join(out, "package.json"), '{"name":"synchro-thu","main":"main.js"}');
-  fs.symlinkSync(path.join(ROOT, "dist"), path.join(out, "dist"));
-  const el = await _electron.launch({ executablePath: createRequire(import.meta.url)("electron") as unknown as string,
-    args: [out], env: { ...process.env, HARNESS_DATA: data, HARNESS_DIR: dir, HARNESS_LANG: lang,
-      HARNESS_WEB: `http://127.0.0.1:${port}` } });
-  const t = <R, A>(f: (t: T, a: A) => R | Promise<R>, a?: A) =>
-    el.evaluate((_e, q) => (0, eval)(`(${q.f})`)((globalThis as unknown as G).__t, q.a),
-      { f: f.toString(), a }) as Promise<R>;
-  const until = async <R>(f: () => R | Promise<R>, what: string): Promise<NonNullable<R>> => {
-    for (let i = 0; i < 80; i++) {
-      const v = await f();
-      if (v) return v as NonNullable<R>;
-      await new Promise((r) => setTimeout(r, 150));
-    }
-    throw new Error(`Hết giờ chờ: ${what}`);
-  };
-  await until(() => t((x) => !!x), "app dựng xong");
-  return {
-    dir, data, srv, port, t, until,
-    tool: (n: string, i: Record<string, unknown> = {}) => t((x, q: [string, unknown]) => x.tool(q[0], q[1]),
-      [n, i] as [string, unknown]),
-    find: (part: string) => until(() => el.windows().find((w) => w.url().includes(part)), part),
-    /** Trang web có đang hiện trong cửa sổ không. */
-    shown: () => t((x) => x.win.contentView.children.some((v) => v.getVisible()
-      && (v as Electron.WebContentsView).webContents.getURL().includes("/xem"))),
-    /** Ảnh cả cửa sổ: ghép ảnh từng view theo đúng vị trí và thứ tự chồng. */
-    async shot(name: string) {
-      if (!SHOTS) return;
-      fs.mkdirSync(SHOTS, { recursive: true });
-      const got = await t(async (x) => Promise.all(x.win.contentView.children.filter((v) => v.getVisible())
-        .map(async (v) => ({ b: v.getBounds(), png: (await (v as Electron.WebContentsView).webContents.capturePage())
-          .toPNG().toString("base64") }))));
-      const sharp = createRequire(path.join(ROOT, "../package.json"))("sharp");
-      await sharp({ create: { width: 1280, height: 820, channels: 4, background: "#ddd" } })
-        .composite(await Promise.all(got.filter((g) => g.b.width && g.b.height).map(async (g) => ({ left: g.b.x,
-          top: g.b.y, input: await sharp(Buffer.from(g.png, "base64")).resize(g.b.width, g.b.height).png()
-            .toBuffer() })))).png().toFile(path.join(SHOTS, `${name}.png`));
-    },
-    async close() {
-      srv.kill();
-      await el.close();
-      for (const d of [dir, data, out]) fs.rmSync(d, { recursive: true, force: true });
-    },
-  };
-}
-test.before(() => { execFileSync(process.execPath, ["scripts/bundle.mjs"], { cwd: ROOT, stdio: "inherit" }); });
+test.before(bundle);
 
 test("xem trước trang của dự án: khung, công cụ của model, giới hạn của trang", async () => {
-  const r = await rig("vi");
+  const r = await rig("vi", HTML);
   const { t, until, tool, shot, shown, port, srv } = r;
   try {
     const found = await devServers(run, [r.dir]);
@@ -252,7 +180,7 @@ test("xem trước trang của dự án: khung, công cụ của model, giới h
 });
 
 test("khung Xem trước ở tiếng Anh, sáng và tối, hẹp và rộng", async () => {
-  const r = await rig("en");
+  const r = await rig("en", HTML);
   try {
     await r.t((x) => x.panels.showPanel("preview"));
     const panel = await r.find("/panels/preview/");

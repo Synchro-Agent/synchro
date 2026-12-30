@@ -36,6 +36,8 @@ export class MainWindow {
   // app xin mở cũng đi qua trang (slotPage), không bật cột riêng.
   private slot: { panel: PanelId; want: unknown } | null = null;
   private slotPage = false;
+  // Khung đang chiếm cả cửa sổ (xem trang toàn màn hình). Khung bị cất thì thôi.
+  private filled: PanelId | null = null;
   private slotArgs = new Map<PanelId, unknown>();
   private approvalOpen = false;
   private approvalH = 300;
@@ -381,6 +383,16 @@ export class MainWindow {
     this.relayout();
   }
 
+  fillPanel(id: PanelId, on: boolean): void {
+    this.filled = on ? id : null;
+    const v = this.panelViews.get(id);
+    if (on && v) {
+      this.create().contentView.addChildView(v);
+      this.raiseFloating();
+    }
+    this.relayout();
+  }
+
   resizePanel(width: number): void {
     const id = this.openPanel;
     if (id && this.panels.get(id)?.width)
@@ -454,7 +466,8 @@ export class MainWindow {
     put(this.web, L.web);
     put(this.overlayView, L.overlay);
     put(this.dock, L.dock);
-    const rectOf = (id: PanelId) => (id === this.openPanel ? L.panel : id === own?.panel ? slot : null);
+    const placed = (id: PanelId) => (id === this.openPanel ? L.panel : id === own?.panel ? slot : null);
+    const rectOf = (id: PanelId) => (id === this.filled && placed(id) ? { x: 0, y: 0, width, height } : placed(id));
     for (const [id, v] of this.panelViews) {
       const r = rectOf(id);
       if (r) v.setBounds(r);

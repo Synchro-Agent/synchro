@@ -128,6 +128,7 @@ const hooks: ShellHooks = {
     open: () => undefined,
     close: () => undefined,
     current: () => null,
+    fill: () => undefined,
     guest: () => undefined,
   },
   settings: { open: (page) => void settings.push(page ?? "") },

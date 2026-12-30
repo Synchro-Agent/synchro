@@ -136,6 +136,7 @@ class Shell {
         close: (id) => this.main.hidePanel(id),
         current: () => this.main.panelShown(),
         guest: (id, v, r, gone) => this.main.guest(id, v, r, gone),
+        fill: (id, on) => this.main.fillPanel(id, on),
       }),
       settings: this.settings,
       ipc: this.ipc,

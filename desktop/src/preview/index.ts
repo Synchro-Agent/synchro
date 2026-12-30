@@ -8,16 +8,22 @@ import { isChatId, isCodeKey, isDraftKey } from "../chatkeys";
 import type { ShellHooks } from "../contracts";
 import { bridgeEn } from "../i18n/bridge";
 import { run } from "../xcode/run";
-import { type Page, Pages, SIZES, type PageLog, type PageSize } from "./pages";
+import { registerEditing, type EditCore } from "./editing";
+import { isSite, type Page, Pages, SIZES, type PageLog, type PageLook, type PageSize } from "./pages";
 import { devServers, type DevServer } from "./servers";
+import { Sites } from "./site";
+import { registerVersions } from "./versions";
 import { previewTools } from "./tools";
 import { typedUrl } from "./url";
 
 export type PreviewView = { url: string; title: string; loading: boolean; back: boolean; fwd: boolean; error: string;
-  dead: boolean; size: PageSize; errors: PageLog[] };
+  dead: boolean; size: PageSize; errors: PageLog[]; own: number; look: PageLook; slides: { n: number; cur: number };
+  /** Tệp đang xem khi trang dựng thẳng từ thư mục, rỗng khi là một địa chỉ. */
+  file: string };
 export type PreviewServers = DevServer[];
 const NONE: PreviewView = { url: "", title: "", loading: false, back: false, fwd: false, error: "", dead: false,
-  size: "fit", errors: [] };
+  size: "fit", errors: [], own: 0, look: "auto", slides: { n: 0, cur: 0 }, file: "" };
+const SEE = /\.(?:html?|svg|png|jpe?g|webp|avif|gif|pdf)$/i;
 const PNG = /^data:image\/png;base64,([A-Za-z0-9+/=]+)$/;
 
 const obj = (v: unknown) => (v && typeof v === "object" ? (v as Record<string, unknown>) : {});
@@ -33,15 +39,29 @@ const box = (v: unknown): Rectangle | null => {
 
 export type Preview = { view(chat: string | null): void; close(): void };
 
-export function registerPreview(h: ShellHooks, core: Pick<Core, "registry" | "grants" | "draftDir">): Preview {
+export function registerPreview(h: ShellHooks, core: Pick<Core, "registry"> & EditCore): Preview {
   const V = ["preview"];
   const en = () => h.lang() === "en";
   let viewed: string | null = null;
   // Chỗ trống của khung, đo ở trang của khung; null khi khung cần cả chỗ đó cho mình (vẽ lên ảnh, màn hình trống).
   let room: Rectangle | null = null;
-  const pages = new Pages({ changed: (chat) => h.ipc.send("preview", "preview:changed", { chat }),
+  const sites = new Sites((chat, root) => core.grants.views(chat).some((g) => g.root === root),
+    (chat, point, f) => core.code.at(chat, point, f));
+  const pages: Pages = new Pages({ sites, said: (p, m) => edit.said(p, m),
+    escape: (chat) => { if (chat === viewed) h.ipc.send("preview", "preview:escape", null); }, changed: (chat) => h.ipc.send("preview", "preview:changed", { chat }),
     lay: () => lay(), add: (p) => h.panels.guest("preview", p.view, null),
-    drop: (p) => h.panels.guest("preview", p.view, null, true) });
+    drop: (p) => { edit.drop(p.chat); h.panels.guest("preview", p.view, null, true); } });
+  /** Tên của trang cho người dùng và model: tệp thì là đường dẫn trong thư mục, không phải địa chỉ nội bộ. */
+  const name = (p: Page) => sites.find(p.url())?.path || p.url();
+  const file = (chat: string, raw: string) => {
+    const at = raw.trim().replace(/^\.\//, "");
+    for (const { root } of core.grants.views(chat)) {
+      const rel = path.isAbsolute(at) ? path.relative(root, at) : at;
+      if (rel && SEE.test(rel) && !rel.split(path.sep).includes("..") && fs.existsSync(path.join(root, rel)))
+        return sites.url(chat, root, rel);
+    }
+    return null;
+  };
 
   const lay = () => {
     const p = viewed ? pages.get(viewed) : undefined;
@@ -59,10 +79,11 @@ export function registerPreview(h: ShellHooks, core: Pick<Core, "registry" | "gr
     if (!p) return NONE;
     const nav = p.wc.navigationHistory;
     return { url: p.url(), title: p.wc.getTitle(), loading: p.wc.isLoadingMainFrame(), back: nav.canGoBack(),
-      fwd: nav.canGoForward(), error: p.error, dead: p.dead, size: p.size,
+      fwd: nav.canGoForward(), error: p.error, dead: p.dead, size: p.size, own: p.own,
+      look: p.look, slides: p.picking.slides, file: isSite(p.url()) ? name(p) : "",
       errors: p.logs.filter((l) => l.level === "error").slice(-20) };
   };
-  const width = (p: Page) => SIZES[p.size] || p.spot().width;
+  const width = (p: Page) => p.own || SIZES[p.size] || p.spot().width;
   const page = (p: unknown) => {
     const got = pages.get(key(p));
     if (!got) throw new Error("Chưa mở trang nào.");
@@ -70,8 +91,9 @@ export function registerPreview(h: ShellHooks, core: Pick<Core, "registry" | "gr
     if (!got.dead) got.error = "";
     return got;
   };
+  const edit = registerEditing(h, core, { page, key, sites, get: (c) => pages.get(c) });
 
-  for (const t of previewTools({ get: (c) => pages.get(c), open: (c) => pages.open(c),
+  for (const t of previewTools({ get: (c) => pages.get(c), open: (c) => pages.open(c), file, name,
     folders: (c) => core.grants.list(c).length > 0,
     // Model mở trang: cho người dùng thấy luôn, nhưng không giành chỗ của khung họ đang xem.
     show: (c) => { if (c === viewed && !h.panels.current()) h.panels.open("preview"); } })) core.registry.register(t);
@@ -86,10 +108,10 @@ export function registerPreview(h: ShellHooks, core: Pick<Core, "registry" | "gr
   });
   h.ipc.handle("preview:go", V, (p) => {
     const chat = key(p);
-    const u = typedUrl(text(obj(p).url, 4096) ?? "");
-    if (!u) throw new Error("Địa chỉ không hợp lệ. Ví dụ: localhost:3000");
+    const raw = text(obj(p).url, 4096) ?? "", href = file(chat, raw) ?? typedUrl(raw)?.href;
+    if (!href) throw new Error("Địa chỉ không hợp lệ. Ví dụ: localhost:3000");
     const pg = pages.open(chat);
-    void pg.load(u.href);
+    void pg.load(href).then(() => edit.follow(pg));
     if (viewed === chat) lay();
     return view(chat);
   });
@@ -104,12 +126,30 @@ export function registerPreview(h: ShellHooks, core: Pick<Core, "registry" | "gr
     lay();
   });
   h.ipc.handle("preview:size", V, (p) => {
-    const s = obj(p).size;
-    if (typeof s !== "string" || !(s in SIZES)) throw new Error("Cỡ không hợp lệ.");
-    page(p).resize(s as PageSize);
+    const s = obj(p).size, own = Number(obj(p).own) || 0;
+    if (own ? own < 240 || own > 3840 : typeof s !== "string" || !(s in SIZES)) throw new Error("Bề rộng từ 240 tới 3840.");
+    page(p).resize(own ? "fit" : s as PageSize, Math.round(own));
     return view(key(p));
   });
-  h.ipc.handle("preview:outside", V, (p) => shell.openExternal(page(p).url()));
+  h.ipc.handle("preview:look", V, async (p) => {
+    const l = obj(p).look;
+    if (l !== "auto" && l !== "light" && l !== "dark") throw new Error("Nền không hợp lệ.");
+    await page(p).theme(l);
+  });
+  h.ipc.handle("preview:slide", V, (p) => page(p).picking.slide(Number(obj(p).to) || 0));
+  // Cả cửa sổ cho khung này; Esc ở khung hay ở trang đều thoát.
+  h.ipc.handle("preview:fill", V, (p) => h.panels.fill("preview", obj(p).on === true));
+  h.ipc.handle("preview:publish", V, (p) => {
+    const chat = key(p), at = sites.find(pages.get(chat)?.url() ?? "");
+    h.compose({ text: "", files: [], folder: null, send: false, chat, ship: at?.path ?? "" });
+  });
+  registerVersions(h, core, { page, sites, pages });
+  h.ipc.handle("preview:outside", V, async (p) => {
+    const pg = page(p), at = sites.find(pg.url());
+    if (!at) return shell.openExternal(pg.url());
+    const err = await shell.openPath(path.join(at.root, at.path));
+    if (err) throw new Error("Máy chưa có app mở được tệp này.");
+  });
   h.ipc.handle("preview:shot", V, async (p) => {
     const s = await page(p).shot(92);
     return { src: `data:image/jpeg;base64,${s.data}`, w: s.w, h: s.h };
@@ -126,8 +166,8 @@ export function registerPreview(h: ShellHooks, core: Pick<Core, "registry" | "gr
     const code = isCodeKey(chat);
     const note = text(obj(p).text, 4000)?.trim() || (en() ? "Look at this page and fix what I marked."
       : "Xem trang này và sửa chỗ tôi đã vẽ.");
-    const about = en() ? `${pg.url()} at ${width(pg)}px wide, marked where needed`
-      : `${pg.url()}, rộng ${width(pg)}px, đã vẽ chỗ cần xem`;
+    const about = en() ? `${name(pg)} at ${width(pg)}px wide, marked where needed`
+      : `${name(pg)}, rộng ${width(pg)}px, đã vẽ chỗ cần xem`;
     // Phiên Levitate chạy ngay trên máy này nên đọc ảnh theo đường dẫn; đoạn chat thường thì đính kèm ảnh vào tin.
     h.compose({ text: `${note}\n\n${about}${code ? `: ${f}` : "."}`, send: true, folder: null, chat,
       files: code ? [] : [{ name: path.basename(f), mime: "image/png", size: bytes.length,
@@ -138,7 +178,7 @@ export function registerPreview(h: ShellHooks, core: Pick<Core, "registry" | "gr
     const bad = pg.logs.filter((l) => l.level === "error").slice(-10);
     if (!bad.length) throw new Error("Trang vừa tải lại và không còn lỗi.");
     const lines = bad.map((l) => `- ${l.text.slice(0, 1000)}${l.at ? ` (${l.at})` : ""}`);
-    h.compose({ text: [en() ? `Fix these errors on ${pg.url()}:` : `Sửa các lỗi này trên ${pg.url()}:`, "", ...lines]
+    h.compose({ text: [en() ? `Fix these errors on ${name(pg)}:` : `Sửa các lỗi này trên ${name(pg)}:`, "", ...lines]
       .join("\n"), files: [], folder: null, send: true, chat: pg.chat });
   });
   return {
@@ -146,6 +186,6 @@ export function registerPreview(h: ShellHooks, core: Pick<Core, "registry" | "gr
       viewed = chat;
       lay();
     },
-    close: () => pages.closeAll(),
+    close: () => { pages.closeAll(); edit.close(); },
   };
 }

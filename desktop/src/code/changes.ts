@@ -311,6 +311,15 @@ export class Changes {
       return (await this.refs(t)).map(({ id, at, label }) => ({ id, at, label }));
     });
   }
+  /** Nội dung một tệp ở điểm id, null khi lúc đó chưa có tệp. Chỉ để xem. */
+  at(t: Target, id: string, file: string): Promise<Buffer | null> {
+    return this.lanes.run(this.store(t), async () => {
+      const p = (await this.refs(t)).find((x) => x.id === id);
+      if (!p) throw new GitError("Điểm khôi phục này không còn.");
+      const r = await this.git.run(["cat-file", "blob", `${p.tree}:${file}`], { cwd: t.root, env: this.env(t) });
+      return r.code ? null : r.out;
+    });
+  }
   /** Quay lại một điểm; trạng thái ngay trước đó cũng thành một điểm. */
   restore(t: Target, id: string): Promise<void> {
     return this.lanes.run(this.store(t), async () => {
