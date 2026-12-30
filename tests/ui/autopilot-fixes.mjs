@@ -254,7 +254,8 @@ async function filterWidth() {
   await openResults("loc");
   for (const w of [320, 360, 390, 430, 600, 768, 1024, 1440]) {
     await t.size(w, 844, w < 700);
-    await sleep(400);
+    // Qua mốc 1024px thanh bên trượt ra: chờ hết nhịp trượt rồi mới đo.
+    await sleep(900);
     const r = await ev(`(() => { const f = document.querySelector(".tk-filter"), v = f.querySelector(".dd-v");
       const all = [...document.querySelectorAll(".tk-tabs > *")].map((e) => e.getBoundingClientRect());
       const box = document.querySelector(".tk-tabs").getBoundingClientRect();
