@@ -15,8 +15,10 @@ export function Said({ n, failed, view }: { n: number | null; failed: boolean; v
   if (n === null && !failed) return <div className="au-say" aria-busy="true"><i /><i /></div>;
   const today = dayOf(Date.now()), runs = view?.marks.filter((m) => dayOf(m.at) === today) ?? [];
   const a = runs.filter((m) => m.status === "done").length, b = runs.filter((m) => m.status === "error").length;
-  const ran = !a && !b ? tr("Hôm nay chưa có lần chạy nào") : tf("Hôm nay {n} lần xong", { n: a })
-    + (b ? tf(", {b} lần chưa xong", { b }) : "");
+  const ran = a ? tf("Hôm nay {n} lần xong", { n: a }) + (b ? tf(", {b} lần chưa xong", { b }) : "")
+    : b ? tf("Hôm nay {n} lần chưa xong", { n: b })
+      // Chỉ có lần đang chạy hay đã dừng: danh sách bên dưới có dòng của nó nên không nói là chưa chạy.
+      : runs.length ? tr("Hôm nay chưa có lần nào chạy xong") : tr("Hôm nay chưa có lần chạy nào");
   return <div className="au-say" aria-live="polite">
     <h2>{n === null ? tr("Hôm nay") : n ? tf("{n} việc chờ bạn", { n }) : tr("Không có gì chờ bạn")}</h2>
     {view && <p>{ran}</p>}</div>;

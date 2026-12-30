@@ -213,6 +213,12 @@ const route = async (m, u, j) => {
     return { proposal: x };
   }
   if (p === "/api/tasks" && m === "GET") return { tasks: S.tasks };
+  if (p === "/api/tasks") {
+    // Như máy chủ thật: việc "ngay bây giờ" đợi nhịp hẹn giờ kế tiếp nên lúc trả về chưa có lượt nào.
+    const made = { ...S.tasks[0], ...j, id: "vua-tao", enabled: true, last: null, wait_since: null, next_run_at: NOW };
+    S.tasks = [...S.tasks, made];
+    return { task: made };
+  }
   const id = p.split("/")[3], t = S.tasks.find((x) => x.id === id);
   if (p.endsWith("/runs")) return { runs: S.items.filter((x) => x.task === id).slice(0, 30) };
   if (p.endsWith("/run") && t) {
@@ -261,8 +267,9 @@ const t = await openChrome({ port: Number(process.env.CDP_PORT ?? 9300 + (proces
 
 await t.P("Emulation.setTimezoneOverride", { timezoneId: process.env.TZ });
 await t.P("Page.addScriptToEvaluateOnNewDocument", { source: `{ const D = Date;
-  Date = class extends D { constructor(...a) { a.length ? super(...a) : super(D.now() + ${SHIFT}); }
-    static now() { return D.now() + ${SHIFT}; } }; }` });
+  Date = class extends D { constructor(...a) { a.length ? super(...a) : super(D.now() + S); }
+    static now() { return D.now() + S; } };
+  const S = ${SHIFT} + Number(new URLSearchParams(location.search).get("later") ?? 0) * ${HOUR}; }` });
 
 // ---------------------------------------------------------------- thao tác như người dùng
 const J = JSON.stringify;
@@ -287,8 +294,9 @@ const texts = (sel) => t.ev(`[...document.querySelectorAll(${J(sel)})].map((e) =
 const title = () => t.ev(`document.querySelector(".au-read h2, .au-read textarea")?.textContent ?? ""`);
 const open = async (o = {}) => {
   S = world(o.demo);
+  o.edit?.(S);
   const params = { theme: o.theme ?? "light", r: Math.random(), ...(o.at ? { at: o.at } : {}),
-    ...(o.side ? { side: o.side } : {}) };
+    ...(o.side ? { side: o.side } : {}), ...(o.later ? { later: o.later } : {}) };
   const go = async () => {
     await t.P("Page.navigate", { url: `${B}/?${new URLSearchParams(params)}` });
     if (!(await t.until("window.ready === true", 20000))) throw new Error("gói không chạy: " + t.logs.join(" | "));
@@ -478,6 +486,65 @@ async function needs() {
   ok(J(await t.ev("window.__open")) === J(["Providers"]), "Đăng nhập lại: mở đúng mục cài đặt");
 }
 
+async function today() {
+  // Câu đầu trang khớp với danh sách ngay bên dưới, kể cả khi hôm nay không có lần nào xong.
+  const line = async (status) => {
+    await open({ demo: "three", edit: (w) => {
+      const now = w.items.filter((x) => new Date(x.at).getDate() === new Date(NOW).getDate());
+      if (status) for (const x of now) Object.assign(x, { status, read: true });
+      else w.items = w.items.filter((x) => !now.includes(x));
+    } });
+    return t.ev(`document.querySelector(".au-say p")?.textContent ?? ""`);
+  };
+  await phone(false);
+  for (const [status, want] of [["done", "Hôm nay 3 lần xong"], ["error", "Hôm nay 3 lần chưa xong"],
+    ["stopped", "Hôm nay chưa có lần nào chạy xong"], ["", "Hôm nay chưa có lần chạy nào"]]) {
+    const got = await line(status);
+    ok(got === want, `hôm nay ${status || "trống"}: ${want}`, got);
+  }
+}
+
+async function making() {
+  await phone(false); await open();
+  await click(q1(".au-top>.btn.dark"), "Việc mới");
+  await click(by(".auj-wr-b .btn", "Tự điền từng mục"), "Tự điền từng mục");
+  await click(q1("textarea.auj-ttl"), "tên việc"); await type("Tóm tắt một lần");
+  await click(q1(".auj-sheet textarea"), "yêu cầu"); await type("Tóm tắt tin công nghệ hôm nay.");
+  await click(`document.querySelectorAll(".auj-row>button")[1]`, "Khi nào");
+  await click(by(".auj-chs button", "Ngay bây giờ"), "Ngay bây giờ");
+  await click(by(".au-df .btn.dark", "Chạy ngay"), "Chạy ngay");
+  ok(await t.until(`document.querySelector(".au-read h2")?.textContent.includes("Tóm tắt một lần")
+    && !!document.querySelector('[data-go^="run:vua-tao"].on')`, 6000), "việc chạy ngay: mở luôn lượt đang chạy",
+  [await on(), await title()]);
+  ok(patched("/api/tasks/vua-tao/run").length === 1, "việc chạy ngay: đúng một lệnh chạy", S.sent);
+}
+
+async function axis() {
+  // Giờ nào trong ngày thì nhãn trên trục cũng không đè nhau, kể cả sát nửa đêm và khi khung đọc làm bảng hẹp lại.
+  const over = `[...document.querySelectorAll(".au-hrs")].flatMap((h) => {
+    const b = [...h.children].map((e) => [e.textContent, e.getBoundingClientRect()]).filter(([, q]) => q.width)
+      .sort((x, y) => x[1].left - y[1].left);
+    return b.slice(1).filter(([, q], i) => q.left < b[i][1].right + 2).map(([s], i) => b[i][0] + "|" + s); })`;
+  const bad = [];
+  for (const small of [false, true]) {
+    await phone(small);
+    for (const later of [-11, -9.5, -8, -6, -5, -3, 2, 6, 7.5, 9, 11, 12.5]) {
+      await open({ later });
+      bad.push(...(await t.ev(over)).map((s) => `${small} ${later} hôm nay ${s}`));
+      await jobs();
+      bad.push(...(await t.ev(over)).map((s) => `${small} ${later} mọi việc ${s}`));
+      if (small) continue;
+      await click(q1(`[data-go="job:iphone"]`));
+      bad.push(...(await t.ev(over)).map((s) => `${small} ${later} mở việc ${s}`));
+    }
+  }
+  ok(!bad.length, "nhãn giờ và nhãn ngày không đè nhau ở mọi giờ trong ngày", bad);
+  await phone(false); await open(); await jobs();
+  await click(`document.querySelectorAll(".au-tabs [role=tab]")[1]`, "Tuần");
+  await click(`document.querySelectorAll(".au-tabs [role=tab]")[0]`, "Ngày");
+  ok((await texts(".au-bh .au-hrs span")).length > 1, "đổi Tuần rồi Ngày: trục giờ vẫn có nhãn");
+}
+
 async function reading() {
   await open();
   const r = row("stock");
@@ -594,7 +661,7 @@ async function quiet() {
   ok(S.gets === h, "tab ẩn: không hỏi máy chủ", [h, S.gets]);
 }
 
-const PARTS = [enter, needs, reading, finding, keys, board, quiet, look];
+const PARTS = [enter, needs, today, making, axis, reading, finding, keys, board, quiet, look];
 try {
   for (const f of PARTS) {
     if (process.env.PART && !process.env.PART.split(",").includes(f.name)) continue;

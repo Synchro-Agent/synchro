@@ -121,8 +121,18 @@ export function useActs(o: Opts) {
     },
     made: (t, ran) => void (async () => {
       o.setFilter(""); o.moved(); changed();
-      const [, got] = await ap.load(), last = got?.tasks.find((x) => x.id === t.id)?.last;
-      if (ran && last) o.show("today", { k: "run", id: last.run });
+      const [, got] = await ap.load();
+      let run = got?.tasks.find((x) => x.id === t.id)?.last?.run;
+      if (ran && !run) {
+        // Việc "ngay bây giờ" đợi nhịp hẹn giờ kế tiếp của máy chủ: bắt đầu luôn để có lượt mà mở ra xem.
+        run = await api<{ run: string }>("POST", `/api/tasks/${t.id}/run`).then((r) => r.run, (e: Error) => {
+          // Chưa chạy được ngay (Chrome chưa kết nối): việc vẫn còn trên lịch và tự ghi nó đang chờ gì.
+          console.warn("[autopilot] việc vừa tạo chưa chạy ngay được", e.message);
+          return undefined;
+        });
+        await ap.load();
+      }
+      if (ran && run) o.show("today", { k: "run", id: run });
       else o.show("jobs", { k: "job", id: t.id });
     })(),
   };

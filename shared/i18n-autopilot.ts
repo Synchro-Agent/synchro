@@ -5,6 +5,8 @@ export const AUTOP_VI2EN: Record<string, string> = {
   "Mọi việc ‹autopilot›": "All jobs", "Tên việc hay nội dung kết quả": "Job name or result text",
   "{n} việc chờ bạn": "{n} thing needs you|{n} things need you", "Không có gì chờ bạn": "Nothing needs you",
   "Hôm nay {n} lần xong": "{n} run finished today|{n} runs finished today", ", {b} lần chưa xong": ", {b} did not",
+  "Hôm nay {n} lần chưa xong": "{n} run did not finish today|{n} runs did not finish today",
+  "Hôm nay chưa có lần nào chạy xong": "No run has finished yet today",
   "Hôm nay chưa có lần chạy nào": "No runs yet today",
   // Đường ngày và dấu trạng thái
   "Cần bạn": "Needs you", "Chờ Chrome ‹autopilot›": "Waiting for Chrome", "Sẽ chạy ‹autopilot›": "Will run",

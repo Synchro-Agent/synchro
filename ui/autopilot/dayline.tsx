@@ -150,10 +150,12 @@ export function Axis({ range, now }: { range: Range; now: number }) {
       return <span key={i} className={i === 3 ? "on" : ""}>{wdShort(d.getDay())}<s> {d.getDate()}</s></span>;
     })}</div>;
   }
-  // Bề ngang trục đổi theo cột: đặt theo phần trăm, coi như 460px để biết nhãn nào phải bỏ.
-  const w = 460;
-  return <div className="au-hrs au-num">{hoursOf(w, from, to).map((h) => <span key={h.at} className={h.mid ? "" : "h"}
-    style={{ left: `${(h.x / w) * 100}%` }}>{h.mid ? dm(h.at) : hm(h.at)}</span>)}<em>{hm(now)}</em></div>;
+  return <DayAxis from={from} to={to} now={now} />;
+}
+function DayAxis({ from, to, now }: { from: number; to: number; now: number }) {
+  const [ref, w] = useWidth<HTMLDivElement>();
+  return <div className="au-hrs au-num" ref={ref}>{hoursOf(w, from, to).map((h) => <span key={h.at}
+    className={h.mid ? "" : "h"} style={{ left: h.x }}>{h.mid ? dm(h.at) : hm(h.at)}</span>)}<em>{hm(now)}</em></div>;
 }
 export function Lane({ ticks, wait, range, now }: { ticks: Tick[]; wait: number | null; range: Range; now: number }) {
   const [from, to] = spanOf(range, now), pc = (t: number) => ((t - from) / (to - from)) * 100;
