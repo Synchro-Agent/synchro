@@ -106,6 +106,8 @@ function primaryDuties(noteBoot: (detail?: string) => void, onDrain: (f: () => v
       onTick("connectors", (now) => { void recheckConnectors(now).catch((e) => console.error("[connectors]", e)); });
       // Model mới của các hãng: dò lúc khởi động (sau 1-3 phút) và mỗi 6 giờ, thử tự động rồi mới cho dùng (server/modelreg.ts).
       (await import("./server/modelreg")).scheduleDiscovery(onTick);
+      // Speech tự theo ElevenLabs: model, giọng, tham số và công cụ mới (server/speechfollow.ts).
+      (await import("./server/speechfollow")).scheduleSpeechFollow(onTick);
       // CLI của các gói: cập nhật hằng tuần lúc 04:00, kiểm tra trước khi dùng, tự trả về bản trước nếu lượt thật đầu tiên lỗi (server/ai/cliupdate.ts).
       (await import("./server/ai/cliupdate")).startCliUpdates();
       // Giữ kết nối GitHub luôn dùng được: làm mới token có hạn, dùng token định kỳ (mỗi 30 phút xem một lượt).

@@ -6,7 +6,7 @@ const MODS = ["parse", "rules", "seed", "tools", "form"].map((n) => `shared/spee
 const { [MODS[0]]: P, [MODS[1]]: R, [MODS[2]]: S, [MODS[3]]: T, [MODS[4]]: F } = await loadTs(MODS);
 let bad = 0, n = 0;
 const ok = (c, name, detail = "") => { n++; if (!c) { bad++;
-  console.log(`  ✗ ${name}${detail === "" ? "" : ` — ${typeof detail === "string" ? detail : JSON.stringify(detail)}`}`); } };
+  console.log(`  ✗ ${name}`, detail === "" ? "" : JSON.stringify(detail)); } };
 const DIR = "tests/fixtures/eleven/", HOUR = 3_600_000, DAY = 24 * HOUR, T0 = Date.UTC(2026, 11, 30, 3);
 const fix = (f) => readFileSync(DIR + f, "utf8");
 /** Mô tả API của bài thử đủ 200 đường dẫn, như bản thật; change sửa trước khi đọc. */
@@ -199,7 +199,8 @@ ok(R.measured([0.4, 0.41, 0.39]) === 0.4 && R.measured([0.4, 0.4]) === null
 }
 // ---- tham số ----
 {
-  const put = (props) => (d) => Object.assign(d.paths["/v1/sound-generation"].post.requestBody.content["application/json"].schema.properties, props);
+  const put = (props) => (d) => Object.assign(d.paths["/v1/sound-generation"].post.requestBody
+    .content["application/json"].schema.properties, props);
   const r = step(A, { spec: spec(put({ wide: { type: "boolean", description: "Wide sound." },
     warmth: { type: "number", minimum: 0, maximum: 1, default: 0.5, description: "Warmth." },
     room: { type: "string", enum: ["hall", "cave"], description: "Room. Only usable with eleven_text_to_sound_v3." },

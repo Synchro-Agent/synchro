@@ -117,7 +117,8 @@ export function controlOf(name: string, raw: Obj | null, required: boolean): Mad
     if (list.length === 1 && clean(list[0])) return { fixed: list[0] };
     if (list.length < 2 || list.length > 60) return bad("số lựa chọn ngoài mức 2 đến 60");
     if (!list.every(clean) || new Set(list).size !== list.length) return bad("lựa chọn không phải chữ thường");
-    if (def !== undefined && def !== null && !(list as Json[]).includes(def)) return bad("giá trị mặc định nằm ngoài các lựa chọn");
+    if (def !== undefined && def !== null
+      && !(list as Json[]).includes(def)) return bad("giá trị mặc định nằm ngoài các lựa chọn");
     const options = (list as string[]).map((value) => ({ value, label: lab?.opts?.[value] ?? human(value) }));
     return { ok: { ...base, kind: "choice", options, ...(typeof def === "string" ? { def } : {}), ...more } };
   }

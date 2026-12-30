@@ -26,7 +26,8 @@ export type State = {
   defs: Partial<Record<ToolKey, { id: string; at: number; prev?: string }>>;
   /** Trường và định dạng thấy lần đầu lúc nào: "music:sign_with_c2pa", "tts:=wav_48000". */
   seen: Record<string, number>;
-  more: Record<string, { first: number; miss?: Miss; gone?: number }>;
+  /** was: tên và đường dẫn lúc hãng bỏ, để quản trị viên còn biết đó là gì. */
+  more: Record<string, { first: number; miss?: Miss; gone?: number; was?: Pick<Desc, "path" | "name" | "desc"> }>;
   /** Mọi endpoint POST của lần đọc trước, dạng dấu ngắn: để nhận ra endpoint mới. */
   posts: string[];
   tier?: string;
@@ -118,7 +119,8 @@ export function apply(old: State, reads: Reads, now: number): { state: State; it
       continue;
     }
     const before = row.fact, wasGone = row.gone;
-    // Nguồn chính không còn nói tới nó, chỉ còn trang tài liệu nhắc tên: vẫn là vắng mặt, giữ điều đã biết trong lúc chờ.
+    // Nguồn chính không còn nói tới nó, chỉ còn trang tài liệu nhắc tên: vẫn là vắng mặt, giữ điều đã biết trong lúc
+    // chờ.
     const here = !!from || !row.from;
     row.fact = here ? fact : { ...before, ...fact, tools: before.tools };
     if (here) { row.from = from ?? row.from; row.last = now; delete row.miss; }
@@ -197,7 +199,7 @@ function applySpec(old: State, state: State, spec: SpecFacts, now: number, items
     const row = state.more[t.id];
     if (!row) { state.more[t.id] = { first: now }; items.push(moreItem("new", t)); continue; }
     delete row.miss;
-    if (row.gone) { delete row.gone; items.push(moreItem("back", t)); }
+    if (row.gone) { delete row.gone; delete row.was; items.push(moreItem("back", t)); }
   }
   for (const [id, row] of Object.entries(state.more)) {
     if (row.gone || spec.more.some((t) => t.id === id)) continue;
@@ -206,7 +208,10 @@ function applySpec(old: State, state: State, spec: SpecFacts, now: number, items
     // bỏ.
     if (spec.listed.some((l) => l.id === id)) continue;
     row.miss = absent(row.miss, now);
-    if (confirmed(row.miss, now)) { row.gone = now; if (was) items.push(moreItem("gone", was)); }
+    if (confirmed(row.miss, now)) {
+      row.gone = now;
+      if (was) { row.was = { path: was.path, name: was.name, desc: was.desc }; items.push(moreItem("gone", was)); }
+    }
     else if (was && !state.facts.spec!.more.some((t) => t.id === id)) state.facts.spec!.more.push(was);
   }
 }
