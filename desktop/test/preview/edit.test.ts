@@ -232,7 +232,14 @@ test("chỉnh trang tĩnh, slide và trang của máy chủ dev, đúng từng k
       (i as HTMLImageElement).src)).size);
     assert.equal(same, 2, "hai bản khác nhau");
     await shot("so-vach-chia");
+    const halves = () => panel.locator(".pv-half").evaluateAll((l) => l.map((x) => x.getBoundingClientRect())
+      .sort((a, b) => a.left - b.left).map((r) => [Math.round(r.left), Math.round(r.right)]));
+    const over = await halves();
+    assert.deepEqual(over[0], over[1], "vạch chia: hai bản chồng khít lên nhau");
     await panel.getByRole("button", { name: "Cạnh nhau" }).click();
+    const next = await halves();
+    assert.ok(next[0][1] <= next[1][0], `cạnh nhau: hai bản không đè lên nhau ${JSON.stringify(next)}`);
+    assert.ok(!await panel.locator(".pv-x").isVisible(), "cạnh nhau thì không còn vạch");
     await shot("so-canh-nhau");
     await panel.getByRole("button", { name: "Về bản hiện tại" }).click();
 
@@ -347,6 +354,8 @@ test("chỉnh trang tĩnh, slide và trang của máy chủ dev, đúng từng k
     // Khung hẹp và nền tối: khung chỉnh nằm dưới trang, không tràn ngang.
     await panel.getByRole("button", { name: "Về bản hiện tại" }).click();
     await r.look(true, 420);
+    // Bộ điều khiển giữ khung ở nền sáng cho tới khi được bảo.
+    await panel.emulateMedia({ colorScheme: "dark" });
     await panel.getByRole("button", { name: "Chỉnh trên trang" }).click();
     await until(async () => await panel.locator(".vx").count(), "khung chỉnh");
     await press(await r.find("/dev/xem"), "h1");

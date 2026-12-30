@@ -70,6 +70,8 @@ export async function rig(lang: "vi" | "en", html: string) {
     async shot(name: string) {
       if (!SHOTS) return;
       fs.mkdirSync(SHOTS, { recursive: true });
+      // Đợi giao diện vẽ xong lần đổi vừa rồi (nền sáng tối, chuyển động), không thì ảnh là hình cũ.
+      await new Promise((ok) => { setTimeout(ok, 500); });
       const got = await t(async (x) => Promise.all(x.win.contentView.children.filter((v) => v.getVisible())
         .map(async (v) => {
           // Máy đang nặng thì bộ dựng hình có lúc từ chối: xin lại, ảnh không phải thứ đang được kiểm.
