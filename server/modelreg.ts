@@ -363,6 +363,13 @@ export const createdOf = (key: string) => rows().get(key)?.created ?? null;
 export const providerPriceOf = (key: string): Price | null => json<Price | null>(rows().get(key)?.price, null);
 
 export type ModelParams = { thinking?: "adaptive" | "budget" | "none"; effort?: string[] | null; vision?: boolean; tools?: boolean; maxOut?: number | null; ctx?: number | null; from?: Record<string, Src> };
+/** Cỡ cửa sổ ngữ cảnh hãng báo cho một model ("hãng/mã"); model của gói hay model chưa có trong sổ thì null. */
+export function maxContext(key: string): number | null {
+  const i = key.indexOf("/");
+  const ctx = i > 0 ? modelParams(key.slice(0, i), key.slice(i + 1))?.ctx : null;
+  return typeof ctx === "number" && ctx > 0 ? ctx : null;
+}
+
 /**
  * Tham số gọi model: khả năng hãng báo, rồi điều học được khi thử (hãng từ chối tham số nào), thiếu thì kế thừa từ bản mới nhất cùng dòng
  * của cùng nhà cung cấp. Model chưa có trong sổ: undefined (gọi như trước giờ).

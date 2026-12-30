@@ -12,6 +12,8 @@ export type ModelInfo = {
   key: string; id: string; name: string; blockedUntil?: number; isNew?: boolean; since?: number;
   /** Hãng ra sau danh sách nền của sổ model (server/modelreg.ts regMark), không hết hạn như isNew. */
   late?: boolean;
+  /** Cửa sổ ngữ cảnh hãng báo (token), để Levitate biết còn chỗ cho bao nhiêu tệp. */
+  ctx?: number;
 };
 // Gói subscription của người dùng trong một nhóm hãng (bộ chọn model gộp gói và khóa API theo hãng, xem server/ai/subs.ts):
 // blockedUntil: gói đang hết hạn mức tới lúc nào; usingApiUntil: người dùng đã đồng ý dùng khóa API thay gói tới lúc nào.

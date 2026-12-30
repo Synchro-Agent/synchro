@@ -77,6 +77,9 @@ export function modelName(key: string) {
   return id.replace(/^claude-/, "Claude ").replace(/^gpt/i, "GPT").replace(/^grok-/, "Grok ").replace(/^deepseek-/, "DeepSeek ").replace(/-/g, " ");
 }
 
+/** Cửa sổ ngữ cảnh của model (token), chưa biết thì undefined. */
+export const modelCtx = (key: string) => state.providers.flatMap((p) => p.models).find((m) => m.key === key)?.ctx;
+
 // Loại việc chế độ Tự động nhận ra (router.ts Task), để hiện "Tự động chọn … cho việc …" dưới câu trả lời.
 // Mỗi loại một câu trọn vẹn làm khóa dịch (không thêm từ lẻ như "dịch", "viết" vào từ điển chung, bộ dịch DOM sẽ áp cho mọi chỗ).
 const AUTO_PICK: Record<string, string> = {
