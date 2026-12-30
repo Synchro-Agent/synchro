@@ -1,11 +1,15 @@
 @layer properties, theme, base, components, utilities, syn, syn-over;
 /* Autopilot: khung trang, đường ngày, danh sách, bảng việc, vỏ khung đọc, dấu trạng thái. Phần bên trong khung đọc ở
-   autopilot-job.css. Cột và bề ngang theo chiều rộng đo được của bảng (data-split trên .au), không theo cửa sổ: thanh bên
-   và khung artifact cũng làm bảng hẹp lại. Chỉ điện thoại có bố cục riêng theo @media. */
+   autopilot-job.css. Cột và bề ngang theo chiều rộng đo được của bảng (data-split trên .au), không theo cửa sổ: thanh
+   bên và khung artifact cũng làm bảng hẹp lại. Chỉ điện thoại có bố cục riêng theo @media. */
 @layer syn {
-.au{--au-ask:var(--ds-ask);--au-tm:44px;--au-mk:26px;--au-pad:32px;display:flex;flex:1;flex-direction:column;min-width:0;
-  min-height:0;padding:0 10px 10px 12px;color:var(--ds-ink);font-size:var(--fs-3);font-weight:var(--fw-body);
-  line-height:20px}
+/* --au-solid: nền đục cùng màu tấm kính, cho hàng dính đè lên chữ đang cuộn. */
+.au{--au-solid:#FCFCFC;--au-tm:44px;--au-mk:26px;--au-pad:32px;display:flex;
+  flex:1;flex-direction:column;min-width:0;min-height:0;padding:0 10px 10px 12px;color:var(--ds-ink);
+  font-size:var(--fs-3);font-weight:var(--fw-body);line-height:20px}
+/* Danh mục gắn vào <body>, ngoài .au. */
+:is(.au,.au-menu){--au-ask:var(--ds-ask)}
+html[data-theme=dark] .au{--au-solid:color-mix(in srgb,var(--ds-plate) 96%,var(--bg))}
 .au :is(b,h2,h3){font-weight:inherit}
 .au time,.au-num{font-variant-numeric:tabular-nums;letter-spacing:0;word-spacing:-.12em}
 .au-gap{flex:1}
@@ -15,8 +19,10 @@
   outline-offset:-1.5px}
 
 /* Hàng đầu: tên trang, hai góc nhìn, tìm, việc mới, rồi thanh công cụ chung */
-.au-top{display:flex;flex:none;align-items:center;gap:20px;height:58px;margin-top:5px;padding:0 6px 0 20px}
-.au-brand{display:flex;align-items:center;gap:8px;min-width:0}
+.au-top{display:flex;flex:none;align-items:center;gap:20px;height:58px;margin-top:calc(var(--hdr-c) - 29px);
+  padding:0 6px 0 20px}
+.au-brand{display:flex;flex:none;align-items:center;gap:8px}
+.au-top>.ds-seg{flex:none}
 .au-top h1{margin:0;font-family:var(--font-display);font-size:var(--fs-6);font-weight:var(--fw-display);
   letter-spacing:-.02em;line-height:30px}
 .au-top>.btn{flex:none;margin-left:-4px;white-space:nowrap}
@@ -87,6 +93,7 @@
 .au-gr>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .au-gr em{color:var(--ds-faint);font-style:normal;font-variant-numeric:tabular-nums}
 .au-gr>.au-lk{margin-left:auto;white-space:nowrap}
+.au-gr>.au-lk+.au-gt{margin-left:0}
 .au-gt{display:flex;flex:none;margin:0 -8px 0 auto}
 .au-gt .icon-btn.lit{background:var(--ds-hover);color:var(--ds-ink)}
 .au-rw{position:relative}
@@ -107,7 +114,6 @@
 .au-tx>.bad{color:var(--ds-bad)}
 .au-fig{padding-left:12px;color:var(--ds-faint);font-size:var(--fs-label);white-space:nowrap}
 .au-row.one{padding:6px 12px}
-.au-rw>.btn{position:absolute;top:12px;right:10px;z-index:2}
 .au-rw:has(>.btn) .au-tx{padding-right:98px}
 .au[data-split] .au-rw:has(>.on)>.btn{display:none}
 .au[data-split] .au-rw:has(>.on) .au-tx{padding-right:0}
@@ -135,7 +141,9 @@
   border-radius:var(--r-pill);background:none;color:var(--ds-muted);font-size:var(--fs-1);white-space:nowrap;
   cursor:pointer}
 .au-ft button:hover:enabled{background:var(--ds-hover)}
-.au-ft .warn{color:var(--ds-warn)}
+.au-ft button{min-width:0}
+.au-ft button>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.au-ft .warn{flex:none;color:var(--ds-warn)}
 .au-ft.pick{height:52px;padding-left:20px;font-size:var(--fs-label)}
 .au-ft.pick>b{white-space:nowrap}
 .au-ft.pick button{height:32px;color:var(--ds-ink);font-size:var(--fs-label)}
@@ -150,11 +158,11 @@
 .au-tab:hover{color:var(--ds-ink)}
 .au-tab.on{background:color-mix(in srgb,var(--ds-ink) 9%,transparent);color:var(--ds-ink)}
 .jobs .au-ls{padding:0 0 20px}
-.au-bh,.au-jr{display:grid;grid-template-columns:26px minmax(190px,264px) minmax(220px,5fr) minmax(140px,4fr) 108px 40px;
-  column-gap:12px;align-items:center}
+.au-bh,.au-jr{display:grid;grid-template-columns:26px minmax(190px,264px) minmax(220px,5fr) minmax(140px,4fr) 108px
+  40px;column-gap:12px;align-items:center}
 .nar :is(.au-bh,.au-jr){grid-template-columns:26px minmax(150px,1fr) minmax(140px,1fr) 108px}
 .au-bh{position:sticky;top:0;z-index:4;height:32px;padding:0 20px;border-bottom:1px solid var(--ds-line);
-  background:var(--ds-plate);color:var(--ds-muted);font-size:var(--fs-1)}
+  background:var(--au-solid);color:var(--ds-muted);font-size:var(--fs-1)}
 .au-bh>span{overflow:hidden;white-space:nowrap}
 .au-bh .r{text-align:right}
 .au-bh .au-hrs{position:relative;top:auto;height:16px}
@@ -210,12 +218,12 @@
 .au-pos{padding:0 8px;color:var(--ds-muted);font-size:var(--fs-label);white-space:nowrap}
 .au-back{flex:none;margin:-3px 0 0 -12px}
 .au-db{flex:0 1 auto;min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--ds-line-2) transparent}
-.au-pane:is(.bare,.dock) .au-db{flex:1}
+.au-pane:is(.bare,.au-dock) .au-db{flex:1}
 .au-dc{max-width:680px;padding:0 var(--au-pad)}
 .au-db>.au-dc{padding-bottom:28px}
 .au-df{flex:none;margin-top:-4px}
 .au-df>.au-dc{display:flex;align-items:center;gap:8px;min-height:64px}
-.au-pane:is(.dock,[data-full]) .au-df{margin-top:0;border-top:1px solid var(--ds-line)}
+.au-pane:is(.au-dock,[data-full]) .au-df{margin-top:0;border-top:1px solid var(--ds-line)}
 .au-df .btn{white-space:nowrap}
 .cover .au-dh{padding-left:28px}
 
@@ -238,6 +246,9 @@
   line-height:18px}
 
 /* Trống, lỗi, đang tải */
+.au-warn{display:flex;align-items:center;gap:12px;margin:10px 12px 0;padding-bottom:10px;
+  border-bottom:1px solid var(--ds-line);color:var(--ds-warn);font-size:var(--fs-label)}
+.au-warn .au-lk{color:var(--ds-ink);text-decoration:underline;text-underline-offset:3px}
 .au-st{display:flex;flex-direction:column;align-items:center;gap:6px;max-width:320px;margin:auto;padding:40px 32px;
   color:var(--ds-muted);text-align:center}
 .au-st b{color:var(--ds-ink)}
@@ -248,9 +259,9 @@
 /* Danh mục nổi của Autopilot, gắn vào <body> */
 .menu.au-menu{position:fixed;z-index:calc(var(--z-menu) + 1);min-width:220px;max-width:320px;overflow-y:auto}
 .au-menu .menu-item>span{overflow:hidden;text-overflow:ellipsis}
-.au-menu .menu-item>s{flex:none;width:16px}
-.au-mfi{display:flex;align-items:center;gap:8px;height:34px;margin:2px 2px 4px;padding:0 12px;border-radius:var(--r-row);
-  background:var(--ds-hover);color:var(--ds-muted)}
+.au-menu .menu-item>s{flex:none;width:18px}
+.au-mfi{display:flex;align-items:center;gap:8px;height:34px;margin:2px 2px 4px;padding:0 12px;
+  border-radius:var(--r-row);background:var(--ds-hover);color:var(--ds-muted)}
 .au-mfi input{flex:1;min-width:0;border:0;outline:0;background:none;color:var(--ds-ink);font:inherit}
 .au-signs,.au-keys{display:grid;align-items:center;margin:0;color:var(--ds-ink);font-size:var(--fs-3)}
 .au-signs{grid-template-columns:auto 1fr;gap:10px 14px;padding:10px 14px}
@@ -270,6 +281,7 @@
 
 /* Vừa: danh sách trọn bề ngang, khung đọc phủ lên khi mở */
 .au:not([data-split]) .au-band{grid-template-columns:minmax(0,1fr);height:auto}
+.au:not([data-split]) .au-say:last-child{padding-bottom:16px}
 .au:not([data-split]) .au-say{padding:18px 20px 0}
 .au:not([data-split]) .au-day{height:92px;margin:0 20px}
 .au:not([data-split]) .au-marks{height:62px}
@@ -278,7 +290,8 @@
 @media (min-width:761px){
   .cover .au-dc{max-width:740px;padding-left:60px}
 }
-@media (max-width:1100px){.au-top{gap:14px}}
+/* Ô tìm mở thì thay chỗ hai góc nhìn, vì hàng không đủ rộng cho cả hai. */
+@media (max-width:1100px){.au-top{gap:14px}.au-top:has(>.au-find)>.ds-seg{display:none}}
 
 /* Điện thoại: bố cục riêng, đủ chức năng */
 @media (max-width:760px){
@@ -294,7 +307,6 @@
   .au-top>.ds-seg>button{flex:1;justify-content:center;height:34px}
   .au-top>:is(.btn,.icon-btn){justify-content:center;width:40px;height:40px;margin:0;padding:0}
   .au-top>.btn>span{display:none}
-  .au-top:has(>.au-find)>.ds-seg{display:none}
   .au-find{flex:1;height:40px;margin:0}
   .au-find .icon-btn{width:36px;height:36px}
   .au-find input,.au-mfi input{font-size:var(--fs-4)}
@@ -305,23 +317,21 @@
   .au-panel.today:not(.cover){overflow-y:auto}
   .au-panel.today:not(.cover) .au-cols{flex:1 0 auto}
   .au-panel.today:not(.cover) .au-ls{overflow:visible}
-  .au-panel.today .au-ft{position:sticky;bottom:0;z-index:3;background:var(--ds-plate)}
+  .au-panel.today .au-ft{position:sticky;bottom:0;z-index:3;background:var(--au-solid)}
   .au-band{border:0}
   .au-say h2{font-size:var(--fs-6);line-height:30px}
   .au-bar{padding:0 8px 0 20px}
   .au .icon-btn{width:40px;height:40px}
   .au-gt{margin-right:-10px}
   .au-gr{height:46px}
-  .au-gr>.au-lk{min-height:40px}
+  :is(.au-gr,.au-warn)>.au-lk{min-height:40px}
   .au-row{padding:10px 12px}
   .au-row.one{padding:12px}
   .au-row.on{background:none}
-  .au-rw>.btn.sm{top:10px;height:40px;padding:0 14px}
   .au-rw:has(>.btn) .au-tx{padding-right:112px}
   .au-ft{height:48px}
   .au-ft button{height:40px}
   .au-more{height:40px}
-  .au-old{height:40px}
   .au-bh{grid-template-columns:minmax(0,1fr);height:26px;padding:0 20px}
   .au-bh>span{display:none}
   .nar .au-bh{grid-template-columns:minmax(0,1fr)}
@@ -341,9 +351,9 @@
   .au-db{flex:1}
   .au-pane .au-df{margin-top:0;border-top:1px solid var(--ds-line)}
   .au-df>.au-dc{flex-wrap:wrap;min-height:68px;padding-top:12px;padding-bottom:max(12px,env(safe-area-inset-bottom))}
-  .au-pane.dock .au-df>.au-dc{flex-wrap:nowrap}
-  .au-df .btn{flex:1 1 auto;justify-content:center;height:44px;padding:0 14px}
-  .au-pane.dock .au-df .btn{flex:none}
+  .au-pane.au-dock .au-df>.au-dc{flex-wrap:nowrap}
+  .au-df .btn{flex:1 1 auto}
+  .au-pane.au-dock .au-df .btn{flex:none}
   .au-df .au-gap{display:none}
   .au-bars button{width:7px;padding:0 1px}
   .au-rh{margin:0 -8px 18px -14px}
@@ -355,6 +365,21 @@
   .au-ft.pick>.fin{order:1;height:40px;padding:0 14px}
   .au-ft.pick>button:not(.fin){flex:1;flex-direction:column;order:2;justify-content:center;gap:3px;height:48px;
     padding:4px 0;font-size:var(--fs-1)}
-  .au-menu .menu-item,.au-mfi{height:44px}
+  .au-mfi{height:44px}
+}
+}
+/* Đè luật chung của nút và mục danh mục (synchro-ds.css, glass.css), vốn thắng mọi luật cùng lớp: nút đặt trên dòng, và
+   nút cao hơn cho ngón tay. */
+@layer syn-over {
+/* Danh mục đang mở: chữ gợi ý của nút không ló ra sau nó. */
+.au .icon-btn[aria-expanded=true]:not(.auth-root *)::after{content:none}
+.au-rw>.btn:not(.auth-root *){position:absolute;top:12px;right:10px;z-index:2}
+.au-rw>.btn.sm:not(.auth-root *){height:28px;padding:0 12px}
+@media (max-width:760px){
+  :is(.au-st>.btn,.au-top>.btn,.au-old):not(.auth-root *){height:40px}
+  .au-df .btn:not(.auth-root *){height:44px}
+  .au-rw>.btn.sm:not(.auth-root *){top:10px;height:40px;padding:0 14px}
+  .au-ft.pick>.fin.btn:not(.auth-root *){height:40px}
+  .au-menu .menu-item:not(.auth-root *){min-height:44px}
 }
 }

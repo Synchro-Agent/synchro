@@ -1,5 +1,5 @@
 // Lịch, giờ và ngày của Autopilot thành chữ.
-import { tr } from "../i18n";
+import { tf, tr } from "../i18n";
 import type { Schedule } from "./types";
 
 // Loại lịch ở form: "at" là việc một lần vào lúc đã hẹn (máy chủ lưu kind "once" kèm at), tách riêng khỏi "Một lần,
@@ -14,10 +14,16 @@ export const kindOf = (s?: Schedule): Kind => (!s ? "daily" : s.kind === "once" 
 export const DAYS = ["Chủ nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"];
 // "2026-11-30T08:00" → "08:00 30/11/2026".
 const atText = (at: string) => `${at.slice(11)} ${at.slice(8, 10)}/${at.slice(5, 7)}/${at.slice(0, 4)}`;
+// Biểu thức cron hay gặp nhất là "một ngày trong tháng"; loại khác giữ nguyên văn để đọc đúng.
+const cronText = (c: string) => {
+  const [m, h, d, ...rest] = c.trim().split(/\s+/);
+  return rest.join(" ") === "* *" && [m, h, d].every((x) => /^\d+$/.test(x))
+    ? tf("Ngày {d} hằng tháng lúc {t}", { d, t: `${h.padStart(2, "0")}:${m.padStart(2, "0")}` }) : `Cron ${c}`;
+};
 export const scheduleText = (s: Schedule) => s.kind === "once"
   ? (s.at ? `${tr("Một lần lúc")} ${atText(s.at)}` : tr("Một lần"))
   : s.kind === "hourly" ? (s.every && s.every > 1 ? `${tr("Mỗi")} ${s.every} ${tr("giờ")}` : tr("Mỗi giờ"))
-  : s.kind === "cron" ? `Cron ${s.cron ?? ""}`
+  : s.kind === "cron" ? cronText(s.cron ?? "")
   : s.kind === "daily" ? `${tr("Mỗi ngày lúc")} ${s.time}`
   : s.kind === "weekdays" ? `${tr("Thứ Hai – thứ Sáu lúc")} ${s.time}`
   : `${tr(DAYS[s.weekday ?? 1])} ${tr("hằng tuần lúc")} ${s.time}`;

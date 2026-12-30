@@ -1,5 +1,6 @@
 "use client";
-// Dấu trạng thái của Autopilot: mỗi trạng thái một hình, màu chỉ nhắc lại hình. Cùng bộ dấu ở danh sách, bảng, khung đọc.
+// Dấu trạng thái của Autopilot: mỗi trạng thái một hình, màu chỉ nhắc lại hình. Cùng bộ dấu ở danh sách, bảng, khung
+// đọc.
 import { tr } from "../i18n";
 import * as I from "../icons";
 import { Spinner } from "../spinner";

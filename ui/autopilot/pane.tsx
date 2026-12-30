@@ -26,7 +26,7 @@ export function Pane({ over, title, meta, acts, foot, dock, onClose, children }:
     if (b.firstElementChild) ro.observe(b.firstElementChild);
     return () => ro.disconnect();
   }, []);
-  return <div className={`au-pane${foot ? "" : " bare"}${dock ? " dock" : ""}`} data-full={full || undefined}>
+  return <div className={`au-pane${foot ? "" : " bare"}${dock ? " au-dock" : ""}`} data-full={full || undefined}>
     <header className="au-dh">
       {place === "cover" && onClose && <button type="button" className="icon-btn au-back" onClick={onClose}
         aria-label={tr("Quay lại")}><I.ChevronL size={18} /></button>}
@@ -36,8 +36,8 @@ export function Pane({ over, title, meta, acts, foot, dock, onClose, children }:
         {meta && <p className="au-meta">{meta}</p>}
       </div>
       <div className="au-da">{acts}
-        {place === "side" && onClose && <button type="button" className="icon-btn" onClick={onClose} aria-label={tr("Đóng")}
-          data-tip={tr("Đóng")}><I.X size={16} /></button>}</div>
+        {place === "side" && onClose && <button type="button" className="icon-btn" onClick={onClose}
+          aria-label={tr("Đóng")} data-tip={tr("Đóng")}><I.X size={16} /></button>}</div>
     </header>
     <div className="au-db" ref={body}><div className="au-dc">{children}</div></div>
     {foot && <footer className="au-df"><div className="au-dc">{foot}</div></footer>}

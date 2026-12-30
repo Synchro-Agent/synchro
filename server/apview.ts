@@ -17,7 +17,7 @@ export function apView(uid: string, o: { back?: unknown; ahead?: unknown }, now 
   inboxCount(uid);
   const marks = db().prepare(`SELECT run_id AS run, task_id AS task, at,
     COALESCE(json_extract(result, '$.status'), 'running') AS status FROM task_runs
-    WHERE owner = ? AND at > ? ORDER BY at DESC LIMIT ?`)
+    WHERE owner = ? AND kind = 'run' AND at > ? ORDER BY at DESC LIMIT ?`)
     .all(uid, now - hours(o.back) * HOUR, MARKS_MAX) as RunMark[];
   const tasks = listTasks(uid), days = hours(o.ahead) / DAY_H;
   const latest: View["latest"] = {}, next: View["fires"] = {};
