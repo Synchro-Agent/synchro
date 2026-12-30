@@ -18,8 +18,8 @@ const head = async (k) => {
 };
 const lang = (v) => ev(`["p:uilang", "u:${u.uid}:p:uilang"].forEach((k) => localStorage.setItem(k, '"${v}"'))`);
 const VI = /[ăâđêôơưàáạảãằắặẳẵầấậẩẫèéẹẻẽềếệểễìíịỉĩòóọỏõồốộổỗờớợởỡùúụủũừứựửữỳýỵỷỹ]/i;
-// Tên phiên và tin nhắn do bài thử gõ bằng tiếng Việt: giữ nguyên ở mọi ngôn ngữ.
-const MINE = /Làm theo các bước|nháp |rồi viết|Đọc duong/;
+// Tên phiên, tin nhắn do bài thử gõ và lời model tóm tắt phiên bằng tiếng Việt: giữ nguyên ở mọi ngôn ngữ.
+const MINE = /Làm theo các bước|nháp |rồi viết|Đọc duong|Sửa 1 tệp, chưa commit/;
 const vietnamese = async () => [...new Set((await ev(`(() => {
   const out = [], w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   const skip = "[data-notr], script, style, [data-ag-owned], .monaco-editor, .cs-turn, .tp-term, .cs-editor";
