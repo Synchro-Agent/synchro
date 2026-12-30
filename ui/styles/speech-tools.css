@@ -51,6 +51,8 @@
 .sx-fil{display:flex;gap:2px;padding:0 0 8px calc(var(--sx-x) - 6px);flex-wrap:wrap;position:relative}
 .sx .sx-find input:focus-visible{outline:0;box-shadow:none}
 .sx-vlist{padding:0 8px 20px calc(var(--sx-x) - 12px)}
+/* Phần sóng đã phát trượt ra ngoài bên trái, đè lên nút phát và tên làn: không được nhận chạm. */
+.sx .sx-pd{pointer-events:none}
 /* Giờ kiểu 12 tiếng ("03:43 AM") rộng hơn cột: lấn sang khoảng trống bên trái, không xuống dòng. */
 .sx .sx-hr small:last-child{margin-left:-8px;white-space:nowrap}
 .sx-vlist>.sx-lk{display:inline-block;margin:16px 12px 0}

@@ -3,10 +3,10 @@
 // danh mục, định dạng tệp, và ô giọng ở đầu giá kèm danh sách đầy đủ.
 import { useEffect, useState } from "react";
 import { usePref } from "../store";
-import { tf, trc, untranslated } from "../i18n";
+import { tf, tr, trc, untranslated } from "../i18n";
 import { PhIcon } from "../phicon";
 import type { Cost, Swap, ToolKey } from "../../shared/types/speechfollow";
-import { useMyVoices, type Voice } from "./client";
+import { fmtNum, useMyVoices, type Voice } from "./client";
 import { Extras, FormatRow, H2, ModelRow, SwapNote, type Values } from "./controls";
 import { seedOf } from "../../shared/speech/follow/seed";
 import { creditsFor, extraValues, savedModel, toolInfo, useCatalogState } from "./follow";
@@ -18,6 +18,10 @@ import { useVoiceFind } from "./voicefind";
 const swapText = (s: Swap) => tf(s.why === "plan" ? "Gói hiện tại không dùng được {from}, đã chuyển sang {to}."
   : s.kind === "voice" ? "Thay cho {from}, giọng này không còn ở ElevenLabs."
     : "{from} đã ngừng, đã chuyển sang {to}.", { from: seedOf(s.from)?.name ?? s.from, to: s.to });
+/** "MP3 44,1 kHz · 128 kbps", "PCM 48 kHz (thô)": danh mục viết theo tiếng Việt, đổi dấu thập phân
+ *  và phần trong ngoặc. */
+const fileType = (label: string) => label.replace(/(\d+),(\d+)/, (_, a, b) => fmtNum(Number(`${a}.${b}`)))
+  .replace(/\((.+)\)$/, (_, w: string) => `(${tr(w)})`);
 /** Model, thông số mới và định dạng của một công cụ. fields: phần gửi kèm lời gọi. */
 export function useModel(tool: ToolKey) {
   const { cat, ready } = useCatalogState(), info = toolInfo(cat, tool);
@@ -52,7 +56,8 @@ export function useModel(tool: ToolKey) {
     },
     row: <>{info.models.length > 1 && <ModelRow models={info.models} value={id} onChange={pick} />}{note("model")}</>,
     extras: info.extras.length ? <Extras list={info.extras} model={id} values={values} onChange={setValues} /> : null,
-    formatRow: <><FormatRow formats={info.formats} value={format} onChange={(f) => {
+    formatRow: <><FormatRow formats={info.formats.map((f) => ({ ...f, label: fileType(f.label) }))} value={format}
+      onChange={(f) => {
       drop("format"); setFormats((o) => ({ ...o, [tool]: f }));
     }} />{note("format")}</>,
   };
