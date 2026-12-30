@@ -4,6 +4,7 @@ import "server-only";
 import crypto from "node:crypto";
 import { db } from "./authstore";
 import { addSpend, adjustSpend, spendDay } from "./speechapi";
+import { costFor } from "./speechfollow";
 import { AGENT_CREDIT_PER_MIN, STT_CREDIT_PER_MIN } from "../shared/speech/data";
 
 export const HOLD = {
@@ -15,8 +16,13 @@ export const HOLD = {
 // chung. Cuộc gọi dài tới 60 phút và đắt hơn nên được ít lần hơn hẳn một lần chạm micro.
 export const HOLD_MIN = 10;
 
-export function openHold(uid: string, kind: keyof typeof HOLD): string {
-  const id = crypto.randomBytes(12).toString("base64url"), { credits, perMin } = HOLD[kind];
+/** Giá mỗi phút của đúng model đang nối; danh mục chưa biết giá thì theo bảng trên. */
+function rateOf(kind: keyof typeof HOLD, model?: string): number {
+  const cost = model ? costFor(kind === "call" ? "agent" : "live", model) : null;
+  return cost?.per === "min" ? cost.credits : cost?.per === "sec" ? cost.credits * 60 : HOLD[kind].perMin;
+}
+export function openHold(uid: string, kind: keyof typeof HOLD, model?: string): string {
+  const id = crypto.randomBytes(12).toString("base64url"), { credits } = HOLD[kind], perMin = rateOf(kind, model);
   const d = db();
   d.prepare("DELETE FROM speech_holds WHERE day < ?").run(spendDay(Date.now() - 3 * 86400_000));
   d.prepare("INSERT INTO speech_holds (id, user_id, day, credits, per_min, at) VALUES (?, ?, ?, ?, ?, ?)")

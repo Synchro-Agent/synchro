@@ -425,7 +425,8 @@ const tr = (env: Env, s: string | undefined) => (s && env.vi[s]) || s;
 function extrasOf(state: State, env: Env, tool: ToolKey, params: Param[], all: { id: string; name: string }[],
   mine: string[]): Control[] {
   const out: Control[] = [];
-  for (const { cond, ...p } of params) {
+  for (const { cond, query, ...p } of params) {
+    void query;
     let models: string[] | undefined;
     if (cond?.only) {
       const l = modelsIn(cond.only, all);

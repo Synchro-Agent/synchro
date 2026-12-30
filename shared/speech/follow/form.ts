@@ -85,7 +85,9 @@ export function modelsIn(text: string, all: { id: string; name: string }[]): str
 
 // ---- một trường thành một ô nhập ----
 /** Trường đọc được: điều kiện theo model còn ở dạng chữ, giải khi dựng danh mục (lúc đó mới biết hết tên model). */
-export type Param = Omit<Control, "isNew" | "models"> & { cond?: Cond };
+export type Param = Omit<Control, "isNew" | "models"> & { cond?: Cond;
+  /** Gửi trên địa chỉ, không phải trong thân yêu cầu. */
+  query?: true };
 type Made = { ok: Param } | { fixed: string | number | boolean } | { why: string };
 const bad = (why: string): Made => ({ why });
 const clean = (v: Json): v is string => typeof v === "string" && v.length > 0 && v.length <= 60 && plain(v, 60) === v;

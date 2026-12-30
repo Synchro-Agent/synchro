@@ -155,6 +155,14 @@ export function refuse(key: string, r: { why: Swap["why"]; need?: string }) {
   });
   console.warn(`[speech-follow] ElevenLabs từ chối ${key}${plan ? " vì gói" : ""}, tạm không dùng`);
 }
+/** Khóa đã đổi sang tài khoản khác: quên mọi lời từ chối của hãng, giữ những gì quản trị viên chặn. */
+export function forgetRefusals() {
+  if (Object.values(load().kept.refused).every((r) => r.admin)) return;
+  edit((m) => {
+    for (const [k, r] of Object.entries(m.kept.refused)) if (!r.admin) delete m.kept.refused[k];
+    return { bump: true };
+  });
+}
 /**
  * Học giá từ số credit hãng báo trong chính câu trả lời (không bao giờ từ độ tăng của gói: người khác dùng chung khóa).
  * Dưới 10 credit thì sai số làm tròn lớn hơn mức lệch cho phép nên bỏ qua.
@@ -176,6 +184,9 @@ export function learnCost(tool: ToolKey | `more:${string}`, id: string, credits:
 /** Khả năng chưa có ở câu trả lời của hãng thì theo giá trong danh mục. */
 export const costFor = (tool: ToolKey, id: string) => { const m = load();
   return costOf(envOf(m), tool, id, m.state.rows[id]?.fact); };
+/** Tùy chọn mới này gửi trên địa chỉ hay trong thân yêu cầu. */
+export const inQuery = (tool: ToolKey, name: string) => !!load().state.facts.spec?.tools[tool]?.extras
+  .find((p) => p.name === name)?.query;
 /** Tham số nối chép trực tiếp mà mô tả kênh đang nhận. */
 export const liveFacts = () => load().state.facts.live ?? null;
 
@@ -373,7 +384,9 @@ export function scheduleSpeechFollow(onTick: (name: string, f: (now: number) => 
     if (now >= slow) { lanes.push("slow"); slow = now + every * 3 + jitter(every * 3); }
     if (!lanes.length) return;
     note();
-    void check(lanes);
+    // Giọng và gói của tài khoản đọc cùng lượt; nạp chậm vì speechvoices nạp lại chính tệp này.
+    void check(lanes).then(async () => (await import("./speechvoices")).accountTick())
+      .catch((e: Error) => console.warn("[speech-follow] chưa đọc lại được gói và giọng:", e.message));
   });
 }
 

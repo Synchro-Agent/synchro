@@ -161,7 +161,9 @@ function readTool(r: Reader, k: ToolKey, op: Obj, add: (id: string, tool: ToolKe
   for (const [name, s] of [...Object.entries(fields), ...Object.entries(query)].slice(0, 200)) {
     if (spec.known.includes(name) || out.extras.length >= 30) continue;
     const c = controlOf(name, r.flat(s), must.has(name));
-    if ("ok" in c) out.extras.push(c.ok);
+    // Tùy chọn của công cụ có sẵn đi cùng lời gọi dưới dạng JSON, nên một tệp phụ chưa có đường đi.
+    if ("ok" in c && c.ok.kind === "file") out.odd.push({ name, why: "tệp phụ, chưa gửi kèm được" });
+    else if ("ok" in c) out.extras.push({ ...c.ok, ...(Object.hasOwn(fields, name) ? {} : { query: true as const }) });
     else if ("why" in c) out.odd.push({ name: plain(name, 60), why: c.why });
   }
   return out;
