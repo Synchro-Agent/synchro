@@ -2,19 +2,21 @@
 // SPDX-License-Identifier: GPL-3.0-only (phần nối của Levitate với Obsidian Prism, xem ui/codespace/README.md)
 // Việc làm được với một phiên (đổi tên, ghim, lưu trữ, xóa), dùng chung cho hàng của nó ở thanh bên và tên phiên ở đầu
 // khung hội thoại.
+import dynamic from "next/dynamic";
 import { type RefObject, useState } from "react";
 import * as I from "../../icons";
-import { tr, trs } from "../../i18n";
+import { tr } from "../../i18n";
 import type { CodeItem } from "../../hometypes";
-import { Dialog } from "../attach";
 import { MenuItem, MenuList } from "../desk/menu";
 import { Popper, useMenu } from "../menus";
 import { AskLine } from "../repo";
+const DeleteAsk = dynamic(() => import("../ship/deleteask").then((m) => m.DeleteAsk), { ssr: false });
 
 export type SessionOps = {
   patch: (id: number, p: Partial<CodeItem>) => void; remove: (id: number) => void;
+  say: (m: string) => void;
 };
-export function SessionMenu({ c, anchor, m, right, patch, remove }: SessionOps & {
+export function SessionMenu({ c, anchor, m, right, patch, remove, say }: SessionOps & {
   c: CodeItem; anchor: RefObject<HTMLElement | null>; m: ReturnType<typeof useMenu>; right?: boolean;
 }) {
   const [ask, setAsk] = useState<"rename" | "delete" | null>(null);
@@ -42,19 +44,8 @@ export function SessionMenu({ c, anchor, m, right, patch, remove }: SessionOps &
         <AskLine title={tr("Đổi tên phiên")} init={c.title} ok={tr("Lưu")} need onCancel={() => setAsk(null)}
           onOk={(t) => { setAsk(null); patch(c.id, { title: t.slice(0, 80) }); }} />
       )}
-      {ask === "delete" && (
-        <Dialog label={tr("Xóa phiên này?")} onClose={() => setAsk(null)}>
-          <p className="cs-muted" data-notr>{c.title}</p>
-          <p className="cs-muted">{trs(
-            "Phiên và toàn bộ hội thoại của nó bị xóa, cả ở các thiết bị đang đồng bộ.",
-            "Không hoàn tác được.")}</p>
-          <div className="cs-row-btns">
-            <button type="button" className="cs-chip" onClick={() => setAsk(null)}>{tr("Hủy")}</button>
-            <button type="button" className="cs-chip" data-primary data-testid="cs-row-delete-ok"
-              onClick={() => { setAsk(null); remove(c.id); }}>{tr("Xóa")}</button>
-          </div>
-        </Dialog>
-      )}
+      {ask === "delete" && <DeleteAsk sid={c.id} title={c.title} say={say} onCancel={() => setAsk(null)}
+        onOk={() => { setAsk(null); remove(c.id); }} />}
     </span>
   );
 }

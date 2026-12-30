@@ -1,2 +1,97 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* Đưa lên web, chia sẻ phiên và khung Dữ liệu của Levitate. */
+/* Đưa lên web, chia sẻ phiên, khung Dữ liệu của Levitate. Màu lấy từ token của Prism nên theo thế giới đang chọn. */
+.cs-ship{display:flex;flex-direction:column;gap:14px;min-width:0;font-size:13.5px;line-height:20px}
+.cs-ship p,.cs-ship ul,.cs-ship h3{margin:0}
+.cs-ship :is(b,h3){font-weight:500}
+.cs-ship .cs-chip{border:1px solid var(--border);text-decoration:none}
+.cs-ship .cs-chip[data-primary]{border-color:transparent}
+.cs-link{padding:0;border:0;background:none;color:inherit;font:inherit;text-decoration:underline;
+  text-underline-offset:2px;cursor:pointer}
+.cs-ship-wait,.cs-ship-run{display:flex;align-items:center;gap:10px;min-height:32px;color:var(--muted-foreground)}
+.cs-ship-wait{justify-content:center;min-height:96px}
+.cs-ship-run code{margin-left:auto;min-width:0;overflow:hidden;font-size:12px;text-overflow:ellipsis;white-space:nowrap}
+.cs-ship-log{height:min(320px,44vh);margin:0}
+
+/* Lời nhắc: icon ở cột riêng, chữ và nút thẳng một cột. */
+.cs-ship-note{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;padding:10px 12px;border-radius:12px;
+  background:var(--secondary)}
+.cs-ship-note>svg{margin-top:2px;color:var(--muted-foreground)}
+.cs-ship-note[data-bad]>svg{color:var(--error)}
+.cs-ship-note>div{display:flex;flex-direction:column;gap:6px;min-width:0;overflow-wrap:anywhere}
+.cs-ship-note ul{display:flex;flex-direction:column;gap:6px;padding:0;list-style:none}
+.cs-ship-acts{display:flex;flex-wrap:wrap;gap:6px;padding-top:2px}
+.cs-ship-note .cs-chip{height:auto;min-height:28px;padding-block:3px;text-align:left}
+.cs-ship-at{display:block;color:var(--muted-foreground);font-size:12px;overflow-wrap:anywhere}
+.cs-ship-at+.cs-link{font-size:12px}
+
+.cs-ship-build{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.cs-ship-build>div{display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere}
+.cs-ship-build>.cs-chip{flex:none}
+.cs-ship-list{display:flex;flex-direction:column;margin-inline:-8px}
+.cs-ship-pick{display:flex;align-items:center;gap:10px;min-height:44px;padding:4px 8px;border:0;border-radius:10px;
+  background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.cs-ship-pick:hover{background:var(--secondary)}
+.cs-ship-pick>svg{flex:none;color:var(--muted-foreground)}
+.cs-ship-pick-t{display:flex;flex:1;flex-direction:column;min-width:0}
+.cs-ship-pick-t>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cs-ship-pick-t .cs-muted{font-size:12px;line-height:16px}
+
+/* Bản sẽ công khai: xem trước bên trái, điều phải biết và nút bên phải. */
+.cs-ship-review{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:20px;align-items:start}
+.cs-ship-view{
+  position:sticky;top:0;height:min(520px,62vh);border:1px solid var(--border);border-radius:12px;overflow:hidden;
+  background:#fff}
+.cs-ship-view iframe{display:block;width:100%;height:100%;border:0;background:#fff}
+.cs-ship-side{display:flex;flex-direction:column;gap:16px;min-width:0}
+.cs-ship-side section{display:flex;flex-direction:column;gap:6px;min-width:0;overflow-wrap:anywhere}
+.cs-ship h3,.cs-ship legend,.cs-ship-field>span{
+  padding:0;color:var(--muted-foreground);font-size:12.5px;font-weight:400;
+  line-height:18px}
+.cs-ship-files{max-height:132px;padding:8px 10px;border-radius:10px;overflow:auto;background:var(--secondary);
+  font-size:12px;line-height:18px;list-style:none}
+.cs-ship-field{display:flex;flex-direction:column;gap:6px}
+.cs-ship-aud{display:flex;flex-direction:column;gap:2px;min-width:0;margin:0;padding:0;border:0}
+.cs-ship-aud legend{margin-bottom:6px}
+.cs-ship-aud label,.cs-ship-tick{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:start;
+  padding:5px 0;cursor:pointer}
+.cs-ship-aud label>span,.cs-ship-tick>span{display:flex;flex-direction:column;min-width:0}
+.cs-ship-aud .cs-muted,.cs-ship-tick .cs-muted{font-size:12px;line-height:16px}
+.cs-ship-aud input,.cs-ship-tick input{width:15px;height:15px;margin:2.5px 0 0;accent-color:var(--foreground)}
+
+/* Lựa chọn ngắn xếp ngang (hạn của đường dẫn). */
+.cs-ship-aud[data-row]{flex-flow:row wrap;gap:4px 18px}
+.cs-ship-aud[data-row] legend{width:100%}
+.cs-ship-aud[data-row] label{gap:7px}
+
+/* Bản chụp phiên trong hộp thoại: cùng thành phần với trang công khai (ui/codeshareview.tsx), màu của thế giới đang
+   chọn. */
+.cs-share-view{height:min(560px,62vh);padding:18px;overflow:auto;background:var(--background);font-size:13.5px;
+  line-height:21px;transition:opacity .15s}
+.cs-share-view[data-busy]{opacity:.55}
+.cs-share-title{margin-bottom:18px;font-size:16px;font-weight:500;line-height:23px;overflow-wrap:anywhere}
+.cs-share-atts{max-height:150px;overflow:auto}
+
+.cs-ship-live{display:flex;flex-direction:column;gap:8px;min-width:0}
+.cs-ship-live>b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cs-ship-url{display:flex;gap:6px;align-items:center}
+.cs-ship-url input{flex:1;min-width:0;height:30px;box-sizing:border-box;padding:0 10px;border:1px solid var(--border);
+  border-radius:8px;background:var(--background);color:inherit;font:inherit;font-size:13px;text-overflow:ellipsis}
+.cs-ship-url>.cs-chip{flex:none}
+
+/* Khung Dữ liệu: trình xem dùng chung (shared/datagrid/datagrid.css) chiếm trọn khung, nền của khung. */
+.cs-data{flex:1;height:100%;min-height:0;min-width:0;--dg-face:var(--card,var(--background))}
+
+@media (max-width:760px){
+  /* Điện thoại: hộp thoại thành tấm trượt từ đáy, xem trước nằm trên. */
+  .cs-veil:has(.cs-ship){place-items:end stretch;padding:0}
+  .cs-dialog:has(>.cs-ship){width:100%;max-height:90dvh;border-radius:18px 18px 0 0;border-width:1px 0 0;
+    padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+  .cs-ship-review{grid-template-columns:minmax(0,1fr);gap:14px}
+  .cs-ship-view{position:static;height:34vh}
+  .cs-share-view{height:40vh;padding:14px}
+  .cs-ship-url{flex-wrap:wrap}
+  .cs-ship-url input{flex-basis:100%;height:40px;font-size:16px}
+  .cs-ship-url>.cs-chip{flex:1;justify-content:center;height:40px}
+  .cs-ship-aud label,.cs-ship-tick{padding:9px 0}
+  .cs-ship .cs-row-btns>.cs-chip,.cs-ship-build>.cs-chip{height:40px;padding-inline:16px}
+}

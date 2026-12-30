@@ -15,7 +15,7 @@ import { LEV_POWERS_VI2EN } from "./i18n-lev-powers";
 import { LEV_MACHINE_VI2EN } from "./i18n-lev-machine";
 import { LEV_STUDIO_VI2EN } from "./i18n-lev-studio";
 import { LEV_SOLID_VI2EN } from "./i18n-lev-solid";
-import { LEV_SHIP_VI2EN } from "./i18n-lev-ship";
+import { LEV_SHIP_RULES_EN, LEV_SHIP_VI2EN } from "./i18n-lev-ship";
 import { ERR_RULES_EN, ERR_VI2EN } from "./i18n-chaterr";
 import { PLANLOGIN_RULES_EN, PLANLOGIN_VI2EN } from "./i18n-planlogin";
 import { CX_VI2EN, cxActEn } from "./cxactions";
@@ -1523,6 +1523,7 @@ for (const d of [LEV_FRAME_VI2EN, LEV_POWERS_VI2EN, LEV_MACHINE_VI2EN, LEV_STUDI
 }
 for (const w of CODESPACE_SAME) SAME.add(w);
 RULES_EN.push(...CODESPACE_RULES_EN);
+RULES_EN.push(...LEV_SHIP_RULES_EN);
 RULES_EN.push(...BUG_RULES_EN);
 // Lỗi của lượt chat và dòng báo đổi model.
 addNew(VI2EN, ERR_VI2EN);
