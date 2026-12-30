@@ -21,7 +21,7 @@ export const isLive = (x: Item) => x.status === "running" || x.status === "waiti
 /** Dòng đầu của một kết quả: điều tìm được, hoặc vì sao không có. */
 export const finding = (x: Item) => (x.kind === "notice" ? noticeText(x, x.title) : isExpired(x)
   ? tr("Kết quả đã quá cũ, không còn lưu") : x.status === "error" ? tf("Chưa xong: {why}", { why: failReason(x.error) })
-    : x.status === "stopped" ? tr("Đã dừng") : x.line || tr("Đã xong"));
+    : x.status === "stopped" ? tr("Đã dừng") : x.line || trc("Đã xong", "autopilot"));
 
 /** Bỏ dấu, chữ thường: tìm "gia vang" ra "Giá vàng". */
 export const matches = (q: string, ...parts: (string | undefined)[]) => !q || fold(parts.join(" ")).includes(q);
@@ -68,7 +68,7 @@ const Row = memo(function Row({ x, n, on, now, pick, picked, onOpen }: {
 export function Decided({ list, sel, onOpen, onClose }: {
   list: Proposal[]; sel: string; onOpen: Open; onClose: () => void;
 }) {
-  return <><Head side={<button type="button" className="au-lk" onClick={onClose}>{tr("Bỏ lọc")}</button>}>
+  return <><Head side={<button type="button" className="au-lk" onClick={onClose}>{trc("Bỏ lọc", "autopilot")}</button>}>
     {tr("Đã quyết gần đây")}</Head>
     {list.map((p) => <button key={p.id} type="button" className={`au-row${sel === p.id ? " on" : ""}`} data-k={p.id}
       data-go={`need:${p.id}`} onClick={(e) => onOpen({ k: "need", id: p.id }, e.detail === 0)}>
@@ -118,7 +118,7 @@ export function Feed(o: {
       <Head side={!only && !pick && coming.length > 1 && <button type="button" className="au-lk"
         aria-expanded={o.allComing} onClick={o.onAllComing}>{o.allComing ? trc("Thu gọn", "autopilot")
           : tf("{n} lần nữa trong 18 giờ tới", { n: coming.length - 1 })}</button>}>
-        {live.length ? tr("Lúc này") : trc("Sắp tới", "autopilot")}</Head>
+        {live.length ? trc("Lúc này", "autopilot") : trc("Sắp tới", "autopilot")}</Head>
       {live.map((x) => row({ x, n: 1 }))}
       {!only && !pick && near.map((c, i) => {
         const lacks = o.noChrome(o.tasks.get(c.task));
@@ -133,7 +133,7 @@ export function Feed(o: {
       })}</>}
     {o.failed ? <><Head side={o.tools}>{tr("Đã chạy hôm nay")}</Head>
       <Failed title={tr("Chưa tải được kết quả")} retry={o.onRetry} /></> : <>
-      {name && <Head side={<><button type="button" className="au-lk" onClick={o.onClear}>{tr("Bỏ lọc")}</button>
+      {name && <Head side={<><button type="button" className="au-lk" onClick={o.onClear}>{trc("Bỏ lọc", "autopilot")}</button>
         {o.tools}</>}><span data-notr>{name}</span></Head>}
       {days.map((d, i) => <section key={d.day}><Head side={!i && !name && o.tools}>
         {d.day === dayOf(Date.now()) ? tr("Đã chạy hôm nay") : dayName(d.day)}</Head>{d.rows.map(row)}</section>)}

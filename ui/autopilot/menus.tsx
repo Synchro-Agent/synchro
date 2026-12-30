@@ -33,10 +33,14 @@ function MenuButton({ icon, label, lit, role, children }: {
   useEffect(() => {
     if (!open) return;
     // Trang cuộn hay đổi cỡ làm nút dời chỗ: đóng, như các danh mục khác.
-    const out = (e: Event) => { if (!pop.current?.contains(e.target as Node)) setOpen(false); };
-    window.addEventListener("resize", out);
-    document.addEventListener("scroll", out, true);
-    return () => { window.removeEventListener("resize", out); document.removeEventListener("scroll", out, true); };
+    const shutNow = () => setOpen(false);
+    const scrolled = (e: Event) => { if (!pop.current?.contains(e.target as Node)) shutNow(); };
+    window.addEventListener("resize", shutNow);
+    document.addEventListener("scroll", scrolled, true);
+    return () => {
+      window.removeEventListener("resize", shutNow);
+      document.removeEventListener("scroll", scrolled, true);
+    };
   }, [open]);
   const shut = () => setOpen(false);
   return <span ref={box}>
@@ -63,19 +67,19 @@ export function FilterMenu({ filter, tasks, onPick }: { filter: string; tasks: T
     const pick = (f: string) => { setQ(""); close(); onPick(f); };
     return <>
       <Row label={tr("Tất cả kết quả")} on={!filter} onPick={() => pick("")} />
-      <Row label={tr("Chưa đọc")} on={filter === "new"} onPick={() => pick("new")} />
+      <Row label={trc("Chưa đọc", "autopilot")} on={filter === "new"} onPick={() => pick("new")} />
       <Row label={trc("Chưa xong", "autopilot")} on={filter === "bad"} onPick={() => pick("bad")} />
       {tasks.length > 0 && <hr />}
       {tasks.length > MANY && <label className="au-mfi"><I.Search size={14} /><input value={q}
-        placeholder={tr("Tìm việc")} aria-label={tr("Tìm việc")} onChange={(e) => setQ(e.target.value)} /></label>}
+        placeholder={trc("Tìm việc", "autopilot")} aria-label={trc("Tìm việc", "autopilot")} onChange={(e) => setQ(e.target.value)} /></label>}
       {shown.map((t) => <Row key={t.id} name label={t.title} on={filter === t.id} onPick={() => pick(t.id)} />)}
     </>;
   }}</MenuButton>;
 }
 
 const SIGNS: MarkState[] = ["done", "error", "wait", "running", "next", "stopped"];
-const KEYS: [string, string][] = [["↑ ↓", "Chuyển dòng"], ["← →", "Lần chạy trước, sau"], ["N", "Việc mới"],
-  ["/", "Tìm"], ["Esc", "Đóng, quay lại"]];
+const keys = (): [string, string][] => [["↑ ↓", trc("Chuyển dòng", "autopilot")], ["← →", tr("Lần chạy trước, sau")],
+  ["N", trc("Việc mới", "autopilot")], ["/", tr("Tìm")], ["Esc", tr("Đóng, quay lại")]];
 export function ListMenu({ unread, phone, onReadAll, onPick, onDecided }: {
   unread: boolean; phone: boolean; onReadAll: () => void; onPick: () => void; onDecided: () => void;
 }) {
@@ -88,7 +92,7 @@ export function ListMenu({ unread, phone, onReadAll, onPick, onDecided }: {
     }
     if (page === "keys") {
       return <Info onGone={() => setPage("")}><div className="au-keys">
-        {KEYS.map(([k, t]) => <Key key={k} k={k} t={t} />)}</div></Info>;
+        {keys().map(([k, t]) => <Key key={k} k={k} t={t} />)}</div></Info>;
     }
     return <>
       {unread && <Row icon={<I.Check size={14} />} label={tr("Đánh dấu đã đọc hết")} onPick={go(onReadAll)} />}

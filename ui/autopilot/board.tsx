@@ -18,13 +18,13 @@ const NONE: Tick[] = [];
 const running = (t: Task) => t.last?.status === "running";
 const latestText = (l?: Past) => (!l ? tr("Chưa chạy lần nào") : l.status === "error"
   ? failReason((l as Past & { error?: string }).error)
-  : l.status === "stopped" ? tr("Đã dừng") : l.line || tr("Đã xong"));
+  : l.status === "stopped" ? tr("Đã dừng") : l.line || trc("Đã xong", "autopilot"));
 
 function Next({ t }: { t: Task }) {
   if (running(t)) return <span>{trc("đang chạy", "autopilot")}</span>;
   if (!t.next_run_at || !isOn(t)) {
-    return <span>{t.relogin ? tr("chờ đăng nhập") : t.wait_since ? lower(tr("Chờ Chrome"))
-      : t.schedule.kind === "once" && t.last ? trc("đã chạy", "autopilot") : tr("tạm dừng")}</span>;
+    return <span>{t.relogin ? tr("chờ đăng nhập") : t.wait_since ? lower(trc("Chờ Chrome", "autopilot"))
+      : t.schedule.kind === "once" && t.last ? trc("đã chạy", "autopilot") : trc("tạm dừng", "autopilot")}</span>;
   }
   const zone = t.schedule.tz, at = zoned(zone, t.next_run_at), today = zoned(zone, Date.now()).day;
   const soon = zoned(zone, Date.now() + 86_400_000).day === at.day;
@@ -89,7 +89,7 @@ export function Board({ tasks, needs, view, now, range, wide, sel, bulk, onOpen,
   return <div role="grid" aria-label={trc("Mọi việc", "autopilot")} aria-multiselectable={bulk.on || undefined}>
     <div className="au-bh" role="row"><span /><span role="columnheader">{trc("Việc", "autopilot")}</span>
       <Axis range={range} now={now} />{wide && <span role="columnheader">{tr("Kết quả gần nhất")}</span>}
-      <span className="r" role="columnheader">{tr("Lần tới")}</span>{wide && <span />}</div>
+      <span className="r" role="columnheader">{trc("Lần tới", "autopilot")}</span>{wide && <span />}</div>
     <div className="au-bb" role="presentation">{groups.map(([name, l]) => <section key={name} role="rowgroup"
       aria-label={name}><h3 className="au-gr"><span>{name}</span><em>{l.length}</em></h3>
       {l.map((t) => <JobRow key={t.id} t={t} need={asks.get(t.id)} latest={view?.latest[t.id]} range={range} now={now}
@@ -105,11 +105,11 @@ export function BoardBar({ n, range, setRange, bulk }: {
   n: number | null; range: Range; setRange: (r: Range) => void; bulk: Bulk<Task>;
 }) {
   const tab = (r: Range, name: string) => <button type="button" role="tab" aria-selected={range === r}
-    className={`au-tab${range === r ? " on" : ""}`} onClick={() => setRange(r)}>{trc(name, "autopilot")}</button>;
+    className={`au-tab${range === r ? " on" : ""}`} onClick={() => setRange(r)}>{name}</button>;
   return <div className="au-bar"><span>{n !== null && tf("{n} việc", { n })}</span>
     <span className="au-gap" />
     {!!n && <><div className="au-tabs" role="tablist" aria-label={trc("Khoảng thời gian", "autopilot")}>
-      {tab("day", "Ngày")}{tab("week", "Tuần")}</div>
+      {tab("day", trc("Ngày", "autopilot"))}{tab("week", trc("Tuần", "autopilot"))}</div>
     <button type="button" className="icon-btn" aria-label={tr("Chọn nhiều việc")} data-tip={tr("Chọn nhiều việc")}
       aria-pressed={bulk.on} onClick={() => (bulk.on ? bulk.exit() : bulk.start())}>
       <I.ListChecks size={16} /></button></>}

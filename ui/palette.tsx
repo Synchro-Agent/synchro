@@ -18,7 +18,7 @@ export type PaletteGo = {
   skillHub: (q?: string) => void;
   project: (id: number) => void;
   brain?: (title: string) => void;
-  autopilot?: () => void;
+  autopilot?: (run: string) => void;
   /** Lọc thanh bên theo thẻ. */
   tag?: (t: string) => void;
 };
@@ -158,7 +158,7 @@ export function CommandPalette({ chats, projects, cmds, go, seed, onClose }: {
       for (const a of rem.autopilot) {
         if (!a.title) continue;
         add({ key: "autopilot:" + a.run, group: "Autopilot", label: a.title, hay: a.text?.slice(0, 500),
-          icon: <I.Autopilot size={16} />, run: () => go.autopilot?.() });
+          icon: <I.Autopilot size={16} />, run: () => go.autopilot?.(a.run) });
       }
       for (const a of rem.arts) add({ key: `art:${a.conv}:${a.title}`, group: "Artifact và ứng dụng", label: a.title, sub: tr("Artifact"), icon: <I.Shapes size={16} />, run: () => go.artifact(a.conv, a.title) });
       for (const a of rem.apps) {

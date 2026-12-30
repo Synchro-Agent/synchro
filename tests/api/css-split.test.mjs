@@ -25,7 +25,9 @@ const SHEETS = [
   { css: "ui/styles/projects.css", entries: ["ui/projects.tsx"], prefix: /^pj-(?!(row|tg|ic|kids)$)/ },
   { css: "ui/styles/settings.css", entries: ["ui/settings.tsx", "ui/exttab.tsx", "ui/adminui.tsx", "ui/healthui.tsx", "ui/backupui.tsx", "ui/botadmin.tsx", "ui/usageui.tsx", "ui/latencyui.tsx", "ui/cliupdateui.tsx", "ui/modelregui.tsx", "ui/providersui.tsx", "ui/connectorsui.tsx"],
     prefix: /^(perm-|cap-(?!ext$)|adm-(?!(pager|pg|pg-n|pg-b)$)|pv-(?!open$)|cn-(?!(logo|mono|link)$)|us-(?!(note|wrap|ring|ring-n|pop|h|row|row-t|bar|empty|more|v|v-h|tag|money|ctx|sub)$))/ },
-  { css: "ui/styles/skills.css", entries: ["ui/pluginsui.tsx", "ui/skillsui.tsx", "ui/skillscanui.tsx", "ui/claudedirui.tsx", "ui/studio.tsx", "ui/appsui.tsx", "ui/autopilot/page.tsx"], prefix: /^pl-/ },
+  { css: "ui/styles/skills.css", entries: ["ui/pluginsui.tsx", "ui/skillsui.tsx", "ui/skillscanui.tsx", "ui/claudedirui.tsx", "ui/studio.tsx", "ui/appsui.tsx"], prefix: /^pl-/ },
+  // Autopilot (ui/autopilot): khung trang và danh sách.
+  { css: "ui/styles/autopilot.css", entries: ["ui/autopilot/page.tsx"], prefix: /^au-/ },
   // Ô chọn màu dùng chung (ui/colorpick.tsx, chỉ màn Bộ não và Audio Native dùng): tệp CSS riêng nạp cùng thành phần, ít lớp nên min thấp; tiền tố cp- (chữ "cp" trơn trùng tên biến, lệnh cp của shell).
   { css: "ui/styles/colorpick.css", entries: ["ui/colorpick.tsx"], prefix: /^cp-/, min: 10 },
   // Quả cầu ngọc trai (ui/pearlorb.tsx, chỉ màn Speech dùng): tệp CSS riêng nạp cùng thành phần.

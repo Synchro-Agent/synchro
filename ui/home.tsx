@@ -2685,7 +2685,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
         {icon}<span className="nav-l">{label}</span>
         {locked && <span className="nav-lock"><I.Lock size={14} /></span>}
         {badge
-          ? <span className="nav-badge" aria-label={`${badge} kết quả chưa đọc`}>{badge > 99 ? "99+" : badge}</span>
+          ? <span className="nav-badge" aria-label={tf("{n} việc chờ bạn", { n: badge })}>{badge > 99 ? "99+" : badge}</span>
           : null}
       </button>
     );
@@ -2699,8 +2699,11 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     return () => window.removeEventListener("synchro:brain", h);
   }, []);
   useBrainSync(!!me);
+  // Mã lượt chạy hay mã việc mà trang Autopilot phải mở ngay khi vào.
+  const [runAt, setRunAt] = useState<string | null>(null);
+  const openRun = (id: string) => { setRunAt(id); setModal(null); setView("autopilot"); };
   // Mở một mục mới của Autopilot: kết quả xong có đoạn chat thì mở thẳng đoạn chat (đánh dấu đã đọc) để hỏi tiếp, còn
-  // lại (lỗi, đề xuất, thông báo) thì mở trang Autopilot.
+  // lại (lỗi, đề xuất, thông báo) thì mở đúng mục đó ở trang Autopilot.
   const openFresh = (x: Fresh) => {
     if (x.chat !== undefined && x.status === "done" && !x.proposals) {
       openAsChat(x.title, "", x.chat);
@@ -2709,7 +2712,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
         .then(() => window.dispatchEvent(new Event(INBOX_CHANGED)))
         // Không đánh dấu được thì dòng chỉ còn chấm chưa đọc trong Autopilot; đoạn chat vẫn mở.
         .catch((e) => console.warn("[autopilot] chưa đánh dấu đã đọc", e));
-    } else setView("autopilot");
+    } else openRun(x.run);
   };
   // Autopilot xong một việc (hay có thông báo mới) khi người dùng đang mở app ở chỗ khác: báo một dòng có nút mở (trang
   // Autopilot đang mở thì đã thấy ngay trên danh sách). Tab đang ẩn: thông báo của hệ thống, bấm vào cũng mở như vậy.
@@ -2761,7 +2764,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     skillHub: (q) => { if (q) { try { sessionStorage.setItem("hub-q", q); } catch {} } goCustom(); if (q) window.dispatchEvent(new CustomEvent(HUB_SEARCH, { detail: q })); },
     project: (id) => { setCurProj(id); setView("project"); },
     brain: (title) => window.dispatchEvent(new CustomEvent("synchro:brain", { detail: { title } })),
-    autopilot: () => setView("autopilot"),
+    autopilot: openRun,
     tag: (t) => filterTag(t),
   };
   // Mở kết quả của Autopilot để hỏi tiếp. chat: đoạn chat máy chủ đã tạo cho kết quả; máy này chưa đồng bộ về thì xin
@@ -2864,8 +2867,8 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     }
   }, [filesBy, incog, chatsRef]);
   const inDesk = useDesk();
-  // Code, Speech và Bộ não tự vẽ đầu trang của chúng, không có thanh trên chung.
-  const hasTop = view !== "code" && view !== "speech" && view !== "brain";
+  // Code, Speech, Bộ não và Autopilot tự vẽ đầu trang của chúng, không có thanh trên chung.
+  const hasTop = view !== "code" && view !== "speech" && view !== "brain" && view !== "autopilot";
   const titleMenu = useSideUi((st) => st.titleMenu), pickTag = useSideUi((st) => st.pickTag);
   const { setTitleMenu, setPickTag, setChatMenu, setRenaming } = useSideUi.getState();
   const toggleChatMenu = (at: "title" | "more") => {
@@ -2939,7 +2942,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   const workbar = <WorkBar after={!!inDesk} page={{ code: pageTools.code }} />;
   // Lùi / Tới của app ở đầu thanh trên khi cửa sổ toàn màn hình (không còn hàng trên cùng của app).
   const lead = inDesk ? <DeskNavInline /> : null;
-  // Dải nhắc: dưới thanh trên của màn, đẩy nội dung xuống (Code, Speech, Bộ não tự đặt dưới thanh trên của chúng).
+  // Dải nhắc: dưới thanh trên của màn, đẩy nội dung xuống (Code, Speech, Bộ não, Autopilot tự đặt dưới đầu trang của chúng).
   const notice = <>
     <OfflineBar />
     <VerifyBanner me={me ?? null} onChange={setMe} />
@@ -3063,7 +3066,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   };
   // Mở nơi một việc đang chạy (khung Danh sách việc): đoạn chat, phiên Levitate hay Autopilot.
   const openWhere = (where: string) => {
-    if (where.startsWith("autopilot:")) { setView("autopilot"); return; }
+    if (where.startsWith("autopilot:")) { openRun(where.slice("autopilot:".length)); return; }
     if (where.startsWith("code:")) { toCode(Number(where.slice(5)) || null); return; }
     const c = chatsRef.current.find((x) => String(x.id) === where);
     if (c) { setCur(c.id); setView("chat"); } else say("Đoạn chat này không còn nữa");
@@ -3348,7 +3351,8 @@ export default function Home({ boot }: { boot?: BootData | null }) {
           </div></div>
         )}
 
-        {view === "autopilot" && <AutopilotPage say={say} model={model} onOpenChat={openAsChat} />}
+        {view === "autopilot" && <AutopilotPage workbar={workbar} lead={lead} notice={notice} say={say}
+          onOpenChat={openAsChat} at={runAt} onAt={() => setRunAt(null)} sideOpen={open} onSide={() => setOpen(true)} />}
         {view === "customize" && <CustomizePage tab={czTab} setTab={setCzTab} connectors={<ConnectorsPanel />} feats={{ skills: me?.perms.features.skills !== false, connectors: me?.perms.features.connectors !== false }} />}
         {view === "brain" && <BrainWorkspace workbar={workbar} lead={lead} notice={notice} initial={brainAt}
           onInitial={() => setBrainAt(null)} sideOpen={open} onSide={() => setOpen(true)} />}

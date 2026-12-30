@@ -1,7 +1,7 @@
 "use client";
 // Đường ngày (18 giờ trước, 18 giờ sau, bây giờ ở chính giữa) và làn giờ của từng việc trong bảng: cùng một bộ vạch.
 import { useEffect, useMemo, useState } from "react";
-import { tf, tr } from "../i18n";
+import { tf, trc } from "../i18n";
 import { dm, hm, wdShort, whenAt } from "./clock";
 import { markWord, type MarkState } from "./marks";
 import { useWidth } from "./size";
@@ -116,7 +116,7 @@ export function DayLine({ tasks, view, now, sel, low, onGo, bind }: {
     const p = [...put].sort((a, c) => far(a) - far(c))[0];
     if (p && Math.abs(p.x - x) < 22) onGo(p.t.go);
   };
-  return <div className="au-day" role="group" aria-label={`${tr("Đường ngày")}: ${sum}`}>
+  return <div className="au-day" role="group" aria-label={`${trc("Đường ngày", "autopilot")}: ${sum}`}>
     <div className={`au-marks${lit ? " dim" : ""}`} ref={ref} onClick={near}>{put.map((p) => <button key={p.t.id}
       type="button" tabIndex={-1} data-tip={say(p.t, p.more)} aria-label={say(p.t, p.more)}
       className={["au-dm", p.t.st, p.more && "pile", p.t.id === sel && "sel", lit === p.t.task && "hot"]
