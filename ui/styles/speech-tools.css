@@ -21,6 +21,9 @@
 .sx-words button{height:32px;padding:0 10px;border-radius:999px;color:var(--ds-ink-2);font-size:15px}
 .sx-words button:hover,.sx-words button.on{background:var(--sx-on);color:var(--ds-ink)}
 .sx-words button:disabled{color:var(--ds-faint);background:none}
+.sx-words+.sx-words{margin-top:14px}
+.sx-words~.sx-rec,.sx-bl~.sx-rec{margin-top:36px;max-width:724px}
+.sx-words~.sx-btn{margin-top:16px}
 
 /* ---- ba bước của giọng chuyên sâu ---- */
 .sx-stp{display:flex;gap:16px;align-items:flex-start;padding:12px 0;max-width:640px}
@@ -46,6 +49,7 @@
 /* ---- giọng ---- */
 .sx-vbar{display:flex;gap:8px;align-items:center;padding:0 10px 10px calc(var(--sx-x) - 4px)}
 .sx-fil{display:flex;gap:2px;padding:0 0 8px calc(var(--sx-x) - 6px);flex-wrap:wrap;position:relative}
+.sx .sx-find input:focus-visible{outline:0;box-shadow:none}
 .sx-vlist{padding:0 8px 20px calc(var(--sx-x) - 12px)}
 .sx-vi{position:relative;display:grid;grid-template-columns:118px minmax(0,1.15fr) minmax(0,1fr) auto;
   align-items:center;gap:20px;height:60px;padding:0 12px;border-radius:18px}
@@ -62,8 +66,13 @@
 .sx-vi .sx-hear,.sx-vi .ac{position:relative;z-index:1}
 .sx-vi .rg{min-width:0;pointer-events:none}
 .sx-vi .ac{display:flex;justify-content:flex-end;align-items:center;min-width:78px}
+/* Có chuột thì nút việc chỉ hiện ở hàng đang chọn và hàng đang trỏ, cho danh sách yên. */
+@media (hover:hover) and (min-width:761px){
+  .sx-vi:not(.on,:hover,:focus-within) .ac .sx-btn{opacity:0}
+}
 .sx-need{display:flex;align-items:center;gap:6px;color:var(--ds-muted);font-size:13px;white-space:nowrap}
 .sx-dl{display:grid;grid-template-columns:140px 1fr;row-gap:10px;font-size:17px;max-width:560px}
+dl.sx-dl{margin:14px 0 30px}
 .sx-dl dt{color:var(--ds-muted);font-size:14px;line-height:25px}
 .sx-dl dd{line-height:25px;overflow-wrap:anywhere}
 
@@ -132,8 +141,10 @@
   .sx-nm input,.sx-dt input{font-size:16px}
   .sx-nm input{min-height:44px}
   .sx-livet{font-size:20px}
-  .sx-dt{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) 88px;font-size:16px;gap:0 12px}
-  .sx-dt .k{grid-column:1/3;height:32px;border:0;order:0}
+  /* Chữ, cách đọc và nút trên một hàng; cách dạy xuống dòng dưới, trải hết bề ngang. */
+  .sx-dt{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) 88px;grid-auto-flow:dense;font-size:16px;gap:0 12px}
+  .sx-dt>span:nth-child(2){display:none}
+  .sx-dt .k{grid-column:1/-1;height:36px;border:0;justify-self:start}
   .sx-ft{flex-direction:column;align-items:stretch;gap:10px}
   .sx-ft .sx-seg{width:auto}
   .sx-ch li{grid-template-columns:minmax(0,1fr) auto;gap:0 12px}

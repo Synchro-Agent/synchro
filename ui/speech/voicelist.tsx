@@ -149,7 +149,7 @@ export function VoiceList(p: VoiceListProps) {
         {more && <button type="button" className="sx-ib sm" aria-label="Bỏ lọc thêm" title="Bỏ lọc thêm"
           onClick={() => setF({ ...NO_FILTER, chip: f.chip })}><PhIcon ph="x" size={14} /></button>}
       </div>
-      <div className="sx-in list">
+      <div className="sx-in sx-vlist">
         {find.id.k !== "none" ? <IdRow find={find} onUse={use} busy={busy} />
           : !list ? <p className="sx-live pad" role="status"><span className="sx-spin" />Đang tải giọng</p>
             : <>
