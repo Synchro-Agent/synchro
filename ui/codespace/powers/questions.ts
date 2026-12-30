@@ -30,3 +30,6 @@ export function questionsOf(code: string): AskQ[] | null {
 }
 export const messageOf = (qs: AskQ[], as: AskA[]) =>
   askAnswer(qs.map((q) => ({ q: q.q, options: [], multi: !!q.multi })), as.map(saidOf));
+
+/** Công cụ đã có thẻ riêng trong lượt (danh sách việc, câu hỏi): không hiện thêm thành một bước, không đếm vào số bước. */
+export const hasCard = (tool: string) => tool === "update_plan" || tool === "ask_user";

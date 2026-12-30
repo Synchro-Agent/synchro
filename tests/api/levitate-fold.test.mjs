@@ -24,6 +24,7 @@ ok(line({ steps: many }) === "17 tệp đã đổi" && line({ steps: [], plan: p
   "thiếu phần nào thì bỏ phần đó");
 ok(line({ steps: [{ k: "text", text: "chào" }, tool("read_file", { path: "a" })] }) === "",
   "không đổi gì, không có việc: không có dòng nào");
+ok(line({ steps: [tool("ask_user", {}, { ok: false })] }) === "", "câu hỏi có thẻ riêng, không tính là một bước hỏng");
 
 // Cùng một tệp gộp lại, lần sửa hỏng không tính
 const twice = F.filesOf([edit("a.ts", 3, 1), edit("b.ts", 1, 0), edit("a.ts", 2, 2), edit("c.ts", 9, 9, { ok: false })]);

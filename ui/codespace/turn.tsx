@@ -21,6 +21,7 @@ import { Steady, useFolded } from "./frame/steady";
 import { LiveFiles, LivePlan, teamPart, TurnLine } from "./frame/turnline";
 import { AppCard, Ask } from "./powers/askcards";
 import { askBlock, QuestionCard } from "./powers/questioncard";
+import { hasCard } from "./powers/questions";
 import { TeamCard, teamStatus } from "./team";
 import { macLabel, macName, MacShots, macText } from "./desk/macsteps";
 import { workFileUri } from "../../shared/workroot";
@@ -187,7 +188,7 @@ function blocksOf(steps: AStep[], thinking: boolean): Block[] {
   for (const s of steps) {
     if (s.k === "think") { if (thinking) out.push(s); continue; }
     if (s.k !== "tool") { out.push(s); continue; }
-    if (s.name === "update_plan") continue;
+    if (hasCard(s.name)) continue;
     const last = out[out.length - 1];
     if (last?.k === "tools") last.ts.push(s); else out.push({ k: "tools", ts: [s] });
   }
@@ -277,7 +278,7 @@ export function AgentTurn({ n, live, onAnswer, onAsk, say, ws, view, thinking, d
     if (folded || b?.getAttribute("aria-expanded") !== "false") return;
     if (what === "line") setOpen(true); else setPick(false);
   };
-  const nSteps = steps.filter((x) => x.k === "tool" && x.name !== "update_plan").length;
+  const nSteps = steps.filter((x) => x.k === "tool" && !hasCard(x.name)).length;
   const worked = folded && n.done && nSteps > 0;
   const shutNow = worked && shut;
   const teamCard = n.orch && <TeamCard s={n.orch} live={running} say={say} onReview={onReview && ((p) => onReview(p, n.id))}

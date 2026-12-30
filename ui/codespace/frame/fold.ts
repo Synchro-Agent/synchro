@@ -4,6 +4,7 @@
 // thấy đúng như vậy.
 import type { AStep, ToolStep } from "../../agentui";
 import type { PlanItem } from "../../../shared/types/agent";
+import { hasCard } from "../powers/questions";
 
 export type FileSum = { path: string; add: number; del: number };
 /** Tệp đã sửa trong lượt, gộp theo đường dẫn, giữ thứ tự sửa đầu tiên. */
@@ -40,7 +41,7 @@ const keyOf = (t: ToolStep) => {
 };
 /** Bước hỏng mà về sau không có lần làm lại nào thành công. */
 export function failedOf(steps: AStep[]): ToolStep[] {
-  const tools = steps.filter((s): s is ToolStep => s.k === "tool" && s.name !== "update_plan");
+  const tools = steps.filter((s): s is ToolStep => s.k === "tool" && !hasCard(s.name));
   return tools.filter((t, i) => {
     if (t.ok !== false || LOOK.test(t.name)) return false;
     const c = cmdOf(t);

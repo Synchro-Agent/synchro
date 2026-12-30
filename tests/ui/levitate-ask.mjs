@@ -37,7 +37,8 @@ const send = async (s) => {
   for (let i = 0; i < 80 && !out; i++) await sleep(100);
   if (!out) throw new Error("lượt không bắt đầu");
 };
-const ask = async (id, qs) => { emit({ t: "text", text: "Trước khi làm, tôi cần biết. " }); emit({ t: "question", id,
+const ask = async (id, qs) => { emit({ t: "text", text: "Trước khi làm, tôi cần biết. " });
+  emit({ t: "tool", id: `t-${id}`, name: "ask_user", input: {}, label: "Hỏi bạn" }); emit({ t: "question", id,
   qs });
   if (!await until(`!!${card}`)) throw new Error("không thấy thẻ câu hỏi"); };
 const finish = async () => { emit({ t: "end" }); out.close(); await until(`!${tid("input-cancel-button")}`); };
@@ -92,6 +93,9 @@ await ask("q1", QS);
     && await ev(`document.querySelectorAll(".cs-turn").length === 1`), "lượt chạy tiếp trong cùng câu trả lời");
   ok(await until(`!${tid("cs-row-note")} && !!document.querySelector('.cs-row [data-testid="status-loading-spinner"]')`),
     "trả lời rồi thì hàng phiên quay lại đang chạy");
+  ok(!/ask_user|Hỏi bạn/.test(await text(`document.querySelector(".cs-turn")`)),
+    "câu hỏi không hiện thêm thành một bước",
+    await text(`document.querySelector(".cs-turn")`));
   await click(`${done}.querySelector("button")`);
   ok(/Trang nào làm trước\?/.test(await text(done)) && /Đặt bàn/.test(await text(done)),
     "bấm để xem lại câu và lựa chọn", await text(done));
