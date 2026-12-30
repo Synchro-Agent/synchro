@@ -128,7 +128,16 @@ await did();
 await click(row("full"));
 ok(!(await did()).length, "bấm vào mức bị khóa: không đổi gì");
 await t.key("Escape");
-await put({ bypass: true });
+await put({ bypass: true, v: "set" });
+await t.size(390, 844);
+await sleep(300);
+const seg = await ev(`[...document.querySelector('.cs-setdlg-seg:has(>[data-value="full"])').children]
+  .map((b) => b.getBoundingClientRect()).map((r) => [Math.round(r.top), Math.round(r.width)])`);
+ok(seg.length === 4 && seg[0][0] === seg[1][0] && seg[2][0] === seg[3][0] && seg[2][0] > seg[0][0]
+  && new Set(seg.map((x) => x[1])).size === 1, "điện thoại: bốn mức mặc định xếp hai hàng đều nhau", seg);
+await shot("mac-dinh-web", [[390, 844]]);
+await t.size(1440, 900);
+await put({ v: "perm" });
 
 console.log("\n2. Dòng trạng thái khi làm trong Chrome");
 {

@@ -103,3 +103,8 @@
   /* Dòng chỉ có một công tắc: đủ chỗ cho công tắc đứng cạnh chữ. */
   .cs-setdlg-row-t{flex-basis:200px;min-width:min(200px,100%)}
 }
+@media (max-width:600px){
+  /* Bốn mức quyền không vừa một hàng: hai hàng đều nhau, không rớt lẻ một mức. */
+  .cs-setdlg-seg:has(>[data-value="full"]){display:grid;grid-template-columns:1fr 1fr;width:100%;
+    &>button{justify-content:center}}
+}
