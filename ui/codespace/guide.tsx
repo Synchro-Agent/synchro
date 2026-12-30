@@ -79,6 +79,13 @@ const CARDS: Partial<Record<Tab, CardDef[]>> = {
         "Kéo mép để đổi độ rộng, nút phóng to để xem rộng."] },
     { i: <I.Compare size={15} />, t: "Xem lại thay đổi",
       d: "Khung Thay đổi cho biết từng lượt hay cả phiên đã sửa những dòng nào, kể cả khi lượt đó đã tự commit." },
+    { i: <I.Globe size={15} />, t: "Đưa lên web",
+      d: ["Nút Đưa lên web ở cuối lượt hoặc trong menu ⋮ cho trang bạn làm một địa chỉ riêng để gửi đi.",
+        "Bạn xem trước đúng bản sẽ công khai, chọn ai mở được, cập nhật hay gỡ xuống lúc nào cũng được."] },
+    { i: <I.Connect size={15} />, t: "Chia sẻ phiên",
+      d: "Đường dẫn chỉ đọc tới hội thoại và code đã đổi, có hạn; khóa và đường dẫn riêng trên máy được che trước." },
+    { i: <I.Grid size={15} />, t: "Xem dữ liệu",
+      d: "Khung Dữ liệu mở bảng SQLite, Postgres, MySQL của dự án để xem, lọc và tải CSV, không bao giờ ghi vào." },
   ],
   ctx: [
     { i: <I.Gauge size={15} />, t: "Thanh ngữ cảnh",
