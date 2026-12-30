@@ -415,6 +415,8 @@ export const LAYOUT = `(() => { const r = [],
   for (const e of document.querySelectorAll(".sx .cut:not([data-notr])")) { const b = V(e);
     if (b && e.scrollWidth > e.clientWidth + 1 && !e.closest(".sx-hr,.sx-hi,.sx-vr,.sx-job,.sx-src,.sx-dh"))
       r.push("chữ bị cắt: " + e.textContent.slice(0, 34)); }
+  for (const e of document.querySelectorAll(".sx-hr small"))
+    if (V(e) && e.offsetHeight > 30) r.push("hàng gần đây gãy dòng: " + e.textContent.slice(0, 24));
   const m = document.querySelector(".sx-act .sx-btn"); if (m && V(m)) { const b = V(m);
     if (b.bottom > innerHeight || b.right > innerWidth) r.push("nút chính ngoài màn"); }
   for (const e of document.querySelectorAll(".sx-act .sx-btn,.sx-tab,.sx-tb,.sx-seg button,.sx-verbs button,.sx-btn"))

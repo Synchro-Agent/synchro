@@ -220,7 +220,7 @@ try {
     await t.size(1440, 900);
   });
 
-  await step("13. Tiếng Anh: không còn chữ Việt nào của giao diện", async () => {
+  await step("13. Tiếng Anh: không còn chữ Việt nào của giao diện, không tràn, không gãy dòng", async () => {
     const VI = /[ăâđêôơưàáảãạằắẳẵặầấẩẫậèéẻẽẹềếểễệìíỉĩịòóỏõọồốổỗộờớởỡợùúủũụừứửữựỳýỷỹỵ]/i;
     const left = `(() => { const w = document.createTreeWalker(document.querySelector(".sx"),
       NodeFilter.SHOW_TEXT), r = [];
@@ -240,6 +240,7 @@ try {
       await show(lab, k, "en");
       // Chữ của phòng thử (tên giọng, tên tệp, công cụ và tin của hãng) là dữ liệu, máy chủ thật tự trả theo ngôn ngữ.
       const l = (await t.ev(left)).filter((x) => VI.test(data.reduce((o, d) => o.replaceAll(d, ""), x)));
+      l.push(...await t.ev(LAYOUT));
       if (l.length) all[k] = l;
       if (process.env.SHOTS) await t.shot(`en-${k}-1440-light`);
     }
