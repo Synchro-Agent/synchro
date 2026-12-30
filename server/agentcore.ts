@@ -65,7 +65,9 @@ export type ExtraTool = {
   run: (input: Record<string, unknown>, x?: { cancel?: AbortSignal }) =>
     Promise<Omit<Out, "summary" | "url"> & { summary?: string }>;
 };
-type Ctx = { u: string; d: string; emit: Emit; skills: Skill[]; scripts: boolean; usedSkills: string[]; opened: Set<Pane>; bctx?: BrowserCtx; extra?: ExtraTool[]; taint?: Taint };
+type Ctx = { u: string; d: string; emit: Emit; skills: Skill[]; libs?: SkillLibs; scripts: boolean; usedSkills: string[]; opened: Set<Pane>; bctx?: BrowserCtx; extra?: ExtraTool[]; taint?: Taint };
+/** Thư viện chứa từng skill: tìm được trong đúng một thư viện. */
+type SkillLibs = Record<string, { key: string }[]>;
 /** Lượt vừa đọc nội dung bên ngoài (skill chưa kiểm chứng, tìm web của CLI): các việc nguy hiểm sau đó phải hỏi. */
 type Taint = (why: string) => void;
 
@@ -173,7 +175,7 @@ async function runTool(c: Ctx, name: string, a: Record<string, unknown>): Promis
         return { content: r.content, is_error: r.is_error, summary: r.summary, ...(r.image ? { image: r.image } : {}), url: r.url };
       }
       // Công cụ skill (load_skill, read_skill_file, search_skills, run_skill_script).
-      const r = await runSkillTool(c.skills, name, a, c.scripts);
+      const r = await runSkillTool(c.skills, name, a, c.scripts, { uid: c.u, net: false, libs: c.libs });
       if (!r.is_error && r.used.kind === "skill") c.usedSkills.push(r.used.name);
       if (r.used.untrusted) c.taint?.(`skill ${r.used.name}`);
       return { content: r.content, is_error: r.is_error, summary: r.used.path ? `${r.used.name}/${r.used.path}` : r.used.name };
@@ -470,8 +472,8 @@ function followup(msgs: unknown[], text: string) {
 }
 const CUT_CALL = "Lời gọi công cụ này bị cắt giữa chừng vì câu trả lời chạm giới hạn độ dài đầu ra, nên chưa chạy và không "
   + "có gì thay đổi. Chia nhỏ việc: ghi tệp dài thành nhiều phần, mỗi lần một phần (write_file rồi edit_file).";
-export async function runAgent(o: { adapter: Adapter; messages: unknown[]; u: string; d: string; skills: Skill[]; scripts: boolean; emit: Emit; signal: AbortSignal; inbox?: () => string[]; gate?: Gate; bctx?: BrowserCtx; extra?: ExtraTool[]; maxSteps?: number; taint?: Taint }) {
-  const c: Ctx = { u: o.u, d: o.d, emit: o.emit, skills: o.skills, scripts: o.scripts, usedSkills: [], opened: new Set(), bctx: o.bctx, extra: o.extra, taint: o.taint };
+export async function runAgent(o: { adapter: Adapter; messages: unknown[]; u: string; d: string; skills: Skill[]; libs?: SkillLibs; scripts: boolean; emit: Emit; signal: AbortSignal; inbox?: () => string[]; gate?: Gate; bctx?: BrowserCtx; extra?: ExtraTool[]; maxSteps?: number; taint?: Taint }) {
+  const c: Ctx = { u: o.u, d: o.d, emit: o.emit, skills: o.skills, libs: o.libs, scripts: o.scripts, usedSkills: [], opened: new Set(), bctx: o.bctx, extra: o.extra, taint: o.taint };
   const msgs = [...o.messages];
   const max = o.maxSteps ?? AGENT_MAX_STEPS;
   let text = "", nudged = 0, acted = false;
@@ -550,7 +552,7 @@ export class PlanRefused extends Error {
 }
 export async function runPlanAgent(o: {
   user: UserRow; model: string; effort?: string; conv: string; system: string; messages: { role: string; content: unknown }[];
-  u: string; d: string; skills: Skill[]; scripts: boolean; tools: { name: string; description: string; input_schema: unknown }[];
+  u: string; d: string; skills: Skill[]; libs?: SkillLibs; scripts: boolean; tools: { name: string; description: string; input_schema: unknown }[];
   emit: Emit; signal: AbortSignal; inbox?: () => string[]; gate?: Gate; bctx?: BrowserCtx; extra?: ExtraTool[];
   wake?: InboxWake; taint?: Taint;
   /** Đổi lời gọi dùng tên công cụ không khai (danh sách connector đã rút gọn) sang công cụ thật. */
@@ -558,7 +560,7 @@ export async function runPlanAgent(o: {
   /** CLI được dùng công cụ tìm web sẵn có của nó. */
   web?: boolean;
 }) {
-  const c: Ctx = { u: o.u, d: o.d, emit: o.emit, skills: o.skills, scripts: o.scripts, usedSkills: [], opened: new Set(), bctx: o.bctx, extra: o.extra, taint: o.taint };
+  const c: Ctx = { u: o.u, d: o.d, emit: o.emit, skills: o.skills, libs: o.libs, scripts: o.scripts, usedSkills: [], opened: new Set(), bctx: o.bctx, extra: o.extra, taint: o.taint };
   const cli = subCli(o.model)!;
   let pending = "", n = 0;
   // Lời dẫn trước mỗi nhóm công cụ: hiện thành một đoạn chữ riêng như vòng lặp khóa API.

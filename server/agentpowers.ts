@@ -48,7 +48,6 @@ function pickedNote(uid: string, p: Picks | undefined, brain: boolean): string {
   const notes = brain ? p.notes.map((title) => runBrainTool(uid, "brain_read", { title }))
     .filter((r) => !r.is_error).map((r) => r.content) : [];
   const rows = [
-    p.skills.length ? `Kỹ năng người dùng chọn cho tin này: ${p.skills.join(", ")}. Đọc bằng load_skill rồi làm theo.` : "",
     p.connectors.length ? `Connector người dùng chọn cho tin này: ${p.connectors.join(", ")}. Dùng công cụ của connector đó.` : "",
     notes.length ? `Ghi chú Brain người dùng đính kèm:\n${notes.join("\n\n---\n\n")}` : "",
   ].filter(Boolean);

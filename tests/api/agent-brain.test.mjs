@@ -56,10 +56,10 @@ console.log("\nDự án và mục đã chọn ở ô soạn");
   const doc = { id: 7001, name: "Hải Âu", ins: "Luôn viết test trước.", ctx: [{ name: "api.md", text: "Điểm cuối /v2/orders trả JSON." }] };
   L.m.chatstore.pushItems(uid, [{ kind: "project", id: "7001", data: JSON.stringify(doc), upd: Date.now() }]);
   L.sent.length = 0;
-  await L.turn({ text: "Viết client", body: { project: 7001, picks: { skills: ["frontend-design"], connectors: [], notes: ["Quy ước dự án Hải Âu"] } } });
+  await L.turn({ text: "Viết client", body: { project: 7001, picks: { skills: [], connectors: [], notes: ["Quy ước dự án Hải Âu"] } } });
   const b = last()[0], sys = JSON.stringify(b?.system);
   ok(/Luôn viết test trước/.test(sys) && /v2\/orders/.test(sys), "hướng dẫn và tệp của dự án có trong lượt", sys?.slice(-600));
-  ok(/user_picks/.test(lastUser(b)) && /frontend-design/.test(lastUser(b)) && /tên bảng số ít/.test(lastUser(b)),
-    "kỹ năng và ghi chú người dùng chọn đi cạnh tin nhắn", lastUser(b));
+  ok(/user_picks/.test(lastUser(b)) && /tên bảng số ít/.test(lastUser(b)),
+    "ghi chú người dùng chọn đi cạnh tin nhắn", lastUser(b));
 }
 end();

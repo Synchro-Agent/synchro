@@ -13,7 +13,8 @@ import { codeFallback, codeModels } from "./codemodels";
 import { quickCall, usableModels } from "./ai/anymodel";
 import { movedModel, MOVES, rereadModels, type Moved } from "./ai/modelnow";
 import type { Refused } from "./modelreg";
-import { enabledSkills, recordUse } from "./skillstore";
+import { skillSet } from "./chat/skillset";
+import { recordUse } from "./skillstore";
 import { skillsPrompt, skillTools } from "./skillruntime";
 import { exec, sdir } from "./workspace";
 import { overLimit } from "./usage";
@@ -228,25 +229,30 @@ export async function runAgentTurn(o: {
       rights: machine, emit: o.emit, signal: o.signal,
       unattended: !attended, personal: attended, learn: prefs.sync, picks: o.picks, queue: o.queueConn });
     const pow = powers;
-    const info = mac ? { out: "" } : await exec(user.id, d, { cmd: "git rev-parse --abbrev-ref HEAD 2>/dev/null; git remote get-url origin 2>/dev/null | sed -E 's#https://[^@/]*@#https://#'", timeout: 20 });
+    // Cùng bộ skill với khung chat: skill riêng, skill của dự án, thư viện trong kho, và gợi ý theo câu vừa hỏi.
+    const [info, ss] = await Promise.all([
+      mac ? { out: "" } : exec(user.id, d, { timeout: 20, cmd: "git rev-parse --abbrev-ref HEAD 2>/dev/null; "
+        + "git remote get-url origin 2>/dev/null | sed -E 's#https://[^@/]*@#https://#'" }),
+      skillSet(user, { skills: o.skills, project: o.project, pickedSkills: o.picks?.skills }, o.messages, null),
+    ]);
     const [branch, remote] = info.out.split("\n");
     const repo = repoOfRemote(remote);
-    const list = o.skills && can(user, "skills") ? await enabledSkills(user.id, o.project ? String(o.project) : null) : [];
+    const list = ss.all, nSkills = ss.visible.length;
     // Script của skill chạy trong hộp cát đám mây, không thấy tệp của máy Mac.
     const scripts = !mac && !!process.env.E2B_API_KEY && can(user, "sandbox");
     const prefix = prefs.branchPrefix ? `\nKhi cần tạo nhánh git mới, đặt tên bắt đầu bằng "${prefs.branchPrefix}/".` : "";
     // Quy tắc hàng đầu (ghim trong bộ não) đứng trước mọi hướng dẫn của agent. Tệp ngữ cảnh nằm trong phần này và trang
     // đã chia theo chỗ thật của model (ctxRoom, tối đa 450.000 chữ): trần ở đây chỉ chặn yêu cầu bất thường.
     const guide = { extra: `${String(o.system).slice(0, 500_000)}${prefix}`,
-      skills: list.length ? skillsPrompt(list, scripts) : "" };
+      skills: nSkills ? skillsPrompt(ss.visible, scripts, ss.ownSuggested) : "" };
     const web = await machine.browser();
     const sys = [topRule(user.id), mac && o.mac ? macSystem(o.mac, guide)
       : agentSystem({ d, repo, branch: repo ? branch || null : null, ...guide }), machine.prompt(), pow.prompt]
       .join("\n\n");
     // Trên máy Mac, git push đi bằng tài khoản git của chính máy (bash), không qua kết nối GitHub của workspace.
     const more = [...(o.extra ?? []), ...(mac ? [] : gitTools(user, d, o.sid))];
-    const base = [...(mac ? [...mac.defs, ...(list.length ? skillTools(list.length, scripts) : [])]
-      : agentTools(list.length, scripts)), ...machine.defs, ...more.map((x) => x.def)];
+    const base = [...(mac ? [...mac.defs, ...(nSkills ? skillTools(nSkills, scripts) : [])]
+      : agentTools(nSkills, scripts)), ...machine.defs, ...more.map((x) => x.def)];
     const extra: ExtraTool[] = [...more.map((x) => ({ name: x.def.name, run: x.run })), ...(mac?.extra ?? []),
       ...machine.extra, ...pow.extra];
     // Công cụ theo model thật sự trả lời: Gemini cần bản khai tham số riêng cho connector.
@@ -290,7 +296,7 @@ export async function runAgentTurn(o: {
       last.content = [{ type: "text", text: lastText + note }, ...blocks];
     }
     // Ghi chú liên quan và phần người dùng chọn đi cạnh tin mới nhất: hướng dẫn hệ thống giữ nguyên giữa các lượt.
-    msgs = withRecall(withRecall(msgs, await pow.recall), pow.picked) as Msg[];
+    msgs = [await pow.recall, pow.picked, ss.route].reduce<unknown>(withRecall, msgs) as Msg[];
     // Gói chưa có agent / model đã chọn (biết trước lúc chọn model): báo trước khi nhóm chạy, vì trưởng nhóm của nhóm
     // cũng là model thường đó.
     if (pick.swapped) o.emit(pick.swapped);
@@ -357,7 +363,7 @@ export async function runAgentTurn(o: {
         : t.kind === "anthropic" ? msgs.map((m) => ({ ...m, content: toAnthropic(m.content) }))
         : t.kind === "openai" ? msgs.map((m) => ({ ...m, content: toResponses(m.content) }))
         : msgs.map((m) => ({ ...m, content: toOpenAI(withPages(m.content)) }));
-      return runAgent({ adapter, messages: conv, u: user.id, d, skills: list, scripts, emit, signal: o.signal,
+      return runAgent({ adapter, messages: conv, u: user.id, d, skills: list, libs: ss.libs, scripts, emit, signal: o.signal,
         inbox: o.inbox, gate, bctx, extra: web ? [...extra, web.tool] : extra, maxSteps: o.maxSteps, taint: pow.taint });
     };
     // Gói từ chối agent viết code / model của trưởng nhóm: chạy lượt này bằng model thường của hãng, chỉ kèm một dòng
@@ -387,7 +393,7 @@ export async function runAgentTurn(o: {
       return p2;
     };
     const viaPlan = (p: Picked) => runPlanAgent({ user, model: p.model, effort: p.effort,
-      conv: `code-${String(o.sid)}`.slice(0, 64), system: sys, messages: msgs, u: user.id, d, skills: list,
+      conv: `code-${String(o.sid)}`.slice(0, 64), system: sys, messages: msgs, u: user.id, d, skills: list, libs: ss.libs,
       scripts, tools: toolsFor(subCli(p.model) === "agy"), emit: o.emit, signal: o.signal, inbox: o.inbox, wake: o.wake,
       gate, bctx, extra, route: pow.route, taint: pow.taint,
       // Công cụ web sẵn có của CLI mở trang không qua danh sách trang được phép: có quy tắc trang thì tắt.
