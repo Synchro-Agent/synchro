@@ -197,6 +197,15 @@ async function reload() {
 }
 
 applyTheme();
+// Tấm duyệt trong cửa sổ chính cao đúng bằng thẻ: thẻ dài, dòng cảnh báo hay ô nhắn lại không đẩy nút trả lời ra ngoài
+// vùng nhìn thấy. Cửa sổ duyệt nổi (?float=1) giữ cỡ của nó.
+if (!new URLSearchParams(location.search).has("float")) {
+  new ResizeObserver(() => {
+    const height = Math.ceil(root.getBoundingClientRect().height);
+    if (height) invoke("shell:approval.size", { height })
+      .catch((e: unknown) => console.warn("[approval] không báo được chiều cao:", e));
+  }).observe(root);
+}
 on("shell:state", readShell);
 invoke("shell:state").then(readShell).catch(fail);
 // Tấm duyệt vừa hiện lại (view được bật lên): tính lại thời gian chờ của nút cho phép. Không theo sự kiện focus: cú

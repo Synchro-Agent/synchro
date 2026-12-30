@@ -86,6 +86,11 @@
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
+  /* Thẻ gộp nhiều việc cao hơn cửa sổ thì phần giữa cuộn, hàng nút luôn thấy. */
+  position: sticky;
+  bottom: 0;
+  padding: 4px 0;
+  background: var(--card);
 }
 .ap-foot .grow {
   min-width: 120px;
