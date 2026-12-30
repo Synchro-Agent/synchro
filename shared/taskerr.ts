@@ -1,6 +1,6 @@
 // Lần chạy lỗi của việc tự động trong Autopilot: lý do ngắn ngay trên dòng (không phải mở ra mới thấy) và nút
 // "Chạy lại" trên dòng.
-// Hàm thuần, dùng chung cho tasksui.tsx và kiểm thử tests/api/task-fail-row.test.mjs.
+// Hàm thuần, dùng chung cho ui/autopilot/ và kiểm thử tests/api/task-fail-row.test.mjs.
 import { chatError, type ChatErr } from "./chaterror";
 
 type Row = { run: string; task: string; status: string; at: number; kind?: "task" | "notice" | "action"; error?: string };

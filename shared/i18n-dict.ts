@@ -46,7 +46,6 @@ export const VI2EN: Record<string, string> = {
   "Không dựng được ảnh nền; artifact vẫn giữ khung giữ chỗ.": "The background image couldn't be made, so the artifact keeps the placeholder.",
   "Không dựng được ảnh này; artifact vẫn giữ khung giữ chỗ.": "This image couldn't be made, so the artifact keeps the placeholder.",
   "Ảnh đang được dựng, sẽ tự hiện khi xong": "The image is still being made and will appear when it's ready",
-  "Xem kết quả cũ hơn": "Show older results",
   "Trình duyệt chưa đọc được bằng giọng nói. Câu trả lời đầy đủ có trong khung chat": "The browser can't read aloud. The full answer is in the chat",
   "Ngôn ngữ trình duyệt dùng để nghe bạn nói": "The language your browser listens for",
   "Kết quả này đã quá cũ nên không còn lưu.": "This result is too old and is no longer stored.",
@@ -147,7 +146,6 @@ export const VI2EN: Record<string, string> = {
   "Workspace đang tắt. Thay đổi sẽ hiện khi nó chạy.": "The workspace is off. Changes show up when it runs.", "Chưa đọc được trạng thái git.": "Couldn't read the git status.",
   "Tạo PR": "Create PR", "Tạo nhánh": "Create branch", "Xem ảnh": "Image viewer", "Ảnh đang xem": "Image being viewed",
   "Đang viết câu trả lời": "Writing the reply",
-  "Thêm thông tin cho việc đang làm…": "Add details to the task in progress…",
   "Thêm thông tin cho việc đang làm": "Add details to the task in progress",
   "Thêm vào việc": "Add to task",
   "Việc này vừa chạy xong nên tin chưa được thêm. Hãy mở đoạn chat để hỏi tiếp.":
@@ -805,7 +803,6 @@ Object.assign(VI2EN, {
   "Repo có quá nhiều tệp để đọc": "The repository has too many files to read", "Repo trống (không có tệp nào)": "The repository is empty (no files)",
   "Repo không có tệp nào để đọc": "The repository has no files to read",
   "đọc tài liệu repo rồi viết hướng dẫn chi tiết": "read the repository docs and write detailed instructions", "phân loại ngắn": "a short classification", "Mục không hợp lệ": "Invalid section", "SKILL.md quá ngắn": "SKILL.md is too short",
-  "Đã tạo skill và thêm vào thư viện cho mọi người": "Skill created and added to the Library for everyone",
   "Chỉ quản trị viên thêm được skill vào thư viện cho mọi người.": "Only administrators can add skills to the Library for everyone.",
   "Thư viện cho mọi người đã đủ": "The Library for everyone is full", "Không còn tệp của skill này trên máy chủ.": "This skill's files are no longer on the server.",
   "Đường dẫn không an toàn trong skill.": "Unsafe path in the skill.", "Thêm từ Kho kỹ năng": "Added from the Skill Hub",
@@ -838,8 +835,8 @@ Object.assign(VI2EN, { "Văn bản hành chính": "Official document", "Văn b�
 Object.assign(VI2EN, {
   "Kết quả": "Results", "Tác vụ đã hẹn": "Scheduled tasks", "Tác vụ nền mới": "New background task",
   "Đánh dấu đã đọc hết": "Mark all as read",
-  "Chưa có kết quả nào": "No results yet", "Hẹn một tác vụ nền (ví dụ bản tin mỗi sáng, tổng kết cuối tuần), Synchro sẽ tự chạy và gửi kết quả vào đây.": "Schedule a background task (a morning briefing, a weekly wrap-up) and Synchro will run it and send the result here.",
-  "Đang chạy…": "Running…", "Lỗi": "Error", "Xong": "Done", "Synchro đang chạy tác vụ này ở nền": "Synchro is running this task in the background", "Mở thành đoạn chat": "Open as a chat",
+  "Hẹn một tác vụ nền (ví dụ bản tin mỗi sáng, tổng kết cuối tuần), Synchro sẽ tự chạy và gửi kết quả vào đây.": "Schedule a background task (a morning briefing, a weekly wrap-up) and Synchro will run it and send the result here.",
+  "Đang chạy…": "Running…", "Lỗi": "Error", "Xong": "Done", "Synchro đang chạy tác vụ này ở nền": "Synchro is running this task in the background",
   "Chưa hẹn tác vụ nào": "No scheduled tasks", "Ví dụ: 8 giờ sáng mỗi ngày tóm tắt lịch và email; chiều thứ Sáu tổng kết tuần.": "For example: every morning at 8 summarize calendar and email; Friday afternoon wrap up the week.",
   "lần tới": "next", "đã tắt": "off", "lần chạy": "runs", "Chạy ngay": "Run now",
   "Đang chạy, kết quả sẽ vào Autopilot": "Running, the result will arrive in Autopilot",
@@ -1151,7 +1148,7 @@ RULES_EN.push(
   [/^🛡️ Đã bảo vệ (\d+) thông tin nhạy cảm trong (.+)$/, (m) => `🛡️ Protected ${m[1]} secrets in ${m[2]}`], [/^· bỏ qua (\d+) mục rác$/, (m) => `· skipped ${m[1]} junk items`],
   [/^Đã thêm (\d+) tệp vào ngữ cảnh(.*)$/, (m) => `Added ${m[1]} file${m[1] === "1" ? "" : "s"} to the context${m[2].replace(/· bỏ qua (\d+) mục rác/, "· skipped $1 junk items")}`],
   [/^(.+) \| Đã dán: (\d+) dòng$/, (m) => `${m[1]} | Pasted: ${m[2]} lines`], [/^Trích dẫn: dòng (.+)$/, (m) => `Quote: line ${m[1]}`],
-  [/^(\d+) kết quả chưa đọc$/, (m) => `${m[1]} unread results`], [/^Bạn đã dùng Synchro một lúc rồi — nghỉ giải lao (.+) nhé$/, (m) => `You've been using Synchro for a while — take a ${m[1]} break`],
+  [/^Bạn đã dùng Synchro một lúc rồi — nghỉ giải lao (.+) nhé$/, (m) => `You've been using Synchro for a while — take a ${m[1]} break`],
   [/^Đã chuyển thành (.+)$/, (m) => `Converted to ${enOf(m[1])}`], [/^Chào buổi sáng(.*)$/, (m) => `Good morning${m[1]}`], [/^Chào buổi trưa(.*)$/, (m) => `Good afternoon${m[1]}`], [/^Chiều tốt lành(.*)$/, (m) => `Good afternoon${m[1]}`],
   [/^(\d+) skill sẽ bị gỡ(.*)\. Bạn có thể cài lại từ danh mục\.$/, (m) => `${m[1]} skills will be removed${m[2]}. You can reinstall them from the catalog.`],
   [/^Không trích được chữ từ "(.+)" — AI sẽ chưa đọc được tệp này$/, (m) => `Couldn't extract text from "${m[1]}" — the AI can't read this file yet`],
@@ -1617,7 +1614,7 @@ RULES_EN.push(
   [/^\[Ảnh đã gửi ở lượt trước: (.+)\]$/, (m) => `[Image sent in an earlier turn: ${m[1]}]`],
 );
 
-// Autopilot (tasksui.tsx): giao việc, kế hoạch, kết quả, đề xuất chờ duyệt, việc tự động
+// Autopilot (ui/autopilot/): giao việc, kế hoạch, kết quả, đề xuất chờ duyệt, việc tự động
 addNew(VI2EN, {
   "Múi giờ ‹autopilot›": "Time zone",
   "Hẹn giờ ‹autopilot›": "Schedule it",
@@ -1644,59 +1641,19 @@ addNew(VI2EN, {
     "The result chat hasn't reached this device yet. Try again in a moment",
   "Autopilot có đề xuất cần bạn duyệt.": "Autopilot has a proposal for you to review.",
   "Autopilot đã xong, mở để xem kết quả và hỏi tiếp.": "Autopilot finished. Open it to see the result and follow up.",
-  "Đã giao, Synchro bắt đầu trong vòng một phút": "Assigned. Synchro starts within a minute",
-  "Đã tạo và đang chạy thử, xong sẽ có thông báo":
-    "Created and running a test now. You'll get a notification when it's done",
-  "Đã lên lịch cho Autopilot": "Scheduled in Autopilot",
-  "Đã lưu việc của Autopilot": "Autopilot task saved",
-  "Sửa việc của Autopilot": "Edit Autopilot task",
-  "Việc mới cho Autopilot": "New Autopilot task",
-  "Xem lại và sửa nếu cần. Synchro chạy việc này trên máy chủ, kể cả khi bạn đóng tab hay gập máy.":
-    "Review and edit if needed. Synchro runs this on its server, even after you close the tab or your laptop.",
   "Biểu thức cron": "Cron expression",
-  "Năm trường: phút giờ ngày tháng thứ (0 = Chủ nhật).": "Five fields: minute hour day month weekday (0 = Sunday).",
-  "Ví dụ 0 9 1 * * là 9:00 ngày 1 hằng tháng; 30 8,17 * * 1-5 là 8:30 và 17:30 từ thứ Hai tới thứ Sáu.":
-    "For example 0 9 1 * * is 9:00 on the 1st of every month; 30 8,17 * * 1-5 is 8:30 and 17:30 Monday to Friday.",
   "Mỗi giờ chạy tối đa một lần.": "Runs at most once an hour.",
   "múi giờ của máy này": "this device's time zone",
   "Ngày": "Date",
-  "Levitate dùng trình duyệt của Synchro trên máy chủ khi cần mở web.":
-    "Levitate uses Synchro's browser on the server when it needs the web.",
-  "Lệnh cần duyệt (khi tắt chế độ Tự động trong Cài đặt của Levitate) thành đề xuất ở mục Cần duyệt.":
-    "Commands that need approval (when Auto mode is off in Levitate settings) become proposals under To approve.",
   "Viết như khi nhắn cho Synchro.": "Write it like a message to Synchro.",
-  "Mọi thứ chat làm được đều dùng được ở đây: connector, skill, web, chạy code, artifact, ảnh, tệp.":
-    "Everything chat can do works here: connectors, skills, web, running code, artifacts, images, files.",
   "Gửi email khi xong": "Email me when done",
   "Lên lịch": "Schedule",
-  "Synchro đang làm việc đã duyệt, xong sẽ có thông báo":
-    "Synchro is doing the approved task. You'll get a notification when it's done",
-  "Mở đoạn chat để hỏi tiếp": "Open the chat to follow up",
-  "Đang chạy trên máy chủ, xong sẽ có thông báo": "Running on the server. You'll get a notification when it's done",
   "Kết quả cũ trong Autopilot cũng bị xóa. Đoạn chat kết quả vẫn giữ.":
     "Its past results in Autopilot are deleted too. Result chats are kept.",
-  "Chỉ gỡ khỏi danh sách Kết quả; việc tự động, lịch chạy và đoạn chat kết quả giữ nguyên.":
-    "Only removed from Results; tasks, schedules and result chats stay.",
-  "Kết quả đang chạy được giữ lại.": "Results still running are kept.",
-  "Chạy tiếp theo lịch": "Resume schedule",
   "Tạm dừng": "Pause",
-  "Kết quả cũ của các việc này trong Autopilot cũng bị xóa. Đoạn chat kết quả vẫn giữ.":
-    "Their past results in Autopilot are deleted too. Result chats are kept.",
-  "Giao việc hoặc lên lịch, Synchro tự làm kể cả khi bạn tắt tab hay gập máy.":
-    "Hand off a task or schedule it. Synchro does it even after you close the tab or your laptop.",
-  "Xong là có thông báo, kết quả thành đoạn chat để bạn hỏi tiếp.":
-    "When it's done you get a notification, and the result becomes a chat you can follow up in.",
-  "Giao một việc ở ô phía trên (ví dụ giá cổ phiếu mỗi sáng, repo GitHub hay mỗi ngày).":
-    "Hand off a task in the box above (for example stock prices every morning, or interesting GitHub repos every day).",
-  "Synchro tự chạy, kết quả hiện ở đây và thành đoạn chat để bạn hỏi tiếp.":
-    "Synchro runs it, the result shows up here and becomes a chat you can follow up in.",
   "đang tạm dừng": "paused",
   "Chạy theo lịch": "Run on schedule",
-  "Mở kết quả gần nhất": "Open latest result",
-  "Một lần, vào lúc đã hẹn": "Once, at a set time",
-  "Tùy chỉnh (cron)": "Custom (cron)",
   "Một lần lúc": "Once at",
-  "Chưa tải được Autopilot": "Couldn't load Autopilot",
   "Cron cần đúng 5 trường: phút giờ ngày tháng thứ (ví dụ \"30 8 * * 1-5\").":
     "Cron needs exactly 5 fields: minute hour day month weekday (for example \"30 8 * * 1-5\").",
   "Autopilot chạy tối đa mỗi giờ một lần: trường phút của cron phải là một số (0–59).":
@@ -1710,54 +1667,34 @@ addNew(VI2EN, {
   "Đã tạo và đang chạy thử, kết quả vào Autopilot":
     "Created and running a test now, the result will arrive in Autopilot",
   "Đã tạo việc tự động": "Automation created", "Sửa việc tự động": "Edit automation", "Kế hoạch của Synchro": "Synchro's plan", "Việc tự động mới": "New automation",
-  "Đổi lịch, trình duyệt hay hướng dẫn; lần chạy tới dùng ngay bản mới.": "Change the schedule, browser or instructions; the next run uses the new version.",
   "Xem lại và sửa nếu cần. Synchro chạy việc này trên máy chủ theo lịch, kể cả khi bạn tắt máy.": "Review and edit if needed. Synchro runs this on its server on schedule, even when your computer is off.",
-  "Ví dụ: Giá cổ phiếu mỗi sáng": "e.g. Stock prices every morning", "Mỗi vài giờ": "Every few hours", "Thứ Hai – thứ Sáu": "Monday – Friday", "Cách nhau": "Every",
-  "Hướng dẫn chi tiết cho Synchro": "Detailed instructions for Synchro", "Synchro sẽ hỏi bạn trước khi": "Synchro will ask you before", "Cần có để chạy tốt": "Needed to run well",
-  "Nhớ kết quả các lần trước": "Remember previous results", "So sánh với lần trước, không báo hay đề xuất lại điều đã có.": "Compares with the last run and doesn't repeat what was already reported or proposed.",
-  "Tạo và chạy thử ngay": "Create and test now", "Tạo việc tự động": "Create automation",
-  "Giao việc cho Synchro, ví dụ: mỗi sáng 8h tra giá cổ phiếu FPT, phân tích và gợi ý giao dịch": "Give Synchro a job, e.g. every morning at 8 check the FPT stock price, analyse it and suggest a trade",
-  "Ví dụ: 8h sáng tra giá cổ phiếu FPT": "For example: check the FPT stock price at 8 am",
+  "Mỗi vài giờ": "Every few hours", "Thứ Hai – thứ Sáu": "Monday – Friday", "Cách nhau": "Every",
+  "Tạo việc tự động": "Create automation",
   "Thu nhỏ hình": "Zoom out", "Phóng to hình": "Zoom in",
-  "Giao việc cho Synchro": "Give Synchro a job", "Tự đặt": "Set up manually", "Đang lên kế hoạch…": "Planning…", "Lên kế hoạch": "Plan it",
-  "Đã bỏ qua đề xuất": "Proposal dismissed", "Đã tạo skill": "Skill created",
+  "Giao việc cho Synchro": "Give Synchro a job", "Tự đặt": "Set up manually", "Lên kế hoạch": "Plan it",
+  "Đã tạo skill": "Skill created",
   "Synchro đang làm việc đã duyệt, kết quả vào Autopilot":
     "Synchro is doing the approved task, the result will arrive in Autopilot",
   "Đã duyệt": "Approved", "Đã bỏ qua": "Dismissed", "Đang làm": "In progress", "Đã cho phép": "Allowed",
-  "Việc tự động cần mở trang này nhưng trang chưa có trong danh sách trang được phép.": "The automation needs this site, but it isn't on your list of allowed sites yet.",
-  "Công cụ này đang để chế độ hỏi trước mỗi lần dùng. Tham số:": "This tool is set to ask before each use. Arguments:",
   "Xem và sửa SKILL.md": "View and edit SKILL.md", "Xem và sửa việc Synchro sẽ làm": "View and edit what Synchro will do", "tệp kèm theo": "attached files",
-  "Đến giờ chạy nhưng Chrome của bạn đang tắt. Synchro chạy ngay khi Chrome kết nối lại, hoặc sau 12 giờ thì chạy bằng trình duyệt của Synchro.": "It's time to run, but your Chrome is off. Synchro runs as soon as Chrome reconnects, or after 12 hours with Synchro's browser.",
-  "Synchro đang chạy việc này trên máy chủ": "Synchro is running this on its server", "Đề xuất của lần chạy này": "Proposals from this run",
+  "Synchro đang chạy việc này trên máy chủ": "Synchro is running this on its server",
   "Xóa việc tự động này? Kết quả cũ trong Autopilot cũng bị xóa.":
     "Delete this automation? Its past results in Autopilot are deleted too.",
   "Giao việc một lần, Synchro tự làm theo lịch trên máy chủ, kể cả khi bạn tắt máy. Kết quả và những việc cần bạn duyệt nằm ở đây.": "Hand off a job once and Synchro does it on schedule on its server, even when your computer is off. Results and anything that needs your approval land here.",
-  "việc đang chạy theo lịch trên máy chủ": "automations running on schedule on the server", "Máy chủ Synchro sẵn sàng chạy việc của bạn": "Synchro's server is ready to run your jobs",
-  "Mỗi": "Every", "Chrome của bạn đang kết nối": "Your Chrome is connected", "Chrome của bạn chưa kết nối": "Your Chrome isn't connected", "Chưa cài tiện ích Synchro cho Chrome": "Synchro extension for Chrome not installed",
-  "Việc cần tài khoản của bạn chạy được trên Chrome của bạn": "Jobs that need your accounts can run in your Chrome", "Mở Chrome có cài tiện ích Synchro để việc cần tài khoản của bạn chạy được": "Open Chrome with the Synchro extension so jobs that need your accounts can run",
-  "Cần duyệt": "To approve", "Việc tự động": "Automations", "Thứ Hai – thứ Sáu lúc": "Monday – Friday at", "Lọc theo việc": "Filter by automation", "Mọi việc": "All automations",
+  "Mỗi": "Every",
+  "Cần duyệt": "To approve", "Việc tự động": "Automations", "Thứ Hai – thứ Sáu lúc": "Monday – Friday at", "Mọi việc": "All automations",
   "Giao một việc ở ô phía trên (ví dụ giá cổ phiếu mỗi sáng, repo GitHub hay mỗi ngày). Synchro tự chạy và gửi kết quả vào đây.": "Hand off a job in the box above (e.g. stock prices every morning, great GitHub repos every day). Synchro runs it and sends the results here.",
-  "Đang chạy trên máy chủ…": "Running on the server…", "Đang chờ Chrome của bạn kết nối": "Waiting for your Chrome to connect", "đề xuất": "proposals",
-  "Không có gì cần duyệt": "Nothing to approve", "Việc cần bạn đồng ý (tạo skill, gửi tin, mở trang web mới…) Synchro không tự làm mà gửi vào đây. Bạn chỉ việc duyệt.": "Synchro never does things that need your consent (creating skills, sending messages, opening new sites…) on its own; it sends them here. You just approve.",
-  "Đã duyệt hết. Đề xuất mới sẽ hiện ở đây.": "All caught up. New proposals will show up here.", "Đã xử lý gần đây": "Recently handled",
-  "Chưa có việc tự động nào": "No automations yet", "Giao việc ở ô phía trên, Synchro lên kế hoạch để bạn xem lại trước khi tạo.": "Hand off a job in the box above; Synchro drafts a plan for you to review before it's created.",
-  "đang chờ Chrome": "waiting for Chrome", "Lần gần nhất lỗi": "Last run failed", "Lần gần nhất": "Last run", "chờ duyệt": "to approve", "Xem kết quả": "View results", "Xóa việc tự động": "Delete automation",
-  "Giá cổ phiếu mỗi sáng": "Stock prices every morning", "Bản tin AI buổi sáng": "Morning AI briefing", "Theo dõi giá sản phẩm": "Track a product's price", "Repo GitHub hay → skill": "Great GitHub repos → skills",
-  "Thứ Hai đến thứ Sáu lúc 8h30 sáng, tra giá cổ phiếu FPT và VNM (giá đóng cửa hôm trước, khối lượng, tin mới), phân tích xu hướng và đưa ra gợi ý giao dịch kèm lý do và rủi ro": "Monday to Friday at 8:30 am, check the FPT and VNM stock prices (previous close, volume, latest news), analyse the trend and suggest a trade with reasons and risks",
-  "Mỗi ngày lúc 7h sáng, lên GitHub tìm những repo mới có ý tưởng hay, tốt, đột phá ở mọi lĩnh vực, phân tích từng repo và chuyển repo đáng giá nhất thành skill (hỏi tôi trước khi tạo skill)": "Every day at 7 am, search GitHub for new repos with great, breakthrough ideas in any field, analyse each one and turn the most valuable into a skill (ask me before creating the skill)",
-  "Mỗi ngày 7h sáng tóm tắt 5 tin công nghệ và AI quan trọng nhất trong 24 giờ qua, mỗi tin một đoạn ngắn kèm nguồn": "Every day at 7 am, summarise the 5 most important tech and AI stories of the past 24 hours, one short paragraph each with sources",
-  "Mỗi 6 giờ kiểm tra giá iPhone 17 Pro 256GB ở các nhà bán lẻ lớn tại Việt Nam, so với lần trước và báo rõ nơi nào đang rẻ nhất": "Every 6 hours check the price of the iPhone 17 Pro 256GB at major Vietnamese retailers, compare with last time and say which store is cheapest",
+  "đề xuất": "proposals",
+  "Chưa có việc tự động nào": "No automations yet",
+  "đang chờ Chrome": "waiting for Chrome", "Lần gần nhất": "Last run", "chờ duyệt": "to approve",
+  "Giá cổ phiếu mỗi sáng": "Stock prices every morning", "Bản tin AI buổi sáng": "Morning AI briefing", "Theo dõi giá sản phẩm": "Track a product's price",
   "Trình duyệt của Synchro": "Synchro's browser", "Chrome của bạn": "Your Chrome",
-  "Trình duyệt của Synchro trên máy chủ (chạy được cả khi máy bạn tắt); Chrome của bạn khi cần tài khoản bạn đã đăng nhập và Chrome đang mở.": "Synchro's browser on the server (works even when your computer is off); your Chrome when the job needs accounts you're signed in to and Chrome is open.",
-  "Luôn chạy trên máy chủ, không đụng tới Chrome của bạn.": "Always runs on the server and never touches your Chrome.",
-  "Dùng tài khoản bạn đã đăng nhập. Đến giờ mà Chrome đang tắt thì chờ bạn mở lại (tối đa 12 giờ) rồi mới chạy.": "Uses the accounts you're signed in to. If Chrome is off when it's time, it waits for you to open it (up to 12 hours) before running.",
-  "Tạo skill": "Create skill", "Cho phép trang web": "Allow a website", "Dùng công cụ": "Use a tool", "Cho phép làm": "Allow it", "Cho phép trang này": "Allow this site", "Cho phép chạy": "Allow the run",
+  "Tạo skill": "Create skill", "Dùng công cụ": "Use a tool", "Cho phép làm": "Allow it", "Cho phép trang này": "Allow this site", "Cho phép chạy": "Allow the run",
   "Việc tự động đã chạy xong và có đề xuất chờ bạn duyệt.":
     "An automation finished and has proposals waiting for your approval.",
   "Việc tự động đã chạy xong. Mở Autopilot để xem kết quả.":
     "An automation finished. Open Autopilot to see the result.",
-  "Tự động: chọn model hợp với việc, lỗi thì chuyển model khác": "Auto: picks the right model for the job and switches models on errors",
-  "Đã lưu việc tự động": "Automation saved", "Đã xóa việc tự động": "Automation deleted", "Hôm nay": "Today", "Hôm qua": "Yesterday", "Model": "Model", "Trình duyệt": "Browser",
+  "Đã lưu việc tự động": "Automation saved", "Hôm nay": "Today", "Hôm qua": "Yesterday", "Model": "Model", "Trình duyệt": "Browser",
 });
 addNew(VI2EN, {
   "Thiếu mã đề xuất hoặc quyết định (approve | reject).": "Missing proposal ID or decision (approve | reject).", "Hãy viết việc bạn muốn Synchro tự làm.": "Describe the job you want Synchro to do.",
@@ -1779,9 +1716,7 @@ RULES_EN.push(
   [/^Mỗi lần chạy gửi tối đa (\d+) đề xuất\.$/, (m) => `Each run can send up to ${m[1]} proposals.`],
 );
 addNew(VI2EN, {
-  "Cách làm": "How it runs", "Tra cứu & xử lý": "Research & process",
-  "Tìm web, trình duyệt, Chrome của bạn, connector, skill, chạy code. Hợp với báo cáo, phân tích, theo dõi, soạn nội dung.": "Web search, browser, your Chrome, connectors, skills, code runs. Good for reports, analysis, monitoring and writing.",
-  "Làm trong workspace riêng, giữ lại giữa các lần chạy: sửa tệp, chạy lệnh, git, mở pull request trên repo của bạn.": "Works in its own workspace that persists between runs: edits files, runs commands, uses git and opens pull requests on your repos.",
+  "Cách làm": "How it runs",
   "Levitate dùng trình duyệt của Synchro trên máy chủ khi cần mở web. Lệnh cần duyệt (khi chế độ Tự động đang tắt trong Cài đặt của Levitate) sẽ thành đề xuất trong Autopilot.":
     "Levitate uses Synchro's browser on the server when it needs the web. Commands that need approval (when Auto mode is off in Levitate settings) become proposals in Autopilot.",
   "Quản trị viên chưa cho phép tài khoản của bạn dùng Levitate, nên việc này chưa chạy bằng Levitate được.": "Your administrator hasn't enabled Levitate for your account, so this automation can't run with Levitate yet.",
@@ -1919,7 +1854,7 @@ Object.assign(VI2EN, {
     "Bật": "Turn on", "Tắt": "Turn off", "Kiểm tra cập nhật": "Check for updates", "Xuất .zip": "Export .zip", "Gỡ": "Uninstall", "Xóa": "Delete",
     "Ghim": "Pin", "Bỏ ghim": "Unpin", "Lưu trữ": "Archive", "Khôi phục": "Restore", "Bỏ lưu trữ": "Unarchive", "Thêm vào dự án": "Add to project", "Gỡ khỏi dự án": "Remove from project",
     "Đánh dấu đã đọc": "Mark as read", "Đánh dấu chưa đọc": "Mark as unread",
-    "Gỡ khỏi Autopilot": "Remove from Autopilot", "Tắt lịch": "Turn schedule off",
+    "Tắt lịch": "Turn schedule off",
     "Làm mới công cụ": "Refresh tools", "Ngắt kết nối": "Disconnect", "Tạm khóa": "Suspend", "Mở khóa": "Restore", "Đăng xuất mọi nơi": "Sign out everywhere",
     "Xóa tài khoản": "Delete account", "Xóa vĩnh viễn": "Delete permanently", "Tải về": "Download", "Xóa giọng": "Delete voice",
     "Đã bật các thư viện đã chọn": "Selected libraries turned on", "Đã tắt các thư viện đã chọn": "Selected libraries turned off", "Đã gỡ các thư viện đã chọn": "Selected libraries uninstalled",
@@ -1932,9 +1867,6 @@ Object.assign(VI2EN, {
     "Synchro sẽ không dùng các mục này trong dự án nữa.": "Synchro won't use these items in the project anymore.",
     "Chỉ gỡ khỏi Autopilot; việc tự động và lịch chạy giữ nguyên. Kết quả đang chạy được giữ lại.":
       "Only removed from Autopilot; automations and schedules stay. Results still running are kept.",
-    "kết quả khỏi Autopilot?": "results from Autopilot?", "việc tự động?": "automations?",
-    "Kết quả cũ của các việc này trong Autopilot cũng bị xóa.": "Their past results in Autopilot are deleted too.",
-    "Đã gỡ khỏi Autopilot": "Removed from Autopilot",
     "Đã lưu trữ các phiên code đã chọn": "Selected code sessions archived",
     "Đã khôi phục các phiên code đã chọn": "Selected code sessions restored",
     "Synchro sẽ thôi dùng các connector này và quên đăng nhập của chúng. Bạn có thể kết nối lại sau.": "Synchro will stop using these connectors and forget their sign-ins. You can connect them again later.",
@@ -2013,8 +1945,6 @@ Object.assign(VI2EN, {
 Object.assign(VI2EN, {
   "Quản trị viên chưa cho phép tài khoản của bạn dùng Chrome của bạn với Synchro.": "Your administrator has not allowed your account to use your own Chrome with Synchro.",
   "Quản trị viên chưa cho phép tài khoản của bạn dùng Chrome của bạn với Synchro. Đổi trình duyệt của việc này sang Tự chọn hoặc Trình duyệt của Synchro.": "Your administrator has not allowed your account to use your own Chrome with Synchro. Change this task's browser to Automatic or Synchro's browser.",
-  "Quản trị viên chưa cho phép tài khoản của bạn dùng Chrome của bạn: việc này sẽ chạy bằng trình duyệt của Synchro.": "Your administrator has not allowed your account to use your own Chrome: this task will run in Synchro's browser.",
-  "Quản trị viên chưa cho phép tài khoản của bạn dùng Chrome của bạn.": "Your administrator has not allowed your account to use your own Chrome.",
   "Chrome của bạn bị khóa": "Your Chrome is locked",
 });
 // Rà soát cuối (synchro.net.nz): thanh trên của Synchro Code
@@ -2270,7 +2200,7 @@ for (const [k, v] of Object.entries({
   "Bản trình bày chưa viết xong.": "The presentation isn't finished yet.",
   "Máy chủ này chưa có Chromium để xuất PowerPoint (cần dịch vụ workspace).": "This server has no Chromium to export PowerPoint (the workspace service is required).",
   "Đang xuất một bản PowerPoint khác, đợi xong rồi thử lại.": "Another PowerPoint export is still running. Wait for it to finish, then try again.",
-  // Autopilot → kết quả có bản trình bày (tasksui.tsx): xuất PowerPoint ở máy chủ.
+  // Autopilot → kết quả có bản trình bày (ui/autopilot/result.tsx): xuất PowerPoint ở máy chủ.
   "Tải PowerPoint": "Download PowerPoint",
   "Đã tải tệp PowerPoint": "PowerPoint file downloaded",
 })) if (!Object.prototype.hasOwnProperty.call(VI2EN, k)) VI2EN[k] = v;
