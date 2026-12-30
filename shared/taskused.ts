@@ -17,8 +17,8 @@ const HEADS: [StepKind, RegExp][] = [
   ["chrome", /chrome của bạn/], ["ask", /đề xuất|autopilot/], ["search", /^tìm trên web/],
   ["read", /^đọc trang(?: web)?[: ].*[./]/], ["skill", /skill|^mở thư viện/], ["code", /^chạy (?:code|script)/],
   ["image", /^(?:tạo|sửa|tìm) ảnh/], ["brain", /^nhớ lại|bộ não/], ["artifact", /artifact|^dựng bản/],
-  ["command", /^chạy (?:lệnh|kiểm thử)|^(?:git|gh|npm) /], ["browser", BROWSER],
-  ["file", /tệp|thư mục|^(?:sửa|ghi) /],
+  ["command", /^chạy (?:lệnh|kiểm thử)|^(?:git|gh|npm) /], ["browser", /^trình duyệt:/], ["browser", BROWSER],
+  ["file", /tệp|thư mục|^(?:sửa|ghi) |^tìm "/],
 ];
 /** Loại của một bước, đọc từ chữ của nó. Không nhận ra thì là "tool". */
 export function stepKind(text: string): { k: StepKind; name?: string } {
