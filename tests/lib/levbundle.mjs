@@ -18,11 +18,12 @@ html[data-theme="dark"]{--background:#101010;--foreground:#ddd;--card:#191919;--
 body{background:var(--background);color:var(--foreground);margin:0}`;
 
 /**
- * entry: mã vào (nhập từ "./ui/…"), vẽ vào #app. api(phương thức, URL, thân): trả đối tượng JSON, [mã, đối tượng], hay
- * undefined ({}). css: thêm tệp của adapter (tên) hay tệp khác (đường dẫn).
+ * entry: mã vào (nhập từ "./ui/…"), vẽ vào #app. api(phương thức, URL, thân, thân thô): trả đối tượng JSON,
+ * [mã, đối tượng], undefined ({}), hay một Response thật để gửi nguyên (trang trong khung, tệp).
+ * css: thêm tệp của adapter (tên) hay tệp khác (đường dẫn).
  * Trả về t (Chrome), ev, ok, end; got là các yêu cầu API trang đã gửi.
  */
-export async function openLev(entry, { port, api = () => undefined, name = "lev", css = [] }) {
+export async function openLev(entry, { port, api = () => undefined, name = "lev", css = [], args = [] }) {
   const bundle = await bundleUi(`import { applyHostTheme } from "./ui/codespace/hosttheme";
     Object.assign(window, { applyHostTheme });${entry}`), got = [], n = { pass: 0, fail: 0 };
   const style = read(["app/_shell/tokens.css", "app/_shell/globals.css",
@@ -32,18 +33,27 @@ export async function openLev(entry, { port, api = () => undefined, name = "lev"
   const srv = http.createServer(async (q, r) => {
     const u = new URL(q.url, "http://x");
     const file = u.pathname.startsWith("/b/") ? path.join(bundle.dir, path.basename(u.pathname))
-      : /^\/(code-space\/)?fonts\/[\w.-]+$/.test(u.pathname) ? path.join("public", u.pathname) : null;
+      : /^\/(code-space\/)?fonts\/[\w.-]+$/.test(u.pathname) ? path.join("public", u.pathname)
+        : /^\/vendor\/[\w.-]+$/.test(u.pathname) ? path.join("public", u.pathname) : null;
     if (file && fs.existsSync(file)) {
       r.writeHead(200, { "content-type": file.endsWith(".js") ? "text/javascript" : "font/woff2" });
       return r.end(fs.readFileSync(file));
     }
     if (u.pathname.startsWith("/api/")) {
-      let raw = "";
-      for await (const c of q) raw += c;
+      const parts = [];
+      for await (const c of q) parts.push(c);
+      const raw = Buffer.concat(parts);
       let body = null;
       try { body = JSON.parse(raw); } catch { /* yêu cầu không có thân JSON */ }
       got.push({ method: q.method, url: u.pathname + u.search, body });
-      const a = await api(q.method, u, body) ?? {}, [code, out] = Array.isArray(a) && typeof a[0] === "number" ? a : [200, a];
+      const a = await api(q.method, u, body, raw) ?? {};
+      if (a instanceof Response) {
+        r.writeHead(a.status, Object.fromEntries(a.headers));
+        // Gửi từng phần ngay khi có: luồng của một lượt mở suốt lúc agent làm.
+        if (a.body) for await (const c of a.body) r.write(c);
+        return r.end();
+      }
+      const [code, out] = Array.isArray(a) && typeof a[0] === "number" ? a : [200, a];
       r.writeHead(code, { "content-type": "application/json" });
       return r.end(JSON.stringify(out));
     }
@@ -55,7 +65,9 @@ export async function openLev(entry, { port, api = () => undefined, name = "lev"
   });
   await new Promise((y) => srv.listen(0, "127.0.0.1", y));
   const t = await openChrome({ port: Number(process.env.CDP_PORT ?? port), name: `${name}-${process.pid}`,
-    shots: process.env.SHOTS });
+    shots: process.env.SHOTS, args });
+  // Bài thử hỏng giữa chừng cũng phải tắt Chrome: cái còn sót giữ cổng, và lần chạy sau sẽ gắn nhầm vào nó.
+  process.once("exit", () => t.close());
   const ev = (js) => t.ev(js);
   const until = async (js, ms = 8000) => {
     for (const t0 = Date.now(); Date.now() - t0 < ms; await sleep(60)) if (await ev(js)) return true;
@@ -66,7 +78,8 @@ export async function openLev(entry, { port, api = () => undefined, name = "lev"
     console.log(c ? "  ✓" : "  ✗", what, c ? "" : JSON.stringify(x ?? null).slice(0, 700));
   };
   // Prism tự ghi hai dấu này khi chạy; thiếu chúng thì thẻ của Prism luôn mang màu tối. world: bảng màu của Prism.
-  const theme = (v, world = "obsidian") => ev(`window.applyHostTheme("${v}"); document.documentElement.dataset.theme = "${v}";
+  const theme = (v, world = "obsidian") => ev(`localStorage.setItem("theme", "${v}");
+    window.applyHostTheme("${v}"); document.documentElement.dataset.theme = "${v}";
     Object.assign(document.documentElement.dataset, { agCsTheme: "${v}", agCsPalette: "${world}" })`);
   const open = async () => {
     await t.P("Page.navigate", { url: `http://127.0.0.1:${srv.address().port}/code` });
@@ -80,11 +93,17 @@ export async function openLev(entry, { port, api = () => undefined, name = "lev"
     console.log(`${n.pass} đạt, ${n.fail} lỗi`);
     process.exit(n.fail ? 1 : 0);
   };
-  /** Bấm thật vào giữa một phần tử. */
+  /** Bấm thật vào giữa một phần tử. Đợi nó đứng yên (danh sách còn cuộn, bảng còn trượt vào) như người dùng đợi. */
   const click = async (js) => {
-    const p = await ev(`(() => { const e = ${js}; if (!e) return null; e.scrollIntoView({ block: "nearest" });
-      const b = e.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; })()`);
-    if (!p) throw new Error(`không thấy ${js}`);
+    const p = await ev(`(async () => { let e = ${js}, was = ""; if (!e) return null; e.scrollIntoView({ block: "nearest" });
+      for (let i = 0; i < 40; i++) {
+        e = ${js}; if (!e) return null;
+        const b = e.getBoundingClientRect(), now = [b.x, b.y, b.width, b.height].join();
+        if (now === was) return [b.x + b.width / 2, b.y + b.height / 2];
+        was = now; await new Promise((r) => setTimeout(r, 50));
+      }
+      return [0, 0]; })()`);
+    if (!p) throw new Error(`không thấy ${js}\n${t.logs.slice(-4).join("\n")}`);
     await t.click(p[0], p[1]);
     await sleep(60);
   };

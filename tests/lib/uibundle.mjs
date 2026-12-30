@@ -28,7 +28,8 @@ export async function bundleUi(entry) {
     context: root,
     entry: file,
     target: "web",
-    cache: false,
+    // UIB_CACHE=<thư mục>: giữ phần đã dịch cho lần sau, để chạy đi chạy lại một bài thử không dịch lại cả giao diện.
+    cache: process.env.UIB_CACHE ? { type: "filesystem", cacheDirectory: process.env.UIB_CACHE } : false,
     optimization: { minimize: false },
     performance: { hints: false },
     output: { path: dir, filename: "main.js", chunkFilename: "c-[id].js", publicPath: "/b/" },
