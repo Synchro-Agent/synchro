@@ -92,7 +92,7 @@ export function SettingsDialog({ start, onClose, say, nSessions, onClearAll }: {
   const strip = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const on = strip.current?.querySelector<HTMLElement>('[aria-selected="true"]');
-    if (on) toMiddle(on);
+    if (on) toMiddle(on, "instant");
   }, []);
   const navBtn = (k: SetTab, label: string, testid: string) => (
     <button key={k} type="button" role="tab" className="cs-setdlg-tab" data-testid={testid}
