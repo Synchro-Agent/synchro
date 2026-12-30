@@ -19,7 +19,7 @@ const head = async (k) => {
 const lang = (v) => ev(`["p:uilang", "u:${u.uid}:p:uilang"].forEach((k) => localStorage.setItem(k, '"${v}"'))`);
 const VI = /[ăâđêôơưàáạảãằắặẳẵầấậẩẫèéẹẻẽềếệểễìíịỉĩòóọỏõồốộổỗờớợởỡùúụủũừứựửữỳýỵỷỹ]/i;
 // Tên phiên và tin nhắn do bài thử gõ bằng tiếng Việt: giữ nguyên ở mọi ngôn ngữ.
-const MINE = /Làm theo các bước|nháp |rồi viết/;
+const MINE = /Làm theo các bước|nháp |rồi viết|Đọc duong/;
 const vietnamese = async () => [...new Set((await ev(`(() => {
   const out = [], w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   const skip = "[data-notr], script, style, [data-ag-owned], .monaco-editor, .cs-turn, .tp-term, .cs-editor";
@@ -132,6 +132,11 @@ await L.run(async () => {
   ok(!await ev(ov), "chạm ra ngoài thì đóng");
   await openOv(); await reload();
   ok(!await ev(ov), "tải lại không tự mở đè lên hội thoại");
+  await send(`Đọc ${"duong-dan-rat-dai/".repeat(2)}${"a1B2".repeat(20)}`);
+  const wide = await ev(`(() => { const e = [...document.querySelectorAll('[data-testid="user-message-bubble"]')].at(-1);
+    return [e.scrollWidth - e.clientWidth, Math.round(e.getBoundingClientRect().right) - innerWidth]; })()`);
+  ok(wide[0] <= 0 && wide[1] <= 0, "chữ dài không dấu cách nằm gọn trong bong bóng", wide);
+  await t.shot("dien-thoai-chu-dai");
   await t.size(1440, 900);
 
   console.log("— Tiếng Anh");

@@ -179,9 +179,9 @@ html[data-ag-cs-style] .cs-row>.cs-spin{border:0}
 .cs-turn .markdown-alert>p{margin:0}
 .cs-turn .markdown-alert>.markdown-alert-title{margin-bottom:4px;font-size:.92em;letter-spacing:.01em}
 .cs-scroll{flex:1;min-height:0;overflow-y:auto}
-/* Linh vật của Prism đứng trên mép ô soạn, dấu "z" và biểu cảm của chúng bay tới 49px trên mép đó: cuộn hết cỡ thì dòng
-   cuối đứng trên khoảng này. */
-html[data-ag-cs-has-crab="1"] .cs-col{padding-bottom:48px}
+/* Linh vật của Prism đứng trên mép ô soạn, tranh của chúng (nhận chuột) cao tới 74px trên mép đó: cuộn hết cỡ thì dòng
+   cuối và hàng nút của nó đứng trên khoảng này. Lượt cuối đã tự chừa 6px. */
+html[data-ag-cs-has-crab="1"] .cs-col{padding-bottom:70px}
 /* Lề 28px: nút mục lục Prism đặt ở mép trái khung rộng tới 24px, chữ phải đứng ngoài nó. */
 .cs-col{max-width:784px;margin:0 auto;padding:8px 28px 32px;display:flex;flex-direction:column;gap:14px}
 .cs-turn{display:flex;flex-direction:column;gap:14px}
@@ -907,6 +907,8 @@ html[data-code-space][data-cs-hud] .cs-tips{visibility:hidden}
    Inline Edit. Chỉ bố cục; bề mặt (kính, thẻ) do agy-overlay / agy-card / data-testid của Prism vẽ. */
 .cs-user-in{display:flex;flex-direction:column;align-items:flex-end;gap:6px;max-width:82%;min-width:0}
 .cs-user-in [data-testid="user-message-bubble"]{max-width:100%}
+/* Khóa, đường dẫn, mã dài không có dấu cách: xuống dòng trong bong bóng, không chảy ra ngoài. */
+.cs-user-in [data-testid="user-message-content"]{min-width:0;overflow-wrap:anywhere}
 .cs-sent{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px}
 .cs-sent-img{display:block;padding:0;border:0;background:none;cursor:pointer;border-radius:10px;overflow:hidden}
 .cs-sent-img img{display:block;max-width:180px;max-height:140px;object-fit:cover}
