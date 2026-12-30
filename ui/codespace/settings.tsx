@@ -24,7 +24,7 @@ import { Badge, Card, Choice, Finding, Line, Toggle } from "./settingskit";
 import { ExtTab } from "./machine/exttab";
 import { PermTab } from "./machine/permtab";
 import { useViewPref, type StepsView } from "./viewpref";
-import type { Rules } from "./compose";
+import { RULES0, type Rules } from "./compose";
 
 type Say = (m: string) => void;
 export type SynTab = "sessions" | "perm" | "browser" | "ext" | "github" | "editor" | "run";
@@ -91,7 +91,7 @@ function SessionsTab({ cp, save, nSessions, onClearAll }: {
   cp: CodePrefs; save: (p: Partial<CodePrefs>) => void; nSessions: number; onClearAll: () => Promise<void>;
 }) {
   const [mode, setMode] = usePref("codeMode", "auto");
-  const [rules, setRules] = usePref<Rules>("codeRules", { preset: "next", custom: "" });
+  const [rules, setRules] = usePref<Rules>("codeRules", RULES0);
   const view = useViewPref();
   const [sure, setSure] = useState(false);
   const [wiping, setWiping] = useState(false);

@@ -17,6 +17,7 @@ export type Rules = { preset: string; custom: string };
 /** Tin nhắn gửi trong lúc agent đang làm: steer = đang ghép vào lượt, later = gửi thành lượt mới khi lượt xong. */
 export type Queued = { id: number; text: string; mode: "steer" | "later"; hid?: string; atts?: Att[]; files?: Sent[];
   strict?: boolean };
+export const RULES0: Rules = { preset: "none", custom: "" };
 
 /** Cửa sổ ngữ cảnh khi chưa biết model nào sẽ trả lời (Tự động, model của gói), tính bằng token. */
 export const MAX_TOK = 128_000;

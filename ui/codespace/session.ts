@@ -33,7 +33,7 @@ import { ls } from "../userscope";
 import { keepDraft, readDraft } from "../formdraft";
 import { tf, tr } from "../i18n";
 import {
-  afterDone, ctxRoom, histOf, KEEP_TURNS, MAX_TOK, nextLater, ruleText, sentNote, steerDelivered, steerRefused,
+  afterDone, ctxRoom, histOf, KEEP_TURNS, MAX_TOK, nextLater, RULES0, ruleText, sentNote, steerDelivered, steerRefused,
   SUMMARY_SYS, systemFor, toSummarize, transcript, userContent, type Att, type Ctx, type Queued, type Rules, type Sent,
 } from "./compose";
 import { draftFollows, keepQueue, keptQueue, undelivered } from "./solid/drafts";
@@ -68,7 +68,6 @@ type Opts = {
 
 // Lượt đã lưu mà chưa xong: coi là xong để hiện, nhưng nhớ lại để hỏi máy chủ phần còn thiếu.
 const settle = (n: CNode): CNode => (n.auto && !n.done ? n : closeFolded({ ...n, done: true }));
-const RULES0: Rules = { preset: "none", custom: "" };
 const PERM_DRAFT = "codePerm";
 
 /** Phiên mới vừa có mã (tin đầu tiên, Terminal, thư mục trên máy): quyền đã chọn trước đó theo sang phiên. */
