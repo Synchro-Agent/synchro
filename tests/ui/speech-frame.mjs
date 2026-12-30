@@ -71,6 +71,12 @@ try {
   await step("1. Trang trống: nút khóa, mẫu, gõ chữ thì có giá", async () => {
     await tts([]);
     ok(await has(".sx-act .sx-btn.big:disabled"), "chưa có chữ: nút chính khóa");
+    // Tâm của hàng trên là --hdr-c ở mọi trang: 34px trên web, 26px trong app Mac để ngang nhóm đèn cửa sổ.
+    const row = await t.ev(`(() => { const c = parseFloat(getComputedStyle(document.documentElement)
+      .getPropertyValue("--hdr-c")); return [...document.querySelectorAll(".sx-top button")].map((e) => {
+      const r = e.getBoundingClientRect(); return r.top + r.height / 2 - c; }); })()`);
+    ok(row.length > 6 && row.every((y) => Math.abs(y) < 1), "nút ở hàng trên cùng tâm với hàng trên của mọi trang",
+      row);
     await lab.press("Kể một câu chuyện");
     ok((await text(".sx-paper")).length > 40, "bấm một mẫu: chữ vào trang", await text(".sx-paper"));
     await lab.type(".sx-paper", STORY);
@@ -383,7 +389,8 @@ try {
       options: [{ value: "digits", label: "Chữ số (42)" }, { value: "words", label: "Bằng chữ (bốn mươi hai)" }] }];
     await lab.open("stt", "file"); await lab.file("hop.wav");
     const rack = await text(".sx-rack");
-    ok(/Cách viết số Mặc định/.test(rack), "thông số mà hãng không nói mặc định: để hãng tự chọn, không để trống", rack);
+    ok(/Cách viết số Mặc định/.test(rack), "thông số mà hãng không nói mặc định: để hãng tự chọn, không để trống",
+      rack);
     state.items = [item("t1", "stt", "Họp tuần", 18, { meta: { lang: "vie" } })];
     await lab.open("stt", "file"); await openMade("Họp tuần");
     await lab.type(".sx-nm input", "Chị Lan");
@@ -451,7 +458,7 @@ try {
         .map((x) => x.data), ...["aria-label", "title", "placeholder"].map((a) => e.getAttribute(a) ?? "")])
       .filter((x) => ${VI}.test(x))`;
     const NAMES = /Mai Anh|Hoàng Nam|Út Miền Tây|Bác Sáu|Khớp môi|Nhận biết giọng AI/g;
-    for (const [w, h] of [[1440, 900], [390, 844]]) {
+    for (const [w, h] of [[1440, 900], [1024, 768], [390, 844]]) {
       lab.reset(); await t.size(w, h, w < 500);
       await tts([...READS(), ...state.items], { lang: "en" });
       const seen = [...await t.ev(left), ...await t.ev(LAYOUT)];
