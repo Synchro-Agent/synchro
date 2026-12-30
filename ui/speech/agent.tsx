@@ -117,11 +117,15 @@ export function AgentTool({ say, go, voice: shared }: ToolProps) {
     const r = { ac: new AbortController(), free: takeMic((why) => end(undefined, why)) }, { signal } = r.ac;
     run.current = r; turns.current = []; said.current = ""; told.current = ""; secs.current = 0;
     setLines([]); setSec(0); setPhase("connecting"); setMicErr(""); made.setActive("");
-    const fail = (text: string) => { run.current = null; r.free(); r.ac.abort(); setPhase("idle"); say(text); };
+    // Lỗi micro nằm lại trên trang cho tới lần gọi sau, nên không báo thêm một lần ở góc.
+    const fail = (text: string, mic: boolean) => {
+      run.current = null; r.free(); r.ac.abort(); setPhase("idle");
+      if (mic) setMicErr(text); else say(text);
+    };
     // Mở thử micro trước: trình duyệt chặn thì nói rõ cách cho phép ngay trên trang, không để nút đứng im.
     const bad = await checkMic();
     if (signal.aborted) return;
-    if (bad) { setMicErr(bad); fail(bad); return; }
+    if (bad) { fail(bad, true); return; }
     try {
       const s = await post<{ value?: string; url: string; model: string; voice: string; cascade?: boolean;
         hold?: string;
@@ -156,8 +160,7 @@ export function AgentTool({ say, go, voice: shared }: ToolProps) {
       const name = (e as { name?: string } | null)?.name ?? "", mic = micError(e);
       const text = /^(NotAllowed|NotFound|NotReadable|Security|Overconstrained|Abort)Error$/.test(name)
         ? mic : (e as Error).message || mic;
-      if (text === mic) setMicErr(text);
-      fail(text);
+      fail(text, text === mic);
     }
   };
 

@@ -26,6 +26,7 @@ export async function partsOf(id: string, url: string): Promise<Part[]> {
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
   const JSZip = (await import("jszip")).default, zip = await JSZip.loadAsync(await r.blob());
   const files = Object.values(zip.files).filter((f) => !f.dir && MIME[ext(f.name)] && !f.name.startsWith("__MACOSX"));
+  if (!files.length) throw new Error("gói không có tệp âm thanh nào");
   const parts = await Promise.all(files.map(async (f) => ({
     id: `${id}:${f.name}`, name: partName(f.name, files.length === 2), file: f.name.split("/").pop()!,
     url: URL.createObjectURL(new Blob([await f.async("arraybuffer")], { type: MIME[ext(f.name)] })),

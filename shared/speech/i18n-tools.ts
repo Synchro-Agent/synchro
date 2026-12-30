@@ -66,7 +66,8 @@ export const TOOLS_VI2EN: Record<string, string> = {
   "Ẩn hình": "Hide video", "Xem hình": "Show video",
   "Hình của video, chạy cùng tiếng": "The video, in step with the sound",
   "Lồng tiếng cho video nào?": "Which video?",
-  "Giữ giọng và cảm xúc người nói. {n} thứ tiếng.": "Keeps the speaker's voice and emotion. {n} languages.",
+  "Giữ giọng và cảm xúc người nói. {n} thứ tiếng.":
+    "Keeps the speaker's voice and emotion. {n} language|Keeps the speaker's voice and emotion. {n} languages.",
   "Lồng tiếng ‹Speech›": "Dub", "Thêm thứ tiếng": "Add a language", "Tiếng gốc": "Spoken in",
   "Số người nói": "Speakers", "Giữ nhạc nền": "Keep background music", "Gắn watermark": "Add a watermark",
   "Tắt thì tốn thêm {n}%": "Turning it off costs {n}% more", "Đoạn cần lồng": "Part to dub",
@@ -76,7 +77,8 @@ export const TOOLS_VI2EN: Record<string, string> = {
   "còn khoảng {n} phút": "about {n} min left", "còn dưới một phút": "under a minute left",
   "Rời trang vẫn chạy, xong sẽ báo.": "Keeps going if you leave. You get a notice.",
   "Lâu hơn dự kiến, vẫn đang chạy": "Taking longer than expected, still running",
-  "Chọn ít nhất một thứ tiếng.": "Pick at least one language.", "Đang lồng {n} thứ tiếng": "Dubbing {n} languages",
+  "Chọn ít nhất một thứ tiếng.": "Pick at least one language.",
+  "Đang lồng {n} thứ tiếng": "Dubbing {n} language|Dubbing {n} languages",
   "Đang lồng tiếng": "Dubbing", "Video gốc nằm ở liên kết đã dán": "The original is at the link you pasted",
 
   // Tách nhạc
@@ -263,5 +265,6 @@ export const TOOLS_VI2EN: Record<string, string> = {
   "Đang mở từ điển": "Opening the dictionary",
   "Đã bắt đầu huấn luyện. Vài giờ nữa giọng dùng được.": "Training has started. The voice is ready in a few hours.",
   "Đã lưu giọng “{name}”": "Voice “{name}” saved", "Đã đọc xong, có thay đổi mới": "Checked; there are changes",
-  "Đã đổi người dùng giọng này": "Changed who can use this voice", "đã trở lại": "back", "Trầm": "Low",
+  "Đã đổi người dùng giọng này": "Changed who can use this voice", "đã trở lại": "back",
+  "gói không có tệp âm thanh nào": "there is no audio file in it", "Trầm": "Low", "thô": "raw", "điện thoại": "phone",
 };

@@ -17,7 +17,8 @@ import { SourceRow, fits, sizeText, useSourceFile, type SourceProps } from "./so
 import type { Peaks } from "./wave";
 import type { Words } from "./words";
 
-export const secOfItem = (it: Item) => Number(it.meta.dur ?? it.meta.seconds ?? 0) || undefined;
+/** Tiếng động ghi độ dài ở duration, nhạc ở seconds, còn lại ở dur. */
+export const secOfItem = (it: Item) => Number(it.meta.dur ?? it.meta.seconds ?? it.meta.duration ?? 0) || undefined;
 const plays = (it: Item) => !!it.url && /^(audio|video)\//.test(it.mime ?? "");
 export function itemLane(it: Item, o: Partial<Lane> & { name: string }): Lane {
   const m = it.meta as { peaks?: Peaks; words?: Words; text?: string };
