@@ -146,8 +146,8 @@ export function DictTool({ say, voice }: ToolProps) {
       <H2 right={<button type="button" className="sx-lk" onClick={() => fresh()}>{trc("Tạo",
         "từ điển")}</button>}>Từ điển</H2>
       {list?.map((d) => { const here = edit?.id === d.id; return (
-        <div key={d.id} data-notr><Toggle label={d.name} checked={sel.some((s) => s.id === d.id)} onChange={() => flip(d)}
-          hint={here ? tf("{n} từ, đang mở", { n: d.count }) : <button type="button" className="sx-lk"
+        <div key={d.id} data-notr><Toggle label={d.name} checked={sel.some((s) => s.id === d.id)}
+          onChange={() => flip(d)} hint={here ? tf("{n} từ, đang mở", { n: d.count }) : <button type="button" className="sx-lk"
             onClick={() => void open(d)}>
             {tf("{n} từ", { n: d.count })}, {tr("mở")}</button>} /></div>); })}
     </section>
