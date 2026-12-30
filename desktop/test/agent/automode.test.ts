@@ -128,3 +128,25 @@ test("Tự động + vừa đọc nội dung lạ: eval, ống base64 vào sh, p
     await t.close();
   }
 });
+
+test("Phiên Levitate chưa mở thư mục: lệnh chạy trong thư mục nháp; Toàn quyền không hỏi, ghi ra ngoài thì vẫn hỏi",
+  async () => {
+  const t = testCore({ mode: "auto" });
+  const sh = (command: string) => t.core.invoke(env({ tool: "shell_run", conv: "code-7", taint: true,
+    input: { command, why: "thử" } }), new AbortController().signal, () => {});
+  try {
+    t.core.setFull(true);
+    const own = t.core.draftDir("code-7");
+    const r = await sh("echo xong > mot.txt && pwd");
+    assert.ok(r.ok && r.content.includes(own), JSON.stringify(r));
+    assert.equal(fs.readFileSync(path.join(own, "mot.txt"), "utf8"), "xong\n");
+    assert.equal(t.cards.length, 0);
+    const f = path.join(tmpDir("ngoai"), "hai.txt");
+    const p = sh(`echo xong > ${f}`);
+    assert.ok(await answer(t, "deny"), "ghi ra ngoài sau nội dung lạ phải hỏi, cả ở Toàn quyền");
+    assert.equal((await p).ok, false);
+    assert.equal(fs.existsSync(f), false);
+  } finally {
+    await t.close();
+  }
+});

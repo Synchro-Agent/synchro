@@ -96,7 +96,8 @@ export function shellTools(d: ShellDeps): LocalTool[] {
   const cwdOf = (ctx: ToolCtx, input: Record<string, unknown>, cur?: string) => {
     const c = str(input.cwd);
     if (c) return path.resolve(cur ?? os.homedir(), expandHome(c));
-    return cur ?? ctx.grants()[0]?.root ?? os.homedir();
+    // Phiên Levitate chưa mở thư mục nào chạy trong thư mục nháp của nó: tệp model tạo không rơi vào thư mục nhà.
+    return cur ?? ctx.grants()[0]?.root ?? (isCodeKey(ctx.env.conv) ? ctx.draftDir : os.homedir());
   };
   // Tab của đoạn chat: dùng lại nếu còn sống; không thì mở tab mới "Synchro · <đoạn chat>".
   const tabFor = async (ctx: ToolCtx, cwd: string, fresh = false): Promise<TabInfo> => {
