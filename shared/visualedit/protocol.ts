@@ -12,6 +12,7 @@ export type FromPage =
   | { t: "key"; k: "undo" | "redo" | "esc" | "del" }
   | { t: "open"; href: string }
   | { t: "at"; x: number; y: number }
+  | { t: "shot"; jpeg: string }
   | { t: "err"; m: string };
 
 const rec = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v)
@@ -59,6 +60,8 @@ export function parseMsg(v: unknown): FromPage | null {
     case "key": return o.k === "undo" || o.k === "redo" || o.k === "esc" || o.k === "del" ? { t: "key", k: o.k } : null;
     case "open": return { t: "open", href: str(o.href, 2000) };
     case "at": return { t: "at", x: num(o.x), y: num(o.y) };
+    case "shot": return { t: "shot", jpeg: typeof o.jpeg === "string" && o.jpeg.length < 6e6
+      && /^data:image\/jpeg;base64,[\w+/=]+$/.test(o.jpeg) ? o.jpeg : "" };
     case "err": return { t: "err", m: str(o.m, 400) };
     default: return null;
   }

@@ -55,10 +55,10 @@ export class EditSession {
       dup: () => void this.node({ k: "dup" }), del: () => void this.node({ k: "del" }),
       up: (n) => this.h.send({ t: "up", n }),
       scope: (all) => { this.all = all; },
-      ask: (said) => this.pick && this.h.ask(askAbout(this.pick, said, this.h.page())),
+      ask: (said) => this.pick && this.h.ask(askAbout(this.pick, said, this.h.page(), this.h.t)),
       tryVars: (vars) => this.h.send({ t: "vars", vars }),
       setVars: (list) => void this.setVars(list),
-      askVars: () => { this.wait(true); this.h.ask(askVars(this.h.page())); },
+      askVars: () => { this.wait(true); this.h.ask(askVars(this.h.page(), this.h.t)); },
     });
     this.freshLook();
   }
@@ -104,8 +104,10 @@ export class EditSession {
     this.tail = p;
     return p;
   }
-  private wait(on: boolean) { this.waiting = on; this.ui.note(on ? "ask" : "", on ? this.h.t("Đang nhờ Levitate") : "");
-    }
+  private wait(on: boolean) {
+    this.waiting = on;
+    this.ui.note(on ? "ask" : "", on ? this.h.t("Đang nhờ Levitate") : "");
+  }
   private freshLook() {
     this.h.writer.look().then((l) => this.ui.look(l), (e: unknown) => console.warn("[visualedit] biến màu", e));
   }
@@ -125,7 +127,7 @@ export class EditSession {
     this.h.send({ t: "back" });
     if ("error" in r) { this.ui.note("bad", this.h.t("Tệp không còn nữa.")); return null; }
     this.wait(true);
-    this.h.ask(askDo(p, [op], this.h.page()));
+    this.h.ask(askDo(p, [op], this.h.page(), this.h.t));
     return null;
   }
   private style(prop: StyleProp, value: string) {

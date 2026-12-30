@@ -333,7 +333,8 @@ export function pagePicker(post, opt) {
       let e = sel;
       for (let i = 0; i < Number(m.n) && e; i++) e = e.parentElement;
       if (fine(e)) choose(e);
-    } else if (m.t === "again") { if (sel) post({ t: "pick", pick: about(sel) }); }
+    } else if (m.t === "shot") return sel;
+    else if (m.t === "again") { if (sel) post({ t: "pick", pick: about(sel) }); }
     else if (m.t === "style") style(String(m.prop), String(m.value ?? ""));
     else if (m.t === "back") undo(m.prop ? String(m.prop) : "");
     else if (m.t === "keep") temp.clear();
@@ -347,10 +348,9 @@ export function pagePicker(post, opt) {
   };
 }
 
-/** Khung xem trước do Synchro dựng: nối với trang ngoài qua một cổng riêng mà mã của trang không thấy,
-  báo lỗi của trang,
- *  và chuyển cú bấm vào liên kết trong dự án ra ngoài để mở đúng tệp.
- *  @param {typeof pagePicker} picker  @param {{ ch: string, rev: string, props: string[] }} o */
+/** Khung xem trước do Synchro dựng: nối với trang ngoài qua một cổng riêng mà mã của trang không thấy, báo
+ *  lỗi của trang, và chuyển cú bấm vào liên kết trong dự án ra ngoài để mở đúng tệp.
+ *  @param {typeof pagePicker} picker  @param {{ ch: string, rev: string, props: string[], lib: string }} o */
 export function frameBoot(picker, o) {
   document.currentScript?.remove();
   // Hàm gốc, lấy trước mọi mã của trang: trang thay chúng thì cũng không chạm được vào cổng.
@@ -366,6 +366,28 @@ export function frameBoot(picker, o) {
   const early = [];
   const post = (m) => { if (port) apply(send, port, [m]); else if (early.length < 50) early.push(m); };
   const run = picker(post, o);
+  // Ảnh của phần tử đang chọn, gửi kèm khi nhờ model. Trang chặn script ngoài thì không có ảnh.
+  const shoot = (el) => {
+    const fail = () => post({ t: "shot", jpeg: "" });
+    if (!el) { fail(); return; }
+    const go = () => {
+      const w = Math.max(1, el.getBoundingClientRect().width);
+      window.htmlToImage.toJpeg(el, { quality: 0.85, pixelRatio: Math.min(2, 1200 / w), skipFonts: true,
+        backgroundColor: el.localName === "body" ? undefined : ground(el) })
+        .then((jpeg) => post({ t: "shot", jpeg }), fail);
+    };
+    if (window.htmlToImage) { go(); return; }
+    const s = document.createElement("script");
+    s.src = o.lib; s.onload = go; s.onerror = fail;
+    document.head.append(s);
+  };
+  const ground = (el) => {
+    for (let e = el; e; e = e.parentElement) {
+      const c = getComputedStyle(e).backgroundColor;
+      if (c && !/^(?:transparent|rgba\(.*, 0\))$/.test(c)) return c;
+    }
+    return "#fff";
+  };
   const first = (ev) => {
     if (from(ev) !== top || dataOf(ev)?.sx !== o.ch) return;
     apply(stop, ev, []);
@@ -374,7 +396,9 @@ export function frameBoot(picker, o) {
     port = p;
     apply(hear, port, [(e) => {
       const m = dataOf(e);
-      if (m?.t === "slide") window.__sxGo?.(Number(m.to) || 0); else run(m);
+      if (m?.t === "slide") window.__sxGo?.(Number(m.to) || 0);
+      else if (m?.t === "shot") shoot(run(m));
+      else run(m);
     }]);
     for (const m of early.splice(0)) post(m);
   };

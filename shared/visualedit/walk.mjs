@@ -61,7 +61,7 @@ export function walker(fs, path, root) {
     },
     /** Trang, ảnh, PDF xem được, mới sửa đứng trước; và lệnh chạy máy chủ dev nếu dự án cần. */
     pages() {
-      const SEE = /\.(?:html?|svg|png|jpe?g|webp|avif|gif|pdf)$/i, list = files(root, true);
+      const SEE = /\.(?:html?|svg|png|jpe?g|webp|avif|gif|pdf|docx|xls[xm]|csv|pptx)$/i, list = files(root, true);
       const pages = list.filter((p) => SEE.test(p)).map((p) => ({ path: rel(p), at: stat(p)?.mtimeMs ?? 0,
         size: stat(p)?.size ?? 0 })).sort((a, b) => b.at - a.at).slice(0, 200);
       const dev = [];

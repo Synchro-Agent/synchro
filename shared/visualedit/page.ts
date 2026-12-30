@@ -2,13 +2,19 @@
 // ở đâu, đặt bộ chỉ phần tử làm script đầu tiên, và đổi địa chỉ bắt đầu bằng "/" về gốc của thư mục đang xem.
 // Tệp nguồn không bao giờ bị ghi từ bản này.
 import { kindOf, parseHtml } from "./html";
+import { sum } from "./engine";
+import { frameBoot, pagePicker } from "./picker.mjs";
 import { splice } from "./text";
 import { each } from "./tree";
-import type { Edit } from "./types";
+import { type Edit, STYLE_PROPS } from "./types";
 
 export const AT = "data-sx-at";
 const PLAIN = new Set(["html", "head", "meta", "link", "base", "script", "style", "title", "noscript"]);
 const URLS = new Set(["src", "href", "poster", "action", "data", "xlink:href"]);
+
+/** Script của bộ chỉ phần tử cho khung mang mã kênh ch, dựng từ nội dung src. lib: thư viện chụp ảnh phần tử. */
+export const pickerScript = (ch: string, src: string, lib: string) => `<script>(${String(frameBoot)})(${
+  String(pagePicker)},${JSON.stringify({ ch, rev: sum(src), props: STYLE_PROPS, lib })})</script>`;
 
 /** head: đoạn chèn ngay trước mọi script của trang. root: thay cho "/" ở đầu địa chỉ ("" thì để nguyên). */
 export function pageHtml(src: string, o: { head?: string; root?: string; path?: string } = {}): string {
