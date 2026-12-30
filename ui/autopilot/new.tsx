@@ -60,7 +60,11 @@ function useNew({ say, onMade }: NewProps) {
       // Cùng múi giờ tờ việc sẽ lưu, để "9h sáng mai" của bộ lên kế hoạch chạy đúng giờ đã nói.
       const { plan: p, model } = await api<{ plan: Plan; model: string | null }>("POST", "/api/tasks/plan",
         { text, tz: formZone(lastTz) });
-      setNow({ d: draftOf(p, { lastTz, code }), notes: { approvals: p.approvals, needs: p.needs }, guess: !model });
+      const notes = { approvals: p.approvals, needs: p.needs };
+      const made = { d: draftOf(p, { lastTz, code }), notes, guess: !model };
+      // Người dùng có thể đã mở thứ khác trong lúc chờ: giữ ngay ở đây, quay lại "Việc mới" là thấy kế hoạch.
+      keepDraft(NEW, { ...made.d, notes: made.notes, guess: made.guess });
+      setNow(made);
     } catch (e) { say(tr((e as Error).message)); }
     setBusy("");
   };
