@@ -104,7 +104,8 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi, onMac 
   const [rules, setRules] = usePref<Rules>("codeRules", RULES0);
   const viewDef = useViewPref();
   const permNow: Perm = perm ?? {
-    mode: cp ? (cp.permMode === "auto" && !cp.allowBypass ? "edits" : cp.permMode) : "auto", allow: [],
+    // Toàn quyền và Tự động cùng cần cho phép ở Cài đặt; trên máy Mac thì Toàn quyền do app giữ (machine/mode.ts).
+    mode: !cp ? "auto" : !cp.allowBypass && cp.permMode !== "ask" ? "edits" : cp.permMode, allow: [],
   };
   const styleNow: CodeStyle = style ?? cp?.style ?? "default";
   const permRef = useRef(permNow); permRef.current = permNow;
@@ -115,9 +116,9 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi, onMac 
   const metaRef = useRef(onMeta); metaRef.current = onMeta;
   const uiRef = useRef(onUi); uiRef.current = onUi;
   const ctxRef = useRef(ctx); ctxRef.current = ctx;
-  const loadedSid = useRef<number | null | undefined>(undefined);
   const nodesRef = useRef(nodes); nodesRef.current = nodes;
   const macRef = useRef(!!onMac); macRef.current = !!onMac;
+  const loadedSid = useRef<number | null | undefined>(undefined);
   const gen = useRef(0);
   const abort = useRef<AbortController | null>(null);
   const live = useRef<number | null>(null);
@@ -153,13 +154,13 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi, onMac 
     ...all.filter((x) => x.sid !== s), ...f(all.filter((x) => x.sid === s)).map((x) => ({ ...x, sid: s })),
   ]);
 
-  const apply = (s: Record<string, unknown> | null) => {
   useEffect(() => { keepQueue(queue); }, [queue]);
   useEffect(() => {
     if (kept.lost.length) say(tf("Tệp {names} của tin chờ không còn sau khi tải lại trang. Hãy đính kèm lại nếu cần.",
       { names: kept.lost.join(", ") }));
   }, [kept, say]);
 
+  const apply = (s: Record<string, unknown> | null) => {
     skipPush.current = true;
     rawRef.current = s;
     // Làm gọn bị ngắt giữa chừng (tải lại trang) thì chưa có bản tóm tắt: bỏ lượt đó, hội thoại vẫn nguyên.
@@ -232,7 +233,6 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi, onMac 
     // Tin steer còn chờ khi luồng đã đóng (mất kết nối trước sự kiện "done"): gửi sau, không mất.
     qFor(s, (q) => afterDone(q, []));
     metaRef.current(s, { running: false });
-  };
     void checkKeys(id, s);
   };
   // Phiên không có nhãn khóa nào thì không hỏi máy chủ.
@@ -252,6 +252,7 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi, onMac 
       patchNode(id, (x) => ({ ...closeFolded(foldAgentEvent(x, { t: "text", text: `\n\n${note}` })), done: true }));
       say(note);
     } catch (e) { console.warn("[code-space] chưa kiểm tra được khóa đã ẩn trong tệp", e); }
+  };
   // Mở phiên: lượt còn ở máy chủ (đang chạy, hay xong khi không ai xem) thì nhận lại từ đầu và theo dõi tiếp.
   // force: vừa bị từ chối vì phiên đang có lượt; lượt đó có thể đã xong ngay sau đó, vẫn lấy kết quả về.
   const resume = async (s: number, undone: Set<number>, force = false) => {
@@ -304,9 +305,8 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi, onMac 
     const undone = new Set(((s?.nodes as CNode[] | undefined) ?? []).filter((n) => !n.done).map((n) => n.id));
     apply(s);
     setLoaded(true);
-    if (sid === null) return;
     setAsking(sid !== null);
-    if (!s && codePrefsNow()?.sync !== false) {
+    if (sid === null) return;
     // Hỏi xong máy chủ: tin nhắn thêm đã vào lượt thì bỏ, chưa vào mà lượt không còn chạy thì thành tin gửi sau.
     const go = async () => {
       await resume(sid, undone);
@@ -314,6 +314,7 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi, onMac 
       qFor(sid, (q) => afterDone(undelivered(q, nodesRef.current), []));
       setAsking(false);
     };
+    if (!s && codePrefsNow()?.sync !== false) {
       void getServerSession(sid).then((r) => {
         if (loadedSid.current !== sid) return;
         if (r?.data) {
@@ -391,10 +392,10 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi, onMac 
       mode: cur.mode, text: cur.user, atts: cur.atts, style: styleRef.current, strict: strictRef.current,
       rule: ruleText(rulesRef.current), ctx: liveCtx(), room: roomFor(hist), ...extra,
     });
-
   // Chỗ còn lại cho tệp ngữ cảnh ở model đang chọn, sau phần hội thoại sẽ gửi (ước 3 chữ một token).
   const roomFor = (hist: CNode[]) => ctxRoom(modelCtx(model) ?? MAX_TOK,
     hist.reduce((n, x) => n + userContent(x).length + x.ai.length, 0) / 3);
+
   // Máy chủ từ chối vì phiên đang có lượt (tab hay thiết bị khác): không phải lỗi. Tin của người dùng vào hàng chờ,
   // trang nối vào lượt đang chạy (thấy chữ, bấm được Dừng), lượt đó xong thì tin tự gửi.
   const joinRun = async (s: number, cur: CNode) => {
@@ -785,9 +786,9 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi, onMac 
       say((e as Error).message);
     }
   };
-  return {
   /** Phiên đã bị xóa: bỏ tin chờ của nó, không để chúng gửi vào phiên khác hay sống lại sau khi tải trang. */
   const forget = (ids: number[]) => setQueue((q) => q.filter((x) => !ids.includes(x.sid)));
+  return {
     path, busy, loaded, hasSession: sid !== null, perm: permNow, setPermMode, resetAllow, send, stop, steer, answer,
     wsRetry, wsSkip, queue: mine, unqueue, mode, setMode, rules, setRules, style: styleNow,
     setStyle: (v: CodeStyle) => { picked.current.add("style"); setStyle(v); },
