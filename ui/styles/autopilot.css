@@ -122,6 +122,7 @@ html[data-theme=dark] .au{--au-solid:color-mix(in srgb,var(--ds-plate) 96%,var(-
   font-size:var(--fs-label);cursor:pointer}
 .au-more:hover{color:var(--ds-ink)}
 .au-old{margin-top:14px}
+.au-st+.au-old{display:flex;margin:0 auto}
 
 /* Dấu trạng thái: hình trước, màu sau */
 .au-mk{display:grid;place-items:center;width:16px;height:16px;color:var(--ds-muted)}
@@ -314,7 +315,8 @@ html[data-theme=dark] .au{--au-solid:color-mix(in srgb,var(--ds-plate) 96%,var(-
   .au[data-open]>:is(.au-top,.verify-banner){display:none}
   .au[data-open] .au-panel{padding-top:env(safe-area-inset-top);border-radius:0}
   /* Cả tờ cùng cuộn, dải đầu cuộn theo để nhường chỗ cho danh sách. */
-  .au-panel.today:not(.cover){overflow-y:auto}
+  /* Chân danh sách dính ở đáy: dòng được đưa vào tầm nhìn bằng bàn phím dừng ở trên nó, không nằm khuất phía sau. */
+  .au-panel.today:not(.cover){overflow-y:auto;scroll-padding-bottom:64px}
   .au-panel.today:not(.cover) .au-cols{flex:1 0 auto}
   .au-panel.today:not(.cover) .au-ls{overflow:visible}
   .au-panel.today .au-ft{position:sticky;bottom:0;z-index:3;background:var(--au-solid)}
