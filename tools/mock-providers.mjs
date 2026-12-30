@@ -608,6 +608,9 @@ function reply(provider, id, msgs, maxTokens, effort, sys = "") {
   // (tests/ui/render-perf.mjs, blueprint B2). Tên khác #longtext của CLI giả lập (tools/mock-cli/agy) để không bắt nhầm.
   if (/#longmd\b/.test(q)) return { text: longMd(), q };
   if (/#hostmd\b/.test(q)) return { text: hostMd(), q };
+  // "#khoi=<đường dẫn>|<một dòng code>": một code block có tên tệp, để thử nút Chấp nhận của nó.
+  { const k = /#khoi=(\S+?)\|(.+)/.exec(q);
+    if (k) return { text: `Mình sửa tệp này.\n\n\`\`\`ts\n// filepath: ${k[1]}\n${k[2]}\n\`\`\``, q }; }
   // Đường dẫn tệp viết trần trong câu trả lời: trang xem tệp Omni của Prism bắt lấy (tests/prism-host/omni-ch2-4.mjs).
   if (/#omnilink\b/.test(q)) {
     return { text: "Trang mẫu nằm ở trang/index.html, kiểu chữ ở trang/a.css và bảng số liệu ở trang/bang.csv cả.", q };
@@ -674,7 +677,7 @@ const SIDE = /^(Việc cần tự động hóa:|Đoạn chat cần (chưng cất
 const capsFor = (sys, q, msgs, tools, none) => {
   if (stallNow(q, msgs)) return { text: "Mình sẽ mở trình duyệt và làm ngay." };
   // lệnh thử / lời gọi của bộ não: trả lời ở reply
-  if (q.includes("#media") || q.includes("#cxlink") || /#(longmd|hostmd|omnilink)\b/.test(q) || SIDE.test(q)) {
+  if (q.includes("#media") || q.includes("#cxlink") || /#(longmd|hostmd|omnilink|khoi)\b/.test(q) || SIDE.test(q)) {
     return null;
   }
   // "#tool=tên" ép gọi đúng công cụ đó trước mọi câu trả lời mẫu (trừ lệnh thử sửa artifact #rev).

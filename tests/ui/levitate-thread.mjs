@@ -1,5 +1,5 @@
 // Luồng hội thoại của không gian Levitate (/code) trên giao diện thật với dev:mock: giai đoạn của chế độ Tự động, code
-// block có tên tệp và So sánh thay đổi với lượt trước, chép / thử lại câu trả lời, Alt+↑/↓ giữa các code block, bôi
+// block có tên tệp và So sánh thay đổi với lượt trước, chép / thử lại câu trả lời, bôi
 // chọn trong code block (giải thích, Inline Edit ⌘K) thành đoạn trích có số dòng, sửa tin thành nhánh mới và chuyển
 // nhánh ‹ 1/2 ›, kiểu xem Bình thường / Suy nghĩ / Chi tiết, "Đã làm trong …", danh sách việc gọn trên ô soạn khi đang
 // chạy, câu hỏi duyệt với lời dặn "Bảo làm khác…", xuất .md, tệp đã gửi vẫn hiện sau khi tải lại trang.
@@ -156,7 +156,7 @@ try {
   const diff = await ev(`[...${lastTurn}.querySelectorAll("[data-cb] .cb-tools button")]
     .find((b) => b.querySelector(".cb-pm"))?.disabled`);
   ok(diff === false, "lượt sau so sánh được với code block của lượt trước", diff);
-  // Alt+↑/↓ thuộc về Prism (nhảy giữa các tin nhắn của bạn); kiểm ở tests/prism-host, chủ nhà không bắt phím đó.
+  // ⌥↑ / ⌥↓ giữa các lượt: tests/ui/levitate-keep.mjs.
 
   console.log("— bôi chọn trong code block");
   const picked = await selectIn(1, 30, 75);

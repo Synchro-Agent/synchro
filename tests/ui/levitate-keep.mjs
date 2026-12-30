@@ -7,59 +7,10 @@
 // - Giao diện tiếng Anh không sót chữ tiếng Việt; Dock của Prism nói lý do thay cho nút Cài gói của Windows.
 // - Prism không tới được: lời chào không nằm dưới ô soạn, có lời báo.
 // Chạy tay: SYNCHRO_URL=http://localhost:3300 node tests/ui/levitate-keep.mjs   LEVITATE_SHOTS=<thư mục>: giữ ảnh.
-import { mkdirSync } from "node:fs";
-import os from "node:os";
-import { openChrome, sleep } from "../lib/cdp.mjs";
-import { tempUser } from "../lib/tempuser.mjs";
+import { B, openLive, seq, sleep } from "../lib/levlive.mjs";
 
-const B = process.env.SYNCHRO_URL ?? "http://localhost:3200";
-const SHOTS = process.env.LEVITATE_SHOTS ?? `${os.tmpdir()}/synchro-ui/levitate-keep`;
-mkdirSync(SHOTS, { recursive: true });
-let pass = 0, fail = 0;
-const ok = (c, n, x = "") => {
-  if (c) pass++; else fail++;
-  console.log(c ? "  ✓" : "  ✗", n, c ? "" : JSON.stringify(x ?? null).slice(0, 700));
-};
-const u = await tempUser(B, "lvkeep", { fullPerms: true, verified: true });
-await u.api("PATCH", "/api/code/prefs", { permMode: "auto", suggest: false });
-const port = Number(process.env.CDP_PORT ?? 9668);
-const t = await openChrome({ base: B, port, name: "levitate-keep", shots: SHOTS });
-const { ev } = t, J = JSON.stringify;
-const must = async (expr, ms, what) => {
-  if (!(await t.until(expr, ms))) throw new Error("chờ mãi: " + (what ?? expr));
-};
-const tid = (x) => `document.querySelector('[data-testid="${x}"]')`;
-const click = async (js, what = js) => {
-  await must(`!!${js}`, 15000, what);
-  const p = await ev(`(() => { const e = ${js}; e.scrollIntoView({ block: "nearest" });
-    const b = e.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; })()`);
-  await t.click(p[0], p[1]); await sleep(250);
-};
-const esc = async () => { await t.key("Escape", "Escape", 27); await sleep(250); };
-const editor = () => ev(`${tid("cs-editor")}.innerText.trim()`);
-const go = async (url) => {
-  await t.P("Page.navigate", { url: "about:blank" }); await sleep(200);
-  await t.P("Page.navigate", { url: B + url });
-  await must(`!!${tid("cs-editor")} && !document.querySelector(".cs-cover")`, 60000, "Levitate mở");
-  await sleep(700);
-};
-const reload = async () => {
-  // Trang cũ còn trả lời một lúc sau lệnh tải lại: chờ tới khi dấu của nó mất.
-  await ev("window.cu = 1"); await t.P("Page.reload", {});
-  await must(`!window.cu && !!${tid("cs-editor")} && !document.querySelector(".cs-cover")`, 60000, "tải lại");
-  await sleep(800);
-};
-const rowBy = (name) => `[...document.querySelectorAll('[data-testid="conversation-row-sidebar"]')]
-  .find((e) => e.innerText.includes(${J(name)}))`;
-const sid = () => ev(`Number(/s=(\\d+)/.exec(location.hash)?.[1] ?? 0)`);
-const ws = (op, id, body = {}) => u.api("POST", "/api/ws", { op, sid: String(id), ...body });
-const send = async (text) => {
-  await click(tid("cs-editor")); await t.type(text); await t.key("Enter", "Enter", 13);
-  await must(`!!${tid("input-cancel-button")}`, 30000, "lượt đang chạy");
-  await must(`!${tid("input-cancel-button")}`, 90000, "lượt xong");
-  await sleep(500);
-};
-const seq = (...steps) => `Làm theo các bước #seq=${J(steps.map(([tool, args]) => ({ tool, args })))}`;
+const L = await openLive({ name: "levitate-keep", user: "lvkeep" });
+const { u, t, ev, ok, must, tid, click, esc, editor, go, reload, rowBy, sid, ws, send } = L;
 const monaco = `document.querySelector(".fp-ed .monaco-editor .view-lines")`;
 const head = async (k) => {
   if (await ev(`!!${tid("cs-pane-" + k)}?.offsetWidth`)) return click(tid("cs-pane-" + k));
@@ -79,18 +30,9 @@ const vietnamese = async () => [...new Set((await ev(`(() => {
       out.push(...["aria-label", "placeholder", "title"].map((k) => e.getAttribute(k) ?? ""));
   return out; })()`)).filter((x) => VI.test(x) && !MINE.test(x)))];
 
-try {
-  await t.P("Network.enable");
-  await t.P("Network.setCookie", { name: "synchro_session", value: u.cookie.split("=")[1], url: B });
-  await t.size(1440, 900);
-  await go("/code");
+await L.run(async () => {
+  await L.start();
   await must(`!!document.querySelector("#ag-prism-theme-toggle")`, 180000, "Prism gắn vào trang");
-  await must(`fetch("/api/ws").then((r) => r.json()).then((j) => j.available)`, 15000, "workspace giả lập");
-  // Kịch bản công cụ của máy giả lập chạy với model gọi thẳng API Anthropic giả lập.
-  await click(tid("model-selector-trigger"));
-  await click(`document.querySelector('[data-testid="model-selector-effort-group-row"][data-key^="anthropic/"]'
-    + ':not([aria-disabled="true"])')`, "model Claude");
-  await esc(); await esc();
 
   console.log("— Lượt đổi tệp và khung Thay đổi");
   await send(seq(["write_file", { path: "bang-gia.txt", content: "cà phê 30\ntrà 25\n" }],
@@ -250,12 +192,4 @@ try {
   ok(await ev(`!!document.querySelector('.cs-toast[role="alert"]')`), "có lời báo Prism chưa vào được");
   ok(await ev(`getComputedStyle(document.querySelector(".cs-brand > svg")).maskImage.includes("svg")`),
     "ô biểu tượng ở đầu thanh bên có dấu, không trống");
-} catch (e) {
-  ok(false, "lỗi khi chạy " + e.message);
-  await t.shot("loi").catch((x) => console.log("không chụp được ảnh lỗi:", x.message));
-} finally {
-  t.close();
-  await u.remove();
-}
-console.log(`\n${pass} đạt, ${fail} lỗi · ảnh ở ${SHOTS}`);
-process.exit(fail ? 1 : 0);
+});
