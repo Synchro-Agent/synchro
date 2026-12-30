@@ -459,7 +459,7 @@ export class MainWindow {
     // Khung đang ở cột riêng thì không đồng thời nằm trong trang.
     const own = this.slot && this.slot.panel !== this.openPanel ? this.slot : null;
     const slot = own && slotRect(own.want, computeLayout(size).web);
-    const L = computeLayout({ ...size, slot });
+    const L = computeLayout({ ...size, slot, levitate: this.slotPage });
     const put = (v: WebContentsView | null, r: Rect | null) => {
       if (v && r) v.setBounds(r);
     };

@@ -12,6 +12,8 @@ export type LayoutIn = {
   height: number;
   panel: { open: boolean; width: number };
   approval: { open: boolean; height: number };
+  /** Trang đang mở là Levitate. */
+  levitate?: boolean;
   /** Khung đang nằm trong trang Levitate (đã qua slotRect). */
   slot?: Rect | null;
 };
@@ -31,6 +33,8 @@ export const WEB_MIN = 420;
 export const APPROVAL_MAX_W = 720;
 // Khoảng chừa cho ô soạn tin của web ở đáy: tấm duyệt nằm ngay trên ô soạn, không che chữ đang gõ.
 export const COMPOSER_GAP = 116;
+// Ô soạn của Levitate cao hơn: có hàng nơi làm việc và việc chờ duyệt ở dưới.
+export const LEVITATE_GAP = 166;
 
 const ZERO: Rect = { x: 0, y: 0, width: 0, height: 0 };
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
@@ -85,10 +89,11 @@ export function computeLayout(i: LayoutIn): LayoutOut {
     // Khung nằm trong trang: tấm duyệt đứng giữa phần bên trái nó, nơi có hội thoại và ô soạn.
     const room = i.slot && i.slot.x - web.x >= WEB_MIN ? i.slot.x - web.x : web.width;
     const aw = Math.min(APPROVAL_MAX_W, Math.max(0, room - 32));
-    const ah = clamp(Math.round(i.approval.height), 0, Math.max(0, web.height - COMPOSER_GAP - 16));
+    const gap = i.levitate ? LEVITATE_GAP : COMPOSER_GAP;
+    const ah = clamp(Math.round(i.approval.height), 0, Math.max(0, web.height - gap - 16));
     approval = {
       x: web.x + Math.round((room - aw) / 2),
-      y: Math.max(web.y + 8, web.y + web.height - COMPOSER_GAP - ah),
+      y: Math.max(web.y + 8, web.y + web.height - gap - ah),
       width: aw,
       height: ah,
     };

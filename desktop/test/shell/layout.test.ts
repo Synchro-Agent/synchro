@@ -42,6 +42,9 @@ test("tấm duyệt nằm giữa vùng web, phía trên ô soạn tin, không r�
   assert.equal(a.width, APPROVAL_MAX_W);
   assert.equal(a.x + a.width / 2, L.web.x + L.web.width / 2);
   assert.ok(a.y + a.height <= L.web.y + L.web.height - 100);
+  // Levitate: ô soạn cùng hàng nơi làm việc dưới nó cao khoảng 155 px, tấm duyệt không che chữ đang gõ.
+  const lev = computeLayout({ ...base, width: 1280, height: 820, levitate: true, approval: { open: true, height: 340 } });
+  assert.ok(lev.approval!.y + lev.approval!.height <= 820 - 160);
   const small = computeLayout({ ...base, width: 800, height: 400, approval: { open: true, height: 600 } }).approval!;
   assert.ok(small.y >= 8 && small.height >= 0 && small.width <= 800 - 32);
 });
