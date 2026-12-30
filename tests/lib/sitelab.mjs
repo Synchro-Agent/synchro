@@ -11,7 +11,8 @@ export async function siteLab(tag, { chrome = false } = {}) {
   if (!chrome) process.env.MOCK_BROWSER = "fake";
   const lab = await wsLab(tag);
   process.env.WS_PUBLIC_URL = `${process.env.WS_AGENT_URL.replace("http", "ws")}/ws-agent`;
-  const m = await loadTs(["authstore", "server/codesnap", "server/codesite", FILE, ...Object.values(ROUTES)], { lazy: true });
+  const m = await loadTs(["authstore", "server/codesnap", "server/codesite", FILE, ...Object.values(ROUTES)],
+    { lazy: true });
   const AS = m.authstore, made = AS.createUser({ email: "site@synchro.test", name: "Lan", verified: true });
   AS.db().prepare("UPDATE users SET id = ?, role = 'admin' WHERE id = ?").run(lab.U, made.id);
   const cookie = AS.createSession(AS.getUser(lab.U), new Request("http://localhost/"), "password").split(";")[0];
