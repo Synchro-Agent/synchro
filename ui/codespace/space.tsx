@@ -135,7 +135,7 @@ function age(ts: number) {
   if (m < 60) return tf("{n} phút", { n: m });
   return m < 1440 ? tf("{n} giờ", { n: Math.floor(m / 60) }) : tf("{n} ngày", { n: Math.floor(m / 1440) });
 }
-function Row({ c, cur, open, patch, remove, hit }: SessionOps & {
+function Row({ c, cur, open, patch, remove, say, hit }: SessionOps & {
   c: CodeItem; cur: boolean; open: (id: number) => void;
   /** Đang tìm: đoạn chữ khớp trong hội thoại. */
   hit?: string;
@@ -169,12 +169,12 @@ function Row({ c, cur, open, patch, remove, hit }: SessionOps & {
           onClick={() => m.setOpen(!m.open)}>
           <I.Dots size={14} /></button>
       </span>
-      <SessionMenu c={c} anchor={btn} m={m} right patch={patch} remove={remove} />
+      <SessionMenu c={c} anchor={btn} m={m} right patch={patch} remove={remove} say={say} />
     </div>
   );
 }
 /** Tên phiên ở đầu khung hội thoại; mũi tên cạnh nó mở đúng menu của hàng phiên. */
-function Crumb({ c, patch, remove }: SessionOps & { c: CodeItem | undefined }) {
+function Crumb({ c, patch, remove, say }: SessionOps & { c: CodeItem | undefined }) {
   const m = useMenu();
   const btn = useRef<HTMLButtonElement>(null);
   return <>
@@ -184,7 +184,7 @@ function Crumb({ c, patch, remove }: SessionOps & { c: CodeItem | undefined }) {
       <button ref={btn} type="button" className="cs-icon cs-crumb-b" data-testid="cs-title-menu" aria-haspopup="menu"
         aria-expanded={m.open} aria-label={tr("Việc với phiên này")} title={tr("Việc với phiên này")}
         onClick={() => m.setOpen(!m.open)}><I.Chevron size={12} /></button>
-      <SessionMenu c={c} anchor={btn} m={m} patch={patch} remove={remove} /></span>}
+      <SessionMenu c={c} anchor={btn} m={m} patch={patch} remove={remove} say={say} /></span>}
   </>;
 }
 
@@ -506,7 +506,7 @@ function Space({ me }: { me: BootData["user"] }) {
     if (el) el.scrollTop = el.scrollHeight;
   }, [s.path.length]);
   const rows = (cs: CodeItem[]) => cs.map((c) => (
-    <Row key={c.id} c={c} cur={c.id === sid} open={go} patch={patch} remove={remove}
+    <Row key={c.id} c={c} cur={c.id === sid} open={go} patch={patch} remove={remove} say={say}
       hit={shown.found ? hits.text.get(c.id) : undefined} />
   ));
   // Kho trạng thái mà Prism đọc qua fiber (người dùng, phiên đang mở, phiên đang chạy), dựng từ dữ liệu sẵn có.
@@ -519,7 +519,7 @@ function Space({ me }: { me: BootData["user"] }) {
     <HostStore store={store} browser={w.web.browser}>
     {/* Bố cục hẹp mang mốc mobile-layout của chủ nhà gốc (Prism nhận bố cục điện thoại qua mốc này). */}
     <div className="cs-root" data-cs-desk={desk ? "" : undefined} data-testid={narrow ? "mobile-layout" : undefined}>
-      {desk && <DeskFrame sid={sid} ask={s.sendOrLater} />}
+      {desk && <DeskFrame sid={sid} ask={s.sendOrLater} seed={(text) => setSeed({ text, n: Date.now() })} />}
       <div data-testid="sidebar-split" className="agy-shell cs-split"
         data-collapsed={(!narrow && collapsed) || undefined} data-narrow={narrow || undefined}
         data-drawer={(narrow && drawer) || undefined}>
@@ -602,7 +602,7 @@ function Space({ me }: { me: BootData["user"] }) {
                 <button type="button" className="cs-icon" data-testid="cs-open-side" aria-label={tr("Mở thanh bên")}
                   title={tr("Mở thanh bên")} onClick={showSide}><I.Panel size={16} /></button>
               )}
-              <Crumb c={cur} patch={patch} remove={remove} />
+              <Crumb c={cur} patch={patch} remove={remove} say={say} />
             </div>
             <div data-testid="pane-titlebar-toolbar" className="agy-layout-vars cs-tools">
               <HeadTools w={w} sid={sid} rail={railOn} onRail={toggleRail} />
