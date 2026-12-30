@@ -55,12 +55,11 @@ export function ProjectsPlace({ id, ...p }: Props & { id?: number }) {
       void createProject(n, d).then((r) => openPlace("projects", r.id), oops(c));
     }} />}
     {form && form !== "new" && <ProjectModal init={{ name: form.name, desc: form.desc }} title="Chỉnh sửa dự án"
-      ok="Lưu"
-      onClose={() => setForm(null)} onCreate={(name, desc) => {
+      ok="Lưu" onClose={() => setForm(null)} onCreate={(name, desc) => {
         const x = form.id;
         setForm(null);
-        void patchProject(x, { name, desc }).then(() => {
-          if (c.project?.id === x) c.setProject({ id: x, name }); }, oops(c));
+        void patchProject(x, { name, desc })
+          .then(() => { if (c.project?.id === x) c.setProject({ id: x, name }); }, oops(c));
       }} />}
     {del && <Confirm title={del.length > 1 ? tf("Xóa {n} dự án?", { n: del.length }) : tr("Xóa dự án?")} ok={tr("Xóa")}
       text={tr("Hướng dẫn, tệp và bộ nhớ của dự án sẽ bị xóa. Đoạn chat và phiên bên trong vẫn được giữ lại.")}

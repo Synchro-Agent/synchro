@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-only (phần nối của Levitate với Obsidian Prism, xem ui/codespace/README.md)
 // Bộ chọn model của ô soạn Levitate, dựng theo cấu trúc bảng chọn model của chủ nhà gốc (từ 2.38): nút chọn có ảnh
 // biểu tượng hãng rồi tên và mức suy luận; bảng gồm danh sách hàng model (mỗi hàng: biểu tượng, tên, mức suy luận của
-// hàng, thẻ thông tin), hàng Orchestra (menu con chọn trưởng nhóm), hàng Mức suy luận với công tắc Tự động và thanh kéo,
-// rồi phần chân: Xem mức dùng (menu con) và gói đang dùng với nút Nâng cấp. Mỗi phần mang đúng data-testid / lớp mà
+// hàng, thẻ thông tin), hàng Orchestra (menu con chọn trưởng nhóm), hàng Mức suy luận với công tắc Tự động và thanh
+// kéo, rồi phần chân: Xem mức dùng (menu con) và gói đang dùng với nút Nâng cấp. Mỗi phần mang đúng data-testid / lớp mà
 // Prism đọc: thanh kéo của Prism tự gắn vào bảng và tô màu nhãn mức của từng hàng; Prism tắt thì powers/effort.tsx vẽ
 // thanh riêng ở đúng chỗ đó. Mức chỉ chọn bằng thanh kéo, không có menu con cho từng mức.
 // Dữ liệu là của Synchro: danh sách model của Code, mức nỗ lực (codeEffort), Orchestra, mức dùng của gói.
@@ -140,6 +140,8 @@ function useSub() {
 }
 
 type Row = { x: ModelInfo; p: ProviderInfo };
+// Mức Tự động: hàng model không ghi mức nào.
+const noLevel = () => "";
 
 export function ModelMenu({ model, setModel, say, sid, over }: {
   model: string; setModel: (k: string) => void; say: (m: string) => void; sid: number | null;
@@ -239,12 +241,16 @@ export function ModelMenu({ model, setModel, say, sid, over }: {
         {isTeam ? (
           <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap cs-mtrig-l" data-notr>
             <span className="cs-mtrig-n">Orchestra</span>{" "}
-            <span className="opacity-70">{name}{showEff ? ` ${effLabel(model)}` : ""}</span></span>
+            {auto ? <span className="cs-mtrig-e">{name}</span>
+              : <span className="opacity-70">{name} {effLabel(model)}</span>}</span>
         ) : (
           <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap cs-mtrig-l" data-notr>
             {/* Tên và mức là hai phần tử: hết chỗ thì mức rời đi nguyên chữ, tên giữ lại và cắt bằng dấu ba chấm. */}
             <span className="cs-mtrig-n">{name}</span>{" "}
-            {showEff && <span className="opacity-70">{effLabel(model)}</span>}</span>
+            {/* Prism viết tên mức vào span.opacity-70 theo mức nó đang giữ. Lúc Tự động nó giữ Medium, nên chữ Tự
+                động nằm ở phần tử khác để không bị viết đè thành một mức không ai chọn. */}
+            {showEff && (auto ? <span className="cs-mtrig-e">{effLabel(model)}</span>
+              : <span className="opacity-70">{effLabel(model)}</span>)}</span>
         )}
         <I.Chevron size={14} />
       </button>
@@ -278,13 +284,13 @@ export function ModelMenu({ model, setModel, say, sid, over }: {
                   })()}
                   {p.models.map((x) => (
                     <EffortRow key={x.key} x={x} p={p} sel={!isTeam && model === x.key} ok={allowsModel(allowed, x.key)}
-                      label={effLabel(x.key)} onPick={() => pick(x.key)} />
+                      label={auto ? "" : effLabel(x.key)} onPick={() => pick(x.key)} />
                   ))}
                 </div>
                 {/* Như chủ nhà gốc, hàng Orchestra đứng ngay sau nhóm model đầu (nhóm agent viết code), không
                     chìm cuối bảng. */}
                 {gi === 0 && coding.length >= 2 && (
-                  <TeamRow rows={coding} sel={isTeam} model={model} label={effLabel} sub={sub}
+                  <TeamRow rows={coding} sel={isTeam} model={model} label={auto ? noLevel : effLabel} sub={sub}
                     onPick={(k) => pick(k, true)} />
                 )}
               </Fragment>))}
@@ -314,7 +320,9 @@ function EffortRow({ x, p, sel, ok, label, onPick }: {
         <ModelIcon k={x.key} p={p} name={x.name} slot />
         <span data-testid="model-selector-effort-group" data-model-base={x.name} className="truncate text-sm text-left"
           data-notr>{x.name}</span>
-        <span className="shrink-0 opacity-70 text-sm" data-notr>{label}</span>
+        {/* Tự động thì hàng không ghi mức. Vẫn giữ một phần tử không phải SPAN ở đây: Prism viết mức vào SPAN đứng
+            ngay sau tên, không có nó thì nhãn Mới bị viết đè. */}
+        {label ? <span className="shrink-0 opacity-70 text-sm" data-notr>{label}</span> : <i hidden />}
         <Tag title={x.isNew ? trc("Mới", "model") : undefined} desc={desc} />
       </span>
       {sel && <span className="ml-auto flex shrink-0"><I.Check size={14} /></span>}
@@ -350,7 +358,7 @@ function TeamRow({ rows, sel, model, label, sub, onPick }: {
         <ModelIcon k="" slot />
         <span className="shrink-0 text-sm text-left" data-notr>Orchestra</span>
         <span data-testid="model-selector-orchestrator-model" className="min-w-0 truncate opacity-70 text-sm"
-          data-notr>{lead.x.name} {label(lead.x.key)}</span>
+          data-notr>{[lead.x.name, label(lead.x.key)].filter(Boolean).join(" ")}</span>
         <Tag title={trc("Mới", "model")} desc={desc} />
       </span>
       {sel && <span className="ml-auto flex shrink-0 can-hover:group-hover:hidden"><I.Check size={14} /></span>}
@@ -367,7 +375,7 @@ function TeamRow({ rows, sel, model, label, sub, onPick }: {
                 <span className="flex items-center gap-1.5 min-w-0 flex-1 truncate">
                   <ModelIcon k={r.x.key} p={r.p} name={r.x.name} slot />
                   <span className="truncate text-sm" data-notr>{r.x.name}</span>
-                  <span className="shrink-0 opacity-70 text-sm">{label(r.x.key)}</span>
+                  {label(r.x.key) && <span className="shrink-0 opacity-70 text-sm">{label(r.x.key)}</span>}
                 </span>
                 {sel && r.x.key === model && <I.Check size={14} />}
               </div>

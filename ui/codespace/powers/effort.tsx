@@ -4,7 +4,7 @@
 // (nó tự gắn vào bảng và gọi hàm chọn của bốn tầng ở hoststore.tsx); Prism tắt hay chưa nạp thì vẽ một thanh thường ở
 // đúng chỗ đó, không bao giờ có hai thanh. Đang Tự động mà chạm hay kéo thanh là chọn mức đó, kể cả khi thả tay đúng
 // chỗ cũ.
-import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useId, useRef, useState, type RefObject } from "react";
 import { tr } from "../../i18n";
 import { EFFORTS, effortsFor, type Effort } from "../../../shared/catalog";
 
@@ -30,8 +30,9 @@ export function EffortBar({ panel, auto, none, level, levels, set }: {
   const [own, setOwn] = useState(false);
   const id = useId();
   const on = auto || none;
-  // Bảng đang đo để biết Prism đã gắn thanh chưa: chỉ nghe con trực tiếp của bảng, không nghe cả cây.
-  useLayoutEffect(() => {
+  // Đo để biết Prism đã gắn thanh chưa: chỉ nghe con trực tiếp của bảng, không nghe cả cây. Không dùng useLayoutEffect:
+  // lúc đó ref của bảng (phần tử cha) còn trống.
+  useEffect(() => {
     const p = panel.current;
     if (!p) return;
     const has = () => !!p.querySelector(`:scope > ${PRISM}`);
