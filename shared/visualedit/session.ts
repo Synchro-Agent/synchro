@@ -41,6 +41,8 @@ export class EditSession {
   private imp = new Set<string>();
   private all = false;
   private waiting = false;
+  /** Chờ trang tả lại phần tử đang chọn. */
+  private fresh: (() => void) | null = null;
   /** Đang ghi thì đợi: thao tác sau tính từ kết quả của thao tác trước. */
   private tail: Promise<unknown> = Promise.resolve();
 
@@ -55,7 +57,7 @@ export class EditSession {
       dup: () => void this.node({ k: "dup" }), del: () => void this.node({ k: "del" }),
       up: (n) => this.h.send({ t: "up", n }),
       scope: (all) => { this.all = all; },
-      ask: (said) => this.pick && this.h.ask(askAbout(this.pick, said, this.h.page(), this.h.t)),
+      ask: (said) => void this.about(said),
       tryVars: (vars) => this.h.send({ t: "vars", vars }),
       setVars: (list) => void this.setVars(list),
       askVars: () => { this.wait(true); this.h.ask(askVars(this.h.page(), this.h.t)); },
@@ -69,6 +71,7 @@ export class EditSession {
     if (m.t === "pick") {
       const same = this.pick && this.pick.at === m.pick.at && this.pick.path.join() === m.pick.path.join();
       this.pick = m.pick; this.imp.clear();
+      this.fresh?.();
       if (!same) this.all = false;
       this.ui.show(m.pick);
       if (!same) this.h.writer.shared(m.pick).then((s) => { if (this.pick === m.pick) this.ui.shared(s); },
@@ -103,6 +106,19 @@ export class EditSession {
     });
     this.tail = p;
     return p;
+  }
+  /** Hỏi về phần tử đang chọn, sau mọi lần ghi còn dở. Vừa sửa xong thì HTML đã đọc là bản cũ: xin trang tả lại. */
+  private about(said: string) {
+    if (!this.pick) return;
+    return this.turn(async () => {
+      await new Promise<void>((ok) => {
+        const t = setTimeout(ok, 800);
+        this.fresh = () => { clearTimeout(t); ok(); };
+        this.h.send({ t: "again" });
+      });
+      this.fresh = null;
+      if (this.pick) this.h.ask(askAbout(this.pick, said, this.h.page(), this.h.t));
+    });
   }
   private wait(on: boolean) {
     this.waiting = on;

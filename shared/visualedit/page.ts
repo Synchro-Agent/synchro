@@ -6,7 +6,7 @@ import { sum } from "./engine";
 import { frameBoot, pagePicker } from "./picker.mjs";
 import { splice } from "./text";
 import { each } from "./tree";
-import { type Edit, STYLE_PROPS } from "./types";
+import { type Edit, type Pick, STYLE_PROPS } from "./types";
 
 export const AT = "data-sx-at";
 const PLAIN = new Set(["html", "head", "meta", "link", "base", "script", "style", "title", "noscript"]);
@@ -44,6 +44,13 @@ export function pageHtml(src: string, o: { head?: string; root?: string; path?: 
     edits.push({ path, from: at, to: at, text: o.head });
   }
   return splice(src, edits);
+}
+/** Phần tử đọc từ bản đã đổi gốc: trả địa chỉ về đúng chữ trong tệp, để người dùng, nơi ghi và model không thấy gốc
+ *  tạm. */
+export function unroot(p: Pick, root: string): Pick {
+  const back = (s: string) => s.split(root).join("/");
+  const all = <T extends object>(o: T) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, back(v)])) as T;
+  return { ...p, html: back(p.html), attrs: all(p.attrs), inline: all(p.inline) };
 }
 function urls(src: string, from: number, to: number, root: string): Edit[] {
   return [...src.slice(from, to).matchAll(/(?:url\(\s*["']?|@import\s+["'])\/(?!\/)/g)].map((m) => {

@@ -421,7 +421,7 @@ export function frameBoot(picker, o) {
     if (last) return;
     last = setTimeout(() => { last = 0; post({ t: "at", x: scrollX, y: scrollY }); }, 120);
   }, { passive: true });
-  const said = () => post({ t: "ready", rev: o.rev });
+  const said = () => post({ t: "ready", rev: o.rev, w: document.documentElement.scrollWidth });
   if (document.readyState === "complete") said(); else addEventListener("load", said);
   parent.postMessage({ sx: o.ch, t: "hi" }, "*");
 }

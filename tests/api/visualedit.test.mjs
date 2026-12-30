@@ -260,7 +260,16 @@ console.log("— bộ slide, biến màu, và dữ liệu từ trang");
     "vị trí thẻ đúng", out);
 }
 {
+  // Người dùng, nơi ghi và model chỉ thấy chữ trong tệp, không thấy địa chỉ tạm có chữ ký.
+  const root = "/api/ws/site/KY/~web/", p = V.page.unroot({ tag: "a", html: `<a href="${root}menu.html">x</a>`,
+    attrs: { href: `${root}menu.html`, class: "btn" }, inline: { "background-image": `url(${root}a.png)` } }, root);
+  ok(p.html === '<a href="/menu.html">x</a>' && p.attrs.href === "/menu.html" && p.attrs.class === "btn"
+    && p.inline["background-image"] === "url(/a.png)", "địa chỉ tạm trở về đúng chữ trong tệp", p);
+}
+{
   const { parseMsg, parsePick } = V.protocol;
+  ok(parseMsg({ t: "ready", rev: "a", w: 1280 }).w === 1280, "trang báo bề rộng thật của nội dung",
+    parseMsg({ t: "ready", rev: "a", w: 1280 }));
   ok(parseMsg({ t: "write", path: "x" }) === null && parseMsg("x") === null && parsePick({ tag: "a b" }) === null
     && parseMsg({ t: "key", k: "rm" }) === null, "lời nhắn lạ từ trang bị bỏ");
   const p = parsePick({ tag: "P", cls: ["a", "b c", 3], texts: ["x".repeat(9000)], at: -1,

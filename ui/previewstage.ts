@@ -1,6 +1,6 @@
 // Khung chứa trang đang xem của các nơi chỉnh trực tiếp (khung Xem trước của Levitate, artifact). Trang chạy trong
-// iframe sandbox không cùng nguồn gốc, nói chuyện với đây qua một cổng riêng mà mã của trang không cầm được. Nạp lại thì
-// dựng khung mới phía sau rồi mới thay, giữ chỗ cuộn, trang slide và phần tử đang chọn, nên mắt không thấy nháy.
+// iframe sandbox không cùng nguồn gốc, nói chuyện với đây qua một cổng riêng mà mã của trang không cầm được. Nạp lại
+// thì dựng khung mới phía sau rồi mới thay, giữ chỗ cuộn, trang slide và phần tử đang chọn, nên mắt không thấy nháy.
 import { getLang } from "./i18n";
 import { parseMsg, type FromPage } from "../shared/visualedit/protocol";
 
@@ -8,8 +8,9 @@ const SANDBOX = "allow-scripts allow-forms allow-modals allow-popups allow-popup
 type One = { el: HTMLIFrameElement; ch: string; port: MessagePort | null; live: boolean };
 export type StageOn = {
   msg: (m: FromPage) => void;
-  /** Trang đã dựng xong. rev: dấu của tệp mà trang được dựng từ đó; rỗng khi trang không có bộ chỉ phần tử. */
-  ready: (rev: string) => void;
+  /** Trang đã dựng xong. rev: dấu của tệp mà trang được dựng từ đó; rỗng khi trang không có bộ chỉ phần tử.
+   *  wide: nội dung rộng hơn khung thì là bề rộng của nó, không thì 0. */
+  ready: (rev: string, wide: number) => void;
   slides?: (n: number, cur: number) => void;
   /** Tin khác của trang gửi qua cầu nối của artifact (gọi model, lưu dữ liệu). */
   other?: (d: Record<string, unknown>, w: Window, ch: string) => void;
@@ -48,7 +49,7 @@ export class Stage {
   private from(f: One, data: unknown) {
     const m = parseMsg(data);
     if (!m) return;
-    if (m.t === "ready") { if (f === this.next) this.swap(m.rev); return; }
+    if (m.t === "ready") { if (f === this.next) this.swap(m.rev, m.w > f.el.clientWidth + 1 ? m.w : 0); return; }
     // Khung đang chờ thay có thể đã báo lỗi của trang; mọi tin khác chỉ nhận từ khung đang hiện.
     if (f !== this.cur && m.t !== "err") return;
     if (m.t === "at") this.at = { x: m.x, y: m.y };
@@ -74,7 +75,7 @@ export class Stage {
       f.port ? 4000 : 700); });
     this.box.append(el);
   }
-  private swap(rev: string) {
+  private swap(rev: string, wide = 0) {
     const f = this.next;
     if (!f) return;
     clearTimeout(this.wait);
@@ -83,7 +84,7 @@ export class Stage {
     this.cur = f;
     if (this.slide) this.send({ t: "slide", to: this.slide });
     if (this.at.x || this.at.y) this.send({ t: "scroll", ...this.at });
-    this.on.ready(rev);
+    this.on.ready(rev, wide);
     // Một nhịp vẽ để chỗ cuộn mới có hiệu lực trước khi lộ ra.
     requestAnimationFrame(() => requestAnimationFrame(() => { delete f.el.dataset.wait; this.drop(old); }));
   }

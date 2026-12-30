@@ -74,10 +74,10 @@ export function inspector(box: HTMLElement, ui: InspectorUi, act: InspectorActs)
   type Field = { node: HTMLElement; set: (p: Pick) => void };
   /** Ô số: gõ, mũi tên lên xuống (Shift: 10), hay kéo ngang trên nhãn. */
   const number = (prop: StyleProp, name: string, o: { unit?: string; step?: number; min?: number;
-    of?: (p: Pick) => number | string; label?: string; slide?: [number, number] } = {}): Field => {
+    of?: (p: Pick) => number | string; label?: string; slide?: [number, number]; none?: string } = {}): Field => {
     const { unit = "px", step = 1, min = -Infinity } = o;
     const inp = el("input", "vx-num", { type: "text", inputmode: "decimal", spellcheck: "false", "aria-label": name,
-      "data-prop": prop });
+      "data-prop": prop, ...(o.none ? { placeholder: o.none } : {}) });
     const bar = o.slide ? el("input", "vx-slide", { type: "range", min: String(o.slide[0]), max: String(o.slide[1]),
       step: String(step), "aria-label": name, "data-prop": prop }) : null;
     let was = "";
@@ -238,7 +238,7 @@ export function inspector(box: HTMLElement, ui: InspectorUi, act: InspectorActs)
     choice("font-weight", t("Độ đậm"), () => WEIGHTS.map((w) => [String(w), String(w)]), (p) => p.css["font-weight"]
       ?? "400"),
     el("div", "vx-two", {}, ...[
-      number("line-height", t("Giãn dòng"), { unit: "", step: 0.05, min: 0, of: (p) => {
+      number("line-height", t("Giãn dòng"), { unit: "", step: 0.05, min: 0, none: "–", of: (p) => {
         const h = px(p.css["line-height"] ?? ""), f = px(p.css["font-size"] ?? "") || 16;
         return h ? Math.round((h / f) * 100) / 100 : "";
       } }), number("letter-spacing", t("Giãn chữ"), { step: 0.1 })].map((f) => { fields.push(f); return f.node; })),
@@ -276,6 +276,7 @@ export function inspector(box: HTMLElement, ui: InspectorUi, act: InspectorActs)
   const crumbs = el("div", "vx-crumbs", { "aria-label": t("Phần bao ngoài") });
   const scope = el("div", "vx-seg vx-scope", { role: "group" });
   const note = el("div", "vx-note", { role: "status" });
+  note.hidden = true;
   const said = el("textarea", "", { rows: "1", placeholder: t("Hỏi Levitate về phần này"),
     "aria-label": t("Hỏi Levitate về phần này") });
   const grow = (x: HTMLTextAreaElement) => { x.style.height = "auto";
@@ -305,7 +306,8 @@ export function inspector(box: HTMLElement, ui: InspectorUi, act: InspectorActs)
     themeB.hidden = k !== "theme";
   };
   const top = el("div", "vx-h", { role: "tablist" }, tEl, tTh);
-  const root = el("div", "vx", { "data-testid": "vx" }, top, crumbs, empty, body, themeB, note, askBox);
+  const root = el("div", "vx", { "data-testid": "vx", "data-notr": "" }, top, crumbs, empty, body, themeB, note,
+    askBox);
   box.append(root);
 
   // ---- Bộ màu chữ chung
@@ -403,6 +405,8 @@ export function inspector(box: HTMLElement, ui: InspectorUi, act: InspectorActs)
         const s = el("i"); s.innerHTML = ui.icon("chevron", 10);
         return [b, s];
       }), el("b", "", {}, name(p)));
+      // Nhiều lớp quá thì cuộn tới cuối: phần đang chọn phải luôn đọc được.
+      crumbs.scrollLeft = crumbs.scrollWidth;
       if (!same) { scope.hidden = true; body.scrollTop = 0; note.hidden = note.dataset.k !== "ask"; }
       gText.hidden = !p.texts.length;
       gImg.hidden = p.tag !== "img"; gLink.hidden = p.tag !== "a";

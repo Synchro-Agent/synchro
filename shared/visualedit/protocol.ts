@@ -4,7 +4,7 @@
 import { STYLE_PROPS, type Pick, type PickNode } from "./types";
 
 export type FromPage =
-  | { t: "hi" } | { t: "ready"; rev: string } | { t: "none" }
+  | { t: "hi" } | { t: "ready"; rev: string; w: number } | { t: "none" }
   | { t: "pick"; pick: Pick }
   | { t: "did"; prop: string; imp: boolean; value: string }
   | { t: "text"; i: number; value: string }
@@ -51,7 +51,7 @@ export function parseMsg(v: unknown): FromPage | null {
   const o = rec(v);
   switch (o.t) {
     case "hi": case "none": return { t: o.t };
-    case "ready": return { t: "ready", rev: str(o.rev, 60) };
+    case "ready": return { t: "ready", rev: str(o.rev, 60), w: num(o.w, 0, 20000) };
     case "pick": { const pick = parsePick(o.pick); return pick && { t: "pick", pick }; }
     case "did": return { t: "did", prop: str(o.prop, 40), imp: o.imp === true, value: str(o.value, 400) };
     case "text": return typeof o.value === "string" ? { t: "text", i: num(o.i, 0, 12), value: str(o.value, 4000) }

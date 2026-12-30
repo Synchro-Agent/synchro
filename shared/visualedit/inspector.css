@@ -21,7 +21,7 @@
 .vx-g:last-child{border-bottom:0}
 .vx-g h4{margin:0;font-size:11.5px;font-weight:inherit;line-height:1.3;color:var(--d)}
 .vx-f{display:flex;align-items:center;gap:8px;min-width:0}
-.vx-l{flex:none;width:68px;color:var(--d);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vx-l{flex:none;width:78px;color:var(--d);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .vx-f:has(.vx-num) .vx-l{cursor:ew-resize;touch-action:none;user-select:none}
 .vx-two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .vx-two .vx-l{width:auto;flex:1}
@@ -61,9 +61,9 @@ textarea.vx-txt{height:auto;min-height:30px;padding:5px 8px;resize:none;line-hei
     repeating-conic-gradient(#8884 0 25%,#0000 0 50%) 0 0/8px 8px;box-shadow:inset 0 0 0 1px var(--l)}
 .vx-well input{position:absolute;inset:-6px;width:calc(100% + 12px);height:calc(100% + 12px);opacity:0;cursor:pointer}
 .vx-well:focus-within{outline:2px solid var(--a);outline-offset:1px}
-.vx-sw{display:flex;flex-wrap:wrap;gap:6px;padding-left:76px}
+.vx-sw{display:flex;flex-wrap:wrap;gap:6px;padding-left:86px}
 .vx-dot{width:18px;height:18px;padding:0;border:0;border-radius:50%;background:var(--c);
-  box-shadow:inset 0 0 0 1px var(--l)}
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--f) 28%,transparent)}
 .vx-dot:hover{box-shadow:inset 0 0 0 1px var(--l),0 0 0 2px var(--vx-bg,#fff),0 0 0 3px var(--d)}
 .vx-seg{display:flex;flex:1;min-width:0;gap:2px;padding:2px;border-radius:calc(var(--r) - 1px);background:var(--i)}
 .vx-seg button{flex:1;min-width:0;height:24px;display:grid;place-items:center;padding:0 8px;border:0;background:none;
