@@ -41,9 +41,13 @@ import { keysAfterTurn, type KeyAsk } from "./solid/keys";
 import { acceptCode, type Accepted, type AcceptOpts } from "./solid/accept";
 import { useViewPref } from "./viewpref";
 import { getCodeTeam } from "./teampref";
+import { pickBody, pickSys, type Pick } from "./powers/picks";
+import { asProj, type ProjRef } from "./powers/projects";
 
 export type CNode = {
   id: number; parent: number; user: string; hid?: string; atts: Att[]; files?: Sent[]; ai: string;
+  /** Connector, kỹ năng, ghi chú Brain người dùng chọn cho tin này. */
+  picks?: Pick[];
   done: boolean; stopped?: boolean; mode: string; time: number; skills?: string[]; steps?: AStep[]; plan?: PlanItem[];
   usage?: { input: number; output: number }; auto?: boolean; wsWait?: string; noWs?: boolean; orch?: OrchState;
   /** Thời gian lượt chạy (ms), ghi lúc xong: dòng "Đã làm trong …" của lượt cũ. */
@@ -56,7 +60,8 @@ export type Meta = { state?: SessionState; reason?: string | null; running?: boo
 export type Perm = { mode: PermMode; allow: string[]; at?: number };
 /** Tin chờ gửi của một phiên (sid): hàng chờ thuộc phiên, đổi phiên không gửi nhầm sang phiên khác. */
 export type QItem = Queued & { sid: number };
-export type SendOpts = { atts?: Att[]; files?: Sent[]; hid?: string; strict?: boolean };
+export type SendOpts = { atts?: Att[]; files?: Sent[]; hid?: string; strict?: boolean;
+  picks?: Pick[] };
 type Opts = {
   sid: number | null; model: string; say: (m: string) => void;
   onCreate: (id: number, title: string) => void; onMeta: (id: number, m: Meta) => void;
@@ -68,16 +73,19 @@ type Opts = {
 
 // Lượt đã lưu mà chưa xong: coi là xong để hiện, nhưng nhớ lại để hỏi máy chủ phần còn thiếu.
 const settle = (n: CNode): CNode => (n.auto && !n.done ? n : closeFolded({ ...n, done: true }));
-const PERM_DRAFT = "codePerm";
+const PERM_DRAFT = "codePerm", PROJ_DRAFT = "codeProject";
 
-/** Phiên mới vừa có mã (tin đầu tiên, Terminal, thư mục trên máy): quyền đã chọn trước đó theo sang phiên. */
+/** Phiên mới vừa có mã (tin đầu tiên, Terminal, thư mục trên máy): quyền và dự án đã chọn trước đó theo sang phiên. */
 export function movePermDraft(id: number) {
   draftFollows(id);
-  const perm = readDraft<Perm>(PERM_DRAFT);
-  if (!perm) return;
-  keepDraft(PERM_DRAFT, null);
-  ls.set("codeS:" + id, JSON.stringify({ perm }));
+  const perm = readDraft<Perm>(PERM_DRAFT), project = readDraft<ProjRef>(PROJ_DRAFT);
+  if (!perm && !project) return;
+  keepDraft(PERM_DRAFT, null); keepDraft(PROJ_DRAFT, null);
+  ls.set("codeS:" + id, JSON.stringify({ perm: perm ?? undefined, project: project ?? undefined }));
 }
+
+/** Màn phiên mới mở kế tiếp thuộc dự án này. */
+export const startInProject = (p: ProjRef) => keepDraft(PROJ_DRAFT, p);
 
 export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi, onMac }: Opts) {
   const cp = useCodePrefs();
@@ -85,6 +93,8 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi, onMac 
   const [sel, setSel] = useState<Record<number, number>>({});
   const [perm, setPerm] = useState<Perm | null>(null);
   const [ctx, setCtx] = useState<Ctx[]>([]);
+  // Dự án của phiên: tệp, hướng dẫn và kỹ năng của dự án vào mọi lượt (server/agentpowers.ts).
+  const [project, setProj] = useState<ProjRef | null>(null);
   // Kiểu trả lời, kiểu xem của phiên (null: theo mặc định ở Cài đặt); gợi ý câu nhắn tiếp sau mỗi lượt.
   const [style, setStyle] = useState<CodeStyle | null>(null);
   const [view, setView] = useState<TView | null>(null);
@@ -110,6 +120,7 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi, onMac 
   const permRef = useRef(permNow); permRef.current = permNow;
   // Chưa chọn ở phiên này và cài đặt tài khoản chưa tải xong: chế độ đang hiện chỉ là đoán, không gửi như lựa chọn.
   const permSure = useRef(false); permSure.current = !!perm || !!cp;
+  const projRef = useRef(project); projRef.current = project;
   const styleRef = useRef(styleNow); styleRef.current = styleNow;
   const rulesRef = useRef(rules); rulesRef.current = rules;
   const metaRef = useRef(onMeta); metaRef.current = onMeta;
@@ -126,7 +137,7 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi, onMac 
   const rawRef = useRef<Record<string, unknown> | null>(null);
   const skipPush = useRef(false), pushed = useRef("");
   // Mục của phiên người dùng đã chọn ở trang này từ lúc mở phiên: bản máy chủ tới sau không được đổi lại.
-  const picked = useRef(new Set<"style" | "view">());
+  const picked = useRef(new Set<"style" | "view" | "project">());
   const busyRef = useRef(false); busyRef.current = busy;
   const strictRef = useRef(false);
   const joinTried = useRef(false);
@@ -170,6 +181,7 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi, onMac 
     setCtx((s?.ctx as Ctx[] | undefined) ?? []);
     const pm = s?.perm as Partial<Perm> | undefined;
     setPerm(pm?.mode ? { mode: pm.mode, allow: pm.allow ?? [], at: pm.at } : null);
+    setProj(asProj(s?.project));
     setStyle(isStyle(s?.style) ? s.style : null);
     setView(s?.view === "normal" || s?.view === "thinking" || s?.view === "verbose" ? s.view : null);
     setSuggest(typeof s?.suggest === "string" ? s.suggest : "");
@@ -298,7 +310,8 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi, onMac 
     gen.current++; abort.current?.abort(); abort.current = null; live.current = null; agentOn.current = false;
     setBusy(false); setKeyAsk(null);
     // Phiên mới chưa có mã nên chưa có chỗ lưu: quyền đã chọn nằm ở bản nháp của tab, tải lại trang không về mặc định.
-    let s: Record<string, unknown> | null = sid === null ? { perm: readDraft(PERM_DRAFT) } : null;
+    let s: Record<string, unknown> | null = sid === null
+      ? { perm: readDraft(PERM_DRAFT), project: readDraft(PROJ_DRAFT) } : null;
     try { if (sid !== null) s = JSON.parse(ls.get("codeS:" + sid) ?? "null"); }
     catch (e) { console.warn("[code-space] phiên lưu trên máy hỏng", e); }
     const undone = new Set(((s?.nodes as CNode[] | undefined) ?? []).filter((n) => !n.done).map((n) => n.id));
@@ -352,6 +365,8 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi, onMac 
     const data = {
       ...(rawRef.current ?? {}), nodes: lean, sel, ctx, ws: true, perm: perm ?? undefined, style: style ?? undefined,
       view: view ?? undefined, suggest: suggest || undefined, model: model || undefined,
+      // Đã bỏ dự án thì ghi null: khóa vắng mặt thì lần gộp sau lấy lại dự án cũ từ máy chủ.
+      project: project ?? (rawRef.current?.project !== undefined ? null : undefined),
     };
     const json = JSON.stringify(data);
     ls.set("codeS:" + id, json);
@@ -367,7 +382,7 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi, onMac 
       const p = newestPerm(permRef.current, merged.perm, permRef.current) as Perm;
       if (p !== permRef.current) setPerm(p);
     });
-  }, [nodes, sel, ctx, perm, style, view, suggest, loaded]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [nodes, sel, ctx, perm, style, view, suggest, project, loaded]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Phiên đang mở: nhận lượt mới từ máy chủ (thiết bị khác, lượt chạy nền) khi ở đây không có lượt nào.
   useEffect(() => {
@@ -407,7 +422,7 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi, onMac 
     });
     qFor(s, (q) => [...q, {
       id: Date.now() + Math.random(), text: cur.user, mode: "later", hid: cur.hid, atts: cur.atts, files: cur.files,
-      strict: strictRef.current,
+      strict: strictRef.current, picks: cur.picks,
     }]);
     say(tr("Phiên này đang chạy ở tab hoặc thiết bị khác. Tin của bạn sẽ tự gửi khi lượt đó xong."));
     if (await resume(s, new Set(), true)) { joinTried.current = false; return; }
@@ -459,7 +474,7 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi, onMac 
           sid: String(s), system, messages, model, skills: true, effort: getActiveEffort(), files: up.ok,
           // Không gửi chế độ thì máy chủ dùng quyền mặc định của tài khoản.
           perm: permSure.current ? permRef.current : { allow: [] }, node, mode: cur.mode,
-          team: getCodeTeam() || undefined,
+          team: getCodeTeam() || undefined, picks: pickBody(cur.picks), project: projRef.current?.id,
         }, onLine(id, s, g, () => 0), ac.signal);
         joinTried.current = false;
       } catch (e) {
@@ -498,7 +513,7 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi, onMac 
           if (last && fc.blocks.length) last.content = [{ type: "text", text: String(last.content) }, ...fc.blocks];
         }
         const snips = /@codebase\b/i.test(cur.user) ? await pickRelevantTS(liveCtx(), cur.user, 5) : [];
-        const system = sysOf(cur, hist, { noWs: true, snips });
+        const system = [sysOf(cur, hist, { noWs: true, snips }), pickSys(cur.picks)].filter(Boolean).join("\n\n");
         if (!hasLLM) throw new LLMError(tr("Synchro chưa được kết nối với model nào."), 503);
         const tag = orchTag("code");
         // Không bỏ qua bản chụp sau khi Dừng: bản "đã dừng" cuối cùng vẫn thuộc đúng tin này.
@@ -509,7 +524,8 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi, onMac 
         try {
           const task = /^\s*\/commit\b/.test(cur.user) ? "commit" : undefined;
           reply = await callLLM(system, messages, 2500, { task }, true,
-            { feature: "code", extra: { orchTag: tag }, signal: ac.signal });
+            { feature: "code", extra: { orchTag: tag }, signal: ac.signal, project: projRef.current?.id,
+              pickedSkills: pickBody(cur.picks)?.skills });
         } finally { await end(true); }
         skills = [...new Set(takeSkillsUsed().filter((u) => u.kind === "skill").map((u) => u.name))];
       } catch (e) {
@@ -552,14 +568,14 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi, onMac 
       return { ...a, text: x.text, pills: undefined };
     });
     if (count) say(tf("Đã bảo vệ {n} thông tin nhạy cảm tại trình duyệt", { n: count }));
-    const files = o.files ?? [];
+    const files = o.files ?? [], picks = o.picks?.length ? o.picks : undefined;
     if (!r.text && !atts.length && !files.length) return false;
     strictRef.current = !!o.strict;
     setSuggest("");
     const parent = path.length ? path[path.length - 1].id : 0;
     const n: CNode = {
       id: Date.now(), parent, user: r.text || "Xem nội dung đính kèm", hid: o.hid, atts,
-      files: files.length ? files : undefined, ai: "", done: false, mode, time: Date.now(),
+      files: files.length ? files : undefined, picks, ai: "", done: false, mode, time: Date.now(),
     };
     const s = loadedSid.current ?? n.id;
     snapRef.current.set(n.id, ctxRef.current);
@@ -576,7 +592,7 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi, onMac 
     if (s == null) return false;
     qFor(s, (q) => [...q, {
       id: Date.now() + Math.random(), text: redact(text.trim()).text, mode: "later", hid: o.hid, atts: o.atts,
-      files: o.files, strict: o.strict,
+      files: o.files, strict: o.strict, picks: o.picks,
     }]);
     say(tr("Đã xếp vào hàng chờ, gửi khi lượt này xong"));
     return true;
@@ -590,7 +606,7 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi, onMac 
     if (busyRef.current || !t) return false;
     const n: CNode = {
       id: Date.now(), parent: old.parent, user: t, hid: old.hid, atts: old.atts, files: old.files, ai: "", done: false,
-      mode: old.mode, time: Date.now(),
+      picks: old.picks, mode: old.mode, time: Date.now(),
     };
     const upto: CNode[] = [];
     for (const p of path) { if (p.id === old.id) break; upto.push(p); }
@@ -689,7 +705,8 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi, onMac 
     if (!next) return;
     const t = setTimeout(() => {
       unqueue(next.id);
-      send(next.text, { atts: next.atts, files: next.files, hid: next.hid, strict: next.strict });
+      send(next.text, { atts: next.atts, files: next.files, hid: next.hid, strict: next.strict,
+        picks: next.picks });
     }, 250);
     return () => clearTimeout(t);
   }, [busy, asking, queue]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -793,7 +810,11 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi, onMac 
     setStyle: (v: CodeStyle) => { picked.current.add("style"); setStyle(v); },
     view: view ?? viewDef.view, thinking: view ? view !== "normal" : viewDef.thinking,
     setView: (v: TView) => { picked.current.add("view"); setView(v === viewDef.view ? null : v); },
-    suggest, ctx, setCtx, addCtx,
+    suggest, ctx, setCtx, addCtx, project,
+    setProject: (p: ProjRef | null) => {
+      picked.current.add("project"); setProj(p);
+      if (loadedSid.current === null) keepDraft(PROJ_DRAFT, p);
+    },
     summarize, keyAsk, answerKeys, forget, roomFor, wsOk,
     sendOrLater, kids, branch, retry, pickBranch, acceptFile, expandHidden,
     copyText: (n: CNode) => unredact(n.ai),

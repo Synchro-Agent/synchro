@@ -6,10 +6,11 @@ import { draftNames, keepDraft, readDraft } from "../../formdraft";
 import { getStatus } from "../../filestate";
 import { redact, unredact } from "../../devtools";
 import type { Att, Queued } from "../compose";
+import type { Pick } from "../powers/picks";
 import type { CNode, QItem } from "../session";
 
-type Draft = { text: string; atts: Att[]; files: string[] };
-const EMPTY: Draft = { text: "", atts: [], files: [] };
+type Draft = { text: string; atts: Att[]; files: string[]; picks: Pick[] };
+const EMPTY: Draft = { text: "", atts: [], files: [], picks: [] };
 const textKey = (sid: number | null) => `codeText:${sid ?? "new"}`;
 const QUEUE = "codeQueue:";
 
@@ -26,7 +27,7 @@ export function useDraft(sid: number | null, now: Draft, put: (d: Draft) => void
   const save = useRef(() => {
     const d = cur.current;
     if (at.current === undefined) return;
-    const some = d.text.trim() || d.atts.length || d.files.length;
+    const some = d.text.trim() || d.atts.length || d.files.length || d.picks.length;
     keepDraft(textKey(at.current), some ? { ...d, text: redact(d.text).text } : null);
   }).current;
   useEffect(() => {
@@ -39,9 +40,10 @@ export function useDraft(sid: number | null, now: Draft, put: (d: Draft) => void
     }
     const old = readDraft<Draft>(textKey(sid));
     // Tệp chỉ còn trong bộ nhớ của trang: sau khi tải lại thì thẻ tệp không còn gì để gửi.
-    const next = old ? { ...old, text: unredact(old.text), files: old.files.filter((f) => getStatus(f)) } : EMPTY;
-    const c = cur.current;
-    if (next.text || next.atts.length || next.files.length || c.text || c.atts.length || c.files.length)
+    const next = old ? { ...old, text: unredact(old.text), files: old.files.filter((f) => getStatus(f)),
+      picks: old.picks ?? [] } : EMPTY;
+    const some = (d: Draft) => d.text || d.atts.length || d.files.length || d.picks.length;
+    if (some(next) || some(cur.current))
       putRef.current(next);
     return save;
   }, [sid, save]);
@@ -49,7 +51,7 @@ export function useDraft(sid: number | null, now: Draft, put: (d: Draft) => void
   useEffect(() => {
     const t = setTimeout(save, 400);
     return () => clearTimeout(t);
-  }, [now.text, now.atts, now.files, save]);
+  }, [now.text, now.atts, now.files, now.picks, save]);
   useEffect(() => {
     window.addEventListener("pagehide", save);
     return () => window.removeEventListener("pagehide", save);

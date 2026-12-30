@@ -11,12 +11,13 @@ import { gitOp } from "../../wsclient";
 import { MenuItem } from "../desk/menu";
 import { BranchAsk, RepoDialog, useRailMode } from "../repo";
 import type { Workspace } from "../panes";
+import { projectChip } from "../powers/projectchip";
 import { ShipChip } from "../ship/shiphost";
-import { repoShort } from "../work";
 import { useGitActs } from "../solid/gitacts";
+import { repoShort } from "../work";
 import { type Chip, ChipRow } from "./chips";
-import type { SpaceCtx } from "./spacectx";
 import { addCommands } from "./commands";
+import type { SpaceCtx } from "./spacectx";
 
 export type BarProps = {
   c: SpaceCtx; w: Workspace;
@@ -47,7 +48,6 @@ export function useRepoChips({ c, w }: BarProps): { chips: Chip[]; dialogs: Reac
       w.setGitOf(id, g); c.say(tf("Đã chuyển sang nhánh {b}", { b }));
     }, (e: unknown) => c.say((e as Error).message));
   };
-  return { chips, dialogs: <>
   const acts = useGitActs({ sid: c.sid, git, onGit: w.setGitOf, say: c.say });
   // Bảng lệnh có đủ việc GitHub; việc cần repo chỉ hiện khi phiên đã có repo.
   useEffect(() => addCommands("git", () => {
@@ -60,8 +60,9 @@ export function useRepoChips({ c, w }: BarProps): { chips: Chip[]; dialogs: Reac
         row(tr("Push lên GitHub"), () => void acts.run("push", {}, tr("Đã push lên GitHub"))),
         row(tr("Pull từ GitHub"), () => void acts.run("pull", {}, tr("Đã cập nhật từ GitHub")))] : [])];
   }));
-    {open === "repo" && createPortal(
+  return { chips, dialogs: <>
     {acts.dialogs}
+    {open === "repo" && createPortal(
       <RepoDialog prism git={w.git} ensureSid={c.ensureSid} say={c.say} onClose={() => setOpen("")}
         onCloned={(g, id) => { setOpen(""); w.setGitOf(id, g); w.open("files"); }} />, document.body)}
     {open === "branch" && <BranchAsk onCancel={() => setOpen("")} onOk={move} />}
@@ -83,7 +84,8 @@ export function cloudChip({ c, w }: BarProps): Chip {
 
 function CloudBar(p: BarProps) {
   const repo = useRepoChips(p);
-  return <><ChipRow chips={[...repo.chips, cloudChip(p)]}><ShipChip c={p.c} /></ChipRow>{repo.dialogs}</>;
+  return <><ChipRow chips={[...repo.chips, cloudChip(p), ...projectChip(p.c)]}><ShipChip c={p.c} /></ChipRow>
+    {repo.dialogs}</>;
 }
 export function ContextBar(p: BarProps) {
   return p.c.desk ? <DeskBar {...p} /> : <CloudBar {...p} />;

@@ -1,7 +1,7 @@
 "use client";
 // SPDX-License-Identifier: GPL-3.0-only (phần nối của Levitate với Obsidian Prism, xem ui/codespace/README.md)
-// Các thẻ chờ người dùng giữa lượt: duyệt một việc (sửa tệp, chạy lệnh, mở trang, dùng connector) và connector cần kết nối
-// lại. Thẻ câu hỏi chọn phương án ở questioncard.tsx.
+// Các thẻ chờ người dùng giữa lượt: duyệt một việc (sửa tệp, chạy lệnh, mở trang, dùng connector) và connector cần
+// kết nối lại. Thẻ câu hỏi chọn phương án ở questioncard.tsx.
 import { useState } from "react";
 import * as I from "../../icons";
 import { lazyView } from "../../lazy";
@@ -170,8 +170,8 @@ export function Ask({ a, onAnswer }: { a: AskStep; onAnswer?: OnAnswer }) {
 }
 
 const ConnCards = lazyView(() => import("../../worklog").then((m) => m.ConnCards), null);
-/** Connector cần đăng nhập lại, ứng dụng cần liên kết, hay hãng đang giới hạn tốc độ: cùng thẻ với khung chat, trong khung
- *  của Levitate. Lượt cũ thì thôi (connector có thể đã dùng lại được). */
+/** Connector cần đăng nhập lại, ứng dụng cần liên kết, hay hãng đang giới hạn tốc độ: cùng thẻ với khung chat, trong
+ * khung  của Levitate. Lượt cũ thì thôi (connector có thể đã dùng lại được). */
 export function AppCard({ s, live }: { s: AppStep; live: boolean }) {
   const url = s.d.url;
   if (!live || (s.kind === "link" && !(typeof url === "string" && /^https:\/\//.test(url)))) return null;

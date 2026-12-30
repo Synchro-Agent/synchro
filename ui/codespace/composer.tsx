@@ -15,9 +15,18 @@ import { countTokens, loadEncoder, scrapeDoc } from "../heavy";
 import { useDev } from "../devstore";
 import {
   type Att, ctxUse, docName, exportText, fitFiles, histOf, insertMention, lastCode, MAX_TOK, mentionAt, mentionItems,
-  pasteAtt, RULES_SYS, ruleText, slashItems, type Mention, type MentionItem,
+  pasteAtt, RULES_SYS, ruleText, slashItems, type Mention, type MentionItem, type SlashItem,
 } from "./compose";
 import { modelCtx } from "../models";
+import type { Feature } from "../../shared/catalog";
+import { desk } from "../desktop/bridge";
+import { signIn } from "./powers/catalog";
+import { useMentionPicks, useSlashSkills } from "./powers/pickmenus";
+import { type Pick, togglePick } from "./powers/picks";
+import { openPlace } from "./powers/placestore";
+import { PickChips, type SubKind } from "./powers/pickui";
+import type { ProjRef } from "./powers/projects";
+import { commandItems } from "./frame/commands";
 import { useDraft } from "./solid/drafts";
 import { KeyNote } from "./solid/keynote";
 import type { CodeSession } from "./session";
@@ -70,7 +79,7 @@ function writeText(el: HTMLElement, text: string, caret = text.length, focus = t
 }
 
 export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, onSeeded, onModK, onGuide, onSettings,
-  pal: palExtra, sid = null, bar }: {
+  pal: palExtra, sid = null, bar, can, folder }: {
   s: CodeSession; model: string; setModel: (k: string) => void; bypass: boolean; say: (m: string) => void;
   home?: boolean; onNew: () => void; seed?: { text: string; n: number; atts?: Att[] }; onSeeded?: () => void;
   /** Hướng dẫn và Cài đặt của không gian (menu ⋮), việc thêm cho bảng lệnh ⌘K (khung workspace, GitHub…). */
@@ -83,6 +92,10 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
   agentScripts?: { workspaceScriptsDir: string };
   /** Hàng dưới ô soạn: phiên đang làm ở đâu. */
   bar?: ReactNode;
+  /** Tài khoản được dùng tính năng này không. */
+  can: (f: Feature) => boolean;
+  /** Thư mục trên máy Mac của phiên: tệp của nó không tìm được qua workspace đám mây. */
+  folder: string | null;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const card = useRef<HTMLDivElement>(null);
@@ -100,6 +113,13 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
   const [drag, setDrag] = useState(false);
   const [pal, setPal] = useState(false);
   const [narrow, setNarrow] = useState(false);
+  // Connector, kỹ năng, ghi chú Brain chọn cho tin đang soạn: gửi thành trường riêng, không chỉ là chữ.
+  const [picks, setPicks] = useState<Pick[]>([]);
+  const toggle = (p: Pick) => setPicks((x) => togglePick(x, p));
+  const setProject = (p: ProjRef | null) => {
+    s.setProject(p);
+    say(p ? tf("Phiên này dùng dự án {name}", { name: p.name }) : tr("Phiên không còn thuộc dự án này"));
+  };
   const a = useAttach(say, (items) => s.addCtx(items.map((x) => ({ ...x, off: true }))));
   useEffect(() => { loadEncoder(); }, []);
   useEffect(() => { if (home) box.current?.focus(); }, [home]);
@@ -136,22 +156,29 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
     setMi(0); setSi(0);
   };
   // Đổi phiên không giật bàn phím của điện thoại lên: chỉ giữ tiêu điểm khi ô soạn đang có.
-  const dropDraft = useDraft(sid, { text, atts: a.atts, files: a.files }, (d) => {
+  const dropDraft = useDraft(sid, { text, atts: a.atts, files: a.files, picks }, (d) => {
     const el = box.current;
     if (el) writeText(el, d.text, d.text.length, document.activeElement === el);
     setText(d.text); setCaret(d.text.length); setMention(null); setDoc(false);
     a.restore(d.files, d.atts);
+    setPicks(d.picks);
   });
   const put = (t: string, c = t.length) => {
     if (box.current) writeText(box.current, t, c);
     setText(t); setCaret(c); setMention(null); setDoc(false);
     if (!t) dropDraft();
   };
-  const clearAll = () => { a.clear(); put(""); };
+  const clearAll = () => { a.clear(); setPicks([]); put(""); };
   // Esc đóng bảng lệnh / cho đúng chữ đang gõ; gõ tiếp thì bảng mở lại.
   const [shut, setShut] = useState("");
-  const slash = mention || text === shut ? [] : slashItems(text);
-  const mitems = useMemo(() => (mention ? mentionItems(mention.q, s.ctx) : []), [mention, s.ctx]);
+  const skills = useSlashSkills(mention || text === shut ? "" : text, can);
+  const slash = mention || text === shut ? [] : [...slashItems(text), ...skills];
+  const own = useMemo(() => (mention ? mentionItems(mention.q, s.ctx) : []), [mention, s.ctx]);
+  const mitems = useMentionPicks(mention && !doc ? mention.q : null, folder ? null : sid, can, own);
+  const pickSlash = (x: SlashItem) => {
+    if (!x.pick) { put(x.cmd + " "); return; }
+    toggle(x.pick); put("");
+  };
 
   const submit = (strict = false) => {
     const t = text.trim();
@@ -159,17 +186,26 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
     if (s.busy) {
       // Tệp không ghép được vào bước đang chạy: tin có đính kèm vào hàng "gửi sau" nguyên vẹn (chữ và tệp), không
       // tin nào bị bỏ và không gì dừng lượt đang chạy.
-      if (files.length || atts.length) { if (s.sendOrLater(t, { files, atts })) clearAll(); return; }
+      if (files.length || atts.length || (t && picks.length)) {
+        if (s.sendOrLater(t, { files, atts, picks })) clearAll();
+        return;
+      }
       if (!t) return;
       s.steer(t, strict);
       put("");
       return;
     }
-    if (s.send(t, { files, atts, strict })) clearAll();
+    if (s.send(t, { files, atts, strict, picks })) clearAll();
   };
   const pickMention = (it: MentionItem) => {
     if (it.g === "Docs") { setDoc(true); return; }
     if (!mention) return;
+    if (it.login) { void signIn(it.login, say, () => openPlace("connectors")); setMention(null); return; }
+    if (it.pick || it.project) {
+      if (it.pick) toggle(it.pick); else setProject(it.project!);
+      put(text.slice(0, mention.start) + text.slice(caret), mention.start);
+      return;
+    }
     const r = insertMention(text, mention, caret, it.ins);
     if (it.ctxId) s.setCtx((c) => c.map((x) => (x.id === it.ctxId ? { ...x, off: false } : x)));
     put(r.text, r.caret);
@@ -195,7 +231,7 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
       if (e.key === "ArrowDown") { e.preventDefault(); setSi((si + 1) % slash.length); return; }
       if (e.key === "ArrowUp") { e.preventDefault(); setSi((si - 1 + slash.length) % slash.length); return; }
       if (e.key === "Tab" || (e.key === "Enter" && !e.shiftKey)) {
-        e.preventDefault(); put(slash[Math.min(si, slash.length - 1)].cmd + " "); return;
+        e.preventDefault(); pickSlash(slash[Math.min(si, slash.length - 1)]); return;
       }
       if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setShut(text); return; }
     }
@@ -205,7 +241,9 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
     if (mention && !doc && mitems.length) {
       if (e.key === "ArrowDown") { e.preventDefault(); setMi((mi + 1) % mitems.length); return; }
       if (e.key === "ArrowUp") { e.preventDefault(); setMi((mi - 1 + mitems.length) % mitems.length); return; }
-      if (e.key === "Enter" || e.key === "Tab") { e.preventDefault(); pickMention(mitems[mi]); return; }
+      if (e.key === "Enter" || e.key === "Tab") {
+        e.preventDefault(); pickMention(mitems[Math.min(mi, mitems.length - 1)]); return;
+      }
     }
     if (e.key !== "Enter" || e.shiftKey) return;
     e.preventDefault();
@@ -309,7 +347,14 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
     ? narrow ? tr("Nhắn thêm vào việc đang làm…") : tr("Nhắn thêm: ↵ ghép vào việc đang làm, ⌘↵ gửi sau khi xong")
     : narrow ? tf("Giao việc cho {name}…", { name })
       : tf("Giao việc cho {name}… gõ @ để chọn tệp, / để chọn lệnh", { name });
-  const can = !!text.trim() || !!a.atts.length || !!a.files.length;
+  const ready = !!text.trim() || !!a.atts.length || !!a.files.length;
+  const subs: SubKind[] = [...(can("connectors") ? ["conn" as const] : []),
+    ...(can("skills") ? ["skill" as const] : []),
+    "note", ...(can("projects") ? ["project" as const] : [])];
+  // Mở thư mục là việc của thanh ngữ cảnh (desk/deskbar.tsx ghi nó vào sổ lệnh); chụp màn hình dùng hộp chọn của macOS.
+  const mac = desk() ? { folder: () => commandItems().find((x) => x.k === "desk-folder")?.f(),
+    shot: () => void import("../desktop/plusmenu")
+      .then((m) => m.deskCapture((f) => { a.addFiles(f); return undefined; }, say)) } : undefined;
   return (
     <div className="ag-composer-shell cs-composer" data-drag={drag || undefined}
       onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); setDrag(true); } }}
@@ -338,7 +383,8 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
                 say(tr("Đã đính kèm log lỗi"));
               }} />}
             <AttachRow a={a} say={say}
-              onPill={(label, prompt) => { if (s.send(label, { ...a.take(), hid: prompt })) clearAll(); }} />
+              onPill={(label, prompt) => { if (s.send(label, { ...a.take(), hid: prompt, picks })) clearAll(); }} />
+            <PickChips picks={picks} onRemove={toggle} />
             {/* Khung của ô soạn và chữ gợi ý như bản gốc (div.relative.w-full p.pointer-events-none): Prism đổi chữ gợi
                 ý theo cài đặt của nó, và ẩn chữ đó khi vẽ câu gợi ý nhắn tiếp vào khung này.
                 data-notr: chữ người dùng gõ không đi qua bộ dịch trang (mỗi phím dò cả từ điển trên toàn bản nháp, và
@@ -356,7 +402,8 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
             <div ref={foot} className="agy-composer-footer" data-testid="input-box-bottom-toolbar">
               <div className="cs-foot-l">
                 <PlusMenu onFiles={(f, dir) => void a.onFiles(f, dir)} onUpload={() => setUpload(true)}
-                  onErr={() => setErrOpen(true)} />
+                  onErr={() => setErrOpen(true)} mac={mac} subs={subs} picks={picks} onPick={toggle}
+                  project={s.project} setProject={setProject} say={say} />
                 <div className="flex">
                   <div className="flex"><ModelMenu model={model} setModel={setModel} say={say} sid={sid}
                     over={card} /></div>
@@ -374,7 +421,7 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
                   setStyle={s.setStyle} onNew={onNew} onExport={exportMd} onSummarize={summarize}
                   canSum={s.path.length > 1 && !s.busy} say={say} onGuide={onGuide} onSettings={onSettings}
                   rings={{ ctx: ctxRing, usage: usageRing }} />
-                {s.busy && can && (
+                {s.busy && ready && (
                   <button type="button" data-testid="cs-steer-button" className="cs-send"
                     aria-label={trc("Nhắn thêm", "codeSpace")}
                     title={tr("↵ ghép vào việc đang làm · ⌘↵ gửi sau khi xong")}
@@ -389,7 +436,7 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
                       <span className="cs-stop-i" aria-hidden /></button></label>
                 ) : (
                   <button type="button" data-testid="send-button" className="cs-send" aria-label={tr("Gửi")}
-                    title={tr("Gửi · ⌘↵ chỉ trả về code")} disabled={!can} onClick={() => submit()}>
+                    title={tr("Gửi · ⌘↵ chỉ trả về code")} disabled={!ready} onClick={() => submit()}>
                     <I.Arrow size={16} /></button>
                 )}
               </div>
@@ -401,7 +448,7 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
       </div>
       {bar}
       {!!slash.length && <SlashMenu anchor={card} items={slash} at={Math.min(si, slash.length - 1)} onHover={setSi}
-        onPick={(cmd) => put(cmd + " ")} />}
+        onPick={pickSlash} />}
       {mention && <MentionMenu anchor={card} items={mitems} at={mi} onHover={setMi} onPick={pickMention} doc={doc}
         onDoc={(u) => void addDoc(u)} onDocCancel={() => { setDoc(false); setMention(null); box.current?.focus(); }} />}
       {upload && (

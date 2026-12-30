@@ -24,7 +24,8 @@ export const cleaned = (qs: AskQ[], draft: (AskA | undefined)[]): AskA[] => qs.m
 /** Khối ```ask trong câu trả lời (lượt không có workspace): cùng thẻ, câu trả lời là tin nhắn kế tiếp. */
 export function questionsOf(code: string): AskQ[] | null {
   const qs = parseAsk(code);
-  return qs ? qs.map((q) => ({ q: q.q, options: q.options.map((label) => ({ label })), ...(q.multi ? { multi: true } : {}) }))
+  return qs ? qs.map((q) => ({ q: q.q, options: q.options.map((label) => ({ label })),
+    ...(q.multi ? { multi: true } : {}) }))
     : null;
 }
 export const messageOf = (qs: AskQ[], as: AskA[]) =>

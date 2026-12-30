@@ -4,17 +4,20 @@
 // trên máy Mac (DeskBar). Phiên mở một thư mục trên máy thì mọi lượt chạy trong thư mục đó, bằng shell của người dùng;
 // không mở thì chạy trên đám mây như trên web. Nội dung tệp không đi qua trang.
 import "./codedesk.css";
-import { useLayoutEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
 import * as I from "../../icons";
 import { getLang, tf, tr, trc, useLangVer } from "../../i18n";
 import { desk, useDeskFolders } from "../../desktop/bridge";
 import { useDeskCompose } from "../../desktop/compose";
 import { DeskRow } from "../../desktop/deskrow";
 import { ChipRow, type Chip } from "../frame/chips";
+import { addCommands } from "../frame/commands";
 import { cloudChip, type BarProps, useRepoChips } from "../frame/contextbar";
 import { deskPalette } from "../frame/palette";
 import { Sum } from "../frame/headtools";
 import { hostTheme, useHostTheme } from "../hosttheme";
+import { projectChip } from "../powers/projectchip";
+import { openShip } from "../ship/open";
 import { ShipChip } from "../ship/shiphost";
 import { MacMenu } from "./macmenu";
 import { MenuItem } from "./menu";
@@ -52,6 +55,7 @@ export function DeskFrame({ sid, ask, seed }: {
   // Chỉ nhận tin dành cho đúng phiên đang mở: người dùng có thể đã sang phiên khác ngay sau khi bấm ở khung.
   useDeskCompose((c) => {
     if (!chat || c.chat !== chat) return;
+    if (c.ship !== undefined) return openShip(c.ship ? { path: c.ship } : {});
     if (!c.text) return;
     if (c.send) ask(c.text);
     // Khung của app chỉ gợi ý câu hỏi (bảng dữ liệu): điền vào ô soạn, người dùng tự gửi.
@@ -72,6 +76,9 @@ export function DeskBar(p: BarProps) {
   const repo = useRepoChips(p);
   const { folder, code, away, lock } = f;
   const then = (close: () => void, run: () => void) => () => { close(); run(); };
+  // Cùng việc với chip thư mục, cho bảng lệnh ⌘K và nút + của ô soạn.
+  useEffect(() => addCommands("desk-folder", () => (lock ? [] : [{ t: tr("Mở thư mục trên máy"),
+    d: tr("Levitate làm việc ngay trong thư mục đó"), k: "desk-folder", f: f.pick }])));
   const chips: Chip[] = [];
   if (folder) {
     chips.push({ k: "folder", cls: "cdk-main", icon: <I.Folder size={14} />, text: folder.name, raw: true,
@@ -110,6 +117,7 @@ export function DeskBar(p: BarProps) {
       text: away ? tr("Chọn lại thư mục") : trc("Mở thư mục", "phiên"), run: f.pick });
     chips.push(...repo.chips, cloudChip(p));
   }
+  chips.push(...projectChip(c));
   if (f.pending) chips.push({ k: "pending", cls: "cdk-pending", extra: true, icon: <I.Icon name="ShieldCheck" size={14} />,
     text: tf("{n} việc chờ duyệt", { n: f.pending }), run: () => desk()?.showApprovals() });
   const note = folder ? (code?.error ? tr(code.error) : undefined)

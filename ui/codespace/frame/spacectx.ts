@@ -4,6 +4,8 @@
 import type { ToolStep } from "../../agentui";
 import type { PermMode } from "../../../shared/types/code";
 import type { Att, Sent } from "../compose";
+import type { AuthUser } from "../../auth";
+import type { ProjRef } from "../powers/projects";
 import type { PaneKey } from "./panes";
 
 export type SpaceCtx = {
@@ -11,6 +13,10 @@ export type SpaceCtx = {
   /** Mã phiên đang mở; màn phiên mới thì tạo phiên trống rồi trả mã của nó. */
   ensureSid: () => number;
   busy: boolean;
+  me: AuthUser | null;
+  /** Dự án của phiên: tệp, hướng dẫn và kỹ năng của dự án vào mọi lượt. */
+  project: ProjRef | null;
+  setProject: (p: ProjRef | null) => void;
   /** Các lượt của nhánh đang xem, cũ trước mới sau: mã lượt và tin của người dùng. */
   turns: () => { id: number; text: string }[];
   /** Bước công cụ gần nhất của lượt cuối. */
@@ -28,6 +34,8 @@ export type SpaceCtx = {
   seed: (text: string, atts?: Att[]) => void;
   /** Dừng lượt đang chạy. */
   stop: () => void;
+  /** Xóa hẳn các phiên, ở đây và trên máy chủ. */
+  remove: (...ids: number[]) => void;
   /** Mở phiên khác, null là phiên mới. */
   go: (sid: number | null) => void;
   openPane: (k: PaneKey, arg?: unknown) => void;

@@ -1,8 +1,9 @@
 "use client";
 // SPDX-License-Identifier: GPL-3.0-only (phần nối của Levitate với Obsidian Prism, xem ui/codespace/README.md)
-// Mức suy luận trong bảng chọn model: một hàng với công tắc Tự động, ngay dưới là thanh kéo. Thanh kéo là của Prism (nó tự
-// gắn vào bảng và gọi hàm chọn của bốn tầng ở hoststore.tsx); Prism tắt hay chưa nạp thì vẽ một thanh thường ở đúng chỗ đó,
-// không bao giờ có hai thanh. Đang Tự động mà chạm hay kéo thanh là chọn mức đó, kể cả khi thả tay đúng chỗ cũ.
+// Mức suy luận trong bảng chọn model: một hàng với công tắc Tự động, ngay dưới là thanh kéo. Thanh kéo là của Prism
+// (nó tự gắn vào bảng và gọi hàm chọn của bốn tầng ở hoststore.tsx); Prism tắt hay chưa nạp thì vẽ một thanh thường ở
+// đúng chỗ đó, không bao giờ có hai thanh. Đang Tự động mà chạm hay kéo thanh là chọn mức đó, kể cả khi thả tay đúng
+// chỗ cũ.
 import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { tr } from "../../i18n";
 import { EFFORTS, effortsFor, type Effort } from "../../../shared/catalog";
@@ -68,7 +69,8 @@ export function EffortBar({ panel, auto, none, level, levels, set }: {
     <div className="cs-eff" data-auto={on || undefined} data-noslide={!slide || undefined}>
       <div className="cs-eff-h">
         <span className="cs-eff-t" id={id}>{tr("Mức suy luận")}</span>
-        <span className="cs-eff-v" data-testid="cs-effort-value" data-notr>{on ? tr("Tự động") : EFFORT_NAME[level]}</span>
+        <span className="cs-eff-v" data-testid="cs-effort-value"
+          data-notr>{on ? tr("Tự động") : EFFORT_NAME[level]}</span>
         <button type="button" role="switch" aria-checked={on} aria-label={tr("Tự động chọn mức suy luận")}
           data-testid="cs-effort-auto" className="cs-eff-sw" disabled={none}
           onClick={() => set(on ? level : "auto")}><i aria-hidden="true" /></button>

@@ -1,7 +1,7 @@
 "use client";
 // SPDX-License-Identifier: GPL-3.0-only (phần nối của Levitate với Obsidian Prism, xem ui/codespace/README.md)
-// Thẻ câu hỏi của model: mỗi lần một câu, mỗi lựa chọn một hàng (dấu tròn: chọn một, dấu vuông: chọn nhiều), phím 1-6 chọn
-// nhanh, luôn có chỗ gõ ý khác, Bỏ qua thì model tự chọn. Trả lời xong thì thẻ còn một dòng, bấm để xem lại.
+// Thẻ câu hỏi của model: mỗi lần một câu, mỗi lựa chọn một hàng (dấu tròn: chọn một, dấu vuông: chọn nhiều), phím 1-6
+// chọn nhanh, luôn có chỗ gõ ý khác, Bỏ qua thì model tự chọn. Trả lời xong thì thẻ còn một dòng, bấm để xem lại.
 import { useEffect, useId, useRef, useState } from "react";
 import * as I from "../../icons";
 import { tf, tr, trc } from "../../i18n";
@@ -95,7 +95,8 @@ export function QuestionCard({ id, qs, state, a, onSend }: {
   };
   return (
     // Prism coi interaction-takeover-card là "đang chờ người dùng quyết định" (quầng sáng, linh vật), như thẻ duyệt.
-    <div className="cs-ask cs-q" data-testid="interaction-takeover-card" data-kind="question" data-state="wait" ref={box}
+    <div className="cs-ask cs-q" data-testid="interaction-takeover-card" data-kind="question" data-state="wait"
+      ref={box}
       tabIndex={-1} role="group" aria-label={tr("Synchro cần bạn chọn")} onKeyDown={onKey}><div className="cs-ask-in">
       <div className="cs-q-h">
         <span className="cs-q-t" id={name} data-notr>{q.q}</span>
@@ -109,7 +110,8 @@ export function QuestionCard({ id, qs, state, a, onSend }: {
           return (
             <button key={o.label} type="button" role={q.multi ? "checkbox" : "radio"} aria-checked={on} disabled={off}
               data-testid="ask-question-option" className="cs-q-o" onClick={() => choose(o.label)}>
-              <i className="cs-q-m" data-multi={q.multi || undefined} aria-hidden="true">{on && q.multi && <I.Check size={11} />}</i>
+              <i className="cs-q-m" data-multi={q.multi || undefined} aria-hidden="true">
+                {on && q.multi && <I.Check size={11} />}</i>
               <span data-notr><b>{o.label}</b>{o.note && <em>{o.note}</em>}</span>
               <kbd aria-hidden="true">{k + 1}</kbd>
             </button>
@@ -118,30 +120,36 @@ export function QuestionCard({ id, qs, state, a, onSend }: {
         <label className="cs-q-o cs-q-other" data-on={!!cur?.other?.trim() || undefined}>
           <I.Pencil size={14} />
           <input ref={other} data-testid="ask-question-writein" value={cur?.other ?? ""} placeholder={tr("Ý khác…")}
-            aria-label={tr("Ý khác…")} maxLength={2000} disabled={off} onChange={(e) => set(typed(q, cur, e.target.value))} />
+            aria-label={tr("Ý khác…")} maxLength={2000} disabled={off}
+            onChange={(e) => set(typed(q, cur, e.target.value))} />
         </label>
       </div>
       <div className="cs-q-f">
-        {i > 0 && <button type="button" className="cs-q-b" disabled={off} onClick={() => setAt(i - 1)}>{tr("Quay lại")}</button>}
-        <button type="button" className="cs-q-b" data-testid="cs-question-skip" disabled={off} onClick={() => send(null)}
+        {i > 0 && <button type="button" className="cs-q-b" disabled={off} onClick={() => setAt(i - 1)}>
+          {tr("Quay lại")}</button>}
+        <button type="button" className="cs-q-b" data-testid="cs-question-skip" disabled={off}
+          onClick={() => send(null)}
           title={tr("Model tự chọn phương án hợp lý nhất rồi làm tiếp")}>{tr("Bỏ qua")}</button>
         <span className="cs-q-sp" />
         {last ? (
           <button type="button" className="cs-q-b" data-primary data-testid="cs-question-send" disabled={off || !all}
             onClick={() => go()}>{sending ? tr("Đang gửi…") : tr("Gửi")}</button>
         ) : (
-          <button type="button" className="cs-q-b" data-primary data-testid="cs-question-next" disabled={off || !answered(cur)}
+          <button type="button" className="cs-q-b" data-primary data-testid="cs-question-next"
+            disabled={off || !answered(cur)}
             onClick={() => go()}>{trc("Tiếp", "thẻ hỏi")}</button>
         )}
       </div>
       {err && <div className="cs-ask-s" role="alert">{tr(err)}</div>}
-      <span className="cs-sr" aria-live="polite">{qs.length > 1 ? tf("Câu {n} trên {total}", { n: i + 1, total: qs.length }) : ""}</span>
+      <span className="cs-sr" aria-live="polite">
+        {qs.length > 1 ? tf("Câu {n} trên {total}", { n: i + 1, total: qs.length }) : ""}</span>
     </div></div>
   );
 }
 
 /** Khối ```ask trong câu trả lời của lượt không có workspace: cùng thẻ, câu trả lời gửi thành tin nhắn kế tiếp. */
-export const askBlock = (turn: number, onAsk?: (text: string) => void) => function AskBlock(code: string, closed: boolean) {
+export const askBlock = (turn: number, onAsk?: (text: string) => void) =>
+  function AskBlock(code: string, closed: boolean) {
   if (!closed) return <p className="cs-q-w" role="status">{tr("Đang soạn câu hỏi…")}</p>;
   const qs = questionsOf(code);
   return qs && <QuestionCard id={`ask-${turn}-${qs[0].q}`} qs={qs} state={onAsk ? "wait" : "old"}

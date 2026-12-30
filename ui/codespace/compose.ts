@@ -5,6 +5,9 @@
 import { MODE_SYS, PRESETS, guessMode } from "../codeconst";
 import { analyzePaste, SLASH, type Pill } from "../devtools";
 import { STYLE_SYS, type CodeStyle } from "../../shared/codestyle";
+import type { ConnRow } from "./powers/catalog";
+import type { Pick } from "./powers/picks";
+import type { ProjRef } from "./powers/projects";
 
 /** Phần đính kèm bằng chữ: đoạn dán dài, log lỗi, trích dẫn code (kèm số dòng). */
 export type Att = { k?: "paste" | "error" | "quote"; name: string; text: string; pills?: Pill[] };
@@ -14,10 +17,10 @@ export type Sent = { name: string; folder?: boolean; count?: number; id?: string
 export type Ctx = { id: number; name: string; text: string; size: number; kind: "file" | "doc"; pinned?: boolean;
   off?: boolean };
 export type Rules = { preset: string; custom: string };
+export const RULES0: Rules = { preset: "none", custom: "" };
 /** Tin nhắn gửi trong lúc agent đang làm: steer = đang ghép vào lượt, later = gửi thành lượt mới khi lượt xong. */
 export type Queued = { id: number; text: string; mode: "steer" | "later"; hid?: string; atts?: Att[]; files?: Sent[];
-  strict?: boolean };
-export const RULES0: Rules = { preset: "none", custom: "" };
+  strict?: boolean; picks?: Pick[] };
 
 /** Cửa sổ ngữ cảnh khi chưa biết model nào sẽ trả lời (Tự động, model của gói), tính bằng token. */
 export const MAX_TOK = 128_000;
@@ -107,13 +110,16 @@ export const sentNote = (files?: Sent[]) => (files?.length ? "\n\n[Đã gửi k�
 export type Mention = { q: string; start: number };
 /** Đang gõ một @ nhắc đến ở vị trí con trỏ: phần đã gõ sau @ và vị trí của @. */
 export function mentionAt(text: string, caret: number): Mention | null {
-  const m = text.slice(0, caret).match(/(^|\s)@([\w.#\-/]*)$/);
+  // Tên ghi chú, dự án và tệp có thể là tiếng Việt: nhận mọi chữ cái, kể cả dấu ghép rời.
+  const m = text.slice(0, caret).match(/(^|\s)@([\p{L}\p{M}\p{N}_.#\-/]*)$/u);
   return m ? { q: m[2], start: caret - m[2].length - 1 } : null;
 }
 // Tên hàm trong tệp: function / def / func, hay const / let gán một hàm.
 const FN_RE = /(?:function\s+|def\s+|func\s+)(\w+)|(?:const|let)\s+(\w+)\s*=\s*(?:async\s*)?\(/g;
-export type MentionItem = { g: "Codebase" | "File" | "Folder" | "Hàm" | "Docs"; label: string; ins: string;
-  ctxId?: number };
+export type MentionItem = { g: "Codebase" | "File" | "Folder" | "Hàm" | "Docs" | "Connector" | "Brain" | "Dự án";
+  label: string; ins: string; ctxId?: number;
+  /** Chọn thành chip gửi kèm tin (powers/pickmenus.ts), không chèn chữ. login: connector đang mất kết nối. */
+  pick?: Pick; project?: ProjRef; login?: ConnRow };
 /** Gợi ý cho @: tệp trong ngữ cảnh, thư mục của chúng, hàm trong tệp, cả codebase, tài liệu từ liên kết. */
 export function mentionItems(q0: string, ctx: Ctx[]): MentionItem[] {
   const q = q0.toLowerCase();
@@ -122,11 +128,6 @@ export function mentionItems(q0: string, ctx: Ctx[]): MentionItem[] {
   const short = (n: string) => n.split("/").pop() ?? n;
   for (const c of files.filter((x) => x.name.toLowerCase().includes(q)).slice(0, 6)) {
     items.push({ g: "File", label: c.name, ins: short(c.name), ctxId: c.id });
-  }
-  const dirOf = (n: string) => n.split("/").slice(0, -1).join("/");
-  const dirs = [...new Set(files.filter((c) => c.name.includes("/")).map((c) => dirOf(c.name)))];
-  for (const f of dirs.filter((d) => d.toLowerCase().includes(q)).slice(0, 4)) {
-    items.push({ g: "Folder", label: f + "/", ins: f + "/" });
   }
   if (q) {
     let n = 0;
@@ -140,6 +141,11 @@ export function mentionItems(q0: string, ctx: Ctx[]): MentionItem[] {
       }
     }
   }
+  const dirOf = (n: string) => n.split("/").slice(0, -1).join("/");
+  const dirs = [...new Set(files.filter((c) => c.name.includes("/")).map((c) => dirOf(c.name)))];
+  for (const f of dirs.filter((d) => d.toLowerCase().includes(q)).slice(0, 4)) {
+    items.push({ g: "Folder", label: f + "/", ins: f + "/" });
+  }
   if (files.length && (!q || "codebase".startsWith(q))) {
     items.push({ g: "Codebase", label: "Codebase — tự chọn đoạn liên quan", ins: "codebase" });
   }
@@ -151,7 +157,8 @@ export function insertMention(text: string, m: Mention, caret: number, ins: stri
   const next = text.slice(0, m.start) + "@" + ins + " " + text.slice(caret);
   return { text: next, caret: m.start + ins.length + 2 };
 }
-export type SlashItem = { cmd: string; desc: string };
+/** pick: kỹ năng, chọn thành chip gửi kèm tin; lib: cả một thư viện kỹ năng. */
+export type SlashItem = { cmd: string; desc: string; pick?: Pick; lib?: boolean };
 // Lệnh của chính agent, gửi nguyên văn, không kèm lời dặn nào (slashSys không có). Chủ nhà gốc cũng có mục /compact
 // trong bảng lệnh: "Thu gọn ngay" của context-guard (Prism) chọn đúng mục này rồi mới gửi.
 const AGENT_CMDS: SlashItem[] = [{ cmd: "/compact", desc: "Nén ngữ cảnh của hội thoại" }];

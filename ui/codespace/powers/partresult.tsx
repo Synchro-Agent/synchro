@@ -24,7 +24,8 @@ function File({ f, onReview }: { f: PatchFile; onReview?: (path: string) => void
           onClick={() => onReview(f.path)}>{tr("Xem")}</button>}
       </div>
       {open && <pre className="cs-wf-diff" data-notr>{f.rows.map((r, i) => (
-        <span key={i} data-k={r.k}>{r.k === "add" ? "+" : r.k === "del" ? "−" : r.k === "at" ? "" : " "}{r.text}{"\n"}</span>
+        <span key={i} data-k={r.k}>{r.k === "add" ? "+" : r.k === "del" ? "−"
+          : r.k === "at" ? "" : " "}{r.text}{"\n"}</span>
       ))}</pre>}
     </div>
   );
@@ -64,7 +65,8 @@ export function PartResult({ run, part, stamp, onReview, say }: {
   const text = withoutPatch(got.text);
   return (
     <div className="cs-wf-res" data-testid="cs-part-result">
-      {text && <div className="cs-md cs-wf-text" data-notr><MdHost value><Markdown text={text} say={say} /></MdHost></div>}
+      {text && <div className="cs-md cs-wf-text" data-notr>
+        <MdHost value><Markdown text={text} say={say} /></MdHost></div>}
       {files.length > 0 && <div className="cs-wf-files" aria-label={tf("{n} tệp trong bản vá", { n: files.length })}>
         {files.map((f) => <File key={f.path} f={f} onReview={onReview} />)}</div>}
       {!text && !files.length && <span className="cs-muted">{tr("Phần này không để lại chữ nào.")}</span>}

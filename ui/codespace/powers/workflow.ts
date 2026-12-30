@@ -20,7 +20,8 @@ export function phasesOf(s: OrchState, live: boolean, hold = false): Phase[] {
   const lead = hold && leadCell(s, live) === "run" ? "hold" : leadCell(s, live);
   if (s.kind === "material") {
     const busy = s.tasks.some((t) => ["wait", "run"].includes(cellOf(t)));
-    return [{ k: "work", cell: s.phase === "stopped" && busy ? "stop" : busy ? "run" : "done" }, { k: "final", cell: lead }];
+    return [{ k: "work", cell: s.phase === "stopped" && busy ? "stop" : busy ? "run" : "done" },
+      { k: "final", cell: lead }];
   }
   const ks: PhaseKey[] = ["plan", "work", "review", "final"];
   // Dừng hay hỏng: giai đoạn đang dở là giai đoạn đầu tiên chưa có dấu vết đã qua.
@@ -28,7 +29,8 @@ export function phasesOf(s: OrchState, live: boolean, hold = false): Phase[] {
   const broke: PhaseKey = !s.tasks.length ? "plan" : log.some((l) => l.k === "final") ? "final"
     : log.some((l) => l.k === "review") && !left ? "review" : "work";
   const ended = s.phase === "stopped" || s.phase === "failed";
-  const at = ended ? broke : s.phase === "approval" || s.phase === "done" ? "final" : s.phase;
+  const at = s.phase === "stopped" || s.phase === "failed" ? broke
+    : s.phase === "approval" || s.phase === "done" ? "final" : s.phase;
   const i = ks.indexOf(at);
   return ks.map((k, n) => ({ k, cell: n < i ? "done" : n > i ? (ended ? "skip" : "wait")
     : k === "final" ? lead : ended ? (s.phase === "failed" ? "fail" : "stop") : live ? "run" : "done" }));
@@ -37,7 +39,8 @@ export function phasesOf(s: OrchState, live: boolean, hold = false): Phase[] {
 /** Tên các phần mà phần này còn phải chờ; rỗng khi nó không chờ ai. */
 export function waitsFor(t: OrchTaskView, tasks: OrchTaskView[], title: (id: string) => string): string[] {
   if (t.status !== "wait") return [];
-  const open = new Set(tasks.filter((x) => x.status === "wait" || x.status === "run" || x.status === "redo").map((x) => x.id));
+  const open = new Set(tasks.filter((x) => x.status === "wait" || x.status === "run" || x.status === "redo")
+    .map((x) => x.id));
   return t.deps.filter((d) => open.has(d)).map(title);
 }
 
@@ -58,7 +61,9 @@ export function patchFiles(diff: string): PatchFile[] {
         continue;
       }
     }
-    if (l.startsWith("@@")) { inside = true; cur?.rows.push({ k: "at", text: l.replace(/^(@@[^@]*@@).*/, "$1") }); continue; }
+    if (l.startsWith("@@")) {
+      inside = true; cur?.rows.push({ k: "at", text: l.replace(/^(@@[^@]*@@).*/, "$1") }); continue;
+    }
     if (!cur || !inside || !l) continue;
     const k = l[0] === "+" ? "add" : l[0] === "-" ? "del" : l[0] === " " ? "ctx" : null;
     if (!k) { if (l[0] !== "\\") inside = false; continue; }

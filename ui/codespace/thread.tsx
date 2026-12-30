@@ -16,6 +16,7 @@ import type { DevCtx } from "../md";
 import { AgentTurn } from "./turn";
 import { Dialog, TextViewer } from "./attach";
 import { blocksOf, inlineEdit, PAGE_TURNS, quoteAtt, QUOTE_ASK, type Att, type Sent } from "./compose";
+import { PickChips } from "./powers/pickui";
 import type { CNode, CodeSession } from "./session";
 import type { AcceptOpts } from "./solid/accept";
 
@@ -123,6 +124,7 @@ function UserStep({ n, s, say, onView }: {
             ))}
           </div>
         )}
+        {!!n.picks?.length && <PickChips picks={n.picks} />}
         {edit !== null ? (
           <div className="agy-user-bubble-frame cs-edit" data-testid="cs-edit">
             <textarea autoFocus className="agy-textarea cs-ta" aria-label={tr("Sửa tin nhắn")} value={edit}
