@@ -196,6 +196,8 @@ try {
   // Trong hội thoại Prism chèn cụm số đo cạnh tên model: tên vẫn phải đọc được trọn (mức nỗ lực theo sau cắt được), nút
   // quyền vẫn nói bằng chữ "Hỏi trước" hay "Tự động".
   await until(`!!document.querySelector("#ag-prism-pulse-bar")?.offsetWidth`, 20000, "cụm số đo của Prism");
+  // Lượt vừa rồi dùng trình duyệt nên khung của nó tự mở; ở đây đo ô soạn khi có cả chiều rộng.
+  if (await has('[data-testid="cs-pane-close"]')) await click(tid("cs-pane-close"));
   for (const w of [1440, 1024, 900, 768]) {
     await t.size(w, 900); await sleep(900);
     const m = await ev(`(async () => {
@@ -423,7 +425,7 @@ try {
     .find((e) => e.textContent.includes("Làm gọn phiên"))`, "Làm gọn phiên");
   await sleep(600);
   const turns1 = await ev(`document.querySelectorAll(".cs-turn").length`);
-  ok(turns0 > 1 && turns1 === 1, "làm gọn còn một lượt tóm tắt", [turns0, turns1]);
+  ok(turns0 > 1 && turns1 === turns0 + 1, "làm gọn thêm một lượt tóm tắt, các lượt cũ còn nguyên", [turns0, turns1]);
   ok(!(t.logs ?? []).length, "không có lỗi trong trang", t.logs);
 } catch (e) {
   ok(false, "lỗi khi chạy " + e.message);

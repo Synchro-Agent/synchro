@@ -118,14 +118,17 @@ try {
   await P("Browser.grantPermissions", { origin: B, permissions: ["clipboardReadWrite", "clipboardSanitizedWrite"] });
   await P("Network.setCookie", { name: "synchro_session", value: cookie.split("=")[1], url: B });
   await P("Page.navigate", { url: B + "/code" });
-  await until(`!!${editor}`, 60000, "ô soạn của Levitate");
+  await until(`!!${editor} && !document.querySelector(".cs-cover")`, 60000, "ô soạn của Levitate");
   await sleep(800);
   // Chế độ đi theo tài khoản: bộ kiểm khác chạy trước có thể đã để ở Debug.
   await click(tid("cs-mode-trigger"), "nút chế độ");
   await click(tid("cs-mode-auto"), "chế độ Tự động");
 
   console.log("— lượt đầu: giai đoạn, code block, chép, thử lại");
-  await typeBox("Viết hàm greet bằng typescript");
+  // "#khoi" (tools/mock-providers.mjs): model giả lập trả đúng code block này, không đi đọc skill trước.
+  const block = (body) => `#khoi=src/lib/greet.ts|export function greet(name = "bạn") { return ${body}; }`;
+  const FIRST = `Viết hàm greet bằng typescript ${block('"Chào " + name')}`;
+  await typeBox(FIRST);
   await sendTurn(() => enter());
   await idle();
   const ph = await ev(`(() => { const p = ${lastTurn}.querySelector('[data-testid="autonomous-mode-inline"]');
@@ -150,7 +153,7 @@ try {
   ok((await turns()) === 1, "thử lại thay câu trả lời của lượt cuối", await turns());
 
   console.log("— lượt hai: so sánh với lượt trước");
-  await typeBox("Sửa hàm greet cho gọn hơn");
+  await typeBox(`Sửa hàm greet cho gọn hơn ${block('["Chào", name].join(" ")')}`);
   await sendTurn(() => enter());
   await idle();
   const diff = await ev(`[...${lastTurn}.querySelectorAll("[data-cb] .cb-tools button")]
@@ -215,7 +218,7 @@ try {
   ok((await ev(`${tid("cs-branch-pager")}.textContent`)) === "1/2" && (await turns()) === n0,
     "về nhánh cũ: đủ các lượt cũ", [await turns(), n0]);
   ok((await ev(`document.querySelector('[data-testid="user-message-content"]').textContent`))
-    === "Viết hàm greet bằng typescript", "nhánh cũ giữ nguyên tin gốc");
+    === FIRST, "nhánh cũ giữ nguyên tin gốc");
   await shot("branch-pager");
   // Phiên gom thay đổi 1,2 giây rồi mới lưu lên máy chủ: chờ bản lưu tới nơi trước khi tải lại.
   await sleep(3500);
