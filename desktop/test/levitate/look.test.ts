@@ -1,7 +1,8 @@
 // Các khung Mac nằm cạnh Levitate giữ nguyên chữ và icon khi giao diện chung của Synchro đổi: mở từng khung trong
 // Chrome ẩn với dữ liệu mẫu, đo mọi loại phần tử (tests/lib/looksig.mjs) rồi so với look.json cạnh tệp này,
 // sáng và tối.
-// UPDATE=1: ghi lại bản mẫu, chỉ khi chủ ý đổi giao diện khung trong Levitate.
+// LOOK_SHOTS=<thư mục>: giữ ảnh từng trạng thái. UPDATE=1: ghi lại bản mẫu, chỉ khi chủ ý đổi giao diện khung trong
+// Levitate.
 import assert from "node:assert/strict";
 import path from "node:path";
 import test from "node:test";
@@ -13,6 +14,19 @@ const CHAT = "code-1733300000021";
 const BASE = path.join(process.env.SYNCHRO_DESKTOP_ROOT!, "test/levitate/look.json");
 const AT = 1_733_300_000_000;
 const ROOT = "/Users/demo/ung-dung";
+
+const HTML = `<!doctype html><style>:root{--nen:#f5efe6;--muc:#1b3a2f}</style><h1 class="to">Về chúng tôi</h1>`;
+const DOT = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+const PICK = { tag: "h1", id: "", cls: ["to"], at: HTML.indexOf("<h1"), same: 1, texts: ["Về chúng tôi"], path: [0],
+  up: [{ tag: "body", id: "", cls: [], nth: 0, of: 1 }], prev: "", next: "", nth: 0, of: 2, attrs: {}, inline: {},
+  css: { color: "rgb(27, 58, 47)", "font-size": "40px", "font-weight": "500", "font-family": "Georgia, serif",
+    "line-height": "48px", "letter-spacing": "normal", "text-align": "left", "background-color": "rgba(0, 0, 0, 0)",
+    opacity: "1" }, rect: { x: 0, y: 0, w: 400, h: 48 }, html: "<h1>", url: "/", vw: 480, dark: false };
+/** Khung Xem trước đang mở trang nào chưa; bước cuối trả lại như lúc đầu cho lượt nền tối. */
+let seen = false;
+const site = (open: boolean) => ({ url: open ? "synchro-site://a/b/trang/gioi-thieu.html" : "", title: "",
+  loading: false, back: false, fwd: false, error: "", dead: false, size: "fit", own: 0, look: "auto",
+  slides: { n: open ? 5 : 0, cur: 1 }, file: open ? "trang/gioi-thieu.html" : "", errors: [] });
 
 type Step = [state: string, act: (p: Page) => Promise<unknown>];
 type Panel = { name: string; on: Record<string, Handler>; ready: string; steps?: Step[] };
@@ -70,11 +84,28 @@ const PANELS: Panel[] = [
       await p.locator(".fp-name", { hasText: "ghi-chu.md" }).first().click();
     }]] },
   { name: "preview", ready: ".xc-empty", on: {
-    "preview:view": () => ({ url: "", title: "", loading: false, back: false, fwd: false, error: "", dead: false,
-      size: "fit", errors: [] }),
+    "preview:view": () => site(seen),
     "preview:servers": () => [{ url: "http://localhost:3000", name: "node", dir: "ung-dung" }],
-    "preview:stage": () => null,
-  } },
+    "preview:pages": () => [{ root: ROOT, pages: [{ path: "trang/gioi-thieu.html", at: AT },
+      { path: "anh/bia.png", at: AT - 60_000 }], dev: ["npm run dev"] }],
+    "preview:go": () => { seen = true; return site(true); }, "preview:stage": () => null, "preview:snap": () => null,
+      "preview:tell": () => null,
+    "preview:edit": () => ({ page: "trang/gioi-thieu.html" }),
+    "preview:sources": () => ({ more: false, files: [{ path: "trang/gioi-thieu.html", text: HTML }] }),
+    "preview:read": () => ({ text: HTML, rev: "r1" }),
+    "preview:versions": () => [{ id: "v1", at: AT, label: "Trước khi chỉnh trên trang" }],
+    "preview:compare": () => ({ before: DOT, after: DOT, w: 640, h: 400 }),
+  }, steps: [["trang đang mở", click(".pv-files button")], ["các bản", click("button[title='Các bản']")],
+    ["so hai bản", click(".pv-row")], ["về bản hiện tại", click(".pv-vh .xc-ib")],
+    ["đang chỉnh", click("button:has-text('Chỉnh')")],
+    ["chọn một phần", async (p) => {
+      await p.evaluate((m) => (window as unknown as { __push(c: string, v: unknown): void }).__push("preview:said", m),
+        { chat: CHAT, m: { t: "pick", pick: PICK } });
+      await p.locator(".vx-texts textarea").waitFor();
+    }], ["giao diện chung", async (p) => {
+      await p.locator("[role=tab]", { hasText: "Giao diện" }).click();
+      seen = false;
+    }]] },
   { name: "simulator", ready: "#tab-device", on: {
     "xcode:view": () => xcode, "xcode:log": () => "** TEST FAILED **\n",
     "xcode:bridge": () => ({ phase: "off", tools: 0 }),
@@ -82,7 +113,8 @@ const PANELS: Panel[] = [
     "sim:frame": () => null,
     "sim:view": () => ({ list: [{ udid: "U1", name: "iPhone 17", os: "26.0", booted: true, family: "iPhone" }],
       phones: [], udid: "U1", driver: { phase: "ready" }, rec: null, look: null, lock: true }),
-  }, steps: [["thẻ Dự án", click("#tab-build")], ["xem một lỗi", click(".xc-row[aria-expanded]")], ["cảnh báo", click(".xc-warns summary")],
+  }, steps: [["thẻ Dự án", click("#tab-build")], ["xem một lỗi", click(".xc-row[aria-expanded]")], ["cảnh báo",
+    click(".xc-warns summary")],
     ["nhật ký", click("button[aria-expanded]:has-text('Nhật ký')")]] },
   { name: "computer", ready: ".k-title", on: {
     "mcpcu:cu.state": () => ({ state: { active: false, stopped: "panel" },
@@ -115,6 +147,8 @@ test("khung Mac cạnh Levitate: chữ và icon giữ nguyên", { skip: noChrome
           const snap = async (state: string) => {
             await p.waitForTimeout(300);
             addState(kinds, await p.evaluate(CAPTURE), state);
+            if (process.env.LOOK_SHOTS) await p.screenshot({ path: path.join(process.env.LOOK_SHOTS,
+              `${x.name.replace("/", "")}-${theme}-${state}.png`) });
           };
           await p.locator(x.ready).first().waitFor();
           await p.waitForSelector("html[data-space=levitate]");

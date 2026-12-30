@@ -9,7 +9,8 @@
   font-weight:500;font-display:swap}
 :is(html[data-space="levitate"],#levitate){
   /* Trả chữ về mặc định của trình duyệt trước: khung chung thêm luật mới thì khung trong Levitate không đổi theo. */
-  :where(:not(svg,svg *,.monaco-editor,.monaco-editor *,.xterm,.xterm *)),:where(::before,::after,::placeholder){
+  /* Khung chỉnh trên trang (.vx) tự lấy phông của nơi chứa, nên để nguyên. */
+  :where(:not(svg,svg *,.monaco-editor,.monaco-editor *,.xterm,.xterm *,.vx,.vx *)),:where(::before,::after,::placeholder){
     font:revert;font-variation-settings:revert;font-feature-settings:revert;letter-spacing:revert;word-spacing:revert;
     line-height:revert;text-transform:revert;text-rendering:revert;-webkit-font-smoothing:revert}
   :where(svg[data-icon]){fill:currentColor;stroke:none;stroke-width:1}
@@ -66,6 +67,9 @@
   .pv-bad{font-size:var(--fs-2)}
   .pv-errs li{font-size:var(--fs-2)}
   .pv-note{font-size:var(--fs-2)}
+  :is(.pv-row,.pv-none,.pv-vh,.pv-gone,.pv-slides,.pv-seg button){font-size:var(--fs-2)}
+  :is(.pv-row .muted,.pv-slides){font-variant-numeric:tabular-nums}
+  .pv-tag{font-size:var(--fs-1);line-height:18px}
   .dg{font-size:13px;line-height:18px}
   .dg b{font-weight:500}
   .dg :is(input,select,textarea,button){font:inherit}
