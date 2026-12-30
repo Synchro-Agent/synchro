@@ -21,7 +21,9 @@ import { MenuItem } from "./menu";
 import { useCode, useFolder } from "./usefolder";
 
 /** Đứng ở gốc trang một lần: dải kéo, báo cho app phiên và giao diện đang mở, nhận tin từ khung của app. */
-export function DeskFrame({ sid, ask }: { sid: number | null; ask: (text: string) => void }) {
+export function DeskFrame({ sid, ask, seed }: {
+  sid: number | null; ask: (text: string) => void; seed: (text: string) => void;
+}) {
   const langVer = useLangVer();
   const chat = sid === null ? null : `code-${sid}`;
   // Đổi sáng tối hay bảng màu của Prism thì các khung của app đổi theo ngay, không chờ sang phiên khác.
@@ -48,7 +50,13 @@ export function DeskFrame({ sid, ask }: { sid: number | null; ask: (text: string
     return () => { mo.disconnect(); cancelAnimationFrame(raf); clearTimeout(t1); clearTimeout(t2); };
   }, [chat, langVer, theme]);
   // Chỉ nhận tin dành cho đúng phiên đang mở: người dùng có thể đã sang phiên khác ngay sau khi bấm ở khung.
-  useDeskCompose((c) => { if (c.send && chat && c.chat === chat && c.text) ask(c.text); });
+  useDeskCompose((c) => {
+    if (!chat || c.chat !== chat) return;
+    if (!c.text) return;
+    if (c.send) ask(c.text);
+    // Khung của app chỉ gợi ý câu hỏi (bảng dữ liệu): điền vào ô soạn, người dùng tự gửi.
+    else if (!c.files.length && !c.folder) seed(c.text);
+  });
   return <DeskRow />;
 }
 

@@ -42,7 +42,7 @@ const CHAT_KEY = /^[\w:-]{1,64}$/;
 // Khung theo đoạn chat đang mở (sự kiện và kênh panel:view).
 // View của shell nhận trạng thái chung (ngôn ngữ, sáng tối, máy đang nối hay không).
 const SHELL_VIEWS = ["dock", "welcome", "offline", "quickentry", "approval", "fullaccess"];
-const PANEL_VIEWS = ["terminal", "files", "diff", "simulator", "preview"];
+const PANEL_VIEWS = ["terminal", "files", "diff", "simulator", "preview", "data"];
 // Đầu khay và mọi khung giữ chữ, icon của Levitate khi nằm cạnh nó (ui/kit/space.ts).
 const SPACE_VIEWS = [...PANEL_VIEWS, "computer", "dock"];
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
