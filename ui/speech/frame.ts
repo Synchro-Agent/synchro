@@ -1,6 +1,7 @@
 "use client";
 // Thứ khung Speech (view.tsx) đưa xuống mọi công cụ: bề rộng đang có, tab đang mở, tấm bên đang hiện gì.
 import { createContext, useContext } from "react";
+import type { Item } from "./client";
 import type { Tab } from "./tabs";
 
 export type Frame = {
@@ -21,10 +22,17 @@ export type Frame = {
   other: React.ReactNode;
   say: (m: string) => void;
   announce: (m: string) => void;
+  /** Mở một sản phẩm cũ ở công cụ đã làm ra nó. */
+  open: (it: Item) => void;
+  /** Mở tấm Đã tạo. */
+  all: () => void;
+  /** Hỏi làm gì với tệp này: đưa một bản vừa tạo sang công cụ khác. */
+  use: (f: File) => void;
 };
 const NONE: Frame = {
   tab: { k: "tts", job: "read", name: "", tool: "tts", icon: "" }, phone: false, wide: true, loading: false,
   tabs: null, aside: null, help: null, other: null, say: () => {}, announce: () => {},
+  open: () => {}, all: () => {}, use: () => {},
 };
 export const FrameCtx = createContext<Frame>(NONE);
 export const useFrameInfo = () => useContext(FrameCtx);

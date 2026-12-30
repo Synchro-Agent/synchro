@@ -18,7 +18,8 @@ type EditorProps = {
   ref?: React.Ref<EditorHandle>; maxLength?: number; onKeyDown?: (e: React.KeyboardEvent) => void;
 };
 /** Ô gõ chữ thường trải theo nội dung, không khung. */
-export function Editor({ value, onChange, label, placeholder = "", className = "", z, ref, maxLength, onKeyDown }: EditorProps) {
+export function Editor({ value, onChange, label, placeholder = "", className = "", z, ref, maxLength,
+  onKeyDown }: EditorProps) {
   const el = useRef<HTMLDivElement>(null), caret = useRef<number | null>(null);
   useLayoutEffect(() => {
     if (el.current && el.current.textContent !== value) el.current.textContent = value;
@@ -85,13 +86,20 @@ export function Paper({ value, onChange, placeholder, label, run, tags, fixed, r
   useImperativeHandle(ref, () => ({
     el: () => hand.current?.el() ?? null, focus: () => hand.current?.focus(), insert: (t) => hand.current?.insert(t),
   }));
-  const same = !!run?.words?.length && plain(value).trim() === run.text?.trim();
+  // Chữ lưu cùng bản đọc có thể còn hoặc đã bỏ thẻ cảm xúc: mốc từ tính theo đúng chữ đó, rồi quy về chữ trên trang.
+  const said = run?.text?.trim() ?? "", raw = value.trim() === said, same = !!run?.words?.length
+    && (raw || plain(value).trim() === said);
   const map = useRef<number[]>([]);
-  useEffect(() => { map.current = same ? mapPlain(value) : []; at.current = -2; }, [same, value]);
+  useEffect(() => {
+    const lead = value.length - value.trimStart().length;
+    map.current = !same ? [] : raw ? Array.from({ length: said.length + 1 }, (_, i) => i + lead) : mapPlain(value);
+    at.current = -2;
+  }, [same, raw, said.length, value]);
   useEffect(() => { const k = me.current; return () => unmark(k); }, []);
   useEffect(() => {
     const n = hand.current?.el()?.firstChild;
-    const l = tags && n ? [...value.matchAll(/\[[^\]\n]{1,40}\]/g)].map((m) => rangeOf(n, m.index, m.index + m[0].length)) : [];
+    const l = tags && n ? [...value.matchAll(/\[[^\]\n]{1,40}\]/g)].map((m) =>
+      rangeOf(n, m.index, m.index + m[0].length)) : [];
     mark("sx-tag", me.current, l);
   }, [value, tags]);
   useFrame(() => {
@@ -156,7 +164,8 @@ export function Script({ lines, names = {}, src, edit, onSeek, onRename, render 
                 onClick={(e) => edit.onWho?.(l.id, e.currentTarget)}>{who}</button>
                 : onRename && first ? (naming === l.id
                   ? <Rename value={who} onDone={(v) => { setNaming(""); if (v && l.who) onRename(l.who, v); }} />
-                  : <button type="button" aria-label={tf("Đổi tên {name}", { name: who })} data-notr onClick={() => setNaming(l.id)}>{who}</button>)
+                  : <button type="button" aria-label={tf("Đổi tên {name}", { name: who })} data-notr
+                    onClick={() => setNaming(l.id)}>{who}</button>)
                   : first && <span data-notr>{who}</span>}
             </div>
             {edit ? <Editor className="ln" value={l.text} label="Câu nói" placeholder={edit.placeholder}
@@ -164,7 +173,8 @@ export function Script({ lines, names = {}, src, edit, onSeek, onRename, render 
               : <div className="ln" id={`${key}-${i}`} data-notr>{render ? render(l) : l.text}</div>}
             <div className="tm num">
               {l.start !== undefined && (onSeek
-                ? <button type="button" title="Nghe từ đây" aria-label={tf("Nghe từ {time}", { time: fmtDur(Math.floor(l.start)) })}
+                ? <button type="button" title="Nghe từ đây"
+                  aria-label={tf("Nghe từ {time}", { time: fmtDur(Math.floor(l.start)) })}
                     onClick={() => onSeek(l.start!)}>{fmtDur(Math.floor(l.start))}</button>
                 : <span>{fmtDur(Math.floor(l.start))}</span>)}
               {edit?.onRemove && lines.length > 1 && <button type="button" className="sx-ib sm" title="Xóa câu này"

@@ -1,229 +1,313 @@
 "use client";
-// Mục Speech (ElevenLabs): khung chung, thanh trên (gói và credit thật), trang chính, trình phát chung ở đáy. Từng công cụ nằm ở tệp riêng.
-// Công cụ chỉ hiện khi gói ElevenLabs quét được có tính năng đó; gói cao hơn tự hiện thêm khi được nâng.
+// Mục Speech: sáu việc ở hàng trên, các công cụ của việc đó ở hàng dưới, và công cụ đang mở. Công cụ nào hiện là do gói
+// ElevenLabs quét được; gói cao hơn thì tự hiện thêm. Bố cục của từng công cụ nằm ở Screen (shell.tsx).
 import "../styles/speech.css";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { SideToggle } from "../sidetoggle";
-import * as I from "../icons";
+import { PhIcon } from "../phicon";
+import { tf, tr, trc, useLangVer } from "../i18n";
 import { useApp } from "../store";
 import { useStripActive } from "../strip";
-import { GROUPS, STARTERS, TOOLS, estCredits, normTool, toolDef, toolOn, type SpeechTool } from "../../shared/speech/data";
-import { KIND_LABEL, KIND_TOOL, ago, defaultVoice, fmtNum, itemTitle, refreshPlan, useItems, useMyVoices, usePlan, usePlanFailed, type Voice } from "./client";
-import { Dock, NotReady, Player, VoiceChip, VoicePicker } from "./parts";
-import { TOOL_ICON } from "./toolicons";
-import { TTS } from "./tts";
-import { STT } from "./stt";
+import { normTool, type SpeechTool } from "../../shared/speech/data";
+import { defaultVoice, fmtDur, itemTitle, refreshPlan, useMyVoices, usePlan, usePlanFailed, type Item,
+  type Voice } from "./client";
+import { NotConnected } from "./browserread";
+import { Line, Mark } from "./controls";
+import { CreditMenu, CreditNumber, leftOf, useUnseen } from "./credit";
+import { Dropped } from "./dropped";
+import { useCatalog } from "./follow";
+import { FrameCtx, type Frame } from "./frame";
+import { Help, nameOf } from "./help";
+import { tabOfKind, useHistory } from "./history";
+import { useLongJobs } from "./longjobs";
+import { openMade } from "./made";
+import { doorOf, give, setSub, useSubs, visit } from "./place";
+import { player, useNow } from "./player";
+import { In, MenuButton, MenuItem, Screen, Sheet } from "./shell";
+import { giveFile, sourceFile, takerFor } from "./source";
+import { JOBS, TABS, openTabs, split, tabOf, type JobKey, type Tab } from "./tabs";
 import { AgentTool } from "./agent";
-import { VoicesTool } from "./voices";
-import { ChangerTool, IsolateTool, MusicTool, SfxTool } from "./audio";
-import { DubTool, StudioTool } from "./studio";
+import { ChangerTool, IsolateTool } from "./audio";
+import { BookTool } from "./book";
+import { ChangesTool } from "./changes";
 import { DictTool } from "./dict";
+import { DubTool, dubPart } from "./dub";
+import { MoreTool } from "./more";
 import { NativeTool } from "./native";
+import { PodcastTool } from "./podcast";
+import { MusicTool, SfxTool } from "./sound";
+import { STT } from "./stt";
+import { TTS } from "./tts";
+import { VoicesTool } from "./voices";
 
-export { TOOL_ICON };
-export type ToolProps = { say: (m: string) => void; sub: string; setSub: (s: string) => void; go: (t: SpeechTool, sub?: string) => void; draft: string; auto: number; voice: Voice | null; setVoice: (v: Voice) => void; admin: boolean };
+export type ToolProps = {
+  say: (m: string) => void; sub: string; setSub: (s: string) => void; go: (t: SpeechTool, sub?: string) => void;
+  voice: Voice | null; setVoice: (v: Voice) => void; admin: boolean;
+};
+
+const PHONE = "(max-width: 760px)", WIDE = 860;
+const phoneWatch = (f: () => void) => {
+  const m = matchMedia(PHONE);
+  m.addEventListener("change", f);
+  return () => m.removeEventListener("change", f);
+};
+const usePhone = () => useSyncExternalStore(phoneWatch, () => matchMedia(PHONE).matches, () => false);
+const TEXT = /\.(txt|md|markdown|csv|srt|vtt)$/i, BOOK = /\.(epub|pdf|docx|html?)$/i;
+/** Trang của quản trị viên: không thuộc việc nào, không có tab. */
+const CHANGES: Tab = { k: "changes", job: "read", name: "Có gì mới", tool: "changes", icon: "sparkle" };
 
 /**
- * workbar: thanh công cụ của trang (ui/workbar.tsx), đặt cuối thanh trên của Speech như ở thanh trên chung. lead: nút
- * đứng đầu thanh trên (Lùi / Tới của app khi toàn màn hình). notice: dải nhắc (xác minh email, cảnh báo đồng bộ), ngay
- * dưới thanh trên và đẩy dải công cụ xuống, không che dải đó.
+ * workbar: thanh công cụ của trang (ui/workbar.tsx), đặt cuối hàng trên như ở mọi trang. lead: nút đứng đầu hàng trên
+ * (Lùi / Tới của app khi toàn màn hình). notice: dải nhắc, giữa hàng trên và vùng làm việc.
  */
 export function SpeechView({ say, tool: raw, setTool, sideOpen, onSide, workbar, lead, notice }: {
-  say: (m: string) => void; tool: SpeechTool; setTool: (t: SpeechTool) => void; sideOpen: boolean; onSide: () => void;
-  workbar?: React.ReactNode; lead?: React.ReactNode; notice?: React.ReactNode;
+  say: (m: string) => void; tool: SpeechTool; setTool: (t: SpeechTool) => void; sideOpen: boolean;
+  onSide: () => void; workbar?: React.ReactNode; lead?: React.ReactNode; notice?: React.ReactNode;
 }) {
-  const admin = !!useApp().me?.isAdmin;
-  const plan = usePlan();
-  // Gói ElevenLabs còn đang đọc (lần gọi đầu có thể mất vài giây): khung trang, thẻ, danh sách gần đây hiện ngay; chỉ phần credit và
-  // danh sách công cụ (theo gói) chờ — hiện khối giả đúng chỗ.
-  const planFailed = usePlanFailed();
-  const waiting = !plan && !planFailed;
-  const mine = useMyVoices();
-  const tool = normTool(raw);
-  const [subs, setSubs] = useState<Partial<Record<SpeechTool, string>>>({});
-  const [draft, setDraft] = useState("");
-  const [auto, setAuto] = useState(0);
-  const [picked, setVoice] = useState<Voice | null>(null);
-  const voice = picked ?? defaultVoice(mine);
-  // Đọc to, micro và trò chuyện giọng nói trong chat cũng trừ credit: mở Speech thì đọc lại số còn lại.
-  useEffect(() => { if (plan) void refreshPlan(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useLangVer();
+  const admin = !!useApp().me?.isAdmin, plan = usePlan(), failed = usePlanFailed(), cat = useCatalog();
+  const phone = usePhone(), room = useRef<HTMLDivElement>(null), [wide, setWide] = useState(true);
+  const mine = useMyVoices(), [picked, setVoice] = useState<Voice | null>(null);
+  const [aside, setAside] = useState<"hist" | "help" | "jobs" | null>(null);
+  const [file, setFile] = useState<File | null>(null);
+  const [over, setOver] = useState(false), [said, setSaid] = useState("");
+  const known = normTool(raw), tool = known === "home" ? "tts" : known, sub = useSubs()[tool] ?? "";
+  const tabs = useMemo(() => openTabs(plan, cat.more), [plan, cat]);
+  // Gói không có công cụ này nữa thì vẫn giữ tên nó trên hàng, kèm lời báo ở trang.
+  const open = tool === "changes" ? CHANGES : tabOf(tabs, tool, sub);
+  const tab = open ?? tabOf(TABS, tool, sub) ?? { k: `more:${sub}`, job: "edit" as JobKey, name: "", tool, sub,
+    icon: "sparkle" };
+  const off = !open && tool !== "more" && !!plan?.connected;
+  const none = !!plan && !plan.connected, loading = !plan && !failed;
+
+  // Đọc to, micro và trò chuyện trong chat cũng trừ credit: mở Speech thì đọc lại số còn lại.
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- chỉ một lần khi mở
+  useEffect(() => { if (plan) void refreshPlan(); }, []);
   useEffect(() => { if (raw !== tool) setTool(tool); }, [raw, tool, setTool]);
-  // Văn bản chuyển từ trang chính chỉ dùng một lần. Giữ lại thì quay về Đọc văn bản nó đè phần vừa sửa,
-  // rồi tự tạo lại giọng.
-  useEffect(() => { if (tool !== "tts") { setDraft(""); setAuto(0); } }, [tool]);
-  const go = (t: SpeechTool, sub?: string) => { if (sub) setSubs((s) => ({ ...s, [t]: sub })); setTool(t); };
-  const tools = TOOLS.filter((t) => toolOn(plan, t.k));
-  const cur = toolDef(tool);
-  const p: ToolProps = { say, sub: subs[tool] ?? "", setSub: (s) => setSubs((o) => ({ ...o, [tool]: s })), go, draft, auto, voice, setVoice, admin };
-  // shared: hạn mức chung của máy chủ hôm nay đã hết, mọi thao tác bị chặn dù hạn mức riêng còn: hiện còn 0.
-  const c = plan?.credits, left = c && !c.shared ? Math.max(0, c.limit - c.used) : 0;
-  const ready = !!plan?.connected && toolOn(plan, tool);
-  // Công cụ đổi từ thanh bên hay thẻ ở Trang chính: dải tab (cuộn ngang ở điện thoại) cuộn tới tab đang chọn, kể cả khi danh sách tab mới tải xong.
-  const tabsRef = useStripActive<HTMLElement>(`${tool}:${tools.length}`);
+  useEffect(() => { if (open) visit(open); }, [open]);
+  useLayoutEffect(() => {
+    const el = room.current;
+    if (!el) return;
+    const o = new ResizeObserver(() => setWide(el.clientWidth >= WIDE));
+    setWide(el.clientWidth >= WIDE);
+    o.observe(el);
+    return () => o.disconnect();
+  }, []);
+
+  const go = (t: SpeechTool, s?: string) => { if (s) setSub(t, s); setFile(null); setTool(t); };
+  const enter = (t: Tab) => { setAside(null); go(t.tool, t.sub); };
+  const openItem = (it: Item) => {
+    const t = tabOfKind(it.kind);
+    if (!wide) setAside(null);
+    if (!t) return;
+    openMade(t.k, it);
+    give(t.k, { item: it });
+    go(t.tool, it.kind === "dialogue" ? "dialogue" : t.sub ?? "single");
+  };
+  const hist = useHistory({ on: aside === "hist", tab, say, onOpen: openItem });
+  const jobs = useLongJobs(tab.k, (it) => {
+    const text = tf(it.meta.status === "failed" ? "Không làm xong “{name}”" : "Đã xong “{name}”",
+      { name: itemTitle(it) });
+    say(text); setSaid(text);
+  });
+  const unseen = useUnseen(admin && !!plan?.connected);
+  const strip = useStripActive<HTMLDivElement>(`${tab.k}:${tabs.length}:${phone}`);
+
+  // ---- hàng tên công cụ ----
+  const here = tabs.filter((t) => t.job === tab.job), { head, rest } = split(here, tab.k, phone);
+  const keys = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key], i = head.findIndex((t) => t.k === tab.k);
+    if (!d || i < 0) return;
+    e.preventDefault();
+    const n = (i + d + head.length) % head.length;
+    enter(head[n]);
+    (e.currentTarget.children[n] as HTMLElement).focus();
+  };
+  const row = tab === CHANGES ? null : (
+    <div ref={strip} className="sx-tabl" role="tablist" aria-label={nameOf(JOBS.find((j) => j.k === tab.job)!)}
+      tabIndex={-1} onKeyDown={keys}>
+      {head.map((t) => <button key={t.k} type="button" role="tab" aria-selected={t.k === tab.k && !file}
+        tabIndex={t.k === tab.k ? 0 : -1} className={`sx-tab ${t.k === tab.k && !file ? "on" : ""}`}
+        data-notr={t.tool === "more" || undefined} onClick={() => enter(t)}>
+        {nameOf(t)}{t.k !== tab.k && <Mark of={{ isNew: t.isNew }} />}</button>)}
+      {rest.length > 0 && <MenuButton className="sx-tab" width={300} label={trc("Thêm", "Speech")} menu={(close) =>
+        rest.map((t) => <MenuItem key={t.k} onClick={() => { close(); enter(t); }}
+          label={<><span data-notr={t.tool === "more" || undefined}>{nameOf(t)}</span>
+            <Mark of={{ isNew: t.isNew }} /></>}
+          hint={<span data-notr>{cat.more.find((m) => m.id === t.sub)?.desc}</span>} />)}>
+        {trc("Thêm", "Speech")}<Mark of={{ isNew: rest.some((t) => t.isNew) }} /></MenuButton>}
+    </div>
+  );
+
+  // ---- thả tệp ----
+  const files = (e: React.DragEvent) => e.dataTransfer.types.includes("Files");
+  // Chặn ở đây: cả trang cũng nhận tệp thả, nhưng là để đính vào tin nhắn đang soạn.
+  const drag = {
+    onDragEnter: (e: React.DragEvent) => { if (files(e)) { e.preventDefault(); e.stopPropagation(); setOver(true); } },
+    onDragOver: (e: React.DragEvent) => { if (files(e)) { e.preventDefault(); e.stopPropagation(); } },
+    onDragLeave: (e: React.DragEvent) => {
+      if (!files(e)) return;
+      e.stopPropagation();
+      if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false);
+    },
+    onDrop: (e: React.DragEvent) => {
+      if (!files(e)) return;
+      e.preventDefault(); e.stopPropagation();
+      setOver(false);
+      const f = e.dataTransfer.files[0];
+      if (f) drop(f);
+    },
+  };
+  const drop = (f: File) => {
+    const t = takerFor(f);
+    if (t) { setFile(null); giveFile(t, f, say); return; }
+    if (f.type.startsWith("audio/") || f.type.startsWith("video/")) { setAside(null); setFile(f); return; }
+    if (TEXT.test(f.name)) {
+      f.text().then((text) => { give("tts", { text }); go("tts", "single"); },
+        (e: Error) => {
+          console.warn("[speech] không đọc được tệp chữ:", e.message);
+          say(tr("Không đọc được tệp này. Thử lại."));
+        });
+      return;
+    }
+    if (BOOK.test(f.name) && tabs.some((x) => x.k === "book")) { sourceFile.set(f); go("studio", "book"); return; }
+    say(tf("Speech không đọc được “{name}”.", { name: f.name }));
+  };
+
+  // ---- vùng làm việc ----
+  const help = <Help tab={tab} phone={phone} onClose={() => setAside(null)} />;
+  const frame: Frame = {
+    tab, phone, wide: wide && !phone, loading, say, announce: setSaid, tabs: row,
+    aside: !wide || phone ? null : aside === "hist" ? { body: hist.body, act: hist.act }
+      : aside === "help" ? { body: help } : null,
+    help: tab === CHANGES || none ? null : <button type="button" className={`sx-ib ${aside === "help" ? "on" : ""}`}
+      title="Cách dùng" aria-label="Cách dùng"
+      aria-pressed={aside === "help"} onClick={() => setAside(aside === "help" ? null : "help")}>
+        <PhIcon ph="question" /></button>,
+    other: <Other tab={tab.k} />, open: openItem, all: () => setAside("hist"),
+    use: (f) => { setAside(null); setFile(f); },
+  };
+  const p: ToolProps = { say, sub, setSub: (s) => setSub(tool, s), go, voice: picked ?? defaultVoice(mine), setVoice,
+    admin };
+  const page = none ? <NotConnected admin={admin} /> : file ? <Dropped file={file} go={go} />
+    : off ? <Screen page={<In><h1>Gói này chưa có công cụ này</h1>
+      <p className="sx-lead">Nâng gói ở ElevenLabs thì công cụ tự hiện lại ở đây.</p></In>} />
+      : <Tool key={tab.k} tab={tab} p={p} />;
+
+  // ---- hàng trên ----
+  const credit = { admin, unseen, say, onChanges: () => { setAside(null); go("changes"); } };
+  const job = tab === CHANGES ? undefined : JOBS.find((j) => j.k === tab.job);
+  const running = jobs.length > 0 && (
+    <MenuButton className="sx-tb" width={320} label={tf("{n} việc đang chạy", { n: jobs.length })}
+      menu={(close) => jobs.map((it) => <Running key={it.id} it={it} onClick={() => { close(); openItem(it); }} />)}>
+      <span className="sx-spin" /><span className="num">{jobs.length}
+        <span className="lg">{" "}{trc("đang chạy", "Speech")}</span></span></MenuButton>
+  );
   return (
-    <div className="sp">
-      <div className="sp-bar">
-        <div className="sp-bar-l">
-          {lead}
-          {!sideOpen && <SideToggle onClick={onSide} />}
-          <button className="sp-crumb" onClick={() => setTool("home")}>Speech</button>
-          {tool !== "home" && <><span className="sp-crumb-sep">/</span><span className="sp-crumb-cur">{cur.label}</span></>}
-        </div>
-        <div className="sp-bar-r">
-          {plan?.connected && c && c.limit > 0 && (
-            plan.owner ? (
-              <button className="sp-credit" title={`Đã dùng ${fmtNum(c.used)} / ${fmtNum(c.limit)} credit${c.resetAt ? ` · hồi lại ngày ${new Date(c.resetAt).toLocaleDateString("vi-VN")}` : ""} · bấm để quét lại gói`} onClick={() => { void refreshPlan(true).then(() => say("Đã quét lại gói ElevenLabs")); }}>
-                <b>ElevenLabs {plan.tierName}</b><span className="sp-credit-n">{fmtNum(left)} credit</span>
-                <span className="sp-credit-bar"><i style={{ width: `${Math.min(100, (left / c.limit) * 100)}%` }} /></span>
-              </button>
-            ) : (
-              <button className="sp-credit" title={c.shared ? "Giọng AI đã hết hạn mức chung của cả máy chủ hôm nay · đặt lại lúc nửa đêm (giờ UTC)" : `Hạn mức giọng AI của bạn hôm nay: còn ${fmtNum(left)} / ${fmtNum(c.limit)} credit${c.resetAt ? ` · đặt lại lúc nửa đêm (giờ UTC)` : ""}`} onClick={() => { void refreshPlan(true); }}>
-                <b>Giọng AI</b><span className="sp-credit-n">
-                  {c.shared ? "Máy chủ hết mức hôm nay" : `${fmtNum(left)} credit hôm nay`}</span>
-                <span className="sp-credit-bar"><i style={{ width: `${Math.min(100, (left / c.limit) * 100)}%` }} /></span>
-              </button>
-            )
-          )}
-          {plan?.connected && !plan.readPlan && <span className="sp-demo" title={plan.note ?? ""}><i />Chưa đọc được gói</span>}
-          {waiting && <span className="sk-blk sp-credit-wait" aria-hidden />}
-          {workbar}
-        </div>
-      </div>
+    <div className="sx sx-app" {...drag}>
+      <header className="sx-top">
+        {lead}
+        {!sideOpen && <SideToggle onClick={onSide} />}
+        {phone ? <button type="button" className="sx-vb1" aria-haspopup="dialog" aria-expanded={aside === "jobs"}
+          onClick={() => setAside("jobs")}>
+          {job ? nameOf(job) : trc("Có gì mới", "Speech")}<PhIcon ph="caret-down" size={14} /></button>
+          : <nav className="sx-verbs" aria-label={trc("Việc", "Speech")}>
+            {JOBS.map((j) => {
+              const door = doorOf(tabs, j.k);
+              return door && <button key={j.k} type="button" className={j === job ? "on" : ""}
+                aria-current={j === job ? "page" : undefined}
+                onClick={() => { if (j !== job || file) enter(door); }}>
+                  <PhIcon ph={j.icon} /><span>{nameOf(j)}</span></button>;
+            })}</nav>}
+        <span className="grow" />
+        {running}
+        {!none && <button type="button" className={`${phone ? "sx-ib" : "sx-tb"} ${aside === "hist" ? "on" : ""}`}
+          aria-label={trc("Đã tạo", "Speech")}
+          title={trc("Đã tạo", "Speech")} aria-pressed={aside === "hist"}
+            onClick={() => setAside(aside === "hist" ? null : "hist")}>
+          <PhIcon ph="clock-counter-clockwise" size={phone ? 20 : 18} />
+            {!phone && <span className="lg">{trc("Đã tạo", "Speech")}</span>}</button>}
+        {!phone && !none && !loading && <MenuButton className={`sx-tb num ${leftOf(plan) === 0 ? "bad" : ""}`}
+          width={300} pad label={trc("Credit còn lại", "Speech")}
+          menu={(close) => <CreditMenu {...credit} onChanges={() => { close(); credit.onChanges(); }} />}>
+          {plan && leftOf(plan) !== null ? <CreditNumber plan={plan} /> : <PhIcon ph="gauge" />}</MenuButton>}
+        {workbar}
+      </header>
       {notice}
-      <nav ref={tabsRef} className="sp-tabs" aria-label="Công cụ Speech">
-        {tools.map((t) => { const Ic = TOOL_ICON[t.k]; return <button key={t.k} className={tool === t.k ? "on" : ""} onClick={() => setTool(t.k)}><Ic size={15} />{t.label}</button>; })}
-        {waiting && [64, 88, 72, 96, 60, 80].map((w, i) => <span key={i} className="sk-blk sp-tab-wait" style={{ width: w }} aria-hidden />)}
-      </nav>
-      <div className="sp-body" key={tool}>
-        {plan?.connected && plan.note && <div className="sp-note sp-planote"><I.Alert size={16} />{plan.note}</div>}
-        {tool === "home" && <Home {...p} onDraft={(t, run) => { setDraft(t); setAuto(run ? Date.now() : 0); go("tts", "single"); }} />}
-        {tool !== "home" && !ready && <NotReady admin={admin} />}
-        {ready && tool === "tts" && <TTS {...p} />}
-        {ready && tool === "changer" && <ChangerTool {...p} />}
-        {ready && tool === "agent" && <AgentTool {...p} />}
-        {ready && tool === "voices" && <VoicesTool {...p} area="voices" />}
-        {ready && tool === "create" && <VoicesTool {...p} area="create" />}
-        {ready && tool === "stt" && <STT {...p} />}
-        {ready && tool === "dub" && <DubTool {...p} />}
-        {ready && tool === "music" && <MusicTool {...p} />}
-        {ready && tool === "sfx" && <SfxTool {...p} />}
-        {ready && tool === "isolate" && <IsolateTool {...p} />}
-        {ready && tool === "dict" && <DictTool {...p} />}
-        {ready && tool === "native" && <NativeTool {...p} />}
-        {ready && tool === "studio" && <StudioTool {...p} />}
+      <div className="sx-room" ref={room}>
+        <FrameCtx.Provider value={frame}>{page}</FrameCtx.Provider>
+        {over && <div className="sx-over"><p>Thả vào đây</p><span>Âm thanh, video hoặc văn bản</span></div>}
       </div>
-      <Dock />
+      <p className="sr-only" role="status" aria-live="polite" data-notr>{said}</p>
+      {(phone || !wide) && aside === "hist" && <Sheet title={trc("Đã tạo", "Speech")} onClose={() => setAside(null)}
+        foot={hist.act}>
+        {hist.body}</Sheet>}
+      {(phone || !wide) && aside === "help" && <Sheet title={tr("Cách dùng")}
+        onClose={() => setAside(null)}>{help}</Sheet>}
+      {phone && aside === "jobs" && <Sheet title={trc("Việc", "Speech")} onClose={() => setAside(null)}>
+        {JOBS.map((j) => {
+          const l = tabs.filter((t) => t.job === j.k);
+          return l.length > 0 && <div key={j.k} className="sx-vg">
+            <PhIcon ph={j.icon} size={20} /><div><b>{nameOf(j)}</b>
+            <p>{l.map((t) => <button key={t.k} type="button" className={t.k === tab.k ? "on" : ""}
+              aria-current={t.k === tab.k ? "page" : undefined}
+              data-notr={t.tool === "more" || undefined} onClick={() => enter(t)}>{nameOf(t)}
+                <Mark of={{ isNew: t.isNew }} /></button>)}</p></div></div>;
+        })}
+        {!none && <><Line label="Cách dùng công cụ này" icon="caret-right" onClick={() => setAside("help")} />
+          <div className="sx-cut" /><CreditMenu {...credit} /></>}
+      </Sheet>}
     </div>
   );
 }
 
-// Câu gợi ý thay nhau trong ô nhập ở trang chính (như ô lệnh của ElevenLabs).
-const HINTS = ["Dán một đoạn văn để AI đọc lên…", "Thử: “Chào mừng bạn đến với kênh của mình!”", "Viết lời quảng cáo, kể chuyện, bài giảng…", "Thêm [laughs] hay [whispers] để giọng có cảm xúc"];
-const QUICK: { t: SpeechTool; sub?: string; label: string; desc: string; starter?: number }[] = [
-  { t: "tts", sub: "single", label: "Nghe AI kể chuyện", desc: "Điền sẵn một câu chuyện có cảm xúc, bấm Tạo là nghe", starter: 0 },
-  { t: "agent", label: "Nói chuyện với AI", desc: "Gọi thử trợ lý bằng micro" },
-  { t: "music", label: "Sáng tác một bài nhạc", desc: "Chỉ cần một câu mô tả" },
-  { t: "stt", label: "Chép lời một video", desc: "Dán link YouTube, TikTok hoặc tải tệp" },
-];
+function Tool({ tab, p }: { tab: Tab; p: ToolProps }) {
+  switch (tab.tool) {
+    case "changer": return <ChangerTool {...p} />;
+    case "agent": return <AgentTool {...p} />;
+    case "voices": return <VoicesTool {...p} sub={tab.sub ?? ""} area="voices" />;
+    case "create": return <VoicesTool {...p} area="create" />;
+    case "stt": return <STT {...p} sub={tab.sub ?? ""} />;
+    case "dub": return <DubTool {...p} />;
+    case "music": return <MusicTool {...p} sub={tab.sub ?? ""} />;
+    case "sfx": return <SfxTool {...p} />;
+    case "isolate": return <IsolateTool {...p} />;
+    case "dict": return <DictTool {...p} />;
+    case "native": return <NativeTool {...p} />;
+    case "studio": return tab.sub === "book" ? <BookTool {...p} /> : <PodcastTool {...p} />;
+    case "more": return <MoreTool {...p} />;
+    case "changes": return <ChangesTool {...p} />;
+    default: return <TTS {...p} />;
+  }
+}
 
-function Home({ go, onDraft, say, voice, setVoice, admin }: ToolProps & { onDraft: (t: string, run: boolean) => void }) {
-  const plan = usePlan();
-  const [text, setText] = useState("");
-  const [pick, setPick] = useState(false);
-  const [hint, setHint] = useState(0);
-  const [recent] = useItems([]);
-  useEffect(() => { const t = setInterval(() => setHint((h) => (h + 1) % HINTS.length), 3800); return () => clearInterval(t); }, []);
-  const failed = usePlanFailed();
-  const model = plan?.tts.find((m) => m.id === "eleven_v4") ?? plan?.tts[0];
-  const recentList = (
-    <>
-      <div className="sp-sec-h"><b>Gần đây</b></div>
-      <div className="sp-recent">
-        {recent === null && <div className="sp-empty">Đang tải…</div>}
-        {recent?.length === 0 && <div className="sp-empty">Âm thanh và bản chép lời bạn tạo sẽ nằm ở đây.</div>}
-        {recent?.slice(0, 8).map((r) => (
-          <div key={r.id} className="sp-rrow">
-            <div className="sp-rmeta"><b data-notr>{itemTitle(r)}</b><span>{KIND_LABEL[r.kind] ?? r.kind}{r.meta.voiceName ? ` · ${r.meta.voiceName}` : ""} · {ago(r.createdAt)}</span></div>
-            {r.url && r.mime?.startsWith("audio") ? <Player src={r.url} dl={r.url} label={itemTitle(r)} /> : <button className="btn" onClick={() => go(normTool(KIND_TOOL[r.kind] ?? "home"), r.kind === "align" ? "align" : undefined)}>Mở</button>}
-          </div>
-        ))}
-      </div>
-    </>
-  );
-  // Gói còn đang đọc: dựng ngay bố cục trang chính (ô soạn, thẻ công cụ, gần đây) bằng khối giả; gói về thì thay bằng phần thật.
-  if (!plan && !failed) return (
-    <div className="sp-home" aria-busy="true">
-      <h1 className="sp-hero">Bạn muốn <em>tạo</em> gì hôm nay?</h1>
-      <span className="sr-only" role="status">Đang đọc gói ElevenLabs…</span>
-      <div className="sp-compose sp-wait" aria-hidden><span className="sk-blk sp-wait-ta" /><div className="sp-compose-f"><span className="sk-blk sp-wait-chip" /><span className="sk-blk sp-wait-go" /></div></div>
-      <div className="sp-quick sp-wait" aria-hidden>{QUICK.map((q) => <span key={q.label} className="sk-blk sp-wait-q" />)}</div>
-      {GROUPS.map((g) => (
-        <section key={g.label} className="sp-grp-home" aria-hidden>
-          <div className="sp-sec-h"><b>{g.label}</b></div>
-          <div className="sp-cards">{g.tools.map((k) => <span key={k} className="sk-blk sp-wait-card" />)}</div>
-        </section>
-      ))}
-      {recentList}
-    </div>
-  );
-  if (!plan || !plan.connected) return <div className="sp-home"><h1 className="sp-hero">Bạn muốn <em>tạo</em> gì hôm nay?</h1><NotReady admin={admin} /></div>;
-  const quick = QUICK.filter((q) => toolOn(plan, q.t));
+/** Tiếng của công cụ khác còn trong máy phát: một hàng để dừng hay tắt nó mà không phải quay lại. */
+function Other({ tab }: { tab: string }) {
+  const n = useNow();
+  if (!n.src || !n.home || n.home === tab || n.home === "hear") return null;
   return (
-    <div className="sp-home">
-      <h1 className="sp-hero">Bạn muốn <em>tạo</em> gì hôm nay?</h1>
-      {toolOn(plan, "tts") && (
-        <div className="sp-compose">
-          <textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} aria-label="Văn bản cần đọc" placeholder={HINTS[hint]}
-            onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && text.trim()) onDraft(text, true); }} />
-          <div className="sp-compose-f">
-            <VoiceChip v={voice} onClick={() => setPick(true)} />
-            {model && <span className="sp-pill">{model.name}</span>}
-            <span className={`sp-muted${text.length ? "" : " kbd-hint"}`} style={{ marginLeft: "auto" }}>{text.length ? `${fmtNum(text.length)} ký tự ≈ ${fmtNum(estCredits(model, text))} credit` : "⌘ Enter để tạo"}</span>
-            <button className="btn dark sp-go" disabled={!text.trim()} onClick={() => onDraft(text, true)}><I.Play size={14} />Tạo giọng nói</button>
-          </div>
-        </div>
-      )}
-      {quick.length > 0 && (
-        <>
-          <div className="sp-sec-h"><b>Mới bắt đầu? Thử ngay</b></div>
-          <div className="sp-quick">
-            {quick.map((q) => {
-              const Ic = TOOL_ICON[q.t];
-              const open = () => (q.starter !== undefined
-                ? onDraft(STARTERS[q.starter].text ?? "", false) : go(q.t, q.sub));
-              return (
-                <button key={q.label} className="sp-qcard" onClick={open}>
-                  <span className="sp-tic"><Ic size={20} /></span><span><b>{q.label}</b><small>{q.desc}</small></span><I.ChevronR size={14} />
-                </button>
-              );
-            })}
-          </div>
-        </>
-      )}
-      {GROUPS.map((g) => {
-        const list = g.tools.filter((k) => toolOn(plan, k));
-        if (!list.length) return null;
-        return (
-          <section key={g.label} className="sp-grp-home">
-            <div className="sp-sec-h"><b>{g.label}</b></div>
-            <div className="sp-cards">
-              {list.map((k) => {
-                const t = toolDef(k), Ic = TOOL_ICON[k];
-                return (
-                  <button key={k} className="sp-tcard" onClick={() => go(k)}>
-                    <span className="sp-tic"><Ic size={22} /></span><b>{t.label}</b><span>{t.desc}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </section>
-        );
-      })}
-      {recentList}
-      <a className="sp-classifier" href="https://elevenlabs.io/ai-speech-classifier" target="_blank" rel="noreferrer">
-        <I.ShieldCheck size={18} /><span><b>Kiểm tra một đoạn âm thanh có phải do AI tạo ra</b><small>Công cụ chính thức của ElevenLabs (chưa có API), mở ở tab mới</small></span><I.External size={14} />
-      </a>
-      {pick && <VoicePicker value={voice?.id} onPick={setVoice} onClose={() => setPick(false)} say={say} />}
+    <div className="sx-other">
+      <button type="button" className="sx-play sm" aria-label={n.playing ? tr("Tạm dừng") : tr("Phát")}
+        onClick={() => player.toggle(n.src)}>
+        <PhIcon ph={n.playing ? "pause" : "play"} size={16} /></button>
+      <span className="grow cut" data-notr>{n.title}</span><small className="num">{n.dur ? fmtDur(n.dur) : ""}</small>
+      <button type="button" className="sx-ib" aria-label="Đóng" onClick={player.close}>
+        <PhIcon ph="x" size={16} /></button>
     </div>
+  );
+}
+
+const WORK: Record<string, string> = { dub: "Đang lồng tiếng", podcast: "Đang làm podcast", book: "Đang đọc sách",
+  native: "Đang chuẩn bị bài đọc" };
+function Running({ it, onClick }: { it: Item; onClick: () => void }) {
+  const { part, left } = dubPart(it, Date.now());
+  return (
+    <button type="button" role="menuitem" className="sx-job" onClick={onClick}>
+      <b className="cut" data-notr>{itemTitle(it)}</b><small className="num">
+        {part === null ? "" : `${Math.round(part * 100)}%`}</small>
+      <small className="cut">{WORK[it.kind]}</small><small>
+        {left > 0 ? tf("khoảng {n} phút", { n: Math.max(1, Math.ceil(left / 60)) }) : ""}</small>
+      {part !== null && <i className="sx-meter" style={{ "--p": part } as React.CSSProperties} />}
+    </button>
   );
 }

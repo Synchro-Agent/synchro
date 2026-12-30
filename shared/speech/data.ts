@@ -1,52 +1,10 @@
-// Hằng số của mục Speech (ElevenLabs). Giọng, model, credit và tính năng đều lấy thật từ tài khoản ElevenLabs qua /api/speech;
-// tệp này chỉ giữ chữ giao diện: danh sách công cụ, hướng dẫn nhanh cho người mới, mẫu bắt đầu, thẻ cảm xúc, gợi ý.
-import type { Feat, Plan } from "../types/speech";
-
-export type SpeechTool = "home" | "tts" | "changer" | "voices" | "create" | "stt" | "dub" | "agent" | "music" | "sfx" | "isolate" | "dict" | "native" | "studio"
-  | "more" | "changes";
-export type ToolDef = { k: SpeechTool; label: string; desc: string; feats: Feat[] };
-export const TOOLS: ToolDef[] = [
-  { k: "home", label: "Trang chính", desc: "", feats: [] },
-  { k: "tts", label: "Đọc văn bản", desc: "Biến chữ thành giọng nói tự nhiên, một hoặc nhiều người nói",
-    feats: ["tts", "dialogue"] },
-  { k: "changer", label: "Đổi giọng", desc: "Bạn nói, AI đổi thành giọng khác mà vẫn giữ cảm xúc", feats: ["changer"] },
-  { k: "agent", label: "Voice Agent", desc: "Trợ lý trò chuyện hai chiều bằng giọng nói", feats: ["agent"] },
-  { k: "voices", label: "Giọng nói", desc: "Nghe thử, tìm và chọn giọng để dùng", feats: ["tts"] },
-  { k: "create", label: "Tạo giọng", desc: "Nhân bản giọng của bạn hoặc thiết kế giọng mới",
-    feats: ["design", "ivc", "pvc", "remix"] },
-  { k: "stt", label: "Chép lời", desc: "Âm thanh, video thành chữ; tách người nói, xuất phụ đề",
-    feats: ["stt", "live", "align"] },
-  { k: "dub", label: "Lồng tiếng", desc: "Dịch và lồng tiếng video sang ngôn ngữ khác", feats: ["dub"] },
-  { k: "music", label: "Nhạc", desc: "Sáng tác bài hát, nhạc nền từ một câu mô tả", feats: ["music"] },
-  { k: "sfx", label: "Tiếng động", desc: "Hiệu ứng âm thanh từ mô tả, tới 30 giây", feats: ["sfx"] },
-  { k: "isolate", label: "Lọc tạp âm", desc: "Tách giọng nói khỏi nhạc nền và tiếng ồn", feats: ["isolate"] },
-  { k: "dict", label: "Từ điển phát âm", desc: "Dạy AI đọc đúng tên riêng, từ viết tắt", feats: ["dict"] },
-  { k: "native", label: "Audio Native", desc: "Trình phát đọc bài viết trên website của bạn", feats: ["native"] },
-  { k: "studio", label: "Podcast & Sách nói", desc: "Tài liệu thành podcast, sách thành sách nói",
-    feats: ["podcast", "book"] },
-];
-/** Nhóm công cụ cho trang chính và thanh bên, theo cách ElevenLabs xếp. */
-export const GROUPS: { label: string; tools: SpeechTool[] }[] = [
-  { label: "Giọng nói", tools: ["tts", "changer", "agent"] },
-  { label: "Giọng của bạn", tools: ["voices", "create"] },
-  { label: "Chép lời & dịch", tools: ["stt", "dub"] },
-  { label: "Nhạc & hiệu ứng", tools: ["music", "sfx"] },
-  { label: "Công cụ khác", tools: ["isolate", "dict", "native", "studio"] },
-];
-/** Trang không nằm trong danh sách công cụ: công cụ mới dựng từ mô tả API (sub = mã công cụ), và trang quản trị. */
-export const PAGES: ToolDef[] = [
-  { k: "more", label: "Công cụ mới", desc: "Công cụ ElevenLabs vừa thêm, Synchro tự dựng biểu mẫu", feats: [] },
-  { k: "changes", label: "ElevenLabs đổi gì", desc: "Model, giọng và công cụ vừa thêm, đổi hoặc ngừng", feats: [] },
-];
-const PLACES = [...TOOLS, ...PAGES];
-export const toolDef = (k: SpeechTool) => PLACES.find((t) => t.k === k) ?? TOOLS[0];
+// Hằng số của mục Speech (ElevenLabs). Giọng, model và tính năng đều lấy thật từ tài khoản ElevenLabs qua /api/speech; tệp
+// này giữ khóa công cụ, mẫu bắt đầu, thẻ cảm xúc, gợi ý và bảng ước tính credit. Tên công cụ: ui/speech/tabs.ts.
+const TOOLS = ["home", "tts", "changer", "voices", "create", "stt", "dub", "agent", "music", "sfx", "isolate", "dict",
+  "native", "studio", "more", "changes"] as const;
+export type SpeechTool = (typeof TOOLS)[number];
 /** Công cụ đã lưu từ bản trước (audio = âm thanh gộp) hoặc lạ → công cụ hiện có. */
-export const normTool = (k: string): SpeechTool => (PLACES.some((t) => t.k === k) ? (k as SpeechTool) : k === "audio" ? "sfx" : "home");
-/** Công cụ hiện khi gói có ít nhất một tính năng của nó (trang chính luôn hiện). */
-export const toolOn = (p: Plan | null, k: SpeechTool) => { const t = PLACES.find((x) => x.k === k); return !t || !t.feats.length || (!!p?.connected && t.feats.some((f) => p.features[f])); };
-
-// Hướng dẫn nhanh nằm ở guides.ts; xuất lại ở đây cho phần giao diện còn nhập từ tệp này.
-export { GUIDES, type Guide } from "./guides";
+export const normTool = (k: string): SpeechTool => TOOLS.find((t) => t === k) ?? (k === "audio" ? "sfx" : "home");
 
 // ---- Đọc văn bản ----
 // Thẻ âm thanh của Eleven v3 / v4 là tiếng Anh (API chỉ hiểu thẻ tiếng Anh); nhãn tiếng Việt để người dùng hiểu. Nhóm như bảng thẻ của ElevenLabs.
@@ -89,8 +47,6 @@ export const estMusicCredits = (seconds: number): number => Math.max(0, Math.rou
 // Tách stem: CHƯA đo trên bản thật (ElevenLabs không báo chi phí trong header). Tạm lấy giá của Lọc giọng (1.000 credit mỗi phút âm thanh) làm mốc;
 // máy chủ ghi log [speech-cost] mỗi lần đo để chỉnh số này theo giá thật. Dùng làm ước lượng dự phòng và mốc chặn độ tăng lẫn việc của người khác.
 export const STEM_CREDIT_PER_SEC = 1000 / 60;
-/** Ước tính credit cho một lần tách stem theo thời lượng bài (giây); có tệp thì ít nhất 1. */
-export const estStemCredits = (seconds: number): number => (seconds > 0 ? Math.max(1, Math.round(seconds * STEM_CREDIT_PER_SEC)) : 0);
 // Công cụ tính theo thời lượng: bảng giá công khai của ElevenLabs (credit mỗi phút âm thanh). Chép lời và Căn phụ đề 330;
 // Đổi giọng, Lọc tạp âm 1.000; Lồng tiếng tự động 2.000 có watermark, 3.000 không watermark (mỗi ngôn ngữ đích).
 export const STT_CREDIT_PER_MIN = 330;
@@ -161,10 +117,6 @@ export const DESIGN_PRESETS: [string, string][] = [
 export const REMIX_IDEAS = ["Trẻ hơn 10 tuổi", "Giọng miền Nam", "Vui tươi hơn", "Thêm chút khàn", "Thì thầm, bí ẩn", "Trầm và chậm hơn"];
 
 // ---- Voice Agent ----
-export const AGENT_MODELS = [
-  { id: "eleven_realtime_v1_max", name: "Eleven Realtime v1 Max", note: "Suy luận trước khi trả lời · tự nhiên nhất", rate: 1 },
-  { id: "eleven_realtime_v1_mini", name: "Eleven Realtime v1 Mini", note: "Nhanh và tiết kiệm phút của gói hơn", rate: 1 },
-];
 export const AGENT_TEMPLATES: { label: string; name: string; first: string; prompt: string }[] = [
   { label: "Trợ lý chung", name: "Trợ lý Synchro", first: "Xin chào! Mình là trợ lý của Synchro. Mình có thể giúp gì cho bạn hôm nay?", prompt: "Bạn là trợ lý thân thiện của Synchro. Trả lời ngắn gọn, tự nhiên như người thật, hỏi lại khi chưa rõ." },
   { label: "Chăm sóc khách hàng", name: "Trợ lý CSKH", first: "Xin chào, cảm ơn bạn đã liên hệ! Mình có thể giúp gì cho bạn?", prompt: "Bạn là nhân viên chăm sóc khách hàng thân thiện, kiên nhẫn. Lắng nghe vấn đề, hỏi lại thông tin cần thiết (tên, mã đơn hàng), đưa ra hướng giải quyết rõ ràng từng bước. Nếu không chắc, hứa chuyển cho bộ phận phụ trách." },
@@ -176,11 +128,6 @@ export const AGENT_TEMPLATES: { label: string; name: string; first: string; prom
 ];
 
 // ---- Chép lời ----
-export const STT_MODELS = [
-  { id: "scribe_v2", name: "Scribe v2", note: "Chính xác nhất · tách người nói · 90+ ngôn ngữ" },
-  { id: "scribe_v2_turbo", name: "Scribe v2 Turbo", note: "Nhanh hơn, hợp tệp dài" },
-  { id: "scribe_v2_medical", name: "Scribe v2 Medical", note: "Thuật ngữ y khoa: thuốc, bệnh, giải phẫu" },
-];
 export const EDIT_IDEAS = ["Bỏ từ đệm “ừm, à”, giữ nguyên ý", "Viết lại thành biên bản cuộc họp có gạch đầu dòng", "Sửa chính tả và thêm dấu câu cho dễ đọc"];
 
 // ---- Lồng tiếng ----
@@ -191,11 +138,6 @@ export const DUB_LANGS: [string, string][] = [["en", "Tiếng Anh"], ["vi", "Ti�
   ["hr", "Tiếng Croatia"], ["el", "Tiếng Hy Lạp"]];
 
 // ---- Nhạc ----
-export const MUSIC_MODELS = [
-  { id: "music_v2_5", name: "Music v2.5", note: "Mới nhất · hát rõ lời, phối khí đầy đặn" },
-  { id: "music_v2", name: "Music v2", note: "Ổn định, nhiều thể loại" },
-  { id: "music_v1", name: "Music v1", note: "Model đầu tiên" },
-];
 export const MUSIC_CHIPS: { label: string; items: string[] }[] = [
   { label: "Thể loại", items: ["Pop", "Lo-fi", "Ballad", "EDM", "Rock", "Jazz", "Hip hop", "Bolero", "Nhạc phim", "Acoustic"] },
   { label: "Tâm trạng", items: ["vui tươi", "buồn", "thư giãn", "hùng tráng", "lãng mạn", "hồi hộp", "mơ màng"] },
@@ -225,8 +167,4 @@ export const SFX_CATS: { label: string; items: [string, string][] }[] = [
   { label: "Con người", items: [["Ngáp thật to", "A person yawning loudly"], ["Gõ bàn phím cơ thật nhanh", "Someone typing fast on a mechanical keyboard"], ["Em bé cười khanh khách", "A baby giggling"]] },
   { label: "Âm nhạc", items: [["Trống dồn kết bằng chũm chọe", "Drum roll ending with a cymbal crash"], ["Đoạn piano ngắn vui tươi", "Short happy piano jingle"], ["Tiếng bùm trầm kiểu điện ảnh", "Deep cinematic boom"]] },
   { label: "Thể thao", items: [["Bóng rổ nảy trong nhà thi đấu", "Basketball bouncing on an indoor court"], ["Đánh bóng tennis qua lại", "Tennis ball rally"], ["Trọng tài thổi còi", "Referee whistle blow"]] },
-];
-export const SFX_MODELS = [
-  { id: "eleven_text_to_sound_v3", name: "Sound Effects v3", note: "Mới nhất · bám mô tả tốt hơn" },
-  { id: "eleven_text_to_sound_v2", name: "Sound Effects v2", note: "Model trước" },
 ];

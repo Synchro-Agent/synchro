@@ -96,7 +96,8 @@ type BtnProps = {
   sheet?: string | false;
 };
 /** Nút kèm menu của nó. */
-export function MenuButton({ className = "sx-tb", title, label, width, pad, disabled, children, menu, sheet }: BtnProps) {
+export function MenuButton({ className = "sx-tb", title, label, width, pad, disabled, children, menu,
+  sheet }: BtnProps) {
   const ref = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
@@ -123,7 +124,9 @@ export function MenuItem({ icon, label, hint, bad, onClick }: {
 }
 
 /** Tấm bên: từ phải ở máy tính; từ dưới ở điện thoại, vuốt xuống để đóng. */
-export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+export function Sheet({ title, onClose, foot, children }: {
+  title: string; onClose: () => void; foot?: React.ReactNode; children: React.ReactNode;
+}) {
   const box = useRef<HTMLDivElement>(null), grip = useRef<{ y: number; at: number } | null>(null);
   useLayer(onClose);
   useEffect(() => { box.current?.focus({ preventScroll: true }); }, []);
@@ -149,11 +152,14 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
     <div className="sx sx-lay" {...{ [FLOATING]: "" }}>
       <button type="button" className="sx-scrim" aria-label="Đóng" tabIndex={-1} onClick={onClose} />
       {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- giữ Tab trong tấm */}
-      <div ref={box} className="sx-sheet" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} onKeyDown={trap}>
+      <div ref={box} className="sx-sheet" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1}
+        onKeyDown={trap}>
         <div className="sx-grab" {...drag}><i /></div>
         <header {...drag}><span>{title}</span>
-          <button type="button" className="sx-ib" aria-label="Đóng" onClick={onClose}><PhIcon ph="x" /></button></header>
+          <button type="button" className="sx-ib" aria-label="Đóng" onClick={onClose}>
+            <PhIcon ph="x" /></button></header>
         <div className="sx-ri">{children}</div>
+        {foot}
       </div>
     </div>, document.body);
 }
