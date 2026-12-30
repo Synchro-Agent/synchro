@@ -17,7 +17,8 @@ const PERMS: { k: PermMode; desc: string; tone: string }[] = [
   { k: "auto", tone: "turbo",
     desc: "Không hỏi gì: Synchro tự sửa tệp và chạy lệnh để làm xong việc." },
 ];
-const FULL_MAC = "Tệp, lệnh, ứng dụng, màn hình và Chrome của bạn. Đọc trang web hay thư xong cũng không hỏi.";
+const FULL_MAC = "Tệp, lệnh, ứng dụng, màn hình và Chrome của bạn. Đọc trang web hay thư xong chỉ hỏi trước việc "
+  + "nguy hiểm.";
 const FULL_OLD = "Cập nhật Synchro trên máy này để dùng Toàn quyền.";
 const FULL_WEB = "Dùng Chrome của bạn trước, đọc trang web xong không hỏi lại.";
 

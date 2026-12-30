@@ -2,8 +2,9 @@
 export const LEV_MACHINE_VI2EN: Record<string, string> = {
   // Mức quyền (machine/permmenu.tsx, permtab.tsx, mode.ts)
   "Toàn quyền ‹mức quyền›": "Full control",
-  "Tệp, lệnh, ứng dụng, màn hình và Chrome của bạn. Đọc trang web hay thư xong cũng không hỏi.":
-    "Files, commands, apps, the screen and your Chrome. No questions even after reading web pages or mail.",
+  ["Tệp, lệnh, ứng dụng, màn hình và Chrome của bạn. Đọc trang web hay thư xong chỉ hỏi trước việc "
+    + "nguy hiểm."]: "Files, commands, apps, the screen and your Chrome. After web pages or mail it only asks before "
+    + "something dangerous.",
   "Cập nhật Synchro trên máy này để dùng Toàn quyền.": "Update Synchro on this Mac to use Full control.",
   "Dùng Chrome của bạn trước, đọc trang web xong không hỏi lại.":
     "Uses your Chrome first and doesn't ask again after reading web pages.",
@@ -12,12 +13,12 @@ export const LEV_MACHINE_VI2EN: Record<string, string> = {
   "Đã bỏ Toàn quyền trên máy này": "Full control is off for this Mac",
   "Toàn quyền trên máy này": "Full control on this Mac",
   "Bỏ toàn quyền trên máy này": "Turn off full control on this Mac",
-  "Levitate dùng tệp, lệnh, ứng dụng, màn hình và Chrome của bạn mà không hỏi.":
-    "Levitate uses your files, commands, apps, screen and Chrome without asking.",
+  "Levitate dùng tệp, lệnh, ứng dụng, màn hình và Chrome của bạn, gần như không hỏi.":
+    "Levitate uses your files, commands, apps, screen and Chrome with hardly any questions.",
   "Tạm dừng, nhật ký và nút về Tự động luôn ở trên ô soạn khi nó đang làm.":
     "Pause, the log and the way back to Auto stay above the message box while it works.",
-  "Levitate dùng được tệp, lệnh, ứng dụng, màn hình và Chrome của bạn mà không hỏi.":
-    "Lets Levitate use your files, commands, apps, screen and Chrome without asking.",
+  "Levitate dùng được tệp, lệnh, ứng dụng, màn hình và Chrome của bạn, gần như không hỏi.":
+    "Lets Levitate use your files, commands, apps, screen and Chrome with hardly any questions.",
   "Bấm Bật rồi xác nhận trong cửa sổ của app.": "Press Turn on, then confirm in the app's own window.",
   "Bật ‹codeSpace›": "Turn on",
   "Đang bật ‹codeSpace›": "On",

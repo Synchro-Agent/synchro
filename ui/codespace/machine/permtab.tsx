@@ -29,10 +29,10 @@ export function PermTab({ cp, save, say }: {
       {mac && (
         <Line t={tr("Toàn quyền trên máy này")}
           d={mac.granted ? trs(
-            "Levitate dùng tệp, lệnh, ứng dụng, màn hình và Chrome của bạn mà không hỏi.",
+            "Levitate dùng tệp, lệnh, ứng dụng, màn hình và Chrome của bạn, gần như không hỏi.",
             "Tạm dừng, nhật ký và nút về Tự động luôn ở trên ô soạn khi nó đang làm.")
             : trs(
-              "Levitate dùng được tệp, lệnh, ứng dụng, màn hình và Chrome của bạn mà không hỏi.",
+              "Levitate dùng được tệp, lệnh, ứng dụng, màn hình và Chrome của bạn, gần như không hỏi.",
               "Bấm Bật rồi xác nhận trong cửa sổ của app.")}>
           {mac.granted && <Badge ok>{trc("Đang bật", "codeSpace")}</Badge>}
           <button type="button" className="cs-setdlg-btn" data-testid="cs-set-full" onClick={() => full(!mac.granted)}>
