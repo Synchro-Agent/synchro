@@ -105,6 +105,9 @@ const said = `${PANE}?.innerText ?? ""`;
 
 async function emptyDate() {
   console.log("Hẹn một lần mà để trống ngày");
+  // Tài khoản chưa có việc nào thì trang là màn lần đầu, không có nút Việc mới: thêm sẵn một việc.
+  const other = await api("/api/tasks", { title: LONG, prompt: "Tóm tắt tin.",
+    schedule: { kind: "daily", time: "08:00", tz: "Asia/Ho_Chi_Minh" } });
   await openPage("ngay-trong");
   await click(`document.querySelector(".au-top>.btn.dark")`, "Việc mới");
   await btn("Tự điền từng mục");
@@ -126,6 +129,7 @@ async function emptyDate() {
   ok(await until(`!!(${job(TITLE)})`, 8000), "chọn ngày rồi thì lưu được, mở ở Mọi việc", await ev(toast));
   const made = (await jobs(TITLE))[0];
   ok(made?.schedule.at?.startsWith(day) && made.enabled && !made.last, "việc chờ đúng ngày đã chọn", made);
+  await api(`/api/tasks/${other.task.id}`, undefined, "DELETE");
 }
 
 async function stopRunning() {
