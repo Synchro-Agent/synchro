@@ -8,10 +8,10 @@
 import { useCallback, useEffect, useState } from "react";
 import * as I from "../icons";
 import { tf, tr } from "../i18n";
-import { gitOp, readGit, wsOp, type GitState, type PrInfo, type WsStatus } from "../wsclient";
+import { readGit, wsOp, type GitState, type PrInfo, type WsStatus } from "../wsclient";
 import type { Ctx } from "./compose";
 import { fmtK } from "./compose";
-import { AskLine, BranchAsk } from "./repo";
+import { useGitActs } from "./solid/gitacts";
 
 type Say = (m: string) => void;
 
@@ -38,9 +38,8 @@ export function Overview({ sid, status, git, onGit, say, ctx, setCtx, onFile, on
   onPane?: (k: "files" | "terminal") => void;
 }) {
   const [msg, setMsg] = useState("");
-  const [busy, setBusy] = useState("");
+  const [stopping, setStopping] = useState(false);
   const [list, setList] = useState(false);
-  const [ask, setAsk] = useState<"pr" | "branch" | null>(null);
   const [closed, setClosed] = useState<string[]>([]);
   const toggle = (id: string) => setClosed((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id]));
   // Mở bảng là đọc lại git (tệp có thể đã đổi từ ngoài Synchro), số cũ vẫn hiện trong lúc đợi; workspace đang tắt thì
@@ -65,40 +64,24 @@ export function Overview({ sid, status, git, onGit, say, ctx, setCtx, onFile, on
       (e: unknown) => console.warn("[code-space] chưa đọc được pull request", e));
   }, [sid, status?.available]);
   useEffect(() => { loadPrs(); const t = setInterval(loadPrs, 15_000); return () => clearInterval(t); }, [loadPrs]);
-  const run = async (action: string, body: Record<string, unknown> = {}, ok?: string) => {
-    if (sid === null) return;
-    setBusy(action);
-    try {
-      const g = await gitOp(sid, action, body);
-      onGit(g);
-      if (action === "commit") setMsg("");
-      if (g.git && g.pr && g.pr.created !== false) {
-        say(tf("Đã tạo pull request #{n}", { n: g.pr.number }));
-        window.open(g.pr.url, "_blank", "noopener");
-        loadPrs();
-      } else if (g.git && g.pr) { say(tf("Đã push · pull request #{n}", { n: g.pr.number })); loadPrs(); }
-      else if (ok) say(ok);
-    } catch (e) { say((e as Error).message); }
-    setBusy("");
-  };
+  const { busy, run, ask, dialogs } = useGitActs({ sid, git, onGit: (_id, g) => onGit(g), say, onPr: loadPrs });
   const stop = async () => {
-    setBusy("stop");
+    setStopping(true);
     try { await wsOp("stop", null); say(tr("Đã dừng workspace (tệp vẫn được giữ)")); onStatus(); }
     catch (e) { say((e as Error).message); }
-    setBusy("");
+    setStopping(false);
   };
   const prState = (p: PrInfo) => (p.busy ? tr("Synchro đang tự sửa") : p.state === "merged" ? tr("Đã gộp")
     : p.state === "closed" ? tr("Đã đóng") : tr("Đang mở"));
   const files = git?.git ? git.files : [];
   const add = files.reduce((n, f) => n + f.add, 0), del = files.reduce((n, f) => n + f.del, 0);
   const ready = sid !== null && !!status?.available;
-  const commit = () => { if (msg.trim()) void run("commit", { message: msg }, tr("Đã commit")); };
+  const commit = () => {
+    if (msg.trim()) void run("commit", { message: msg }, tr("Đã commit")).then((ok) => { if (ok) setMsg(""); });
+  };
   return (
     <aside data-testid="overview-panel" className="cs-ov" aria-label={tr("Tổng quan phiên")}>
-      {ask === "pr" && <AskLine title={tr("Tiêu đề pull request")} ok={tr("Tạo PR")} onCancel={() => setAsk(null)}
-        onOk={(t) => { setAsk(null); void run("pr", { title: t }); }} />}
-      {ask === "branch" && <BranchAsk onCancel={() => setAsk(null)}
-        onOk={(b) => { setAsk(null); void run("branch", { name: b }, tf("Đã chuyển sang nhánh {b}", { b })); }} />}
+      {dialogs}
       <Sec id="env" title={tr("Môi trường")} open={!closed.includes("env")} toggle={toggle}>
         {!status ? <p className="cs-muted cs-small">{tr("Đang kiểm tra…")}</p>
           : !status.available ? <p className="cs-muted cs-small">{status.reason}</p> : <>
@@ -109,7 +92,7 @@ export function Overview({ sid, status, git, onGit, say, ctx, setCtx, onFile, on
               <span className="cs-muted cs-small" data-running={status.running || undefined}>
                 {status.running ? tr("đang chạy") : tr("đang tắt")}</span>
               {status.running && <button type="button" className="cs-chip" data-testid="cs-ws-stop"
-                disabled={busy === "stop"} onClick={() => void stop()}>{tr("Dừng")}</button>}
+                disabled={stopping} onClick={() => void stop()}>{tr("Dừng")}</button>}
             </div>
             <div className="cs-ov-row"><I.Folder size={15} />
               <span className="cs-ell" data-notr>{git?.git && git.repo ? git.repo.split("/")[1] : "work"}</span>
@@ -184,7 +167,7 @@ export function Overview({ sid, status, git, onGit, say, ctx, setCtx, onFile, on
                       <span className="cs-del">−{del}</span></span>
                       : <span className="cs-muted">{tr("Không có thay đổi")}</span>}</button>
                   {git.repo && <button type="button" className="cs-chip" data-testid="cs-git-pr" disabled={!!busy}
-                    onClick={() => setAsk("pr")}>{tr("Tạo PR")}</button>}
+                    onClick={() => ask("pr")}>{tr("Tạo PR")}</button>}
                 </div>
                 {list && files.length > 0 && (
                   <div className="cs-ov-list">
@@ -219,7 +202,7 @@ export function Overview({ sid, status, git, onGit, say, ctx, setCtx, onFile, on
                       onClick={() => void run("pull", {}, tr("Đã cập nhật từ GitHub"))}>Pull</button>
                   </>}
                   <button type="button" className="cs-chip" data-testid="cs-git-branch" disabled={!!busy}
-                    onClick={() => setAsk("branch")}>{tr("Nhánh mới")}</button>
+                    onClick={() => ask("branch")}>{tr("Nhánh mới")}</button>
                 </div>
               </>}
       </Sec>

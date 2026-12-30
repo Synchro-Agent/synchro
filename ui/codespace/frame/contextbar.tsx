@@ -3,7 +3,7 @@
 // Thanh ngữ cảnh dưới ô soạn: phiên đang làm ở đâu. Trên web là repo, nhánh và đám mây; trong Synchro Desktop có thêm
 // thư mục trên máy (desk/deskbar.tsx, chỉ app tải).
 import dynamic from "next/dynamic";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import * as I from "../../icons";
 import { tf, tr, trc } from "../../i18n";
@@ -13,8 +13,10 @@ import { BranchAsk, RepoDialog, useRailMode } from "../repo";
 import type { Workspace } from "../panes";
 import { ShipChip } from "../ship/shiphost";
 import { repoShort } from "../work";
+import { useGitActs } from "../solid/gitacts";
 import { type Chip, ChipRow } from "./chips";
 import type { SpaceCtx } from "./spacectx";
+import { addCommands } from "./commands";
 
 export type BarProps = {
   c: SpaceCtx; w: Workspace;
@@ -46,7 +48,20 @@ export function useRepoChips({ c, w }: BarProps): { chips: Chip[]; dialogs: Reac
     }, (e: unknown) => c.say((e as Error).message));
   };
   return { chips, dialogs: <>
+  const acts = useGitActs({ sid: c.sid, git, onGit: w.setGitOf, say: c.say });
+  // Bảng lệnh có đủ việc GitHub; việc cần repo chỉ hiện khi phiên đã có repo.
+  useEffect(() => addCommands("git", () => {
+    if (!ready || c.folder) return [];
+    const at = tr("GitHub của phiên"), row = (t: string, f: () => void) => ({ t, d: at, k: "git github", f });
+    return [row(repo ? tr("Đổi repo GitHub") : tr("Kết nối repo GitHub"), () => setOpen("repo")),
+      ...(git ? [row(tr("Nhánh mới"), () => setOpen("branch"))] : []),
+      ...(git?.files.length ? [row(tr("Commit thay đổi"), () => acts.ask("commit"))] : []),
+      ...(repo ? [row(tr("Tạo pull request"), () => acts.ask("pr")),
+        row(tr("Push lên GitHub"), () => void acts.run("push", {}, tr("Đã push lên GitHub"))),
+        row(tr("Pull từ GitHub"), () => void acts.run("pull", {}, tr("Đã cập nhật từ GitHub")))] : [])];
+  }));
     {open === "repo" && createPortal(
+    {acts.dialogs}
       <RepoDialog prism git={w.git} ensureSid={c.ensureSid} say={c.say} onClose={() => setOpen("")}
         onCloned={(g, id) => { setOpen(""); w.setGitOf(id, g); w.open("files"); }} />, document.body)}
     {open === "branch" && <BranchAsk onCancel={() => setOpen("")} onOk={move} />}
