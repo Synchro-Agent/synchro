@@ -236,6 +236,9 @@ async function states(snap, { narrow, desk }) {
   await go("#s=" + SID);
   await until(`document.querySelectorAll(".cs-turn").length === 4`, 30000, "phiên mẫu");
   await sleep(1500);
+  // Lượt đã xong gập tệp, việc và nhóm vào một dòng: mở hết thì thẻ bên trong mới được đo.
+  await ev(`document.querySelectorAll('[data-testid="cs-fold-line"][aria-expanded="false"]').forEach((e) => e.click())`);
+  await sleep(300);
   await ev(`document.querySelectorAll('[data-testid="coordinator-section-header"][aria-expanded="false"]')
     .forEach((e) => e.click())`);
   await sleep(300);
