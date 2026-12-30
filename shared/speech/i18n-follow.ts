@@ -46,6 +46,8 @@ export const FOLLOW_VI2EN: Record<string, string> = {
   "ElevenLabs vừa đổi công cụ này. Tải lại mẫu nhập rồi chạy lại.":
     "ElevenLabs just changed this tool. Reload the form and run it again.",
   "Chưa kết nối được ElevenLabs.": "ElevenLabs is not connected.",
+  "Bạn đang có một lần chạy khác. Chờ lần đó xong rồi chạy tiếp.":
+    "You already have a run in progress. Wait for it to finish, then run this one.",
   "Lần chạy này đang làm hoặc vừa xong. Chờ một chút rồi xem kết quả.":
     "This run is still going or has just finished. Wait a moment, then look at the result.",
   "Công cụ này không có trường đó.": "This tool has no such field.",
@@ -128,6 +130,7 @@ const WHY: Record<string, string> = {
   "tệp phụ, chưa gửi kèm được": "an extra file, which cannot be sent yet",
   "không phải mô tả kênh dạng JSON": "not a JSON channel description",
   "không có kênh chép lời trực tiếp": "no live transcription channel in it",
+  "mô tả nặng khác thường": "the description is unusually heavy to read",
   "không thấy model chép lời trực tiếp nào": "no live transcription model in it",
 };
 Object.assign(FOLLOW_VI2EN, WHY);
@@ -139,7 +142,7 @@ const WHY_RULES: Rule[] = [
     (m) => `the record is too large (${m[1]} bytes), so the old one stays`],
   [/^trả lời (\d{3})$/, (m) => `it answered ${m[1]}`], [/^có (\d+) mục$/, (m) => `it has ${m[1]} entries`],
   [/^chỉ có (\d+) đường dẫn$/, (m) => `it has only ${m[1]} addresses`],
-  [/^thiếu (\/v1\/\S+)$/, (m) => `${m[1]} is missing`],
+  [/^thiếu (\/v1\/[^\s,]+(?:, \/v1\/[^\s,]+)*)$/, (m) => `${m[1]} is missing`],
   [/^chỉ đọc được (\d+) dòng bảng model$/, (m) => `only ${m[1]} rows of the model table could be read`],
   [/^trường bắt buộc "([^"]*)": (.+)$/, (m) => `required field "${m[1]}": ${why(m[2])}`],
 ];
@@ -148,6 +151,8 @@ const by = (l: Rule[], s: string) => { for (const [re, f] of l) { const m = s.ma
 const why = (s: string): string => (Object.hasOwn(WHY, s) ? WHY[s] : by(WHY_RULES, s) ?? s);
 const TOOL = "(Đọc văn bản|Hội thoại|Đọc to|Chép lời(?: trực tiếp)?|Voice Agent|Tiếng động|Nhạc(?: cho video)?"
   + "|Tách stem|Lọc tạp âm|Đổi giọng|Thiết kế giọng|Remix giọng|Lồng tiếng|Podcast|Sách nói|Audio Native|Căn phụ đề)";
+/** Đầu dòng của danh sách thay đổi: tên công cụ. Câu theo sau đủ riêng nên tên lạ cũng dịch được. */
+const NAME = "([^:\\n]{2,40})";
 const re = (s: string) => new RegExp(`^${s}$`);
 /** "Eleven v5 (Đọc văn bản), ngày 1/3/2027, thay bằng Eleven v4". */
 const about = (s: string) => s.replace(new RegExp(` \\(${TOOL}\\)`), (_, t: string) => ` (${w(t)})`)
@@ -164,17 +169,17 @@ const LINES: Rule[] = [
   [/^(.+): thêm (\d+) ngôn ngữ$/, (m) => `${m[1]}: ${m[2]} more languages`],
   [/^(.+): mỗi lần tối đa ([\d.]+) ký tự \(trước là ([\d.]+)\)$/, (m) =>
     `${m[1]}: up to ${n(m[2])} characters at a time (was ${n(m[3])})`],
-  [re(`${TOOL}: tùy chọn mới (.+)`), (m) => `${w(m[1])}: new options ${m[2]}`],
-  [re(`${TOOL}: bỏ tùy chọn (.+)`), (m) => `${w(m[1])}: options removed ${m[2]}`],
-  [re(`${TOOL}: định dạng mới (.+)`), (m) => `${w(m[1])}: new formats ${m[2]}`],
-  [re(`${TOOL}: giới hạn đổi, (.+)`), (m) => `${w(m[1])}: limits changed, ${m[2]
+  [re(`${NAME}: tùy chọn mới (.+)`), (m) => `${w(m[1])}: new options ${m[2]}`],
+  [re(`${NAME}: bỏ tùy chọn (.+)`), (m) => `${w(m[1])}: options removed ${m[2]}`],
+  [re(`${NAME}: định dạng mới (.+)`), (m) => `${w(m[1])}: new formats ${m[2]}`],
+  [re(`${NAME}: giới hạn đổi, (.+)`), (m) => `${w(m[1])}: limits changed, ${m[2]
     .replace(/(\p{L}[\p{L} ]*?) (-?[\d.,]+) → (-?[\d.]+(?:,\d+)?)/gu,
       (_, k: string, a: string, b: string) => `${w(k)} ${n(a)} → ${n(b)}`)}`],
-  [re(`${TOOL}: trường mới chưa dùng được, (.+)`), (m) => `${w(m[1])}: new fields not usable yet, ${m[2].split("; ")
+  [re(`${NAME}: trường mới chưa dùng được, (.+)`), (m) => `${w(m[1])}: new fields not usable yet, ${m[2].split("; ")
     .map((x) => x.replace(/ \((.+)\)$/, (_, y: string) => ` (${why(y)})`)).join("; ")}`],
-  [re(`${TOOL}: mặc định chuyển từ (.+?) sang (.+?)(?:, giá ([\\d.,]+) credit mỗi (.+))?`), (m) =>
+  [re(`${NAME}: mặc định chuyển từ (.+?) sang (.+?)(?:, giá ([\\d.,]+) credit mỗi (.+))?`), (m) =>
     `${w(m[1])}: the default moved from ${m[2]} to ${m[3]}${m[4] ? `, at ${n(m[4])} credits per ${w(m[5])}` : ""}`],
-  [/^(.+): giá đo được ([\d.,]+) credit mỗi (ký tự|giây|phút|lần)(?:, trước là ([\d.,]+))?$/, (m) =>
+  [/^(.+): giá đo được ([\d.,]+) credit mỗi ([^,]+?)(?:, trước là ([\d.,]+))?$/, (m) =>
     `${m[1]}: measured price ${n(m[2])} credits per ${w(m[3])}${m[4] ? `, was ${n(m[4])}` : ""}`],
   [/^Gói ElevenLabs: (.+?) → (.+?)\. Hạn mức mỗi người mỗi ngày giữ nguyên\.$/, (m) =>
     `ElevenLabs plan: ${m[1] === "Chưa rõ gói" ? "not known" : m[1]} → ${m[2]}. `

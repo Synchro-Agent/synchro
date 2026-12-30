@@ -175,14 +175,15 @@ function applySpec(old: State, state: State, spec: SpecFacts, now: number, items
       const lost = was.extras.filter((p) => !t.extras.some((x) => x.name === p.name));
       if (lost.length) items.push({ kind: "param", what: "gone", tool: k,
         text: `${TOOL_NAME[k]}: bỏ tùy chọn ${lost.map((p) => p.label).slice(0, 4).join(", ")}` });
-      const moved = Object.keys(t.limits).filter((n) => was.limits[n] !== undefined && was.limits[n] !== t.limits[n]);
-      if (moved.length) items.push({ kind: "param", what: "changed", tool: k,
-        text: `${TOOL_NAME[k]}: giới hạn đổi, `
-          + moved.map((n) => `${LIMIT_NAME[n] ?? n} ${num(was.limits[n])} → ${num(t.limits[n])}`).join(", ") });
-      const odd = t.odd.filter((o) => !was.odd.some((x) => x.name === o.name));
-      if (odd.length) items.push({ kind: "param", what: "new", tool: k,
-        text: `${TOOL_NAME[k]}: trường mới chưa dùng được, `
-          + odd.map((o) => `${o.name} (${o.why})`).slice(0, 3).join("; ") });
+      const moved = Object.keys(t.limits).filter((n) => !n.includes("@") && was.limits[n] !== undefined
+        && was.limits[n] !== t.limits[n])
+        .map((n) => `${LIMIT_NAME[n] ?? n} ${num(was.limits[n])} → ${num(t.limits[n])}`).join(", ");
+      if (moved) items.push({ kind: "param", what: "changed", tool: k,
+        text: `${TOOL_NAME[k]}: giới hạn đổi, ${moved}` });
+      const odd = t.odd.filter((o) => !was.odd.some((x) => x.name === o.name)).map((o) => `${o.name} (${o.why})`)
+        .slice(0, 3).join("; ");
+      if (odd) items.push({ kind: "param", what: "new", tool: k,
+        text: `${TOOL_NAME[k]}: trường mới chưa dùng được, ${odd}` });
     }
     if (FORMAT_TOOLS.includes(k)) {
       const add = t.formats.filter((f) => !state.seen[`${k}:=${f}`]);
@@ -397,9 +398,9 @@ export function moveDefaults(state: State, env: Env, now: number): Change[] {
     if (env.pins[k] || seeded) continue;
     const c = costOf(env, k, next.id, state.rows[next.id]?.fact), price = next.dear && c
       ? `, giá ${num(c.credits)} credit mỗi ${PER[c.per]}` : "";
+    const was = nameOf(cur, state.rows[cur]?.fact), to = nameOf(next.id, state.rows[next.id]?.fact);
     items.push({ kind: "default", what: "changed", tool: k,
-      text: `${TOOL_NAME[k]}: mặc định chuyển từ `
-      + `${nameOf(cur, state.rows[cur]?.fact)} sang ${nameOf(next.id, state.rows[next.id]?.fact)}${price}` });
+      text: `${TOOL_NAME[k]}: mặc định chuyển từ ${was} sang ${to}${price}` });
   }
   return items;
 }
