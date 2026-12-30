@@ -22,11 +22,14 @@ import { useApp } from "./store";
 import { PageBar, usePage } from "./pager";
 import { buildPptx, PPTX_FRAME_JS, type DeckSlide } from "./deckpptx";
 import { fontEmbedCss, svgDownload } from "./artfonts";
+import { lazyView } from "./lazy";
+import { lineDiff } from "./linediff";
 import { toastBelow } from "./toastplace";
 import { drawMermaid, exportDoc, mermaidFile, mermaidPng, printPage, svgToPng } from "./docexport";
 import { htmlToBlocks } from "./htmlblocks";
 
 export type ArtVersion = ArtBlock & { at?: number };
+const ArtifactEdit = lazyView(() => import("./artifactedit").then((m) => m.default), null);
 
 // ---------------------------------------------------------------- khung chạy cô lập
 import {
@@ -43,7 +46,7 @@ export { deckExport, H2I, isDeck, libUrls };
 
 // Cầu nối trong artifact: window.synchro.complete (và window.claude.complete cho artifact viết theo Claude),
 // báo lỗi và chiều cao nội dung về cho Synchro. Chỉ trao đổi qua postMessage với đúng khung cha.
-const bridge = (ch: string, origin: string) => `<script>(function(){var ch=${JSON.stringify(ch)},seq=0,wait={},h2i=${JSON.stringify(libUrls(origin, H2I))};
+export const bridge = (ch: string, origin: string) => `<script>(function(){var ch=${JSON.stringify(ch)},seq=0,wait={},h2i=${JSON.stringify(libUrls(origin, H2I))};
 function post(m){m.__synchro=ch;try{parent.postMessage(m,"*")}catch(e){}}
 addEventListener("message",function(e){if(e.source!==parent)return;var d=e.data;if(!d||d.__synchro!==ch||d.t!=="res"||!wait[d.id])return;var w=wait[d.id];delete wait[d.id];d.error?w[1](new Error(d.error)):w[0]("result" in d?d.result:d.text)});
 var ask=function(m){return new Promise(function(ok,no){var id=++seq;wait[id]=[ok,no];m.id=id;post(m)})};
@@ -93,13 +96,13 @@ export function buildDoc(type: ArtType, content: string, origin: string, ch: str
   return buildDocCore(type, content, origin, ch, dark, bridge(ch, origin), deck, title, loc);
 }
 
-const isDark = () => typeof document !== "undefined" && document.documentElement.dataset.theme === "dark";
+export const isDark = () => typeof document !== "undefined" && document.documentElement.dataset.theme === "dark";
 const onTheme = (f: () => void) => {
   const mo = new MutationObserver(f);
   mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
   return () => mo.disconnect();
 };
-const useDark = () => useSyncExternalStore(onTheme, isDark, () => false);
+export const useDark = () => useSyncExternalStore(onTheme, isDark, () => false);
 
 // Khung chạy artifact (html / react / svg). ai: cho gọi window.synchro.complete.
 // deck: chế độ bản trình bày (xem buildDoc). onMsg: tin khác từ khung (slides, png). ctl: nhận hàm gửi lệnh vào khung.
@@ -114,7 +117,7 @@ const imgCache = new Map<string, Promise<string | null>>();
 // W23-2: ảnh Synchro dựng ở chế độ nền còn là ảnh giữ chỗ (máy chủ báo x-synchro-pending): không nhớ lâu, khung xem trước hỏi lại (useInlineImages)
 // tới khi byte thật thay vào cùng địa chỉ. "&p=1" cho ảnh đã dựng: bỏ qua bản ảnh giữ chỗ trình duyệt lỡ lưu 24 giờ trước bản sửa này.
 const pendingImg = new Set<string>();
-const dataUrl = (u: string) => {
+export const dataUrl = (u: string) => {
   let p = imgCache.get(u);
   if (!p) {
     const gen = genImageId(u);
@@ -174,6 +177,30 @@ function useInlineImages(content: string, on: boolean): string | null {
 export const PublicFrames = createContext(false);
 const SANDBOX = "allow-scripts allow-modals allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads", SANDBOX_PUBLIC = "allow-scripts allow-forms allow-downloads";
 
+/** Trả lời lệnh gọi model (window.synchro.complete) và lưu dữ liệu (window.storage) của trang trong khung. */
+export async function answerFrame(d: Record<string, unknown>, w: Window, ch: string,
+  o: { ai: boolean; store?: StoreRef }): Promise<void> {
+  if (d.t !== "complete" && d.t !== "store") return;
+  const res = (m: Record<string, unknown>) => w.postMessage({ __synchro: ch, t: "res", id: d.id, ...m }, "*");
+  try {
+    if (d.t === "complete") {
+      if (!o.ai) res({ error: tr("Artifact dùng AI đang tắt. Bật trong Cài đặt → Khả năng.") });
+      else res({ text: await artifactComplete(d.prompt) });
+      return;
+    }
+    const st = o.store;
+    if (!st) {
+      res({ error: tr("Khung này không lưu được dữ liệu. Mở artifact trong khung xem trước hoặc xuất bản thành ứng dụng.") });
+      return;
+    }
+    const r = await fetch("/api/apps/data", { method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ ref: st, op: d.op, key: d.key, value: d.value, shared: d.shared, prefix: d.prefix,
+        client: "client" in st ? st.client : undefined }) });
+    const j = await r.json().catch(() => ({}));
+    res(r.ok ? { result: j.result ?? null } : { error: j.error || `Lỗi ${r.status}` });
+  } catch (err) { res({ error: (err as Error).message }); }
+}
+
 export function ArtifactFrame({ type, content, ai, onError, onHeight, title, className, style, deck, onMsg, ctl, store, loc }: {
   type: ArtType; content: string; ai: boolean; onError?: (m: string) => void; onHeight?: (h: number) => void; title: string; className?: string; style?: React.CSSProperties;
   deck?: { fixed: number | null }; onMsg?: (d: FrameMsg) => void; ctl?: (send: FrameSend, el: HTMLIFrameElement | null) => void; store?: StoreRef; loc?: boolean;
@@ -202,28 +229,16 @@ export function ArtifactFrame({ type, content, ai, onError, onHeight, title, cla
   useEffect(() => { ctl?.((m) => ref.current?.contentWindow?.postMessage({ ...m, __synchro: ch }, "*"), ref.current); });
   // Gắn trước khi khung kịp tải (khung nhỏ có thể tải xong trước cả useEffect).
   useLayoutEffect(() => {
-    const h = async (e: MessageEvent) => {
+    const h = (e: MessageEvent) => {
       const w = ref.current?.contentWindow;
       if (!w || e.source !== w) return;
-      const d = e.data as { __synchro?: string; t?: string; id?: number; prompt?: unknown; message?: string; h?: number; op?: string; key?: unknown; value?: unknown; shared?: boolean; prefix?: unknown };
+      const d = e.data as { __synchro?: string; t?: string; message?: string; h?: number } & Record<string, unknown>;
       if (!d || d.__synchro !== ch) return;
       if (d.t === "ready") tellTheme(); // giao diện đổi trong lúc khung còn đang tải
       if (d.t === "height" && typeof d.h === "number") cb.current.onHeight?.(d.h);
       else if (d.t === "slides" || d.t === "png" || d.t === "pptx" || d.t === "pptx-step" || d.t === "ready" || d.t === "picked") cb.current.onMsg?.(d as FrameMsg);
       else if (d.t === "error") cb.current.onError?.(String(d.message ?? "").slice(0, 500));
-      else if (d.t === "complete") {
-        const res = (m: Record<string, unknown>) => w.postMessage({ __synchro: ch, t: "res", id: d.id, ...m }, "*");
-        if (!cb.current.ai) return res({ error: tr("Artifact dùng AI đang tắt. Bật trong Cài đặt → Khả năng.") });
-        try { res({ text: await artifactComplete(d.prompt) }); } catch (err) { res({ error: (err as Error).message }); }
-      } else if (d.t === "store") {
-        const res = (m: Record<string, unknown>) => w.postMessage({ __synchro: ch, t: "res", id: d.id, ...m }, "*");
-        if (!cb.current.store) return res({ error: tr("Khung này không lưu được dữ liệu. Mở artifact trong khung xem trước hoặc xuất bản thành ứng dụng.") });
-        try {
-          const r = await fetch("/api/apps/data", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ref: cb.current.store, op: d.op, key: d.key, value: d.value, shared: d.shared, prefix: d.prefix, client: "client" in cb.current.store ? cb.current.store.client : undefined }) });
-          const j = await r.json().catch(() => ({}));
-          res(r.ok ? { result: j.result ?? null } : { error: j.error || `Lỗi ${r.status}` });
-        } catch (err) { res({ error: (err as Error).message }); }
-      }
+      else void answerFrame(d, w, ch, cb.current);
     };
     addEventListener("message", h);
     return () => removeEventListener("message", h);
@@ -402,7 +417,7 @@ const DECK_W = 1280, DECK_H = 720;
 // Slide dựng đúng cỡ 1280×720 (như ảnh thu nhỏ, bản xuất PowerPoint và bộ kiểm tra hiển thị) rồi thu nhỏ cho vừa khung chứa (translate + scale, giữa khung):
 // dựng theo cỡ thật của khung hẹp (~525×295, cột so sánh ~259 px) thì bản trình bày viết cho 1280×720 bị cắt phần dưới hoặc chảy thành trang dọc,
 // dưới 800px còn đổi sang bố cục điện thoại. Dùng cho khung lớn của DeckView (cả khi trình chiếu toàn màn hình) và hai cột "So sánh với bản trước".
-function useDeckFit(box: React.RefObject<HTMLElement | null>): React.CSSProperties {
+export function useDeckFit(box: React.RefObject<HTMLElement | null>): React.CSSProperties {
   const [fit, setFit] = useState({ k: 0, x: 0, y: 0 });
   useLayoutEffect(() => {
     const el = box.current;
@@ -582,28 +597,6 @@ function printDoc(html: string) {
 }
 
 // ---------------------------------------------------------------- so sánh hai phiên bản
-// Khác biệt theo dòng (dãy con chung dài nhất). Mã dài quá thì so theo khối đầu / cuối giống nhau rồi coi phần giữa là thay hết.
-type DiffLine = { k: " " | "+" | "-"; t: string };
-export function lineDiff(a: string, b: string): DiffLine[] {
-  const A = a.split("\n"), B = b.split("\n");
-  let s = 0; while (s < A.length && s < B.length && A[s] === B[s]) s++;
-  let e = 0; while (e < A.length - s && e < B.length - s && A[A.length - 1 - e] === B[B.length - 1 - e]) e++;
-  const a2 = A.slice(s, A.length - e), b2 = B.slice(s, B.length - e);
-  const head: DiffLine[] = A.slice(0, s).map((t) => ({ k: " ", t })), tail: DiffLine[] = A.slice(A.length - e).map((t) => ({ k: " ", t }));
-  if (a2.length * b2.length > 4_000_000) return [...head, ...a2.map((t) => ({ k: "-" as const, t })), ...b2.map((t) => ({ k: "+" as const, t })), ...tail];
-  const n = a2.length, m = b2.length, L = new Int32Array((n + 1) * (m + 1));
-  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i * (m + 1) + j] = a2[i] === b2[j] ? L[(i + 1) * (m + 1) + j + 1] + 1 : Math.max(L[(i + 1) * (m + 1) + j], L[i * (m + 1) + j + 1]);
-  const mid: DiffLine[] = [];
-  let i = 0, j = 0;
-  while (i < n && j < m) {
-    if (a2[i] === b2[j]) { mid.push({ k: " ", t: a2[i] }); i++; j++; }
-    else if (L[(i + 1) * (m + 1) + j] >= L[i * (m + 1) + j + 1]) mid.push({ k: "-", t: a2[i++] });
-    else mid.push({ k: "+", t: b2[j++] });
-  }
-  while (i < n) mid.push({ k: "-", t: a2[i++] });
-  while (j < m) mid.push({ k: "+", t: b2[j++] });
-  return [...head, ...mid, ...tail];
-}
 
 function CompareView({ a, b, ai, na, nb }: { a: ArtVersion; b: ArtVersion; ai: boolean; na: number; nb: number }) {
   const live = a.type !== "code" && a.type !== "markdown" && a.type !== "mermaid" && a.type !== "d2" && a.type !== "vbhc";
@@ -645,11 +638,13 @@ function CompareView({ a, b, ai, na, nb }: { a: ArtVersion; b: ArtVersion; ai: b
 // ứng dụng đang dùng dở mất hết những gì vừa nhập mỗi lần gửi tin, và có lúc bản nạp lại mất luôn dấu dòng mã.
 export function ArtifactPanel({
   versions, index, setIndex, ai, onClose, onFix, onAsk, busy, expanded, setExpanded, say, footer, switcher, conv, extra,
-  criticOf, onCritic, onApplyFix, onRestyle, live,
+  criticOf, onCritic, onApplyFix, onRestyle, onEdited, live,
 }: {
   versions: ArtVersion[]; index: number; setIndex: (i: number) => void; ai: boolean; onClose: () => void; onFix?: (a: ArtVersion, err: string) => void; onAsk?: (text: string) => void; busy?: boolean;
   expanded: boolean; setExpanded: (v: boolean) => void; say: (m: string) => void; footer?: React.ReactNode; switcher?: React.ReactNode; conv?: string; extra?: (a: ArtVersion) => React.ReactNode;
   criticOf?: (a: ArtVersion) => CriticEntry | undefined; onCritic?: (a: ArtVersion) => void; onApplyFix?: (a: ArtVersion, f: Finding) => void; onRestyle?: (a: ArtVersion, preset: string) => void;
+  /** Lưu bản người dùng tự chỉnh thành phiên bản mới; không có thì khung chỉ để xem. */
+  onEdited?: (a: ArtVersion, after: string) => void;
   /** Phiên bản đang xem còn đang được viết. */
   live?: boolean;
 }) {
@@ -669,6 +664,8 @@ export function ArtifactPanel({
   const [picked, setPicked] = useState<{ sel: string; tag: string; text: string; html: string; loc: { start: number; end: number } | null } | null>(null);
   const [req, setReq] = useState("");
   const [compare, setCompare] = useState(false);
+  // Artifact đang được tự chỉnh (theo ident: sang artifact khác là thôi).
+  const [editOf, setEditOf] = useState("");
   // Hội đồng phản biện: kết quả của phiên bản đang xem; ý kiến đã bỏ qua (theo phiên bản) không hiện nữa.
   const crit = criticOf?.(art);
   const [skip, setSkip] = useState<Set<string>>(new Set());
@@ -731,6 +728,8 @@ export function ArtifactPanel({
     const f = pending.current.get(d.id as number); if (f) { pending.current.delete(d.id as number); f(d); }
   };
   const canPick = !!onAsk && art.complete && !showCode && !compare && ["html", "react", "svg"].includes(art.type);
+  const canEdit = !!onEdited && art.complete && !showCode && !compare && index === versions.length - 1
+    && ["html", "react", "svg", "markdown"].includes(art.type), editing = canEdit && editOf === art.ident;
   // Trang dùng một trong 8 phong cách của bộ thiết kế: đổi phong cách ngay trong khung.
   const stylable = art.complete && !showCode && !compare && ["html", "react", "svg"].includes(art.type) ? presetIn(art.content) : "";
   // Phần tử đã chọn có dòng mã: ở chế độ xem Mã thì tô các dòng đó và cuộn tới.
@@ -831,7 +830,7 @@ Yêu cầu: ${req.trim()}`);
           <span>{tr(artKindLabel(art, !!live))}{art.type === "code" && art.lang ? ` · ${art.lang}` : ""}</span>
         </div>
         {switcher}
-        {versions.length > 1 && (
+        {versions.length > 1 && !editing && (
           <div className="art-ver">
             <button className="icon-btn" disabled={index <= 0} onClick={() => setIndex(index - 1)} aria-label="Phiên bản trước"><span className="flip"><I.ChevronR size={14} /></span></button>
             <span title={`${tr("Phiên bản")} ${index + 1}/${versions.length}`}>{index + 1}/{versions.length}</span>
@@ -839,8 +838,8 @@ Yêu cầu: ${req.trim()}`);
             {art.complete && index > 0 && <button className={`icon-btn ${compare ? "on" : ""}`} onClick={() => setCompare(!compare)} aria-label="So sánh với bản trước" data-tip="So sánh với bản trước" aria-pressed={compare}><I.Compare size={16} /></button>}
           </div>
         )}
-        {runnable && <div className="art-tabs"><button className={!showCode ? "on" : ""} disabled={!art.complete && !partial} onClick={() => setTab("preview")}>{tr("Xem trước")}</button><button className={showCode ? "on" : ""} onClick={() => setTab("code")}>{tr("Mã")}</button></div>}
-        <div className="art-acts">
+        {runnable && !editing && <div className="art-tabs"><button className={!showCode ? "on" : ""} disabled={!art.complete && !partial} onClick={() => setTab("preview")}>{tr("Xem trước")}</button><button className={showCode ? "on" : ""} onClick={() => setTab("code")}>{tr("Mã")}</button></div>}
+        {!editing && <div className="art-acts">
           {/* Viên phản biện đổi rộng / hẹp khi chạy xong: đặt đầu nhóm (nhóm canh phải) để nó co giãn không đẩy các nút khác nhảy chỗ
               (trước đây nút Chỉ và sửa nhảy ngang 61px ngay dưới con trỏ). */}
           {criticOf && art.complete && !compare && <CriticPill entry={crit} findings={findings} can={important(art) && !!onCritic}
@@ -851,6 +850,9 @@ Yêu cầu: ${req.trim()}`);
           {canPick && <button className={`icon-btn ${picking ? "on" : ""}`} onClick={togglePick} disabled={busy}
             data-tip={busy ? "Chờ trả lời xong rồi sửa" : "Chỉ vào phần muốn sửa (hoặc giữ Alt rồi bấm)"}
             aria-label="Chỉ và sửa" aria-pressed={picking}><I.Pointer size={16} /></button>}
+          {canEdit && <button className="icon-btn" disabled={busy} onClick={() => { if (picking) togglePick(); dropPick(); setEditOf(art.ident); }}
+            data-tip={busy ? "Chờ trả lời xong rồi sửa" : "Tự chỉnh"} aria-label="Tự chỉnh"
+            data-testid="art-edit-b"><I.Pencil size={16} /></button>}
           {runnable && !partial && art.type !== "markdown" && art.type !== "mermaid" && art.type !== "d2" && !showCode && <button className="icon-btn" onClick={() => setReload((x) => x + 1)} aria-label="Chạy lại" data-tip="Chạy lại"><I.Retry size={16} /></button>}
           <button className="icon-btn" onClick={copy} aria-label="Sao chép" data-tip="Sao chép">{copied ? <I.M icon="Check" size={16} /> : <I.M icon="Copy" size={16} />}</button>
           {/* Nút xuất bản / Tải về chỉ dùng được khi artifact viết xong, nhưng giữ sẵn chỗ (ẩn, không bấm được) từ đầu: trước đây chúng hiện ra
@@ -859,7 +861,7 @@ Yêu cầu: ${req.trim()}`);
             {extra?.(art)}
             <DownloadMenu items={items} say={say} note={pptxStep ? `PowerPoint ${pptxStep}` : ""} />
           </span>
-        </div>
+        </div>}
         <button className="icon-btn art-full-b" onClick={() => setExpanded(!expanded)}
           aria-label={expanded ? "Thu nhỏ" : "Toàn màn hình"} data-tip={expanded ? "Thu nhỏ" : "Toàn màn hình"}>
           <I.M icon={expanded ? "Collapse" : "Expand"} size={16} />
@@ -870,8 +872,11 @@ Yêu cầu: ${req.trim()}`);
       {err && !showCode && (
         <div className="art-err"><span><b>{tr("Artifact gặp lỗi")}</b>{err}</span>{onFix && <button className="btn" onClick={() => onFix(art, err)}>{tr("Nhờ Synchro sửa")}</button>}</div>
       )}
-      <div className={`art-body ${(deck || partial) && !showCode && !compare ? "is-deck" : ""}`} ref={body}>
-        {compare && index > 0 ? (
+      <div className={`art-body ${(deck || partial) && !showCode && !compare && !editing ? "is-deck" : ""}`} ref={body}>
+        {editing ? (
+          <ArtifactEdit key={art.ident} art={art} ai={ai} say={say} busy={busy} onSave={onEdited!} onAsk={onAsk}
+            store={conv ? { art: { conv, ident: art.ident } } : undefined} close={() => setEditOf("")} />
+        ) : compare && index > 0 ? (
           <CompareView a={versions[index - 1]} b={art} ai={ai} na={index} nb={index + 1} />
         ) : showCode ? (
           <pre className="art-code">{lines.map((l, i) => {

@@ -1,0 +1,31 @@
+/* Tự chỉnh artifact (ui/artifactedit.tsx): thanh lệnh, trang ở giữa, khung chỉnh bên phải; khung hẹp thì ở dưới. */
+.ae{position:absolute;inset:0;display:flex;flex-direction:column;background:var(--bg);
+  --vx-fg:var(--ink);--vx-dim:var(--text-2);--vx-line:var(--border-strong);--vx-field:var(--hover);--vx-bg:var(--card);
+  --vx-accent:var(--accent,var(--ink));--vx-bad:var(--danger,#c0392b);--vx-r:9px}
+.ae-bar{flex:none;display:flex;align-items:center;gap:6px;padding:8px 12px;border-bottom:.5px solid var(--border)}
+.ae-said{flex:1;min-width:0;font-size:var(--fs-1);color:var(--text-2);white-space:nowrap;overflow:hidden;
+  text-overflow:ellipsis}
+.ae-flip svg{transform:scaleX(-1)}
+.ae-main{flex:1;min-height:0;display:flex}
+.ae-col{flex:1;min-width:0;display:flex;flex-direction:column}
+.ae-room{flex:1;min-height:0;position:relative;overflow:hidden}
+.ae-room.deck{margin:14px;aspect-ratio:auto}
+.ae-box{position:absolute;inset:0}
+.ae-room.deck .ae-box{inset:0 auto auto 0;width:1280px;height:720px;transform-origin:0 0}
+.pv-frame{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
+.pv-frame[data-wait]{opacity:0;pointer-events:none}
+.ae-foot{flex:none;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 0 12px}
+.ae-side{flex:none;width:264px;min-height:0;border-left:.5px solid var(--border)}
+.ae-side.no-ask .vx-ask{display:none}
+.ae-doc{flex:1;min-height:0;height:auto}
+.ae-block{border-radius:var(--r-card);margin:0 -10px;padding:0 10px;cursor:text;outline:none}
+.ae-block:is(:hover,:focus-visible){background:var(--hover)}
+.ae-text{display:block;width:calc(100% + 20px);margin:2px -10px 10px;padding:9px 10px;box-sizing:border-box;resize:none;
+  border:1px solid var(--border-strong);border-radius:var(--r-card);background:var(--card);color:var(--ink);
+  font:inherit;line-height:1.6;outline:none;overflow:hidden}
+.ae-text:focus{border-color:var(--text-2)}
+.ae-add{margin:10px 0 24px}
+@container (max-width:640px){
+  .ae-main{flex-direction:column}
+  .ae-side{width:auto;height:45%;border-left:0;border-top:.5px solid var(--border)}
+}

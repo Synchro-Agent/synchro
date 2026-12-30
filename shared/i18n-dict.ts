@@ -244,7 +244,8 @@ export const VI2EN: Record<string, string> = {
   "Chưa có dự án nào": "No projects yet", "Dự án giúp bạn sắp xếp các đoạn chat và tệp liên quan.": "Projects help you organize related chats and files.",
   "Tất cả": "All", "Của bạn": "Yours", "Được chia sẻ với bạn": "Shared with you", "Tạo thứ gì đó mới": "Create something new",
   "Của Synchro": "By Synchro", "Trang trình bày": "Slides", "Thiết kế": "Design",
-  "Tài liệu mà nhóm của bạn đọc, bình luận và chỉnh sửa trực tiếp, trong khi Synchro giữ cho tài liệu luôn cập nhật.": "Documents your team reads, comments on and edits live, while Synchro keeps them up to date.",
+  "Tài liệu bạn đọc và tự sửa từng đoạn ngay trong khung xem, hoặc nhờ Synchro viết tiếp.":
+    "Documents you read and edit paragraph by paragraph right in the viewer, or let Synchro carry on writing.",
   "Bộ trang chiếu mà bạn có thể trình chiếu, đổi kiểu dáng bằng hệ thống thiết kế và tải về dạng PowerPoint hoặc PDF.": "Slide decks you can present, restyle with a design system and download as PowerPoint or PDF.",
   "Màn hình, luồng và đồ họa dựng bằng mã, bố trí thành các bảng vẽ trên cùng một khung vẽ mà bạn có thể tự chỉnh sửa. Ảnh chụp hay tranh được tạo bằng AI qua gói đã đăng nhập.": "Screens, flows and graphics built with code, laid out as artboards on one canvas you can edit yourself. Photos and paintings are made with AI through your signed-in plan.",
   "Các artifact của bạn nằm ở đây": "Your artifacts live here",
@@ -305,7 +306,7 @@ export const VI2EN: Record<string, string> = {
   "Tài liệu này nên nói về chủ đề gì?": "What should this document be about?", "Bộ trang chiếu này nên nói về chủ đề gì?": "What should this slide deck be about?", "Bản thiết kế này nên thể hiện điều gì?": "What should this design show?",
   "Bạn đang làm việc gì?": "What are you working on?", "Bạn đang muốn đạt được điều gì?": "What are you trying to achieve?",
   "tài liệu": "document", "bản trình bày": "presentation", "thiết kế": "design",
-  "Tôi tạo một bộ slide trong trình chỉnh sửa riêng. Mỗi slide là một tệp dữ liệu nhỏ, bạn có thể tự sửa tiêu đề hay chữ mà không cần nhờ tôi, và có thể tải về dạng PowerPoint hoặc PDF.": "I'm creating a slide deck in a dedicated editor. Each slide is a small data file, so you can edit titles and text yourself without asking me, and download it as PowerPoint or PDF.",
+  "Tôi tạo một bộ slide trong trình chỉnh sửa riêng. Bạn có thể tự sửa chữ, màu, vị trí trên từng slide mà không cần nhờ tôi, và có thể tải về dạng PowerPoint hoặc PDF.": "I'm creating a slide deck in a dedicated editor. You can edit text, colours and positions on every slide yourself without asking me, and download it as PowerPoint or PDF.",
   "Tôi tạo một thiết kế trực quan như màn hình ứng dụng, poster, landing page hay mockup, dựng bằng mã; ảnh chụp hay tranh trong thiết kế thì tạo bằng AI qua gói đã đăng nhập. Nó hiện trên canvas để bạn xem, chỉnh và chia sẻ.": "I create a visual design such as an app screen, poster, landing page or mockup, built with code; photos and paintings in the design are made with AI through your signed-in plan. It appears on a canvas for you to view, adjust and share.",
   "Tôi tạo một tài liệu soạn thảo bằng công cụ Docs, gồm tiêu đề và nội dung các phần. Tài liệu này có thể xuất ra Word, PDF hoặc Markdown.": "I'm creating a document with the Docs tool, made up of a title and section content. It can be exported to Word, PDF or Markdown.",
   "Kéo tệp hoặc ảnh vào đây": "Drag files or images here", "Tài liệu, hình ảnh, bảng tính và tệp mã": "Documents, images, spreadsheets and code files", "Chọn tệp": "Choose files", "Thả tệp vào đây": "Drop files here",

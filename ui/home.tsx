@@ -300,10 +300,10 @@ const STEER_WHY: Record<SteerWhy, string> = {
 // nằm ngang). PLUS_ROOM: chỗ trống (px) đủ cho cả menu và menu con ngắn nhất.
 const SHEET = "(max-width: 640px), (max-height: 480px)", PLUS_ROOM = 300;
 const TPLS: { k: TplKey; name: string; label: string; ph: string; desc: string; sys: string }[] = [
-  { k: "doc", name: "Tài liệu", label: "Synchro Docs", ph: "Tài liệu này nên nói về chủ đề gì?", desc: "Tài liệu mà nhóm của bạn đọc, bình luận và chỉnh sửa trực tiếp, trong khi Synchro giữ cho tài liệu luôn cập nhật.",
+  { k: "doc", name: "Tài liệu", label: "Synchro Docs", ph: "Tài liệu này nên nói về chủ đề gì?", desc: "Tài liệu bạn đọc và tự sửa từng đoạn ngay trong khung xem, hoặc nhờ Synchro viết tiếp.",
     sys: "Tôi tạo một tài liệu soạn thảo bằng công cụ Docs, gồm tiêu đề và nội dung các phần. Tài liệu này có thể xuất ra Word, PDF hoặc Markdown." },
   { k: "slides", name: "Trang trình bày", label: "Synchro Slides", ph: "Bộ trang chiếu này nên nói về chủ đề gì?", desc: "Bộ trang chiếu mà bạn có thể trình chiếu, đổi kiểu dáng bằng hệ thống thiết kế và tải về dạng PowerPoint hoặc PDF.",
-    sys: "Tôi tạo một bộ slide trong trình chỉnh sửa riêng. Mỗi slide là một tệp dữ liệu nhỏ, bạn có thể tự sửa tiêu đề hay chữ mà không cần nhờ tôi, và có thể tải về dạng PowerPoint hoặc PDF." },
+    sys: "Tôi tạo một bộ slide trong trình chỉnh sửa riêng. Bạn có thể tự sửa chữ, màu, vị trí trên từng slide mà không cần nhờ tôi, và có thể tải về dạng PowerPoint hoặc PDF." },
   { k: "design", name: "Thiết kế", label: "Synchro Design", ph: "Bản thiết kế này nên thể hiện điều gì?", desc: "Màn hình, luồng và đồ họa dựng bằng mã, bố trí thành các bảng vẽ trên cùng một khung vẽ mà bạn có thể tự chỉnh sửa. Ảnh chụp hay tranh được tạo bằng AI qua gói đã đăng nhập.",
     sys: "Tôi tạo một thiết kế trực quan như màn hình ứng dụng, poster, landing page hay mockup, dựng bằng mã; ảnh chụp hay tranh trong thiết kế thì tạo bằng AI qua gói đã đăng nhập. Nó hiện trên canvas để bạn xem, chỉnh và chia sẻ." },
 ];
@@ -2433,6 +2433,16 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     setArtSel({ chat: id, ident: a.ident, v: 0, follow: true });
     setTimeout(() => afterArtifacts(id, ai, "", "", true), 0);
   };
+  // Bản người dùng tự chỉnh trong khung artifact: cũng là một cặp tin, nên lượt sau model thấy và làm tiếp từ bản đó.
+  const edited = async (id: number, a: ArtBlock, after: string) => {
+    const { editedArtifact } = await import("./artpatch");
+    const now = Date.now();
+    const ai = `${tr("Đã lưu phần bạn tự chỉnh thành phiên bản mới.")}\n\n${editedArtifact(a, after)}`;
+    patch(id, (m) => [...m, { role: "user", text: `${tr("Tự chỉnh")} “${a.title}”`, time: now },
+      { role: "ai", text: ai, done: true, time: now }]);
+    setArtSel({ chat: id, ident: a.ident, v: 0, follow: true });
+    setTimeout(() => afterArtifacts(id, ai), 0);
+  };
   // Tự đặt tên đoạn chat theo nội dung (như Claude): sau câu trả lời đầu tiên; tin đầu chỉ là lời chào thì đặt lại sau tin thứ ba.
   // Người dùng đã tự đổi tên thì giữ nguyên; force: người dùng bấm "Đặt tên tự động".
   const titling = useRef(new Set<number>());
@@ -3256,7 +3266,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   const threadHx = useRef<ThreadActs>(null!);
   threadHx.current = {
     say, fm, openPlugins, openProviders: () => { setSettingsTab("Providers"); setModal("settings"); }, send: (t) => send(t), copy, speak, like, retry, switchModel, fork, resend,
-    stop: () => stop(), undoLost, approvalDone: (a) => { approvalRef.current?.resolve(a); setApproval(null); }, runCritic, applyFix, restyle,
+    stop: () => stop(), undoLost, approvalDone: (a) => { approvalRef.current?.resolve(a); setApproval(null); }, runCritic, applyFix, restyle, edited,
     openWhere,
   };
   const altModels = models.providers.flatMap((p) => p.models).filter((x) => allowsModel(models.allowed, x.key)).length > 1;

@@ -424,6 +424,7 @@ export type ThreadActs = {
   stop: () => void; undoLost: () => void; approvalDone: (a: ApprovalAnswer) => void;
   runCritic: (id: number, a: ArtBlock) => void; applyFix: (id: number, a: { ident: string; title: string; content: string }, f: Finding) => void;
   restyle: (id: number, a: { ident: string; title: string; content: string }, preset: string) => Promise<void>;
+  edited: (id: number, a: ArtBlock, after: string) => void;
   openWhere: (where: string) => void;
 };
 export type BrwState = { available: boolean; reason?: string; control?: boolean; ext?: { allowed: boolean; paired: boolean }; target?: "synchro" | "user" };
@@ -642,6 +643,7 @@ export const ChatThread = memo(function ChatThread({ busy, copied, speaking, mod
           criticOf={(a) => chat.critic?.[criticKey(a.ident, a.content)]} onCritic={chat.inc ? undefined : (a) => x().runCritic(chat.id, a)}
           onApplyFix={busy || chat.inc ? undefined : (a, f) => x().applyFix(chat.id, a, f)}
           onRestyle={busy || chat.inc ? undefined : (a, preset) => { x().restyle(chat.id, a, preset).catch(() => {}); }}
+          onEdited={(a, after) => x().edited(chat.id, a, after)}
           onFix={busy ? undefined : (a, err) => x().send(`${tr("Artifact")} “${a.title}” ${tr("gặp lỗi")}: ${err}\n${tr("Hãy sửa lỗi này.")}`)} />
       )}
       {brwShow && (
