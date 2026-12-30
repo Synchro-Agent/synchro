@@ -20,9 +20,11 @@ export type ShipRow = {
   id: string; owner: string; title: string; visibility: ShipVisibility; conv: string; created_at: number;
   updated_at: number; opens: number; kind: "page" | "site"; rev: number; rev_at: number | null; entry: string | null;
   source: string | null; draft: string | null; blocked_at: number | null;
+  /** Mã của danh sách tệp nguồn lúc đưa lên, để biết dự án đã đổi từ đó chưa. */
+  source_hash: string | null;
 };
 const COLS = "id, owner, title, visibility, conv, created_at, updated_at, opens, kind, rev, rev_at, entry, source,"
-  + " draft, blocked_at";
+  + " draft, blocked_at, source_hash";
 /** Người đang mở bản cũ còn tải nốt tệp của nó trong khoảng này. */
 const OLD_REV_MS = 10 * 60_000;
 export const DRAFT_MS = 60 * 60_000;
@@ -92,9 +94,9 @@ export function goLive(
     if (r.blocked_at) throw new AppError("Trang của phiên này đã bị quản trị viên gỡ, không đưa lên lại được.", 403);
     // Bản đang công khai còn phục vụ người đang mở thêm mười phút; các bản trước đó nữa thì bỏ.
     stmt("DELETE FROM app_files WHERE app_id = ? AND rev NOT IN (?, ?)").run(r.id, d.rev, r.rev);
-    stmt(`UPDATE apps SET title = ?, visibility = ?, kind = ?, rev = ?, rev_at = ?, entry = ?, source = ?, draft = NULL,
-      updated_at = ? WHERE id = ?`)
-      .run(x.title, x.visibility, d.kind, d.rev, Date.now(), d.entry, d.choice, Date.now(), r.id);
+    stmt(`UPDATE apps SET title = ?, visibility = ?, kind = ?, rev = ?, rev_at = ?, entry = ?, source = ?, source_hash = ?,
+      draft = NULL, updated_at = ? WHERE id = ?`)
+      .run(x.title, x.visibility, d.kind, d.rev, Date.now(), d.entry, d.choice, d.hash, Date.now(), r.id);
     return siteOf(uid, sid)!;
   })();
 }

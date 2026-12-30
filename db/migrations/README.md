@@ -54,3 +54,5 @@ Một tệp mà mọi thứ nó khai đã có sẵn thì bộ chạy chỉ ghi `
   (`retry_at`).
 - `018_ext_label.columns.json`: tên người dùng tự đặt cho một trình duyệt đã ghép nối (`browser_devices.label`); trống
   thì dùng tên tiện ích tự báo.
+- `019_ship_hash.columns.json`: mã của danh sách tệp nguồn lúc đưa lên web (`apps.source_hash`), để biết dự án đã đổi
+  sau lần đó chưa; trống là không so được.

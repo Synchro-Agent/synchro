@@ -79,9 +79,9 @@ ok((await S.file(live)).s === 404, "đổi người xem thì địa chỉ tệp 
 await go(an, "visibility", { visibility: "private" });
 ok(A.siteFor(site.id, binh.id) === null && A.siteFor(site.id, an.id)?.id === site.id, "chỉ mình tôi");
 await go(an, "visibility", { visibility: "link" });
-ok((await go(an, "stale", { hash: seen.hash })).j.stale === false, "chưa đổi gì: không báo cũ");
+ok((await go(an, "stale")).j.stale === false, "chưa đổi gì: không báo cũ");
 fs.appendFileSync(path.join(root, "dist/assets/app.js"), ";alert(2)");
-ok((await go(an, "stale", { hash: seen.hash })).j.stale === true, "dự án đổi: báo bản trên web cũ hơn");
+ok((await go(an, "stale")).j.stale === true, "dự án đổi: báo bản trên web cũ hơn");
 r = await pub(an, seen);
 ok(r.s === 409, "không công khai lại bản xem trước đã dùng", r.j);
 r = await go(an, "check", { choice: "d:dist" });

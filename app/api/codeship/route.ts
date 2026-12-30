@@ -8,6 +8,7 @@ import {
 import { buildMac, buildStateMac, checkMac, hashMac, isMac, planMac } from "../../../server/codeshipmac";
 import { jobResult, later } from "../../../server/shipjobs";
 import { ShipError } from "../../../shared/shipcollect";
+import { siteOf } from "../../../server/appfiles";
 import { AppError } from "../../../server/appstore";
 import type { CallOrigin } from "../../../shared/desktop/protocol";
 
@@ -44,9 +45,10 @@ export const POST = handle(async (req) => {
         return Response.json({ plan, site: siteState(user.id, sid) });
       }
       case "stale": {
-        const site = siteState(user.id, sid);
-        if (!site?.source || site.source.startsWith("t:")) return Response.json({ stale: false });
-        return Response.json({ stale: await hash(site.source) !== str(b.hash, 64) });
+        const site = siteOf(user.id, sid);
+        // Trang nằm trong câu trả lời không có tệp nào để so.
+        if (!site?.source_hash || !site.source || site.source.startsWith("t:")) return Response.json({ stale: false });
+        return Response.json({ stale: await hash(site.source) !== site.source_hash });
       }
       case "check": {
         if (typeof b.text === "string") {
