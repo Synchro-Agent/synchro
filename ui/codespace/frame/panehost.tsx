@@ -9,10 +9,12 @@ import dynamic from "next/dynamic";
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 import * as I from "../../icons";
 import { tr, trc } from "../../i18n";
-import { docTitle, FilesPane, TerminalPane, useFileDocs } from "../../codepanes";
+import { TerminalPane } from "../../codepanes";
 import type { PanelId } from "../../../shared/desktop/webapi";
+import { useCodeUi } from "../../wsclient";
 import { MenuItem, MenuList } from "../desk/menu";
 import { Popper, useMenu } from "../menus";
+import { closeDoc, guardUnload, openDoc, refreshDocs, setAct, useCloseAsk, useDocTabs } from "../solid/filedocs";
 import { CodePanel, type Workspace } from "../panes";
 import { clampPaneW, PANE_W } from "../work";
 import { PANES, type PaneDef, type PaneKey } from "./panes";
@@ -21,6 +23,9 @@ import { useSlot } from "./useslot";
 
 // Khung trình duyệt kéo theo các bước ghép Chrome của người dùng: chỉ tải khi mở.
 const BrowserWork = dynamic(() => import("../machine/browserwork").then((m) => m.BrowserWork), { ssr: false });
+// Cây thư mục và trình soạn cũng chỉ tải khi mở khung Tệp hay đóng một tệp đang sửa dở.
+const FilesPane = dynamic(() => import("../solid/filespane").then((m) => m.FilesPane), { ssr: false });
+const CloseAsk = dynamic(() => import("../solid/fileview").then((m) => m.CloseAsk), { ssr: false });
 const paneIcon = (d: PaneDef, size: number) => <I.Icon name={d.icon} size={size} />;
 
 /** Một thẻ của dải: hình, tên, nút đóng. raw: tên riêng (tệp, trang), không đi qua bộ dịch. */
@@ -120,7 +125,9 @@ export function PaneHost({ w, c, onFix, rail, over }: {
 }) {
   const { sid, say } = c;
   const [drag, setDrag] = useState<number | null>(null);
-  const files = useFileDocs(sid, say);
+  const files = useDocTabs(sid);
+  const asking = !!useCloseAsk();
+  useFileEvents(sid, c.busy, say);
   const box = useRef<HTMLElement>(null);
   usePaneWidth(box, !!w.pane && !over && !w.max);
   if (!w.pane) return null;
@@ -148,8 +155,8 @@ export function PaneHost({ w, c, onFix, rail, over }: {
     w.mounted.indexOf(a.k) - w.mounted.indexOf(b.k));
   // Thẻ Tệp là cây thư mục; mỗi tệp đang mở có thẻ riêng của nó.
   const on = (k: PaneKey) => w.pane === k && (k !== "files" || !files.act || !!w.mac.panelOf("files"));
-  const pick = (k: PaneKey) => { if (k === "files") files.setAct(null); w.setPane(k); };
-  const pickDoc = (p: string) => { files.setAct(p); w.setPane("files"); };
+  const pick = (k: PaneKey) => { if (k === "files" && sid !== null) setAct(sid, null); w.setPane(k); };
+  const pickDoc = (p: string) => { if (sid !== null) setAct(sid, p); w.setPane("files"); };
   const own = (k: PaneKey) => w.mounted.includes(k) && !w.mac.panelOf(k);
   const plain = open.filter((d) => d.View || w.mac.panelOf(d.k)).filter((d) => d.k !== "terminal");
   return <>
@@ -170,10 +177,10 @@ export function PaneHost({ w, c, onFix, rail, over }: {
                 testid={`cs-pane-tab-${d.k}`} closeId={`cs-pane-x-${d.k}`} onPick={() => pick(d.k)}
                 onClose={() => w.drop(d.k)} />
             ))}
-            {files.docs.map((d) => (
-              <Tab key={d.path} id={d.path} icon={<I.File size={14} />} name={docTitle(d)} raw testid="cs-pane-tab-doc"
+            {files.tabs.map((d) => (
+              <Tab key={d.path} id={d.path} icon={<I.File size={14} />} name={d.title} raw testid="cs-pane-tab-doc"
                 on={w.pane === "files" && files.act === d.path} closeId="cs-doc-close" onPick={() => pickDoc(d.path)}
-                onClose={() => files.close(d.path)} />
+                onClose={() => { if (sid !== null) closeDoc(sid, d.path); }} />
             ))}
             {w.web.tabs.map((t) => (
               <Tab key={t.id} id={String(t.id)} icon={<I.Globe size={14} />} raw={!!t.title} testid="cs-pane-tab-web"
@@ -206,7 +213,7 @@ export function PaneHost({ w, c, onFix, rail, over }: {
           ))}
           {sid !== null && own("files") && (
             <div className="cs-pane-in" data-testid="cs-files" hidden={w.pane !== "files"}>
-              <FilesPane sid={sid} visible={w.pane === "files"} say={say} files={files} /></div>
+              <FilesPane sid={sid} act={files.act} visible={w.pane === "files"} say={say} desk={c.desk} /></div>
           )}
           {sid !== null && plain.map((d) => <Body key={d.k} d={d} w={w} sid={sid} c={c} hold={hold} />)}
           {w.panel && (
@@ -228,7 +235,22 @@ export function PaneHost({ w, c, onFix, rail, over }: {
           aria-label={tr("Đóng khung")} title={tr("Đóng khung")}><I.X size={15} /></button>
       </div>
     </section>
+    {asking && <CloseAsk say={say} />}
   </>;
+}
+
+/** Nơi khác xin mở một tệp; lượt vừa xong thì tệp đang mở đọc lại, vì agent có thể vừa sửa chính nó. */
+function useFileEvents(sid: number | null, busy: boolean, say: (m: string) => void) {
+  const want = useCodeUi((s) => s.openFile);
+  useEffect(() => {
+    if (want && sid !== null) void openDoc(sid, want.path, !!want.diff, say);
+  }, [want?.n]); // eslint-disable-line react-hooks/exhaustive-deps
+  const ran = useRef(false);
+  useEffect(() => {
+    if (ran.current && !busy && sid !== null) void refreshDocs(sid);
+    ran.current = busy;
+  }, [busy, sid]);
+  useEffect(guardUnload, []);
 }
 
 /** Bề rộng khung bên phải thành biến --cs-pane-w trên <html>: thông báo đứng trên cột hội thoại, không đè khung. */

@@ -10,6 +10,7 @@ import type { CodeItem } from "../../hometypes";
 import { fold } from "../../listbox";
 import { ls } from "../../userscope";
 import { dropSessionDrafts } from "./drafts";
+import { dropDocs } from "./filedocs";
 
 type SetList = (f: (l: CodeItem[]) => CodeItem[]) => void;
 const localData = (id: number): Record<string, unknown> | null => {
@@ -17,7 +18,7 @@ const localData = (id: number): Record<string, unknown> | null => {
   catch (e) { console.warn("[code-space] phiên lưu trên máy hỏng", e); return null; }
 };
 /** Bỏ mọi thứ trình duyệt giữ của một phiên đã xóa. */
-export function dropLocal(id: number) { ls.remove("codeS:" + id); dropSessionDrafts(id); }
+export function dropLocal(id: number) { ls.remove("codeS:" + id); dropSessionDrafts(id); dropDocs(id); }
 
 /** Danh sách sau khi nhận tin của máy chủ: phiên đã xóa ở nơi khác thì bỏ, phiên đang nợ xóa thì không đưa trở lại. */
 export function mergeList(l: CodeItem[], got: ServerSession[], owed: (id: number) => boolean): CodeItem[] {

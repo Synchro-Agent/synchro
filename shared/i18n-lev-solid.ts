@@ -35,4 +35,99 @@ export const LEV_SOLID_VI2EN: Record<string, string> = {
   "Chưa tìm được trong hội thoại trên máy chủ, mới tìm ở máy này.":
     "Could not search conversations on the server, only this device was searched.",
   "Còn phiên cũ hơn chưa tìm tới. Gõ rõ hơn để thu hẹp.": "Older sessions were not searched. Type more to narrow it down.",
+  // Khung Tệp
+  "Tìm tệp": "Find files",
+  "Tệp mới": "New file",
+  "Thư mục mới": "New folder",
+  "Tạo hoặc tải lên": "Create or upload",
+  "Tên tệp mới": "Name of the new file",
+  "Tên thư mục mới": "Name of the new folder",
+  "Đổi tên {name}": "Rename {name}",
+  "Chưa có tên": "No name yet",
+  "Tên không hợp lệ": "Invalid name",
+  "Tên quá dài": "The name is too long",
+  "Xóa {name}?": "Delete {name}?",
+  "Tệp sẽ bị xóa khỏi phiên này.": "The file will be deleted from this session.",
+  "Thư mục và mọi tệp bên trong sẽ bị xóa khỏi phiên này.":
+    "The folder and every file in it will be deleted from this session.",
+  "Đang đưa lên {n}/{total}": "Uploading {n}/{total}",
+  "Đã đưa lên {n} tệp": "{n} files uploaded",
+  "Chưa đưa lên được {names}: {why}": "Could not upload {names}: {why}",
+  "Tệp quá lớn (tối đa 100 MB).": "The file is too large (100 MB at most).",
+  "Không đọc được tệp vừa thả.": "Could not read the dropped files.",
+  "Tên này đã có": "This name is already taken",
+  "Chưa tìm được.": "Could not search.",
+  "Không có tệp nào khớp.": "No matching files.",
+  "Còn nhiều tệp khớp nữa. Gõ thêm để thu hẹp.": "There are more matching files. Type more to narrow it down.",
+  "Chưa đọc được danh sách tệp.": "Could not read the file list.",
+  "Thư mục trống. Kéo tệp vào đây, mở repo GitHub hoặc nhờ Levitate tạo tệp.":
+    "The folder is empty. Drop files here, open a GitHub repository or ask Levitate to create files.",
+  // Tệp đang mở
+  "Đang mở trình soạn…": "Opening the editor…",
+  "Không tìm thấy {name}": "{name} was not found",
+  "Đã lưu {name}": "{name} saved",
+  "Tệp nhị phân": "Binary file",
+  "Tệp quá lớn nên chỉ hiện phần đầu, không sửa ở đây được.":
+    "The file is too large, so only the beginning is shown and it cannot be edited here.",
+  "Tệp đã được sửa ở nơi khác trong lúc bạn sửa.": "The file was changed somewhere else while you were editing.",
+  "Tệp này đã bị xóa ở nơi khác.": "This file was deleted somewhere else.",
+  "Tệp này đã bị xóa ở nơi khác. Phần bạn đang sửa vẫn còn ở đây.":
+    "This file was deleted somewhere else. Your edits are still here.",
+  "Giữ bản của tôi": "Keep mine",
+  "Lấy bản mới": "Take the new version",
+  "So sánh": "Compare",
+  "Thôi so sánh": "Stop comparing",
+  "Bản trên đĩa": "Version on disk",
+  "Bản của bạn": "Your version",
+  "Đóng tệp": "Close file",
+  "Lưu lại tệp này": "Save it again",
+  "Lưu thay đổi của {name}?": "Save changes to {name}?",
+  "Không lưu thì phần bạn vừa sửa sẽ mất.": "If you do not save, your edits are lost.",
+  "Không lưu": "Do not save",
+  // Khung Thay đổi
+  "mới ‹tệp›": "new",
+  "đã xóa ‹tệp›": "deleted",
+  "Cả phiên": "Whole session",
+  "Xem cả phiên": "See the whole session",
+  "Một lượt": "A turn",
+  "Dòng {n}": "Line {n}",
+  "Tệp trống.": "The file is empty.",
+  "Tệp nhị phân, không so sánh theo dòng được.": "Binary file, it cannot be compared by line.",
+  "Phiên này chưa đổi tệp nào.": "This session has not changed any files yet.",
+  "Lượt này không đổi tệp nào.": "This turn did not change any files.",
+  "Chưa có lượt nào sửa tệp trong phiên này.": "No turn has changed files in this session yet.",
+  "Levitate không còn bản chụp của lượt này.": "Levitate no longer has a snapshot of this turn.",
+  "Thư mục của phiên quá lớn nên Levitate không chụp lại thay đổi của từng lượt.":
+    "The session folder is too large, so Levitate does not keep the changes of each turn.",
+  "Chưa đọc được thay đổi của phiên. Thử lại sau ít giây.":
+    "Could not read the changes of the session. Try again in a few seconds.",
+  // Gói tải thêm của Prism
+  "Ảnh nền động Wallpaper Engine": "Wallpaper Engine live wallpapers",
+  "Gói này là một chương trình Windows chạy cùng Wallpaper Engine trên máy, nên không dùng được ở Levitate.":
+    "This pack is a Windows program that runs with Wallpaper Engine on a computer, so it cannot be used in Levitate.",
+  "localhost · cổng {p}": "localhost · port {p}",
+  "tệp ‹codeSpace›": "file",
+  // Luật dự án có sẵn (ui/codeconst.ts)
+  "Dùng Next.js App Router, Tailwind CSS và TypeScript strict. Ưu tiên Server Components, đặt tên file kebab-case.":
+    "Use the Next.js App Router, Tailwind CSS and strict TypeScript. Prefer Server Components and kebab-case names.",
+  "Dùng React 19 function components + hooks, Vite, TypeScript strict, CSS Modules.":
+    "Use React 19 function components + hooks, Vite, strict TypeScript and CSS Modules.",
+  "Dùng Python 3.12, FastAPI, Pydantic v2, type hints đầy đủ, async/await.":
+    "Use Python 3.12, FastAPI, Pydantic v2, full type hints and async/await.",
+  "Dùng Node.js 20, Express, ES modules, xử lý lỗi bằng middleware tập trung.":
+    "Use Node.js 20, Express, ES modules and central error handling in middleware.",
+  "Dùng Go 1.22, net/http chuẩn, trả lỗi tường minh, không dùng global state.":
+    "Use Go 1.22, standard net/http, explicit error returns and no global state.",
+  // Git
+  "Nội dung commit cho {n} tệp chưa commit": "Commit message for {n} uncommitted files",
+  "Chỉ gửi phần đã commit": "Send only what is committed",
+  "Commit rồi tạo PR": "Commit, then create PR",
+  "Tạo pull request": "Create pull request",
+  "GitHub của phiên": "GitHub of this session",
+  "Kết nối repo GitHub": "Connect a GitHub repository",
+  "Đổi repo GitHub": "Change the GitHub repository",
+  "Commit thay đổi": "Commit changes",
+  "Push lên GitHub": "Push to GitHub",
+  "Pull từ GitHub": "Pull from GitHub",
+  "Workspace, git, pull request": "Workspace, git, pull request",
 };
