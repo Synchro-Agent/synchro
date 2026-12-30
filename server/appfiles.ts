@@ -94,8 +94,8 @@ export function goLive(
     if (r.blocked_at) throw new AppError("Trang của phiên này đã bị quản trị viên gỡ, không đưa lên lại được.", 403);
     // Bản đang công khai còn phục vụ người đang mở thêm mười phút; các bản trước đó nữa thì bỏ.
     stmt("DELETE FROM app_files WHERE app_id = ? AND rev NOT IN (?, ?)").run(r.id, d.rev, r.rev);
-    stmt(`UPDATE apps SET title = ?, visibility = ?, kind = ?, rev = ?, rev_at = ?, entry = ?, source = ?, source_hash = ?,
-      draft = NULL, updated_at = ? WHERE id = ?`)
+    stmt(`UPDATE apps SET title = ?, visibility = ?, kind = ?, rev = ?, rev_at = ?, entry = ?, source = ?,
+      source_hash = ?, draft = NULL, updated_at = ? WHERE id = ?`)
       .run(x.title, x.visibility, d.kind, d.rev, Date.now(), d.entry, d.choice, d.hash, Date.now(), r.id);
     return siteOf(uid, sid)!;
   })();
@@ -118,6 +118,20 @@ function clearSite(r: ShipRow) {
     stmt("UPDATE apps SET entry = NULL, draft = NULL, visibility = 'private', updated_at = ? WHERE id = ?")
       .run(Date.now(), r.id);
   })();
+}
+/** Tệp các trang đang trên web của một người, để tải dữ liệu tài khoản. Trả hàm đọc từng tệp: đọc hết một lượt là
+ *  chiếm tới 60 MB bộ nhớ. Tệp chữ giữ nguyên chữ, tệp khác là base64. */
+export function siteFiles(uid: string) {
+  const list = stmt(`SELECT f.app_id, f.rev, f.path, f.mime, f.size FROM app_files f JOIN apps a ON a.id = f.app_id
+    AND a.rev = f.rev WHERE f.owner = ? AND a.entry IS NOT NULL ORDER BY f.app_id, f.path`)
+    .all(uid) as { app_id: string; rev: number; path: string; mime: string; size: number }[];
+  return list.map((f) => () => {
+    const x = stmt("SELECT body FROM app_files WHERE app_id = ? AND rev = ? AND path = ?")
+      .get(f.app_id, f.rev, f.path) as { body: Buffer } | undefined;
+    const text = /^text\/|javascript|json|svg|xml/.test(f.mime);
+    return { app: f.app_id, path: f.path, mime: f.mime, size: f.size,
+      ...(x && (text ? { text: x.body.toString("utf8") } : { base64: x.body.toString("base64") })) };
+  });
 }
 /** Phiên bị xóa mà chủ muốn giữ trang: trang không còn thuộc phiên nào, quản lý ở danh sách Ứng dụng. */
 export function detachSite(uid: string, sid: number): boolean {

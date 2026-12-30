@@ -11,7 +11,8 @@ import { counter, openShip, wait } from "../lib/shiplab.mjs";
 process.chdir(path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../.."));
 const { ok, end } = counter();
 const S = await openShip(), U = "/api/codeship";
-const an = S.as("an@synchro.test"), binh = S.as("binh@synchro.test"), moi = S.as("moi@synchro.test", { verified: false });
+const an = S.as("an@synchro.test"), binh = S.as("binh@synchro.test"), moi = S.as("moi@synchro.test",
+  { verified: false });
 const boss = S.as("lab@synchro.test");
 const SID = 1001;
 const go = (who, op, more = {}, sid = SID) => who.post(U, { op, sid, ...more });
@@ -70,7 +71,8 @@ const live = urlOf();
 f = await S.file(live);
 const csp = f.h.get("content-security-policy") ?? "";
 ok(f.s === 200 && /^sandbox /.test(csp) && !csp.includes("allow-same-origin") && csp.includes("form-action 'none'")
-  && csp.includes("default-src 'none'") && !f.h.get("set-cookie"), "tệp luôn tự nhốt: gốc rỗng, không gửi biểu mẫu", csp);
+  && csp.includes("default-src 'none'") && !f.h.get("set-cookie"), "tệp luôn tự nhốt: gốc rỗng, không gửi biểu mẫu",
+    csp);
 ok((await S.file(live, { "sec-fetch-dest": "document" })).s === 302, "mở thẳng tệp thì về trang có dòng báo cáo");
 r = await go(an, "visibility", { visibility: "org" });
 ok(r.j.site.visibility === "org" && A.siteFor(site.id, null) === "in" && A.siteFor(site.id, binh.id)?.id === site.id,
@@ -111,14 +113,16 @@ fs.appendFileSync(path.join(root, ".env"), `VITE_MAP_ID=${open}\n`);
 fs.writeFileSync(path.join(root, "demo/a.css"), `/* ${open} lan@quan-ca-phe.vn */`);
 r = await go(an, "check", { choice: "p:demo/trang.html" });
 const tick = r.j.hits.filter((h) => h.level === "tick").map((h) => `${h.file}:${h.line}:${h.what}`);
-ok(tick.length === 1 && (await pub(an, r.j)).s === 422, "giá trị .env dành cho trình duyệt: phải đánh dấu đồng ý", r.j.hits);
+ok(tick.length === 1 && (await pub(an, r.j)).s === 422, "giá trị .env dành cho trình duyệt: phải đánh dấu đồng ý",
+  r.j.hits);
 ok((await pub(an, r.j, { ticks: tick })).s === 200, "đã đánh dấu thì đưa lên được");
 
 console.log("4. Đường dẫn lắt léo");
 fs.writeFileSync(path.join(S.L.tmp, "ngoai.html"), "bí mật ngoài dự án");
 fs.symlinkSync(path.join(S.L.tmp, "ngoai.html"), path.join(root, "demo/noi.html"));
 fs.symlinkSync(S.L.tmp, path.join(root, "loi-ra"));
-fs.writeFileSync(path.join(root, "demo/trang.html"), '<script src="../../../../etc/passwd"></script><img src="noi.html">'
+fs.writeFileSync(path.join(root, "demo/trang.html"),
+  '<script src="../../../../etc/passwd"></script><img src="noi.html">'
   + '<img src="/loi-ra/ngoai.html"><img src="../.env"><img src="%2e%2e/%2e%2e/.env"><p>x</p>');
 r = await go(an, "check", { choice: "p:demo/trang.html" });
 ok(r.s === 200 && r.j.list.join() === "demo/trang.html", "trang trỏ ra ngoài hay tới .env: không tệp nào đi theo", r.j);
@@ -144,9 +148,11 @@ ok(cross.s === 403, "trang khác gọi thay: 403", cross);
 ok((await an.post(U, { op: "down", sid: SID }, { origin: "null" })).s === 403,
   "chính trang đã đưa lên web (gốc rỗng) cũng không gọi được");
 const [rev, exp, sig] = urlOf().split("/")[5].split(".");
-for (const tag of [`${rev}.${exp}.${"A".repeat(32)}`, `${rev}.${Number(exp) + 3600}.${sig}`, `${Number(rev) + 1}.${exp}.${sig}`,
+for (const tag of [`${rev}.${exp}.${"A".repeat(32)}`, `${rev}.${Number(exp) + 3600}.${sig}`,
+  `${Number(rev) + 1}.${exp}.${sig}`,
   "1.1.x", "x"]) {
-  ok((await S.file(`/api/apps/${site.id}/f/${tag}/index.html`)).s === 404, `chữ ký giả bị từ chối: ${tag.slice(0, 24)}`);
+  ok((await S.file(`/api/apps/${site.id}/f/${tag}/index.html`)).s === 404,
+    `chữ ký giả bị từ chối: ${tag.slice(0, 24)}`);
 }
 S.project(moi.id, 5, { "a.html": "<p>x</p>" });
 r = await go(moi, "check", { choice: "p:a.html" }, 5);
@@ -230,4 +236,23 @@ const said = await turn.text();
 ok(turn.status === 200 && said.includes("ship_pack"), "lượt chạy, model có gọi", said.slice(-600));
 ok(mac.calls.slice(before).every((e) => !e.tool.startsWith("ship_")), "máy Mac không nhận lời gọi nào của model",
   mac.calls.slice(before).map((e) => e.tool));
+
+console.log("9. Tải dữ liệu, xóa tài khoản");
+const chi = S.as("chi@synchro.test"), C = 5001, PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUg==", "base64");
+S.project(chi.id, C, { "index.html": "<!doctype html><title>Của Chi</title><img src=anh.png><p>Xin chào Chi</p>",
+  "anh.png": PNG });
+r = await wait(chi, U, C, await go(chi, "check", { choice: "p:index.html" }, C));
+r = await pub(chi, r.j, {}, C);
+const chiSite = r.j.site?.id;
+const dump = async (w) => JSON.parse(await (await S.answer(w.cookie, "/api/auth/account/export", null, "GET")).text());
+let mine = (await dump(chi)).publishedFiles;
+ok(mine.length === 2 && mine.every((x) => x.app === chiSite)
+  && mine.find((x) => x.path === "index.html")?.text.includes("Xin chào Chi")
+  && mine.find((x) => x.path === "anh.png")?.base64 === PNG.toString("base64"),
+"tải dữ liệu tài khoản: đủ tệp của trang đang trên web", mine);
+ok(!JSON.stringify((await dump(binh)).publishedFiles).includes("Của Chi"), "người khác không thấy tệp này");
+const filesOf = (id) => S.L.m.authstore.db().prepare("SELECT COUNT(*) AS n FROM app_files WHERE owner = ?").get(id).n;
+ok(filesOf(chi.id) > 0 && !!A.siteById(chiSite), "trước khi xóa: tệp có trong kho");
+await S.L.m["server/purge"].purgeUser(chi.id);
+ok(filesOf(chi.id) === 0 && !A.siteById(chiSite), "xóa tài khoản: trang và mọi tệp của nó mất", filesOf(chi.id));
 end();

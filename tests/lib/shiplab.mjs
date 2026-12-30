@@ -21,11 +21,13 @@ export function counter() {
 const FILE = "app/api/apps/[id]/f/[...path]/route";
 const ROUTES = { "/api/codeship": "app/api/codeship/route", "/api/codeship/upload": "app/api/codeship/upload/route",
   "/api/codeshare": "app/api/codeshare/route", "/api/codedata": "app/api/codedata/route",
-  "/api/share/report": "app/api/share/report/route", "/api/code/sessions": "app/api/code/sessions/route" };
+  "/api/share/report": "app/api/share/report/route", "/api/code/sessions": "app/api/code/sessions/route",
+  "/api/auth/account/export": "app/api/auth/account/export/route" };
 
 export async function openShip() {
   const mac = { root: "", sign: null, id: "", say: () => true, asked: [], tools: null, calls: [], sent: [] };
-  const L = await openServer({ real: true, more: [FILE, "server/appfiles", "server/sharestore", "server/codeshare", "server/codesnap",
+  const L = await openServer({ real: true, more: [FILE, "server/appfiles", "server/sharestore", "server/codeshare",
+    "server/codesnap", "server/purge",
     "server/desktop/devices", "server/desktop/folders", ...Object.values(ROUTES)],
   relay: async (url, b) => {
     if (url !== "/desktop" || !mac.id) return null;
@@ -44,18 +46,25 @@ export async function openShip() {
     const cookie = AS.createSession(user, new Request("http://localhost/"), o.how ?? "password").split(";")[0];
     return { id, user, cookie, post: (p, body, h) => post(cookie, p, body, h) };
   };
-  async function post(cookie, p, body, headers = {}, method = "POST") {
+  const post = async (cookie, p, body, headers, method) => {
+    const r = await answer(cookie, p, body, method, headers);
+    return { s: r.status, j: await r.json() };
+  };
+  function answer(cookie, p, body, method = "POST", headers = {}) {
     const u = new URL(p, "http://localhost"), f = L.m[ROUTES[u.pathname]]?.[method];
-    const r = await f(new Request(u, { method, body: method === "DELETE" ? undefined : JSON.stringify(body), headers: {
+    const bare = method === "DELETE" || method === "GET";
+    return f(new Request(u, { method, body: bare ? undefined : JSON.stringify(body), headers: {
       host: "localhost", origin: "http://localhost", "content-type": "application/json", ...(cookie ? { cookie } : {}),
       ...headers } }), { params: Promise.resolve({}) });
-    return { s: r.status, j: await r.json() };
   }
   /** Mở một địa chỉ tệp của trang đã đưa lên, không kèm cookie như khung cô lập. */
-  const file = async (url, headers = {}) => {
+  const raw = (url, headers = {}) => {
     const u = new URL(url, "http://localhost"), at = u.pathname.split("/");
-    const r = await L.m[FILE].GET(new Request(u, { headers: { host: "localhost", ...headers } }),
+    return L.m[FILE].GET(new Request(u, { headers: { host: "localhost", ...headers } }),
       { params: Promise.resolve({ id: at[3], path: at.slice(5).map(decodeURIComponent) }) });
+  };
+  const file = async (url, headers) => {
+    const r = await raw(url, headers);
     return { s: r.status, h: r.headers, t: await r.text() };
   };
   /** Dự án của một phiên trong workspace. */
@@ -115,7 +124,7 @@ export async function openShip() {
         return { status: r.s, json: r.j };
       } });
   }
-  return { L, mac, pair, as, post, file, project, db: AS.db() };
+  return { L, mac, pair, as, post, answer, raw, routes: Object.keys(ROUTES), file, project, db: AS.db() };
 }
 /** Chờ một việc dài (máy Mac) tới khi có kết quả, như trang vẫn hỏi lại. */
 export async function wait(who, url, sid, first) {

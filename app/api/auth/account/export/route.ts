@@ -1,4 +1,5 @@
 import { db, handle, limit, publicUser, requireUser, type UserRow } from "../../../../../server/authstore";
+import { siteFiles } from "../../../../../server/appfiles";
 import { listArtifacts, getArtifact } from "../../../../../server/artifactstore";
 import { allNotes } from "../../../../../server/brain";
 import { changesSince } from "../../../../../server/chatstore";
@@ -57,6 +58,15 @@ async function* sections(u: UserRow): AsyncGenerator<string> {
     const full = getSession(u.id, s.id);
     if (!full) continue;
     yield `${first ? "" : ",\n"}${JSON.stringify(full)}`;
+    first = false;
+    await tick();
+  }
+  yield "]";
+  // Tệp của trang đã đưa lên web: đọc từng tệp, một tài khoản có tới 60 MB.
+  yield ',\n"publishedFiles": [';
+  first = true;
+  for (const f of siteFiles(u.id)) {
+    yield `${first ? "" : ",\n"}${JSON.stringify(f())}`;
     first = false;
     await tick();
   }
