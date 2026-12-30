@@ -3,7 +3,7 @@
 // Đính kèm của ô soạn Levitate: mọi loại tệp, cả thư mục (nén ngay trong trình duyệt, giữ cấu trúc), tệp .zip, ảnh dán,
 // kéo thả, đoạn dán dài và log lỗi. Logic tải lên là của Synchro (ui/filestate.ts, chung với khung chat); thẻ tệp mang
 // data-testid của ô soạn gốc (input-attachment, attached-context-pill) để Prism trang trí như thẻ của chính nó.
-import { useEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
+import { useRef, useState, type DragEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import * as I from "../icons";
 import { tf, tr } from "../i18n";
@@ -11,6 +11,7 @@ import {
   abortFile, addKeys, attachFiles, capFiles, getStatus, ingestFile, retryFile, useFileStatus,
 } from "../filestate";
 import { errorAtt, pastedName, type Att, type Sent } from "./compose";
+import { useLayer } from "../esclayer";
 
 type Say = (m: string) => void;
 type Entry = { path: string; file: File };
@@ -20,7 +21,7 @@ const TEXT_RE = new RegExp("\\.(txt|md|mdx|js|jsx|ts|tsx|mjs|cjs|py|rb|go|rs|jav
 const TEXT_MAX = 400_000;
 
 // Đọc cả thư mục được kéo thả (giữ nguyên mọi tệp và cấu trúc, chỉ bỏ tệp rác của hệ điều hành).
-async function readEntry(en: FileSystemEntry, base: string, out: Entry[]) {
+export async function readEntry(en: FileSystemEntry, base: string, out: Entry[]) {
   if (en.isFile) {
     if (en.name === ".DS_Store" || en.name === "Thumbs.db") return;
     const file = await new Promise<File>((res, rej) => (en as FileSystemFileEntry).file(res, rej));
@@ -184,11 +185,7 @@ export function AttachRow({ a, say, onPill }: {
 export function Dialog({ label, onClose, children, wide }: {
   label: string; onClose: () => void; children: ReactNode; wide?: boolean;
 }) {
-  useEffect(() => {
-    const k = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); onClose(); } };
-    document.addEventListener("keydown", k, true);
-    return () => document.removeEventListener("keydown", k, true);
-  }, [onClose]);
+  useLayer(true, onClose);
   return createPortal(
     <div className="cs-veil" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div role="dialog" aria-modal="true" aria-label={label} className="agy-dialog cs-dialog"

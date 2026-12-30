@@ -29,6 +29,7 @@ import { resetText, useUsage, vendorPct } from "../usagering";
 import { Popper } from "./menus";
 import { modelIcon, useHostDark } from "./modelicon";
 import { EFFORT_NAME, EffortBar, levelsOf } from "./powers/effort";
+import { useLayer } from "../esclayer";
 import { setCodeTeam } from "./teampref";
 
 const effortName = (k: string) => EFFORT_NAME[k] ?? tr("Tự động");
@@ -187,12 +188,7 @@ export function ModelMenu({ model, setModel, say, sid, over }: {
       l.removeEventListener("wheel", stop); l.removeEventListener("touchmove", stop);
     };
   }, [shown]);
-  useEffect(() => {
-    if (!open) return;
-    const k = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
-    document.addEventListener("keydown", k);
-    return () => document.removeEventListener("keydown", k);
-  }, [open]);
+  useLayer(open, () => setOpen(false));
   const pick = (k: string, asTeam = false, keepOpen = false) => {
     if (k !== AUTO && !allowsModel(allowed, k)) {
       say(tr("Quản trị viên chưa cho phép tài khoản của bạn dùng model này"));

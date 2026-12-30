@@ -14,6 +14,7 @@ import { STYLE_DESC, STYLE_LABEL, type CodeStyle } from "../../shared/codestyle"
 import { TVIEW_LABEL, type TView } from "../agentui";
 import { resetText, useUsage, vendorPct, type UsageState } from "../usagering";
 import { fold } from "../listbox";
+import { useLayer } from "../esclayer";
 import { fmtK, ruleLabel, type Ctx, type MentionItem, type Queued, type Rules,
   type SlashItem } from "./compose";
 
@@ -61,12 +62,7 @@ export function Popper({ anchor, children, right, over, alt }: {
 export function useMenu() {
   const [open, setOpen] = useState(false);
   const ref = useClickAway(() => setOpen(false));
-  useEffect(() => {
-    if (!open) return;
-    const k = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
-    document.addEventListener("keydown", k);
-    return () => document.removeEventListener("keydown", k);
-  }, [open]);
+  useLayer(open, () => setOpen(false));
   return { open, setOpen, ref };
 }
 export function Item({ icon, label, desc, onPick, checked, testid }: {
@@ -92,10 +88,8 @@ export function PlusMenu({ onFiles, onUpload, onErr }: {
   useEffect(() => {
     if (!open) return;
     const away = (e: MouseEvent) => { if (isAway(btn.current, e.target)) setOpen(false); };
-    const k = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
     document.addEventListener("mousedown", away);
-    document.addEventListener("keydown", k);
-    return () => { document.removeEventListener("mousedown", away); document.removeEventListener("keydown", k); };
+    return () => document.removeEventListener("mousedown", away);
   }, [open]);
   const m = { open, setOpen };
   const dir = useRef<HTMLInputElement>(null), zip = useRef<HTMLInputElement>(null);
@@ -104,6 +98,7 @@ export function PlusMenu({ onFiles, onUpload, onErr }: {
     <>
       <button ref={btn} type="button" aria-haspopup="menu" aria-expanded={m.open} data-testid="cs-plus-button"
         aria-label={tr("Thêm tệp và ngữ cảnh")}
+  useLayer(open, () => setOpen(false));
         title={tr("Thêm tệp và ngữ cảnh (hoặc gõ @ để chọn tệp, / để chọn lệnh)")}
         onClick={() => m.setOpen(!m.open)}>
         <I.Plus size={16} /></button>
@@ -341,7 +336,6 @@ export function Palette({ items, onClose }: { items: PalItem[]; onClose: () => v
             if (e.key === "ArrowDown") { e.preventDefault(); byKey((i + 1) % Math.max(1, shown.length)); }
             if (e.key === "ArrowUp") { e.preventDefault(); byKey((i - 1 + shown.length) % Math.max(1, shown.length)); }
             if (e.key === "Enter") { e.preventDefault(); run(shown[i]); }
-            if (e.key === "Escape") { e.stopPropagation(); onClose(); }
           }} />
         <div role="listbox" aria-label={tr("Bảng lệnh")} className="cs-pal-list" ref={list}>
           {shown.map((x, k) => (
@@ -353,6 +347,7 @@ export function Palette({ items, onClose }: { items: PalItem[]; onClose: () => v
           ))}
           {!shown.length && <div className="cs-menu-note">{tr("Không có lệnh nào khớp")}</div>}
         </div>
+  useLayer(true, onClose);
       </div>
     </div>,
     document.body,

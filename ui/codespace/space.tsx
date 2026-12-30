@@ -55,6 +55,7 @@ import { PlaceHost, Places } from "./powers/places";
 import { ShipHost } from "./ship/shiphost";
 import { StudioHost } from "./studio/host";
 import { dropLocal, useHits, useSessionSync, useShown } from "./solid/sessionlist";
+import { useFloating } from "../esclayer";
 import { redact, unredact } from "../devtools";
 // Dấu trên lời chào: cùng ngôi sao Prism vẽ vào ô biểu tượng đầu thanh bên (style.css,
 // app-icon-new-conversation-button).
@@ -98,9 +99,10 @@ function useToast() {
 
 // Prism đến sau trang vài trăm mili giây rồi mới tô màu, đổi icon, thêm nút đầu trang và thẻ thống kê (đẩy ô soạn
 // xuống): để lộ thì mỗi lần tải lại chớp một màn hình khác. Màn che cùng nền giữ tới khi các phần đó đã vào chỗ.
-// Người dùng tắt phần nào trong Prism thì phần đó không bao giờ tới: sau khi đã có màu chỉ đợi thêm một nhịp. Prism
-// không tới (mất mạng, daemon chậm) thì cũng mở ra, khung vẫn dùng được.
-const COVER_MAX_MS = 6_000, COVER_PARTS_MS = 1_200;
+// Người dùng tắt phần nào trong Prism thì phần đó không bao giờ tới: sau khi đã có màu chỉ đợi thêm một nhịp. Prism báo
+// không vào được thì mở ra ngay (lift), khung vẫn dùng được; mức trần chỉ để dành cho lúc không có tin gì. Lần đầu của
+// một tài khoản Prism cần tới chừng mười giây, mở sớm hơn thì trang nhảy ngay dưới tay người dùng.
+const COVER_MAX_MS = 20_000, COVER_PARTS_MS = 1_200;
 const dressed = () => {
   const has = (sel: string) => !!document.querySelector(sel);
   const stats = !has('[data-testid="home-greeting"]') || (has("[data-stat]") && !has("[data-stat][data-skeleton]"));
@@ -327,11 +329,15 @@ function Space({ me }: { me: BootData["user"] }) {
   const macFolder = mac.folder;
   const tight = work.width < OV_ALL;
   // Khung và bảng không đủ chỗ cùng lúc: khung đang mở thì bảng nhường, đóng khung là bảng trở lại.
-  const railOn = w.rail && !(w.pane && tight);
+  // Màn hẹp thì bảng phủ lên hội thoại: chỉ mở khi người dùng vừa bấm, không theo lựa chọn đã nhớ của màn rộng.
+  const floats = work.width < OV_BESIDE;
+  const [floatRail, setFloatRail] = useState(false);
+  const railOn = (floats ? floatRail : w.rail) && !(w.pane && tight);
+  const setRail = floats ? setFloatRail : w.setRail;
   const toggleRail = () => {
-    if (railOn) { w.setRail(false); return; }
+    if (railOn) { setRail(false); return; }
     if (w.pane && tight) w.close();
-    w.setRail(true);
+    setRail(true);
   };
   // Nhánh git của phiên ghi vào hàng của nó ở thanh bên khi workspace báo, để phiên khác đang mở vẫn thấy.
   const branch = w.git?.git ? w.git.branch : "";
@@ -345,6 +351,7 @@ function Space({ me }: { me: BootData["user"] }) {
       if (a.op === "na") {
         if (a.what === "wallpaper") {
           say(trs("Không áp dụng trên web: Synchro không đọc được tệp và thư viện game trên máy của bạn."));
+  useFloating(railOn && floats, ".cs-ovw", ".cs-stage", () => setFloatRail(false));
           return;
         }
         // Prism hỏi dịch vụ Trò chuyện mỗi lần trang mở khi công tắc đang bật: nói một lần cho mỗi tab.
@@ -377,6 +384,8 @@ function Space({ me }: { me: BootData["user"] }) {
     if (s.busy || !fixN.current) return;
     const last = s.path[s.path.length - 1];
     const n = fixN.current; fixN.current = 0;
+  // Gửi tin hay sang phiên khác là quay về hội thoại.
+  useEffect(() => { setFloatRail(false); }, [s.busy, sid]);
     const p = last?.done ? fixedPanel(blocksOf(unredact(last.ai)), n) : null;
     if (p) w.setPanel(p);
   }, [s.busy]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -580,7 +589,7 @@ function Space({ me }: { me: BootData["user"] }) {
               Prism tô các div con trực tiếp của aux-pane-split. */}
           <section className="cs-cols" ref={work.ref} data-over={fills || undefined}
             data-max={(w.pane && w.max) || undefined} data-pane={w.pane || undefined}
-            data-ov={!railOn ? undefined : work.width < OV_BESIDE ? "float" : "side"}>
+            data-ov={!railOn ? undefined : floats ? "float" : "side"}>
           {/* Thân khung chính của chủ nhà (main-content-body): thanh đầu khung, hội thoại, tổng quan. */}
           <main data-testid="main-content-body" className="cs-mainbody" ref={head.ref}
             data-slim={head.slim || undefined}>
