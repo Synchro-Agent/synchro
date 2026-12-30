@@ -7,14 +7,19 @@
 // bài thử thêm, sửa, xóa tệp bằng cách đổi files, và đặt window.__deskPick (FolderChip) cho lần "chọn thư mục" kế tiếp.
 // Phiên Levitate: window.__deskCode[chat] là trạng thái git (DeskCode), window.__deskTree(chat, op) trả kết quả của
 // việc tách / nhập / bỏ bản riêng; window.__deskCodeEmit(chat) báo cho trang.
+// Khung nằm trong trang (shell.slot: true): window.__deskSlot là chỗ trang vừa chỉ cho app (null: đã cất),
+// window.__deskSlotOpen(panel) là app xin trang mở một khung.
 // window.__deskCompose({ text, send, chat }) đưa nội dung vào ô soạn tin như nhập nhanh, menu gốc và khung Xcode.
 
 /**
  * Mã chạy trước mọi script của trang. o.shell: DeskShell ban đầu (bỏ qua: trang không thấy phần cửa sổ). o.device: id
- * máy (mặc định dk_1); o.turn: lượt chat gửi kèm { device } như máy đã kết nối (mặc định không).
+ * máy (mặc định dk_1); o.turn: lượt chat gửi kèm { device } như máy đã kết nối (mặc định không). o.machine: mức quyền
+ * máy giữ cho Levitate, { granted } (bỏ qua: app bản cũ không có thẻ Toàn quyền); window.__deskCard(true / false) là câu
+ * trả lời của người dùng trên thẻ cho lần xin kế tiếp. o.plugins: máy chủ MCP trên máy.
  */
 export function deskFake(o = {}) {
-  const init = { pending: o.pending ?? 0, shell: o.shell ?? null, device: o.device ?? "dk_1", turn: !!o.turn };
+  const init = { pending: o.pending ?? 0, shell: o.shell ?? null, device: o.device ?? "dk_1", turn: !!o.turn,
+    machine: o.machine ?? null, plugins: o.plugins ?? [] };
   return `(() => {
   const init = ${JSON.stringify(init)};
   const calls = []; window.__deskCalls = calls;
@@ -59,6 +64,9 @@ export function deskFake(o = {}) {
   const codeOf = (chat) => ({ folder: (fsx.folders[chat] || [])[0] ?? null, git: false, branch: "", files: 0, add: 0,
     del: 0, ...window.__deskCode[chat] });
   window.__deskCodeEmit = (chat) => { for (const f of csubs) f(chat, codeOf(chat)); };
+  const slotSubs = new Set();
+  window.__deskSlot = null;
+  window.__deskSlotOpen = (p) => { for (const f of slotSubs) f(p); };
   window.synchroDesktop = {
     api: 1, version: "0.1.0", platform: "darwin",
     status: rec("status", () => status),
@@ -103,7 +111,7 @@ export function deskFake(o = {}) {
       onChange: (f) => { csubs.add(f); return () => csubs.delete(f); },
       tree: rec("code.tree", (chat, op) => window.__deskTree?.(chat, op) ?? { done: false }),
     },
-    plugins: rec("plugins", []), setPlugin: rec("setPlugin", undefined), capture: rec("capture", null),
+    plugins: rec("plugins", init.plugins), setPlugin: rec("setPlugin", undefined), capture: rec("capture", null),
     openPanel: (id) => { calls.push(["openPanel", [id]]); },
     togglePanel: (id) => {
       calls.push(["togglePanel", [id]]);
@@ -134,6 +142,26 @@ export function deskFake(o = {}) {
       remove: rec("mcp.remove", false), restart: rec("mcp.restart", undefined), setSecret: rec("mcp.secret", undefined),
       log: rec("mcp.log", "") },
   };
+  if (init.shell?.slot) window.synchroDesktop.slot = {
+    set: (s) => { calls.push(["slot", [s]]); window.__deskSlot = s; },
+    onOpen: (cb) => { slotSubs.add(cb); return () => slotSubs.delete(cb); },
+  };
+  if (init.machine) {
+    let granted = init.machine.granted ?? null, reply = true;
+    const lowered = new Set(), msubs = new Set();
+    const of = (chat) => ({ full: granted === true && !lowered.has(chat), granted, mode: init.machine.mode ?? "auto" });
+    const said = (v) => { for (const f of msubs) f(); return v; };
+    window.__deskCard = (yes) => { reply = yes; };
+    window.synchroDesktop.machine = {
+      state: rec("machine.state", of), onChange: (f) => { msubs.add(f); return () => msubs.delete(f); },
+      lower: rec("machine.lower", (chat) => { lowered.add(chat); return said(of(chat)); }),
+      askFull: rec("machine.askFull", (chat) => {
+        if (reply) { granted = true; lowered.delete(chat); }
+        return said(of(chat).full);
+      }),
+      turnOff: rec("machine.turnOff", () => { granted = false; return said(of(null)); }),
+    };
+  }
   mark();
 })();`;
 }

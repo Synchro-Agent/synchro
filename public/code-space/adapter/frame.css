@@ -80,6 +80,8 @@
   overflow-wrap:anywhere}
 .cs-cx-sheet .cdk-info{max-width:none}
 .cs-menu .cs-mi:disabled{opacity:.45;cursor:default}
+/* Menu chưa có mục nào thì chính bảng nhận phím: không vẽ vòng quanh cả bảng. */
+.cdk-menu:focus-visible{outline:none!important}
 
 /* Thông báo đứng trên cột hội thoại, không đè khung bên phải (--cs-pane-w do frame/panehost.tsx đặt). */
 @media (min-width:1101px){.cs-toast{right:calc(18px + var(--cs-pane-w,0px))}}

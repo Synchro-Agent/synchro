@@ -12,8 +12,9 @@ export function MenuList({ close, from, children, testid = "context-menu-popup" 
   const items = () => [...ref.current!.querySelectorAll<HTMLElement>('[role^="menuitem"]:not(:disabled)')];
   useLayoutEffect(() => {
     const box = ref.current!, back = from?.current;
-    (items()[0] ?? box).focus({ preventScroll: true });
-    return () => { if (box.contains(document.activeElement)) back?.focus(); };
+    // Popper giấu bảng tới khi đo xong chỗ đứng, mà phần tử đang giấu không nhận được phím: đợi tới nhịp vẽ.
+    const t = requestAnimationFrame(() => (items()[0] ?? box).focus({ preventScroll: true }));
+    return () => { cancelAnimationFrame(t); if (box.contains(document.activeElement)) back?.focus(); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const key = (e: KeyboardEvent) => {
     const all = items(), i = all.indexOf(document.activeElement as HTMLElement), n = all.length;

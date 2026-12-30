@@ -38,12 +38,14 @@ export function DeskFrame({ sid, ask }: { sid: number | null; ask: (text: string
       const p = deskPalette(), sig = JSON.stringify(p);
       if (sig !== last) { last = sig; tell(p); }
     };
-    const mo = new MutationObserver(() => requestAnimationFrame(later));
+    let raf = 0;
+    const mo = new MutationObserver(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(later); });
     mo.observe(document.documentElement, { attributes: true,
       attributeFilter: ["data-ag-cs-theme", "data-ag-cs-palette", "data-theme", "data-ag-cs-style"] });
     // Bảng màu của Prism tới sau trang vài trăm mili giây.
     const t1 = setTimeout(later, 1500), t2 = setTimeout(later, 5000);
-    return () => { mo.disconnect(); clearTimeout(t1); clearTimeout(t2); };
+    // Nhịp đang chờ của lần trước mang giao diện cũ: bỏ đi, không thì nó đè lên tin vừa gửi.
+    return () => { mo.disconnect(); cancelAnimationFrame(raf); clearTimeout(t1); clearTimeout(t2); };
   }, [chat, langVer, theme]);
   // Chỉ nhận tin dành cho đúng phiên đang mở: người dùng có thể đã sang phiên khác ngay sau khi bấm ở khung.
   useDeskCompose((c) => { if (c.send && chat && c.chat === chat && c.text) ask(c.text); });
