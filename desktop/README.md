@@ -34,7 +34,8 @@ npm test                                      # node:test, bundle bằng esbuild
 npm run test:app                              # mở app thật bằng Playwright (_electron); SHOTS=<thư mục> lưu ảnh
 MOCK_URL=http://localhost:3200 npm run test:web  # app thật + trang Synchro thật của npm run dev:mock (menu +, lệnh /)
 MOCK_URL=http://localhost:3200 npm run test:e2e  # cả ba phần thật với dev-mock: đăng nhập (tự nối máy), tệp,
-                                                 # shell, MCP từ hello.mcpb, computer use, tạm dừng từ khay
+                                                 # shell, MCP từ hello.mcpb, computer use, tạm dừng từ khay,
+                                                 # thẻ Toàn quyền và lượt sau khi đọc web (fullaccess.e2e.mjs)
 ```
 
 Kiểm máy giả lập thật (dựng app mẫu, đo hình và độ trễ), chỉ với một máy tạo riêng cho việc này:
