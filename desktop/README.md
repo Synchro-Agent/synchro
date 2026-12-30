@@ -10,7 +10,10 @@ Mac này. Tiếp tục sau khi tạm dừng luôn qua hộp thoại gốc mà tr
 
 Tải về là dùng được ngay: đăng nhập Synchro trong app là máy tự nối với tài khoản (khóa Ed25519 trong Keychain, không
 nút, không mã). Mặc định là chế độ Tự động; chỉ ngay sau khi model đọc nội dung từ web hay email, việc thật sự nguy hiểm
-mới hỏi một lần. Quyền macOS (Ghi màn hình, Trợ năng, Tự động hóa) do chính macOS hỏi ở lần đầu cần. Cài đặt của máy
+mới hỏi một lần. Phiên Levitate có thêm mức Toàn quyền, bật một lần cho cả máy bằng thẻ của chính app
+(`ui/fullaccess/`): sau khi đọc nội dung web hay thư cũng không hỏi, trừ nhóm việc không lấy lại được. Trang, máy chủ và
+model chỉ đọc được mức đang dùng, hạ xuống hoặc xin cho thẻ hiện, không tự bật được; việc giao từ xa và việc tự động
+không bao giờ chạy ở mức này (`src/agent/policy.ts`). Quyền macOS (Ghi màn hình, Trợ năng, Tự động hóa) do chính macOS hỏi ở lần đầu cần. Cài đặt của máy
 nằm trong Cài đặt của trang Synchro (mục This Mac, chỉ có trong app); máy chủ MCP cục bộ là mục tùy chọn ở Connectors →
 Nâng cao → Trên máy này. Khi không tải được trang Synchro, app chỉ còn trang dự phòng gốc: máy chủ, thử lại, đăng nhập,
 thoát.

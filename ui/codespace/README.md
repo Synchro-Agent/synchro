@@ -80,6 +80,16 @@ Files:
     panel (Mac terminal, files, changes, Xcode) there. The page never sees what is inside. A menu or dialog that would
     lie under the panel hides it for that time.
   - `spacectx.ts`, `commands.ts`: what a mounted part gets from the page, and the registry for its palette and menu entries.
+- `machine/`: control of the Mac and of the user's Chrome.
+  - `mode.ts`, `permmenu.tsx`, `permtab.tsx`: Ask first, Edit files, Auto, and apart from them Full control. In Synchro
+    Desktop the mode shown is what the Mac says; the page can only read it, lower it, or ask for the app's own card. On
+    the web Full control is a mode of the session and covers the user's Chrome and the connectors only.
+  - `livebar.tsx`, `livebars.tsx`, `steps.ts`, `words.ts`, `actlog.tsx`, `useweb.ts`: one row of fixed height above the
+    composer while the agent uses an app, the screen or the user's Chrome: what it does in plain words, back to Auto,
+    watch, log, pause, stop. A pause made in Chrome itself can only be ended there.
+  - `browserwork.tsx`, `screen.tsx`, `pane.ts`: the Browser pane (Synchro's browser or the user's Chrome) and, in the Mac
+    app, the Screen pane with the local MCP servers.
+  - `exttab.tsx`: the Extension tab of the settings, same data as Synchro's own.
 - `solid/`: what a session keeps and how its files are handled on the cloud.
   - `drafts.ts`, `keys.ts`, `sessionlist.ts`, `keynote.tsx`: unsent text and queued messages per session, the hidden keys
     of a session, search in session titles and messages, deleting a session everywhere. Nothing secret is written to disk.
