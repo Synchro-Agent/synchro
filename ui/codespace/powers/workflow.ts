@@ -32,7 +32,11 @@ export function phasesOf(s: OrchState, live: boolean, hold = false): Phase[] {
   const at = s.phase === "stopped" || s.phase === "failed" ? broke
     : s.phase === "approval" || s.phase === "done" ? "final" : s.phase;
   const i = ks.indexOf(at);
-  return ks.map((k, n) => ({ k, cell: n < i ? "done" : n > i ? (ended ? "skip" : "wait")
+  // Cả nhóm đã làm qua mà còn phần hỏng hay chưa vào dự án thì không phải là xong trọn.
+  const bad = s.tasks.filter(partBad).map(cellOf);
+  const past = (k: PhaseKey): Cell => (k !== "work" || !bad.length ? "done"
+    : bad.every((c) => c === "conflict") ? "conflict" : "fail");
+  return ks.map((k, n) => ({ k, cell: n < i ? past(k) : n > i ? (ended ? "skip" : "wait")
     : k === "final" ? lead : ended ? (s.phase === "failed" ? "fail" : "stop") : live ? "run" : "done" }));
 }
 

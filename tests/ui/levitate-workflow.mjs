@@ -128,6 +128,8 @@ try {
   ok(await ev(`!!${tid("cs-team")} || !!${tid("cs-fold-line")}`), "xong: nhóm nằm trong dòng gọn của lượt");
   if (!await ev(`!!${tid("cs-team")}`)) await click(tid("cs-fold-line"));
   if (!await ev(`!!${tid("cs-team-body")}`)) await click(tid("coordinator-section-header"));
+  ok(/1\/3 phần/.test(await text(tid("coordinator-section-header"))) && /work:fail/.test(await phases()),
+    "phần hỏng và bản vá chưa vào không tính là xong, như dòng gọn", await phases());
   ok((await strip()).map((x) => x.c).join() === "done,fail,conflict,done", "dải dấu: hỏng và bản vá cần xem", await strip());
   ok(/Model không trả lời/.test(await text(`document.querySelectorAll('[data-testid="cs-part"]')[1]`)), "lý do hỏng hiện sẵn");
   if (!await ev(`!!${tid("cs-part-retry")}`)) await click(`document.querySelectorAll('[data-testid="cs-part"] .cs-wf-row')[1]`);

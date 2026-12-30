@@ -188,7 +188,7 @@ export function TeamCard({ s: raw, live, hold = false, ...acts }: {
   }, [ticking]);
   if (s.off) return null;
   const log = s.log ?? [], phases = phasesOf(s, live, hold), lead = phases.at(-1)!.cell;
-  const total = s.tasks.length, done = s.tasks.filter((t) => t.status === "done").length;
+  const total = s.tasks.length, done = s.tasks.filter((t) => partCell(t) === "done").length;
   const ending = live && (s.phase === "done" || s.phase === "failed");
   const phase = hold && lead === "hold" ? tr(PHASE_LABEL.approval) : ending ? trc("Đang hoàn tất", "Orchestra")
     : !live && (s.phase === "final" || s.phase === "review") ? tr(PHASE_LABEL.done) : phaseText(s);
