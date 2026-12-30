@@ -5,6 +5,7 @@
 .ae-bar{flex:none;display:flex;align-items:center;gap:6px;padding:8px 12px;border-bottom:.5px solid var(--border)}
 .ae-said{flex:1;min-width:0;font-size:var(--fs-1);color:var(--text-2);white-space:nowrap;overflow:hidden;
   text-overflow:ellipsis}
+.ae-bar .icon-btn:disabled{opacity:.35;pointer-events:none}
 .ae-flip svg{transform:scaleX(-1)}
 .ae-main{flex:1;min-height:0;display:flex}
 .ae-col{flex:1;min-width:0;display:flex;flex-direction:column}

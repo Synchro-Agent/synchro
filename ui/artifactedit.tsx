@@ -243,6 +243,7 @@ function DocEdit({ start, part, changed, say }: PartProps & { say: (m: string) =
   const area = <textarea className="ae-text" value={draft} autoFocus aria-label={tr("Sửa đoạn này")} data-testid="ae-text"
     ref={(e) => { if (e) { e.style.height = "0"; e.style.height = `${e.scrollHeight}px`; } }} spellCheck={false} data-notr
     onChange={(e) => setDraft(e.target.value)} onBlur={done}
+    onFocus={(e) => e.target.setSelectionRange(draft.length, draft.length)}
     onKeyDown={(e) => {
       if (e.key === "Escape") { e.stopPropagation(); setAt(-1); }
       else if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); done(); }
