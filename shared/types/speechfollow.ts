@@ -22,6 +22,7 @@ export type ModelInfo = {
 export type Control = {
   name: string; label: string; help?: string; en?: { label: string; help?: string };
   kind: "toggle" | "range" | "number" | "choice" | "text" | "longText" | "file" | "voice";
+  /** min của ô chữ là số ký tự ít nhất. */
   required: boolean; min?: number; max?: number; step?: number; maxLength?: number;
   options?: { value: string; label: string }[]; def?: string | number | boolean;
   accept?: string; maxMB?: number;

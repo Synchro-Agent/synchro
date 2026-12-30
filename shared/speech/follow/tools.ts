@@ -34,7 +34,7 @@ export const TOOL_SPECS: Record<ToolKey, ToolSpec> = {
     "composition_plan", "music_length_ms", "model_id", "seed", "force_instrumental", "respect_sections_durations",
     "store_for_inpainting", "output_format"] },
   videoMusic: { path: ["/v1/music/video-to-music"], model: "model_id",
-    known: ["videos", "description", "tags", "model_id", "output_format"] },
+    known: ["videos", "description", "tags", "model_id", "finetune_strength", "separate_tracks", "output_format"] },
   stems: { path: ["/v1/music/stem-separation"], model: "stem_variation_id", known: ["file", "stem_variation_id",
     "output_format"] },
   isolate: { path: ["/v1/audio-isolation"], known: ["audio", "file_format"] },

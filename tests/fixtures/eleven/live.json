@@ -1,0 +1,52 @@
+{
+ "asyncapi": "2.6.0",
+ "info": {"title": "Realtime (bản cắt ngắn cho bài thử)", "version": "1.0"},
+ "channels": {
+  "/v1/speech-to-text/realtime": {
+   "bindings": {
+    "ws": {
+     "query": {
+      "type": "object",
+      "properties": {
+       "model_id": {"type": "string", "enum": ["scribe_v2_realtime", "scribe_v3_live"], "default": "scribe_v2_realtime"},
+       "token": {"type": "string"},
+       "audio_format": {},
+       "num_channels": {"type": "integer", "minimum": 1, "default": 1},
+       "use_multi_channel": {"type": "boolean", "default": false},
+       "language_code": {"type": "string"},
+       "secondary_languages": {"type": "array"},
+       "commit_strategy": {"type": "string", "enum": ["manual", "vad", "turn_prediction"], "default": "manual"},
+       "end_of_turn_threshold": {"type": "number", "minimum": 0.7, "maximum": 0.95},
+       "eager_end_of_turn_threshold": {"type": "number", "minimum": 0.3, "maximum": 0.95},
+       "end_of_turn_silence_ms": {"type": "integer", "minimum": 100, "maximum": 2500},
+       "vad_threshold": {"type": "number"},
+       "vad_silence_threshold_secs": {"type": "number"},
+       "min_speech_duration_ms": {"type": "integer"},
+       "min_silence_duration_ms": {"type": "integer"},
+       "include_timestamps": {"type": "boolean", "default": false},
+       "include_language_detection": {"type": "boolean", "default": false},
+       "keyterms": {"type": "array"},
+       "no_verbatim": {"type": "boolean", "default": false},
+       "multilang_mode": {"type": "boolean", "default": false},
+       "diarize": {"type": "boolean", "default": false},
+       "infer_speaker_names": {"type": "boolean", "default": false},
+       "entity_detection": {},
+       "entity_redaction": {},
+       "entity_redaction_mode": {
+        "type": "string",
+        "enum": ["entity_type", "enumerated_entity_type", "redacted"],
+        "default": "enumerated_entity_type"
+       },
+       "transcript_edit": {"type": "string"},
+       "filter_background_audio": {"type": "boolean", "default": false},
+       "keepalive_interval_ms": {"type": "integer", "minimum": 500, "maximum": 10000},
+       "enable_logging": {"type": "boolean", "default": true},
+       "enable_session_resume": {"type": "boolean", "default": false}
+      }
+     }
+    }
+   }
+  },
+  "/v1/text-to-speech/{voice_id}/stream-input": {"bindings": {"ws": {"query": {"type": "object", "properties": {"model_id": {"type": "string"}}}}}}
+ }
+}
