@@ -205,7 +205,7 @@ function Code({ lang, code, say, dev, idx, closed = true }: { lang: string; code
       {rows && <div className="cb-note" data-testid="cb-accept">
         {(told.ask || told.error) && <span role="alert">{tr(told.ask ?? told.error ?? "")}</span>}
         <button className="ok" disabled={verdict === "busy"} onClick={() => void accept(!!told.ask)}>
-          {told.ask ? tr("Ghi đè") : tr("✓ Chấp nhận")}</button>
+          {told.ask ? trc("Ghi đè", "codeSpace") : tr("✓ Chấp nhận")}</button>
         <button disabled={verdict === "busy"} onClick={() => { setVerdict("no"); setDiff(false); }}>
           {tr("✕ Từ chối")}</button></div>}
       {(verdict === "ok" || verdict === "no") && <div className="cb-note">

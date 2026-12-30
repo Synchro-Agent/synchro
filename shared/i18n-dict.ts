@@ -14,7 +14,7 @@ import { LEV_FRAME_VI2EN } from "./i18n-lev-frame";
 import { LEV_POWERS_VI2EN } from "./i18n-lev-powers";
 import { LEV_MACHINE_VI2EN } from "./i18n-lev-machine";
 import { LEV_STUDIO_VI2EN } from "./i18n-lev-studio";
-import { LEV_SOLID_VI2EN } from "./i18n-lev-solid";
+import { LEV_SOLID_RULES_EN, LEV_SOLID_VI2EN } from "./i18n-lev-solid";
 import { LEV_SHIP_RULES_EN, LEV_SHIP_VI2EN } from "./i18n-lev-ship";
 import { ERR_RULES_EN, ERR_VI2EN } from "./i18n-chaterr";
 import { PLANLOGIN_RULES_EN, PLANLOGIN_VI2EN } from "./i18n-planlogin";
@@ -587,6 +587,7 @@ export const RULES_EN: [RegExp, (m: RegExpMatchArray) => string][] = [
 for (const [k, v] of Object.entries(SPEECH_VI2EN)) if (!Object.prototype.hasOwnProperty.call(VI2EN, k)) VI2EN[k] = v;
 RULES_EN.push(...SPEECH_RULES_EN);
 RULES_EN.push(...DESKB_RULES_EN);
+RULES_EN.push(...LEV_SOLID_RULES_EN);
 
 // Bổ sung sau lượt quét toàn web (giao diện tiếng Anh).
 Object.assign(VI2EN, {

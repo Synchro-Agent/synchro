@@ -39,7 +39,7 @@ function Patch({ sid, node, path }: { sid: number; node: number; path: string })
       onClick={() => { setP(null); setN((x) => x + 1); }}><I.Retry size={13} />{tr("Thử lại")}</button></div>;
   }
   if (p.binary) return <div className="fp-note">{tr("Tệp nhị phân, không so sánh theo dòng được.")}</div>;
-  if (!p.hunks.length) return <div className="fp-note">{tr("Tệp trống.")}</div>;
+  if (!p.hunks.length) return <div className="fp-note">{trc("Tệp trống.", "codeSpace")}</div>;
   return <div className="cs-chg-p">{p.hunks.map((h) => (
     <section key={h.id}><div className="cs-chg-at" data-notr>{h.head.replace(/^@@[^@]*@@ ?/, "")
       || tf("Dòng {n}", { n: /\+(\d+)/.exec(h.head)?.[1] ?? "1" })}</div>
@@ -85,10 +85,11 @@ function Which({ node, set, turns, name }: {
         aria-expanded={m.open} onClick={() => m.setOpen(!m.open)}>
         <span className="cs-ell" data-notr={node !== WHOLE || undefined}>{name}</span><I.Chevron size={12} /></button>
       {m.open && <Popper anchor={btn}><MenuList close={() => m.setOpen(false)} from={btn}>
-        <MenuItem icon={<I.Layers size={15} />} label={tr("Cả phiên")} checked={node === WHOLE} testid="cs-chg-whole"
+        <MenuItem icon={<I.Layers size={15} />} label={trc("Cả phiên", "codeSpace")}
+          checked={node === WHOLE} testid="cs-chg-whole"
           onPick={pick(WHOLE)} />
         {turns.map((t) => <MenuItem key={t.id} icon={<I.Sparkle size={15} />} checked={node === t.id}
-          label={firstLine(t.text) || tr("Một lượt")} testid="cs-chg-turn" onPick={pick(t.id)} />)}
+          label={firstLine(t.text) || trc("Một lượt", "codeSpace")} testid="cs-chg-turn" onPick={pick(t.id)} />)}
       </MenuList></Popper>}
     </div>
   );
@@ -136,7 +137,8 @@ export function ChangesPane({ sid, active, arg, c, say }: PaneProps) {
   const files = diff && "files" in diff ? diff.files : [];
   const add = files.reduce((n, f) => n + f.add, 0), del = files.reduce((n, f) => n + f.del, 0);
   const mine = turns.find((t) => t.id === node);
-  const name = node === WHOLE ? tr("Cả phiên") : firstLine(mine?.text ?? "") || tr("Một lượt");
+  const name = node === WHOLE ? trc("Cả phiên", "codeSpace")
+    : firstLine(mine?.text ?? "") || trc("Một lượt", "codeSpace");
   const pickable = [...turns].reverse().filter((t) => t.id === node || kept.includes(t.id));
   const open = (p: string) => {
     if (sid === null) return;

@@ -3,8 +3,8 @@ export const LEV_SOLID_VI2EN: Record<string, string> = {
   // Khóa đã ẩn
   "{files} cần khóa đã ẩn. Điền khóa thật vào tệp trong workspace?":
     "{files} needs a hidden key. Put the real key into the file in the workspace?",
-  "Điền khóa": "Fill in key",
-  "Để trống": "Leave blank",
+  "Điền khóa ‹codeSpace›": "Fill in key",
+  "Để trống ‹codeSpace›": "Leave blank",
   "Đã điền khóa vào tệp": "The key is in the file",
   "Đã để trống chỗ của khóa": "The place for the key is left blank",
   "Khóa đã ẩn trong {files} không còn giữ ở trang này nên chỗ đó đang để trống. Hãy tự điền.":
@@ -13,7 +13,7 @@ export const LEV_SOLID_VI2EN: Record<string, string> = {
   "{name} đã đúng như bản này": "{name} already matches this version",
   "{name} trong workspace khác bản vừa so sánh.": "{name} in the workspace differs from the version compared here.",
   "Đã ghi {name}": "{name} saved",
-  "Ghi đè": "Overwrite",
+  "Ghi đè ‹codeSpace›": "Overwrite",
   "Đã bỏ bản này, tệp giữ nguyên": "Version dropped, the file is unchanged",
   "Áp dụng bản sửa này vào tệp {name}": "Apply this edit to {name}",
   "Đã nhờ Levitate áp dụng vào {name}": "Levitate was asked to apply it to {name}",
@@ -36,7 +36,7 @@ export const LEV_SOLID_VI2EN: Record<string, string> = {
     "Could not search conversations on the server, only this device was searched.",
   "Còn phiên cũ hơn chưa tìm tới. Gõ rõ hơn để thu hẹp.": "Older sessions were not searched. Type more to narrow it down.",
   // Khung Tệp
-  "Tìm tệp": "Find files",
+  "Tìm tệp ‹codeSpace›": "Find files",
   "Tệp mới": "New file",
   "Thư mục mới": "New folder",
   "Tạo hoặc tải lên": "Create or upload",
@@ -75,23 +75,23 @@ export const LEV_SOLID_VI2EN: Record<string, string> = {
     "This file was deleted somewhere else. Your edits are still here.",
   "Giữ bản của tôi": "Keep mine",
   "Lấy bản mới": "Take the new version",
-  "So sánh": "Compare",
+  "So sánh ‹codeSpace›": "Compare",
   "Thôi so sánh": "Stop comparing",
   "Bản trên đĩa": "Version on disk",
   "Bản của bạn": "Your version",
-  "Đóng tệp": "Close file",
+  "Đóng tệp ‹codeSpace›": "Close file",
   "Lưu lại tệp này": "Save it again",
   "Lưu thay đổi của {name}?": "Save changes to {name}?",
   "Không lưu thì phần bạn vừa sửa sẽ mất.": "If you do not save, your edits are lost.",
-  "Không lưu": "Do not save",
+  "Không lưu ‹codeSpace›": "Do not save",
   // Khung Thay đổi
   "mới ‹tệp›": "new",
   "đã xóa ‹tệp›": "deleted",
-  "Cả phiên": "Whole session",
+  "Cả phiên ‹codeSpace›": "Whole session",
   "Xem cả phiên": "See the whole session",
-  "Một lượt": "A turn",
+  "Một lượt ‹codeSpace›": "A turn",
   "Dòng {n}": "Line {n}",
-  "Tệp trống.": "The file is empty.",
+  "Tệp trống. ‹codeSpace›": "The file is empty.",
   "Tệp nhị phân, không so sánh theo dòng được.": "Binary file, it cannot be compared by line.",
   "Phiên này chưa đổi tệp nào.": "This session has not changed any files yet.",
   "Lượt này không đổi tệp nào.": "This turn did not change any files.",
@@ -130,4 +130,22 @@ export const LEV_SOLID_VI2EN: Record<string, string> = {
   "Push lên GitHub": "Push to GitHub",
   "Pull từ GitHub": "Pull from GitHub",
   "Workspace, git, pull request": "Workspace, git, pull request",
+  "Lỗi thao tác tệp": "The file action failed",
+  "Thiếu tên tệp.": "The file name is missing.",
+  "Mã băm không hợp lệ.": "Invalid file hash.",
+  "Tệp đã được sửa ở nơi khác sau khi bạn mở.": "The file was changed elsewhere after you opened it.",
+  "Đã có quá nhiều tệp trùng tên này.": "Too many files already have this name.",
+  "Lượt không hợp lệ.": "Invalid turn.",
+  "Khối code này không ghi tên tệp nên chưa biết ghi vào đâu.":
+    "This code block names no file, so there is nowhere to write it.",
 };
+
+/** Câu do máy chủ ghép sẵn (có số, tên nhánh ở giữa). */
+export const LEV_SOLID_RULES_EN: [RegExp, (m: RegExpMatchArray) => string][] = [
+  [/^Còn (\d+) tệp chưa commit\. Commit trước rồi tạo pull request\.$/,
+    (m) => `${m[1]} files are not committed. Commit first, then create the pull request.`],
+  [/^Chưa có gì để tạo pull request: chưa có commit nào khác nhánh (.+)\.$/,
+    (m) => `Nothing to open a pull request for: no commit differs from ${m[1]}.`],
+  [/^Có (\d+) góp ý từ người ngoài repo: bạn tự quyết, Synchro không làm theo$/,
+    (m) => `${m[1]} comments from people outside the repository: you decide, Synchro does not act on them`],
+];

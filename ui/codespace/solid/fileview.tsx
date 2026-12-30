@@ -6,7 +6,7 @@ import dynamic from "next/dynamic";
 import { useEffect } from "react";
 import type { Monaco as MonacoApi } from "@monaco-editor/react";
 import * as I from "../../icons";
-import { tf, tr } from "../../i18n";
+import { tf, tr, trc } from "../../i18n";
 import { Dialog } from "../attach";
 import { useHostDark } from "../modelicon";
 import {
@@ -56,14 +56,14 @@ function Clash({ sid, d, say }: { sid: number; d: FileDoc; say: Say }) {
       <div className="cs-clash-b">
         {now.gone ? <>
           <button type="button" className="cs-chip" data-testid="cs-clash-theirs" onClick={() => dropDoc(sid, d.path)}>
-            {tr("Đóng tệp")}</button>
+            {trc("Đóng tệp", "codeSpace")}</button>
           <button type="button" className="cs-chip" data-primary data-testid="cs-clash-mine"
             onClick={() => void settle(sid, d.path, true, say)}>{tr("Lưu lại tệp này")}</button>
         </> : <>
           {now.content !== undefined && !now.truncated && (
             <button type="button" className="cs-chip" data-testid="cs-clash-compare" aria-pressed={!!d.compare}
               onClick={() => compareDoc(sid, d.path, !d.compare)}>
-              {d.compare ? tr("Thôi so sánh") : tr("So sánh")}</button>
+              {d.compare ? tr("Thôi so sánh") : trc("So sánh", "codeSpace")}</button>
           )}
           <button type="button" className="cs-chip" data-testid="cs-clash-theirs"
             onClick={() => void settle(sid, d.path, false, say)}>{tr("Lấy bản mới")}</button>
@@ -124,7 +124,7 @@ export function CloseAsk({ say }: { say: Say }) {
       <div className="cs-row-btns">
         <button type="button" className="cs-chip" onClick={go("stay")}>{tr("Hủy")}</button>
         <button type="button" className="cs-chip" data-testid="cs-close-drop" onClick={go("drop")}>
-          {tr("Không lưu")}</button>
+          {trc("Không lưu", "codeSpace")}</button>
         <button type="button" className="cs-chip" data-primary data-testid="cs-close-save" autoFocus
           onClick={go("save")}>{tr("Lưu")}</button>
       </div>

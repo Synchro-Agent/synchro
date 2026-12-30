@@ -4,7 +4,7 @@
 // hoặc tệp đang mở, mỗi tệp một thẻ trên dải thẻ của khung bên phải.
 import { type DragEvent, type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import * as I from "../../icons";
-import { tf, tr } from "../../i18n";
+import { tf, tr, trc } from "../../i18n";
 import { WORK } from "../../../shared/workroot";
 import { isAway } from "../../clickaway";
 import { useCodeUi, wsOp } from "../../wsclient";
@@ -243,7 +243,8 @@ function Tree({ sid, on, say, desk }: { sid: number; on: boolean; say: Say; desk
     <div className="fp-tree" onDragOver={over} onDrop={drop} data-hot={into === ROOT || undefined}
       onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setInto(null); }}>
       <div className="fp-search"><I.Search size={14} />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("Tìm tệp")} aria-label={tr("Tìm tệp")}
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={trc("Tìm tệp", "codeSpace")}
+          aria-label={trc("Tìm tệp", "codeSpace")}
           onKeyDown={(e) => { if (e.key === "Escape" && q) { e.stopPropagation(); setQ(""); } }} />
         <button type="button" className="icon-btn" onClick={t.refresh} aria-label={tr("Làm mới")}
           title={tr("Làm mới")}><I.Retry size={13} /></button>
