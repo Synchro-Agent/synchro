@@ -30,6 +30,8 @@ export class PanelRig {
   constructor(private name: string, chat: string) {
     this.handlers.set("panel:view", () => ({ chat }));
     this.handlers.set("panel:space", () => (chat.startsWith("code-") ? "levitate" : "chat"));
+    // Chưa có trang Levitate nào gửi màu: khung dùng bộ màu của chính nó.
+    this.handlers.set("panel:palette", () => null);
   }
   private get base() {
     return this.name.startsWith("/") ? this.name : `/panels/${this.name}`;
@@ -52,7 +54,10 @@ export class PanelRig {
     const fileOf = (p: string) => p === `${base}/main.js` || p === `${base}/main.css` ? path.join(js, path.basename(p))
       : p === "/_shared/tokens.css" ? path.join(ROOT, "../app/_shell/tokens.css")
         : p.startsWith("/_shared/fonts/") ? path.join(ROOT, "../public/fonts", path.basename(p))
-          : path.join(ROOT, "ui", p);
+          // Như scripts/bundle.mjs: phông của trang Levitate nằm chung chỗ với phông của khung.
+          : /^\/kit\/levitate\/GoogleSansFlex/.test(p)
+            ? path.join(ROOT, "../public/code-space/fonts", path.basename(p))
+            : path.join(ROOT, "ui", p);
     this.srv = http.createServer(async (req, res) => {
       const p = new URL(req.url ?? "/", "http://x").pathname;
       if (p === "/ipc") {
