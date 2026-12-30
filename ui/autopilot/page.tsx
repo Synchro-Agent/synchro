@@ -230,7 +230,8 @@ export function AutopilotPage({ say, onOpenChat, workbar, lead, notice, sideOpen
           <button type="button" className="icon-btn" aria-label={tr("Đóng")} onClick={() => setFind(null)}>
             <I.X size={14} /></button></label>)}
       {!fresh && <button type="button" className="btn dark" aria-label={trc("Việc mới", "autopilot")}
-        data-tip={`${trc("Việc mới", "autopilot")}  N`} onClick={pickNew}><I.Plus size={16} /><span>{trc("Việc mới", "autopilot")}</span></button>}
+        data-tip={`${trc("Việc mới", "autopilot")}  N`} onClick={pickNew}><I.Plus size={16} />
+        <span>{trc("Việc mới", "autopilot")}</span></button>}
       {workbar}
     </header>
     {notice}
@@ -245,10 +246,12 @@ export function AutopilotPage({ say, onOpenChat, workbar, lead, notice, sideOpen
             : trc("Mọi việc", "autopilot")}>
             {view === "jobs" && <BoardBar n={ap.tasks.data ? tasks.length : null} range={range} setRange={setRange}
               bulk={bulkJobs} />}
-            <div className="au-ls" ref={list} onPointerLeave={() => dim.current?.(null)} onPointerOver={(e) => {
-              if (e.pointerType !== "mouse") return;
-              dim.current?.((e.target as HTMLElement).closest<HTMLElement>("[data-j]")?.dataset.j ?? null);
-            }}>
+            {/* key: các dòng chỉ vẽ lại khi dữ liệu của chính nó đổi, nên đổi ngôn ngữ thì dựng lại cả danh sách. */}
+            <div key={lang} className="au-ls" ref={list} onPointerLeave={() => dim.current?.(null)}
+              onPointerOver={(e) => {
+                if (e.pointerType !== "mouse") return;
+                dim.current?.((e.target as HTMLElement).closest<HTMLElement>("[data-j]")?.dataset.j ?? null);
+              }}>
               {view === "jobs" ? (ap.tasks.data
                 ? tasks.length ? <Board tasks={jobs} needs={needs} view={ap.view.data} now={now} range={range}
                   wide={wide} bulk={bulkJobs} sel={opened?.k === "job" ? opened.id : ""} onFlip={flip}

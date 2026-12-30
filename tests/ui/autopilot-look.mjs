@@ -242,7 +242,7 @@ const server = http.createServer(async (rq, r) => {
   let body = ""; for await (const c of rq) body += c;
   const send = (code, type, b) => { r.writeHead(code, { "content-type": type }); r.end(b); };
   if (u.pathname === "/") return send(200, "text/html; charset=utf-8",
-    `<!doctype html><html lang="vi" data-theme="${u.searchParams.get("theme") ?? "light"}"><head>
+    `<!doctype html><html lang="vi" data-tips="js" data-theme="${u.searchParams.get("theme") ?? "light"}"><head>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>${CSS}</style></head><body><div id="app"></div><script src="/b/main.js"></script></body></html>`);
   if (u.pathname.startsWith("/b/")) {

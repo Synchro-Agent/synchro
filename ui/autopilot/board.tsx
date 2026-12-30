@@ -29,7 +29,7 @@ function Next({ t }: { t: Task }) {
   const zone = t.schedule.tz, at = zoned(zone, t.next_run_at), today = zoned(zone, Date.now()).day;
   const soon = zoned(zone, Date.now() + 86_400_000).day === at.day;
   return <><b>{at.hm}</b><span>{at.day === today ? tf("còn {t}", { t: rest(t.next_run_at) })
-    : soon ? tr("ngày mai") : dm(t.next_run_at)}</span></>;
+    : soon ? trc("ngày mai", "autopilot") : dm(t.next_run_at)}</span></>;
 }
 
 const JobRow = memo(function JobRow({ t, need, latest, ticks, range, now, wide, on, pick, picked, onOpen, onFlip }: {
