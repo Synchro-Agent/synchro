@@ -106,7 +106,8 @@ async function effectsOf(b: Record<string, unknown>) {
 function dictsOf(u: UserRow, b: Record<string, unknown>) {
   const list = (Array.isArray(b.dicts) ? b.dicts : []).map((d: { id?: unknown; version?: unknown }) => ({ pronunciation_dictionary_id: str(d.id, 60), version_id: str(d.version, 60) }))
     // Từ điển không còn của người này (của người khác, đã lưu trữ) thì đọc bình thường, không chặn cả lần đọc.
-    .filter((d) => d.version_id && dictOpenTo(d.pronunciation_dictionary_id, u)).slice(0, 3);
+    .filter((d) => d.version_id && d.pronunciation_dictionary_id && dictOpenTo(d.pronunciation_dictionary_id, u))
+    .slice(0, 3);
   return list.length ? list : undefined;
 }
 // Định dạng có vang / lệch kênh cần âm thanh stereo: PCM / μ-law không dùng được với hiệu ứng đó.
