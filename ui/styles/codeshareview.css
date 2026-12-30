@@ -1,0 +1,96 @@
+@layer properties, theme, base, components, utilities, syn, syn-over;
+/* Phiên Levitate được chia sẻ: trang công khai và bản xem trước trong hộp thoại. Dáng Levitate qua vài biến ở .cv;
+   trong hộp thoại, màu theo thế giới đang chọn vì --cv-* lấy từ token của nơi chứa nó. */
+@layer syn {
+  .cv, .cv-thread {
+    --cv-line: var(--border); --cv-soft: var(--bg-2, var(--secondary));
+    --cv-dim: var(--text-2, var(--muted-foreground));
+    --cv-r: 12px; --cv-add: #1a7f4b; --cv-del: #c2413b;
+  }
+  :is([data-theme="dark"], .dark) :is(.cv, .cv-thread) { --cv-add: #5cc88d; --cv-del: #f08a84; }
+  .cv-page {
+    box-sizing: border-box; max-width: 780px; min-height: 100dvh; margin: 0 auto; padding: 18px 24px 40px;
+    display: flex; flex-direction: column; color: var(--text); font-family: "Be Vietnam Pro", system-ui, sans-serif;
+    font-size: 15px; font-weight: 360; line-height: 24px;
+  }
+  .cv-top { display: flex; align-items: center; justify-content: space-between; min-height: 32px; }
+  .cv-name { font-size: 14px; font-weight: 420; letter-spacing: -.01em; }
+  .cv-page h1 { margin: 36px 0 0; font-size: 24px; font-weight: 420; line-height: 32px; letter-spacing: -.02em;
+    overflow-wrap: anywhere; }
+  .cv-at { margin: 6px 0 28px; color: var(--cv-dim); font-size: 13px; }
+  .cv-thread { display: flex; flex-direction: column; gap: 26px; min-width: 0; }
+  .cv-u, .cv-a { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  .cv-u { align-items: flex-end; }
+  .cv-user { max-width: 82%; padding: 9px 14px; border-radius: 16px; background: var(--cv-soft); white-space: pre-wrap;
+    overflow-wrap: anywhere; }
+  .cv-a > .cv-user { align-self: flex-end; }
+  .cv-md { min-width: 0; font: inherit; overflow-wrap: anywhere; }
+  .cv-mut { color: var(--cv-dim); font-size: 12.5px; }
+  .cv-u > .cv-mut { margin: 0; }
+  .cv-ic { flex: none; color: var(--cv-dim); }
+  .cv-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+  .cv-steps { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; color: var(--cv-dim);
+    font-size: 13px; line-height: 20px; list-style: none; }
+  .cv-steps li { position: relative; display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .cv-steps code { min-width: 0; overflow: hidden; padding: 0; background: none; color: inherit; font-size: 12.5px;
+    text-overflow: ellipsis; white-space: nowrap; }
+  .cv-steps li[data-bad] .cv-ic { color: var(--cv-del); }
+
+  .cv-box { min-width: 0; border: 1px solid var(--cv-line); border-radius: var(--cv-r); font-size: 13.5px;
+    line-height: 20px; overflow: hidden; }
+  .cv-box > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 14px; }
+  .cv-box > header + * { border-top: 1px solid var(--cv-line); }
+  .cv-file + .cv-file { border-top: 1px solid var(--cv-line); }
+  .cv-file-h { box-sizing: border-box; display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px;
+    padding: 6px 14px; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
+  button.cv-file-h { cursor: pointer; }
+  button.cv-file-h:hover, .cv-more:hover { background: var(--cv-soft); }
+  [aria-expanded="true"] > .cv-ic:first-child { transform: rotate(90deg); }
+  .cv-path { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cv-file-h > .cv-mut { flex: none; }
+  .cv-count { display: inline-flex; flex: none; gap: 6px; margin-left: auto; font-size: 12.5px;
+    font-variant-numeric: tabular-nums; }
+  .cv-count b { color: var(--cv-add); font-weight: inherit; }
+  .cv-count i { color: var(--cv-del); font-style: normal; }
+  .cv-diff { border-top: 1px solid var(--cv-line); overflow-x: auto; }
+  .cv-diff pre { width: max-content; min-width: 100%; margin: 0; padding: 6px 0; border: 0; border-radius: 0;
+    background: none; font: 12px/19px ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre; tab-size: 2; }
+  .cv-diff pre > span { display: block; padding: 0 14px; }
+  .cv-diff .cv-hunk { color: var(--cv-dim); }
+  .cv-diff [data-l="add"] { background: color-mix(in srgb, var(--cv-add) 13%, transparent); }
+  .cv-diff [data-l="del"] { background: color-mix(in srgb, var(--cv-del) 12%, transparent); }
+  .cv-diff > p { margin: 0; padding: 4px 14px 8px; }
+  .cv-more { display: block; width: 100%; padding: 8px 14px; border: 0; border-top: 1px solid var(--cv-line);
+    background: none; color: var(--cv-dim); font: inherit; text-align: left; cursor: pointer; }
+  .cv-list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 10px 14px;
+    border-top: 1px solid var(--cv-line); list-style: none; }
+  .cv-list li { display: flex; gap: 8px; overflow-wrap: anywhere; }
+  .cv-list .cv-ic { margin-top: 2px; }
+  .cv-team { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; padding: 9px 14px; }
+  .cv-ask { padding: 10px 14px; }
+  .cv-ask p { margin: 0; overflow-wrap: anywhere; }
+  .cv-ask .cv-ans { margin-top: 4px; color: var(--cv-dim); }
+  .cv-box > summary { padding: 9px 14px; cursor: pointer; }
+  .cv-att { max-height: 320px; margin: 0; padding: 10px 14px; border: 0; border-top: 1px solid var(--cv-line);
+    border-radius: 0; background: none; overflow: auto; font: 12px/19px ui-monospace, SFMono-Regular, Menlo, monospace;
+    white-space: pre-wrap; overflow-wrap: anywhere; }
+  .cv-img { max-width: min(100%, 420px); height: auto; border: 1px solid var(--cv-line); border-radius: var(--cv-r); }
+
+  .cv-foot { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: space-between; margin-top: 48px;
+    padding-top: 16px; border-top: 1px solid var(--cv-line); color: var(--cv-dim);
+    font-size: 12.5px; line-height: 20px; }
+  .cv-link { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline;
+    text-underline-offset: 2px; cursor: pointer; }
+  .cv-form { display: flex; flex: 1 1 260px; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .cv-form input { box-sizing: border-box; flex: 1; min-width: 0; height: 30px; padding: 0 10px;
+    border: 1px solid var(--cv-line); border-radius: 8px; background: transparent; color: var(--text); font: inherit; }
+  @media (max-width: 600px) {
+    .cv-page { padding-inline: 16px; }
+    .cv-page h1 { margin-top: 24px; font-size: 21px; line-height: 28px; }
+    .cv-user { max-width: 90%; }
+    button.cv-file-h { min-height: 44px; }
+    .cv-link { min-height: 32px; }
+    .cv-form input { height: 40px; font-size: 16px; }
+  }
+}

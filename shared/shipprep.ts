@@ -3,7 +3,9 @@
 import {
   fixable, fixPaths, isTextMime, outsideOf, putHead, shipHead, shipMime, svgPage,
 } from "./shippack";
-import { scanSecrets, type EnvValue, type SecretHit } from "./secretscan";
+import { envValues, scanSecrets, type EnvValue, type SecretHit } from "./secretscan";
+import type { ShipReader } from "./shipcollect";
+import type { ShipLook } from "./shipwalk.cjs";
 
 export type Hit = SecretHit & { file: string };
 export type Prepared = {
@@ -64,4 +66,9 @@ export function prepare(
     files.push({ p: entry, mime: "text/html", body: enc.encode(putHead(svgPage(textOf(f.body)), head)) });
   }
   return { files, entry, hits, outside: [...out].sort().slice(0, 30), title, pages: Math.max(1, html.length) };
+}
+/** Giá trị trong các tệp .env của dự án, đọc ngay nơi dự án nằm, để tìm chúng trong thứ sắp công khai. */
+export async function envOf(r: ShipReader, look: Pick<ShipLook, "env">): Promise<EnvValue[]> {
+  const got = await r.read(look.env.map((p) => ({ p, s: 60_000 })));
+  return [...got.values()].flatMap((b) => envValues(textOf(b)));
 }

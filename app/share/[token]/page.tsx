@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { publicShare, shareForView } from "../../../server/sharestore";
+import { countView, publicShare, shareForView } from "../../../server/sharestore";
+import { CodeShareView } from "../../../ui/codeshareview";
 import { ShareView } from "../../../ui/shareview";
 
 export const dynamic = "force-dynamic";
@@ -15,5 +16,15 @@ export async function generateMetadata({ params }: P): Promise<Metadata> {
 export default async function SharePage({ params }: P) {
   const token = (await params).token, s = await shareForView(token);
   if (!s) notFound();
+  countView(token);
+  // Bản chia sẻ của Levitate mang đúng phông của Levitate.
+  if (s.snap.kind === "code") {
+    return (
+      <>
+        <link rel="stylesheet" href="/code-space/fonts/fonts.css" precedence="default" />
+        <CodeShareView snap={s.snap} at={s.at} token={token} />
+      </>
+    );
+  }
   return <ShareView snap={s.snap} at={s.at} token={token} />;
 }

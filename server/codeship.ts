@@ -13,10 +13,10 @@ import { AppError } from "./appstore";
 import { shareImageData } from "./artimg";
 import { AuthError, needDisk, VERIFY_FIRST, verifyLocked, type UserRow } from "./authstore";
 import { externalImageUrls, swapUrls } from "../shared/artdoc";
-import { envValues, type EnvValue } from "../shared/secretscan";
+import type { EnvValue } from "../shared/secretscan";
 import { collect, ShipError, type Collected, type ShipReader } from "../shared/shipcollect";
 import { BASE_MARK, buildSteps, fixable, manifestText, planShip, type ShipPlan } from "../shared/shippack";
-import { prepare, textOf, type Hit } from "../shared/shipprep";
+import { envOf, prepare, textOf, type Hit } from "../shared/shipprep";
 import type { ShipBuildState, ShipCheck, ShipSite } from "../shared/types/ship";
 import type { HashFile, ShipChunk, ShipLook, WalkFile } from "../shared/shipwalk.cjs";
 import { exec, requireWs, sdir } from "./workspace";
@@ -64,10 +64,6 @@ export function cloudReader(u: string, sid: number): ShipReader {
   };
 }
 export const lookCloud = (u: string, sid: number) => run<ShipLook>(u, sid, { op: "look" });
-export async function envOf(r: ShipReader, look: ShipLook): Promise<EnvValue[]> {
-  const got = await r.read(look.env.map((p) => ({ p, s: 60_000 })));
-  return [...got.values()].flatMap((b) => envValues(textOf(b)));
-}
 
 // ------------------------------------------------------------------ trạng thái và kế hoạch
 export function siteState(uid: string, sid: number): ShipSite | null {
@@ -187,9 +183,11 @@ const env={...process.env,CI:"1",NO_COLOR:"1",FORCE_COLOR:"0"};delete env.NODE_E
 const c=spawn(steps[i][0],steps[i].slice(1),{cwd:dir,env,stdio:["ignore","pipe","pipe"]});
 c.stdout.on("data",w);c.stderr.on("data",w);c.on("error",e=>{w(String(e.message)+"\\n");end(127)});
 c.on("close",k=>k===0?go(i+1):end(k==null?1:k))};go(0);`;
+// Chờ tiến trình dựng ghi dòng trạng thái đầu tiên rồi mới trả lời: hỏi sớm hơn thì hộp thoại tưởng chưa dựng gì.
 const START = `const{spawn}=require("child_process"),fs=require("fs");fs.mkdirSync(".synchro/ship",{recursive:true});
 fs.rmSync(".synchro/ship/build.json",{force:true});
-const c=spawn(process.execPath,["-e",process.argv[1],process.argv[2]],{detached:true,stdio:"ignore"});c.unref();`;
+const c=spawn(process.execPath,["-e",process.argv[1],process.argv[2]],{detached:true,stdio:"ignore"});c.unref();
+const t=Date.now(),w=setInterval(()=>{if(fs.existsSync(".synchro/ship/build.json")||Date.now()-t>20000)clearInterval(w)},30);`;
 const READ = `const fs=require("fs");let s=null,t="";
 try{s=JSON.parse(fs.readFileSync(".synchro/ship/build.json","utf8"))}catch{}
 try{const f=fs.openSync(".synchro/ship/build.log","r"),n=fs.fstatSync(f).size,k=Math.min(n,24000),b=Buffer.alloc(k);

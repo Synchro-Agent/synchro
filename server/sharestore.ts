@@ -8,18 +8,20 @@ import { shareImageData } from "./artimg";
 import { sendMail } from "./mailer";
 import { inlineSnapImages, SHARE_LIMITS, snapshotOf, type ShareSnap } from "./sharesnap";
 
-export type ShareRow = { token: string; user_id: string; conv: string; title: string; snap: string; size: number; created_at: number; updated_at: number };
-export type ShareInfo = { token: string; conv: string; title: string; size: number; createdAt: number; updatedAt: number };
+export type ShareRow = { token: string; user_id: string; conv: string; title: string; snap: string; size: number; created_at: number; updated_at: number; expires_at: number | null; views: number };
+export type ShareInfo = { token: string; conv: string; title: string; size: number; createdAt: number; updatedAt: number; expiresAt: number | null; views: number };
 
 // Bảng shares, share_reports: db/migrations/001_baseline.sql (bộ chạy migration tạo khi mở cơ sở dữ liệu).
 function t() {
   return db();
 }
-const info = (r: ShareRow): ShareInfo => ({ token: r.token, conv: r.conv, title: r.title, size: r.size, createdAt: r.created_at, updatedAt: r.updated_at });
+const info = (r: ShareRow): ShareInfo => ({ token: r.token, conv: r.conv, title: r.title, size: r.size, createdAt: r.created_at, updatedAt: r.updated_at, expiresAt: r.expires_at, views: r.views });
+/** Bản đã hết hạn coi như không có, kể cả trước khi việc dọn hằng ngày xóa nó. */
+const LIVE = "(expires_at IS NULL OR expires_at > ?)";
 const okConv = (conv: unknown) => { const c = String(conv ?? ""); if (!/^[\w-]{1,64}$/.test(c)) throw new AuthError("Đoạn chat không hợp lệ.", 400); return c; };
 
-export const listShares = (uid: string): ShareInfo[] => (t().prepare("SELECT * FROM shares WHERE user_id = ? ORDER BY updated_at DESC").all(uid) as ShareRow[]).map(info);
-export const shareOfConv = (uid: string, conv: string): ShareInfo | null => { const r = t().prepare("SELECT * FROM shares WHERE user_id = ? AND conv = ?").get(uid, okConv(conv)) as ShareRow | undefined; return r ? info(r) : null; };
+export const listShares = (uid: string): ShareInfo[] => (t().prepare(`SELECT * FROM shares WHERE user_id = ? AND ${LIVE} ORDER BY updated_at DESC`).all(uid, Date.now()) as ShareRow[]).map(info);
+export const shareOfConv = (uid: string, conv: string): ShareInfo | null => { const r = t().prepare(`SELECT * FROM shares WHERE user_id = ? AND conv = ? AND ${LIVE}`).get(uid, okConv(conv), Date.now()) as ShareRow | undefined; return r ? info(r) : null; };
 
 // Người xem bản chia sẻ chưa đăng nhập nên không đi qua /api/artimg được, và khung artifact chỉ cho ảnh nhúng (CSP chặn đường gửi dữ liệu ra ngoài):
 // nhúng ảnh ngoài vào bản chụp ngay ở máy chủ. Người xem cũng không phải gọi tới trang ảnh của bên thứ ba, ảnh gốc bị xóa thì bản chia sẻ vẫn còn.
@@ -29,7 +31,10 @@ async function withImages(snap: ShareSnap, ms?: number, uid?: string): Promise<S
   return { ...r.snap, imgs: { missing: r.skipped } };
 }
 
-function storeShare(uid: string, conv: string, snap: ShareSnap): ShareInfo {
+/** Lưu bản chụp; liên kết đang có giữ nguyên địa chỉ. expires: mốc hết hạn, null là không hạn. */
+export function storeShare(uid: string, conv: string, snap: ShareSnap, expires: number | null = null): ShareInfo {
+  // Bản cũ đã hết hạn: liên kết mới phải có địa chỉ mới, địa chỉ cũ đã báo là không còn.
+  t().prepare("DELETE FROM shares WHERE user_id = ? AND conv = ? AND expires_at <= ?").run(uid, conv, Date.now());
   if (!snap.msgs.some((m) => m.segs.length)) throw new AuthError("Đoạn chat chưa có nội dung để chia sẻ.", 400);
   const json = JSON.stringify(snap), size = Buffer.byteLength(json);
   if (size > SHARE_LIMITS.withImages) throw new AuthError("Đoạn chat quá lớn để chia sẻ.", 413);
@@ -38,8 +43,10 @@ function storeShare(uid: string, conv: string, snap: ShareSnap): ShareInfo {
   const used = d.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(size), 0) AS b FROM shares WHERE user_id = ? AND conv != ?").get(uid, conv) as { n: number; b: number };
   if (used.n >= SHARE_LIMITS.perUser) throw new AuthError("Bạn đang chia sẻ quá nhiều đoạn chat. Hãy dừng bớt trong Cài đặt → Quyền riêng tư.", 429);
   if (used.b + size > SHARE_LIMITS.totalBytes) throw new AuthError("Các bản chia sẻ đã dùng hết dung lượng. Hãy dừng bớt trong Cài đặt → Quyền riêng tư.", 413);
-  if (cur) d.prepare("UPDATE shares SET title = ?, snap = ?, size = ?, updated_at = ? WHERE token = ?").run(snap.title, json, size, now, cur.token);
-  else d.prepare("INSERT INTO shares (token, user_id, conv, title, snap, size, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").run(crypto.randomBytes(24).toString("base64url"), uid, conv, snap.title, json, size, now, now);
+  if (cur) d.prepare("UPDATE shares SET title = ?, snap = ?, size = ?, updated_at = ?, expires_at = ? WHERE token = ?")
+    .run(snap.title, json, size, now, expires, cur.token);
+  else d.prepare("INSERT INTO shares (token, user_id, conv, title, snap, size, created_at, updated_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
+    .run(crypto.randomBytes(24).toString("base64url"), uid, conv, snap.title, json, size, now, now, expires);
   return shareOfConv(uid, conv)!;
 }
 
@@ -55,7 +62,7 @@ export async function putShare(uid: string, convIn: unknown, title: unknown, msg
 /** Bản chụp tạo trước khi có việc nhúng ảnh: nhúng một lần khi có người mở, giữ nguyên mốc thời gian của bản chụp. Lỗi thì vẫn trả bản cũ. */
 export async function shareForView(token: string) {
   const s = publicShare(token);
-  if (!s || s.snap.imgs) return s;
+  if (!s || s.snap.imgs || s.snap.kind) return s;
   try {
     // Người xem đang đợi trang: chờ ảnh ngắn hơn lúc tạo.
     const snap = await withImages(s.snap, 12_000), json = JSON.stringify(snap), size = Buffer.byteLength(json);
@@ -67,16 +74,24 @@ export async function shareForView(token: string) {
 /** Trang công khai: chỉ trả bản chụp và mốc thời gian, không có gì về chủ sở hữu. */
 export function publicShare(token: string): { snap: ShareSnap; at: number } | null {
   if (!/^[\w-]{20,64}$/.test(token)) return null;
-  const r = t().prepare("SELECT snap, updated_at FROM shares WHERE token = ?").get(token) as { snap: string; updated_at: number } | undefined;
+  const r = t().prepare(`SELECT snap, updated_at FROM shares WHERE token = ? AND ${LIVE}`).get(token, Date.now()) as { snap: string; updated_at: number } | undefined;
   if (!r) return null;
   try { return { snap: JSON.parse(r.snap) as ShareSnap, at: r.updated_at }; } catch { return null; }
 }
+
+/** Đếm lượt mở trang chia sẻ; chủ nhìn thấy trong hộp thoại Chia sẻ phiên. */
+export const countView = (token: string) => t().prepare("UPDATE shares SET views = views + 1 WHERE token = ?").run(token);
+/** Đổi hạn mà không chụp lại nội dung. */
+export const setExpiry = (uid: string, conv: string, expires: number | null) =>
+  t().prepare("UPDATE shares SET expires_at = ? WHERE user_id = ? AND conv = ?").run(expires, uid, okConv(conv)).changes > 0;
+/** Việc dọn hằng ngày: xóa hẳn bản chụp đã hết hạn. */
+export const sweepShares = (now = Date.now()) => t().prepare("DELETE FROM shares WHERE expires_at <= ?").run(now).changes;
 
 /** Chủ của liên kết khi bản chụp thật sự chứa đoạn mã sơ đồ này (artifact D2 hoặc khối ```d2 trong câu trả lời), không thì null.
  *  Trang chia sẻ dùng để vẽ sơ đồ chưa có trong bộ nhớ đệm cho người xem chưa đăng nhập, chỉ với nội dung chủ liên kết đã chia sẻ. */
 export function shareOwnerWithCode(token: string, code: string): string | null {
   if (!/^[\w-]{20,64}$/.test(token) || !code.trim()) return null;
-  const r = t().prepare("SELECT user_id, snap FROM shares WHERE token = ?").get(token) as { user_id: string; snap: string } | undefined;
+  const r = t().prepare(`SELECT user_id, snap FROM shares WHERE token = ? AND ${LIVE}`).get(token, Date.now()) as { user_id: string; snap: string } | undefined;
   if (!r) return null;
   try {
     const snap = JSON.parse(r.snap) as ShareSnap;

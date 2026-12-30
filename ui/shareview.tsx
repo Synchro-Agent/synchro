@@ -69,7 +69,8 @@ export function ShareView({ snap, at, token }: { snap: ShareSnap; at: number; to
               ? m.segs.map((s, k) => (s.k === "text" ? <div key={k} className="user-msg sh-utext" data-notr>{s.t}</div> : null))
               : <div className="ai-msg">{m.segs.map((s, k) => (s.k === "text" ? <Markdown key={k} text={s.t} say={noop} viz />
                 : s.k === "art" ? <ArtSeg key={k} s={s} />
-                : <p key={k} className="sh-note">{tr("Phiên bản cũ của")} “<span data-notr>{s.title}</span>”, {tr("bản mới nhất ở phía dưới.")}</p>))}</div>}
+                : s.k === "old" ? <p key={k} className="sh-note">{tr("Phiên bản cũ của")} “<span data-notr>{s.title}</span>”, {tr("bản mới nhất ở phía dưới.")}</p>
+                : null))}</div>}
             {!!(m.files || m.outs) && <p className="sh-note">{m.files ? `${m.files} ${tr("tệp đính kèm")}` : `${m.outs} ${tr("tệp đã tạo")}`} {tr("không có trong bản chia sẻ.")}</p>}
           </section>
         ))}
