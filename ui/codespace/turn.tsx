@@ -280,6 +280,9 @@ export function AgentTurn({ n, live, onAnswer, onAsk, say, ws, view, thinking, d
   const nSteps = steps.filter((x) => x.k === "tool" && x.name !== "update_plan").length;
   const worked = folded && n.done && nSteps > 0;
   const shutNow = worked && shut;
+  const teamCard = n.orch && <TeamCard s={n.orch} live={running} say={say} onReview={onReview && ((p) => onReview(p, n.id))}
+    hold={running && steps.some((x) => (x.k === "ask" || x.k === "question") && x.state === "wait")}
+    onRetry={running ? undefined : onAsk} />;
   const body = (
     <div className="cs-steps" onClickCapture={mine("steps")}>
       {blocks.map((b, i) => {
@@ -313,8 +316,7 @@ export function AgentTurn({ n, live, onAnswer, onAsk, say, ws, view, thinking, d
     <Steady box={box} mark={`${running} ${folded} ${open} ${shutNow}`}>
     <div data-testid="agent-response" className="cs-agent" aria-busy={running} ref={box}>
       <Phases n={n} />
-      {n.orch && !folded && <div data-cs-folds="" onClickCapture={mine("line")}>
-        <TeamCard s={n.orch} live={running} /></div>}
+      {n.orch && !folded && <div data-cs-folds="" onClickCapture={mine("line")}>{teamCard}</div>}
       {worked && (
         <button type="button" data-testid="worked-for-collapsible" className="cs-worked" aria-expanded={!shut}
           onClick={() => setPick(!shut)}>
@@ -327,7 +329,7 @@ export function AgentTurn({ n, live, onAnswer, onAsk, say, ws, view, thinking, d
       {folded ? (
         <TurnLine n={n} fold={fold} team={team} open={open} setOpen={setOpen} onReview={onReview} sid={sid}
           tool={(t) => <Tool t={t} live={false} verbose={false} sid={sid} />}
-          teamCard={n.orch && <TeamCard s={n.orch} live={false} />} />
+          teamCard={teamCard} />
       ) : <>
         <LivePlan n={n} open={open} setOpen={setOpen} />
         <LiveFiles steps={steps} />

@@ -4,7 +4,7 @@
 // nhanh, luôn có chỗ gõ ý khác, Bỏ qua thì model tự chọn. Trả lời xong thì thẻ còn một dòng, bấm để xem lại.
 import { useEffect, useId, useRef, useState } from "react";
 import * as I from "../../icons";
-import { tf, tr } from "../../i18n";
+import { tf, tr, trc } from "../../i18n";
 import { ASK_GONE } from "../../codesync";
 import type { AskA, AskQ } from "../../../shared/types/agent";
 import { SKIP_TEXT } from "../../askcard";
@@ -17,7 +17,7 @@ const drafts = new Map<string, { at: number; a: (AskA | undefined)[] }>();
 function Done({ qs, a, state }: { qs: AskQ[]; a?: AskA[]; state: "ok" | "skip" | "gone" | "old" }) {
   const [open, setOpen] = useState(false);
   const id = useId();
-  const line = state === "ok" ? <>{tr("Bạn chọn:")} <b data-notr>{summary(a)}</b></>
+  const line = state === "ok" ? <>{trc("Bạn chọn:", "Levitate")} <b data-notr>{summary(a)}</b></>
     : state === "skip" ? tr("Bạn đã bỏ qua câu hỏi, model tự chọn.")
       : state === "old" ? tr("Câu hỏi của lượt trước") : tr("Câu hỏi không còn chờ trả lời.");
   return (
@@ -131,7 +131,7 @@ export function QuestionCard({ id, qs, state, a, onSend }: {
             onClick={() => go()}>{sending ? tr("Đang gửi…") : tr("Gửi")}</button>
         ) : (
           <button type="button" className="cs-q-b" data-primary data-testid="cs-question-next" disabled={off || !answered(cur)}
-            onClick={() => go()}>{tr("Tiếp")}</button>
+            onClick={() => go()}>{trc("Tiếp", "thẻ hỏi")}</button>
         )}
       </div>
       {err && <div className="cs-ask-s" role="alert">{tr(err)}</div>}

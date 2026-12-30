@@ -63,9 +63,9 @@ export async function openLev(entry, { port, api = () => undefined, name = "lev"
     c ? n.pass++ : n.fail++;
     console.log(c ? "  ✓" : "  ✗", what, c ? "" : JSON.stringify(x ?? null).slice(0, 700));
   };
-  // data-ag-cs-theme là dấu Prism tự ghi khi chạy; thiếu nó thì thẻ của Prism luôn mang màu tối.
-  const theme = (v) => ev(`window.applyHostTheme("${v}"); document.documentElement.dataset.theme = "${v}";
-    document.documentElement.dataset.agCsTheme = "${v}"`);
+  // Prism tự ghi hai dấu này khi chạy; thiếu chúng thì thẻ của Prism luôn mang màu tối. world: bảng màu của Prism.
+  const theme = (v, world = "obsidian") => ev(`window.applyHostTheme("${v}"); document.documentElement.dataset.theme = "${v}";
+    Object.assign(document.documentElement.dataset, { agCsTheme: "${v}", agCsPalette: "${world}" })`);
   const open = async () => {
     await t.P("Page.navigate", { url: `http://127.0.0.1:${srv.address().port}/code` });
     if (!await until("!!window.ready", 30000)) throw new Error("trang không dựng được: " + t.logs.join(" | "));
