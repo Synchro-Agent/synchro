@@ -81,6 +81,14 @@ try {
     await lab.type(".sx-paper", STORY);
     ok(await t.ev(`[...CSS.highlights.get("sx-tag")].every((r) => String(r).startsWith("["))`),
       "dán đè đúng chữ cũ: gạch chân vẫn đúng chỗ");
+    for (const [x, want] of [["Nhạc lo-fi êm, có tiếng mưa", /Sáng tác nhạc/],
+      ["tiếng mưa trên mái tôn", /Tạo tiếng động/],
+      ["https://example.com/bai", /Chép lời từ liên kết.*Làm podcast/], ["Tiếng Việt giàu và đẹp.", /^$/]]) {
+      await lab.type(".sx-paper", x);
+      ok(want.test(await text(".sx-hint")),
+        `“${x}”: ${String(want) === "/^$/" ? "không gợi ý gì" : "gợi ý đúng công cụ"}`,
+        await text(".sx-hint"));
+    }
     await lab.press("Xóa hết");
     ok(await has(".sx-act .sx-btn.big:disabled"), "Xóa hết: về trang trống");
   });
