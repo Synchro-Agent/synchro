@@ -6,7 +6,7 @@
   .site-line {
     display: flex; align-items: center; gap: 4px 14px; min-height: 32px;
     padding: 4px 14px calc(4px + env(safe-area-inset-bottom)); border-top: 1px solid var(--border);
-    background: var(--bg); color: var(--text-2); font-size: 12px; line-height: 18px;
+    background: var(--bg); color: var(--text-2); font-size: var(--fs-1); line-height: 18px;
   }
   .site-line b { min-width: 0; overflow: hidden; color: var(--text); font-weight: 450; text-overflow: ellipsis;
     white-space: nowrap; }
@@ -17,11 +17,11 @@
   .site-form { display: flex; flex: 1 1 240px; align-items: center; gap: 6px; justify-content: flex-end; }
   .site-form input { width: min(320px, 100%); height: 26px; padding: 0 8px; border: 1px solid var(--border);
     border-radius: 6px; background: transparent; color: var(--text); font: inherit; }
-  @media (max-width: 600px) {
+  @media (max-width: 640px) {
     .site-line { flex-wrap: wrap; }
     .site-line b { max-width: 45%; }
     .site-form { flex-basis: 100%; }
     /* 16px: iPhone không tự phóng to trang khi bấm vào ô nhập. */
-    .site-form input { flex: 1; height: 34px; font-size: 16px; }
+    .site-form input { flex: 1; height: 34px; font-size: var(--fs-4); }
   }
 }

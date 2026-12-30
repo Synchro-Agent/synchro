@@ -5,7 +5,7 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { ROLE_LABEL } from "../shared/orchestra";
 import type { CodeSeg, ShareFile, ShareMsg, ShareSeg, ShareSnap, ShareStep } from "../shared/types/share";
-import { locale, tf, tr, useLangReady } from "./i18n";
+import { locale, tf, tr, trc, useLangReady } from "./i18n";
 import { PublicFrames, setD2Share } from "./artifactui";
 import { LangSwitch } from "./langswitch";
 import { Markdown } from "./md";
@@ -42,14 +42,16 @@ function Steps({ items }: { items: ShareStep[] }) {
   );
 }
 const Count = ({ f }: { f: { add: number; del: number } }) => (
-  <span className="cv-count" data-notr>{!!f.add && <b>+{f.add}</b>}{!!f.del && <i>−{f.del}</i>}</span>
+  <span className="cv-count" data-notr>{!!f.add && <span>+{f.add}</span>}
+    {!!f.del && <span data-del>−{f.del}</span>}</span>
 );
-const STATE = { new: "tệp mới", gone: "đã xóa", edit: "" } as const;
+const stateOf = (s: "new" | "gone" | "edit") => (s === "new" ? trc("tệp mới", "đưa lên web")
+  : s === "gone" ? trc("đã xóa", "đưa lên web") : "");
 
 function FileDiff({ f }: { f: ShareFile }) {
   const [open, setOpen] = useState(false);
   const has = !!f.hunks?.length;
-  const note = f.hid ? tr("tệp riêng tư, không hiện nội dung") : tr(STATE[f.state]);
+  const note = f.hid ? tr("tệp riêng tư, không hiện nội dung") : stateOf(f.state);
   const head = (
     <><Ic k={has ? "go" : "file"} /><span className="cv-path" data-notr>{f.path}</span>
       {note && <span className="cv-mut">{note}</span>}<Count f={f} /></>
@@ -123,8 +125,8 @@ function Seg({ s }: { s: ShareSeg }): ReactNode {
         <p className="cv-ans">{s.a.length ? <span data-notr>{s.a.join(", ")}</span> : tr("Đã bỏ qua")}</p></section>
     );
     case "file": return (
-      <details className="cv-box"><summary data-notr>{s.name}</summary><pre className="cv-att" data-notr>{s.t}</pre>
-      </details>
+      <details className="cv-box"><summary><Ic k="go" /><span data-notr>{s.name}</span></summary>
+        <pre className="cv-att" data-notr>{s.t}</pre></details>
     );
      
     case "img": return <img className="cv-img" src={s.src} alt={s.name} />;
@@ -185,7 +187,7 @@ function Report({ token }: { token: string }) {
     setSt(r?.ok ? "sent" : "err");
   };
   if (st === "sent") return <span role="status">{tr("Đã gửi báo cáo. Cảm ơn bạn.")}</span>;
-  if (!st) return <button type="button" className="cv-link" onClick={() => setSt("form")}>{tr("Báo cáo")}</button>;
+  if (!st) return <button type="button" className="cv-link" onClick={() => setSt("form")}>{trc("Báo cáo", "đưa lên web")}</button>;
   return (
     <form className="cv-form" onSubmit={(e) => { e.preventDefault(); void send(); }}>
       <input maxLength={1000} value={why} onChange={(e) => setWhy(e.target.value)}
