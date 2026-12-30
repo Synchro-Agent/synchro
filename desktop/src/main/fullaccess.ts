@@ -105,7 +105,11 @@ export class FullAccess {
     ipc.handle("desk:machine.state", ["web"], (p) => policy.state(codeChat(p)));
     ipc.handle("desk:machine.lower", ["web"], (p) => {
       const chat = codeChat(p);
-      if (chat) policy.lower(chat);
+      if (chat) {
+        policy.lower(chat);
+        // Mức chung của máy không đổi nên sync() không thấy gì: tự báo, không thì trang vẫn ghi Toàn quyền.
+        this.changed();
+      }
       return policy.state(chat);
     });
     ipc.handle("desk:machine.ask", ["web"], (p) => this.request(codeChat(p)));

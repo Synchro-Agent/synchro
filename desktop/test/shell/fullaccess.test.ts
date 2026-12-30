@@ -126,7 +126,10 @@ test("cửa sổ đang ẩn thì trang không mở được thẻ", async (t) =>
 test("hạ một phiên có hiệu lực ngay; đưa lại lên phải qua thẻ, giữ như cũ thì quyền của máy còn nguyên", async (t) => {
   const r = rig(t);
   r.core.setFull(true);
+  r.card.sync();
+  r.sent.length = 0;
   const st = r.call("web", "desk:machine.lower", { chat: "code-5" }) as DeskMachine;
+  assert.deepEqual(r.sent, ["web desk:onMachine"], "trang phải được báo, không thì vẫn ghi Toàn quyền");
   assert.deepEqual(st, { full: false, granted: true, mode: "auto" });
   assert.equal(r.core.policy.fullFor({ origin: "desktop", conv: "code-5" }), false);
   assert.equal(r.core.policy.fullFor({ origin: "desktop", conv: "code-6" }), true, "phiên khác không bị ảnh hưởng");
