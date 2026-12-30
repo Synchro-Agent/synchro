@@ -1,11 +1,9 @@
 "use client";
 // Đổi giọng và Lọc tạp âm: một tệp vào, một bản mới ra, hai làn chạy cùng giờ để so ngay với bản gốc.
 import { useState } from "react";
-import * as I from "../icons";
-import { each, type BulkAct } from "../bulk";
 import { tf, tr, trc } from "../i18n";
 import { VOICE_CREDIT_PER_MIN } from "../../shared/speech/data";
-import { del, download, on, usePlan, type Item } from "./client";
+import { download, on, usePlan, type Item } from "./client";
 import { H2, Line, Row, Slider, Toggle } from "./controls";
 import { perMin, priceFor, setFields, useModel, useVoiceBox } from "./choose";
 import { Recent, fileOfItem, itemLane, jobLane, sendForm, toClone, useFileTool } from "./made";
@@ -46,7 +44,7 @@ export function ChangerTool({ say, voice, setVoice, go }: ToolProps) {
     ...t.items.map((it) => itemLane(it, { name: String(it.meta.voiceName || tr("Giọng mới")), sub: tr("Giọng mới"),
       fresh: it.id === made.fresh, onDelete: () => made.remove(it) })),
     ...t.src()];
-  const plain = style === 0 && boost && !m.extras;
+  const plain = style === 0 && boost && !m.fields.extra;
   const rack = <>
     {box.box}
     <section>
@@ -56,7 +54,7 @@ export function ChangerTool({ say, voice, setVoice, go }: ToolProps) {
     <section>
       <Toggle label="Lọc tạp âm trước" checked={den} onChange={setDen} />
       {m.row}
-      <Row id="fine" label="Chi tiết giọng" value={plain ? "Mặc định" : style ? pct(style) : ""}>
+      <Row id="fine" label="Chi tiết giọng" value={plain ? "Mặc định" : style ? pct(style) : "Đã chỉnh"}>
         <Slider label="Phong cách" min={0} max={100} step={1} value={style} show={pct(style)} onChange={setStyle} />
         <Toggle label="Rõ người nói" checked={boost} onChange={setBoost} />
         {m.extras}
@@ -111,28 +109,10 @@ export function IsolateTool({ say, go }: ToolProps) {
       <button type="button" className="sx-lk" onClick={() => go("music", "stems")}>{tr("Tách nhạc")}</button>.</>}</>;
   return <Screen tall={t.has} rack={rack} page={t.has ? t.row() : null}
     act={done && !job.on
-      ? { label: "Tải bản đã lọc", short: trc("Tải", "Speech"), icon: "download-simple",
+      ? { label: "Tải bản đã lọc", icon: "download-simple",
         run: () => download(done.url!) }
       : { label: trc("Lọc tạp âm", "Speech"), icon: "funnel-simple", run: () => void run(), disabled: !file,
         price: file ? priceFor(m.model?.cost ?? perMin(VOICE_CREDIT_PER_MIN), { sec }) : undefined, busy: job.busy }}
     deck={t.has ? t.deck(lanes) : t.drop(tr("Bản thu nào cần sạch tiếng?"), songs, { record: { key: "Ghi âm" },
       recent: <Recent kinds={["isolate"]} icon="funnel-simple" onOpen={made.open} /> })} />;
-}
-
-// Trang cũ còn gọi các tên này từ đây cho tới khi khung mới thay xong.
-export { MusicTool, SfxTool } from "./sound";
-/** Chọn hàng loạt cho các danh sách bản đã tạo của Speech: tải về, xóa nhiều bản cùng lúc. */
-export function itemActs(setItems: (f: (l: Item[] | null) => Item[] | null) => void,
-  say: (m: string) => void): BulkAct<Item>[] {
-  return [
-    { id: "dl", label: "Tải về", icon: <I.Download size={16} />, stay: true, when: (l) => l.some((x) => !!x.url),
-      run: (l) => each(l.filter((x) => !!x.url), async (x) => { download(x.url!);
-        await new Promise((r) => setTimeout(r, 350)); }) },
-    { id: "del", label: "Xóa", icon: <I.Trash size={16} />, danger: true,
-      confirm: (l) => ({ title: `Xóa ${l.length} bản?`,
-        text: "Các bản đã chọn và tệp của chúng sẽ bị xóa, không hoàn tác được.", ok: "Xóa" }),
-      run: async (l) => { const gone = new Set<string>(); await each(l,
-        async (x) => { await del("items", x.id); gone.add(x.id); });
-          setItems((li) => li?.filter((x) => !gone.has(x.id)) ?? null); say(`Đã xóa ${gone.size} bản`); } },
-  ];
 }

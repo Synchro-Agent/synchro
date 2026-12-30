@@ -15,6 +15,7 @@ import { Recent, itemLane, jobLane, sendForm, sendJson, takeName, useFileTool, u
   type Made } from "./made";
 import { Paper } from "./script";
 import { In, Screen } from "./shell";
+import { useGift } from "./place";
 import { MAX_MB } from "./source";
 import { partsOf, type Part } from "./unzip";
 import { Picture, VideoButton } from "./picture";
@@ -33,7 +34,7 @@ function takes(made: Made, extra: DeckProps["lanes"]): DeckProps {
   return { lanes, active: made.active, onActive: made.setActive, keep: "none" };
 }
 const long = (s: number) => (s < 60 ? tf("{n} giây", { n: s.toLocaleString() })
-  : tf("{m} phút {s} giây", { m: Math.floor(s / 60), s: s % 60 }).replace(/ 0 \S+$/, ""));
+  : s % 60 ? tf("{m} phút {s} giây", { m: Math.floor(s / 60), s: s % 60 }) : tf("{n} phút", { n: s / 60 }));
 const pct = (n: number) => `${Math.round(n)}%`;
 // Chữ đang viết còn nguyên khi sang công cụ khác rồi quay lại.
 const kept = { music: "", lyrics: "", sfx: "", video: "", tags: "" };
@@ -49,6 +50,7 @@ function Music({ say }: ToolProps) {
   const [text, setText] = useText("music"), [lyrics, setLyrics] = useText("lyrics");
   const [lyr, setLyr] = usePref<Lyr>("spLyr", "auto"), [auto, setAuto] = useState(false);
   const [sec, setSec] = useState(MUSIC_DEFAULT_SEC), max = m.limits.maxSec ?? 300;
+  useGift("music", (g) => { if (g.text) setText(g.text); });
   const ready = !!text.trim() && (lyr !== "mine" || !!lyrics.trim());
   const run = () => job.run(async (signal) => {
     const j = await sendJson<Answer>("music", { prompt: text.trim(), seconds: auto ? null : Math.min(sec, max),
@@ -96,6 +98,7 @@ export function SfxTool({ say }: ToolProps) {
   const m = useModel("sfx"), made = useMade("sfx", say), job = useJob("sfx", say), [text, setText] = useText("sfx");
   const [auto, setAuto] = useState(true), [sec, setSec] = useState(5), [near, setNear] = useState(30);
   const [loop, setLoop] = useState(false), [all, setAll] = useState(false);
+  useGift("sfx", (g) => { if (g.text) setText(g.text); });
   const ready = !!text.trim(), lo = m.limits.minSec ?? 0.5, hi = m.limits.maxSec ?? 30;
   const run = () => job.run(async (signal) => {
     const j = await sendJson<Answer>("sfx", { text: text.trim(), duration: auto ? null : sec,
@@ -193,7 +196,9 @@ function Stems({ say }: ToolProps) {
     if (!file) return;
     const fd = new FormData();
     fd.set("file", file, file.name); fd.set("stems", n);
-    setFields(fd, m.fields);
+    // Số phần quyết định model: gửi thêm tên model thì hai chỗ có thể nói khác nhau.
+    const { model: _, ...rest } = m.fields;
+    setFields(fd, rest);
     const j = await sendForm<Answer>("music/stems", fd, signal);
     m.took(j.swaps); t.added(j.item);
   });
@@ -209,10 +214,9 @@ function Stems({ say }: ToolProps) {
     rack={t.old ? null : <><section><Seg label="Tách thành" value={n} onChange={setN}
       options={[["2", tf("{n} phần", { n: 2 })], ["6", tf("{n} phần", { n: 6 })]]} />
       <p className="sx-p">{six ? "Giọng hát, trống, bass, guitar, piano, phần còn lại." : "Giọng hát và nhạc."}</p>
-        </section>
-    {(m.info.models.length > 1 || m.info.formats.length > 1 || m.extras)
-      && <section>{m.row}{m.extras}{m.formatRow}</section>}</>}
-    act={ok ? { label: "Tải cả gói", short: trc("Tải", "Speech"), icon: "download-simple",
+    </section>
+    {(m.info.formats.length > 1 || m.extras) && <section>{m.extras}{m.formatRow}</section>}</>}
+    act={ok ? { label: "Tải cả gói", icon: "download-simple",
       run: () => download(done.url!) }
       : { label: "Tách nhạc", icon: "vinyl-record", run: () => void run(), disabled: !file, busy: job.busy,
         price: file ? priceFor(m.model?.cost ?? perMin(STEM_CREDIT_PER_SEC * 60), { sec }) : undefined }}

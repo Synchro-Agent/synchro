@@ -1,9 +1,9 @@
 "use client";
 // Khớp lời: dán đúng lời nói trong tệp, ElevenLabs trả về lúc đọc từng từ. Chữ chạy theo tiếng ngay trên trang, và tải
 // được thành phụ đề.
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { usePref } from "../store";
-import { tr, trc } from "../i18n";
+import { tr } from "../i18n";
 import { PhIcon } from "../phicon";
 import { STT_CREDIT_PER_MIN } from "../../shared/speech/data";
 import { saveText } from "./client";
@@ -23,6 +23,7 @@ const kept: { text: string; done: { file: File; text: string; words: W[] } | nul
 
 export function AlignTool({ say }: ToolProps) {
   const [file, setFile] = useSourceFile(), sec = useFileSec(file), job = useJob("align", say);
+  const pick = useRef<HTMLInputElement>(null);
   const [text, setText] = useState(kept.text), [done, setDone] = useState(kept.done);
   const [fmt, setFmt] = usePref<Fmt>("spAlignAs", "srt");
   // Sửa chữ hay đổi tệp thì mốc cũ không còn đúng.
@@ -51,7 +52,7 @@ export function AlignTool({ say }: ToolProps) {
   return <Screen
     rack={ok ? <section><H2>Tải thành</H2><Seg label="Tải thành" showLabel={false} value={fmt} onChange={setFmt}
       options={[["srt", "SRT"], ["vtt", "VTT"], ["json", "JSON"]]} /></section> : null}
-    act={ok ? { label: "Tải phụ đề", short: trc("Tải", "Speech"), icon: "download-simple", run: save }
+    act={ok ? { label: "Tải phụ đề", icon: "download-simple", run: save }
       : { label: "Khớp lời", icon: "subtitles", run: () => void run(), disabled: !file || !text.trim(), busy: job.busy,
         price: file ? priceFor(perMin(STT_CREDIT_PER_MIN), { sec }) : undefined }}
     deck={file ? { lanes: [{ id: "al", name: tr("Tệp của bạn"), title: file.name, src, sec, words, text }],
@@ -60,13 +61,14 @@ export function AlignTool({ say }: ToolProps) {
       <h1>Khớp lời với tiếng</h1>
       <Paper value={text} onChange={type} placeholder="Dán đúng lời nói trong tệp: kịch bản, lời bài hát"
         fixed={text ? undefined : "lg"} run={ok ? { src, words, text } : null} />
-      <label className="sx-btn big sx-up"><PhIcon ph="upload-simple" />
-        <span>{file ? "Tệp khác" : "Chọn tệp âm thanh, video"}</span>
-        <input type="file" className="sx-hid" accept={source.accept} onChange={(e) => {
+      <input ref={pick} type="file" hidden accept={source.accept} aria-label={tr("Chọn tệp âm thanh, video")}
+        onChange={(e) => {
           const f = e.target.files?.[0];
           e.target.value = "";
           if (f) giveFile(source, f, say);
-        }} /></label>
+        }} />
+      <button type="button" className="sx-btn big sx-up" onClick={() => pick.current?.click()}>
+        <PhIcon ph="upload-simple" /><span>{file ? "Tệp khác" : "Chọn tệp âm thanh, video"}</span></button>
       {job.err && <Failed text={job.err} />}
     </In>} />;
 }

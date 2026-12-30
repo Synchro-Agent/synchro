@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useApp, usePref } from "../store";
 import { locale, tf, tr, trc } from "../i18n";
 import { DUB_CREDIT_PER_MIN, DUB_LANGS, estMinCredits } from "../../shared/speech/data";
-import { ago, del, fmtDur, itemTitle, on, running, useItems, usePlan, usePoll, type Item } from "./client";
+import { ago, del, fmtDur, on, running, useItems, usePlan, usePoll, type Item } from "./client";
 import { Field, H2, LangRow, Option, Row, Slider, Toggle } from "./controls";
 import { perMin } from "./choose";
 import type { Lane } from "./deck";
@@ -15,6 +15,8 @@ import { player } from "./player";
 import { Screen } from "./shell";
 import { SourceRow, sizeText, useSourceFile } from "./source";
 import { secOf } from "./transcript";
+import type { ItemExtra } from "../../shared/types/speechfollow";
+import { useGift } from "./place";
 import type { ToolProps } from "./view";
 
 const ACCEPT = "audio/*,video/*", USUAL = ["en", "ja", "ko"], MOST = 9, CAP = 0.95;
@@ -22,7 +24,7 @@ const langName = (code: unknown) => tr(DUB_LANGS.find(([c]) => c === code)?.[1] 
 /** Phần đã chạy so với thời gian ElevenLabs dự kiến; null khi họ không báo. Chưa xong thật thì không quá 95%. */
 export function dubPart(it: Pick<Item, "createdAt" | "meta">, now: number): { part: number | null; left: number;
   late: boolean } {
-  const all = Number(it.meta.expected) || 0, gone = Math.max(0, (now - it.createdAt) / 1000);
+  const all = Number((it.meta as ItemExtra).expectedSec) || 0, gone = Math.max(0, (now - it.createdAt) / 1000);
   return { part: all ? Math.min(CAP, gone / all) : null, left: Math.max(0, all - gone), late: !!all && gone > all };
 }
 const waitNote = (it: Item, now: number) => {
@@ -57,6 +59,8 @@ export function DubTool({ say }: ToolProps) {
   const open = (x: typeof last) => { last = x; setSrc(x); setActive(""); setShow(false); job.setErr(""); };
   const take = (f: File) => { open({}); setFile(f); };
   const fresh = () => { open({}); setFile(null); };
+  const reopen = (it: Item) => { open({ name: it.title }); setActive(it.id); };
+  useGift("dub", ({ item }) => { if (item) reopen(item); });
   // Các bản của cùng một video mang cùng tên, kể cả bản làm từ lần trước.
   const name = src.name ?? (src.url ? src.url.replace(/^https?:\/\//, "").slice(0, 80) : file?.name ?? "");
   const mine = useMemo(() => (items ?? []).filter((x) => name && x.title === name), [items, name]);
@@ -133,7 +137,7 @@ export function DubTool({ say }: ToolProps) {
         <Field label={trc("Từ", "Speech")} value={a} onChange={setA} placeholder="0:00" maxLength={8} />
         <Field label={trc("Đến", "Speech")} value={b} onChange={setB} placeholder={tr("hết")} maxLength={8} />
           </div></Row>
-      <Row id="fine" label={trc("Thêm", "Speech")} value={hd || stock ? "" : "Mặc định"}>
+      <Row id="fine" label={trc("Thêm", "Speech")} value={hd || stock ? "Đã chỉnh" : "Mặc định"}>
         <Toggle label="Hình nét nhất" checked={hd} onChange={setHd} />
         <Toggle label="Dùng giọng có sẵn" checked={stock} onChange={setStock} /></Row>
     </section>
@@ -154,5 +158,5 @@ export function DubTool({ say }: ToolProps) {
       title: tr("Lồng tiếng cho video nào?"), note: tf("Giữ giọng và cảm xúc người nói. {n} thứ tiếng.",
         { n: DUB_LANGS.length }),
       source: { ...source, link: { onLink: (url) => { setFile(null); open({ url }); } } },
-      recent: <Recent kinds={["dub"]} icon="translate" onOpen={(it) => open({ name: itemTitle(it) })} /> } }} />;
+      recent: <Recent kinds={["dub"]} icon="translate" onOpen={reopen} /> } }} />;
 }

@@ -3,13 +3,15 @@
 // bàn nghe, hàng Gần đây ở trang trống, và lần chạy đang chờ ElevenLabs.
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { fileDuration } from "../audioplayer";
-import { tf, tr, trc } from "../i18n";
+import { locale, tf, tr, trc } from "../i18n";
 import { PhIcon } from "../phicon";
 import { useApp } from "../store";
 import { userScope } from "../userscope";
-import { ago, api, del, fmtDur, itemTitle, useItems, type Item } from "./client";
+import { ago, api, del, fmtDur, itemTitle, langLabel, useItems, type Item } from "./client";
+import type { ItemExtra } from "../../shared/types/speechfollow";
 import type { DeckProps, Lane } from "./deck";
 import { useFrameInfo } from "./frame";
+import { Mini } from "./history";
 import { player } from "./player";
 import { SourceRow, fits, sizeText, useSourceFile, type SourceProps } from "./source";
 import type { Peaks } from "./wave";
@@ -73,6 +75,17 @@ export const takeName = (i: number) => trc("Bản {n}", "Speech")
   .replace("{n}", i < 26 ? String.fromCharCode(65 + i) : String(i + 1));
 
 // ---- hàng Gần đây ----
+/** Hôm nay thì giờ, cũ hơn thì ngày: đủ ngắn cho cột cuối. */
+const when = (t: number) => {
+  const d = new Date(t);
+  return d.toDateString() === new Date().toDateString()
+    ? d.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" })
+    : d.toLocaleDateString(locale(), { day: "numeric", month: "numeric" });
+};
+/** Điều đáng biết nhất về một bản, ngoài tên: giọng, số người nói, thứ tiếng, số phần. */
+const gist = ({ meta: m }: Item) => (m.voiceName ? String(m.voiceName)
+  : Array.isArray(m.speakers) && m.speakers.length > 1 ? tf("{n} người nói", { n: m.speakers.length })
+    : m.target ? langLabel(m.target) : m.stems ? tf("{n} phần", { n: Number(m.stems) }) : "");
 export function Recent({ kinds, icon, title = "Gần đây", onOpen, take = 4 }: {
   kinds: string[]; icon: string; title?: string; onOpen: (it: Item) => void; take?: number;
 }) {
@@ -83,8 +96,12 @@ export function Recent({ kinds, icon, title = "Gần đây", onOpen, take = 4 }:
       <h2>{title}</h2>
       {items.slice(0, take).map((it) => (
         <button key={it.id} type="button" className="sx-hr" onClick={() => onOpen(it)}><PhIcon ph={icon} size={16} />
-          <span className="cut" data-notr>{itemTitle(it)}</span><small className="cut">{ago(it.createdAt)}</small>
-          <small className="num">{secOfItem(it) ? fmtDur(secOfItem(it)!) : ""}</small></button>))}
+          <span className="cut" data-notr>{itemTitle(it)}</span>
+          <small className="cut" data-notr>{gist(it)}</small>
+          {plays(it) && (it.meta as ItemExtra).peaks?.length
+            ? <Mini peaks={(it.meta as ItemExtra).peaks!} sec={secOfItem(it) ?? 0} /> : <span />}
+          <small className="num">{secOfItem(it) ? fmtDur(secOfItem(it)!) : ""}</small>
+          <small className="num">{when(it.createdAt)}</small></button>))}
     </>
   );
 }

@@ -15,6 +15,7 @@ import { lateSave } from "./latesave";
 import { Failed, Recent, fileUrl, itemLane, readItem, sendForm, useFileSec, useJob, useMade } from "./made";
 import { perMin, priceFor, setFields, useModel } from "./choose";
 import { player } from "./player";
+import { useGift } from "./place";
 import { Script } from "./script";
 import { In, Screen, type ActProps } from "./shell";
 import { MAX_MB, useSourceFile, useTaker } from "./source";
@@ -49,8 +50,14 @@ function FileTool({ say }: ToolProps) {
     texts.set(item.id, d ?? { text: String(item.meta.preview ?? "") });
     made.open(item);
   };
-  const load = (it: Item) => { readItem<Transcript>(it.id).then(show, (e: Error) => say(e.message)); };
+  const load = (it: Item) => { readItem<Transcript>(it.id).then(show,
+    (e: Error) => { made.setActive(""); say(e.message); }); };
   const take = (f: File) => { setUrl(""); job.setErr(""); setFile(f); made.setActive(""); };
+  useGift("stt", ({ text }) => { if (text) { setFile(null); setUrl(text); job.setErr(""); made.setActive(""); } });
+  // Mở từ Đã tạo: danh sách chỉ có tên, chữ thì đọc bây giờ.
+  const late = cur && !data ? cur : null, open = useRef(load);
+  useEffect(() => { open.current = load; });
+  useEffect(() => { if (late) open.current(late); }, [late]);
   const fresh = () => { setFile(null); setUrl(""); job.setErr(""); made.setActive(""); };
   const source = { accept: ACCEPT, onFile: take };
   const has = !!file || !!url, max = m.limits.keyterms ?? 100;
@@ -69,6 +76,10 @@ function FileTool({ say }: ToolProps) {
 
   if (cur && data) {
     return <Done key={cur.id} open={{ item: cur, data }} say={say} onNew={fresh} onDelete={() => made.remove(cur)} />;
+  }
+  if (late) {
+    return <Screen page={<In><p className="sx-live" role="status"><span className="sx-spin" />
+      Đang mở bản chép</p></In>} />;
   }
   const speakers = m.limits.speakers ?? 32;
   const rack = <>
@@ -203,7 +214,7 @@ function Done({ open: { item, data }, say, onNew, onDelete }: {
     </section>
   </>;
   return <Screen rack={rack} deck={{ lanes: lane, onActive: () => {}, title: item.title }}
-    act={{ label: "Tải bản chép", short: trc("Tải", "Speech"), icon: "download-simple", run: save }}
+    act={{ label: "Tải bản chép", icon: "download-simple", run: save }}
     tools={wide && <>{search}<button type="button" className="sx-btn" onClick={onNew}>Tệp mới</button></>}
     page={<In>
       {!item.url && <p className="sx-lead" data-notr>{item.title}</p>}

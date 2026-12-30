@@ -16,18 +16,21 @@ import { liveDraft, useLiveDraft } from "./keep";
 import { KeyTermsRow, useKeyTerms } from "./keyterms";
 import { useLevels } from "./levels";
 import { In, Screen } from "./shell";
-import { Failed } from "./made";
+import { Failed, openMade } from "./made";
+import { useGift } from "./place";
 import type { ToolProps } from "./view";
 
 type Run = { ac: AbortController; free: () => void; x?: Scribe; timer?: ReturnType<typeof setInterval>;
   /** Bấm Dừng và lưu: câu cuối về rồi mới lưu. */ keep?: boolean };
 
-export function LiveTool({ say }: ToolProps) {
+export function LiveTool({ say, go }: ToolProps) {
   const app = useApp(), d = useLiveDraft(), { lines, sec } = d, m = useModel("live"), [keys] = useKeyTerms();
   const [st, setSt] = useState<"off" | "opening" | "on">("off"), [partial, setPartial] = useState("");
   const [lang, setLang] = useState(d.lang), [blocked, setBlocked] = useState("");
   const level = useRef(0), wave = useLevels(level, st === "on");
   const run = useRef<Run | null>(null), last = useRef<Run | null>(null);
+  // Bản đã lưu mở ở trang bản chép: ở đó có tên người nói và các kiểu tải.
+  useGift("live", ({ item }) => { if (item) { openMade("stt", item); go("stt", "file"); } });
   const save = async () => {
     if (!liveDraft.get().lines.length || liveDraft.get().saved) return;
     try { await liveDraft.save(); say("Đã lưu bản chép lời"); } catch (e) { say((e as Error).message); }

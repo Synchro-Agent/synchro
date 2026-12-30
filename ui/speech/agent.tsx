@@ -105,7 +105,7 @@ export function AgentTool({ say, go, voice: shared }: ToolProps) {
     leave.current = () => {
       if (!run.current) return;
       end();
-      say(turns.current.length ? "Đã kết thúc cuộc gọi và tắt micro. Lời thoại nằm trong Lịch sử." : "Đã tắt micro.");
+      say(turns.current.length ? "Đã kết thúc cuộc gọi và tắt micro. Lời thoại nằm trong Đã tạo." : "Đã tắt micro.");
     };
   });
   useEffect(() => () => leave.current(), []);
