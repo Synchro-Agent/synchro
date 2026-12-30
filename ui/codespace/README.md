@@ -80,6 +80,20 @@ Files:
     panel (Mac terminal, files, changes, Xcode) there. The page never sees what is inside. A menu or dialog that would
     lie under the panel hides it for that time.
   - `spacectx.ts`, `commands.ts`: what a mounted part gets from the page, and the registry for its palette and menu entries.
+- `powers/`: what Synchro can do elsewhere, inside a Levitate session. The rules live on the server and are the chat's own
+  (`server/agentpowers.ts`, `agentconnect.ts`, `agentask.ts`, `chat/skillset.ts`): every new tool path keeps approvals,
+  the untrusted-content rule, pause and the audit log.
+  - `questioncard.tsx`, `questions.ts`, `askcards.tsx`: the model's question inside a running turn, approvals, and a
+    connector that needs a new sign-in. The answer goes back to the same turn.
+  - `picks.ts`, `catalog.ts`, `pickui.tsx`, `pickmenus.ts`, `projectchip.tsx`: choosing connectors, skills, Brain notes
+    and the project with `+`, `@` and `/`. A choice is a chip and travels as its own field of the request.
+  - `places.tsx`, `placestore.ts`, `placeview.tsx`, `projectsplace.tsx`, `projects.ts`: Skills and tools, Brain,
+    Projects and Artifacts opened over the conversation (`/code#p=brain`). They are Synchro's own panels, loaded on
+    first use; `.cs-place` in `powers.css` hands them Levitate's font, icons and colours.
+  - `saveartifact.ts`: a session file saved as an artifact (its CSS, JS and images inlined) and an artifact copied into
+    the workspace.
+  - `workflow.ts`, `partresult.tsx`: the phases and parts of an Orchestra team, drawn by `team.tsx`.
+  - `effort.tsx`: the reasoning slider of the model picker and its Auto switch.
 - `machine/`: control of the Mac and of the user's Chrome.
   - `mode.ts`, `permmenu.tsx`, `permtab.tsx`: Ask first, Edit files, Auto, and apart from them Full control. In Synchro
     Desktop the mode shown is what the Mac says; the page can only read it, lower it, or ask for the app's own card. On
@@ -90,6 +104,16 @@ Files:
   - `browserwork.tsx`, `screen.tsx`, `pane.ts`: the Browser pane (Synchro's browser or the user's Chrome) and, in the Mac
     app, the Screen pane with the local MCP servers.
   - `exttab.tsx`: the Extension tab of the settings, same data as Synchro's own.
+- `studio/`: the Preview pane as a design studio. The editing core is plain code shared with the chat page's artifacts and
+  the Mac app (`shared/visualedit/`): it finds the source of a clicked element and changes only those characters.
+  - `preview.tsx`, `bar.tsx`, `device.tsx`: pages, slides, SVG, images and PDF of the session or a dev server; widths,
+    light and dark, full screen, edit, undo, redo, publish. The page is served by `server/codesite.ts` on a signed,
+    expiring address with its own CSP sandbox, so its scripts never share an origin with Synchro.
+  - `live.tsx`: a dev server's page, seen through the workspace browser's live screen; no port leaves the workspace.
+  - `editing.ts`, `api.ts`: one editing session: writes name the version they were based on, only a click or a key press
+    in the inspector writes, and what cannot be placed with certainty is asked of the model instead of guessed.
+  - `versions.tsx`: before and after of every turn and every editing session, to look at only.
+  - `open.ts`, `host.tsx`, `pane.ts`: opening the pane from a finished turn, from a file, or from the other parts.
 - `solid/`: what a session keeps and how its files are handled on the cloud.
   - `drafts.ts`, `keys.ts`, `sessionlist.ts`, `keynote.tsx`: unsent text and queued messages per session, the hidden keys
     of a session, search in session titles and messages, deleting a session everywhere. Nothing secret is written to disk.
@@ -116,16 +140,6 @@ Files:
   code block editor / runner with Auto-Fix; `work.ts` holds the pure parts.
 - `review.tsx`: the session overview (workspace status and stop, git status, commit, pull, push, new branch, pull
   request, open pull requests, context files).
-- `studio/`: the Preview pane as a design studio. The editing core is plain code shared with the chat page's artifacts and
-  the Mac app (`shared/visualedit/`): it finds the source of a clicked element and changes only those characters.
-  - `preview.tsx`, `bar.tsx`, `device.tsx`: pages, slides, SVG, images and PDF of the session or a dev server; widths,
-    light and dark, full screen, edit, undo, redo, publish. The page is served by `server/codesite.ts` on a signed,
-    expiring address with its own CSP sandbox, so its scripts never share an origin with Synchro.
-  - `live.tsx`: a dev server's page, seen through the workspace browser's live screen; no port leaves the workspace.
-  - `editing.ts`, `api.ts`: one editing session: writes name the version they were based on, only a click or a key press
-    in the inspector writes, and what cannot be placed with certainty is asked of the model instead of guessed.
-  - `versions.tsx`: before and after of every turn and every editing session, to look at only.
-  - `open.ts`, `host.tsx`, `pane.ts`: opening the pane from a finished turn, from a file, or from the other parts.
 - `repo.tsx`: the GitHub repo dialog, the branch question and the one-line question dialog.
 - `settingsdialog.tsx`: the host's native Settings dialog. Prism mounts its own settings card under Appearance; the
   rest of the dialog (frame, tabs, the thinking switch) is the host's.
