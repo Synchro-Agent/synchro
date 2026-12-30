@@ -1,6 +1,7 @@
 // Micro phải tắt thật khi người dùng rời chỗ đang nghe: mọi track, AudioContext và WebSocket tới hãng đều đóng, không
 // gửi thêm mẩu âm thanh nào, và lời đã chép / bản ghi dở còn nguyên. Chạy trên npm run dev:mock (ElevenLabs giả lập)
 // với micro giả của Chrome. Chạy tay: BASE=http://localhost:3200 node tests/ui/mic-release.mjs [đoạn tên ca…]
+import { createRequire } from "node:module";
 import { spawn } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -36,6 +37,10 @@ const login = async () => {
   if (!cookie) throw new Error(`đăng nhập lỗi ${r.status}`);
 };
 const api = (p) => fetch(B + p, { headers: { cookie } }).then((r) => r.json());
+// Mỗi ca bắt đầu với hạn mức Speech trong ngày còn nguyên: cả bài cộng lại dài hơn phần của một tài khoản.
+const db = new (createRequire(`${process.cwd()}/package.json`)("better-sqlite3"))(`${process.cwd()}/data-mock/synchro.db`);
+db.pragma("busy_timeout = 5000");
+const refill = () => db.prepare("DELETE FROM speech_budget WHERE user_id = ?").run(u.uid);
 const WSS = MOCK.replace(/^http/, "ws") + "/elevenlabs/v1";
 const mac = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const chrome = spawn(process.env.CHROME_PATH ?? (process.platform === "darwin" ? mac : "google-chrome"), [
@@ -393,6 +398,8 @@ const CASES = {
     ok((await lines()).some((l) => l.includes("Xin chào Synchro")), "lời đã chép còn nguyên dưới màn hình đăng nhập");
   },
   "đăng xuất kèm xóa dữ liệu khi đang chép": async () => {
+    // Dừng một lần chép là lưu luôn, nên các ca trước đã có bản của mình: chỉ đếm bản mới.
+    const old = new Set(((await api("/api/speech/items?kinds=live")).items ?? []).map((x) => x.id));
     await liveOn();
     await click(".side-user .user");
     await click(".menu-item", "Đăng xuất");
@@ -400,7 +407,7 @@ const CASES = {
     await need(`!document.querySelector(".app")`, "màn hình đăng nhập");
     await quiet("đăng xuất");
     await login();
-    const l = (await api("/api/speech/items?kinds=live")).items ?? [];
+    const l = ((await api("/api/speech/items?kinds=live")).items ?? []).filter((x) => !old.has(x.id));
     ok(l.length === 1 && /Synchro/.test(l[0].meta.preview), "lời đang chép đã vào lịch sử trước khi xóa dữ liệu", l);
   },
 };
@@ -409,6 +416,7 @@ try {
   for (const [name, run] of Object.entries(CASES)) {
     if (only.length && !only.some((o) => name.includes(o))) continue;
     console.log(name);
+    refill();
     if ((await api("/api/auth/me").catch(() => null))?.user == null) await login();
     await P("Network.setCookie", { name: "synchro_session", value: cookie.split("=")[1], url: B });
     // Dữ liệu Speech trên máy bắt đầu trống, để ca trước không làm ca sau đạt nhầm.
@@ -424,6 +432,6 @@ try {
     }
   }
   ok(!errs.length, "không có lỗi JavaScript chưa bắt", errs);
-} finally { ws.close(); chrome.kill(); await u.remove(); }
+} finally { db.close(); ws.close(); chrome.kill(); await u.remove(); }
 console.log(`\n${pass} đạt, ${fail} lỗi`);
 process.exit(fail ? 1 : 0);
