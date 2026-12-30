@@ -104,13 +104,13 @@ export function useHistory({ on, sheet, tab, say, onOpen }: {
   };
   let day = "";
   const right = !!items?.length && <button type="button" className="sx-lk"
-    onClick={() => setPick(pick ? null : new Set())}>{pick ? "Xong" : "Chọn nhiều"}</button>;
+    onClick={() => setPick(pick ? null : new Set())}>{pick ? "Xong" : trc("Chọn nhiều", "Speech")}</button>;
   const body = (
     <>
       <section>
         {!sheet && <H2 right={right}>{trc("Đã tạo", "Speech")}</H2>}
         <Find value={q} onChange={setQ} placeholder={tr("Tìm theo chữ, giọng")} />
-        {kinds.length > 0 && <Seg label="Loại" showLabel={false} value={mine} onChange={setMine}
+        {kinds.length > 0 && <Seg label={trc("Loại", "Speech")} showLabel={false} value={mine} onChange={setMine}
           options={[["all", trc("Mọi loại", "Speech")], ["this", nameOf(tab)]]} />}
       </section>
       {items === null && <p className="sx-live" role="status"><span className="sx-spin" />Đang tải</p>}

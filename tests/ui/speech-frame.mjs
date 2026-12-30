@@ -356,7 +356,10 @@ try {
 
   const more = (chapters) => item("b1", "book", "Chuyện con hẻm", 44, { seed: 3, meta: { status: "done", chapters } });
   const SCREENS = {
-    trong: () => tts([...READS(), ...state.items]),
+    trong: async () => {
+      await tts([...READS(), ...state.items]);
+      if (await text(".sx-paper")) await lab.press("Xóa hết"); // bản nháp của màn trước còn được giữ
+    },
     viet: async () => { await tts([]); await lab.type(".sx-paper", STORY); },
     nghe: async () => { await tts(READS()); await openMade("bà Tư"); },
     loi: async () => { await SCREENS.viet(); over["POST tts"] = () => ({ http: 503, error: "ElevenLabs đang bận. "

@@ -60,7 +60,8 @@ export function Menu({ by, onClose, width = 240, pad, label, children }: MenuPro
       const up = r.top > innerHeight * 0.55;
       const x = r.left + w < innerWidth - 12 ? r.left - 8 : r.right - w;
       setAt({
-        left: Math.max(10, Math.min(x, innerWidth - w - 10)),
+        // Chỗ và bề rộng là biến: ở điện thoại menu rộng hết màn, css tự đặt.
+        ["--mx" as string]: `${Math.max(10, Math.min(x, innerWidth - w - 10))}px`,
         ...(up ? { bottom: innerHeight - r.top + 8 } : { top: r.bottom + 8 }),
         maxHeight: (up ? r.top : innerHeight - r.bottom) - 20,
       });
@@ -86,7 +87,8 @@ export function Menu({ by, onClose, width = 240, pad, label, children }: MenuPro
   };
   return createPortal(
     <div ref={box} className={`sx sx-menu ${pad ? "pad" : ""}`} role={pad ? "dialog" : "menu"} aria-label={label}
-      {...{ [FLOATING]: "" }} style={{ width, ...at }} onKeyDown={keys}>{children}</div>, document.body);
+      {...{ [FLOATING]: "" }} style={{ ["--mw" as string]: `${width}px`, ...at }} onKeyDown={keys}>{children}</div>,
+        document.body);
 }
 
 type BtnProps = {

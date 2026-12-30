@@ -14,8 +14,9 @@ const isMac = () => typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(n
 export function Help({ tab, onClose, phone, sheet }: { tab: Tab; onClose: () => void; phone: boolean;
   sheet: boolean }) {
   const g = HELP[tab.k] ?? HELP.more;
-  const keys: [string, string][] = [["Tạo", isMac() ? "⌘ Enter" : "Ctrl Enter"], ["Phát, dừng", "Space"],
-    ["Lùi, tới 5 giây", "← →"], ["Đổi bản nghe", "1 … 9"], ["Lặp", "L"], ["Tải về", "D"]];
+  const keys: [string, string][] = [[trc("Tạo", "Speech"), isMac() ? "⌘ Enter" : "Ctrl Enter"],
+    [trc("Phát, dừng", "Speech"), "Space"], [trc("Lùi, tới 5 giây", "Speech"), "← →"],
+    [trc("Đổi bản nghe", "Speech"), "1 … 9"], [trc("Lặp", "Speech"), "L"], [trc("Tải về", "Speech"), "D"]];
   return (
     <>
       <section>
@@ -25,7 +26,7 @@ export function Help({ tab, onClose, phone, sheet }: { tab: Tab; onClose: () => 
       </section>
       {!!g.tips.length && <section>{g.tips.map((x) => <p key={x} className="sx-p">{x}</p>)}</section>}
       {!phone && <section><H2>Phím tắt</H2>
-        {keys.map(([k, v]) => <Line key={k} label={trc(k, "Speech")} value={<span data-notr>{v}</span>} />)}</section>}
+        {keys.map(([k, v]) => <Line key={k} label={k} value={<span data-notr>{v}</span>} />)}</section>}
     </>
   );
 }

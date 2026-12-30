@@ -24,7 +24,8 @@ export function Row({ id, label, value, isNew, children }: {
   const close = () => fold.set("");
   return (
     <>
-      <button type="button" className={`sx-set ${open ? "open" : ""}`} aria-expanded={open} aria-controls={open ? key : undefined}
+      <button type="button" className={`sx-set ${open ? "open" : ""}`} aria-expanded={open}
+        aria-controls={open ? key : undefined}
         onClick={() => fold.set(open ? "" : id)}>
         <span>{label}{isNew && <Mark of={{ isNew: true }} />}</span>
         <span className="v"><span className="cut">{value}</span><PhIcon ph="caret-down" size={14} /></span>
@@ -43,7 +44,8 @@ export function Line({ label, value, icon, bad, quiet, isNew, onClick }: {
   const cls = `sx-set ${bad ? "bad" : ""} ${quiet ? "quiet" : ""}`;
   const body = <><span>{label}{isNew && <Mark of={{ isNew: true }} />}</span>
     <span className="v">{value}{icon && <PhIcon ph={icon} size={14} />}</span></>;
-  return onClick ? <button type="button" className={cls} onClick={onClick}>{body}</button> : <div className={cls}>{body}</div>;
+  return onClick ? <button type="button" className={cls} onClick={onClick}>{body}</button> : <div
+    className={cls}>{body}</div>;
 }
 /** Tiêu đề của một nhóm trong giá, và việc nhỏ ở bên phải. */
 export const H2 = ({ children, right }: { children: React.ReactNode; right?: React.ReactNode }) =>
@@ -73,7 +75,8 @@ export function Slider({ label, value, onChange, min = 0, max = 100, step = 1, s
   const p = { "--p": `${((value - min) / (max - min || 1)) * 100}%` } as React.CSSProperties;
   return (
     <div className="sx-sld">
-      <div><label htmlFor={id}>{label}{isNew && <Mark of={{ isNew: true }} />}</label><em className="num">{text}</em></div>
+      <div><label htmlFor={id}>{label}{isNew && <Mark of={{ isNew: true }} />}</label><em
+        className="num">{text}</em></div>
       <input id={id} type="range" min={min} max={max} step={step} value={value} aria-valuetext={text} style={p}
         onChange={(e) => onChange(Number(e.target.value))} />
       {(left || right) && <p><span>{left}</span><span>{right}</span></p>}
@@ -127,7 +130,8 @@ type TextProps = {
   label: string; value: string; onChange: (v: string) => void; placeholder?: string; maxLength?: number;
   onEnter?: () => void; isNew?: boolean;
 };
-export function Field({ label, value, onChange, placeholder, maxLength, onEnter, isNew, type = "text" }: TextProps & { type?: string }) {
+export function Field({ label, value, onChange, placeholder, maxLength, onEnter, isNew,
+  type = "text" }: TextProps & { type?: string }) {
   return (
     <label className="sx-fld"><span>{label}{isNew && <Mark of={{ isNew: true }} />}</span>
       <input type={type} value={value} placeholder={placeholder} maxLength={maxLength} spellCheck={false}
@@ -135,7 +139,8 @@ export function Field({ label, value, onChange, placeholder, maxLength, onEnter,
         onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) onEnter?.(); }} /></label>
   );
 }
-export function Area({ label, value, onChange, placeholder, maxLength, isNew, rows = 3 }: TextProps & { rows?: number }) {
+export function Area({ label, value, onChange, placeholder, maxLength, isNew,
+  rows = 3 }: TextProps & { rows?: number }) {
   return (
     <label className="sx-fld"><span>{label}{isNew && <Mark of={{ isNew: true }} />}</span>
       <textarea rows={rows} value={value} placeholder={placeholder} maxLength={maxLength}
@@ -145,11 +150,13 @@ export function Area({ label, value, onChange, placeholder, maxLength, isNew, ro
 export function Pill({ on, onClick, children, title }: {
   on?: boolean; onClick: () => void; children: React.ReactNode; title?: string;
 }) {
-  return <button type="button" className={`sx-pill ${on ? "on" : ""}`} aria-pressed={on} title={title} onClick={onClick}>
+  return <button type="button" className={`sx-pill ${on ? "on" : ""}`} aria-pressed={on} title={title}
+    onClick={onClick}>
     {children}</button>;
 }
 export const Pills = ({ children }: { children: React.ReactNode }) => <div className="sx-pills">{children}</div>;
-export function Find({ value, onChange, placeholder, big, icon = "magnifying-glass", onEnter, className = "", autoFocus }: {
+export function Find({ value, onChange, placeholder, big, icon = "magnifying-glass", onEnter, className = "",
+  autoFocus }: {
   value: string; onChange: (v: string) => void; placeholder: string; big?: boolean; icon?: string;
   onEnter?: () => void; className?: string; autoFocus?: boolean;
 }) {
@@ -163,13 +170,14 @@ export function Find({ value, onChange, placeholder, big, icon = "magnifying-gla
 }
 
 // ---- dấu và giá ----
-const day = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString(locale(), { day: "numeric", month: "numeric" });
+const day = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString(locale(),
+  { day: "numeric", month: "numeric" });
 type Marked = { isNew?: boolean; endsOn?: string; need?: string; stage?: string; adminOnly?: boolean };
 /** Dấu nhỏ sau tên: ngừng ngày nào, bản thử, mới. Sắp ngừng quan trọng hơn mới. */
 export function Mark({ of }: { of: Marked | null | undefined }) {
   if (!of) return null;
   if (of.endsOn) return <em className="sx-new end">{tf("ngừng {date}", { date: day(of.endsOn) })}</em>;
-  if (of.stage === "preview") return <em className="sx-new">{tr("thử nghiệm")}</em>;
+  if (of.stage === "preview") return <em className="sx-new">{trc("thử nghiệm", "Speech")}</em>;
   return of.isNew ? <em className="sx-new">{trc("mới", "Speech")}</em> : null;
 }
 
@@ -179,13 +187,13 @@ const dec = (n: number) => n.toLocaleString(locale(), { maximumFractionDigits: 3
 /** Giá theo đơn vị: "0,4 credit / ký tự". short: trong danh sách, không ghi chữ credit. */
 export function priceOf(c: Cost | null | undefined, short = false): string {
   if (!c) return short ? tr("chưa rõ giá") : tr("Chưa rõ giá");
-  const v = { n: dec(c.credits), unit: perOf(c.per) };
-  return short ? tf("{n} / {unit}", v) : tf("{n} credit / {unit}", v);
+  return `${dec(c.credits)}${short ? "" : ` ${trc("credit", "Speech")}`} / ${perOf(c.per)}`;
 }
 
 /** Danh sách chọn một, gấp lại sau khi chọn. */
 export function Pick<T extends string>({ id, label, value, options, onChange, isNew }: {
-  id: string; label: string; value: T; options: { k: T; name: React.ReactNode; hint?: string; need?: string; tail?: React.ReactNode }[];
+  id: string; label: string; value: T; options: { k: T; name: React.ReactNode; hint?: string; need?: string;
+    tail?: React.ReactNode }[];
   onChange: (v: T) => void; isNew?: boolean;
 }) {
   const cur = options.find((o) => o.k === value);
@@ -199,7 +207,8 @@ export function Pick<T extends string>({ id, label, value, options, onChange, is
   );
 }
 
-/** Hàng Model: đọc thẳng từ danh mục, gồm giá, dấu mới, bản thử, ngày ngừng, gói cần có. note: một dòng mô tả theo id. */
+/** Hàng Model: đọc thẳng từ danh mục, gồm giá, dấu mới, bản thử, ngày ngừng,
+  gói cần có. note: một dòng mô tả theo id. */
 export function ModelRow({ models, value, onChange, note, id = "model" }: {
   models: ModelInfo[]; value: string; onChange: (id: string) => void; note?: (m: ModelInfo) => string | undefined;
   id?: string;
@@ -222,7 +231,8 @@ export function FormatRow({ formats, value, onChange }: {
 }) {
   if (!formats.length) return null;
   return <Pick id="format" label="Tệp tải về" value={formats.some((f) => f.id === value) ? value : formats[0].id}
-    onChange={onChange} options={formats.map((f) => ({ k: f.id, name: <span data-notr>{f.label}</span>, need: f.need }))} />;
+    onChange={onChange} options={formats.map((f) =>
+      ({ k: f.id, name: <span data-notr>{f.label}</span>, need: f.need }))} />;
 }
 /** codes: mã ngôn ngữ mà model đang chọn nhận; trống thì mọi ngôn ngữ. */
 export function LangRow({ value, onChange, codes, label = "Ngôn ngữ", id = "lang", auto = true }: {
@@ -256,7 +266,8 @@ export function ControlView({ control: c, value, onChange }: ControlProps) {
     case "choice": {
       const l = c.options ?? [];
       return l.length < 4 && l.every((o) => o.label.length < 13)
-        ? <Seg label={label} value={text} options={l.map((o) => [o.value, o.label])} isNew={c.isNew} onChange={onChange} />
+        ? <Seg label={label} value={text} options={l.map((o) => [o.value, o.label])} isNew={c.isNew}
+          onChange={onChange} />
         : <Pick id={`x-${c.name}`} label={label} value={text} isNew={c.isNew} onChange={onChange}
             options={l.map((o) => ({ k: o.value, name: o.label }))} />;
     }
@@ -275,7 +286,8 @@ export function Extras({ list, model, values, onChange }: {
   list: Control[] | undefined; model: string; values: Values; onChange: (v: Values) => void;
 }) {
   return <>{extrasFor(list, model).map((c) => (
-    <ControlView key={c.name} control={c} value={values[c.name]} onChange={(v) => onChange({ ...values, [c.name]: v })} />
+    <ControlView key={c.name} control={c} value={values[c.name]}
+      onChange={(v) => onChange({ ...values, [c.name]: v })} />
   ))}</>;
 }
 /** Phần gửi đi: chỉ thông số đang hiện và đã đổi khỏi mặc định. */
@@ -287,5 +299,6 @@ export function sendExtras(list: Control[] | undefined, model: string, values: V
 /** Một dòng báo thứ đã chọn được thay (giọng không còn, model đã ngừng). */
 export function SwapNote({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
   return <p className="sx-swap"><span>{children}</span>
-    <button type="button" className="sx-ib sm" aria-label="Đóng" onClick={onClose}><PhIcon ph="x" size={14} /></button></p>;
+    <button type="button" className="sx-ib sm" aria-label="Đóng" onClick={onClose}><PhIcon ph="x"
+      size={14} /></button></p>;
 }

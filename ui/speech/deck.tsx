@@ -271,7 +271,8 @@ export function Deck(p: Full) {
   const keys = (e: KeyboardEvent) => {
     const t = e.target as Element;
     if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || layersOpen()) return;
-    if (t.closest?.("input,textarea,select,[contenteditable]:not([contenteditable=false]),[role=slider],.overlay")) return;
+    if (t.closest?.("input,textarea,select,[contenteditable]:not([contenteditable=false]),[role=slider],.overlay"))
+      return;
     const k = e.key.toLowerCase();
     if (k === " ") { if (!t.closest?.("button,a,[role=button]")) { e.preventDefault(); play(); } return; }
     if (/^[1-9]$/.test(k)) { const l = nums[Number(k) - 1]; if (l) pick(l.id); return; }
@@ -345,8 +346,8 @@ function Table(v: View & { inFull?: boolean }) {
             aria-label={tf("Tốc độ nghe {n}", { n: rateText(now.rate) })} data-notr
             onClick={() => player.rate(RATES[(RATES.indexOf(now.rate) + 1) % RATES.length])}>
               {rateText(now.rate)}</button>
-          {!phone && <button type="button" className={`sx-ib ${now.loop ? "on" : ""}`} title="Lặp lại"
-            aria-label="Lặp lại"
+          {!phone && <button type="button" className={`sx-ib ${now.loop ? "on" : ""}`} title={trc("Lặp lại", "Speech")}
+            aria-label={trc("Lặp lại", "Speech")}
             aria-pressed={now.loop} onClick={() => player.loop(!now.loop)}><PhIcon ph="repeat" /></button>}
           {act.dl && <button type="button" className="sx-ib" title="Tải về" aria-label="Tải về" onClick={() => save()}>
             <PhIcon ph="download-simple" /></button>}
@@ -393,7 +394,7 @@ function LaneMenu({ lane }: { lane: Lane }) {
 }
 const LoopItem = ({ on, close }: { on: boolean; close: () => void }) => (
   <button type="button" role="menuitem" className="sx-opt" onClick={() => { player.loop(!on); close(); }}>
-    <PhIcon ph="repeat" /><span>{on ? "Thôi lặp" : "Lặp lại"}</span></button>
+    <PhIcon ph="repeat" /><span>{on ? trc("Thôi lặp", "Speech") : trc("Lặp lại", "Speech")}</span></button>
 );
 function LaneRow({ lane: l, on, n, pick, save, wave }: {
   lane: Lane; on: boolean; n: number; pick: (id: string) => void; save: (l: Lane) => void; wave: React.ReactNode;
@@ -443,7 +444,8 @@ function FullDeck({ page, onClose, children }: { page?: React.ReactNode; onClose
   useLayer(onClose);
   useEffect(() => { box.current?.focus({ preventScroll: true }); }, []);
   return createPortal(
-    <div ref={box} className="sx sx-full" role="dialog" aria-modal="true" aria-label="Bàn nghe" tabIndex={-1}>
+    <div ref={box} className="sx sx-full" role="dialog" aria-modal="true" aria-label={trc("Bàn nghe", "Speech")}
+      tabIndex={-1}>
       <header><button type="button" className="sx-ib lg" aria-label="Thu nhỏ" onClick={onClose}>
         <PhIcon ph="caret-down" size={20} /></button></header>
       <div className="sx-fp">{page}</div>

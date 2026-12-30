@@ -9,7 +9,8 @@ export const HELP: Record<string, Help> = {
   },
   podcast: {
     steps: ["Dán liên kết hoặc cả bài viết", "Chọn người dẫn và khách mời", "Tạo, vài phút sau có tập podcast"],
-    tips: ["Hai người trò chuyện nghe sống động hơn một người.", "Ghi ý chính ở Tập trung vào để podcast không lan man."],
+    tips: ["Hai người trò chuyện nghe sống động hơn một người.",
+      "Ghi ý chính ở Tập trung vào để podcast không lan man."],
   },
   book: {
     steps: ["Chọn sách hoặc tài liệu", "Chọn người đọc và chất lượng", "Chuyển, mỗi chương xong là nghe được"],
@@ -56,7 +57,7 @@ export const HELP: Record<string, Help> = {
     tips: ["Tả cả nơi chốn và khoảng cách.", "Làm nền dài thì bật nối liền để lặp."],
   },
   vmusic: {
-    steps: ["Chọn video", "Tả nhạc bạn muốn, hoặc để trống", "Tạo nhạc khớp với cảnh"],
+    steps: ["Chọn một video", "Tả nhạc bạn muốn, hoặc để trống", "Tạo nhạc khớp với cảnh"],
     tips: ["Để trống thì AI tự xem video và chọn nhạc."],
   },
   agent: {
@@ -73,7 +74,8 @@ export const HELP: Record<string, Help> = {
   },
   create: {
     steps: ["Chọn cách tạo giọng", "Đưa bản thu, hoặc tả bằng lời", "Nghe thử rồi lưu"],
-    tips: ["Bản thu sạch, một người nói cho kết quả tốt nhất.", "Chỉ nhân bản giọng của bạn hoặc giọng được phép dùng."],
+    tips: ["Bản thu sạch, một người nói cho kết quả tốt nhất.",
+      "Chỉ nhân bản giọng của bạn hoặc giọng được phép dùng."],
   },
   dict: {
     steps: ["Tạo từ điển và đặt tên", "Thêm từ và cách đọc", "Bật nó khi đọc văn bản"],

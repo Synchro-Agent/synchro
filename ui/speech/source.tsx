@@ -2,7 +2,7 @@
 // Nguồn âm thanh của Speech: chọn tệp, ghi âm, dán liên kết, thả vào trang. Tệp đã chọn ở một công cụ còn nguyên khi
 // sang công cụ khác của cùng việc. Rời đi giữa lúc ghi: micro tắt ngay, phần đã ghi được giữ lại để dùng sau.
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { tf, tr, trc } from "../i18n";
+import { locale, tf, tr, trc } from "../i18n";
 import { openMic, takeMic } from "../mic";
 import { PhIcon } from "../phicon";
 import { fmtDur, micError } from "./client";
@@ -34,8 +34,8 @@ export function fits(f: File, accept = "") {
     : a.endsWith("/*") ? f.type.startsWith(a.slice(0, -1)) : f.type === a));
 }
 export const sizeText = (n: number) => (n >= 1048576
-  ? tf("{n} MB", { n: (n / 1048576).toLocaleString(undefined, { maximumFractionDigits: 1 }) })
-  : tf("{n} KB", { n: Math.max(1, Math.round(n / 1024)) }));
+  ? `${(n / 1048576).toLocaleString(locale(), { maximumFractionDigits: 1 })} MB`
+  : `${Math.max(1, Math.round(n / 1024))} KB`);
 
 type Taker = Pick<SourceProps, "accept" | "maxMB" | "onFile">;
 let taker: Taker | null = null;
@@ -110,7 +110,8 @@ export function useRecorder({ key, max = 300, onDone, say }: {
     setSec(0); setState("opening");
     try {
       const mic = await openMic({ audio: { echoCancellation: true, noiseSuppression: true }, signal: x.ac.signal });
-      const type = ["audio/webm;codecs=opus", "audio/mp4", "audio/webm"].find((t) => MediaRecorder.isTypeSupported?.(t)) ?? "";
+      const type = ["audio/webm;codecs=opus", "audio/mp4", "audio/webm"].find((t) => MediaRecorder.isTypeSupported?.(t))
+        ?? "";
       const r = new MediaRecorder(mic.stream, type ? { mimeType: type } : undefined), chunks: Blob[] = [];
       r.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
       // Cũng chạy khi micro bị rút giữa chừng: trình duyệt tự dừng ghi, phần đã ghi vẫn giao lại.
@@ -144,7 +145,7 @@ export function Recording({ rec }: { rec: RecorderState }) {
     <div className="sx-recn">
       <button type="button" className="sx-play rec" aria-label="Dừng ghi" title="Dừng ghi" onClick={rec.stop}>
         <PhIcon ph="stop" size={20} /></button>
-      <div role="status"><b>{tr(rec.state === "opening" ? "Đang mở micro" : "Đang ghi")}</b>
+      <div role="status"><b>{tr(rec.state === "opening" ? "Đang mở micro" : trc("Đang ghi", "Speech"))}</b>
         <small className="num">{fmtDur(rec.sec)} / {fmtDur(rec.max)}</small></div>
     </div>
   );
@@ -183,10 +184,12 @@ export function SourceButtons(p: SourceProps) {
         }} />
         <button type="button" className="sx-btn big" onClick={() => pick.current?.click()}><PhIcon ph="upload-simple" />
           <span>{tr(label)}</span></button>
-        {record && <button type="button" className="sx-btn big" onClick={() => { void rec.start(); }}><PhIcon ph="microphone" />
+        {record && <button type="button" className="sx-btn big" onClick={() => { void rec.start(); }}><PhIcon
+          ph="microphone" />
           <span>{trc("Ghi âm", "Speech")}</span></button>}
         {link && <Find big icon="link-simple" value={url} placeholder={link.placeholder ?? tr("Dán liên kết")}
-          onChange={(v) => { setUrl(v); if (!url && /^https?:\/\/\S{6,}$/i.test(v)) send(v); }} onEnter={() => send()} />}
+          onChange={(v) => { setUrl(v); if (!url && /^https?:\/\/\S{6,}$/i.test(v)) send(v); }}
+            onEnter={() => send()} />}
       </div>
       <KeptRecording rec={rec} />
     </>
@@ -203,7 +206,8 @@ export function SourceRow({ name, info, onOther, source, children }: {
 }) {
   useTaker(source ?? null);
   return (
-    <div className="sx-src"><span className="grow"><b className="cut" data-notr>{name}</b><small className="num">{info}</small></span>
-      {children}<button type="button" className="sx-btn" onClick={onOther}>Tệp khác</button></div>
+    <div className="sx-src"><span className="grow"><b className="cut" data-notr>{name}</b><small
+      className="num">{info}</small></span>
+      {children}<button type="button" className="sx-btn" onClick={onOther}>{trc("Tệp khác", "Speech")}</button></div>
   );
 }

@@ -62,7 +62,8 @@ export function useUnseen(on: boolean) {
 export const CreditNumber = ({ plan }: { plan: Plan }) => {
   const left = leftOf(plan);
   if (left === null) return null;
-  if (!left) return <>{tr("Hết credit")}<i className="sx-cr" style={{ "--p": "0%" } as React.CSSProperties} /></>;
+  if (!left) return <>{trc("Hết credit", "Speech")}<i className="sx-cr"
+    style={{ "--p": "0%" } as React.CSSProperties} /></>;
   return <>{fmtNum(left)}<i className="sx-cr"
     style={{ "--p": `${Math.min(100, (left / plan.credits.limit) * 100)}%` } as React.CSSProperties} /></>;
 };
@@ -82,7 +83,7 @@ export function CreditMenu({ admin, unseen, onChanges, say }: {
         <p className="sx-bigno num">{fmtNum(left)}<small>{trc("credit còn lại", "Speech")}</small></p>
         <b className="sx-meter" style={{ "--p": Math.min(1, left / c.limit) } as React.CSSProperties} />
         <Line label="Đã dùng" value={<span className="num">{fmtNum(c.used)} / {fmtNum(c.limit)}</span>} />
-        {!!c.resetAt && <Line label="Đầy lại" value={plan?.owner ? dayMonth(c.resetAt)
+        {!!c.resetAt && <Line label={trc("Đầy lại", "Speech")} value={plan?.owner ? dayMonth(c.resetAt)
           : new Date(c.resetAt).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" })} />}
       </>}
       {!!plan?.connected && plan.voices.limit > 0 && <Line label="Chỗ lưu giọng"

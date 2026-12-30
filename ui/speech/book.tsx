@@ -54,7 +54,8 @@ export function BookTool({ say, go, voice, setVoice }: ToolProps) {
       value={q} onChange={setQ}
       options={[["standard", trc("Thường", "Speech")], ["high", trc("Cao", "Speech")],
         ["ultra", trc("Rất cao", "Speech")], ["ultra_lossless", trc("Gốc", "Speech")]]} /></section></>}
-    act={box.bare ? null : { label: "Chuyển sách", short: trc("Chuyển", "Speech"), icon: "book-open", run,
+    act={box.bare ? null : { label: trc("Chuyển sách", "Speech"), short: trc("Chuyển", "Speech"), icon: "book-open",
+      run,
       busy: job.busy, disabled: !file || !voice,
       price: file ? tf("Giữ trước {n}", { n: fmtNum(PROJECT_HOLD) }) : undefined }}
     deck={box.page ? null : lanes.length ? { lanes, onActive: () => {} } : file ? null

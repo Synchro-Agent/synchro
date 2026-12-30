@@ -326,11 +326,12 @@ export function TTS({ say, sub, setSub, go, voice, setVoice }: ToolProps) {
     onSeek={(t) => { if (heard?.src) {
       player.load(heard.src, { at: t, title: heard.title, home: "tts", sec: heard.sec }); player.play();
     } }}
-    edit={{ placeholder: "Câu nói",
+    edit={{ placeholder: trc("Câu nói", "Speech"),
       onText: (id, v) => setLines((l) => l.map((x) => (String(x.id) === id ? { ...x, text: v } : x))),
       onWho: (id, by) => setTurn({ id, by }),
       onRemove: (id) => setLines((l) => l.filter((x) => String(x.id) !== id)) }} />
-    <button type="button" className="sx-add" onClick={addLine}><PhIcon ph="plus" size={16} />Thêm câu</button></div>
+    <button type="button" className="sx-add" onClick={addLine}><PhIcon ph="plus"
+      size={16} />{trc("Thêm câu", "Speech")}</button></div>
     {turn && <Menu by={turn.by} onClose={() => setTurn(null)} label={tr("Ai nói câu này")}>
       {speakers.map((v, i) => <MenuItem key={i} label={<span data-notr>{nameAt(i)}</span>}
         hint={v?.desc ? <span data-notr>{v.desc}</span> : undefined}

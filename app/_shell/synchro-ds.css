@@ -277,15 +277,15 @@ html[data-theme="dark"] body .overlay:not(.auth-root *){background:rgba(0,0,0,.4
 /* Dải cuộn ngang (tab, bộ chọn đoạn, hàng thẻ lọc): không bao giờ hiện thanh cuộn, không cuộn dọc vì tràn lẻ px (overflow-x:auto kéo
    overflow-y thành auto: nút cao 28 trong rãnh 34 lệch nửa px là hiện thanh cuộn dọc có mũi tên), vẫn kéo / lăn ngang được khi thật sự
    tràn; mép nào còn nội dung thì mờ dần (mặt nạ theo vị trí cuộn, chỉ khi trình duyệt có scroll-timeline). Lớp .hstrip cho dải mới. */
-:where(.hstrip,.sp-seg,.sp-utabs,.sp-tags,.sp-catrow,.sp-atabs,.sp-tabs,.ds-seg,.ds-tabs,.bp-tablist,.tag-filter,.scan-tabs,.tk-tabs .pl-seg){
+:where(.hstrip,.ds-seg,.ds-tabs,.bp-tablist,.tag-filter,.scan-tabs,.tk-tabs .pl-seg){
   overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior-x:contain;scroll-padding-inline:24px}
-:where(.hstrip,.sp-seg,.sp-utabs,.sp-tags,.sp-catrow,.sp-atabs,.sp-tabs,.ds-seg,.ds-tabs,.bp-tablist,.tag-filter,.scan-tabs,.tk-tabs .pl-seg)::-webkit-scrollbar{display:none}
+:where(.hstrip,.ds-seg,.ds-tabs,.bp-tablist,.tag-filter,.scan-tabs,.tk-tabs .pl-seg)::-webkit-scrollbar{display:none}
 @property --fade-l{syntax:"<length>";inherits:false;initial-value:0px}
 @property --fade-r{syntax:"<length>";inherits:false;initial-value:0px}
 @keyframes stripFade{0%{--fade-l:0px;--fade-r:28px}12%,88%{--fade-l:28px;--fade-r:28px}100%{--fade-l:28px;--fade-r:0px}}
 /* Không tràn thì scroll-timeline không chạy: mặt nạ giữ --fade-l / --fade-r = 0, dải (kể cả rãnh của bộ chọn đoạn) hiện trọn. */
 @supports (animation-timeline:scroll()){
-  :where(.hstrip,.sp-seg,.sp-utabs,.sp-tags,.sp-catrow,.sp-atabs,.sp-tabs,.ds-seg,.ds-tabs,.bp-tablist,.tag-filter,.scan-tabs,.tk-tabs .pl-seg){
+  :where(.hstrip,.ds-seg,.ds-tabs,.bp-tablist,.tag-filter,.scan-tabs,.tk-tabs .pl-seg){
     -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 var(--fade-l),#000 calc(100% - var(--fade-r)),transparent 100%);
     mask-image:linear-gradient(90deg,transparent 0,#000 var(--fade-l),#000 calc(100% - var(--fade-r)),transparent 100%);
     animation:stripFade linear both;animation-timeline:scroll(self inline)}
@@ -989,7 +989,7 @@ html body .bk-btn.on:not(.auth-root *){background:var(--ds-inv);color:var(--ds-i
 html body .bk-btn.sm:not(.auth-root *){height:28px;padding:0 11px;font-size:var(--fs-label);gap:6px}
 .bk-head{display:flex;align-items:center;justify-content:flex-end;gap:8px;min-height:28px;margin:0 0 8px}
 .bk-head-n{margin-right:auto;font-size:var(--fs-label);color:var(--ds-muted)}
-.pl-sec-r,.sp-card-r{margin-left:auto;display:inline-flex}
+.pl-sec-r{margin-left:auto;display:inline-flex}
 .bk-check{flex:none;width:18px;height:18px;border-radius:var(--r-pill);display:inline-grid;place-items:center;background:var(--ds-plate);
   box-shadow:inset 0 0 0 1.5px var(--ds-line-2);color:var(--ds-inv-fg);transition:background-color var(--ds-fast),box-shadow var(--ds-fast);animation:bkIn .2s var(--ds-ease) backwards}
 @keyframes bkIn{from{opacity:0;transform:scale(.6)}}
@@ -1422,7 +1422,7 @@ html body .sy-settings .inset{margin:0;padding:0;border:0;border-radius:0;backgr
 :is(.pj-panel .pj-chats,.pj-panel .pj-list,.pj-panel .pj-skills,.tk-page .tk-list,.pl-rows2,.pl-rows)>:first-child{border-top-left-radius:var(--r-card);border-top-right-radius:var(--r-card)}
 :is(.pj-panel .pj-chats,.pj-panel .pj-list,.pj-panel .pj-skills,.tk-page .tk-list,.pl-rows2,.pl-rows)>:last-child{border-bottom-left-radius:var(--r-card);border-bottom-right-radius:var(--r-card)}
 html body .bk-btn.on:not(.auth-root *){box-shadow:none}
-html body :is(.pj-gcard,.art-tile,.sp-vcard,.cn-card,.tk-job)[data-bk=on]{box-shadow:inset 0 0 0 1.5px var(--ds-ink)}
+html body :is(.pj-gcard,.art-tile,.cn-card,.tk-job)[data-bk=on]{box-shadow:inset 0 0 0 1.5px var(--ds-ink)}
 .cm-back{display:none}
 html body .cm-find input{border:0;background:transparent;box-shadow:none;padding:0}
 @media (max-width:640px){
@@ -1441,7 +1441,7 @@ html body textarea.field:not(.auth-root *),html body .sy-settings textarea.field
 :where(textarea){border-radius:var(--r-field)}
 /* Ô soạn không viền, không nền (khung bên ngoài mới là ô): bo góc chỉ cắt chữ gợi ý ở góc trên trái (textarea cuộn bên trong, nội dung bị
    góc bo cắt) mà không vẽ gì. tests/ui/polish.mjs bước 7 bắt lỗi này. */
-:where(.composer, .tk-comp, .sp-compose, .sp-editor) > :where(textarea){border-radius:0}
+:where(.composer, .tk-comp) > :where(textarea){border-radius:0}
 /* Một ngôn ngữ rê chuột cho cả app (thay cho kiểu phóng to nút khi rê chuột): không gì đổi cỡ hay nhích lên.
    - Nút trong (nút icon, mục danh sách / menu, nút của nút chọn đoạn): nền --ds-hover, chữ / icon từ nhạt sang
      đậm; bấm: --ds-press.
@@ -1453,7 +1453,7 @@ html body textarea.field:not(.auth-root *),html body .sy-settings textarea.field
    Biến hình icon (logo đầu thanh bên, icon công cụ Speech) vẫn giữ: đổi hình, không đổi cỡ.
    tests/ui/sideglass.mjs canh luật này. */
 :is(.btn,.chip,.seg,.seg button,.icon-btn,.send,.scroll-down,.menu-item,.nav-item,.chat-item,.hero-chip,.cv-card,
-  .art-tile,.art-card,.sp-tcard,.sp-qcard,.plan,.tpl,.dl-main,.dl-store,.cp-sw,.sp-mic,.sp-orbplay,
+  .art-tile,.art-card,.plan,.tpl,.dl-main,.dl-store,.cp-sw,
   .vm-btn):is(:hover,:active,[data-press]){scale:none}
 .seg button:not(.on):not(:disabled):hover{background:var(--ds-hover);color:var(--ds-ink)}
 .seg button:not(.on):not(:disabled):active{background:var(--ds-press)}

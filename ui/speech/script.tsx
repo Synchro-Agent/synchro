@@ -2,7 +2,7 @@
 // Chữ của trang Speech: ô soạn lớn (Paper) và kịch bản nhiều người nói (Script: hội thoại, podcast, bản chép, cuộc
 // gọi). Chữ là một nút văn bản thật, không bị cắt vụn: phần chạy theo tiếng và thẻ cảm xúc chỉ là lớp tô ở trên.
 import { useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
-import { tf, tr } from "../i18n";
+import { tf, tr, trc } from "../i18n";
 import { PhIcon } from "../phicon";
 import { fmtDur } from "./client";
 import { player, useFrame } from "./player";
@@ -181,7 +181,8 @@ export function Script({ lines, names = {}, src, edit, onSeek, onRename, render,
                     onClick={() => setNaming(l.id)}>{who}</button>)
                   : first && <span data-notr>{who}</span>}
             </div>
-            {edit ? <Editor className="ln" value={l.text} label="Câu nói" placeholder={edit.placeholder}
+            {edit ? <Editor className="ln" value={l.text} label={trc("Câu nói", "Speech")}
+              placeholder={edit.placeholder}
               onChange={(v) => edit.onText(l.id, v)} />
               : <div className="ln" id={`${key}-${i}`} data-notr>{render ? render(l) : l.text}</div>}
             <div className="tm num">

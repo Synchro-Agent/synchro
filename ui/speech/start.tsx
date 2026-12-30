@@ -33,11 +33,12 @@ export function Start({ onSample, go }: { onSample: (i: number) => void; go: Go 
         {samples.slice(0, more ? undefined : FIRST).map((s) => (
           <button key={s.i} type="button" className="sx-sl" onClick={() => onSample(s.i)}>{s.label}</button>))}
         {!more && samples.length > FIRST && <button type="button" className="sx-sl mut" onClick={() => setMore(true)}>
-          Mẫu khác<PhIcon ph="caret-down" size={14} /></button>}</div>
+          {trc("Mẫu khác", "Speech")}<PhIcon ph="caret-down" size={14} /></button>}</div>
       <div><h2>Có sẵn thứ khác</h2>
         {others.map((o) => <button key={o.name} type="button" className="sx-sl" onClick={() => go(o.tool, o.sub)}>
           <PhIcon ph={o.icon} />{o.name}</button>)}</div>
-      {!!items?.length && <div className="sx-rec"><h2>Làm tiếp<button type="button" className="sx-lk" onClick={all}>
+      {!!items?.length && <div className="sx-rec"><h2>{trc("Làm tiếp", "Speech")}<button type="button" className="sx-lk"
+        onClick={all}>
         {trc("Xem hết", "Speech")}</button></h2>
         {items.slice(0, REST).map((it) => <Again key={it.id} it={it} />)}</div>}
     </div>
@@ -68,7 +69,7 @@ export function guess(text: string): Guess[] {
   const t = text.trim();
   if (/^https?:\/\/\S+$/.test(t)) {
     return [{ tool: "stt", sub: "file", to: "stt", feat: "stt", name: "Chép lời từ liên kết" },
-      { tool: "studio", sub: "podcast", to: "podcast", feat: "podcast", name: "Làm podcast" }];
+      { tool: "studio", sub: "podcast", to: "podcast", feat: "podcast", name: trc("Làm podcast", "Speech") }];
   }
   if (t.length < 120 && /^(nhạc|bài hát|lo-?fi|music|song)(\s|$)/i.test(t)) {
     return [{ tool: "music", sub: "gen", to: "music", feat: "music", name: "Sáng tác nhạc" }];

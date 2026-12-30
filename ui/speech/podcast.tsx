@@ -57,7 +57,7 @@ export function PodcastTool({ say, go }: ToolProps) {
     return <Screen page={<In><h1 data-notr>{lane.title}</h1><p className="sx-lead">{ago(cur.createdAt)}</p>
       {parts.length > 1 && <ol className="sx-parts">{parts.map((c, i) => <li key={i} data-notr>{c.name}</li>)}</ol>}
       <button type="button" className="sx-btn" onClick={all.close}>
-        <PhIcon ph="plus" size={16} />Podcast mới</button></In>}
+        <PhIcon ph="plus" size={16} />{trc("Podcast mới", "Speech")}</button></In>}
       deck={{ lanes: [lane], active: lane.id, onActive: () => {} }} />;
   }
   const list = who !== null && <VoiceList mode="pick" find={find} value={hosts[who]?.id} onBack={leave}
@@ -71,10 +71,10 @@ export function PodcastTool({ say, go }: ToolProps) {
         label="Nội dung nguồn" maxLength={MOST} />
       {!text.trim() && <div className="sx-rec"><Recent kinds={["podcast"]} icon="microphone"
         onOpen={all.open} /></div>}</In>}
-    foot={!list && <><input ref={pick} type="file" hidden accept={TEXT} aria-label={tr("Tệp chữ")}
+    foot={!list && <><input ref={pick} type="file" hidden accept={TEXT} aria-label={trc("Tệp chữ", "Speech")}
       onChange={(e) => { read(e.target.files?.[0]); e.target.value = ""; }} />
       <button type="button" className="sx-tb" onClick={() => pick.current?.click()}>
-        <PhIcon ph="file-arrow-up" /><span>Tệp chữ</span></button>
+        <PhIcon ph="file-arrow-up" /><span>{trc("Tệp chữ", "Speech")}</span></button>
       <span className="grow" />{!!text && <button type="button" className="sx-tb"
         onClick={() => setText("")}>{trc("Xóa hết", "Speech")}</button>}</>}
     rack={bare ? null : <>
@@ -95,7 +95,7 @@ export function PodcastTool({ say, go }: ToolProps) {
       <section><LangRow value={lang} onChange={setLang} auto={false} />
         <Row id="focus" label={trc("Tập trung vào", "Speech")} value={focus ? <span data-notr>{focus}</span>
           : trc("Cả bài", "Speech")}>
-          <Field label="Ý chính" value={focus} onChange={setFocus} placeholder="lợi ích cho sinh viên"
+          <Field label={trc("Ý chính", "Speech")} value={focus} onChange={setFocus} placeholder="lợi ích cho sinh viên"
             maxLength={1000} /></Row></section>
     </>}
     act={bare ? null : { label: "Tạo podcast", short: trc("Tạo", "Speech"), icon: "microphone", run, busy: job.busy,

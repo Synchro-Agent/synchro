@@ -31,7 +31,8 @@ export function EffectsRow({ fx, onChange, format }: { fx: Fx; onChange: (f: Fx)
     : (k === "filter" ? cat?.filters : k === "noise" ? cat?.noises : cat?.spaces) ?? []);
   const flat = !!fx.space && !!format && !/^(mp3|opus|wav)/.test(format);
   return (
-    <Row id="fx" label="Hiệu ứng" value={used.length ? <span data-notr>{used.map(nameOf).join(", ")}</span>
+    <Row id="fx" label={trc("Hiệu ứng", "Speech")}
+      value={used.length ? <span data-notr>{used.map(nameOf).join(", ")}</span>
       : trc("Không", "Speech")}>
       <Pills>{SCENES.map((s) => <Pill key={idOf(s)} on={same(s, fx)}
         onClick={() => { setOwn(false); onChange(same(s, fx) ? {} : s); }}><span data-notr>{nameOf(idOf(s))}</span>

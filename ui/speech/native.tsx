@@ -24,8 +24,8 @@ function Embed({ title, voice, src, ink = INK, paper = PAPER }: {
 }) {
   const on = usePlaying(src);
   return (
-    <div className="sx-embed" style={{ color: ink, background: paper }}>
-      <button type="button" className="sx-play sm" style={{ color: paper, background: ink }} disabled={!src}
+    <div className="sx-embed" style={{ ["--ink" as string]: ink, ["--paper" as string]: paper }}>
+      <button type="button" className="sx-play sm" disabled={!src}
         aria-label={on ? tr("Tạm dừng") : tr("Nghe thử")}
         onClick={() => player.toggle(src!, { title: title || voice, home: "hear" })}><PhIcon ph={on ? "pause" : "play"}
           size={16} /></button>
@@ -58,13 +58,13 @@ export function NativeTool({ say, go, voice, setVoice }: ToolProps) {
     return <Screen page={<In><h1 data-notr>{itemTitle(cur)}</h1><p className="sx-lead">{ago(cur.createdAt)}</p>
       <div className="sx-col"><H2 right={d.snippet && <button type="button" className="sx-lk"
         onClick={() => void copySay(d.snippet!, say, "Đã chép mã nhúng")}>
-        {trc("Chép", "Speech")}</button>}>Mã nhúng</H2>
+        {trc("Chép", "Speech")}</button>}>{trc("Mã nhúng", "Speech")}</H2>
       {d.snippet && <pre className="sx-code" data-notr>{d.snippet}</pre>}
       <p className="sx-p">Dán mã này vào chỗ muốn hiện trình phát trên trang của bạn.</p></div>
       <h2 className="sx-gap">Người đọc web thấy</h2>
       <Embed title={itemTitle(cur)} voice={d.voiceName ?? ""} src={d.audioUrl} />
       <p className="sx-next"><button type="button" className="sx-btn" onClick={all.close}>
-        <PhIcon ph="plus" size={16} />Bài khác</button></p></In>}
+        <PhIcon ph="plus" size={16} />{trc("Bài khác", "Speech")}</button></p></In>}
       deck={running(cur) || d.status === "failed" || d.audioUrl
         ? { lanes: [{ ...lane, ...(d.audioUrl ? { src: d.audioUrl } : {}) }], active: lane.id, onActive: () => {} }
         : null} />;
@@ -72,7 +72,8 @@ export function NativeTool({ say, go, voice, setVoice }: ToolProps) {
   const cost = m.model?.cost, colours = ink === INK && paper === PAPER;
   return <Screen
     page={box.page || <In><h1>Bài viết đọc được trên web của bạn</h1>
-      <Paper value={text} onChange={setText} placeholder="Dán bài viết vào đây" label="Bài viết" fixed="md"
+      <Paper value={text} onChange={setText} placeholder="Dán bài viết vào đây" label={trc("Bài viết", "Speech")}
+        fixed="md"
         maxLength={MOST} />
       <h2 className="sx-gap">Người đọc web thấy</h2><Embed title={title} voice={voice?.name ?? ""} src={voice?.preview}
         ink={ink} paper={paper} />
@@ -87,8 +88,10 @@ export function NativeTool({ say, go, voice, setVoice }: ToolProps) {
         <Field label={trc("Tác giả", "Speech")} value={author} onChange={setAuthor} maxLength={100} /></section>
       <section>{m.row}<Row id="colour" label="Màu trình phát" value={colours ? "Mực trên giấy"
         : trc("Tự chọn", "Speech")}>
-        <ColorField label="Nền" value={paper} onChange={setPaper} /><ColorField label="Chữ và nút" value={ink}
+        <ColorField label={trc("Nền", "Speech")} value={paper} onChange={setPaper} /><ColorField label="Chữ và nút"
+          value={ink}
           onChange={setInk} /></Row></section></>}
-    act={box.bare ? null : { label: "Tạo mã", icon: "browser", run, busy: job.busy, disabled: !text.trim(),
+    act={box.bare ? null : { label: trc("Tạo mã", "Speech"), icon: "browser", run, busy: job.busy,
+      disabled: !text.trim(),
       price: text.trim() ? priceFor(cost, { chars: text.length }) : cost }} />;
 }
