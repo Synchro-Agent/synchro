@@ -141,8 +141,8 @@ try {
   await click(tid("cs-plus-button"));
   const plus = await ev(`[...document.querySelectorAll('[data-testid="context-menu-popup"] [role="menuitem"]')]
     .map((e) => e.textContent.trim())`);
-  ok(plus.length === 4 && plus.some((x) => x.includes("thư mục")) && plus.some((x) => x.includes(".zip")),
-    "menu + có tải tệp, thư mục, .zip, log lỗi", plus);
+  ok(["Tải tệp lên", "thư mục", ".zip", "log lỗi"].every((x, i) => plus[i]?.includes(x)) && plus.includes("Skill"),
+    "menu + có tải tệp, thư mục, .zip, log lỗi, rồi tới phần của Synchro", plus);
   await shot("plus-menu");
   await esc(); await sleep(200);
   ok(!(await has('[data-testid="context-menu-popup"]')), "Esc đóng menu +");
