@@ -99,6 +99,8 @@ export function SpeechView({ say, tool: raw, setTool, sideOpen, onSide, workbar,
   const openItem = (it: Item) => {
     const t = tabOfKind(it.kind);
     if (!wide) setAside(null);
+    // Công cụ mới của ElevenLabs không có tab cố định: nơi mở là mã công cụ ghi trong sản phẩm.
+    if (it.kind === "more") { go("more", String(it.meta.tool)); return; }
     if (!t) return;
     openMade(t.k, it);
     give(t.k, { item: it });

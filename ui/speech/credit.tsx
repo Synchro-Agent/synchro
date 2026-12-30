@@ -87,6 +87,7 @@ export function CreditMenu({ admin, unseen, onChanges, say }: {
       </>}
       {!!plan?.connected && plan.voices.limit > 0 && <Line label="Chỗ lưu giọng"
         value={<span className="num">{fmtNum(plan.voices.used)} / {fmtNum(plan.voices.limit)}</span>} />}
+      {c?.shared && <p className="sx-p">{tr("Phần chung của hôm nay đã hết. Bản đã tạo vẫn nghe và tải được.")}</p>}
       {plan?.connected && plan.note && !unread && <p className="sx-p">{plan.note}</p>}
       <div className="sx-cut" />
       {admin && plan?.connected && <Line label={<>{tr("ElevenLabs đổi gì")}<Mark of={{ isNew: unseen > 0 }} /></>}

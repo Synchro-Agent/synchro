@@ -36,7 +36,7 @@ import type { Words } from "./words";
 type Set = { speed: number; stab: number; sim: number; style: number; boost: boolean; lang: string; norm: string;
   seed: string; fx: Fx };
 const SET: Set = { speed: 1, stab: 50, sim: 75, style: 0, boost: true, lang: "", norm: "auto", seed: "", fx: {} };
-type Kept = { text: string; sub: string; lines?: Line[]; speakers?: Speaker[] };
+type Kept = { text: string; sub: string; lines?: Line[]; speakers?: Speaker[]; split?: string };
 type Said = ItemExtra & { text?: string; more?: boolean; chars?: number; voice?: string; voiceName?: string;
   model?: string; format?: string; lang?: string; lines?: SaidLine[]; settings?: Record<string, unknown> };
 const KEEP = "tts", MOST_CHARS = 5000, MOST_SPEAKERS = 10;
@@ -58,6 +58,8 @@ export function TTS({ say, sub, setSub, go, voice, setVoice }: ToolProps) {
   const [text, setText] = useState(kept?.text ?? "");
   const [lines, setLines] = useState<Line[]>(() => kept?.lines ?? blankTalk());
   const [cast, setCast] = useState<Speaker[]>(kept?.speakers ?? []);
+  // Chữ một giọng đã tách ra (hay gộp từ) các lượt đang có: chưa đổi thì qua lại không làm mất lượt nào.
+  const [split, setSplit] = useState(kept?.split ?? "");
   const [pref, setPref] = usePref<Set>("spTts", SET), s = { ...SET, ...pref };
   const put = (x: Partial<Set>) => setPref((o) => ({ ...SET, ...o, ...x }));
   // Chưa đọc xong gói thì cứ hiện kịch bản đang dở, đừng nháy sang trang một giọng.
@@ -78,8 +80,8 @@ export function TTS({ say, sub, setSub, go, voice, setVoice }: ToolProps) {
   useEffect(() => {
     const some = lines.some((l) => l.text.trim());
     keepDraft(KEEP, text.trim() || some ? { text, sub: talk ? "dialogue" : "single",
-      ...(some ? { lines, speakers: cast } : {}) } : null);
-  }, [text, lines, cast, talk]);
+      ...(some ? { lines, speakers: cast, split } : {}) } : null);
+  }, [text, lines, cast, talk, split]);
 
   // ---- mở lại một bản cũ, hay chữ gửi từ chỗ khác ----
   const restore = async (it: Item) => {
@@ -114,7 +116,9 @@ export function TTS({ say, sub, setSub, go, voice, setVoice }: ToolProps) {
   const chars = talk ? lines.reduce((n, l) => n + l.text.length, 0) : text.length;
   const has = talk ? lines.some((l) => l.text.trim()) : !!text.trim();
   const toTalk = () => {
+    if (text === split && lines.some((l) => l.text.trim())) { setSub("dialogue"); return; }
     const t = talkOf(spoken(text));
+    setSplit(text);
     if (t.lines.length) {
       setLines(t.lines);
       setCast(t.names.slice(0, MOST_SPEAKERS).map((_, i) => mine?.[i % Math.max(1, mine.length)] ?? null));
@@ -122,7 +126,10 @@ export function TTS({ say, sub, setSub, go, voice, setVoice }: ToolProps) {
     setSub("dialogue");
   };
   const toOne = () => {
-    if (!text.trim()) setText(lines.map((l) => l.text).filter((x) => x.trim()).join("\n"));
+    if (!text.trim() || text === split) {
+      const all = lines.map((l) => l.text).filter((x) => x.trim()).join("\n");
+      setText(all); setSplit(all);
+    }
     setSub("single");
   };
   const sample = (i: number) => {
