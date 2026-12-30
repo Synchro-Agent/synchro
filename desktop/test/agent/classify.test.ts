@@ -56,6 +56,27 @@ test("lệnh chỉ đọc trong thư mục đã cấp: exec-read", () => {
   }
 });
 
+test("nhóm Orchestra thử bản vá: git apply --check là lệnh đọc, thêm tùy chọn ghi thì không", () => {
+  const draft = tmpDir("draft");
+  const at = { ...c, roots: [...c.roots, { root: draft, mode: "rw" as const }] };
+  for (const cmd of [
+    `git apply --check --recount '${draft}/nhom-1.patch'`,
+    `git apply --check -R --recount '${draft}/nhom-1.patch'`,
+    "git status --short | head -50; echo '<<files>>'; git ls-files | head -300",
+  ]) {
+    assert.deepEqual([...new Set(cls(cmd, at).map((x) => x.cls))], ["exec-read"], cmd);
+  }
+  for (const cmd of [
+    `git apply '${draft}/nhom-1.patch'`,
+    `git apply --check --apply '${draft}/nhom-1.patch'`,
+    `git apply --check --index '${draft}/nhom-1.patch'`,
+    `git apply --check --unsafe-paths '${draft}/nhom-1.patch'`,
+    `git apply --check --recount '${draft}/a.patch' && git apply '${draft}/a.patch'`,
+  ]) {
+    assert.ok(cls(cmd, at).some((x) => x.cls !== "exec-read"), cmd);
+  }
+});
+
 test("đọc ra ngoài thư mục đã cấp: mục riêng, chỉ 'trong phiên này'", () => {
   for (const cmd of ["cat /etc/hosts", "ls /", "ls ~/Documents", "cd ~ && ls", "cat $(echo ~/x)", "cat `pwd`/x"]) {
     const s = top(cls(cmd));

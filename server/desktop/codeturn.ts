@@ -15,6 +15,8 @@ import { storedFile } from "../fileproc";
 import type { Upload } from "../uploads";
 import { wsAllowed } from "../workspace";
 import { deviceOfConv } from "./folders";
+import type { TeamReader } from "../agentteam";
+import { macReader } from "./teamreader";
 import { deskLabel, desktopTurn, runDesktopTool, type DeskRun, type DeskTurn } from "./turn";
 
 /** root: thư mục của phiên trên máy; null: phiên viết mã ở workspace đám mây, máy chỉ góp thêm công cụ. */
@@ -78,6 +80,8 @@ export type MacTools = {
   gate: (base: Gate) => Gate;
   /** Chép tệp gửi kèm vào thư mục nháp của phiên trên máy; trả mô tả cho model và lỗi cho người dùng. */
   place: (ups: Upload[]) => Promise<{ lines: string[]; errors: string[] }>;
+  /** Nhóm Orchestra đọc thư mục của phiên; null khi phiên không mở thư mục nào trên máy. */
+  team: TeamReader | null;
 };
 
 /** Bộ công cụ của lượt trên máy Mac. emit: báo "đang chờ duyệt trên máy" vào nhật ký lượt. chrome: đã ghép Chrome. */
@@ -159,7 +163,7 @@ export function macTools(
   const own = !root ? [] : AGENT_TOOLS.filter((t) => MAPPED.has(t.name) || t.name === "update_plan"
     || (web && isBrowserTool(t.name)));
   return {
-    cloud,
+    team: root ? macReader(call, root, desk.draft) : null,
     defs: [...own.map((t) => (t.name === "bash" ? { ...t, description: BASH } : t)), ...others],
     extra: Object.entries(run).map(([name, f]) => ({ name, run: f,
       ...(MAPPED.has(name) ? {} : { label: label(name) }) })),

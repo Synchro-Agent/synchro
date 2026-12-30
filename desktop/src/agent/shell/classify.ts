@@ -115,6 +115,7 @@ const GIT_SAFE_GLOBAL = new Set([
   "--no-replace-objects",
 ]);
 const GIT_GLOBAL_VALUE = new Set(["-c", "--git-dir", "--work-tree", "--namespace", "--exec-path", "--super-prefix"]);
+const APPLY_READ = /^(--check|--recount|-R|--reverse|[^-].*)$/;
 const GIT_NET = new Set(["clone", "fetch", "pull", "ls-remote", "submodule"]);
 const SUBCOMMANDS = new Set([
   "npm",
@@ -658,6 +659,9 @@ function gitRead(sub: string, rest: string[]) {
   if (sub === "branch") return rest.every((a) => BRANCH_READ.test(a));
   if (sub === "remote") return rest.every((a) => a === "-v" || a === "--verbose");
   if (sub === "stash") return rest[0] === "list";
+  // Thử bản vá mà không ghi gì (nhóm Orchestra). --apply hay --index đi kèm thì git ghi thật, nên chỉ nhận đúng các tùy
+  // chọn này.
+  if (sub === "apply") return rest.includes("--check") && rest.every((a) => APPLY_READ.test(a));
   return false;
 }
 

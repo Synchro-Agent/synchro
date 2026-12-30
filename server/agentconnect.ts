@@ -125,7 +125,7 @@ export function connectTurn(o: {
     if (name === CONN_FIND) return "Tìm công cụ connector";
     if (name === RECONNECT_TOOL.name) return "Kết nối lại connector";
     const c = real(name, input), ct = sess.get(c.name);
-    return ct ? usedName(ct, c.input, uid) : "Gọi connector";
+    return ct ? usedName(ct, c.input, uid) : "Dùng công cụ của connector";
   };
   const names = [...sess.tools.map((t) => t.fq), CONN_FIND, CONN_CALL, RECONNECT_TOOL.name];
   const proxied = connProxy(sess);

@@ -12,7 +12,9 @@ const KEEP_MS = 60 * 60_000;
 const STALE_MS = 30 * 60_000;
 // state: bản chụp đủ của nhóm, cho nơi theo dõi một lượt chờ kết quả (cuộc gọi, Code không workspace) vẽ thẻ khi lượt
 // chưa xong; chỉ giữ khi nhóm còn chạy và ít lâu sau đó.
-type Seen = OrchFlow & { seen: number; state?: OrchState };
+// parts: phần từng nhánh đã nộp, để mở xem từ thẻ của Levitate; quá lớn để gửi kèm mỗi bản chụp nên chỉ lấy khi bấm.
+type Seen = OrchFlow & { seen: number; state?: OrchState; parts?: Map<string, string> };
+const PARTS_RUNS = 6;
 const STATE_MS = 10 * 60_000;
 const g = globalThis as { __synchroOrchFlows?: Map<string, Seen[]> };
 const byUser: Map<string, Seen[]> = (g.__synchroOrchFlows ??= new Map());
@@ -23,17 +25,30 @@ const byUser: Map<string, Seen[]> = (g.__synchroOrchFlows ??= new Map());
  */
 export function noteServerFlow(uid: string, where: string, s: OrchState, at = Date.now()) {
   if (!s.id) return;
-  const list = (byUser.get(uid) ?? []).filter((f) => f.id !== s.id && at - (f.ended ?? f.seen) < KEEP_MS);
-  if (!s.off) list.unshift({ ...flowOf(s.id, where, s), seen: at, state: s });
+  const all = byUser.get(uid) ?? [], parts = all.find((f) => f.id === s.id)?.parts;
+  const list = all.filter((f) => f.id !== s.id && at - (f.ended ?? f.seen) < KEEP_MS);
+  if (!s.off) list.unshift({ ...flowOf(s.id, where, s), seen: at, state: s, ...(parts ? { parts } : {}) });
   for (const f of list) if (f.state && at - f.seen > STATE_MS) delete f.state;
   list.sort((a, b) => b.started - a.started);
   if (list.length) byUser.set(uid, list.slice(0, PER_USER)); else byUser.delete(uid);
   if (byUser.size > 5000) byUser.delete(byUser.keys().next().value!);
 }
 
+/** Ghi phần một nhánh vừa nộp. Chỉ phiên Levitate có chỗ xem lại, nên nơi khác không giữ chữ nào trong bộ nhớ. */
+export function noteServerPart(uid: string, id: string, part: string, text: string) {
+  const list = byUser.get(uid) ?? [], f = list.find((x) => x.id === id);
+  if (!f || !/^code[:-]/.test(f.chat)) return;
+  (f.parts ??= new Map()).set(part, text);
+  for (const old of list.filter((x) => x.parts).slice(PARTS_RUNS)) delete old.parts;
+}
+/** Phần một nhánh đã nộp; null: nhóm không còn trong bộ nhớ (quá lâu, máy chủ vừa khởi động lại) hay chưa nộp. */
+export const serverPart = (uid: string, id: string, part: string): string | null =>
+  (byUser.get(uid) ?? []).find((f) => f.id === id)?.parts?.get(part) ?? null;
+
 /** Nhóm của tài khoản, mới nhất trước; nhóm lâu không có tin mà chưa xong được ghi là đã dừng. */
 export function listServerFlows(uid: string, at = Date.now()): OrchFlow[] {
-  return (byUser.get(uid) ?? []).filter((f) => at - (f.ended ?? f.seen) < KEEP_MS).map(({ seen, state: _s, ...f }) => (
+  const live = (byUser.get(uid) ?? []).filter((f) => at - (f.ended ?? f.seen) < KEEP_MS);
+  return live.map(({ seen, state: _s, parts: _p, ...f }) => (
     !flowDone(f) && at - seen > STALE_MS ? { ...f, phase: "stopped" as const, ended: seen } : f));
 }
 

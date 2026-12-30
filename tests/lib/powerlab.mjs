@@ -71,11 +71,15 @@ export async function openPowers({ more = [], relay, plan = true } = {}) {
   }
   fs.writeFileSync(path.join(BIN, "mock-cli.json"), JSON.stringify({ base: `http://127.0.0.1:${S.mock.address().port}` }));
   // Đứng giữa Synchro và hãng giả để bài thử đọc được đúng những gì model nhận (hướng dẫn, tin nhắn, công cụ).
-  const sent = [], real = `http://127.0.0.1:${S.mock.address().port}`;
+  // say(yêu cầu): trả lời thay hãng giả bằng đúng chữ này (kế hoạch, bản vá của nhóm); không trả gì thì hãng giả đáp.
+  const sent = [], lab = { say: null }, real = `http://127.0.0.1:${S.mock.address().port}`;
   const tap = http.createServer(async (q, s) => {
     let b = "";
     for await (const c of q) b += c;
-    try { sent.push(JSON.parse(b)); } catch { /* yêu cầu không có thân */ }
+    let body = null;
+    try { sent.push(body = JSON.parse(b)); } catch { /* yêu cầu không có thân */ }
+    const said = body?.messages && lab.say?.(body);
+    if (typeof said === "string") return speak(s, body, said);
     const { host, connection, "content-length": len, ...h } = q.headers;
     const r = await fetch(real + q.url, { method: q.method, headers: h, body: b || undefined });
     s.writeHead(r.status, { "content-type": r.headers.get("content-type") ?? "application/json" });
@@ -90,8 +94,8 @@ export async function openPowers({ more = [], relay, plan = true } = {}) {
   const cdir = env.CLAUDE_CONFIG_DIR ?? path.join(env.HOME, ".claude"), tok = path.join(process.env.DATA_DIR, "engine-tokens");
   fs.mkdirSync(cdir, { recursive: true });
   fs.mkdirSync(tok, { recursive: true });
-  fs.writeFileSync(path.join(cdir, ".mock-login"), "1");
-  fs.writeFileSync(path.join(tok, `claude-${A.safeScope(S.user.id)}.login`), "1");
+  if (plan) fs.writeFileSync(path.join(cdir, ".mock-login"), "1");
+  if (plan) fs.writeFileSync(path.join(tok, `claude-${A.safeScope(S.user.id)}.login`), "1");
   const port = 5900 + Math.floor(Math.random() * 90);
   process.env.SYNCHRO_INTERNAL_URL = `http://127.0.0.1:${port}`;
   serveBridge(S.m["server/mcpbridge"], port);
@@ -133,7 +137,7 @@ export async function openPowers({ more = [], relay, plan = true } = {}) {
     const r = await S.m["server/connectors"].addConnector(new Request("http://localhost/"), S.user.id, { name, url: srv.url });
     return r.connector;
   };
-  return { ...S, turn, connect, sent, until, conv: (sid) => `code-${sid}` };
+  return { ...S, turn, connect, sent, lab, until, conv: (sid) => `code-${sid}` };
 }
 /** "#tool" ép model giả (khóa API lẫn CLI) gọi đúng một công cụ. */
 export const tool = (name, args = {}) => `Làm việc này #tool=${name} #args=${JSON.stringify(args)}`;

@@ -22,7 +22,7 @@ export const until = async (f, what, ms = 20_000) => {
 };
 const ROUTES = { "/api/agent": "app/api/agent/route", "/api/code/sessions": "app/api/code/sessions/route",
   "/api/code/prefs": "app/api/code/prefs/route", "/api/approve": "app/api/approve/route",
-  "/api/ws": "app/api/ws/route" };
+  "/api/ws": "app/api/ws/route", "/api/orchestra": "app/api/orchestra/route" };
 
 /** Máy chủ. ran: các lệnh workspace đã nhận; call: một yêu cầu tới route thật, từ thiết bị bất kỳ của tài khoản. more: các
  *  mô-đun máy chủ khác mà bài thử cần, nạp cùng bản với route. relay(đường dẫn, thân): trả lời thay dịch vụ workspace
@@ -34,7 +34,11 @@ export async function openServer({ more = [], relay } = {}) {
     let body = "";
     for await (const c of q) body += c;
     const given = relay?.(q.url, JSON.parse(body || "{}"));
-    if (given) { s.setHeader("content-type", "application/json"); return s.end(`${JSON.stringify(given)}\n`); }
+    // Kết quả công cụ của máy Mac tới từng dòng như dịch vụ thật ({"t":"result","r":…}).
+    if (given) {
+      s.setHeader("content-type", given.t === "result" ? "application/x-ndjson" : "application/json");
+      return s.end(`${JSON.stringify(given)}\n`);
+    }
     const cmd = JSON.parse(body || "{}").env?.SYN_CMD;
     if (cmd) ran.push(cmd);
     // "sleep n" chạy lâu thật, để bài thử kịp bấm khi lượt đang ở giữa.

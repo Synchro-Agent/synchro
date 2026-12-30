@@ -30,7 +30,7 @@ import { topRule } from "./brain";
 import { turnPowers, type Picks } from "./agentpowers";
 import { withRecall } from "./chat/prompt";
 import { gitOp } from "./codegit";
-import { codeTeam, missingPatches, readOnlyMode } from "./agentteam";
+import { cloudReader, codeTeam, missingPatches, readOnlyMode } from "./agentteam";
 import { finishState, projectRules, stopState, withTeam } from "./orchestra";
 import { followupBlock } from "./chat/clisteer";
 import { answer, localPage } from "./approvals";
@@ -235,8 +235,9 @@ export async function runAgentTurn(o: {
     // Script của skill chạy trong hộp cát đám mây, không thấy tệp của máy Mac.
     const scripts = !mac && !!process.env.E2B_API_KEY && can(user, "sandbox");
     const prefix = prefs.branchPrefix ? `\nKhi cần tạo nhánh git mới, đặt tên bắt đầu bằng "${prefs.branchPrefix}/".` : "";
-    // Quy tắc hàng đầu (ghim trong bộ não) đứng trước mọi hướng dẫn của agent.
-    const guide = { extra: `${String(o.system).slice(0, 60_000)}${prefix}`,
+    // Quy tắc hàng đầu (ghim trong bộ não) đứng trước mọi hướng dẫn của agent. Tệp ngữ cảnh nằm trong phần này và trang
+    // đã chia theo chỗ thật của model (ctxRoom, tối đa 450.000 chữ): trần ở đây chỉ chặn yêu cầu bất thường.
+    const guide = { extra: `${String(o.system).slice(0, 500_000)}${prefix}`,
       skills: list.length ? skillsPrompt(list, scripts) : "" };
     const web = await machine.browser();
     const sys = [topRule(user.id), mac && o.mac ? macSystem(o.mac, guide)
@@ -297,10 +298,10 @@ export async function runAgentTurn(o: {
     // là trưởng nhóm và là người duy nhất sửa workspace. Câu đơn giản không chia, không thêm lời gọi nào.
     // Thành viên tìm web chỉ khi có người theo dõi lượt (không phải việc nền) và phiên không đặt "hỏi trước khi mở
     // trang mới": kết quả mang chữ trang web làm lượt hạ quyền (dưới), việc nền không ai duyệt thì lệnh bị chặn hết.
-    // Thành viên của nhóm đọc mã và kiểm bản vá trong workspace đám mây, nơi không có thư mục của máy Mac.
-    if (mac && o.team) o.emit({ t: "think", text: "Phiên trên máy Mac do một model làm, chưa chia cho nhóm được." });
-    const team = mac ? null : await codeTeam({
-      user, d, model: pick.model, q: ask, messages: msgs, rules: projectRules(String(o.system)), task: o.task,
+    // Phiên mở thư mục trên máy Mac: nhóm đọc và thử bản vá ở đó, qua công cụ và quyền của chính máy.
+    const reader = mac?.team ?? cloudReader(user.id, d);
+    const team = await codeTeam({
+      user, read: reader, model: pick.model, q: ask, messages: msgs, rules: projectRules(String(o.system)), task: o.task,
       emit: o.emit, signal: o.signal, mode: o.mode, web: attended && !prefs.siteAsk, plansOnly: !!o.unattended,
       team: o.team,
       // Lượt đã báo đổi sang model thường (swapped) thì giữ đúng model vừa báo.
@@ -336,7 +337,7 @@ export async function runAgentTurn(o: {
         if (o.signal.aborted) { t.report(stopState(t.state)); return; }
         let s: OrchState = finishState(t.state, ok, out.text, writer);
         // Trưởng nhóm tự áp bản vá bằng công cụ sửa tệp: kiểm lại workspace, bản nào chưa vào thì ghi rõ trên thẻ.
-        if (ok && check) s = withMissing(s, await missingPatches(user.id, d, t.patches));
+        if (ok && check) s = withMissing(s, await missingPatches(reader, t.patches));
         t.report(s);
       };
     }
