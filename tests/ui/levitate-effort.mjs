@@ -57,6 +57,12 @@ await pick("Claude Opus 5.5");
 ok(await auto() && /Tự động/.test(await value()), "mới dùng thì là Tự động", await value());
 await t.shot("effort-auto");
 {
+  // Prism chưa nạp xong (máy chậm) hay không nạp được: bảng vẫn phải đục, chữ của trang không lẫn vào.
+  await ev(`document.documentElement.removeAttribute("data-ag-cs-style")`);
+  const bg = await ev(`getComputedStyle(${tid("model-selector-panel")}.closest(".cs-overlay")).backgroundColor`);
+  ok(/^rgb\(/.test(bg), "không có Prism thì bảng chọn model vẫn có nền đục", bg);
+  await t.shot("effort-khong-prism");
+  await ev(`document.documentElement.setAttribute("data-ag-cs-style", "1")`);
   // Prism viết tên mức vào span.opacity-70 của nút chọn và vào SPAN đứng ngay sau tên model: lúc Tự động không để hai
   // chỗ đó, không thì người dùng đọc thấy Medium.
   const r = await ev(`(() => { const chip = ${tid("model-selector-trigger")}; return [chip.innerText.replace(/\\s+/g, " "),
