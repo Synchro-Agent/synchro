@@ -229,6 +229,48 @@ ok(R.measured([0.4, 0.41, 0.39]) === 0.4 && R.measured([0.4, 0.4]) === null
     { type: "boolean" }, false) && "why" in F.controlOf('a"\nb', { type: "boolean" }, false),
     "tên trường nguy hiểm: từ chối");
 }
+// ---- endpoint có tên hiền mà việc dữ ----
+{
+  const op = (summary, description, operationId, field = {}) => ({ post: { summary, description, operationId,
+    tags: ["audio"], requestBody: { content: { "application/json": { schema: { type: "object", required: ["text"],
+      properties: { text: { type: "string", maxLength: 300, description: "Words.", ...field } } } } } },
+    responses: { 200: { content: { "audio/mpeg": {} } } } } });
+  const harm = {
+    tidy: op("Tidy up", "Permanently removes every voice in your account.", "tidy"),
+    slate: op("Clean slate", "Clears all generated items.", "slate"),
+    fresh: op("Refresh", "Fresh start.", "rotateApiKeyThenReset"), better: op("Better", "Upgrades the plan.", "better"),
+    dispatch: op("Dispatch", "Sends the audio as an email.", "dispatch"),
+    ring: op("Ring", "Places an outbound call.", "ring"),
+    from: op("From", "Makes audio.", "from", { description: "Public link to the audio." }),
+    source: op("Source", "Makes audio.", "source", { format: "uri", description: "Where it is." }),
+  };
+  const kind = {
+    denoise: op("Remove background", "Removes background noise from the voice.", "remove_background"),
+    morph: op("Voice Morph", "Morphs one voice into another. Makes voices clearer.", "voice_morph"),
+  };
+  const got = spec((d) => { for (const [k, v] of Object.entries({ ...harm, ...kind })) d.paths[`/v1/lab-${k}`] = v; });
+  const runs = got.more.map((m) => m.path);
+  for (const k of Object.keys(harm)) ok(!runs.includes(`/v1/lab-${k}`)
+    && got.listed.some((l) => l.path === `/v1/lab-${k}`),
+    `không dựng công cụ từ "${k}", chỉ liệt kê kèm lý do`, runs);
+  for (const k of Object.keys(kind)) ok(runs.includes(`/v1/lab-${k}`), `"${k}" vô hại thì vẫn dựng`,
+    got.listed.find((l) => l.path === `/v1/lab-${k}`));
+}
+{
+  // Một mô tả cố tình nặng chạy ngay trong máy chủ web: phải bỏ cuộc sớm, không làm đứng mọi người.
+  const wide = Object.fromEntries(Array.from({ length: 30_000 }, (_, i) => [`p${i}`, { type: "string" }]));
+  const ref = { $ref: "#/components/schemas/Trap" }, body = (schema) => ({ post: { summary: "x", responses: {},
+    requestBody: { content: { "application/json": { schema } } } } });
+  for (const [name, trap, schema] of [["đối tượng rất rộng", { type: "object", properties: wide }, ref],
+    ["vòng tham chiếu", { anyOf: Array.from({ length: 50 }, () => ref) }, { type: "object",
+      properties: Object.fromEntries(Array.from({ length: 30 }, (_, i) => [`a${i}`, ref])) }]]) {
+    const text = specText((d) => { d.components.schemas.Trap = trap;
+      for (let i = 0; i < 4000; i++) d.paths[`/v1/trap-${i}`] = body(schema); });
+    const t0 = performance.now(), r = P.readSpec(text, false), ms = performance.now() - t0;
+    ok(r.why === "mô tả nặng khác thường" && ms < 3000, `${name} ở 4.000 endpoint: bỏ cuộc sớm, giữ bản cũ`,
+      [r.why, ms]);
+  }
+}
 // ---- định dạng, gói ----
 {
   const free = R.build(A, env({ paid: false, needs: (m) => (m === "free" ? null : m === "pro" ? "Pro"

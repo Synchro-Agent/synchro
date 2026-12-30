@@ -102,7 +102,9 @@ export const SEED_LIMITS: Partial<Record<ToolKey, Record<string, number>>> = {
   sfx: { chars: 450, minSec: 0.5, maxSec: 30 }, music: { chars: 4100, minSec: 3, maxSec: 600 },
   videoMusic: { chars: 1000, files: 10, maxMB: 40 }, stems: { maxMB: 40 }, isolate: { maxMB: 40 }, changer: {
     maxSec: 300, maxMB: 40 },
-  design: { minChars: 20, chars: 1000 }, remix: { minChars: 5, chars: 1000 }, dub: { maxMB: 40 },
+  design: { minChars: 20, chars: 1000,
+    "minGuide@eleven_ttv_v4": 2.5, "maxGuide@eleven_ttv_v4": 7.5 }, remix: { minChars: 5, chars: 1000 },
+  dub: { maxMB: 40 },
 };
 const V2 = ["eleven_voice_changer_v2"];
 const ctl = (c: Partial<Control> & Pick<Control, "name" | "label" | "kind">): Control => ({ required: false,

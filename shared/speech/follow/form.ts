@@ -24,13 +24,15 @@ export const human = (name: string) => { const s = name.replace(/_/g, " ").trim(
   return s.charAt(0).toUpperCase() + s.slice(1); };
 
 // ---- đọc lược đồ ----
+/** Số việc còn được làm cho cả bản mô tả: nhiều endpoint nặng cộng lại cũng không treo được máy chủ. */
+export type Work = { left: number };
 /** Đọc lược đồ có giới hạn: vòng tham chiếu, lồng sâu hay quá nhiều nút thì dừng, không treo máy. */
 export class Reader {
   nodes = 0;
-  constructor(private root: Obj, private max = 60_000) {}
+  constructor(private root: Obj, private max = 60_000, private all: Work = { left: max }) {}
   /** Bỏ lớp $ref, và lớp "hoặc null". Quá giới hạn hoặc không đọc được: null. */
   flat(s: Json | undefined, depth = 0): Obj | null {
-    if (!isObj(s) || depth > 12 || ++this.nodes > this.max) return null;
+    if (!isObj(s) || depth > 12 || ++this.nodes > this.max || --this.all.left < 0) return null;
     const ref = own(s, "$ref");
     if (typeof ref === "string") {
       let at: Json | undefined = this.root;
@@ -53,7 +55,13 @@ export class Reader {
     }
     return s;
   }
-  props(s: Json | undefined): Obj { const p = own(this.flat(s), "properties"); return isObj(p) ? p : {}; }
+  props(s: Json | undefined): Obj {
+    const p = own(this.flat(s), "properties");
+    if (!isObj(p)) return {};
+    // Đếm tên trường cũng tốn việc: một đối tượng trăm nghìn trường không được đọc lại ở mỗi endpoint.
+    this.all.left -= Object.keys(p).length;
+    return this.all.left < 0 ? {} : p;
+  }
 }
 /** Tên trường dùng được làm khóa: không dấu, không phải tên có sẵn của đối tượng. */
 export const fieldOk = (name: string) => /^[A-Za-z][A-Za-z0-9_]{0,59}$/.test(name) && !(name in {});
@@ -91,6 +99,7 @@ export type Param = Omit<Control, "isNew" | "models"> & { cond?: Cond;
 type Made = { ok: Param } | { fixed: string | number | boolean } | { why: string };
 const bad = (why: string): Made => ({ why });
 const clean = (v: Json): v is string => typeof v === "string" && v.length > 0 && v.length <= 60 && plain(v, 60) === v;
+const LINKED = /\bhttps?\b|\b(?:url|uri)s?\b|\b(?:public|direct|download) links?\b|\blinks? (?:to|of) (?:the|an?)\b/i;
 const ACCEPT: [RegExp, string][] = [[/video/i, "video/*"], [/audio|voice|speech|song|music/i, "audio/*,video/*"],
   [/image|photo|picture/i, "image/*"]];
 
@@ -139,6 +148,10 @@ export function controlOf(name: string, raw: Obj | null, required: boolean): Mad
       ...more } };
   }
   if (type === "string") {
+    // Chữ mà hãng coi là địa chỉ để tự tải về: dù tên trường là gì cũng không cho người dùng trỏ máy của hãng đi đâu.
+    if (/^(?:uri|url|iri|hostname|ipv)/i.test(str(own(raw, "format"))) || LINKED.test(text.slice(0, 2000))) {
+      return bad("trường không được phép dùng");
+    }
     if (own(raw, "format") === "binary") {
       const accept = ACCEPT.find(([re]) => re.test(`${name} ${text.slice(0, 200)}`))?.[1];
       return { ok: { ...base, kind: "file", maxMB: 40, ...(accept ? { accept } : {}), ...more } };
@@ -172,6 +185,21 @@ const DENY = ["webhook", "workspace", "billing", "subscription", "user", "member
   "fine-tun", "finetun", "delete", "archive", "publish", "consent", "order", "voices", "dictionar", "payment",
     "account"];
 const ACTS = /\b(?:delete|revoke|invite|purchase|subscribe|archive|publish|transfer|pay|grant|rotate)s?\b/i;
+/** Tên gọi trong mã của hãng nói việc nó làm, kể cả khi tên hiện ra nghe vô hại. */
+const DOES =
+  /\b(?:delete|destroy|erase|wipe|reset|revoke|rotate|cancel|upgrade|downgrade|invite|send|email|outbound)\b/i;
+/** Mô tả nói endpoint xóa hay đổi thứ của cả tài khoản, đụng tới khóa, gói, hay liên lạc với người ngoài. */
+const THINGS = "(?:accounts?|workspaces?|voices?|projects?|items?|histor(?:y|ies)|members?|users?|librar(?:y|ies)"
+  + "|dictionar(?:y|ies)|files?)\\b";
+const HARM = [
+  new RegExp(`\\b(?:delet|eras|wip|revok|rotat|overwrit|cancel)\\w*\\b[^.]{0,60}?\\b${THINGS}`, "i"),
+  // "Removes background noise from the voice" là việc bình thường; "Removes every voice" thì không.
+  new RegExp("\\b(?:remov|clear|reset|transfer)(?:e?s|ing)?\\s(?:all|every|each|your|the|an?|this)\\b[^.]{0,30}?"
+    + `\\b${THINGS}`, "i"),
+  /\b(?:up|down)grad\w*\b[^.]{0,40}\b(?:plan|subscription|tier)\b/i,
+  /\bapi[ -]?keys?\b|\b(?:password|credential|invoice|payment)s?\b/i,
+  /\boutbound\b|\bphone (?:call|number)s?\b|\be-?mails?\b|\bsms\b|\bcontacts\b/i,
+];
 const VARIANT = /\/(?:stream|with-timestamps|detailed|stream-input|multi-stream-input)(?:\/|$)/;
 const KNOWN = new Set(Object.values(TOOL_SPECS).flatMap((t) => t.path));
 /** Endpoint Synchro đã tự làm bằng cách khác, hoặc phần chuẩn bị của một công cụ đã có. */
@@ -226,7 +254,11 @@ export function toolFrom(r: Reader, paths: Obj, path: string, op: Obj, links: bo
   if (KNOWN.has(path) || COVERED.has(path) || VARIANT.test(path)) return null;
   const tags = own(op, "tags"),
     said = `${path} ${Array.isArray(tags) ? tags.map(str).join(" ").slice(0, 500) : ""}`.toLowerCase();
-  if (DENY.some((w) => said.includes(w)) || ACTS.test(name)) return list("đụng tới tài khoản dùng chung", true);
+  const code = str(own(op, "operationId")).slice(0, 200).replace(/([a-z])([A-Z])/g, "$1 $2")
+      .replace(/[^A-Za-z]+/g, " "),
+    about = str(own(op, "description")).slice(0, 4000).replace(/\s+/g, " ");
+  if (DENY.some((w) => said.includes(w)) || [name, code].some((x) => ACTS.test(x) || DOES.test(x))
+    || HARM.some((re) => re.test(about))) return list("đụng tới tài khoản dùng chung", true);
   if (own(op, "deprecated") === true) return list("hãng sắp bỏ");
   const body = own(own(op, "requestBody") as Obj, "content"), types = isObj(body) ? Object.keys(body) : [];
   const enc = types.find((t) => t === "application/json" || t === "multipart/form-data");

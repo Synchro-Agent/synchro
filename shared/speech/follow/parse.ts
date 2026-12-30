@@ -1,8 +1,8 @@
 // Đọc bốn nguồn của ElevenLabs thành dữ kiện. Thuần tính toán: không gọi mạng, không ném lỗi vì dữ liệu lạ; không đọc
 // được thì trả lý do, máy chủ giữ bản cũ.
 import type { ToolKey } from "../../types/speechfollow";
-import { type Cond, type Desc, type Json, type Listed, type Obj, type Param, Reader, controlOf, isObj, plain, str,
-  toolFrom } from "./form";
+import { type Cond, type Desc, type Json, type Listed, type Obj, type Param, type Work, Reader, controlOf, isObj,
+  plain, str, toolFrom } from "./form";
 import { ID_RE, TOOL_KEYS, TOOL_SPECS, isLive, parseFormat } from "./tools";
 
 export type SourceKey = "models" | "spec" | "docs" | "live";
@@ -93,6 +93,12 @@ const SAID: Partial<Record<ToolKey, [limit: string, field: string, re: RegExp][]
     /max(?:imum)?(?: of)? ([\d,]+) characters/i]],
   dialogue: [["voices", "inputs", /maximum number of unique voice IDs is ([\d,]+)/i]],
 };
+/** Khoảng hẹp hơn của riêng một model, hãng chỉ nêu bằng câu chữ: "With X, values are limited to 2.5 to 7.5". */
+const ONLY = /\bwith `?([\w.-]{3,64})`?,? values are limited to (\d+(?:\.\d+)?) to (\d+(?:\.\d+)?)/gi;
+const only = (about: string): [id: string, lo: number, hi: number][] =>
+  [...about.slice(0, 4000).matchAll(ONLY)]
+    .slice(0, 20).map((m): [string, number, number] => [m[1], Number(m[2]), Number(m[3])])
+    .filter(([id, lo, hi]) => idOk(id) && lo <= hi);
 const bodyOf = (r: Reader, op: Json | undefined): Obj | null => {
   const types = own(own(op, "requestBody"), "content");
   const first = isObj(types) ? Object.values(types)[0] : undefined;
@@ -104,6 +110,8 @@ const enumOf = (s: Obj | null): string[] => {
     : [c]).filter((x): x is string => typeof x === "string");
 };
 
+/** Bản thật cần chưa tới 2.000 việc; quá mức này là bản hỏng hay cố tình làm nặng, giữ bản cũ. */
+const WORK = 60_000;
 export function readSpec(text: string, links: boolean): Read<SpecFacts> {
   const doc = json(text), paths = own(doc, "paths");
   if (!isObj(doc) || !isObj(paths)) return { why: "không phải mô tả API dạng JSON" };
@@ -118,18 +126,20 @@ export function readSpec(text: string, links: boolean): Read<SpecFacts> {
     if (!m.tools.includes(tool)) m.tools.push(tool);
     if (dep) m.dep = true;
   };
+  const work: Work = { left: WORK };
   for (const k of TOOL_KEYS) {
     const spec = TOOL_SPECS[k], op = spec.path.map((p) => own(own(paths, p), "post")).find(isObj);
-    if (op) facts.tools[k] = readTool(new Reader(doc), k, op, add);
+    if (op) facts.tools[k] = readTool(new Reader(doc, 60_000, work), k, op, add);
   }
   for (const id of enumOf(own(own(own(doc, "components"), "schemas"),
     "RealtimeModel") as Obj)) if (/^eleven_realtime_/.test(id)) add(id, "agent", false);
   for (const path of names.slice(0, 5000)) {
     const op = own(own(paths, path), "post");
     if (!isObj(op) || path.length > 200) continue;
+    if (work.left < 0) return { why: "mô tả nặng khác thường" };
     facts.posts.push(path);
     // Mỗi endpoint một bộ đếm riêng: một mô tả cố tình lồng vô tận chỉ làm hỏng chính nó.
-    const got = toolFrom(new Reader(doc, 4000), paths, path, op, links);
+    const got = toolFrom(new Reader(doc, 4000, work), paths, path, op, links);
     if (got && "tool" in got && facts.more.length < 40) facts.more.push(got.tool);
     if (got && "list" in got && facts.listed.length < 400) facts.listed.push(got.list);
   }
@@ -149,8 +159,12 @@ function readTool(r: Reader, k: ToolKey, op: Obj, add: (id: string, tool: ToolKe
     for (const id of enumOf(f)) add(id, k, own(own(marks, id), "deprecated") === true);
   }
   for (const [name, field, side, by = 1] of LIMITS[k] ?? []) {
-    const v = own(r.flat(own(fields, field)), side);
+    const f = r.flat(own(fields, field)), v = own(f, side);
     if (typeof v === "number" && Number.isFinite(v) && v >= 0) out.limits[name] = v / by;
+    if (side !== "minimum" && side !== "maximum") continue;
+    for (const [id, lo, hi] of only(str(own(f, "description")))) {
+      out.limits[`${name}@${id}`] = (side === "minimum" ? lo : hi) / by;
+    }
   }
   for (const [name, field, re] of SAID[k] ?? []) {
     const m = re.exec(str(own(r.flat(own(fields, field)), "description")).slice(0, 4000)),

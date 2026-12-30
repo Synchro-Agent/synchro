@@ -1514,7 +1514,7 @@
           "description": "Seed.",
           "anyOf": [{"type": "integer", "minimum": 0.0, "maximum": 2147483647.0}, {"type": "null"}]
          },
-         "guidance_scale": {"type": "number", "minimum": 0.0, "maximum": 100.0, "default": 5, "description": "Guidance scale."},
+         "guidance_scale": {"type": "number", "minimum": 0.0, "maximum": 100.0, "default": 5, "description": "Controls how closely the AI follows the prompt. With eleven_ttv_v4, values are limited to 2.5 to 7.5, and remixes don't use it."},
          "stream_previews": {"type": "boolean", "default": false, "description": "Stream previews."},
          "should_enhance": {"type": "boolean", "default": false, "description": "Should enhance."},
          "remixing_session_id": {"description": "Remixing session id.", "anyOf": [{"type": "string"}, {"type": "null"}]},
@@ -1579,7 +1579,7 @@
           "description": "Seed.",
           "anyOf": [{"type": "integer", "minimum": 0.0, "maximum": 2147483647.0}, {"type": "null"}]
          },
-         "guidance_scale": {"type": "number", "minimum": 0.0, "maximum": 100.0, "default": 2, "description": "Guidance scale."},
+         "guidance_scale": {"type": "number", "minimum": 0.0, "maximum": 100.0, "default": 2, "description": "Controls how closely the AI follows the prompt. With eleven_ttv_v4, values are limited to 2.5 to 7.5, and remixes don't use it."},
          "stream_previews": {"type": "boolean", "default": false, "description": "Stream previews."},
          "remixing_session_id": {"description": "Remixing session id.", "anyOf": [{"type": "string"}, {"type": "null"}]},
          "remixing_session_iteration_id": {"description": "Remixing session iteration id.", "anyOf": [{"type": "string"}, {"type": "null"}]},

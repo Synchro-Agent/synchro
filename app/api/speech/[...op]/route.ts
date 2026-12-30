@@ -595,9 +595,11 @@ async function heardPreviews(r: Response, tool: "design" | "remix", used: Picked
   spentOn(r, tool, used.model, { chars: j.text?.length ?? 0 });
   return ok({ ...previews(j), ...swapsOf(swaps) });
 }
-/** Mức bám lời tả trong khoảng model nhận. */
-const guideOf = (tool: "design" | "remix", v: unknown) => num(v, limitOf(tool, "minGuide", 0),
-  limitOf(tool, "maxGuide", 100), 5);
+/** Mức bám lời tả trong khoảng model nhận: có model hẹp hơn khoảng chung và từ chối cả lời gọi khi vượt. */
+const guideOf = (tool: "design" | "remix", v: unknown, model?: string) => {
+  const at = (n: string, d: number) => limitOf(tool, `${n}@${model}`, limitOf(tool, n, d));
+  return num(v, at("minGuide", 0), at("maxGuide", 100), 5);
+};
 async function design(u: UserRow, b: Record<string, unknown>) {
   await need("design");
   const desc = str(b.desc, limitOf("design", "chars", 1000)), least = limitOf("design", "minChars", 20);
@@ -607,7 +609,7 @@ async function design(u: UserRow, b: Record<string, unknown>) {
   const { out: r, used, swaps } = await callTool(u, "design", { ...askedOf(b), feat: "design" }, (x) => el(
     withQuery("/v1/text-to-voice/design", { output_format: BASE_FORMAT, ...x.query }), {
       ...jsonBody({ voice_description: desc, model_id: x.model?.id, ...(text ? { text } : { auto_generate_text: true }),
-        guidance_scale: guideOf("design", b.guidance), should_enhance: bool(b.enhance), ...x.extra }),
+        guidance_scale: guideOf("design", b.guidance, x.model?.id), should_enhance: bool(b.enhance), ...x.extra }),
       feat: "design", timeout: 180_000, odd: x.odd }));
   return heardPreviews(r, "design", used, swaps);
 }
@@ -620,8 +622,8 @@ async function remix(u: UserRow, b: Record<string, unknown>) {
   const { out: r, used, swaps } = await callTool(u, "remix", { ...askedOf(b), feat: "remix" }, (x) => el(
     withQuery(`/v1/text-to-voice/${encodeURIComponent(voice)}/remix`, { output_format: BASE_FORMAT, ...x.query }), {
       ...jsonBody({ voice_description: desc, ...(b.model && x.model ? { model_id: x.model.id } : {}),
-        ...(text.length >= 100 ? { text } : { auto_generate_text: true }), guidance_scale: guideOf("remix", b.guidance),
-        prompt_strength: num(b.strength, 0, 1, 0.5), ...x.extra }),
+        ...(text.length >= 100 ? { text } : { auto_generate_text: true }), guidance_scale: guideOf("remix", b.guidance,
+          x.model?.id), prompt_strength: num(b.strength, 0, 1, 0.5), ...x.extra }),
       feat: "remix", timeout: 180_000, odd: x.odd }));
   return heardPreviews(r, "remix", used, swaps);
 }

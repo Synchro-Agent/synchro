@@ -230,7 +230,8 @@ export async function elevenHandler(req, res, p, b, raw, valid, elevenNo) {
   if (ep === "/v1/text-to-voice/design" && m === "POST") {
     if (!b.voice_description || b.voice_description.length < 20) return err(res, 422, "invalid", "voice_description must be at least 20 characters");
     if (b.model_id && !allowed(EL, ep)?.includes(b.model_id)) return unknownModel(res, b.model_id);
-    if (b.model_id === "eleven_ttv_v4" && b.guidance_scale > 20) return err(res, 422, "invalid",
+    if (b.model_id === "eleven_ttv_v4"
+      && (b.guidance_scale < 2.5 || b.guidance_scale > 7.5)) return err(res, 422, "invalid",
       "guidance_scale is out of range for eleven_ttv_v4");
     if (charge(res, 300) < 0) return true;
     return json(res, 200, previews(b.voice_description));

@@ -57,6 +57,15 @@ ok(r.s === 200 && JSON.stringify(Object.keys(bodyOf(posts(/voice-changer/)[0])))
   "model_id", "voice_settings", "remove_background_noise"]), "đổi giọng: đúng các trường cũ",
   [r.j, posts(/./).map((p) => p.url)]);
 
+// ---- khoảng riêng của một model, hãng chỉ nêu bằng câu chữ ----
+for (const [model, guidance, sent] of [["eleven_ttv_v4", 0, 2.5], ["eleven_ttv_v4", 10, 7.5],
+  ["eleven_ttv_v3", 10, 10]]) {
+  clear();
+  r = await call(A, "POST", "design", { desc: "giọng nữ trẻ, ấm và chậm rãi", model, guidance });
+  ok(r.s === 200 && !r.j.swaps && bodyOf(posts(/design/)[0]).guidance_scale === sent,
+    `tạo giọng ${model}: mức bám ${guidance} gửi thành ${sent}`, [r.s, r.j?.error, posts(/design/).map(bodyOf)]);
+}
+
 // ---- 6, 19. model bị từ chối giữa chừng ----
 await el({ refuse: [{ model: "eleven_v4" }] });
 clear();
