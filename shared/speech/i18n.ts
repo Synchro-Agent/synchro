@@ -19,6 +19,9 @@ export const SPEECH_VI2EN: Record<string, string> = {
   "Tạo giọng mới từ một câu mô tả": "Create a new voice from a description", "Nhân bản giọng": "Voice Cloning",
   "Nhanh từ 1 phút, chuyên sâu từ 30 phút": "Instant from 1 minute, professional from 30", "Tiếng động": "Sound Effects",
   "Hiệu ứng âm thanh từ mô tả, tới 30 giây": "Sound effects from a description, up to 30 s", "Lọc tạp âm": "Voice Isolator",
+  // Nút tạo là một động từ, tên công cụ thì không: hướng dẫn viết "Press Transcribe", nút phải đúng chữ đó.
+  "Đổi giọng ‹nút tạo›": "Change voice", "Chép lời ‹nút tạo›": "Transcribe",
+  "Lồng tiếng ‹nút tạo›": "Dub", "Lọc tạp âm ‹nút tạo›": "Isolate voice",
   "Tách giọng khỏi nhạc và tiếng ồn": "Separate voice from music and noise", "Đổi giọng": "Voice Changer",
   "Giữ cảm xúc, đổi sang giọng khác": "Keep the emotion, switch the voice", "Lồng tiếng": "Dubbing",
   "Dịch video sang 90+ ngôn ngữ": "Translate videos into 90+ languages", "Sách nói": "Audiobooks",

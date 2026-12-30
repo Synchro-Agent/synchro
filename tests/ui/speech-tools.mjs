@@ -222,6 +222,14 @@ try {
   await open("studio");
   await sleep(500);
   ok(/^≈ 3,000 credits · adjusted when done/.test(await cost()), "tiếng Anh: tính lại khi xong", await cost());
+  // Nút tạo đúng chữ mà hướng dẫn bảo bấm, không lặp lại tên công cụ.
+  const verbs = { changer: "Change voice", stt: "Transcribe", dub: "Dub", isolate: "Isolate voice" };
+  for (const [k, verb] of Object.entries(verbs)) {
+    await open(k);
+    await t.until(`!!document.querySelector(".sp-body .sp-go")`, 8000);
+    const go = await t.ev(`document.querySelector(".sp-body .sp-go")?.innerText.trim()`);
+    ok(go === verb, `tiếng Anh, ${k}: nút ghi “${verb}”`, go);
+  }
   plan.credits.shared = true; delete plan.owner; lang = "vi";
   await open("tts");
   ok(/Máy chủ hết mức hôm nay/.test(await t.ev(`document.querySelector(".sp-credit").innerText`)),

@@ -9,7 +9,7 @@ import { useApp } from "../store";
 import { liveDraft, useLiveDraft } from "./keep";
 import { PearlOrb, PearlWave } from "../pearlorb";
 import { LANGS, KIND_LABEL, ago, api, del, fmtDur, langLabel, micError, on, post, postForm, saveText, useItems, usePlan, type Item } from "./client";
-import { tr } from "../i18n";
+import { tr, trc } from "../i18n";
 import { lateSave } from "./latesave";
 import { EDIT_IDEAS, STT_CREDIT_PER_MIN, STT_MODELS, estMinCredits } from "../../shared/speech/data";
 import { Cost, Drop, ErrBox, Field, ModelPick, Player, Recorder, Select, Spin, Tabs, Toggle, useFileSec } from "./parts";
@@ -166,7 +166,7 @@ export function STT({ say, sub, setSub }: ToolProps) {
               <Recorder say={say} label="Ghi âm để chép" onDone={(f) => { setFile(f); setUrl(""); }} />
               <span className="sp-muted">{STT_MODELS.find((x) => x.id === model)?.name}</span>
               <Cost n={estMinCredits(sec, STT_CREDIT_PER_MIN)} perMin={STT_CREDIT_PER_MIN} />
-              <button className="btn dark sp-go" style={{ marginLeft: "auto" }} disabled={(!file && !/^https?:\/\//.test(url.trim())) || busy} onClick={run}>{busy ? <Spin /> : <I.Subtitle size={16} />}{busy ? "Đang chép…" : "Chép lời"}</button>
+              <button className="btn dark sp-go" style={{ marginLeft: "auto" }} disabled={(!file && !/^https?:\/\//.test(url.trim())) || busy} onClick={run}>{busy ? <Spin /> : <I.Subtitle size={16} />}{busy ? "Đang chép…" : <span data-notr>{trc("Chép lời", "nút tạo")}</span>}</button>
             </div>
             <ErrBox msg={err} />
             <div className="sp-sec-h"><b>Bản chép gần đây</b>{(recent?.length ?? 0) > 1 && <span className="sp-card-r"><BulkButton b={bkS} compact /></span>}</div>

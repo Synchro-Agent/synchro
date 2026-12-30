@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import * as I from "../icons";
 import { useStripActive } from "../strip";
-import { tf, tr } from "../i18n";
+import { tf, tr, trc } from "../i18n";
 import { MODEL_NOTE, MUSIC_CHIPS, MUSIC_DEFAULT_SEC, MUSIC_EX, MUSIC_MODELS, SFX_CATS, SFX_MODELS, STEM_CREDIT_PER_SEC, VOICE_CREDIT_PER_MIN, estMinCredits, estMusicCredits, estSfxCredits, estStemCredits } from "../../shared/speech/data";
 import { ago, del, download, fmtNum, itemTitle, on, post, postForm, useItems, usePlan, type Item, type Voice } from "./client";
 import { Cost, Drop, ErrBox, Field, ModelPick, Player, Range, Recorder, Seg, Select, Spin, Tabs, Toggle, VoiceAvatar, VoicePicker, useFileSec, useReveal, bareVoice } from "./parts";
@@ -101,7 +101,7 @@ export function ChangerTool({ say, voice: shared }: ToolProps) {
     <Split head={<Head tool="changer" />} tab={panel} setTab={setPanel}
       tabs={[{ k: "set", label: "Cài đặt", icon: <I.Sliders size={16} /> }, { k: "hist", label: "Lịch sử", icon: <I.History size={16} /> }]}
       bar={<><span className="sp-bottom-l"><span className="sp-muted">{file ? `Sẵn sàng đổi “${file.name}” sang giọng ${bareVoice(v?.name ?? "…")}` : "Thả tệp hoặc ghi âm ở trên"}</span>
-        <Cost n={estMinCredits(sec, VOICE_CREDIT_PER_MIN)} perMin={VOICE_CREDIT_PER_MIN} /></span><button className="btn dark sp-go" disabled={!file || !v || busy} onClick={go}>{busy ? <Spin /> : <I.Swap size={16} />}{busy ? "Đang đổi…" : "Đổi giọng"}</button></>}
+        <Cost n={estMinCredits(sec, VOICE_CREDIT_PER_MIN)} perMin={VOICE_CREDIT_PER_MIN} /></span><button className="btn dark sp-go" disabled={!file || !v || busy} onClick={go}>{busy ? <Spin /> : <I.Swap size={16} />}{busy ? "Đang đổi…" : <span data-notr>{trc("Đổi giọng", "nút tạo")}</span>}</button></>}
       side={panel === "set" ? (
         <>
           <Field label="Đổi sang giọng"><button className="sp-vbig" onClick={() => setPick(true)}><VoiceAvatar v={v} size={30} /><span><b data-notr>{v?.name ?? "Chọn giọng"}</b><small>{v ? [v.desc, v.lang].filter(Boolean).join(" · ") : "Giọng trong tài khoản ElevenLabs"}</small></span><I.Chevron size={14} /></button></Field>
@@ -296,7 +296,7 @@ export function IsolateTool({ say }: ToolProps) {
       <Head tool="isolate" />
       <div className="sp-card sp-isolate">
         <Drop title="Thả tệp âm thanh hoặc video vào đây" sub="Tối đa 40 MB · giữ lại giọng nói, bỏ nhạc nền và tiếng ồn" accept="audio/*,video/*" file={file} onFile={(f) => pick(f[0])} say={say} />
-        <div className="sp-gen"><Recorder say={say} label="Ghi âm" onDone={pick} />{on(plan, "music") && <span className="sp-muted">Muốn tách nhạc thành từng nhạc cụ? Dùng Nhạc → Tách stem.</span>}<Cost n={estMinCredits(sec, VOICE_CREDIT_PER_MIN)} perMin={VOICE_CREDIT_PER_MIN} /><button className="btn dark sp-go" style={{ marginLeft: "auto" }} disabled={!file || busy} onClick={go}>{busy ? <Spin /> : <I.ShieldCheck size={16} />}{busy ? "Đang lọc…" : "Lọc tạp âm"}</button></div>
+        <div className="sp-gen"><Recorder say={say} label="Ghi âm" onDone={pick} />{on(plan, "music") && <span className="sp-muted">Muốn tách nhạc thành từng nhạc cụ? Dùng Nhạc → Tách stem.</span>}<Cost n={estMinCredits(sec, VOICE_CREDIT_PER_MIN)} perMin={VOICE_CREDIT_PER_MIN} /><button className="btn dark sp-go" style={{ marginLeft: "auto" }} disabled={!file || busy} onClick={go}>{busy ? <Spin /> : <I.ShieldCheck size={16} />}{busy ? "Đang lọc…" : <span data-notr>{trc("Lọc tạp âm", "nút tạo")}</span>}</button></div>
         <ErrBox msg={err} />
         {res && (
           <div className="sp-result">
