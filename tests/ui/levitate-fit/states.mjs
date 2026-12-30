@@ -127,12 +127,13 @@ async function liveRun(c, key, steps, ready, perm) {
     : "Chạy bộ kiểm thử dài" });
 }
 
-// Chỗ hẹp thì vài nút lui vào một menu: đầu khung vào •••, hai vòng số đo vào ⋮ của ô soạn.
-const HEAD = "cs-head-more", MORE = "cs-more-button";
+// Chỗ hẹp thì vài nút lui vào một menu: đầu khung vào ⋮, chip dưới ô soạn vào một chip gộp, hai vòng số đo vào ⋮ của ô
+// soạn. Trình duyệt và Tổng quan luôn nằm trong ⋮.
+const HEAD = "cs-head-more", MORE = "cs-more-button", ONE = "cs-context-one";
 const MOVED = {
-  "toggle-aux-sidebar": [HEAD, "cs-head-terminal"], "cs-pane-files": [HEAD, "cs-head-files"],
+  "cs-pane-terminal": [HEAD, "cs-head-terminal"], "cs-pane-files": [HEAD, "cs-head-files"],
   "cs-pane-browser": [HEAD, "cs-head-browser"], "toggle-overview-panel": [HEAD, "cs-head-overview"],
-  "project-header": [HEAD, "cs-head-github"], "cs-ctx-button": [MORE, "cs-ctx-item"],
+  "project-header": [ONE, "project-header"], "cs-ctx-button": [MORE, "cs-ctx-item"],
   "cs-usage-button": [MORE, "cs-usage-item"],
 };
 /** Bấm một nút như người dùng: thấy nút thì bấm thẳng, nút đang ẩn thì đi qua menu chứa nó. */
@@ -140,6 +141,7 @@ const press = async (c, id, what = id) => {
   const to = MOVED[id];
   if (!to || await c.t.ev(`!!${tid(id)}?.offsetWidth`)) { await c.click(tid(id), what); return; }
   await c.click(tid(to[0]), "menu chứa " + what);
+  await c.must(`!!${tid(to[1])}?.offsetWidth`, "mục " + what);
   await c.click(tid(to[1]), what);
 };
 /** Mở menu bằng một nút rồi chỉ đo menu. */
@@ -156,15 +158,12 @@ const shutSide = async (c, w) => {
   await sleep(250);
 };
 const SIDE = { scope: ".cs-side" };
-const PANE_ON = q('[data-testid="toggle-aux-sidebar"][aria-pressed="true"],'
-  + '[data-testid^="cs-pane-"][aria-pressed="true"]');
 const shutPane = async (c) => {
-  const id = await c.t.ev(`${PANE_ON}?.dataset.testid ?? ""`);
-  if (id) await press(c, id, "đóng khung");
+  if (await c.t.ev(`!!${tid("cs-pane-close")}`)) await c.click(tid("cs-pane-close"), "đóng khung");
   await sleep(300);
 };
-// Màn hẹp: khung phủ kín hội thoại nên chỉ đo khung và thanh đầu, không đo phần nằm khuất phía sau.
-const overPane = (w) => (narrow(w) ? { scope: '[data-testid="cs-pane"],.cs-head' } : {});
+// Màn hẹp: khung phủ kín hội thoại nên chỉ đo khung, không đo phần nằm khuất phía sau.
+const overPane = (w) => (narrow(w) ? { scope: '[data-testid="cs-pane"]' } : {});
 const pane = (id, btn, ready, more = {}) => ({ id, open: async (c) => {
   await press(c, btn); await c.must(ready, "khung " + id, 45000); await c.park(); await sleep(500);
 }, close: shutPane, opts: overPane, ...more });
@@ -196,6 +195,12 @@ const pinDock = async (c, to) => {
 };
 const TERM = `[...document.querySelectorAll(".tp-term")].find((e) => e.style.display !== "none")`;
 const TABS = ["sessions", "perm", "browser", "github", "editor", "run"];
+
+/** Lượt đã xong gập thành một dòng: mở dòng đó ra để thấy thẻ nhóm, tệp đã đổi và danh sách việc. */
+const unfold = async (c) => {
+  if (!(await c.t.ev(`!!${tid("cs-team")}`))) await c.click(tid("cs-fold-line"), "dòng gọn của lượt");
+  await c.must(`!!${tid("cs-team")}`, "thẻ nhóm");
+};
 
 export const SCENES = [
   { name: "home", open: (c) => c.goto(), states: [
@@ -296,9 +301,10 @@ export const SCENES = [
     { id: "conv-long" },
     { id: "conv-long-up", open: scrollTo(300) },
   ] },
-  { name: "team", open: (c) => c.goto(`#s=${c.sid.team}`, `!!${tid("cs-team")}`), states: [
-    { id: "team-closed" },
-    { id: "team-open", open: async (c) => { await c.click(tid("coordinator-section-header"), "nhóm");
+  { name: "team", open: (c) => c.goto(`#s=${c.sid.team}`, `!!${tid("cs-fold-line")}`), states: [
+    { id: "turn-folded" },
+    { id: "team-closed", open: unfold },
+    { id: "team-open", open: async (c) => { await unfold(c); await c.click(tid("coordinator-section-header"), "nhóm");
       await c.click(`document.querySelectorAll('[data-testid="subagent-node"]')[1]`, "thành viên");
       await c.must(`!!${tid("cs-sub-pop")}`, "các nhánh"); await c.park(); } },
   ] },
@@ -312,7 +318,7 @@ export const SCENES = [
       await c.must(`!!${tid("overview-panel")}`, "tổng quan"); await c.park(); await sleep(2500); },
     close: (c) => press(c, "toggle-overview-panel", "đóng tổng quan"),
     opts: (w) => (narrow(w) ? { scope: '[data-testid="overview-panel-host-sibling"]' } : {}) },
-    pane("pane-terminal", "toggle-aux-sidebar",
+    pane("pane-terminal", "cs-pane-terminal",
       `(${TERM}?.querySelector(".xterm-rows")?.textContent ?? "").includes("user@")`),
     pane("pane-files", "cs-pane-files", `!!${tid("cs-files")}`),
     pane("pane-browser", "cs-pane-browser", `!!${tid("sidecar-iframe-slot")}`),
@@ -320,11 +326,11 @@ export const SCENES = [
       await c.click(tid("toggle-maximize-pane"), "phóng to"); await c.park(); },
     close: async (c) => { await c.click(tid("toggle-maximize-pane"), "thu nhỏ");
       await shutPane(c); } },
-    { id: "pane-and-overview", only: wide, open: async (c) => { await c.click(tid("toggle-overview-panel"),
+    { id: "pane-and-overview", only: wide, open: async (c) => { await press(c, "toggle-overview-panel",
       "tổng quan");
       await c.click(tid("cs-pane-files"), "tệp"); await c.must(`!!${tid("cs-pane")}`, "khung"); await c.park(); },
     close: async (c) => { await shutPane(c);
-      await c.click(tid("toggle-overview-panel"), "đóng tổng quan"); } },
+      await press(c, "toggle-overview-panel", "đóng tổng quan"); } },
     { id: "pane-run", open: runDemo, opts: overPane },
     { id: "pane-code", open: async (c) => {
       if (!(await c.t.ev(`!!${tid("cs-art-code")}`))) await runDemo(c);
@@ -342,7 +348,10 @@ export const SCENES = [
       { content: "Sửa lỗi đọc cấu hình", status: "in_progress" }, { content: "Chạy bài thử", status: "pending" }] } },
     { tool: "bash", args: { command: "sleep 3000", description: "Chạy bộ kiểm thử đầy đủ" } },
   ], `!!${tid("input-cancel-button")} && !!${tid("cs-status")}`), states: [
-    { id: "run-terminal", opts: overPane },
+    // Điện thoại không tự mở khung khi agent chạy lệnh: người dùng tự mở.
+    { id: "run-terminal", opts: overPane, open: async (c) => {
+      if (!(await c.t.ev(`!!${tid("cs-pane")}`))) await press(c, "cs-pane-terminal", "khung Terminal");
+      await c.must(`!!${tid("cs-pane")}`, "khung"); } },
     { id: "run-busy", open: shutPane },
     { id: "run-queue", open: async (c) => { await c.type("sau đó viết README cho phần cấu hình");
       await c.t.key("Enter", "Enter", 13, 4); await c.must(`!!${tid("queued-messages-card")}`, "tin chờ");

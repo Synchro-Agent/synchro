@@ -124,7 +124,14 @@ const post = (tab, url, body) => tab.ev(`fetch(${J(url)}, { method: 'POST', head
  *  của chủ nhà, hai tệp có sẵn trong workspace được mở bằng cách bấm ở cây thư mục, mỗi tệp thành một thẻ. */
 async function sidePanel(tab) {
   if (tab.side === "replica") return tab.ev(REPLICA_SIDE_PANEL);
-  await clickOn(tab, `document.querySelector('[data-testid="cs-pane-files"]')`, "nút Tệp");
+  // Khung Terminal còn mở từ mục trước làm hội thoại hẹp, nút Tệp ở đầu khung ẩn đi: mở bằng nút + của dải thẻ.
+  if (await tab.ev(`!!document.querySelector('[data-testid="cs-pane-files"]')?.offsetWidth`))
+    await clickOn(tab, `document.querySelector('[data-testid="cs-pane-files"]')`, "nút Tệp");
+  else {
+    await clickOn(tab, `document.querySelector('[data-testid="cs-pane-add"]')`, "nút +");
+    await tab.until(`!!document.querySelector('[data-testid="cs-pane-add-files"]')`, 5000);
+    await clickOn(tab, `document.querySelector('[data-testid="cs-pane-add-files"]')`, "mục Tệp");
+  }
   const sid = await tab.until(`(location.hash.match(/s=(\\d+)/) || [])[1]`, 15000);
   for (const [f, content] of [["plan.md", "# Kế hoạch\n\n1. Sửa lỗi đăng nhập\n2. Viết kiểm thử\n"],
     ["spec.md", "# Đặc tả\n\nĐăng nhập bằng email và mật khẩu.\n"]]) {
@@ -143,7 +150,7 @@ async function sidePanel(tab) {
 
 // Những gì nằm trong dải thẻ dọc: thẻ (theo data-tab-id) và nút của chủ nhà bị xếp lẫn vào đó (phải không có); thân
 // khung chỉ có một cột. Bản gốc không có cụm nút nào trên dải (cluster null); ở /code nút phóng to và đóng khung nằm
-// trên thanh đầu trang, ngoài khung (header).
+// ngoài vỏ khung, phía trên dải thẻ dọc (header).
 const VT_STRIP = `(() => { const s = document.querySelector('[data-side-panel-strip]');
   const b = document.querySelector('[data-side-panel-body]').getBoundingClientRect(), r = s.getBoundingClientRect();
   const top = ['toggle-maximize-pane', 'cs-pane-close'].map((t) => document.querySelector('[data-testid="' + t + '"]'));
@@ -343,7 +350,7 @@ export const PANELS_CHECKS = [
     run: async (tab) => {
       let fontsBefore = null;
       if (tab.side === "code") {
-        await clickOn(tab, `document.querySelector('[data-testid="toggle-aux-sidebar"]')`, "nút Terminal");
+        await clickOn(tab, `document.querySelector('[data-testid="cs-pane-terminal"]')`, "nút Terminal");
         const open = await tab.until(`(window.__agXtermInstances?.size ?? 0) > 0`, 20000);
         if (!open) throw new Error("terminal chưa mở");
         fontsBefore = await tab.ev(XTERM_FONTS);

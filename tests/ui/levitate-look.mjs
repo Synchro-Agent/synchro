@@ -107,9 +107,8 @@ const click = async (expr, what = expr) => {
   await sleep(350);
 };
 const esc = async () => { await t.key("Escape", "Escape", 27); await sleep(250); };
-// Nút đóng nằm trên đầu khung; khung Trình duyệt giữ nút đóng trong thanh địa chỉ của nó nên đóng bằng nút bật tắt.
 const closePane = async () => {
-  await ev(`(${tid("cs-pane-close")} ?? ${tid("cs-pane-browser")}).click()`);
+  await ev(`${tid("cs-pane-close")}.click()`);
   await until(`!${tid("cs-pane")}`, 45000, "đóng khung");
   await sleep(300);
 };
@@ -136,31 +135,39 @@ async function states(snap, { narrow, desk }) {
     if (!(await t.until(wait, 15000))) await click(open, label);
     await until(wait, 45000, label); await sleep(400);
     await snap(label); };
-  // Màn hẹp: nút ở đầu khung nằm trong menu •••.
+  // Nút không hiện ở đầu khung thì nằm trong menu ⋮.
   const head = async (btn, item, label) => {
     if (await ev(`!!${tid(btn)}?.offsetWidth`)) return click(tid(btn), label);
-    await click(tid("cs-head-more"), "menu •••");
-    await until(`!!${tid(item)}`, 15000, "mục trong menu •••"); await snap("menu •••");
+    await click(tid("cs-head-more"), "menu ⋮");
+    await until(`!!${tid(item)}`, 15000, "mục trong menu ⋮"); await snap("menu ⋮");
     await click(tid(item), label);
   };
   await go();
   await snap("phiên mới");
   if (desk) {
-    // Thanh thư mục và các menu của nó: mở một thư mục có git, đủ các khung.
+    // Thanh ngữ cảnh và các menu của nó: mở một thư mục có git, đủ các khung.
     await ev(`window.__deskPick = { id: "f1", name: "ung-dung", path: "/Users/demo/ung-dung", mode: "rw" }`);
-    await click(q(".cdk-main"), "Mở thư mục");
-    await until(`!!${q(".cdk-main[aria-haspopup]")}`, 45000, "thư mục đã mở");
+    // Ô soạn hẹp: các chip gộp thành một, bấm vào thì mọi mục nằm trong một bảng.
+    if (narrow) { await click(tid("cs-context-one"), "chip gộp"); await sleep(300);
+      await click(q('[data-testid="cs-context-sheet"] .cs-mi'), "Mở thư mục");
+      await until(`!!${q(".cs-cx-one")}?.innerText.includes("ung-dung")`, 45000, "thư mục đã mở");
+    } else {
+      await click(q(".cdk-main"), "Mở thư mục");
+      await until(`!!${q(".cdk-main[aria-haspopup]")}`, 45000, "thư mục đã mở");
+    }
     await ev(`(() => { const chat = "code-" + location.hash.replace("#s=", "");
       window.__deskCode[chat] = { git: true, branch: "main", files: 2, add: 12, del: 3 };
       window.__deskCodeEmit(chat); window.__deskSet({ pending: 2 }); })()`);
     await sleep(500);
-    await snap("thanh thư mục");
+    await snap("thanh ngữ cảnh");
     // Thông báo "đã mở thư mục" nằm đè lên thanh này ở khung hẹp và nhận mất cú bấm: chờ nó tắt.
     await until(`!${q(".cs-toast")}`, 15000, "thông báo tắt");
-    for (const [n, c] of [["menu thư mục", ".cdk-main"], ["menu nhánh", ".cdk-branch"], ["menu thêm", ".cdk-more"]]) {
+    if (narrow) { await click(tid("cs-context-one"), "chip gộp"); await sleep(400); await snap("bảng chip gộp"); await esc();
+      return; }
+    for (const [n, c] of [["menu thư mục", ".cdk-main"], ["menu nhánh", ".cdk-branch"], ["menu máy Mac", ".cdk-place"]]) {
       await click(q(c), n);
       // Menu chưa mở mà đã đo thì bản mẫu thiếu icon và không ai biết: chờ nó có mục.
-      await until(`!!${q(".cdk-menu .cdk-item svg")}`, 15000, `${n} hiện đủ`);
+      await until(`!!${q(".cdk-menu :is(.cs-mi svg, .cdk-info)")}`, 15000, `${n} hiện đủ`);
       await snap(n); await esc();
     }
     return;
@@ -197,7 +204,8 @@ async function states(snap, { narrow, desk }) {
   await t.key("Backspace", "Backspace", 8); await sleep(200);
   await t.key("k", "KeyK", 75, 4); await until(`!!${q(".agy-fastpick")}`, 45000, "bảng lệnh"); await sleep(300);
   await snap("bảng lệnh"); await esc();
-  await head("project-header", "cs-head-github", "hộp repo"); await until(`!!${q(".gh-modal")}`, 45000, "hộp repo");
+  if (narrow) { await click(tid("cs-context-one"), "chip gộp"); await sleep(300); await snap("bảng chip gộp"); }
+  await click(tid("project-header"), "hộp repo"); await until(`!!${q(".gh-modal")}`, 45000, "hộp repo");
   await sleep(1200); await snap("hộp repo");
   await esc(); await ev(`${q(".gh-head .icon-btn")}?.click()`); await sleep(300);
 
@@ -249,7 +257,7 @@ async function states(snap, { narrow, desk }) {
   await until(`!!${tid("cs-art-code")}`, 45000, "khung chạy thử"); await sleep(800); await snap("khung chạy thử");
   await click(tid("cs-art-code"), "thẻ mã"); await sleep(2500); await snap("khung soạn mã");
   await closePane();
-  for (const [n, k, item, ok] of [["khung Terminal", "toggle-aux-sidebar", "cs-head-terminal", "bottom-terminal-panel"],
+  for (const [n, k, item, ok] of [["khung Terminal", "cs-pane-terminal", "cs-head-terminal", "bottom-terminal-panel"],
     ["khung Tệp", "cs-pane-files", "cs-head-files", "cs-files"],
     ["khung Trình duyệt", "cs-pane-browser", "cs-head-browser", "sidecar-iframe-slot"]]) {
     await head(k, item, n);

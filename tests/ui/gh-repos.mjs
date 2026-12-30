@@ -160,6 +160,10 @@ const openDialog = async (ready = `!!document.querySelector(".gh-grp")`) => {
   const btn = `[...document.querySelectorAll('[data-testid="project-header"]')]
     .find((e) => e.getBoundingClientRect().width)`;
   for (let i = 0; i < 15 && !(await ev(`!!${M}`)); i++) {
+    // Màn điện thoại: chip GitHub nằm trong bảng của chip gộp.
+    const one = `document.querySelector('[data-testid="cs-context-one"]')`;
+    await until(`!!${btn} || !!${one}`, 15000, "chip GitHub");
+    if (!(await ev(`!!${btn}`))) await click(one, "chip gộp");
     await click(btn, "GitHub button");
     // Chưa mở sau 2 giây: vòng lặp bấm lại.
     await until(`!!${M}`, 2000, "dialog").catch(() => false);
@@ -170,7 +174,7 @@ const closeDialog = () => click(`${M}.querySelector(".gh-head .icon-btn")`, "clo
 const theme = (t) => ev(`(document.documentElement.dataset.theme = ${JSON.stringify(t)}, 1)`);
 
 try {
-  // Repo GitHub nằm ở đầu khung của không gian Levitate (/code).
+  // Repo GitHub nằm ở chip dưới ô soạn của không gian Levitate (/code).
   await P("Page.navigate", { url: B + "/code" });
   await until(`!!${GHB}`, 60000, "GitHub button");
   await until(`fetch("/api/ws").then((r) => r.json()).then((j) => j.available)`, 15000, "workspace mock");

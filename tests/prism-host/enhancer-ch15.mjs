@@ -190,7 +190,14 @@ async function sidebarMotion(tab) {
   if (await tab.ev(collapsed)) await clickOn(tab, REOPEN, "nút mở thanh bên");
   await tab.until(`!(${collapsed})`, 3000);
   const overview = await tab.ev(OVERVIEW);
-  if (overview) await clickOn(tab, `document.querySelector('[data-testid="toggle-overview-panel"]')`, "nút Overview");
+  // Ở /code nút này ẩn, bảng tổng quan bật tắt từ menu ⋮ ở đầu khung.
+  const flip = async () => {
+    const btn = `document.querySelector('[data-testid="toggle-overview-panel"]')`;
+    if (await tab.ev(`!!${btn}?.offsetWidth`)) return clickOn(tab, btn, "nút Overview");
+    await clickOn(tab, `document.querySelector('[data-testid="cs-head-more"]')`, "menu ⋮");
+    await clickOn(tab, `document.querySelector('[data-testid="cs-head-overview"]')`, "Tổng quan");
+  };
+  if (overview) await flip();
   await tab.until(`!${OVERVIEW}`, 3000);
   const parked = await tab.ev(`(() => { const o = document.querySelector('[data-testid="overview-panel"]');
     if (!o) return false; window.__prismSmPark = [o, o.parentNode, o.nextSibling]; o.remove(); return true; })()`);
@@ -213,7 +220,7 @@ async function sidebarMotion(tab) {
   await clickOn(tab, REOPEN, "nút mở thanh bên");
   run.reopened = Boolean(await tab.until(`!(${collapsed})`, 3000));
   if (parked) await tab.ev(`(() => { const [o, p, n] = window.__prismSmPark; p.insertBefore(o, n); return 1; })()`);
-  if (overview) await clickOn(tab, `document.querySelector('[data-testid="toggle-overview-panel"]')`, "nút Overview");
+  if (overview) await flip();
   await sleep(400);
   return { ok: run.engaged && run.collapsed && run.cleared && run.reopened, same: run,
     info: { overviewClosedForTest: overview, hiddenOverviewParked: parked } };
