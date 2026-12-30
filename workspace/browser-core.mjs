@@ -14,6 +14,7 @@ import crypto from "node:crypto";
 import http from "node:http";
 import { WebSocket } from "ws";
 import { BrowserError, createActor } from "./browser-act.mjs";
+import { pickBridge } from "./browser-pick.mjs";
 import { ffmpegBin, ffmpegEncoder, isEncoderTab, jpegSize, openEncoderPage, videoOff } from "./browser-video.mjs";
 import { TIERS, createRate, vbvFor } from "./browser-rate.mjs";
 
@@ -678,6 +679,7 @@ export function createBrowser(host) {
       clearTimeout(watch);
       watch = setTimeout(() => { if (!gone && c === cc && lastFrame < at) recast(); }, 1500);
     };
+    const picking = pickBridge((m) => send({ t: "pick", m }));
     // Gắn màn hình vào một tab (đổi tab = đóng kết nối cũ, mở kết nối tới tab mới). Agent làm việc trên cùng tab này.
     const attach = async (id) => {
       const list = await pages(u);
@@ -722,6 +724,7 @@ export function createBrowser(host) {
       });
       n.on("Page.frameNavigated", (p) => { if (!p.frame.parentId) { sendNav({ url: p.frame.url }); pushTabs(); } });
       n.on("Page.loadEventFired", () => { sendInfo(); pushTabs(); });
+      picking.follow(n);
       n.on("Page.frameStartedLoading", () => send({ t: "loading", on: true }));
       n.on("Page.frameStoppedLoading", () => send({ t: "loading", on: false }));
       A.watchDialogs(u, n);
@@ -942,6 +945,8 @@ export function createBrowser(host) {
           await c.send("Network.clearBrowserCache").catch(() => {});
           await c.send("Storage.clearDataForOrigin", { origin: "*", storageTypes: "all" }).catch(() => {});
           send({ t: "cleared" });
+        } else if (j.t === "pick") {
+          await picking.take(j.m ?? {});
         } else if (j.t === "ports") {
           send({ t: "ports", list: host.ports ? await host.ports(u).catch(() => []) : [] });
         }

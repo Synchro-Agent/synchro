@@ -37,7 +37,7 @@ STAMP=/etc/synchro-ws.hash
 # lỗi đọc tệp hay lỗi nào khác cho chiếm được web user không leo lên root được qua đây. Chép mã trước khi khởi động lại; tiến trình đang chạy đã nạp xong nên không ảnh hưởng.
 WSBIN=/opt/synchro-ws
 mkdir -p "$WSBIN/node_modules"
-install -o root -g root -m 644 "$APP"/workspace/*.mjs "$WSBIN"/
+install -o root -g root -m 644 "$APP"/workspace/*.mjs "$APP/shared/visualedit/picker.mjs" "$WSBIN"/
 WSV=$(sed -n '/"node_modules\/ws": {/,/}/s/.*"version": "\(.*\)".*/\1/p' "$APP/package-lock.json" | head -1)
 if [ "$(cat "$WSBIN/node_modules/.ws-version" 2>/dev/null || true)" != "$WSV" ] || [ ! -f "$WSBIN/node_modules/ws/package.json" ]; then
   # Cài mới từ npm (đúng phiên bản trong package-lock, không chạy script cài đặt); không có mạng thì chép từ bản của app.
@@ -66,7 +66,7 @@ TimeoutStopSec=330
 WantedBy=multi-user.target
 EOF
 )
-AGENT=$(cat "$APP"/workspace/*.mjs | sha256sum | cut -c1-16)
+AGENT=$(cat "$APP"/workspace/*.mjs "$APP/shared/visualedit/picker.mjs" | sha256sum | cut -c1-16)
 CHANGED=""
 if [ "$(cat "$UNIT" 2>/dev/null || true)" != "$NEWUNIT" ]; then
   printf '%s\n' "$NEWUNIT" > "$UNIT"
