@@ -1,0 +1,99 @@
+"use client";
+import "../styles/autopilot-job.css";
+// Khung đọc của Autopilot: chọn đúng khung cho thứ đang mở (lần chạy, việc, mục cần quyết, việc mới).
+import { useEffect, useState } from "react";
+import { canRunAgain } from "../../shared/taskerr";
+import { tf, tr } from "../i18n";
+import { useApp } from "../store";
+import { api } from "./api";
+import { whenAt } from "./clock";
+import { useRuns } from "./history";
+import { JobPane } from "./job";
+import type { MarkState } from "./marks";
+import { JobMenu, RunMenu } from "./menus";
+import { LoginPane, ProposalPane, WaitPane } from "./need";
+import { NewPane } from "./new";
+import { NoticePane } from "./notice";
+import { Pane } from "./pane";
+import { Ask, type Go } from "./parts";
+import { RunPane } from "./run";
+import type { Act, Item, Need, ReadData, Sel, Task } from "./types";
+
+export type ReaderProps = { sel: NonNullable<Sel>; data: ReadData; act: Act; onSel: (s: Sel) => void };
+type Shown = Omit<ReaderProps, "sel"> & { go: Go; onClose: () => void };
+
+const waits = (t?: Task): t is Task & { wait_since: number } => !!t?.wait_since;
+const needMark = (n: Need): MarkState => (n.kind === "chrome" ? "wait" : n.kind === "error" ? "error" : "ask");
+
+/** Lịch sử của một việc, tải lại khi có lần chạy mới hay lần đang chạy vừa xong. */
+const useTaskRuns = (t?: Task) => useRuns(t?.id ?? "", t ? `${t.runs} ${t.last?.run} ${t.last?.status}` : "");
+
+/** Việc cần Chrome của người dùng mà Chrome chưa kết nối. Chưa hỏi được thì không nhắc gì. */
+function useNoChrome(t: Task) {
+  const [off, setOff] = useState(false), needs = t.browser === "user" && t.engine === "chat";
+  useEffect(() => {
+    if (!needs) { setOff(false); return; }
+    let stop = false;
+    api<{ allowed: boolean; connected: boolean }>("GET", "/api/browser/ext").then((j) => {
+      if (!stop) setOff(j.allowed && !j.connected);
+    }).catch((e) => console.warn("[autopilot] chưa biết Chrome có kết nối không", e));
+    return () => { stop = true; };
+  }, [needs, t.wait_since]);
+  return off;
+}
+
+function JobView({ t, part, data, act, go, onSel, onClose }: Shown & { t: Task; part?: "model" }) {
+  const runs = useTaskRuns(t), noChrome = useNoChrome(t), { openSettings } = useApp();
+  // Lần chưa xong đã nằm ngay ở các lần chạy bên dưới, không nhắc hai lần.
+  const mine = data.needs.filter((n) => n.kind !== "error" && (n.p?.task === t.id || n.task?.id === t.id
+    || !!n.tasks?.some((x) => x.id === t.id)));
+  const ask = mine.length ? mine.map((n) => <Ask key={n.id} st={needMark(n)} title={n.title} label={tr("Xem")}
+    sub={n.kind === "chrome" ? n.line : whenAt(n.at)} onGo={() => onSel({ k: "need", id: n.id })} />)
+    : noChrome && <Ask st="wait" title={tr("Cần Chrome của bạn, lúc này chưa kết nối")} label={tr("Cài đặt Chrome")}
+      onGo={() => openSettings?.("Extension")} />;
+  return <JobPane t={t} runs={runs} ask={ask} part={part} sending={data.sending.has(t.id)} say={act.say}
+    onRun={() => void act.run(t)} onStop={act.stop} onFlip={() => void act.flip(t)} onSaved={act.reload} onOpen={go.run}
+    onAll={() => act.only(t.id)} onClose={onClose} menu={<JobMenu t={t} act={act} />} />;
+}
+
+function RunView({ x, need, pos, data, act, go, onClose }: Shown & { x: Item; need?: Need; pos?: React.ReactNode }) {
+  const task = data.tasks.find((t) => t.id === x.task), runs = useTaskRuns(task);
+  const menu = <RunMenu x={x} task={task} act={act} />;
+  if (x.kind === "notice") return <NoticePane x={x} say={act.say} menu={menu} onClose={onClose} />;
+  // Bỏ qua một lần chưa xong là đã xem nó: đánh dấu đã đọc thì nó rời "Cần bạn".
+  const skip = need && (async () => { await act.read([x.run]); act.settled(need.id); });
+  return <RunPane x={x} task={task} runs={runs} asks={data.proposals.filter((p) => p.run === x.run)} say={act.say}
+    go={go} reload={act.reload} menu={menu} pos={pos} onClose={onClose} onRetry={act.run} onStop={act.stop}
+    onSkip={skip} again={!!task && canRunAgain(x)} onChat={(art) => act.openChat(x, art)} />;
+}
+
+function NeedView({ id, need, ...p }: Shown & { id: string; need?: Need }) {
+  const { data, act, go, onClose } = p, i = data.needs.findIndex((n) => n.id === id);
+  const pos = i >= 0 && data.needs.length > 1 && <span className="au-pos au-num">
+    {tf("{i} trên {n}", { i: i + 1, n: data.needs.length })}</span>;
+  const common = { say: act.say, go, pos, onClose, onDone: (run?: string) => act.settled(id, run) };
+  // Đã quyết thì mục rời danh sách "Cần bạn" nhưng nội dung và kết quả vẫn mở ra xem được.
+  const prop = need?.p ?? data.proposals.find((x) => x.id === id);
+  if (prop) return <ProposalPane {...common} p={prop} task={data.tasks.find((t) => t.id === prop.task)} />;
+  if (need?.kind === "login") return <LoginPane {...common} name={need.plan ?? ""} tasks={need.tasks ?? []} />;
+  if (need && waits(need.task)) return <WaitPane {...common} t={need.task} />;
+  if (need?.item) return <RunView {...p} x={need.item} need={need} pos={pos} />;
+  return <Pane onClose={onClose} title={tr("Mục này đã xử lý xong")} />;
+}
+
+export function Reader({ sel, data, act, onSel }: ReaderProps) {
+  const go: Go = {
+    job: (id, part) => onSel({ k: "job", id, ...(part ? { part } : {}) }),
+    run: (id, at) => onSel({ k: "run", id, ...(at ? { at } : {}) }), need: (id) => onSel({ k: "need", id }),
+  };
+  const p = { data, act, onSel, go, onClose: () => onSel(null) };
+  if (sel.k === "new") return <NewPane say={act.say} onMade={act.made} onClose={p.onClose} />;
+  if (sel.k === "need") return <NeedView {...p} id={sel.id} need={data.needs.find((n) => n.id === sel.id)} />;
+  if (sel.k === "job") {
+    const t = data.tasks.find((x) => x.id === sel.id);
+    return t ? <JobView {...p} t={t} part={sel.part} /> : <Pane onClose={p.onClose} title={tr("Việc này không còn")} />;
+  }
+  if (data.run) return <RunView {...p} x={data.run} />;
+  return data.run === null ? <Pane onClose={p.onClose} title={tr("Kết quả này không còn trong Autopilot")} />
+    : <Pane onClose={p.onClose} title=""><div className="au-sk" aria-busy><i /><i /><i /></div></Pane>;
+}

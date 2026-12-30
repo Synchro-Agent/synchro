@@ -1,8 +1,10 @@
-// Câu đầu của một kết quả Autopilot: dòng kết quả mở đầu bằng điều tìm được, không phải tên việc. Bỏ tiêu đề, bảng, khối
+// Câu đầu của một kết quả Autopilot: dòng kết quả mở đầu bằng điều tìm được, không phải tên việc. Bỏ tiêu đề, bảng,
+// khối
 // mã, artifact, lời chào và câu dẫn ("Dưới đây là…:"); chỉ có những thứ đó thì lấy tiêu đề đầu tiên.
 // Hàm thuần, dùng chung cho máy chủ, giao diện và kiểm thử.
 const GREET = new RegExp("^(?:(?:xin )?chào|dạ|vâng|được rồi|dưới đây|sau đây|đây là|mình đã|tôi đã (?:hoàn|làm|tổng)|hi\\b|"
-  + "hello\\b|sure\\b|okay\\b|ok\\b|here(?:'s| is| are)\\b|below (?:is|are)\\b|i(?:'ve| have) (?:completed|finished))", "i");
+  + "hello\\b|sure\\b|okay\\b|ok\\b|here(?:'s| is| are)\\b|below (?:is|are)\\b|i(?:'ve| have) (?:completed|finished))",
+    "i");
 // Nhãn đứng trước kết luận: "Tóm tắt: giá tăng" chỉ còn "Giá tăng".
 const LABEL = /^(?:tóm tắt|kết luận|kết quả|điều chính|điểm chính|tl;?dr|summary|conclusion|key point|result)\s*[:：-]\s*/i;
 
@@ -31,4 +33,23 @@ export function firstLine(text: string, max = 160): string {
     return one && one.length <= max ? one : `${line.slice(0, max).replace(/\s+\S*$/, "")}…`;
   }
   return (head || intro).slice(0, max);
+}
+
+/** Chữ còn lại khi câu đầu (firstLine) đã đứng làm tiêu đề: bỏ đúng câu đó, giữ nguyên phần khác kể cả định dạng.
+ *  Câu bị cắt bớt (…), nằm trong danh sách, bảng hay trích dẫn thì giữ trọn chữ: cắt vào đó là hỏng phần còn lại. */
+export function afterLine(text: string, line: string): string {
+  if (!line || line.endsWith("…")) return text;
+  const said = (s: string) => upper(plain(s.trim().replace(/^#{1,6}\s+/, "").replace(/\s+#+$/, "")).replace(LABEL, ""));
+  const rows = text.split("\n"), i = rows.findIndex((r) => said(r).startsWith(line));
+  if (i < 0 || /^\s*(?:[|>]|[-*+]\s|\d+[.)]\s)/.test(rows[i])) return text;
+  const row = rows[i];
+  let rest = "";
+  if (said(row) !== line) {
+    // Câu đầu chỉ là phần đầu của đoạn: cắt ở chỗ ngắn nhất mà chữ thuần đã đủ câu đó.
+    const end = [...row.matchAll(/[.!?…*_`)\]]+(?=\s)/g)].map((m) => m.index + m[0].length)
+      .find((n) => said(row.slice(0, n)) === line);
+    if (end === undefined) return text;
+    rest = row.slice(end).trim();
+  }
+  return [...rows.slice(0, i), rest, ...rows.slice(i + 1)].join("\n").replace(/^\s*\n/, "").trimEnd();
 }

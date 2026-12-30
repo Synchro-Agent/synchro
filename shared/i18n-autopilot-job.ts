@@ -19,7 +19,8 @@ export const AUTOJOB_VI2EN: Record<string, string> = {
   // Chưa xong
   "Đổi model": "Change model", "Đã tự thử lại": "Tried again", "{n} lần thử": "{n} try|{n} tries",
   "Đã làm ra bên ngoài": "Done outside Synchro", "Chưa gửi hay sửa gì": "Nothing was sent or changed",
-  "Synchro không tự chạy lại để tránh làm hai lần.": "Synchro does not run it again by itself, so nothing is done twice.",
+  "Synchro không tự chạy lại để tránh làm hai lần.":
+    "Synchro does not run it again by itself, so nothing is done twice.",
   "Lần tới theo lịch": "Next scheduled run", "vẫn chạy như thường": "runs as usual",
   "Xem nguyên văn lỗi": "Show original error", "Ẩn nguyên văn lỗi": "Hide original error",
   "Thông báo của Synchro": "Notice from Synchro",
@@ -75,7 +76,8 @@ export const AUTOJOB_VI2EN: Record<string, string> = {
   "Phút, giờ, ngày, tháng, thứ. Mỗi giờ chạy tối đa một lần.":
     "Minute, hour, day, month, weekday. At most one run per hour.",
   // Một việc
-  "Lần tới {t}": "Next run {t}", "Tạm dừng, chờ đăng nhập lại gói {name}": "Paused until you sign in to the {name} plan again",
+  "Lần tới {t}": "Next run {t}",
+  "Tạm dừng, chờ đăng nhập lại gói {name}": "Paused until you sign in to the {name} plan again",
   "Đang tạm dừng, chưa hẹn lần nào": "Paused, no runs scheduled", "Đang chạy từ {t}": "Running since {t}",
   "Chờ Chrome của bạn từ {t}": "Waiting for your Chrome since {t}", "Đã chạy xong": "Finished", "Bật lại": "Resume",
   "{a} trên {n} lần gần nhất xong": "{a} of the last {n} runs finished", ", mỗi lần khoảng {t}": ", about {t} each",
@@ -85,7 +87,8 @@ export const AUTOJOB_VI2EN: Record<string, string> = {
   "Đã lưu, Synchro bắt đầu trong vòng một phút": "Saved, Synchro starts within a minute",
   // Việc mới
   "Việc mới": "New job",
-  "Viết như nhắn cho một người trợ lý: làm gì và khi nào": "Write it like a message to an assistant: what to do and when",
+  "Viết như nhắn cho một người trợ lý: làm gì và khi nào":
+    "Write it like a message to an assistant: what to do and when",
   "Ví dụ: 8h30 sáng các ngày làm việc, tra giá cổ phiếu FPT rồi gợi ý mua bán":
     "For example: on weekdays at 8:30, look up FPT shares and suggest what to do",
   "Tự điền từng mục": "Fill in myself", "Đang đọc yêu cầu": "Reading your request",
@@ -102,4 +105,7 @@ export const AUTOJOB_VI2EN: Record<string, string> = {
   "Đã lên lịch, lần đầu {t}": "Scheduled, first run {t}", "Lần đầu {t}": "First run {t}",
   "Chạy ngay khi bạn bấm": "Runs as soon as you press", "Đang tính lịch": "Working out the schedule",
   "Trong 7 ngày tới chưa có lần nào": "No runs in the next 7 days",
+  "Mục này đã xử lý xong": "This has already been dealt with",
+  "Việc này không còn": "This job no longer exists",
+  "Kết quả này không còn trong Autopilot": "This result is no longer in Autopilot",
 };
