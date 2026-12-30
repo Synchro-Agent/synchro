@@ -19,13 +19,15 @@ body{background:var(--background);color:var(--foreground);margin:0}`;
 
 /**
  * entry: mã vào (nhập từ "./ui/…"), vẽ vào #app. api(phương thức, URL, thân): trả đối tượng JSON, [mã, đối tượng], hay
- * undefined ({}). Trả về t (Chrome), ev, ok, end; got là các yêu cầu API trang đã gửi.
+ * undefined ({}). css: thêm tệp của adapter (tên) hay tệp khác (đường dẫn).
+ * Trả về t (Chrome), ev, ok, end; got là các yêu cầu API trang đã gửi.
  */
 export async function openLev(entry, { port, api = () => undefined, name = "lev", css = [] }) {
   const bundle = await bundleUi(`import { applyHostTheme } from "./ui/codespace/hosttheme";
     Object.assign(window, { applyHostTheme });${entry}`), got = [], n = { pass: 0, fail: 0 };
   const style = read(["app/_shell/tokens.css", "app/_shell/globals.css",
-    ...["type", "structure", "frame", "powers", ...css].map((f) => `public/code-space/adapter/${f}.css`),
+    ...["type", "structure", "frame", "powers", ...css]
+      .map((f) => (f.includes("/") ? f : `public/code-space/adapter/${f}.css`)),
     "vendor/obsidian-prism/style.css"]) + COLORS;
   const srv = http.createServer(async (q, r) => {
     const u = new URL(q.url, "http://x");

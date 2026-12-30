@@ -13,6 +13,19 @@ import { LogRows, MacLog, webRows } from "./actlog";
 import { useWeb } from "./useweb";
 import { chromeWords, macWords } from "./words";
 
+/** Chỗ hẹp chỉ còn hình, nên tên luôn nằm cả ở aria-label. */
+function Act({ id, icon, label, run, open }: {
+  id: string; icon: ReactNode; label: string; run: () => void;
+  /** Nút mở bảng nhật ký: đang mở hay không. */
+  open?: boolean;
+}) {
+  return (
+    <button type="button" className="cs-live-b" data-testid={`cs-live-${id}`} aria-label={label} title={label}
+      aria-haspopup={open === undefined ? undefined : "dialog"} aria-expanded={open} onClick={run}>
+      {icon}<span>{label}</span></button>
+  );
+}
+
 function Bar({ c, kind, text, paused, onPause, onResume, onStop, log }: {
   c: SpaceCtx; kind: "mac" | "web"; text: string; paused: boolean;
   /** null: chỗ này không tạm dừng hay chạy tiếp được. */
@@ -37,25 +50,19 @@ function Bar({ c, kind, text, paused, onPause, onResume, onStop, log }: {
       <span className="cs-live-i">{kind === "mac" ? <I.Monitor size={14} /> : <I.Globe size={14} />}</span>
       <span className="cs-live-t" role="status" aria-live="polite" title={text} data-notr>{text}</span>
       <div className="cs-live-a">
-        {full && <button type="button" className="cs-live-b" data-testid="cs-live-auto" onClick={toAuto}>
-          {tr("Về Tự động")}</button>}
-        <button type="button" className="cs-live-b" data-testid="cs-live-watch"
-          onClick={() => c.openPane(kind === "mac" ? "screen" : "browser")}>
-          <I.Eye size={14} /><span>{trc("Xem", "điều khiển máy")}</span></button>
+        {full && <Act id="auto" icon={<I.Rocket size={14} />} label={tr("Về Tự động")} run={toAuto} />}
+        <Act id="watch" icon={<I.Eye size={14} />} label={trc("Xem", "điều khiển máy")}
+          run={() => c.openPane(kind === "mac" ? "screen" : "browser")} />
         <div ref={m.ref} className="cs-pop-anchor">
-          <button type="button" className="cs-live-b" data-testid="cs-live-log" aria-haspopup="dialog"
-            aria-expanded={m.open} onClick={() => m.setOpen(!m.open)}>
-            <I.History size={14} /><span>{trc("Nhật ký", "điều khiển máy")}</span></button>
+          <Act id="log" icon={<I.History size={14} />} label={trc("Nhật ký", "điều khiển máy")} open={m.open}
+            run={() => m.setOpen(!m.open)} />
           {m.open && <Popper anchor={m.ref} right>
             <div className="cs-menu cs-mlog-w" role="dialog" aria-label={trc("Nhật ký", "điều khiển máy")}>{log}</div>
           </Popper>}
         </div>
-        {act && <button type="button" className="cs-live-b" data-testid={paused ? "cs-live-resume" : "cs-live-pause"}
-          onClick={act}>
-          {paused ? <I.Play size={14} /> : <I.Pause size={14} />}
-          <span>{paused ? tr("Tiếp tục") : tr("Tạm dừng")}</span></button>}
-        <button type="button" className="cs-live-b" data-testid="cs-live-stop" onClick={onStop}>
-          <I.Stop size={12} /><span>{tr("Dừng")}</span></button>
+        {act && <Act id={paused ? "resume" : "pause"} icon={paused ? <I.Play size={14} /> : <I.Pause size={14} />}
+          label={paused ? tr("Tiếp tục") : tr("Tạm dừng")} run={act} />}
+        <Act id="stop" icon={<I.Stop size={12} />} label={tr("Dừng")} run={onStop} />
       </div>
     </div>
   );

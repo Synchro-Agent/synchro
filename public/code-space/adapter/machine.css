@@ -9,6 +9,8 @@
 /* Menu quyền: Toàn quyền đứng riêng dưới một đường kẻ. */
 .cs-perm-full{display:flex;flex-direction:column;gap:2px;margin-top:4px;padding-top:6px;
   border-top:1px solid var(--border)}
+/* Prism tô đậm cả hàng đang chọn; phần giải thích giữ nét mảnh như các hàng khác. */
+.cs-perm-t em{font-weight:350}
 .cs-perm-note{margin:0;padding:0 10px 6px 36px;font-size:11px;line-height:15px;color:var(--muted-foreground)}
 .cs-perm-note a{color:var(--foreground);text-underline-offset:2px}
 
@@ -66,8 +68,10 @@
 
 /* Các bước cài và ghép nối (dùng chung với khung chat) trong màu và chữ của Levitate. */
 :is(.cs-bw-c,.cs-ext-p) .ext-setup{width:100%;font-size:13px}
-:is(.cs-bw-c,.cs-ext-p) .ext-step b{font-weight:450}
-:is(.cs-bw-c,.cs-ext-p) :is(.btn,.icon-btn){border-radius:8px}
+:is(.cs-bw-c,.cs-ext-p) .ext-step b{font-size:13px;font-weight:450}
+:is(.cs-bw-c,.cs-ext-p) :is(.btn,.icon-btn){border-radius:8px;font-weight:400}
+:is(.cs-bw-c,.cs-ext-p) .ext-code{margin-block:8px 10px}
+:is(.cs-bw-c,.cs-ext-p) .ext-code code{border-radius:8px;font-weight:450}
 
 /* Khung Màn hình máy Mac. */
 .cs-scr{flex:1;display:flex;flex-direction:column;min-height:0;height:100%}
@@ -78,6 +82,7 @@
 .cs-scr-mb{display:flex;align-items:center;gap:8px;width:100%;height:32px;padding:0 8px;border:0;border-radius:8px;
   background:none;color:inherit;font:inherit;font-size:12.5px;cursor:pointer}
 .cs-scr-mb:hover{background:color-mix(in srgb,var(--foreground) 6%,transparent)}
+.cs-scr-m .cdk-info{display:none}
 .cs-scr-mb>svg:last-child{margin-left:auto;transition:transform .12s}
 .cs-scr-mb[aria-expanded="true"]>svg:last-child{transform:rotate(180deg)}
 
@@ -95,4 +100,6 @@
   .cs-bw-seg>button{height:36px}
   .cs-scr-mb{height:40px}
   .cs-ext-d{padding-left:14px!important}
+  /* Dòng chỉ có một công tắc: đủ chỗ cho công tắc đứng cạnh chữ. */
+  .cs-setdlg-row-t{flex-basis:200px;min-width:min(200px,100%)}
 }

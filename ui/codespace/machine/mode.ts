@@ -4,7 +4,7 @@
 // phải điều trang nhớ: hạ thì làm ngay, lên Toàn quyền thì app hiện thẻ trong cửa sổ của nó và người dùng bấm ở đó.
 import { useEffect, useRef } from "react";
 import type { PermMode } from "../../../shared/types/code";
-import { desk } from "../../desktop/bridge";
+import { desk, useDesk } from "../../desktop/bridge";
 import { setLowerNext, useLowerNext, useMachine } from "../../desktop/machine";
 import { tr } from "../../i18n";
 
@@ -18,6 +18,8 @@ export type ModeUi = {
   mode: PermMode;
   /** Trang chạy trong app có thẻ Toàn quyền: mức này do máy Mac giữ. */
   onMac: boolean;
+  /** App bản cũ, chưa có thẻ Toàn quyền: máy chủ không nhận mức này từ nó, nên trang cũng không cho chọn. */
+  old: boolean;
   pick: (m: PermMode) => void;
 };
 
@@ -25,9 +27,10 @@ export function useMode({ sid, mode, setMode, say }: {
   sid: number | null; mode: PermMode; setMode: (m: PermMode) => void; say: (m: string) => void;
 }): ModeUi {
   const chat = sid === null ? null : `code-${sid}`;
-  const mac = useMachine(chat), low = useLowerNext();
+  const mac = useMachine(chat), low = useLowerNext(), app = useDesk();
+  const old = !!app && !app.machine;
   const full = !!mac?.full && !(low && sid === null);
-  const shown: PermMode = !mac ? mode : full ? "full" : mode === "full" ? "auto" : mode;
+  const shown: PermMode = full ? "full" : mode === "full" && (mac || old) ? "auto" : mode;
   const said = (m: PermMode) => say(`${tr("Chế độ quyền")}: ${tr(PERM_LABEL[m])}`);
   // Người dùng bỏ Toàn quyền ở chỗ khác (menu của app, cài đặt) khi lượt đang chạy: lượt này cũng phải siết lại ngay.
   const was = useRef({ chat, full });
@@ -38,6 +41,7 @@ export function useMode({ sid, mode, setMode, say }: {
   }, [chat, full]); // eslint-disable-line react-hooks/exhaustive-deps
   const pick = (m: PermMode) => {
     const api = desk()?.machine;
+    if (m === "full" && old) return;
     if (!mac || !api) { setMode(m); said(m); return; }
     if (m === "full") {
       if (full) return;
@@ -55,5 +59,5 @@ export function useMode({ sid, mode, setMode, say }: {
       say(tr("Chưa đổi được, hãy thử lại"));
     });
   };
-  return { mode: shown, onMac: !!mac, pick };
+  return { mode: shown, onMac: !!app?.machine, old, pick };
 }

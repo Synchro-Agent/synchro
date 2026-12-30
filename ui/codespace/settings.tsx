@@ -288,7 +288,7 @@ export function SynchroTab({ tab, say, nSessions, onClearAll }: {
     : tab === "sessions" ? <SessionsTab cp={cp!} save={save} nSessions={nSessions} onClearAll={onClearAll} />
       : tab === "perm" ? <PermTab cp={cp!} save={save} say={say} />
         : tab === "browser" ? <BrowserTab cp={cp!} save={save} say={say} />
-        : tab === "ext" ? <ExtTab say={say} /> : tab === "github" ? <GithubTab cp={cp!} save={save} />
+          : tab === "ext" ? <ExtTab say={say} /> : tab === "github" ? <GithubTab cp={cp!} save={save} />
             : tab === "editor" ? <EditorTab /> : <RunTab />);
   return (
     <div className="p-6" data-syn-tab={tab}>

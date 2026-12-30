@@ -4,6 +4,7 @@ export const LEV_MACHINE_VI2EN: Record<string, string> = {
   "Toàn quyền": "Full control",
   "Tệp, lệnh, ứng dụng, màn hình và Chrome của bạn. Đọc trang web hay thư xong cũng không hỏi.":
     "Files, commands, apps, the screen and your Chrome. No questions even after reading web pages or mail.",
+  "Cập nhật Synchro trên máy này để dùng Toàn quyền.": "Update Synchro on this Mac to use Full control.",
   "Dùng Chrome của bạn trước, đọc trang web xong không hỏi lại.":
     "Uses your Chrome first and doesn't ask again after reading web pages.",
   "Ứng dụng và màn hình cần Synchro trên máy Mac.": "Apps and the screen need Synchro on a Mac.",
@@ -138,5 +139,4 @@ export const LEV_MACHINE_VI2EN: Record<string, string> = {
     "This session is on Auto: after reading a web page or mail it asks again before acting.",
   "Levitate hỏi bạn trước khi thao tác trên ứng dụng.": "Levitate asks you before acting in apps.",
   "Cập nhật Synchro trên máy này để xem màn hình ở đây.": "Update Synchro on this Mac to see the screen here.",
-  "Máy chủ trên máy": "Servers on this Mac",
 };

@@ -18,6 +18,7 @@ const PERMS: { k: PermMode; desc: string; tone: string }[] = [
     desc: "Không hỏi gì: Synchro tự sửa tệp và chạy lệnh để làm xong việc." },
 ];
 const FULL_MAC = "Tệp, lệnh, ứng dụng, màn hình và Chrome của bạn. Đọc trang web hay thư xong cũng không hỏi.";
+const FULL_OLD = "Cập nhật Synchro trên máy này để dùng Toàn quyền.";
 const FULL_WEB = "Dùng Chrome của bạn trước, đọc trang web xong không hỏi lại.";
 
 const permIcon = (k: PermMode) => (k === "ask" ? <I.Shield size={14} /> : k === "edits" ? <I.Pencil size={14} />
@@ -33,7 +34,8 @@ export function PermMenu({ sid, mode, allow, setMode, resetAllow, bypass, say, o
   const ui = useMode({ sid, mode, setMode, say });
   const name = tr(PERM_LABEL[ui.mode]);
   const tone = PERMS.find((p) => p.k === ui.mode)?.tone ?? "turbo";
-  const locked = (k: PermMode) => !bypass && (k === "auto" || (k === "full" && !ui.onMac));
+  const locked = (k: PermMode) => (k === "full" && ui.old)
+    || (!bypass && (k === "auto" || (k === "full" && !ui.onMac)));
   const row = (k: PermMode, tint: string, desc: string) => {
     const off = locked(k);
     return (
@@ -43,7 +45,8 @@ export function PermMenu({ sid, mode, allow, setMode, resetAllow, bypass, say, o
         <span data-icon="" className="cs-perm-i">{permIcon(k)}</span>
         <span className="cs-perm-t">
           <b>{tr(PERM_LABEL[k])}</b>
-          <em>{off ? tr("Đang tắt ở Cài đặt → Quyền và an toàn (Cho phép chế độ Tự động).") : tr(desc)}</em>
+          <em>{off && !(k === "full" && ui.old)
+            ? tr("Đang tắt ở Cài đặt → Quyền và an toàn (Cho phép chế độ Tự động).") : tr(desc)}</em>
         </span>
         <span className="cs-perm-c">{k === ui.mode && <I.Check size={14} />}</span>
       </button>
@@ -65,8 +68,8 @@ export function PermMenu({ sid, mode, allow, setMode, resetAllow, bypass, say, o
           <div data-testid="permissions-menu" role="menu" className="cs-menu cs-perm">
             {PERMS.map((p) => row(p.k, p.tone, p.desc))}
             <div className="cs-perm-full" role="group" aria-label={tr(PERM_LABEL.full)}>
-              {row("full", "turbo", ui.onMac ? FULL_MAC : FULL_WEB)}
-              {!ui.onMac && (
+              {row("full", "turbo", ui.old ? FULL_OLD : ui.onMac ? FULL_MAC : FULL_WEB)}
+              {!ui.onMac && !ui.old && (
                 <p className="cs-perm-note">{tr("Ứng dụng và màn hình cần Synchro trên máy Mac.")}{" "}
                   <a href={DOWNLOAD} target="_blank" rel="noopener">{tr("Tải về")}</a></p>
               )}

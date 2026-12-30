@@ -35,7 +35,7 @@ export function ScreenPane({ sid, active, say, hold }: PaneProps) {
       {n > 0 && (
         <div className="cs-scr-m">
           <button type="button" className="cs-scr-mb" aria-expanded={open} data-testid="cs-screen-servers"
-            onClick={() => setOpen(!open)}><I.Package size={14} />{tr("Máy chủ trên máy")}
+            onClick={() => setOpen(!open)}><I.Package size={14} />{tr("Máy chủ MCP trên máy")}
             <span className="cs-muted">{n}</span><I.Chevron size={13} /></button>
           {open && <MacMenu chat={chat} say={say} />}
         </div>
