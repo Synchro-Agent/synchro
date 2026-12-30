@@ -250,7 +250,7 @@ export function startPrismHost(onRefused?: (reason: string) => void, onAsk?: (a:
     settle(id, thenable ? {} : v);
   };
 
-  let wait = RETRY_MS;
+  let wait = RETRY_MS, met = false, misses = 0;
   const connect = () => {
     const q = new URLSearchParams({
       tab: H.tab, doc: H.doc, lang: navigator.language || "",
@@ -258,7 +258,7 @@ export function startPrismHost(onRefused?: (reason: string) => void, onAsk?: (a:
     });
     const es = new EventSource(`${API}?${q}`);
     es.addEventListener("hello", (ev) => {
-      wait = RETRY_MS;
+      wait = RETRY_MS; met = true;
       onRefused?.("");
       const d = JSON.parse((ev as MessageEvent<string>).data) as { tab: string; bindings: string[] };
       if (ID.test(d.tab) && d.tab !== H.tab) {
@@ -303,6 +303,9 @@ export function startPrismHost(onRefused?: (reason: string) => void, onAsk?: (a:
     // Trình duyệt tự nối lại; máy chủ nhận ra tài liệu này qua doc và báo daemon một ngữ cảnh mới như khi nối lại.
     es.onerror = () => {
       console.warn("[prism-host] đường truyền Prism mất kết nối, đang nối lại", es.readyState);
+      // Chưa nối được lần nào mà hỏng tới lần thứ hai (lần đầu có thể chỉ là máy chủ đang đổi bản): nói ra để trang bỏ màn
+      // che, vẫn thử lại phía sau. Đã nối được rồi mới đứt thì giao diện còn nguyên, không cần báo.
+      if (!met && ++misses === 2) onRefused?.(tr("Không tải được giao diện Prism. Khung Code vẫn dùng được."));
       if (es.readyState !== EventSource.CLOSED) return;
       setTimeout(connect, wait);
       wait = Math.min(wait * 2, RETRY_MAX_MS);

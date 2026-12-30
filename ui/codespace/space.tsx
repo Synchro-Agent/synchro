@@ -385,7 +385,8 @@ function Space({ me }: { me: BootData["user"] }) {
     const last = s.path[s.path.length - 1];
     const n = fixN.current; fixN.current = 0;
   // Gửi tin hay sang phiên khác là quay về hội thoại.
-  useEffect(() => { setFloatRail(false); }, [s.busy, sid]);
+  useEffect(() => { setFloatRail(false); }, [sid]);
+  useEffect(() => { if (s.busy) setFloatRail(false); }, [s.busy]);
     const p = last?.done ? fixedPanel(blocksOf(unredact(last.ai)), n) : null;
     if (p) w.setPanel(p);
   }, [s.busy]); // eslint-disable-line react-hooks/exhaustive-deps
