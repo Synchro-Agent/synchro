@@ -26,18 +26,26 @@ const ROUTES = { "/api/agent": "app/api/agent/route", "/api/code/sessions": "app
 
 /** Máy chủ. ran: các lệnh workspace đã nhận; call: một yêu cầu tới route thật, từ thiết bị bất kỳ của tài khoản. more: các
  *  mô-đun máy chủ khác mà bài thử cần, nạp cùng bản với route. relay(đường dẫn, thân): trả lời thay dịch vụ workspace
- *  (máy Mac, tiện ích Chrome, trình duyệt đám mây); không trả gì thì là workspace thường. */
-export async function openServer({ more = [], relay } = {}) {
+ *  (máy Mac, tiện ích Chrome, trình duyệt đám mây); không trả gì thì là workspace thường. real: workspace giả lập của
+ *  dev:mock, lệnh chạy thật trong tmp/ws/<người dùng>/s<phiên>. */
+export async function openServer({ more = [], relay, real } = {}) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "synchro-codelab-")), ran = [];
   process.once("exit", () => fs.rmSync(tmp, { recursive: true, force: true }));
+  let inner = "";
   const ws = http.createServer(async (q, s) => {
     let body = "";
     for await (const c of q) body += c;
-    const given = relay?.(q.url, JSON.parse(body || "{}"));
+    const given = await relay?.(q.url, JSON.parse(body || "{}"));
     // Kết quả công cụ của máy Mac tới từng dòng như dịch vụ thật ({"t":"result","r":…}).
     if (given) {
       s.setHeader("content-type", given.t === "result" ? "application/x-ndjson" : "application/json");
       return s.end(`${JSON.stringify(given)}\n`);
+    }
+    if (inner) {
+      const r = await fetch(inner + q.url, { method: q.method, headers: { "content-type": "application/json",
+        authorization: q.headers.authorization ?? "" }, body: body || undefined });
+      s.writeHead(r.status, { "content-type": "application/json" });
+      return s.end(await r.text());
     }
     const cmd = JSON.parse(body || "{}").env?.SYN_CMD;
     if (cmd) ran.push(cmd);
@@ -53,6 +61,11 @@ export async function openServer({ more = [], relay } = {}) {
     WS_AGENT_URL: `http://127.0.0.1:${ws.address().port}` });
   delete process.env.SYNCHRO_ENGINE_USER;
   fs.mkdirSync(process.env.DATA_DIR, { recursive: true });
+  if (real) {
+    process.env.MOCK_BROWSER = "fake";
+    const { startMockWs } = await import("../../tools/mock-workspace.mjs");
+    inner = `http://127.0.0.1:${(await startMockWs(0, path.join(tmp, "ws"), process.env.WS_AGENT_SECRET)).address().port}`;
+  }
   const { startMock, MOCK_KEYS } = await import("../../tools/mock-providers.mjs");
   const mock = await startMock(0);
   const names = ["authstore", "server/codestore", "server/providers", ...more, ...Object.values(ROUTES)];
