@@ -251,7 +251,7 @@
 ],"kinds":{
 "chữ ::before div.surface-composer-card > div.relative.w-full > p.absolute.pointer-events-none":{"1440-light 1440-light-desk 1440-dark 1440-dark-desk 390-light 390-light-desk 390-dark 390-dark-desk":"28"},
 "chữ button#model-selector-trigger.cs-chip.cs-mtrig > span.cs-mtrig-l.min-w-0.overflow-hidden.text-ellipsis.whitespace-nowrap > span.cs-mtrig-n":{"1440-light 1440-light-desk 1440-dark 1440-dark-desk 390-light 390-light-desk 390-dark 390-dark-desk":"30"},
-"chữ button#model-selector-trigger.cs-chip.cs-mtrig > span.cs-mtrig-l.min-w-0.overflow-hidden.text-ellipsis.whitespace-nowrap > span.opacity-70":{"1440-light 1440-dark":"221"},
+"chữ button#model-selector-trigger.cs-chip.cs-mtrig > span.cs-mtrig-l.min-w-0.overflow-hidden.text-ellipsis.whitespace-nowrap > span.opacity-70":{"1440-light 1440-dark":"30,221"},
 "chữ button#permissions-preset-option-ask.agy-overlay-item.cs-perm-row > span.cs-perm-t > b":{"1440-light 1440-dark 390-light 390-dark":"54"},
 "chữ button#permissions-preset-option-ask.agy-overlay-item.cs-perm-row > span.cs-perm-t > em":{"1440-light 1440-dark 390-light 390-dark":"55"},
 "chữ button#permissions-preset-option-auto.agy-overlay-item.cs-perm-row > span.cs-perm-t > b":{"1440-light 1440-dark 390-light 390-dark":"54"},
