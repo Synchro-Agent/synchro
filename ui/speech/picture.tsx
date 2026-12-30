@@ -1,6 +1,7 @@
 "use client";
 // Hình của video chạy theo tiếng trong bàn nghe. Tiếng luôn là của làn đang chọn, hình chỉ đi theo và tắt tiếng.
 import { useEffect, useRef } from "react";
+import { trc } from "../i18n";
 import { PhIcon } from "../phicon";
 import { fileUrl } from "./made";
 import { player, useFrame, usePlaying } from "./player";
@@ -25,5 +26,5 @@ export function Picture({ file, video, src }: { file?: File | null; video?: stri
 }
 export const VideoButton = ({ on, onClick }: { on: boolean; onClick: () => void }) => (
   <button type="button" className="sx-btn" aria-pressed={on} onClick={onClick}><PhIcon ph="film-strip" size={16} />
-    {on ? "Ẩn hình" : "Xem hình"}</button>
+    {on ? trc("Ẩn hình", "Speech") : trc("Xem hình", "Speech")}</button>
 );

@@ -250,4 +250,18 @@ export const TOOLS_VI2EN: Record<string, string> = {
   "Mẫu khác": "More samples", "Model không dùng": "Models not in use", "giây ‹Speech›": "seconds",
   "Tới {n} tệp, mỗi tệp tới {m} MB": "Up to {n} files, {m} MB each", "{name}, bản {n}": "{name}, version {n}",
   "Tệp khác": "Another file",
+  // Lúc đang làm, lúc trống và câu báo xong
+  "Bài hát thì dùng": "For songs, use", "Bản nháp": "Drafts", "Bỏ lọc thêm": "Clear extra filters",
+  "Cuộc gọi này không có lời thoại.": "This call has no transcript.", "Đang mở lời thoại": "Opening the transcript",
+  "Lời của hai bên hiện ở đây.": "What both sides say appears here.", "Trợ lý khác": "Another assistant",
+  "Giữ lại giọng nói, bỏ nhạc nền và tiếng ồn. Tới {n} MB.":
+    "Keeps the voice, removes background music and noise. Up to {n} MB.",
+  "Gói hiện tại luôn có watermark": "The current plan always adds a watermark", "Gửi mẫu": "Send samples",
+  "Không có câu nào chứa chữ này.": "No sentence contains this.", "Lời tả giọng": "Voice description",
+  "Lời tả tiếng động": "Sound description", "Tự chọn bản mới nhất ổn định": "Pick the newest stable one",
+  "Video gốc": "Original video", "dòng trống": "empty row", "Đang lưu": "Saving",
+  "Đang mở từ điển": "Opening the dictionary",
+  "Đã bắt đầu huấn luyện. Vài giờ nữa giọng dùng được.": "Training has started. The voice is ready in a few hours.",
+  "Đã lưu giọng “{name}”": "Voice “{name}” saved", "Đã đọc xong, có thay đổi mới": "Checked; there are changes",
+  "Đã đổi người dùng giọng này": "Changed who can use this voice", "đã trở lại": "back", "Trầm": "Low",
 };
