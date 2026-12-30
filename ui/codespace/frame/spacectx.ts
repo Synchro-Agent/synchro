@@ -3,7 +3,7 @@
 // từng điểm gắn, để thêm mảng mới không phải sửa space.tsx.
 import type { ToolStep } from "../../agentui";
 import type { PermMode } from "../../../shared/types/code";
-import type { Att } from "../compose";
+import type { Att, Sent } from "../compose";
 import type { PaneKey } from "./panes";
 
 export type SpaceCtx = {
@@ -11,6 +11,8 @@ export type SpaceCtx = {
   /** Mã phiên đang mở; màn phiên mới thì tạo phiên trống rồi trả mã của nó. */
   ensureSid: () => number;
   busy: boolean;
+  /** Các lượt của nhánh đang xem, cũ trước mới sau: mã lượt và tin của người dùng. */
+  turns: () => { id: number; text: string }[];
   /** Bước công cụ gần nhất của lượt cuối. */
   step: ToolStep | null;
   perm: { mode: PermMode; set: (m: PermMode) => void };
@@ -20,8 +22,8 @@ export type SpaceCtx = {
   folder: string | null;
   narrow: boolean;
   say: (m: string) => void;
-  /** Gửi một tin (đang chạy thì xếp hàng). */
-  send: (text: string) => void;
+  /** Gửi một tin (đang chạy thì xếp hàng). files: tệp đã tải lên (ui/filestate.ts). */
+  send: (text: string, o?: { atts?: Att[]; files?: Sent[] }) => void;
   /** Điền sẵn vào ô soạn, chưa gửi. */
   seed: (text: string, atts?: Att[]) => void;
   /** Dừng lượt đang chạy. */

@@ -12,6 +12,7 @@ import type { PlanItem } from "../../../shared/types/agent";
 import { cellOf, settled } from "../../orchtext";
 import type { CNode } from "../session";
 import { TurnShip } from "../ship/turnship";
+import { TurnPreview } from "../studio/host";
 import {
   FILE_ROWS, type FileSum, filesOf, type Fold, foldText, planWindow, REST_ROWS, sumOf, type TeamPart,
 } from "./fold";
@@ -139,6 +140,7 @@ export function TurnLine({ n, fold, team, open, setOpen, onReview, sid, tool, te
           <button type="button" className="cs-fold-a" data-testid="changed-files-card-review"
             onClick={() => onReview(files[0].path, n.id)}>{tr("Xem lại")}</button>
         )}
+        <TurnPreview n={n} sid={sid} />
         <TurnShip n={n} sid={sid} />
       </div>
       {fold.bad && !open && (
