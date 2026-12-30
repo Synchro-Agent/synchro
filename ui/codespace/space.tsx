@@ -280,7 +280,7 @@ function Space({ me }: { me: BootData["user"] }) {
   useEffect(() => watchPrismLayers(), []);
   useEffect(() => watchSmooth(), []);
   usePrismLang();
-  // Đổi ngôn ngữ thì vẽ lại: câu có biến ("Thoát Levitate", "4 giờ") dựng lúc vẽ, bộ dịch trang không đổi được.
+  // Đổi ngôn ngữ thì vẽ lại: câu có biến ("4 giờ") dựng lúc vẽ, bộ dịch trang không đổi được.
   useLangVer();
   useEffect(() => { setPrismSession(sid); }, [sid]);
   // Sáng / tối của chủ nhà theo cài đặt giao diện của Synchro (class trên <body>); Prism với themeOverride "auto" theo.
