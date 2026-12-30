@@ -61,7 +61,7 @@ function RunView({ x, need, pos, data, act, go, onClose }: Shown & { x: Item; ne
   const menu = <RunMenu x={x} task={task} act={act} />;
   if (x.kind === "notice") return <NoticePane x={x} say={act.say} menu={menu} onClose={onClose} />;
   // Bỏ qua một lần chưa xong là đã xem nó: đánh dấu đã đọc thì nó rời "Cần bạn".
-  const skip = need && (async () => { await act.read([x.run]); act.settled(need.id); });
+  const skip = need && (async () => { if (await act.read([x.run])) act.settled(need.id); });
   return <RunPane x={x} task={task} runs={runs} asks={data.proposals.filter((p) => p.run === x.run)} say={act.say}
     go={go} reload={act.reload} menu={menu} pos={pos} onClose={onClose} onRetry={act.run} onStop={act.stop}
     onSkip={skip} again={!!task && canRunAgain(x)} onChat={(art) => act.openChat(x, art)} />;
@@ -71,7 +71,8 @@ function NeedView({ id, need, ...p }: Shown & { id: string; need?: Need }) {
   const { data, act, go, onClose } = p, i = data.needs.findIndex((n) => n.id === id);
   const pos = i >= 0 && data.needs.length > 1 && <span className="au-pos au-num">
     {tf("{i} trên {n}", { i: i + 1, n: data.needs.length })}</span>;
-  const common = { say: act.say, go, pos, onClose, onDone: (run?: string) => act.settled(id, run) };
+  const common = { say: act.say, go, pos, onClose, onDone: (run?: string) => act.settled(id, run), 
+    onFail: () => void act.reload() };
   // Đã quyết thì mục rời danh sách "Cần bạn" nhưng nội dung và kết quả vẫn mở ra xem được.
   const prop = need?.p ?? data.proposals.find((x) => x.id === id);
   if (prop) return <ProposalPane {...common} p={prop} task={data.tasks.find((t) => t.id === prop.task)} />;
@@ -94,6 +95,10 @@ export function Reader({ sel, data, act, onSel }: ReaderProps) {
     return t ? <JobView {...p} t={t} part={sel.part} /> : <Pane onClose={p.onClose} title={tr("Việc này không còn")} />;
   }
   if (data.run) return <RunView {...p} x={data.run} />;
+  if (data.again) {
+    return <Pane onClose={p.onClose} title={tr("Chưa tải được kết quả")}
+      foot={<button type="button" className="btn dark" onClick={data.again}>{tr("Thử lại")}</button>} />;
+  }
   return data.run === null ? <Pane onClose={p.onClose} title={tr("Kết quả này không còn trong Autopilot")} />
     : <Pane onClose={p.onClose} title=""><div className="au-sk" aria-busy><i /><i /><i /></div></Pane>;
 }

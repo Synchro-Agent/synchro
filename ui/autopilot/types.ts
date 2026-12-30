@@ -52,15 +52,16 @@ export type Need = {
 /** Dữ liệu trang đưa cho khung đọc. */
 export type ReadData = {
   items: Item[]; tasks: Task[]; needs: Need[]; proposals: Proposal[]; sending: ReadonlySet<string>;
-  /** Lần chạy đang mở: undefined là đang tải, null là không còn. */
-  run?: Item | null;
+  /** Lần chạy đang mở: undefined là đang tải, null là không còn. again: chưa tải được, gọi để thử lại. */
+  run?: Item | null; again?: () => void;
 };
 /** Việc khung đọc nhờ trang làm; mỗi hàm tự báo lỗi, tự tải lại danh sách. */
 export type Act = {
-  say: (m: string) => void; reload: () => void;
+  say: (m: string) => void; reload: () => Promise<void>;
   run: (t: Task) => Promise<void>; stop: (run: string) => Promise<void>; flip: (t: Task) => Promise<void>;
   del: (t: Task) => void;
-  read: (runs: string[], on?: boolean) => Promise<void>; remove: (runs: string[]) => Promise<void>;
+  /** Trả về máy chủ đã ghi chưa. */
+  read: (runs: string[], on?: boolean) => Promise<boolean>; remove: (runs: string[]) => Promise<void>;
   openChat: (x: Item, art?: string) => void;
   /** Chỉ hiện kết quả của một việc ở danh sách. */
   only: (task: string) => void;

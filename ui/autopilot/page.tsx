@@ -120,7 +120,7 @@ export function AutopilotPage({ say, onOpenChat, workbar, lead, notice, sideOpen
     onAt?.();
   }, [at, ap.tasks.data]); // eslint-disable-line react-hooks/exhaustive-deps
   const runId = opened?.k === "run" ? opened.id : null;
-  const run = useOneRun(runId, useMemo(() => all.find((x) => x.run === runId), [all, runId]));
+  const { item: run, again } = useOneRun(runId, useMemo(() => all.find((x) => x.run === runId), [all, runId]));
 
   const show = (v: "today" | "jobs", sel?: Sel) => {
     setView(v); bulkRuns.exit(); bulkJobs.exit(); top.current = 0;
@@ -132,7 +132,8 @@ export function AutopilotPage({ say, onOpenChat, workbar, lead, notice, sideOpen
     go, show, opened, setFilter: (f) => { setFilter(f); setFind(null); top.current = 0; } });
   // Mở kết quả là đã đọc. Lần chưa xong còn trong "Cần bạn" thì không: nó ở lại tới khi bấm Bỏ qua hay có lần chạy mới.
   const seen = run && !run.read && !isLive(run) && !asked.has(run.run) ? run.run : "";
-  useEffect(() => { if (seen) void read([seen]); }, [seen]); // eslint-disable-line react-hooks/exhaustive-deps
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (seen) void read([seen], true, true); }, [seen]);
 
   // Danh sách của "Hôm nay"
   const hits = useMemo(() => all.filter((x) => (!filter || (filter === "new" ? !x.read && !isLive(x)
@@ -207,7 +208,7 @@ export function AutopilotPage({ say, onOpenChat, workbar, lead, notice, sideOpen
   const reader = opened && <PanePlace.Provider value={!split ? "cover"
     : view === "today" && opened.k !== "new" ? "fixed" : "side"}>
     <Reader key={`${opened.k} ${"id" in opened ? opened.id : ""} ${"part" in opened ? opened.part : ""}`} sel={opened}
-      data={{ items: all, tasks, needs, proposals, sending, run: runId ? run : undefined }} act={act}
+      data={{ items: all, tasks, needs, proposals, sending, run: runId ? run : undefined, again }} act={act}
       onSel={(s) => go(s)} /></PanePlace.Provider>;
   const tab = (v: "today" | "jobs", label: string) => <button type="button" role="tab" aria-selected={view === v}
     className={view === v ? "on" : ""} onClick={() => { if (view !== v) show(v); }}>{label}</button>;

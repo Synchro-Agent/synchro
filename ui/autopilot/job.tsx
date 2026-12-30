@@ -39,7 +39,7 @@ export type JobProps = {
   /** Dòng nhắc ở đầu: việc đang cần người dùng. */
   ask?: React.ReactNode;
   sending: boolean; say: (m: string) => void; part?: Part | null;
-  onRun: () => void; onStop: (run: string) => Promise<void>; onFlip: () => void; onSaved: () => void;
+  onRun: () => void; onStop: (run: string) => Promise<void>; onFlip: () => void; onSaved: () => Promise<void>;
   onOpen: (run: string, at?: number) => void; onAll: () => void; onClose?: () => void; menu: React.ReactNode;
 };
 export function JobPane({ t, runs, ask, sending, say, part, onRun, onStop, onFlip, onSaved, onOpen, onAll, onClose,
@@ -63,11 +63,13 @@ export function JobPane({ t, runs, ask, sending, say, part, onRun, onStop, onFli
     setBusy(true);
     try {
       const { task } = await api<{ task: Task }>("PATCH", `/api/tasks/${t.id}`, draftBody(d));
-      setLastTz(d.zone); setEdits({}); setOpen(null);
+      setLastTz(d.zone); setOpen(null);
       // Đổi lịch của việc một lần thành chạy ngay thì nó chạy trong vòng một phút, không phải "lần chạy tới".
       say(tr(task.schedule.kind === "once" && !task.schedule.at && task.enabled
         ? "Đã lưu, Synchro bắt đầu trong vòng một phút" : "Đã lưu, dùng từ lần chạy tới"));
-      onSaved();
+      // Bản mới về rồi mới bỏ phần đang sửa, không thì các ô nháy lại chữ cũ. Gõ thêm trong lúc chờ thì giữ.
+      await onSaved();
+      setEdits((e) => (e === edits ? {} : e));
     } catch (e) { say(tr((e as Error).message)); }
     setBusy(false);
   };

@@ -18,7 +18,9 @@ type Opts = {
   /** Báo cho danh sách: các dòng sắp đổi chỗ vì người dùng, cho trượt. */
   moved: () => void;
   setGone: (f: (s: ReadonlySet<string>) => ReadonlySet<string>) => void;
-  go: (s: Sel) => void; show: (v: "today" | "jobs", s?: Sel) => void; setFilter: (f: string) => void;
+  /** swap: thay thứ đang mở, Lùi không quay lại nó. */
+  go: (s: Sel, key?: boolean, swap?: boolean) => void;
+  show: (v: "today" | "jobs", s?: Sel) => void; setFilter: (f: string) => void;
 };
 const KEPT = "Kết quả cũ trong Autopilot cũng bị xóa. Đoạn chat kết quả vẫn giữ.";
 
@@ -32,23 +34,28 @@ export function useActs(o: Opts) {
   };
   const stuck = () => needs.filter((n) => n.kind === "error").map((n) => n.id);
 
-  const read = async (runs: string[] | "all", on = true) => {
+  /** quiet: trang tự đánh dấu khi mở ra xem; chưa ghi được thì không làm phiền vì một chấm chưa đọc. */
+  const read = async (runs: string[] | "all", on = true, quiet = false) => {
     // "Đã đọc hết" không đụng tới lần chưa xong còn trong "Cần bạn": nó chờ người dùng xử lý, không phải chờ đọc.
     const keep = runs === "all" ? stuck() : [];
     const hit = (x: Item) => !isLive(x) && (runs === "all" ? !keep.includes(x.run) : runs.includes(x.run));
-    ap.patch((x) => (hit(x) && x.read !== on ? { ...x, read: on } : x));
+    const undo = ap.patch((x) => (hit(x) && x.read !== on ? { ...x, read: on } : x));
+    let ok = true;
     try { await api("POST", "/api/autopilot", on ? { read: runs, unread: keep } : { unread: runs }); }
-    // Lần tải lại bên dưới trả về đúng trạng thái trên máy chủ; không làm phiền người dùng vì một chấm chưa đọc.
-    catch (e) { console.warn("[autopilot] chưa đánh dấu được", e); }
+    catch (e) {
+      ok = false; undo();
+      if (quiet) console.warn("[autopilot] chưa đánh dấu được", e); else fail(e);
+    }
     changed();
     await ap.load();
+    return ok;
   };
   const remove = async (runs: string[]) => {
     o.moved();
     if (o.opened && "id" in o.opened && runs.includes(o.opened.id)) o.go(null);
-    ap.patch((x) => (runs.includes(x.run) ? null : x));
+    const undo = ap.patch((x) => (runs.includes(x.run) ? null : x));
     try { await api("POST", "/api/autopilot", { remove: runs }); say(tr("Đã gỡ khỏi danh sách")); }
-    catch (e) { fail(e); }
+    catch (e) { undo(); fail(e); }
     changed();
     await ap.load();
   };
@@ -73,13 +80,13 @@ export function useActs(o: Opts) {
   const flip = async (t: Task) => {
     const on = !isOn(t);
     o.moved();
-    ap.tasks.edit((d) => ({ tasks: d.tasks.map((x) => (x.id === t.id
+    const undo = ap.tasks.edit((d) => ({ tasks: d.tasks.map((x) => (x.id === t.id
       ? { ...x, enabled: on, ...(on ? {} : { next_run_at: null, wait_since: null }) } : x)) }));
     try {
       const { task } = await turn(t, on);
       say(!on ? trc("Đã tạm dừng", "autopilot") : task.next_run_at
         ? tf("Đã bật, lần tới {t}", { t: zoneWhen(task.schedule.tz, task.next_run_at) }) : trc("Đã bật", "autopilot"));
-    } catch (e) { fail(e); }
+    } catch (e) { undo(); fail(e); }
     changed();
     await ap.load();
   };
@@ -93,16 +100,16 @@ export function useActs(o: Opts) {
       })();
     });
   const openChat = (x: Item, art?: string) => {
-    if (!x.read && !stuck().includes(x.run)) void read([x.run]);
+    if (!x.read && !stuck().includes(x.run)) void read([x.run], true, true);
     o.onOpenChat(noticeText(x, x.title), x.text, x.chat, art);
   };
 
   const act: Act = {
-    say, reload: () => void ap.load(), run, stop, flip, del, remove, openChat,
+    say, reload: async () => { await ap.load(); }, run, stop, flip, del, remove, openChat,
     read: async (runs, on = true) => {
       // Đánh dấu chưa đọc khi đang mở: đóng nó lại, không thì trang coi như vừa đọc xong lần nữa.
       if (!on) o.go(null);
-      await read(runs, on);
+      return read(runs, on);
     },
     only: (task) => {
       o.setFilter(task);
@@ -113,8 +120,8 @@ export function useActs(o: Opts) {
       const next = rest.find((n) => needs.indexOf(n) > i) ?? rest.at(-1), task = needs[i]?.task;
       o.moved(); changed();
       o.setGone((s) => new Set(s).add(id));
-      if (ran) o.go({ k: "run", id: ran });
-      else if (o.view === "jobs") o.go(task ? { k: "job", id: task.id } : null);
+      if (ran) o.go({ k: "run", id: ran }, false, true);
+      else if (o.view === "jobs") o.go(task ? { k: "job", id: task.id } : null, false, true);
       else o.go(o.split && next ? { k: "need", id: next.id } : null);
       // Danh sách mới về rồi mới bỏ dấu "đã quyết": mục lỗi còn phải xử lý thì hiện lại.
       void ap.load().finally(() => o.setGone((s) => new Set([...s].filter((x) => x !== id))));
@@ -141,9 +148,9 @@ export function useActs(o: Opts) {
   const patch = (l: Task[], enabled: boolean) => each(l, (t) => turn(t, enabled), ap.load);
   const runActs: BulkAct<Item>[] = [
     { id: "read", label: trc("Đã đọc", "autopilot"), icon: <I.Check size={16} />, when: (l) => l.some((x) => !x.read),
-      run: (l) => read(l.map((x) => x.run)) },
+      run: async (l) => { await read(l.map((x) => x.run)); } },
     { id: "unread", label: trc("Chưa đọc", "autopilot"), icon: <I.Mail size={16} />, when: (l) => l.some((x) => x.read),
-      run: (l) => read(l.map((x) => x.run), false) },
+      run: async (l) => { await read(l.map((x) => x.run), false); } },
     { id: "rm", label: trc("Gỡ", "autopilot"), icon: <I.Trash size={16} />,
       confirm: (l) => ({ title: tf("Gỡ {n} kết quả?", { n: l.length }), ok: trc("Gỡ", "autopilot"),
         text: tr("Việc, lịch và đoạn chat kết quả giữ nguyên.") }), run: (l) => remove(l.map((x) => x.run)) },

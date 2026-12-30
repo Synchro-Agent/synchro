@@ -22,6 +22,9 @@ type Common = {
   pos?: ReactNode; onClose?: () => void;
   /** Đã xử lý xong mục này. run: lượt vừa bắt đầu vì quyết định đó, nên mở nó thay vì mục kế. */
   onDone: (run?: string) => void;
+  /** Chưa làm được (mất mạng, SKILL.md sai, thiết bị khác vừa quyết): ở lại mục này để không mất phần đang sửa, chỉ
+   *  tải lại cho đúng với máy chủ. */
+  onFail: () => void;
 };
 
 // Vừa quyết xong thì mục kế mở ra đúng chỗ con trỏ đang đứng: trong khoảng này không nhận quyết định nào nữa, bấm đúp
@@ -64,7 +67,8 @@ function Fold({ label, value, mono, onEdit }: {
 }
 
 /** Một đề xuất. Đang chờ thì có hai nút; đã quyết thì chỉ còn nội dung và kết quả. */
-export function ProposalPane({ p, task, say, go, pos, onClose, onDone }: Common & { p: Proposal; task?: Task }) {
+export function ProposalPane({ p, task, say, go, pos, onClose, onDone, onFail }: Common
+  & { p: Proposal; task?: Task }) {
   const pl = p.payload as Payload, admin = useIsAdmin();
   const text = (p.kind === "skill" ? pl.skill_md : pl.instructions) ?? "";
   const [draft, setDraft] = useState(text), [scope, setScope] = useState<Scope>("me");
@@ -82,12 +86,12 @@ export function ProposalPane({ p, task, say, go, pos, onClose, onDone }: Common 
       if (proposal.status === "failed") {
         say(tf("Đã cho phép nhưng công cụ báo lỗi: {error}", { error: tr((proposal.result ?? "").slice(0, 160)) }));
         setBusy("");
-        onDone();
+        onFail();
         return;
       }
       if (!run) say(tr(decision === "reject" ? "Đã bỏ qua" : TOLD[p.kind]));
       onDone(run);
-    } catch (e) { say(tr((e as Error).message)); setBusy(""); onDone(); }
+    } catch (e) { say(tr((e as Error).message)); setBusy(""); onFail(); }
   };
   const result = p.result && (p.status !== "pending" || p.result.startsWith("Lỗi:")) ? trKey(p.result) : "";
   const asked = tf(p.kind === "skill" ? "đề xuất lúc {t}" : "xin phép lúc {t}", { t: whenAt(p.at) });
@@ -138,7 +142,7 @@ export function ProposalPane({ p, task, say, go, pos, onClose, onDone }: Common 
 
 /** Đến giờ mà Chrome của người dùng đang tắt. */
 const WAIT_MS = 12 * 3600_000;
-export function WaitPane({ t, say, go, pos, onClose, onDone }: Common & { t: Task & { wait_since: number } }) {
+export function WaitPane({ t, say, go, pos, onClose, onDone, onFail }: Common & { t: Task & { wait_since: number } }) {
   const { openSettings } = useApp(), waited = Date.now() - t.wait_since;
   const act = async (body: { without: "chrome" } | { skip: true }) => {
     if (calm()) return;
@@ -146,7 +150,7 @@ export function WaitPane({ t, say, go, pos, onClose, onDone }: Common & { t: Tas
       const { run } = await api<{ run?: string }>("POST", `/api/tasks/${t.id}/run`, body);
       settled();
       onDone(run);
-    } catch (e) { say(tr((e as Error).message)); onDone(); }
+    } catch (e) { say(tr((e as Error).message)); onFail(); }
   };
   return <Pane onClose={onClose} over={<JobLink task={t} title={t.title} go={go} />} title={tr("Chờ Chrome của bạn")}
     acts={pos} meta={tf("Đến giờ lúc {t} nhưng Chrome của bạn đang tắt", { t: whenAt(t.wait_since) })}
@@ -171,15 +175,16 @@ const ON_ITS_OWN = {
   many: "Đăng nhập lại là các việc này tự chạy tiếp theo lịch. Hoặc đổi sang Tự động để Synchro dùng gói khác của bạn.",
 };
 /** Một gói phải đăng nhập lại; mọi việc ghim model của gói đó đang tạm dừng. */
-export function LoginPane({ name, tasks, say, go, pos, onClose, onDone }: Common & { name: string; tasks: Task[] }) {
+export function LoginPane({ name, tasks, say, go, pos, onClose, onDone, onFail }: Common
+  & { name: string; tasks: Task[] }) {
   const one = tasks.length === 1 ? tasks[0] : null;
   const auto = async () => {
     if (calm()) return;
     try {
       for (const t of tasks) await api("PATCH", `/api/tasks/${t.id}`, { model: AUTO });
       settled(); say(tr("Đã đổi sang Tự động"));
-    } catch (e) { say(tr((e as Error).message)); }
-    onDone();
+      onDone();
+    } catch (e) { say(tr((e as Error).message)); onFail(); }
   };
   return <Pane onClose={onClose} acts={pos} title={tf("Gói {name} cần đăng nhập lại", { name })}
     over={one && <JobLink task={one} title={one.title} go={go} />}
