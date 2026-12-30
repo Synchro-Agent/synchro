@@ -71,7 +71,8 @@ export function FilterMenu({ filter, tasks, onPick }: { filter: string; tasks: T
       <Row label={trc("Chưa xong", "autopilot")} on={filter === "bad"} onPick={() => pick("bad")} />
       {tasks.length > 0 && <hr />}
       {tasks.length > MANY && <label className="au-mfi"><I.Search size={14} /><input value={q}
-        placeholder={trc("Tìm việc", "autopilot")} aria-label={trc("Tìm việc", "autopilot")} onChange={(e) => setQ(e.target.value)} /></label>}
+        placeholder={trc("Tìm việc", "autopilot")} aria-label={trc("Tìm việc", "autopilot")}
+        onChange={(e) => setQ(e.target.value)} /></label>}
       {shown.map((t) => <Row key={t.id} name label={t.title} on={filter === t.id} onPick={() => pick(t.id)} />)}
     </>;
   }}</MenuButton>;

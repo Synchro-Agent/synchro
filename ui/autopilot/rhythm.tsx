@@ -16,7 +16,8 @@ export function Rhythm({ runs, cur, onGo, wide }: {
   const avg = took.length ? took.reduce((a, b) => a + b, 0) / took.length : 0;
   const tall = (r: RunLine) => (r.end && avg ? Math.round(Math.min(100, Math.max(22, (r.end - r.at) / avg * 56))) : 40);
   const i = l.findIndex((r) => r.run === cur), bad = l.filter((r) => r.status === "error").length;
-  const say = (r: RunLine) => `${dm(r.at)} ${hm(r.at)}${r.status === "error" ? `, ${trc("Chưa xong", "autopilot").toLowerCase()}`
+  const say = (r: RunLine) => `${dm(r.at)} ${hm(r.at)}${r.status === "error"
+    ? `, ${trc("Chưa xong", "autopilot").toLowerCase()}`
     : r.end ? `, ${dur(r.end - r.at)}` : ""}`;
   const bars = <div className="au-bars">{l.map((r) => <button key={r.run} type="button" tabIndex={-1} data-tip={say(r)}
     className={`${r.status}${r.run === cur ? " on" : ""}`} aria-label={say(r)} onClick={() => onGo(r.run)}>

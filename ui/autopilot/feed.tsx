@@ -133,7 +133,8 @@ export function Feed(o: {
       })}</>}
     {o.failed ? <><Head side={o.tools}>{tr("Đã chạy hôm nay")}</Head>
       <Failed title={tr("Chưa tải được kết quả")} retry={o.onRetry} /></> : <>
-      {name && <Head side={<><button type="button" className="au-lk" onClick={o.onClear}>{trc("Bỏ lọc", "autopilot")}</button>
+      {name && <Head side={<>
+        <button type="button" className="au-lk" onClick={o.onClear}>{trc("Bỏ lọc", "autopilot")}</button>
         {o.tools}</>}><span data-notr>{name}</span></Head>}
       {days.map((d, i) => <section key={d.day}><Head side={!i && !name && o.tools}>
         {d.day === dayOf(Date.now()) ? tr("Đã chạy hôm nay") : dayName(d.day)}</Head>{d.rows.map(row)}</section>)}
