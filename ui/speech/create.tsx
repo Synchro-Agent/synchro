@@ -331,7 +331,7 @@ function Draft({ way, say, go, setSub, voice, back }: Sub & { way: "design" | "r
       busy: saving ? { since: saving } : null,
       note: slots.full ? "Đã hết chỗ lưu giọng của gói. Xóa bớt một giọng rồi thêm." : undefined }
     : { label: remix ? trc("Phối giọng", "Speech") : "Ra ba bản", icon: "magic-wand", run: () => void make(),
-      disabled: !ready,
+      disabled: !ready, note: remix && !src && text.trim() ? "Chọn giọng gốc ở Tùy chỉnh trước." : undefined,
       price: ready ? price : undefined, busy: job.busy };
   const rack = <>
     <Other setSub={setSub} />
@@ -351,9 +351,10 @@ function Draft({ way, say, go, setSub, voice, back }: Sub & { way: "design" | "r
           placeholder={tf("Từ {n} ký tự", { n: 100 })} /></Row>}</section>}
     {done && <section><Line label="Ba bản khác" icon="arrow-clockwise" onClick={() => void make()} /></section>}
   </>;
-  return <Screen tools={back} act={from.bare ? null : act} rack={from.bare ? null : rack} page={from.page ?? <In>
+  return <Screen tools={back} voice={remix ? src : undefined} act={from.bare ? null : act} rack={from.bare ? null : rack} page={from.page ?? <In>
+    {!text && !lanes.length && <h1>{remix ? "Đổi giọng có sẵn thành giọng mới" : "Giọng bạn cần nghe thế nào?"}</h1>}
     <Paper value={text} onChange={setText} maxLength={m.limits.chars ?? 1000} label="Lời tả giọng"
-      placeholder={remix ? "Muốn giọng này đổi thế nào" : "Tả giọng: tuổi, vùng, chất giọng, cách nói"} />
+      placeholder={remix ? "Tả điều cần đổi: trẻ hơn, trầm hơn" : "Tả tuổi, vùng, chất giọng, cách nói"} />
     {remix ? <Words text={text} groups={[[trc("Ý tưởng", "Speech"), REMIX_IDEAS]]}
       onPick={(w) => setText(addWord(text, w))} />
       : <><div className="sx-words"><Group name={trc("Mẫu", "Speech")}>{ideas.map(([n, v]) => (

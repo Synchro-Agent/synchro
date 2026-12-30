@@ -131,13 +131,13 @@ export function SpeechView({ say, tool: raw, setTool, sideOpen, onSide, workbar,
       {head.map((t) => <button key={t.k} type="button" role="tab" aria-selected={t.k === tab.k && !file}
         tabIndex={t.k === tab.k ? 0 : -1} className={`sx-tab ${t.k === tab.k && !file ? "on" : ""}`}
         data-notr={t.tool === "more" || undefined} onClick={() => enter(t)}>
-        {nameOf(t)}{t.k !== tab.k && <Mark of={{ isNew: t.isNew }} />}</button>)}
+        {nameOf(t)}{t.k !== tab.k && <Mark of={{ isNew: t.isNew }} dot />}</button>)}
       {rest.length > 0 && <MenuButton className="sx-tab" width={300} label={trc("Thêm", "Speech")} menu={(close) =>
         rest.map((t) => <MenuItem key={t.k} onClick={() => { close(); enter(t); }}
           label={<><span data-notr={t.tool === "more" || undefined}>{nameOf(t)}</span>
             <Mark of={{ isNew: t.isNew }} /></>}
           hint={<span data-notr>{cat.more.find((m) => m.id === t.sub)?.desc}</span>} />)}>
-        {trc("Thêm", "Speech")}<Mark of={{ isNew: rest.some((t) => t.isNew) }} /></MenuButton>}
+        {trc("Thêm", "Speech")}<Mark of={{ isNew: rest.some((t) => t.isNew) }} dot /></MenuButton>}
     </div>
   );
 

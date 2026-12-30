@@ -14,7 +14,7 @@ import type { DeckProps, Lane } from "./deck";
 import { useFrameInfo } from "./frame";
 import { Mini } from "./history";
 import { player } from "./player";
-import { SourceRow, fits, sizeText, useSourceFile, type SourceProps } from "./source";
+import { OtherFile, SourceRow, fits, sizeText, useSourceFile, type SourceProps } from "./source";
 import type { Peaks } from "./wave";
 import type { Words } from "./words";
 
@@ -81,7 +81,7 @@ export const takeName = (i: number) => trc("Bản {n}", "Speech")
 const when = (t: number) => {
   const d = new Date(t);
   return d.toDateString() === new Date().toDateString()
-    ? d.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" })
+    ? d.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
     : d.toLocaleDateString(locale(), { day: "numeric", month: "numeric" });
 };
 /** Dưới một giây thì ghi cả phần mười, để tiếng động ngắn không thành 0:00 hay 0:01. */
@@ -90,6 +90,8 @@ const lasts = (sec?: number) => (!sec ? "" : sec < 1 ? fmtClockOf(sec, sec, loca
 const gist = ({ meta: m }: Item) => (m.voiceName ? String(m.voiceName)
   : Array.isArray(m.speakers) && m.speakers.length > 1 ? tf("{n} người nói", { n: m.speakers.length })
     : m.target ? langLabel(m.target) : m.stems ? tf("{n} phần", { n: Number(m.stems) }) : "");
+/** Tên cuộc gọi kèm sẵn ngày giờ, mà hàng này đã có cột ngày: chỉ giữ tên. */
+const shortTitle = (it: Item) => (it.kind === "call" ? itemTitle(it).split(" · ")[0] : itemTitle(it));
 export function Recent({ kinds, icon, title = "Gần đây", onOpen, take = 4 }: {
   kinds: string[]; icon: string; title?: string; onOpen: (it: Item) => void; take?: number;
 }) {
@@ -100,7 +102,7 @@ export function Recent({ kinds, icon, title = "Gần đây", onOpen, take = 4 }:
       <h2>{title}</h2>
       {items.slice(0, take).map((it) => (
         <button key={it.id} type="button" className="sx-hr" onClick={() => onOpen(it)}><PhIcon ph={icon} size={16} />
-          <span className="cut" data-notr>{itemTitle(it)}</span>
+          <span className="cut" data-notr>{shortTitle(it)}</span>
           <small className="cut" data-notr>{gist(it)}</small>
           {plays(it) && (it.meta as ItemExtra).peaks?.length
             ? <Mini peaks={(it.meta as ItemExtra).peaks!} sec={secOfItem(it) ?? 0} /> : <span />}
@@ -203,21 +205,25 @@ export function useFileTool(k: string, accept: string, say: (m: string) => void)
   const items = old ? [old] : file ? made.items.filter((x) => origin.get(x.id) === file) : [];
   const take = (f: File) => { job.setErr(""); made.setActive(""); setFile(f); };
   const source = { accept, onFile: take };
-  const has = !!file || !!old;
+  const has = !!file || !!old, { phone } = useFrameInfo();
+  const other = () => { job.setErr(""); made.setActive(""); setFile(null); };
   return {
     file, sec, made, job, old, items, has, source,
-    fresh: () => { job.setErr(""); made.setActive(""); setFile(null); },
+    fresh: other,
     added: (it: Item) => { if (file) origin.set(it.id, file); made.add(it); },
-    /** Hàng nguồn ở đầu trang. */
-    row: (extra?: React.ReactNode) => (
-      <SourceRow name={old ? itemTitle(old) : file?.name ?? ""} source={source} onOther={() => {
-        job.setErr(""); made.setActive(""); setFile(null);
-      }} info={old ? [secOfItem(old) && fmtDur(secOfItem(old)!), ago(old.createdAt)].filter(Boolean).join(" · ")
-        : [sec ? fmtDur(sec) : "", file ? sizeText(file.size) : ""].filter(Boolean).join(" · ")}>{extra}</SourceRow>),
+    /** Hàng nguồn ở đầu trang. Máy tính không cần: tên tệp và nút Tệp khác nằm ở đầu bàn nghe. */
+    row: (extra?: React.ReactNode) => (!phone ? null
+      : <SourceRow name={old ? itemTitle(old) : file?.name ?? ""} source={source} onOther={other}
+        info={old ? [secOfItem(old) && fmtDur(secOfItem(old)!), ago(old.createdAt)].filter(Boolean).join(" · ")
+          : [sec ? fmtDur(sec) : "", file ? sizeText(file.size) : ""].filter(Boolean).join(" · ")}>{extra}</SourceRow>),
     src: (name = tr("Bản gốc")): Lane[] => (file && !old
       ? [{ id: "src", name, title: file.name, src: fileUrl(file), sec }] : []),
-    deck: (lanes: Lane[], o: Partial<DeckProps> = {}): DeckProps => ({ lanes, keep: "time",
-      active: lanes.some((l) => l.id === made.active) ? made.active : lanes[0]?.id, onActive: made.setActive, ...o }),
+    deck: (lanes: Lane[], o: Partial<DeckProps> = {}): DeckProps => {
+      const cur = lanes.find((l) => l.id === made.active) ?? lanes[0];
+      return { lanes, keep: "time", active: cur?.id, onActive: made.setActive, ...o,
+        ...(phone ? { title: cur?.name }
+          : { actions: <>{o.actions}<OtherFile onOther={other} source={source} /></> }) };
+    },
     drop: (title: string, note: React.ReactNode,
       o: Partial<SourceProps> & { recent?: React.ReactNode } = {}): DeckProps => {
       const { recent, ...src } = o;

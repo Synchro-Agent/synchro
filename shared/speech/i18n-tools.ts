@@ -176,8 +176,13 @@ export const TOOLS_VI2EN: Record<string, string> = {
   "Đổi bao nhiêu": "How different", "Tên giọng mới": "New voice name",
   "Không tốn credit, giữ một chỗ lưu giọng.": "Uses no credit, takes one voice slot.", "Đoạn {n}": "Part {n}",
   "Ghi đoạn nữa": "Record another", "Giọng {n}": "Voice {n}", "Ra ba bản": "Make three drafts",
-  "Tả giọng: tuổi, vùng, chất giọng, cách nói": "Describe the voice: age, region, tone, way of speaking",
-  "Muốn giọng này đổi thế nào": "How should this voice change", "Giọng của tôi": "My voice",
+  "Tả tuổi, vùng, chất giọng, cách nói": "Describe age, region, tone and way of speaking",
+  "Tả điều cần đổi: trẻ hơn, trầm hơn": "Describe the change: younger, deeper",
+  "Chọn giọng gốc ở Tùy chỉnh trước.": "Choose the voice to start from in Settings first.",
+  "Đổi giọng có sẵn thành giọng mới": "Turn a voice you have into a new one",
+  "Giọng bạn cần nghe thế nào?": "How should the voice sound?",
+  "Âm thanh ‹Speech›": "Audio", "Hình ảnh ‹Speech›": "Image",
+  "Giọng của tôi": "My voice",
 
   // Từ điển
   "Gặp chữ ‹Speech›": "When it says", "Cách dạy ‹Speech›": "How", "Đọc là ‹Speech›": "Read it as",

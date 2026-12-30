@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AGES, GENDERS } from "../../shared/speech/data";
 import { trc } from "../i18n";
+import { fold } from "../listbox";
 import { SpeechError, api } from "./plan";
 import { useMyVoices, type Voice } from "./client";
 
@@ -44,10 +45,12 @@ export function voiceFits(v: Voice, f: VoiceFilter): boolean {
   if (f.use && v.use !== f.use) return false;
   return !f.kind || kindOf(v) === f.kind;
 }
-/** Mỗi chữ gõ vào phải có trong tên, chất giọng, vùng, tiếng hoặc cách dùng. */
+/** Mỗi chữ gõ vào phải có trong tên, chất giọng, vùng, tiếng hoặc cách dùng. Gõ không dấu vẫn tìm ra. */
 export function voiceMatches(v: Voice, q: string): boolean {
   const text = `${v.name} ${v.desc} ${v.accent} ${placeOf(v)} ${v.lang} ${v.gender} ${v.age} ${v.use}`.toLowerCase();
-  return q.toLowerCase().split(/\s+/).filter(Boolean).every((w) => text.includes(w));
+  const plain = fold(text);
+  return q.toLowerCase().split(/\s+/).filter(Boolean).every((w) => text.includes(w)
+    || (fold(w) === w && plain.includes(w)));
 }
 
 export type IdState = { k: "none" } | { k: "wait" } | { k: "ok"; voice: Voice } | { k: "missing" } | { k: "net" }

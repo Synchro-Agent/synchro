@@ -9,11 +9,12 @@ import { ago, del, fmtDur, on, running, useItems, usePlan, usePoll, type Item } 
 import { Field, H2, LangRow, Option, Row, Slider, Toggle } from "./controls";
 import { perMin } from "./choose";
 import type { Lane } from "./deck";
+import { useFrameInfo } from "./frame";
 import { Recent, fileUrl, itemLane, jobLane, sendForm, useFileSec, useJob } from "./made";
 import { Picture, VideoButton } from "./picture";
 import { player } from "./player";
 import { Screen } from "./shell";
-import { SourceRow, sizeText, useSourceFile } from "./source";
+import { OtherFile, SourceRow, sizeText, useSourceFile } from "./source";
 import { secOf } from "./transcript";
 import type { ItemExtra } from "../../shared/types/speechfollow";
 import { useGift } from "./place";
@@ -48,6 +49,7 @@ function useClock(active: boolean) {
 let last: { url?: string; name?: string } = {};
 
 export function DubTool({ say }: ToolProps) {
+  const { phone } = useFrameInfo();
   const plan = usePlan(), app = useApp(), [file, setFile] = useSourceFile(), sec = useFileSec(file);
   const [src, setSrc] = useState(last), job = useJob("dub", say), [items, setItems] = useItems(["dub"]);
   usePoll(items, setItems, "dub");
@@ -147,15 +149,16 @@ export function DubTool({ say }: ToolProps) {
   const info = original ? [sec ? fmtDur(sec) : "", sizeText(original.size)].filter(Boolean).join(" · ")
     : src.url ? tr("Video gốc nằm ở liên kết đã dán") : mine[0] ? ago(mine[0].createdAt) : "";
   const source = { accept: ACCEPT, onFile: take };
+  const look = seen && <VideoButton on={show} onClick={() => setShow(!show)} />;
   return <Screen tall={!!name} rack={rack}
     act={src.name ? null : { label: trc("Lồng tiếng", "Speech"), icon: "translate", run: () => void run(),
       disabled: !ready,
       note: name && !to.length ? "Chọn ít nhất một thứ tiếng." : undefined, busy: job.busy,
       price: ready ? part ? estMinCredits(part, rate) * to.length : perMin(rate * to.length) : undefined }}
-    page={name ? <><SourceRow name={name} info={info} onOther={fresh} source={source}>
-      {seen && <VideoButton on={show} onClick={() => setShow(!show)} />}</SourceRow>
+    page={name ? <>{phone && <SourceRow name={name} info={info} onOther={fresh} source={source}>{look}</SourceRow>}
       {show && seen && <Picture file={film} video={dubbed?.url ?? undefined} src={cur?.src} />}</> : null}
-    deck={name ? { lanes, active: cur?.id, onActive: setActive, keep: "time" }
+    deck={name ? { lanes, active: cur?.id, onActive: setActive, keep: "time", ...(phone ? { title: cur?.name }
+      : { actions: <>{look}<OtherFile onOther={fresh} source={source} /></> }) }
       : { lanes: [], onActive: setActive, drop: {
       title: tr("Lồng tiếng cho video nào?"), note: tf("Giữ giọng và cảm xúc người nói. {n} thứ tiếng.",
         { n: DUB_LANGS.length }),

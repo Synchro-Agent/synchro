@@ -198,6 +198,11 @@ export function SourceButtons(p: SourceProps) {
 /** Trang trống của công cụ nhận tệp dùng cùng tên với bảng thành phần. */
 export const Source = SourceButtons;
 
+/** Nút Tệp khác ở đầu bàn nghe: bàn nghe đã ghi tên tệp nên trang không cần thêm một hàng nguồn. */
+export function OtherFile({ onOther, source }: { onOther: () => void; source: Taker }) {
+  useTaker(source);
+  return <button type="button" className="sx-btn" onClick={onOther}>{trc("Tệp khác", "Speech")}</button>;
+}
 /** Hàng nguồn ở đầu trang khi đã có tệp: tên, dài bao nhiêu, và Tệp khác. */
 export function SourceRow({ name, info, onOther, source, children }: {
   name: string; info?: React.ReactNode; onOther: () => void;

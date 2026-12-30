@@ -145,7 +145,9 @@ function Form({ tool, off, go, admin }: { tool: Tool; off: boolean } & Pick<Tool
             <PhIcon ph="download-simple" size={16} />Tải về</button></div>))}
     </div>
   );
-  const side = tool.controls.filter((c) => c.kind !== "file" && c.kind !== "longText");
+  // Cả công cụ là mới thì từng thông số không cần dấu mới nữa.
+  const side = tool.controls.filter((c) => c.kind !== "file" && c.kind !== "longText")
+    .map((c) => (tool.isNew ? { ...c, isNew: false } : c));
   const rack = side.length ? <section>{side.map((c) => <div key={c.name}>
     {c.kind === "voice"
       ? <Row id={`x-${c.name}`} label={labelOf(c)} isNew={c.isNew}
@@ -169,6 +171,11 @@ function Form({ tool, off, go, admin }: { tool: Tool; off: boolean } & Pick<Tool
 const fact = (v: MoreFact["value"]) => typeof v === "boolean" ? (v ? trc("Có", "Speech") : "Không")
   : typeof v === "number" ? v.toLocaleString(locale(), { maximumFractionDigits: 3 }) : v;
 
+/** Loại tệp nhận được, bằng chữ: "audio/*,.srt" thành "Âm thanh, SRT". */
+const kindsOf = (accept = "") => accept.split(",").map((a) => a.trim()).filter(Boolean).map((a) =>
+  a.startsWith("audio/") ? trc("Âm thanh", "Speech") : a.startsWith("video/") ? "Video"
+    : a.startsWith("image/") ? trc("Hình ảnh", "Speech") : a.replace(/^.*[./]/, "").toUpperCase())
+  .filter((x, i, l) => l.indexOf(x) === i).join(", ");
 function FileBox({ control: c, file, bad, onFile }: {
   control: Control; file?: File; bad: boolean; onFile: (f?: File) => void;
 }) {
@@ -180,7 +187,7 @@ function FileBox({ control: c, file, bad, onFile }: {
       <input type="file" accept={c.accept} onChange={(e) => { onFile(e.target.files?.[0]); e.target.value = ""; }} />
       <PhIcon ph={file ? "check" : "upload-simple"} size={20} />
       <span><b className="cut" data-notr={file ? true : undefined}>{file?.name ?? labelOf(c)}</b>
-        <small>{file ? "Bấm để đổi" : [c.accept?.replace(/\/\*/g, ""), c.maxMB && tf("tới {n} MB", { n: c.maxMB })]
+        <small>{file ? "Bấm để đổi" : [kindsOf(c.accept), c.maxMB && tf("tới {n} MB", { n: c.maxMB })]
           .filter(Boolean).join(", ")}</small></span>
     </label>
   );

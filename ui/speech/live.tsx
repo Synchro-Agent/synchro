@@ -28,6 +28,8 @@ export function LiveTool({ say, go }: ToolProps) {
   const [st, setSt] = useState<"off" | "opening" | "on">("off"), [partial, setPartial] = useState("");
   const [lang, setLang] = useState(d.lang), [blocked, setBlocked] = useState("");
   const level = useRef(0), wave = useLevels(level, st === "on");
+  /** Giây lúc câu đang nghe bắt đầu, để ghi cạnh câu khi nó chốt. */
+  const from = useRef<number | null>(null);
   const run = useRef<Run | null>(null), last = useRef<Run | null>(null);
   // Bản đã lưu mở ở trang bản chép: ở đó có tên người nói và các kiểu tải.
   useGift("live", ({ item }) => { if (item) { openMade("stt", item); go("stt", "file"); } });
@@ -51,10 +53,11 @@ export function LiveTool({ say, go }: ToolProps) {
     run.current = r;
     // Bản trước đã lưu thì bắt đầu bản mới; chưa lưu thì chép tiếp vào đó, không xóa lời người dùng chưa kịp lưu.
     if (liveDraft.get().saved) liveDraft.clear();
-    setPartial(""); setBlocked(""); setSt("opening");
+    from.current = null; setPartial(""); setBlocked(""); setSt("opening");
     try {
       const x = await startScribe({ lang, level, keyterms: keys, signal: r.ac.signal }, {
-        onPartial: setPartial, onCommit: (t) => liveDraft.add(t, lang), onError: say,
+        onPartial: (t) => { if (t) from.current ??= liveDraft.get().sec; setPartial(t); },
+        onCommit: (t) => { liveDraft.add(t, lang, from.current ?? undefined); from.current = null; }, onError: say,
         onClose: () => {
           if (r.keep) void save();
           if (run.current !== r) return;
@@ -103,8 +106,10 @@ export function LiveTool({ say, go }: ToolProps) {
         <p className="sx-lead" role={blocked ? "alert" : undefined}>{blocked
           || "Hợp để ghi biên bản họp hay đọc nháp. Chữ được giữ lại khi bạn rời trang."}</p></>}
       {blocked && text && <Failed text={blocked} />}
-      {text && <div className="sx-livet" aria-live="polite">{lines.map((t, i) => <p key={i} data-notr>{t}</p>)}
-        {partial && <p className="part" data-notr>{partial}</p>}</div>}
+      {text && <div className="sx-livet" aria-live="polite">{lines.map((t, i) => <p key={i} data-notr>
+        <span>{t}</span>
+        {(d.at?.[i] ?? -1) >= 0 && <small className="num" aria-hidden="true">{fmtDur(d.at![i])}</small>}</p>)}
+        {partial && <p className="part" data-notr><span>{partial}</span></p>}</div>}
       {!live && !!lines.length && <div className="sx-btns">{copy}
         {!d.saved && <button type="button" className="sx-btn" onClick={() => void save()}>
           <PhIcon ph="check" size={16} />Lưu vào Đã tạo</button>}

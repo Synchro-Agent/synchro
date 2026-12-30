@@ -156,7 +156,8 @@ function VideoMusic({ say }: ToolProps) {
     ...jobLane(job, { name: takeName(n), title: file?.name ?? "", again: () => void run() }),
     ...t.items.map((it, i) => itemLane(it, { name: takeName(n - 1 - i), fresh: it.id === made.fresh,
       onDelete: () => made.remove(it) })), ...t.src(trc("Video gốc", "Speech"))];
-  const deck = t.has ? t.deck(lanes) : t.drop(tr("Video nào cần nhạc?"),
+  const film = file && <VideoButton on={show} onClick={() => setShow(!show)} />;
+  const deck = t.has ? t.deck(lanes, { actions: film }) : t.drop(tr("Video nào cần nhạc?"),
     tf("MP4, MOV, WEBM, tới {n} MB. AI xem hình rồi viết nhạc theo nhịp cảnh.", { n: m.limits.maxMB ?? MAX_MB }));
   const at = lanes.find((l) => l.id === deck.active);
   return <Screen tall={t.has} deck={deck}
@@ -171,7 +172,7 @@ function VideoMusic({ say }: ToolProps) {
     act={{ label: trc("Làm nhạc", "Speech"), icon: "film-strip", run: () => void run(),
       disabled: !file || !!t.old, busy: job.busy,
       price: file && !t.old ? priceFor(m.model?.cost, { sec }) : undefined }}
-    page={t.has ? <>{t.row(file && <VideoButton on={show} onClick={() => setShow(!show)} />)}
+    page={t.has ? <>{t.row(film)}
       {show && file && <Picture file={file} src={at?.src} />}</> : null} />;
 }
 

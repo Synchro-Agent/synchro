@@ -57,7 +57,7 @@ export function BookTool({ say, go, voice, setVoice }: ToolProps) {
     act={box.bare ? null : { label: trc("Chuyển sách", "Speech"), short: trc("Chuyển", "Speech"), icon: "book-open",
       run,
       busy: job.busy, disabled: !file || !voice,
-      price: file ? tf("Giữ trước {n}", { n: fmtNum(PROJECT_HOLD) }) : undefined }}
+      price: file ? tf("Giữ trước {n} credit", { n: fmtNum(PROJECT_HOLD) }) : undefined }}
     deck={box.page ? null : lanes.length ? { lanes, onActive: () => {} } : file ? null
       : { lanes: [], onActive: () => {},
       drop: { title: tr("Sách nào thành sách nói?"), note: tf("EPUB, PDF, DOCX, TXT, HTML, tối đa {n} MB.", { n: MB }),

@@ -86,7 +86,7 @@ export const FRAME_VI2EN: Record<string, string> = {
   "Chỗ lưu giọng": "Voice slots", "Đọc lại gói": "Read the plan again",
   "Cần gói {plan}": "Needs {plan}", "ngừng {date}": "ends {date}",
   "chưa rõ giá": "no price yet", "Chưa rõ giá": "Price unknown", 
-  "Giữ trước {n}": "Holds {n}",
+  "Giữ trước {n} credit": "Holds {n} credits",
 
   // Bàn nghe
   "Mở bàn nghe": "Open the player", "Các bản nghe": "Takes",

@@ -99,6 +99,6 @@ export function PodcastTool({ say, go }: ToolProps) {
             maxLength={1000} /></Row></section>
     </>}
     act={bare ? null : { label: "Tạo podcast", short: trc("Tạo", "Speech"), icon: "microphone", run, busy: job.busy,
-      disabled: !text.trim() || used.some((v) => !v), price: tf("Giữ trước {n}", { n: fmtNum(PROJECT_HOLD) }) }}
+      disabled: !text.trim() || used.some((v) => !v), price: tf("Giữ trước {n} credit", { n: fmtNum(PROJECT_HOLD) }) }}
     deck={lanes.length ? { lanes, onActive: () => {} } : null} />;
 }

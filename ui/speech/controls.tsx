@@ -27,7 +27,7 @@ export function Row({ id, label, value, isNew, children }: {
       <button type="button" className={`sx-set ${open ? "open" : ""}`} aria-expanded={open}
         aria-controls={open ? key : undefined}
         onClick={() => fold.set(open ? "" : id)}>
-        <span>{label}{isNew && <Mark of={{ isNew: true }} />}</span>
+        <span>{label}{isNew && <Mark of={{ isNew: true }} dot />}</span>
         <span className="v"><span className="cut">{value}</span><PhIcon ph="caret-down" size={14} /></span>
       </button>
       {open && <div className="sx-fold" ref={body} id={key}>
@@ -42,7 +42,7 @@ export function Line({ label, value, icon, bad, quiet, isNew, onClick }: {
   onClick?: () => void;
 }) {
   const cls = `sx-set ${bad ? "bad" : ""} ${quiet ? "quiet" : ""}`;
-  const body = <><span>{label}{isNew && <Mark of={{ isNew: true }} />}</span>
+  const body = <><span>{label}{isNew && <Mark of={{ isNew: true }} dot />}</span>
     <span className="v">{value}{icon && <PhIcon ph={icon} size={14} />}</span></>;
   return onClick ? <button type="button" className={cls} onClick={onClick}>{body}</button> : <div
     className={cls}>{body}</div>;
@@ -59,7 +59,7 @@ export function Toggle({ label, hint, checked, onChange, isNew, disabled }: {
   const id = useId();
   return (
     <div className="sx-tog">
-      <label htmlFor={id}>{label}{isNew && <Mark of={{ isNew: true }} />}{hint && <small>{hint}</small>}</label>
+      <label htmlFor={id}>{label}{isNew && <Mark of={{ isNew: true }} dot />}{hint && <small>{hint}</small>}</label>
       <button id={id} type="button" role="switch" aria-checked={checked} disabled={disabled}
         className={`sx-sw ${checked ? "on" : ""}`} onClick={() => onChange(!checked)} />
     </div>
@@ -75,7 +75,7 @@ export function Slider({ label, value, onChange, min = 0, max = 100, step = 1, s
   const p = { "--p": `${((value - min) / (max - min || 1)) * 100}%` } as React.CSSProperties;
   return (
     <div className="sx-sld">
-      <div><label htmlFor={id}>{label}{isNew && <Mark of={{ isNew: true }} />}</label><em
+      <div><label htmlFor={id}>{label}{isNew && <Mark of={{ isNew: true }} dot />}</label><em
         className="num">{text}</em></div>
       <input id={id} type="range" min={min} max={max} step={step} value={value} aria-valuetext={text} style={p}
         onChange={(e) => onChange(Number(e.target.value))} />
@@ -98,7 +98,7 @@ export function Seg<T extends string | number>({ label, value, options, onChange
   };
   return (
     <>
-      {showLabel && <div className="sx-lbl">{label}{isNew && <Mark of={{ isNew: true }} />}</div>}
+      {showLabel && <div className="sx-lbl">{label}{isNew && <Mark of={{ isNew: true }} dot />}</div>}
       <div className="sx-seg" role="radiogroup" aria-label={label} tabIndex={-1} onKeyDown={keys}>
         {options.map(([k, n], i) => (
           <button key={k} type="button" role="radio" aria-checked={k === value} className={k === value ? "on" : ""}
@@ -133,7 +133,7 @@ type TextProps = {
 export function Field({ label, value, onChange, placeholder, maxLength, onEnter, isNew,
   type = "text" }: TextProps & { type?: string }) {
   return (
-    <label className="sx-fld"><span>{label}{isNew && <Mark of={{ isNew: true }} />}</span>
+    <label className="sx-fld"><span>{label}{isNew && <Mark of={{ isNew: true }} dot />}</span>
       <input type={type} value={value} placeholder={placeholder} maxLength={maxLength} spellCheck={false}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) onEnter?.(); }} /></label>
@@ -142,7 +142,7 @@ export function Field({ label, value, onChange, placeholder, maxLength, onEnter,
 export function Area({ label, value, onChange, placeholder, maxLength, isNew,
   rows = 3 }: TextProps & { rows?: number }) {
   return (
-    <label className="sx-fld"><span>{label}{isNew && <Mark of={{ isNew: true }} />}</span>
+    <label className="sx-fld"><span>{label}{isNew && <Mark of={{ isNew: true }} dot />}</span>
       <textarea rows={rows} value={value} placeholder={placeholder} maxLength={maxLength}
         onChange={(e) => onChange(e.target.value)} /></label>
   );
@@ -173,12 +173,16 @@ export function Find({ value, onChange, placeholder, big, icon = "magnifying-gla
 const day = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString(locale(),
   { day: "numeric", month: "numeric" });
 type Marked = { isNew?: boolean; endsOn?: string; need?: string; stage?: string; adminOnly?: boolean };
-/** Dấu nhỏ sau tên: ngừng ngày nào, bản thử, mới. Sắp ngừng quan trọng hơn mới. */
-export function Mark({ of }: { of: Marked | null | undefined }) {
+/** Dấu nhỏ sau tên: ngừng ngày nào, bản thử, mới. Sắp ngừng quan trọng hơn mới. dot: chỗ chật chỉ hiện chấm, chữ dành
+    cho trình đọc màn hình và khi rê chuột. */
+export function Mark({ of, dot }: { of: Marked | null | undefined; dot?: boolean }) {
   if (!of) return null;
   if (of.endsOn) return <em className="sx-new end">{tf("ngừng {date}", { date: day(of.endsOn) })}</em>;
   if (of.stage === "preview") return <em className="sx-new">{trc("thử nghiệm", "Speech")}</em>;
-  return of.isNew ? <em className="sx-new">{trc("mới", "Speech")}</em> : null;
+  if (!of.isNew) return null;
+  const word = trc("mới", "Speech");
+  return dot ? <em className="sx-new dot" title={word}><span className="sr-only">{word}</span></em>
+    : <em className="sx-new">{word}</em>;
 }
 
 const perOf = (k: Cost["per"]) => (k === "char" ? trc("ký tự", "Speech") : k === "min" ? trc("phút", "Speech")

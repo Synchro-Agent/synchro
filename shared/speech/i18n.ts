@@ -538,7 +538,7 @@ Object.assign(SPEECH_VI2EN, {
   "Thể loại, tâm trạng, nhạc cụ, nhịp độ, giọng hát… Ví dụ: Nhạc lo-fi nhẹ nhàng để học bài, piano và tiếng mưa": "Genre, mood, instruments, tempo, vocals… e.g. Mellow lo-fi for studying, piano and rain",
   "Lời bài hát": "Lyrics", "AI tự viết": "AI writes them", "Không lời": "Instrumental", "Lời của tôi": "My lyrics",
   "Thể loại": "Genre", "Tâm trạng": "Mood", "Nhạc cụ": "Instruments", "Nhạc phim": "Cinematic", "vui tươi": "upbeat", "thư giãn": "chill", "hùng tráng": "epic", "lãng mạn": "romantic", "hồi hộp": "suspenseful", "mơ màng": "dreamy",
-  "đàn tranh": "Vietnamese zither (dan tranh)", "sáo trúc": "bamboo flute", "trống": "drums",
+  "đàn tranh": "Vietnamese zither", "sáo trúc": "bamboo flute", "trống": "drums",
   "Học bài": "Study", "Vlog du lịch": "Travel vlog", "Sinh nhật": "Birthday", "Quảng cáo": "Advertisement", "Ballad buồn": "Sad ballad",
   "Nhạc lo-fi nhẹ nhàng để học bài, piano mộc, tiếng mưa lách tách, nhịp chậm": "Mellow lo-fi for studying, soft piano, gentle rain, slow tempo",
   "Nhạc nền vlog du lịch tươi sáng, guitar acoustic và tiếng vỗ tay, cảm giác tự do": "Bright travel vlog background music, acoustic guitar and claps, a sense of freedom",

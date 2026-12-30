@@ -53,7 +53,8 @@ export function useModel(tool: ToolKey) {
     },
     row: <>{info.models.length > 1 && <ModelRow models={info.models} value={id} onChange={pick} />}{note("model")}</>,
     extras: info.extras.length ? <Extras list={info.extras} model={id} values={values} onChange={setValues} /> : null,
-    formatRow: <><FormatRow formats={info.formats.map((f) => ({ ...f, label: formatLabelOf(f.label, locale(), tr) }))} value={format}
+    formatRow: <><FormatRow value={format}
+      formats={info.formats.map((f) => ({ ...f, label: formatLabelOf(f.label, locale(), tr) }))}
       onChange={(f) => {
       drop("format"); setFormats((o) => ({ ...o, [tool]: f }));
     }} />{note("format")}</>,

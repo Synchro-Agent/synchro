@@ -37,4 +37,6 @@ test("chữ tìm: mọi chữ phải có, thứ tự không quan trọng", () =>
   assert.ok(F.voiceMatches(voice(), "nữ mai"));
   assert.ok(!F.voiceMatches(voice(), "mai nam"));
   assert.ok(F.voiceMatches(voice(), "  "));
+  assert.ok(F.voiceMatches(voice({ name: "Bác Sáu" }), "bac sau"), "gõ không dấu vẫn tìm ra");
+  assert.ok(!F.voiceMatches(voice({ name: "Bác Sáu" }), "bạc"), "gõ có dấu thì phải đúng dấu");
 });

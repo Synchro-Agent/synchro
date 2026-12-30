@@ -64,7 +64,7 @@ export const CreditNumber = ({ plan }: { plan: Plan }) => {
   if (left === null) return null;
   if (!left) return <>{trc("Hết credit", "Speech")}<i className="sx-cr"
     style={{ "--p": "0%" } as React.CSSProperties} /></>;
-  return <>{fmtNum(left)}<i className="sx-cr"
+  return <><span>{fmtNum(left)}<span className="lg mut"> {trc("credit", "Speech")}</span></span><i className="sx-cr"
     style={{ "--p": `${Math.min(100, (left / plan.credits.limit) * 100)}%` } as React.CSSProperties} /></>;
 };
 
@@ -91,7 +91,7 @@ export function CreditMenu({ admin, unseen, onChanges, say }: {
       {c?.shared && <p className="sx-p">{tr("Phần chung của hôm nay đã hết. Bản đã tạo vẫn nghe và tải được.")}</p>}
       {plan?.connected && plan.note && !unread && <p className="sx-p">{plan.note}</p>}
       <div className="sx-cut" />
-      {admin && plan?.connected && <Line label={<>{tr("ElevenLabs đổi gì")}<Mark of={{ isNew: unseen > 0 }} /></>}
+      {admin && plan?.connected && <Line label={<>{tr("ElevenLabs đổi gì")}<Mark of={{ isNew: unseen > 0 }} dot /></>}
         icon="caret-right" onClick={onChanges} />}
       <Line label="Đọc lại gói" icon="arrow-clockwise" onClick={again} />
     </>

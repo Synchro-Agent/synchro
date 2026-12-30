@@ -330,7 +330,7 @@ function Table(v: View & { inFull?: boolean }) {
     <button type="button" role={tall && many ? "radio" : undefined} aria-checked={tall && many ? on : undefined}
       className="sx-lab"
       onClick={() => pick(l.id)}>
-      {tall && many && ready(l) && <i className="num">{nums.indexOf(l) + 1}</i>}
+      {tall && many && <i className="num">{ready(l) ? nums.indexOf(l) + 1 : ""}</i>}
       <span><b className="cut" data-notr>{n}</b><small className="cut num">{s}</small></span></button>
   );
   return (
@@ -359,7 +359,8 @@ function Table(v: View & { inFull?: boolean }) {
         {bigs.map((l) => {
           const on = l.id === act?.id, who = ready(l) && !tall ? l.who : undefined;
           return (
-            <div key={l.id} className={`sx-lane ${who ? "multi" : ""} ${on ? "" : "off"} ${l.fresh ? "fresh" : ""}`}
+            <div key={l.id} className={`sx-lane ${who ? "multi" : ""} ${on ? "" : "off"} ${l.fresh ? "fresh" : ""} ${
+              tall && (l.run || l.err) ? "thin" : ""}`}
               style={who && ({ "--n": who.length } as React.CSSProperties)}>
               {who ? who.map((w) => <LaneWho key={w.id} head={label(l, on, w.name, w.sub)}
                 body={wave(l, on, { big: true, only: w.segs })} />)
