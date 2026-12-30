@@ -1,154 +1,209 @@
 "use client";
-// Từ điển phát âm (ElevenLabs Pronunciation Dictionaries): mỗi quy tắc “gặp từ này thì đọc thế này” (đọc thay bằng chữ khác, hoặc phiên âm IPA),
-// bật trong Đọc văn bản để AI đọc đúng tên riêng, thương hiệu, từ viết tắt.
-import { useEffect, useState } from "react";
-import * as I from "../icons";
-import { Dropdown } from "../listbox";
+// Từ điển phát âm: gặp chữ này thì đọc thế này, bằng cách viết thay hoặc phiên âm IPA. Sửa ngay trong bảng, tự lưu khi
+// gõ xong; bật từ điển nào thì mọi bản đọc theo từ điển đó.
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useApp, usePref } from "../store";
-import { tf, tr } from "../i18n";
-import { api, post, reloadDicts, setDicts, useDicts, type Dict, type Item, type Rule } from "./client";
-import { ErrBox, Field, Player, Spin } from "./parts";
-import { Head, Wide } from "./shell";
+import { tf, tr, trc } from "../i18n";
+import { PhIcon } from "../phicon";
+import { api, post, setDicts, useDicts, type Dict, type Item, type Rule } from "./client";
+import { Field, H2, Line, Row, Toggle } from "./controls";
+import { creditsFor, savedModel, useCatalog } from "./follow";
+import { MenuButton } from "./layers";
+import { itemLane, jobLane, useJob, useMade } from "./made";
+import { In, Screen } from "./shell";
 import type { ToolProps } from "./view";
 
-type Row = Rule & { key: number };
-type DictSel = { id: string; version: string; name: string };
-const EXAMPLES: [string, string][] = [["AI", "ây ai"], ["Synchro", "xin-crô"], ["TP.HCM", "thành phố Hồ Chí Minh"], ["kg", "ki lô gam"], ["ElevenLabs", "e-le-vần-láp"], ["CEO", "xi i âu"]];
-const RULE_TYPES: [Rule["type"], string][] = [["alias", "Đọc thay bằng"], ["phoneme", "Phiên âm IPA"]];
+type R = Rule & { key: number };
+type Sel = { id: string; version: string; name: string };
+const EXAMPLES: [string, string][] = [["AI", "ây ai"], ["Synchro", "xin-crô"], ["TP.HCM", "thành phố Hồ Chí Minh"],
+  ["kg", "ki lô gam"], ["CEO", "xi i âu"]];
+const MOST = 3, PAUSE = 900;
 let seq = 1;
-const row = (r?: Partial<Rule>): Row => ({ key: seq++, word: "", type: "alias", say: "", alphabet: "ipa", cs: false, ...r });
+const row = (r?: Partial<Rule>): R => ({ key: seq++, word: "", type: "alias", say: "", alphabet: "ipa", cs: false,
+  ...r });
+/** Các dòng đủ hai vế, đúng dạng máy chủ nhận. */
+export const rulesOf = (rows: Rule[]): Rule[] => rows.filter((r) => r.word.trim() && r.say.trim())
+  .map(({ word, type, say, alphabet, cs }) => ({ word: word.trim(), type, say: say.trim(), alphabet, cs }));
+type Edit = { id: string | null; name: string; rows: R[]; saved: string; version?: string };
+const print = (rows: Rule[]) => JSON.stringify(rulesOf(rows));
 
 export function DictTool({ say, voice }: ToolProps) {
-  const app = useApp();
-  const list = useDicts(true);
-  const [sel, setSel] = usePref<DictSel[]>("spDicts", []);
-  // Từ điển đang mở: nhớ qua các lần chuyển công cụ (rời sang Tách giọng rồi quay lại từng mất trình sửa, chỉ còn "Chọn một từ điển…").
-  const [last, setLast] = usePref("spDictOpen", "");
-  const [edit, setEdit] = useState<{ id: string | null; name: string; desc: string; rows: Row[] } | null>(null);
-  const [busy, setBusy] = useState("");
-  // Mở từ điển tự động bị lỗi (mạng, từ điển đã bị xóa ở nơi khác): chỉ lúc đó mới hiện "Chọn một từ điển…".
-  const [openFail, setOpenFail] = useState(false);
-  const [err, setErr] = useState("");
-  const [test, setTest] = useState<Item | null>(null);
-  // Có từ điển mà chưa mở cái nào: mở lại từ điển dùng lần trước (hoặc cái đầu tiên), trình sửa không bao giờ trống khi đã có từ điển.
-  useEffect(() => {
-    if (!list || edit) return;
-    if (!list.length) { setEdit({ id: null, name: "", desc: "", rows: [row(), row()] }); return; }
-    void open(list.find((d) => d.id === last) ?? list[0]);
-  }, [list]); // eslint-disable-line react-hooks/exhaustive-deps
+  const app = useApp(), list = useDicts(true), made = useMade("dict", say), job = useJob("dict", say),
+    cat = useCatalog();
+  const [sel, setSel] = usePref<Sel[]>("spDicts", []), [last, setLast] = usePref("spDictOpen", "");
+  const [edit, setEdit] = useState<Edit | null>(null), [state, setState] = useState<"" | "save" | "bad">("");
+  const [why, setWhy] = useState(""), [name, setName] = useState("");
+  const now = useRef(edit), saving = useRef<Promise<void>>(Promise.resolve());
+  useEffect(() => { now.current = edit; }, [edit]);
 
-  const open = async (d: Dict) => {
-    // Bấm lại từ điển đang mở: giữ nguyên trình sửa (và phần đang sửa dở), không tải lại.
-    if (edit?.id === d.id || busy === d.id) return;
-    setLast(d.id);
-    setBusy(d.id); setErr(""); setTest(null); setOpenFail(false);
-    try { const j = await api<{ dict: Dict }>(`dicts?id=${encodeURIComponent(d.id)}`); setEdit({ id: d.id, name: d.name, desc: d.desc, rows: (j.dict.rules ?? []).map((r) => row(r)).concat(row()) }); }
-    catch (e) { setOpenFail(true); say((e as Error).message); } finally { setBusy(""); }
-  };
-  const rules = () => (edit?.rows ?? []).filter((r) => r.word.trim() && r.say.trim()).map(({ word, type, say: s, alphabet, cs }) => ({ word: word.trim(), type, say: s.trim(), alphabet, cs }));
-  const save = async () => {
-    if (!edit) return;
-    setBusy("save"); setErr("");
+  // Lưu lần lượt, không chồng lên nhau: bản sau cùng luôn là bản nằm trên máy chủ.
+  const save = useCallback(() => {
+    saving.current = saving.current.then(async () => {
+      const e = now.current, text = e ? print(e.rows) : "";
+      if (!e || text === e.saved || (!e.id && text === "[]")) return;
+      setState("save");
+      try {
+        let d: Dict;
+        if (e.id) {
+          d = (await post<{ dict: Dict }>("dicts/rules", { id: e.id, rules: rulesOf(e.rows) })).dict;
+          setDicts((l) => l.map((x) => (x.id === e.id ? { ...x, version: d.version, count: d.count } : x)));
+          setSel((l) => l.map((s) => (s.id === e.id ? { ...s, version: d.version } : s)));
+        } else {
+          d = (await post<{ dict: Dict }>("dicts", { name: e.name, desc: "", rules: rulesOf(e.rows) })).dict;
+          setDicts((l) => [{ ...d, createdAt: Date.now() }, ...l]);
+          setSel((l) => (l.length < MOST ? [...l, { id: d.id, version: d.version, name: d.name }] : l));
+          setLast(d.id);
+        }
+        const done = { id: d.id, saved: text, version: d.version };
+        if (now.current && now.current.id === e.id) now.current = { ...now.current, ...done };
+        setEdit((x) => (x && x.id === e.id ? { ...x, ...done } : x));
+        setState("");
+      } catch (err) { setState("bad"); setWhy((err as Error).message); }
+    });
+    return saving.current;
+  }, [setLast, setSel]);
+  const dirty = !!edit && print(edit.rows) !== edit.saved && !(!edit.id && print(edit.rows) === "[]");
+  useEffect(() => {
+    if (!dirty) return;
+    const t = setTimeout(() => void save(), PAUSE);
+    return () => clearTimeout(t);
+  }, [dirty, edit, save]);
+  // Rời trang khi chưa kịp nghỉ tay: lưu ngay.
+  useEffect(() => () => void save(), [save]);
+
+  const open = useCallback(async (d: Dict) => {
+    await save();
+    setLast(d.id); setState("");
     try {
-      if (edit.id) {
-        const j = await post<{ dict: Dict }>("dicts/rules", { id: edit.id, rules: rules() });
-        setDicts((l) => l.map((x) => (x.id === edit.id ? { ...x, version: j.dict.version, count: j.dict.count } : x)));
-        setSel(sel.map((s) => (s.id === edit.id ? { ...s, version: j.dict.version } : s)));
-        say("Đã lưu quy tắc");
-      } else {
-        const j = await post<{ dict: Dict }>("dicts", { name: edit.name.trim(), desc: edit.desc.trim(), rules: rules() });
-        setDicts((l) => [{ ...j.dict, createdAt: Date.now() }, ...l]);
-        if (sel.length < 3) setSel([...sel, { id: j.dict.id, version: j.dict.version, name: j.dict.name }]);
-        setEdit({ ...edit, id: j.dict.id });
-        say("Đã tạo từ điển và bật trong Đọc văn bản");
-      }
-    } catch (e) { setErr((e as Error).message); } finally { setBusy(""); }
-  };
-  const archive = (d: Dict) => app.confirm("Lưu trữ từ điển?", tr(`Lưu trữ từ điển “${d.name}”? Từ điển sẽ không còn dùng được khi đọc.`), "Lưu trữ", async () => {
-    try { await post("dicts/archive", { id: d.id }); setDicts((l) => l.filter((x) => x.id !== d.id)); setSel(sel.filter((s) => s.id !== d.id)); if (edit?.id === d.id) setEdit(null); say("Đã lưu trữ từ điển"); }
-    catch (e) { say((e as Error).message); }
+      const { dict } = await api<{ dict: Dict }>(`dicts?id=${encodeURIComponent(d.id)}`),
+        rows = (dict.rules ?? []).map(row);
+      setEdit({ id: d.id, name: d.name, rows: [...rows, row()], saved: print(rows), version: d.version });
+    } catch (e) { say((e as Error).message); }
+  }, [save, say, setLast]);
+  const fresh = (n = tr("Từ của tôi")) => { void save(); setState("");
+    setEdit({ id: null, name: n, rows: [row()], saved: "[]" }); };
+  // Có từ điển thì mở lại cái dùng lần trước; chưa có thì bảng trống đã sẵn sàng để gõ.
+  const begun = useRef(false);
+  useEffect(() => {
+    if (!list || begun.current) return;
+    begun.current = true;
+    if (list.length) void open(list.find((d) => d.id === last) ?? list[0]);
+    else setEdit({ id: null, name: tr("Từ của tôi"), rows: [row()], saved: "[]" });
+  }, [list, last, open]);
+
+  const put = (key: number, p: Partial<R>) => setEdit((e) => {
+    if (!e) return e;
+    const rows = e.rows.map((r) => (r.key === key ? { ...r, ...p } : r)), end = rows[rows.length - 1];
+    return { ...e, rows: end.word || end.say ? [...rows, row()] : rows };
   });
+  const [gone, setGone] = useState<{ r: R; at: number } | null>(null);
+  const drop = (r: R) => {
+    setGone({ r, at: edit?.rows.indexOf(r) ?? 0 });
+    setEdit((e) => e && { ...e, rows: e.rows.filter((x) => x.key !== r.key) });
+  };
+  const undo = () => {
+    if (!gone) return;
+    setEdit((e) => e && { ...e, rows: [...e.rows.slice(0, gone.at), gone.r, ...e.rows.slice(gone.at)] });
+    setGone(null);
+  };
   const flip = (d: Dict) => {
     if (sel.some((s) => s.id === d.id)) setSel(sel.filter((s) => s.id !== d.id));
-    else if (sel.length >= 3) say("Đọc văn bản dùng tối đa 3 từ điển cùng lúc");
+    else if (sel.length >= MOST) say("Bật được tối đa ba từ điển. Tắt bớt một cái.");
     else setSel([...sel, { id: d.id, version: d.version, name: d.name }]);
   };
-  // Nghe thử: đọc các từ trong từ điển bằng giọng đang chọn, có áp từ điển (tốn credit như Đọc văn bản).
-  const listen = async () => {
-    if (!edit?.id) return;
-    const d = list?.find((x) => x.id === edit.id);
-    if (!d) return;
-    setBusy("test"); setErr("");
-    try { const j = await post<{ item: Item }>("tts", { text: `Đọc thử: ${rules().map((r) => r.word).join(", ")}.`, voice: voice?.id, voiceName: voice?.name, dicts: [{ id: d.id, version: d.version }] }); setTest(j.item); }
-    catch (e) { setErr((e as Error).message); } finally { setBusy(""); }
-  };
-  const setRow = (k: number, p: Partial<Row>) => setEdit((e) => (e ? { ...e, rows: e.rows.map((r) => (r.key === k ? { ...r, ...p } : r)) } : e));
+  const archive = (d: { id: string; name: string }) => app.confirm(tf("Cất từ điển “{name}”?", { name: d.name }),
+    "Các bản đọc sau không dùng từ điển này nữa.", "Cất từ điển", async () => {
+      try {
+        await post("dicts/archive", { id: d.id });
+        setDicts((l) => l.filter((x) => x.id !== d.id));
+        setSel((l) => l.filter((s) => s.id !== d.id));
+        const next = (list ?? []).find((x) => x.id !== d.id);
+        setEdit(null);
+        if (next) void open(next); else fresh();
+      } catch (e) { say((e as Error).message); }
+    });
 
+  const words = rulesOf(edit?.rows ?? []);
+  const text = (l: Rule[]) => tf("Đọc thử: {words}.", { words: l.map((r) => r.word).join(", ") });
+  // Nghe bằng giọng đang chọn, có áp từ điển: tốn credit như đọc văn bản. Lưu trước để nghe đúng cách đọc vừa gõ.
+  const hear = (l: Rule[]) => job.run(async (signal) => {
+    if (!voice) throw new Error(tr("Chọn giọng ở trang Văn bản trước."));
+    await save();
+    const e = now.current;
+    if (!e?.id) return;
+    const j = await api<{ item: Item }>("tts", { method: "POST", signal,
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ text: text(l), voice: voice.id, voiceName: voice.name,
+        dicts: [{ id: e.id, version: e.version ?? "" }] }) });
+    made.add(j.item);
+  });
+  const cost = savedModel(cat, "tts", null).model?.cost;
+  const lanes = [...jobLane(job, { name: tr("Nghe thử"), title: edit?.name ?? "" }),
+    ...made.items.slice(0, 1).map((it) => itemLane(it, { name: tr("Nghe thử"), fresh: it.id === made.fresh }))];
+  const kinds: [Rule["type"], string][] = [["alias", "Đọc thay"], ["phoneme", "IPA"]];
+  const rack = <>
+    <section>
+      <H2 right={<button type="button" className="sx-lk" onClick={() => fresh()}>{trc("Tạo",
+        "từ điển")}</button>}>Từ điển</H2>
+      {list?.map((d) => { const here = edit?.id === d.id; return (
+        <Toggle key={d.id} label={d.name} checked={sel.some((s) => s.id === d.id)} onChange={() => flip(d)}
+          hint={here ? tf("{n} từ, đang mở", { n: d.count }) : <button type="button" className="sx-lk"
+            onClick={() => void open(d)}>
+            {tf("{n} từ", { n: d.count })}, {tr("mở")}</button>} />); })}
+    </section>
+    {edit && <section>
+      {edit.id ? <Row id="this" label="Từ điển này" value={<span data-notr>{edit.name}</span>}>
+        <Line label="Cất từ điển" bad onClick={() => archive({ id: edit.id!, name: edit.name })} /></Row>
+        : <Field label="Tên" value={name || edit.name} maxLength={100}
+          onChange={(v) => { setName(v); setEdit({ ...edit, name: v.trim() || tr("Từ của tôi") }); }} />}
+    </section>}
+    <section><p className="sx-p">Bật tối đa ba. Bôi đen một chữ khi đang soạn rồi bấm Sửa cách đọc để thêm nhanh.</p>
+      </section>
+  </>;
+  const blank = !list?.length && !words.length;
+  return <Screen rack={rack} deck={lanes.length ? { lanes, onActive: () => {}, active: lanes[0].id } : null}
+    act={{ label: "Nghe cả bảng", icon: "play", tone: "plain", run: () => void hear(words), busy: job.busy,
+      disabled: !words.length, price: words.length ? creditsFor(cost, { chars: text(words).length }) ?? undefined
+        : undefined }}
+    foot={<span className={state === "bad" ? "sx-bad" : "mut"} role="status">{state === "bad" ? why : state === "save"
+      ? "Đang lưu"
+      : gone ? <>{tf("Đã bỏ {word}", { word: gone.r.word || tr("dòng trống") })}{" "}
+        <button type="button" className="sx-lk" onClick={undo}>Lấy lại</button></> : "Tự lưu khi bạn gõ xong"}</span>}
+    page={<In>
+      {blank && <><h1>Dạy Synchro đọc đúng một chữ</h1>
+        <p className="sx-lead">Tên riêng, chữ viết tắt, đơn vị. Bật từ điển nào thì mọi bản đọc theo từ điển đó.</p></>}
+      {!edit ? <div className="sx-sk" role="status" aria-label={tr("Đang mở từ điển")}><i /><i /><i /><i /></div>
+        : <div className="sx-dt"><span>Gặp chữ</span><span>Cách dạy</span><span>{trc("Đọc là", "Speech")}</span><span />
+          {edit.rows.map((r) => <Entry key={r.key} r={r} kinds={kinds} put={put}
+            full={!!(r.word.trim() && r.say.trim())}
+            onHear={() => void hear([r])} onDrop={() => drop(r)} busy={job.on} />)}</div>}
+      {edit && !words.length && <div className="sx-words"><span>Mẫu</span><p>{EXAMPLES.map(([w, s]) => (
+        <button key={w} type="button" data-notr onClick={() => setEdit({ ...edit,
+          rows: [...edit.rows.filter((x) => x.word || x.say), row({ word: w, say: s }), row()] })}>{w}</button>))}</p>
+            </div>}
+    </In>} />;
+}
+function Entry({ r, kinds, put, full, busy, onHear, onDrop }: {
+  r: R; kinds: [Rule["type"], string][]; put: (key: number, p: Partial<R>) => void; full: boolean; busy: boolean;
+  onHear: () => void; onDrop: () => void;
+}) {
+  const any = !!(r.word || r.say);
   return (
-    <Wide>
-      <Head tool="dict"><button className="btn dark sp-go" onClick={() => { setEdit({ id: null, name: "", desc: "", rows: [row(), row()] }); setTest(null); setErr(""); }}><I.Plus size={16} />Tạo từ điển</button></Head>
-      <div className="sp-two dict">
-        <div className="sp-card">
-          <div className="sp-card-h">Từ điển của bạn<button className="icon-btn" aria-label="Tải lại" title="Tải lại" onClick={() => void reloadDicts()}><I.Retry size={16} /></button></div>
-          {list === null && <div className="sp-empty"><Spin /></div>}
-          {list?.length === 0 && <div className="sp-empty">Chưa có từ điển nào. Tạo từ điển đầu tiên ở bên cạnh.</div>}
-          {!!list?.length && <p className="sp-dict-hint">Bật công tắc để Đọc văn bản dùng từ điển (tối đa 3).</p>}
-          {list?.map((d) => {
-            const onIt = sel.some((s) => s.id === d.id), cur = edit?.id === d.id;
-            return (
-              <div key={d.id} className={`sp-dict ${cur ? "on" : ""}`}>
-                <button className="sp-dict-t" aria-current={cur || undefined} title={d.name} onClick={() => open(d)}><I.Book size={16} /><span className="sp-dict-n"><b data-notr>{d.name}</b><small>{tf("{n} quy tắc", { n: d.count })}{d.desc ? <> · <span data-notr>{d.desc}</span></> : null}</small></span>{busy === d.id && <Spin />}</button>
-                <div className="sp-dict-a">
-                  <button role="switch" aria-checked={onIt} aria-label={`${tr("Dùng khi đọc")}: ${d.name}`} data-tip="Dùng khi đọc" className={`sp-tg ${onIt ? "on" : ""}`} onClick={() => flip(d)} />
-                  <button className="icon-btn" aria-label={`Lưu trữ ${d.name}`} title="Lưu trữ" onClick={() => archive(d)}><I.Trash size={16} /></button>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-        {edit ? (
-          <div className="sp-card">
-            <div className="sp-card-h">{edit.id ? <span data-notr>{edit.name}</span> : "Từ điển mới"}</div>
-            {!edit.id && (
-              <>
-                <Field label="Tên từ điển" htmlFor="dc-n"><input id="dc-n" className="sp-input" value={edit.name} maxLength={100} onChange={(e) => setEdit({ ...edit, name: e.target.value })} placeholder="Ví dụ: Tên sản phẩm công ty" /></Field>
-                <Field label="Mô tả" hint="Không bắt buộc" htmlFor="dc-d"><input id="dc-d" className="sp-input" value={edit.desc} maxLength={500} onChange={(e) => setEdit({ ...edit, desc: e.target.value })} /></Field>
-              </>
-            )}
-            <div className="sp-rules">
-              <div className="sp-rule head"><span>Từ trong văn bản</span><span>Kiểu</span><span>Đọc là</span><span /></div>
-              {edit.rows.map((r) => (
-                <div key={r.key} className="sp-rule">
-                  <input className="sp-input" value={r.word} maxLength={100} aria-label="Từ trong văn bản" placeholder="AI" onChange={(e) => setRow(r.key, { word: e.target.value })} />
-                  <Dropdown<Rule["type"]> size="sm" block label="Kiểu quy tắc" className="sp-rtype" minWidth={160} value={r.type} onChange={(type) => setRow(r.key, { type })} options={RULE_TYPES} />
-                  <input className="sp-input" value={r.say} maxLength={200} aria-label="Đọc là" placeholder={r.type === "alias" ? "ây ai" : "/eɪ aɪ/"} onChange={(e) => setRow(r.key, { say: e.target.value })} />
-                  <button className="icon-btn" aria-label="Xóa quy tắc" onClick={() => setEdit({ ...edit, rows: edit.rows.filter((x) => x.key !== r.key) })}><I.X size={14} /></button>
-                </div>
-              ))}
-              <button className="sp-add" onClick={() => setEdit({ ...edit, rows: [...edit.rows, row()] })}><I.Plus size={16} />Thêm quy tắc</button>
-            </div>
-            <div className="sp-chips"><span className="sp-chips-l">Ví dụ</span>{EXAMPLES.map(([w, s]) => <button key={w} className="sp-tag" data-notr onClick={() => setEdit({ ...edit, rows: [...edit.rows.filter((x) => x.word.trim() || x.say.trim()), row({ word: w, say: s }), row()] })}>{w} → {s}</button>)}</div>
-            <p className="sp-hint">“Đọc thay bằng” chạy với mọi model. Phiên âm IPA chính xác hơn nhưng chỉ một số model tiếng Anh (Flash v2, Turbo v2, English v1) hỗ trợ.</p>
-            <div className="sp-gen">
-              {edit.id && <button className="btn" disabled={!!busy || !rules().length || !voice} onClick={listen}>{busy === "test" ? <Spin /> : <I.Speaker size={16} />}Nghe thử</button>}
-              <button className="btn dark sp-go" style={{ marginLeft: "auto" }} disabled={!!busy || !rules().length || (!edit.id && !edit.name.trim())} onClick={save}>{busy === "save" ? <Spin /> : <I.Check size={14} />}{edit.id ? "Lưu quy tắc" : "Tạo từ điển"}</button>
-            </div>
-            <ErrBox msg={err} />
-            {test && <Player title="Nghe thử với từ điển" label={test.title} src={test.url} dl={test.url} />}
-          </div>
-        ) : openFail ? (
-          <div className="sp-card sp-detect"><span className="sp-tic big"><I.Book size={24} /></span><b>Chọn một từ điển để sửa quy tắc</b><p>Hoặc bấm “Tạo từ điển” để bắt đầu.</p></div>
-        ) : (
-          // Danh sách đang tải hoặc đang tự mở từ điển dùng lần trước (khoảng 300 ms): khung giả đúng hình trình sửa, không hiện
-          // "Chọn một từ điển…" (câu đó sai khi đã có từ điển và trình sửa sắp hiện, thẻ còn đổi bố cục khi trình sửa tới).
-          <div className="sp-card sp-dict-wait" aria-busy="true">
-            <span className="sr-only" role="status">{tr("Đang mở từ điển…")}</span>
-            <span className="sk-blk sp-wait-l1" aria-hidden />
-            {[0, 1, 2].map((i) => <span key={i} className="sk-blk sp-dict-wait-row" aria-hidden />)}
-            <span className="sk-blk sp-wait-go" aria-hidden />
-          </div>
-        )}
-      </div>
-    </Wide>
+    <>
+      <input value={r.word} maxLength={100} placeholder={tr("Từ mới")} aria-label={tr("Gặp chữ")} data-notr
+        onChange={(e) => put(r.key, { word: e.target.value })} />
+      <MenuButton className="k" label={tr("Cách dạy")} menu={(close) => kinds.map(([k, n]) => (
+        <button key={k} type="button" role="menuitemradio" aria-checked={r.type === k} className="sx-opt"
+          onClick={() => { put(r.key, { type: k }); close(); }}>
+            <span>{n}</span>{r.type === k && <PhIcon ph="check" size={16} />}
+        </button>))}>{r.type === "alias" ? "Đọc thay" : "IPA"}<PhIcon ph="caret-down" size={12} /></MenuButton>
+      <input value={r.say} maxLength={200} placeholder={r.type === "alias" ? tr("Cách đọc") : "eɪ aɪ"} data-notr
+        aria-label={trc("Đọc là", "Speech")} onChange={(e) => put(r.key, { say: e.target.value })} />
+      <span className="ac">{full && <button type="button" className="sx-ib sm" title="Nghe thử" disabled={busy}
+        aria-label={tf("Nghe thử {name}", { name: r.word })} onClick={onHear}><PhIcon ph="play" size={16} /></button>}
+        {any && <button type="button" className="sx-ib sm" title={trc("Bỏ", "Speech")}
+          aria-label={tf("Bỏ {name}", { name: r.word || r.say })} onClick={onDrop}><PhIcon ph="x" size={16} />
+            </button>}</span>
+    </>
   );
 }
