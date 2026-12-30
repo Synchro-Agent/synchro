@@ -53,6 +53,11 @@ console.log("3. Nhờ làm phần mềm: chủ đề của ứng dụng không k
   }
   ok(SR.suggest("Soạn đề xuất hợp tác", small)[0]?.skill.name === "doc-coauthoring",
     "soạn đề xuất vẫn ra skill tài liệu");
+  const own = { skill: { name: "hop-dong-mau", description: "Soạn hợp đồng theo mẫu của công ty.", user_id: "u" } };
+  ok(SR.suggest("Soạn hợp đồng thuê nhà", [own, ...small, ...kho]).some((h) => h.skill === own.skill),
+    "skill người dùng tự viết bằng tiếng Việt vẫn được gợi ý");
+  ok(!SR.suggest("so sánh các công cụ thiết kế", [own, ...small]).some((h) => h.skill === own.skill),
+    "trùng một âm tiết với skill tự viết thì chưa đủ");
   ok(top3("quản lý chi tiêu tháng này").some((n) => /expens|budget/.test(n)),
     "việc chi tiêu thật vẫn ra skill chi tiêu",
     top3("quản lý chi tiêu tháng này"));
