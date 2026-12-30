@@ -5,6 +5,8 @@ export const LEV_MACHINE_VI2EN: Record<string, string> = {
   ["Tệp, lệnh, ứng dụng, màn hình và Chrome của bạn. Đọc trang web hay thư xong chỉ hỏi trước việc "
     + "nguy hiểm."]: "Files, commands, apps, the screen and your Chrome. After web pages or mail it only asks before "
     + "something dangerous.",
+  "Tự sửa tệp và chạy lệnh. Đọc trang web hay thư xong thì hỏi lại trước khi thao tác trên máy.":
+    "Edits files and runs commands. After web pages or mail it asks again before acting on this Mac.",
   "Cập nhật Synchro trên máy này để dùng Toàn quyền.": "Update Synchro on this Mac to use Full control.",
   "Dùng Chrome của bạn trước, đọc trang web xong không hỏi lại.":
     "Uses your Chrome first and doesn't ask again after reading web pages.",

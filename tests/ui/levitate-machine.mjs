@@ -228,6 +228,9 @@ const inApp = async (o) => {
   await sleep(150);
   ok(!await ev(`!!document.querySelector(".cs-perm-note")`) && /màn hình/.test(await text(".cs-perm-full")),
     "trong app: nói đủ tệp, ứng dụng, màn hình, không mời tải app", await text(".cs-perm-full"));
+  ok(/hỏi lại/.test(await text('[data-testid="permissions-preset-option-auto"]'))
+    && /việc nguy hiểm/.test(await text(".cs-perm-full")), "trong app: Tự động và Toàn quyền nói đúng khi nào còn hỏi",
+    await text(".cs-perm"));
   await shot("quyen-app");
   await did();
   await click(row("auto"));

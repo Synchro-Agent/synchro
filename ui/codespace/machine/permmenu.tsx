@@ -19,6 +19,7 @@ const PERMS: { k: PermMode; desc: string; tone: string }[] = [
 ];
 const FULL_MAC = "Tệp, lệnh, ứng dụng, màn hình và Chrome của bạn. Đọc trang web hay thư xong chỉ hỏi trước việc "
   + "nguy hiểm.";
+const AUTO_MAC = "Tự sửa tệp và chạy lệnh. Đọc trang web hay thư xong thì hỏi lại trước khi thao tác trên máy.";
 const FULL_OLD = "Cập nhật Synchro trên máy này để dùng Toàn quyền.";
 const FULL_WEB = "Dùng Chrome của bạn trước, đọc trang web xong không hỏi lại.";
 
@@ -67,7 +68,7 @@ export function PermMenu({ sid, mode, allow, setMode, resetAllow, bypass, say, o
               cuối. Prism tìm biểu tượng ở đúng [data-icon] để đổi sang hai tông; thiếu nó thì Prism thay mất dấu
               chọn. */}
           <div data-testid="permissions-menu" role="menu" className="cs-menu cs-perm">
-            {PERMS.map((p) => row(p.k, p.tone, p.desc))}
+            {PERMS.map((p) => row(p.k, p.tone, p.k === "auto" && ui.onMac ? AUTO_MAC : p.desc))}
             <div className="cs-perm-full" role="group" aria-label={permName("full")}>
               {row("full", "turbo", ui.old ? FULL_OLD : ui.onMac ? FULL_MAC : FULL_WEB)}
               {!ui.onMac && !ui.old && (
