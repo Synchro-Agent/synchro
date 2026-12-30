@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only (phần nối của Levitate với Obsidian Prism, xem ui/codespace/README.md)
 // Phần tính của sơ đồ nhóm Orchestra trong Levitate: các giai đoạn theo thứ tự và tình trạng từng giai đoạn, phần nào
 // đang chờ phần nào, và tách bản vá một phần đã nộp thành từng tệp. Không React, không gọi mạng.
-import type { OrchState, OrchTaskView } from "../../../shared/orchestra";
+import { ORCH_ENDED, type OrchState, type OrchTaskView } from "../../../shared/orchestra";
 import { cellOf, leadCell, type Cell } from "../../orchtext";
 
 export type PhaseKey = "plan" | "work" | "review" | "final";
@@ -35,6 +35,13 @@ export function phasesOf(s: OrchState, live: boolean, hold = false): Phase[] {
   return ks.map((k, n) => ({ k, cell: n < i ? "done" : n > i ? (ended ? "skip" : "wait")
     : k === "final" ? lead : ended ? (s.phase === "failed" ? "fail" : "stop") : live ? "run" : "done" }));
 }
+
+/** Ghi chú của hàng phiên khi cả nhóm đang làm (từ điển dịch lúc vẽ). */
+export const TEAM_BUSY = "Nhóm đang làm";
+/** Hàng của phiên theo nhóm: đang làm, chờ người dùng duyệt, hay nhóm đã nghỉ. */
+export const teamRow = (s: OrchState): { state: "blocked" | null; reason: string | null } => (
+  s.off || ORCH_ENDED.has(s.phase) ? { state: null, reason: null }
+    : s.phase === "approval" ? { state: "blocked", reason: "Chờ bạn duyệt" } : { state: null, reason: TEAM_BUSY });
 
 /** Tên các phần mà phần này còn phải chờ; rỗng khi nó không chờ ai. */
 export function waitsFor(t: OrchTaskView, tasks: OrchTaskView[], title: (id: string) => string): string[] {

@@ -53,6 +53,7 @@ import type { SpaceCtx } from "./frame/spacectx";
 import { lastStep, LiveBar } from "./machine/livebar";
 import { PlaceHost, Places } from "./powers/places";
 import { placeHash, placeOf, setPlace, usePlace } from "./powers/placestore";
+import { TEAM_BUSY } from "./powers/workflow";
 import { ShipHost } from "./ship/shiphost";
 import { StudioHost } from "./studio/host";
 import { useFloating } from "../esclayer";
@@ -143,20 +144,24 @@ function Row({ c, cur, open, patch, remove, say, hit }: SessionOps & {
 }) {
   const m = useMenu();
   const btn = useRef<HTMLButtonElement>(null);
+  // Lượt đang chờ người dùng thì chưa làm gì: dấu cần bạn thắng vòng quay.
+  const need = c.state === "blocked", busy = !!c.running && !need;
+  const note = need ? tr("Cần bạn") : busy && c.reason === TEAM_BUSY ? tr(TEAM_BUSY) : "";
   return (
     // data-cascade-id: mã hội thoại mà Prism đọc ở hàng đang chọn khi địa chỉ trang không mang /c/<mã> (/btw, …).
     <div data-testid="conversation-row-sidebar" data-selected={cur} data-cascade-id={cascadeOf(c.id)}
       data-state={c.state ?? undefined} role="button"
-      tabIndex={0} className="cs-row" title={c.reason ?? c.title} onClick={() => open(c.id)}
+      tabIndex={0} className="cs-row" title={busy && note ? note : c.reason ?? c.title} onClick={() => open(c.id)}
       onKeyDown={(e) => e.key === "Enter" && e.target === e.currentTarget && open(c.id)}>
-      {c.running && <span data-testid="status-loading-spinner" className="cs-spin" aria-label={tr("Đang chạy")} />}
-      {!c.running && c.state === "blocked" && <span className="cs-dot" aria-label={tr("Cần bạn")} />}
+      {busy && <span data-testid="status-loading-spinner" className="cs-spin" aria-label={tr("Đang chạy")} />}
+      {need && <span className="cs-dot" aria-hidden="true" />}
       <span className="cs-row-m">
         <span className="cs-row-t" data-notr>{c.title}</span>
         {hit && <span className="cs-row-hit" data-notr data-testid="cs-row-hit">{hit}</span>}
         {!hit && c.branch && <span className="cs-row-b" data-notr><I.Branch size={11} /><span>{c.branch}</span></span>}
       </span>
-      {!c.running && <span className="cs-row-age" data-notr>{age(c.upd ?? c.id)}</span>}
+      {note ? <span className="cs-row-age" data-testid="cs-row-note" data-need={need || undefined}>{note}</span>
+        : !c.running && <span className="cs-row-age" data-notr>{age(c.upd ?? c.id)}</span>}
       <span ref={m.ref} className="agy-row-actions cs-row-acts" data-open={m.open || undefined}
         onClick={(e) => e.stopPropagation()}>
         <button type="button" data-testid="conversation-pin-button" aria-label={c.pinned ? tr("Bỏ ghim") : tr("Ghim")}
@@ -711,7 +716,8 @@ function Space({ me }: { me: BootData["user"] }) {
       {overlay === "guide" && <Guide onClose={closeOverlay} />}
       {/* Gắn vào body: cs-root là một lớp xếp chồng riêng, thông báo nằm trong đó không nổi lên trên Prism Dock
           được. */}
-      {prismErr && createPortal(
+      {/* Hai thông báo cùng một chỗ: tin mới nói trước, câu về Prism (ở lại lâu) hiện lại sau đó. */}
+      {prismErr && !msg && createPortal(
         <div className="agy-toast cs-toast" role="alert">
           {prismErr}
         </div>, document.body)}

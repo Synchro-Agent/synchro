@@ -43,6 +43,7 @@ import { useViewPref } from "./viewpref";
 import { getCodeTeam } from "./teampref";
 import { pickBody, pickSys, type Pick } from "./powers/picks";
 import { asProj, type ProjRef } from "./powers/projects";
+import { teamRow } from "./powers/workflow";
 
 export type CNode = {
   id: number; parent: number; user: string; hid?: string; atts: Att[]; files?: Sent[]; ai: string;
@@ -143,6 +144,8 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi, onMac 
   const joinTried = useRef(false);
   // Lời báo đổi model đã hiện ở phiên nào (máy chủ gửi lại mỗi lượt khi gói vẫn chưa có agent; chỉ báo một lần).
   const swapTold = useRef(new Set<string>());
+  // Tình trạng nhóm vừa ghi lên hàng phiên: nhóm báo tiến độ liên tục, chỉ ghi khi nó đổi.
+  const teamTold = useRef("");
   // Tệp ngữ cảnh lúc gửi từng tin, để khi chuyển nhánh hội thoại khôi phục đúng tệp của nhánh đó.
   const snapRef = useRef(new Map<number, Ctx[]>());
 
@@ -202,6 +205,7 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi, onMac 
     if (g !== gen.current || e.t === "run" || e.t === "end") return;
     const old = !!e.s && e.s <= replay();
     patchNode(id, (n) => foldAgentEvent(n, e));
+    if (e.t === "ask" || e.t === "question" || e.t === "asked" || e.t === "answered") teamTold.current = "";
     if (e.t === "ask") {
       metaRef.current(s, { running: true, state: "blocked", reason: `Chờ bạn duyệt: ${e.title}` });
       if (!old) say(tr("Synchro đang chờ bạn duyệt"));
@@ -211,7 +215,11 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi, onMac 
     } else if (e.t === "asked" || e.t === "answered") metaRef.current(s, { running: true, state: null, reason: null });
     // Chưa biết chế độ thật thì không ghi chế độ đang đoán thành lựa chọn của phiên: lượt sau hỏi lại lệnh đó.
     else if (e.t === "perm") { if (permSure.current) setPerm({ ...permRef.current, allow: e.allow }); }
-    else if (e.t === "orch") noteFlow(`code-${s}-${id}`, { chat: `code:${s}`, state: e.state, live: true });
+    else if (e.t === "orch") {
+      noteFlow(`code-${s}-${id}`, { chat: `code:${s}`, state: e.state, live: true });
+      const r = teamRow(e.state), told = `${id}:${r.state}:${r.reason}`;
+      if (told !== teamTold.current) { teamTold.current = told; metaRef.current(s, { running: true, ...r }); }
+    }
     else if (e.t === "meta") {
       if (e.suggest) setSuggest(e.suggest);
       metaRef.current(s, { state: e.state as SessionState, reason: e.reason, running: false });
