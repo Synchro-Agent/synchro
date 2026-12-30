@@ -1,31 +1,32 @@
-// Tiếng Anh của khung "Dữ liệu": trang và app máy Mac cùng nhập từ đây.
+// Tiếng Anh của khung "Dữ liệu": trang và app máy Mac cùng nhập từ đây. Từ ngắn có ngữ cảnh ‹bảng› để bộ dịch trang
+// không đổi nút trùng chữ ở chỗ khác; trình xem bỏ phần ngữ cảnh khi hiện tiếng Việt.
 export const DATA_EN: Record<string, string> = {
-  "Dữ liệu của bảng": "Table data", "khóa chính": "primary key", "trỏ tới {t}": "refers to {t}",
-  "Lọc {c}": "Filter {c}", "Cách lọc {c}": "How to filter {c}", chứa: "contains", bằng: "equals",
-  "lớn hơn": "greater than", "nhỏ hơn": "less than", trống: "empty", "Bấm để hiện": "Click to show",
+  "Dữ liệu của bảng": "Table data", "khóa chính ‹bảng›": "primary key", "trỏ tới {t}": "refers to {t}",
+  "Lọc {c}": "Filter {c}", "Cách lọc {c}": "How to filter {c}", "chứa ‹bảng›": "contains", "bằng ‹bảng›": "equals",
+  "lớn hơn ‹bảng›": "greater than", "nhỏ hơn ‹bảng›": "less than", "trống ‹bảng›": "empty", "Bấm để hiện": "Click to show",
   "Đã chép hàng": "Rows copied", "Đã chép": "Copied", "Không chép được": "Couldn't copy",
-  "Đang tìm cơ sở dữ liệu": "Looking for databases", "Thử lại": "Try again", "Tìm lại": "Look again",
+  "Đang tìm cơ sở dữ liệu": "Looking for databases", "Thử lại": "Try again", "Tìm lại ‹bảng›": "Look again",
   "Chưa thấy cơ sở dữ liệu nào trong dự án.": "No database found in this project yet.",
   "Khung này tìm tệp SQLite và địa chỉ Postgres, MySQL trong tệp .env, Prisma, Drizzle, docker-compose.":
     "This pane looks for SQLite files, and for Postgres and MySQL addresses in .env, Prisma, Drizzle and"
     + " docker-compose files.",
-  "Cơ sở dữ liệu": "Database", "Tệp SQLite": "SQLite files", "Máy chủ": "Server", "Đọc lại": "Read again",
-  "Loại": "Type", "Tên": "Name", "Người dùng": "User", "Ghi ở": "Found in", "Kết nối": "Connect",
+  "Cơ sở dữ liệu": "Database", "Tệp SQLite ‹bảng›": "SQLite files", "Máy chủ ‹bảng›": "Server", "Đọc lại ‹bảng›": "Read again",
+  "Loại ‹bảng›": "Type", "Tên": "Name", "Người dùng": "User", "Ghi ở ‹bảng›": "Found in", "Kết nối": "Connect",
   "Kết nối sẽ đi tới {h}. Chỉ đọc, không ghi gì.": "This connects to {h}. Read only, nothing is written.",
   "Chỉ đọc, không ghi gì. Mật khẩu ở lại trong dự án.":
     "Read only, nothing is written. The password stays in the project.",
   "Đang đọc danh sách bảng": "Reading the list of tables", "Nhờ Levitate thêm": "Ask Levitate to add it",
   "Thêm thư viện đọc {k} vào dự án này (dùng cho phát triển), không đổi mã đang chạy.":
     "Add a library that reads {k} to this project (for development only), without changing running code.",
-  "Cơ sở dữ liệu này chưa có bảng nào.": "This database has no tables yet.", "Tìm bảng": "Find a table",
-  "Câu lệnh của bạn": "Your own query", "Về danh sách bảng": "Back to the tables", "Lọc": "Filter",
+  "Cơ sở dữ liệu này chưa có bảng nào.": "This database has no tables yet.", "Tìm bảng ‹bảng›": "Find a table",
+  "Câu lệnh của bạn": "Your own query", "Về danh sách bảng": "Back to the tables", "Lọc ‹bảng›": "Filter",
   "Lọc ({n})": "Filter ({n})", "Hỏi Levitate về bảng này": "Ask Levitate about this table", "Tải CSV": "Download CSV",
   "Đã lưu {n} dòng đầu, phần còn lại vượt giới hạn.": "Saved the first {n} rows; the rest is over the limit.",
-  "Đã lưu {n} dòng": "Saved {n} rows", "Đang đọc bảng": "Reading the table",
+  "Đã lưu {n} dòng": "Saved {n} row|Saved {n} rows", "Đang đọc bảng": "Reading the table",
   "Không có dòng nào khớp bộ lọc.": "No rows match the filter.", "Bảng này chưa có dòng nào.": "This table is empty.",
-  "{n} dòng đầu": "first {n} rows", "hơn {n} dòng": "more than {n} rows", "{n} dòng dữ liệu": "{n} rows",
+  "{n} dòng đầu": "first {n} rows", "hơn {n} dòng": "more than {n} rows", "{n} dòng dữ liệu": "{n} row|{n} rows",
   "Đang xem {n} dòng đầu, hãy lọc để thấy phần sau.": "Showing the first {n} rows; filter to see the rest.",
-  "{r} × {c} ô": "{r} × {c} cells", "Chép": "Copy", "Chép hàng": "Copy row", "Xem hàng": "View row",
+  "{r} × {c} ô": "{r} × {c} cells", "Chép ‹bảng›": "Copy", "Chép hàng ‹bảng›": "Copy row", "Xem hàng ‹bảng›": "View row",
   "Về bảng {t} trong {d} (các cột: {c}):": "About table {t} in {d} (columns: {c}):",
   "còn {n} ký tự": "{n} more characters",
   "Hàng {n}": "Row {n}", "Đóng": "Close", "Câu lệnh SQL": "SQL query", "Câu đã chạy": "Earlier queries",

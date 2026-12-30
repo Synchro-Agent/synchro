@@ -149,7 +149,7 @@ export class Grid {
     this.head.style.height = `${HEAD_H + (this.filterOn ? FILTER_H : 0)}px`;
     this.head.replaceChildren(h("div", { class: "dg-corner" }), ...this.cols.map((c, i) => {
       const on = this.sorted?.col === c.name ? this.sorted.dir : null;
-      const info = [c.type, c.pk && t("khóa chính"), c.fk && t("trỏ tới {t}", { t: c.fk.table })].filter(Boolean)
+      const info = [c.type, c.pk && t("khóa chính ‹bảng›"), c.fk && t("trỏ tới {t}", { t: c.fk.table })].filter(Boolean)
         .join(" · ");
       const name = h("button", { class: "dg-name", type: "button", tabindex: this.sortable ? "0" : "-1",
         "data-col": c.name, title: info ? `${c.name}\n${info}` : c.name, onclick: () => this.sortBy(c.name) },
@@ -182,8 +182,8 @@ export class Grid {
         if (e.key === "Escape") this.toggleFilter(false);
       } });
     input.value = f.value;
-    const ops: [DataFilter["op"], string, string][] = [["has", "~", t("chứa")], ["eq", "=", t("bằng")],
-      ["gt", ">", t("lớn hơn")], ["lt", "<", t("nhỏ hơn")], ["empty", "∅", t("trống")]];
+    const ops: [DataFilter["op"], string, string][] = [["has", "~", t("chứa ‹bảng›")], ["eq", "=", t("bằng ‹bảng›")],
+      ["gt", ">", t("lớn hơn ‹bảng›")], ["lt", "<", t("nhỏ hơn ‹bảng›")], ["empty", "∅", t("trống ‹bảng›")]];
     const sel = h("select", { "aria-label": t("Cách lọc {c}", { c: c.name }), onchange: () => {
       f.op = sel.value as DataFilter["op"];
       paint();
@@ -193,7 +193,7 @@ export class Grid {
     const paint = () => {
       mark.textContent = ops.find(([k]) => k === f.op)![1];
       input.disabled = f.op === "empty";
-      input.placeholder = f.op === "empty" ? t("trống") : "";
+      input.placeholder = f.op === "empty" ? t("trống ‹bảng›") : "";
     };
     paint();
     return h("div", { class: "dg-f" }, h("span", { class: "dg-sel" }, mark, sel), input);

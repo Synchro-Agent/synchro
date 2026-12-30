@@ -67,8 +67,11 @@ export class DataExplorer {
   private linked = new Set<string>();
   private find = "";
 
-  constructor(private o: DataHost) {
-    const { t } = o;
+  private o: DataHost;
+
+  constructor(host: DataHost) {
+    const t: DataHost["t"] = (s, v) => host.t(s, v).replace(/ ‹[^›]+›$/, "");
+    const o = this.o = { ...host, t };
     this.grid = new Grid({
       t, more: () => void this.next(),
       sort: (col, dir) => { this.ask = { ...this.ask, sort: dir && col, dir }; void this.load(); },
@@ -100,7 +103,8 @@ export class DataExplorer {
   }
   private state(text: string, o: { bad?: boolean; kids?: (Node | null)[]; busy?: boolean } = {}) {
     return h("div", { class: "dg-state", role: o.bad ? "alert" : "status", "data-bad": o.bad },
-      o.busy ? h("span", { class: "dg-spin", "aria-hidden": "true" }) : null, h("p", {}, text), ...(o.kids ?? []));
+      o.busy ? h("span", { class: "dg-spin", "aria-hidden": "true" }) : null, h("p", {}, text),
+      o.kids?.some(Boolean) ? h("div", { class: "dg-acts" }, ...o.kids) : null);
   }
   private btn(label: string, f: () => void, x: { id?: string; icon?: DataIcon; main?: boolean;
     bare?: boolean; on?: boolean } = {}) {
@@ -135,7 +139,8 @@ export class DataExplorer {
     if (!files.length && !conns.length) {
       this.list.replaceChildren(this.state(t("Chưa thấy cơ sở dữ liệu nào trong dự án."), { kids: [
         h("p", { class: "dg-dim" }, t("Khung này tìm tệp SQLite và địa chỉ Postgres, MySQL trong tệp .env, Prisma,"
-          + " Drizzle, docker-compose.")), this.btn(t("Tìm lại"), () => void this.scan(), { id: "dg-again" })] }));
+          + " Drizzle, docker-compose.")), this.btn(t("Tìm lại ‹bảng›"), () => void this.scan(),
+            { id: "dg-again" })] }));
       return;
     }
     const all = [...files, ...conns], keep = this.cur && all.find((x) => keyOf(x) === keyOf(this.cur!));
@@ -150,16 +155,21 @@ export class DataExplorer {
       onchange: () => {
         const x = [...files, ...conns].find((y) => keyOf(y) === sel.value);
         if (x) void this.choose(x);
-      } }, group(t("Tệp SQLite"), files), group(t("Máy chủ"), conns));
-    this.src.replaceChildren(sel, this.btn(t("Đọc lại"), () => void this.scan(), { icon: "Retry", bare: true }));
+      } }, group(t("Tệp SQLite ‹bảng›"), files), group(t("Máy chủ ‹bảng›"), conns));
+    this.src.replaceChildren(sel, this.btn(t("Đọc lại ‹bảng›"), () => void this.scan(), { icon: "Retry", bare: true }));
   }
   private async choose(x: DataFile | DataConn) {
+    // Câu trả lời của nguồn cũ về muộn không được vẽ vào nguồn mới: bảng của tệp này hiện dưới tên máy chủ kia.
+    this.turn++;
+    this.el.removeAttribute("data-busy");
     this.cur = x;
     this.table = null;
     this.tables = [];
     this.mode = "table";
     this.sql = this.ran = "";
     this.el.dataset.view = "list";
+    // Chưa có bảng nào để xem: không chừa phần bảng trống bên cạnh.
+    this.el.toggleAttribute("data-none", !("p" in x) && !this.linked.has(x.id));
     this.drawSrc();
     this.bar.replaceChildren();
     this.foot.replaceChildren();
@@ -169,8 +179,9 @@ export class DataExplorer {
     const { t } = this.o;
     const far = x.place !== "local", shut = x.place === "private" && this.o.cloud;
     this.list.replaceChildren(h("div", { class: "dg-conn", "data-testid": "dg-conn" },
-      h("dl", {}, ...[[t("Loại"), KIND[x.kind]], [t("Máy chủ"), `${x.host}:${x.port}`], [t("Tên"), x.db || "—"],
-        [t("Người dùng"), x.user || "—"], [t("Ghi ở"), x.file]].flatMap(([k, v]) => [h("dt", {}, k), h("dd", {}, v)])),
+      h("dl", {}, ...[[t("Loại ‹bảng›"), KIND[x.kind]], [t("Máy chủ ‹bảng›"), `${x.host}:${x.port}`],
+        [t("Tên"), x.db || "—"], [t("Người dùng"), x.user || "—"], [t("Ghi ở ‹bảng›"), x.file],
+      ].flatMap(([k, v]) => [h("dt", {}, k), h("dd", {}, v)])),
       h("p", { class: "dg-dim" }, shut
         ? t("Máy chủ này nằm trong mạng riêng nên không gian đám mây không tới được.")
         : far ? t("Kết nối sẽ đi tới {h}. Chỉ đọc, không ghi gì.", { h: x.host })
@@ -185,8 +196,10 @@ export class DataExplorer {
       const r = await this.o.api.tables(srcOf(x));
       if (n !== this.turn) return;
       this.tables = r.tables;
+      this.el.removeAttribute("data-none");
     } catch (e) {
       if (n !== this.turn) return;
+      this.el.setAttribute("data-none", "");
       if (!("p" in x)) this.linked.delete(x.id);
       const lib = e instanceof DataFail && e.code === "nodriver" && !("p" in x);
       this.list.replaceChildren(this.state(this.msg(e), { bad: true, kids: [
@@ -216,7 +229,7 @@ export class DataExplorer {
     const old = this.list.querySelector<HTMLInputElement>(".dg-find");
     if (old && this.tables.length > 12) { this.list.querySelector(".dg-tables")?.replaceWith(rows); return; }
     const input = this.tables.length > 12 ? h("input", { class: "dg-find", type: "text", spellcheck: "false",
-      placeholder: t("Tìm bảng"), "aria-label": t("Tìm bảng"), oninput: (e: Event) => {
+      placeholder: t("Tìm bảng ‹bảng›"), "aria-label": t("Tìm bảng ‹bảng›"), oninput: (e: Event) => {
         this.find = (e.target as HTMLInputElement).value;
         this.drawList();
       } }) : null;
@@ -238,7 +251,7 @@ export class DataExplorer {
     if (!this.table) { this.bar.replaceChildren(); return; }
     const n = this.grid.filterCount;
     this.bar.replaceChildren(back, h("b", { title: this.table }, this.table), h("span", { class: "dg-gap" }),
-      this.btn(n ? t("Lọc ({n})", { n }) : t("Lọc"), () => { this.grid.toggleFilter(); this.drawBar(); },
+      this.btn(n ? t("Lọc ({n})", { n }) : t("Lọc ‹bảng›"), () => { this.grid.toggleFilter(); this.drawBar(); },
         { icon: "Sliders", id: "dg-filter", on: this.grid.filtering }),
       this.btn(t("Hỏi Levitate về bảng này"), () => this.about(), { icon: "Chat2", bare: true, id: "dg-about" }),
       this.csvBtn());
@@ -314,7 +327,7 @@ export class DataExplorer {
   }
   private drawBarCount() {
     const b = this.bar.querySelector<HTMLElement>('[data-testid="dg-filter"] span'), n = this.grid.filterCount;
-    if (b) b.textContent = n ? this.o.t("Lọc ({n})", { n }) : this.o.t("Lọc");
+    if (b) b.textContent = n ? this.o.t("Lọc ({n})", { n }) : this.o.t("Lọc ‹bảng›");
   }
   private async next() {
     if (!this.more || this.grid.count >= KEEP_ROWS) return;
@@ -340,9 +353,9 @@ export class DataExplorer {
     this.foot.replaceChildren(h("span", { "data-testid": "dg-count" }, full), h("span", {}, `${this.ms} ms`),
       h("span", { class: "dg-gap" }), ...(sel ? [
         sel.rows * sel.cols > 1 ? h("span", {}, t("{r} × {c} ô", { r: sel.rows, c: sel.cols })) : null,
-        this.btn(t("Chép"), () => this.grid.copy("cell"), { id: "dg-copy" }),
-        this.btn(t("Chép hàng"), () => this.grid.copy("rows"), { id: "dg-copy-rows" }),
-        this.btn(t("Xem hàng"), () => this.showRow(sel.row), { id: "dg-row" }),
+        this.btn(t("Chép ‹bảng›"), () => this.grid.copy("cell"), { id: "dg-copy" }),
+        this.btn(t("Chép hàng ‹bảng›"), () => this.grid.copy("rows"), { id: "dg-copy-rows" }),
+        this.btn(t("Xem hàng ‹bảng›"), () => this.showRow(sel.row), { id: "dg-row" }),
       ].filter((x): x is HTMLElement => !!x) : []));
   }
   private about() {

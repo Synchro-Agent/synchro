@@ -33,6 +33,9 @@
 .dg-t-sql{margin-top:auto}
 .dg-conn{display:flex;flex-direction:column;align-items:flex-start;gap:12px;padding:8px}
 .dg-conn dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px}
+/* Chưa có bảng nào để xem (chưa kết nối, chưa đọc được): lời báo đứng giữa cả khung. */
+.dg[data-none] .dg-src{width:100%;max-width:420px;box-sizing:border-box}
+.dg[data-none] .dg-conn{width:min(360px,100%);margin:auto;box-sizing:border-box}
 .dg-conn dt{color:var(--dg-dim)}
 .dg-conn dd{overflow-wrap:anywhere}
 
@@ -97,6 +100,8 @@
 /* Lời báo: đang đọc, trống, lỗi. */
 .dg-state{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;margin:auto;
   max-width:340px;padding:24px 16px;text-align:center;overflow-wrap:anywhere}
+.dg-acts{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.dg-acts>p{flex:1 0 100%}
 .dg-list>.dg-state{padding:24px 8px}
 .dg-state .dg-btn{border:1px solid var(--dg-line)}
 .dg-spin{width:16px;height:16px;border:1.5px solid var(--dg-line);border-top-color:currentColor;border-radius:50%;
