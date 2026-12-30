@@ -80,16 +80,14 @@ async function load() {
 }
 async function find() {
   const my = chat;
-  try {
-    const [got, seen] = chat ? await Promise.all([call<PreviewServers>("servers"), call<SeenPages>("pages")]) : [[], []];
-    if (my !== chat) return;
-    servers = got;
-    files = seen;
-  } catch (e) {
-    console.warn("[preview] tìm máy chủ đang chạy:", e);
-    servers = [];
-  }
-  draw();
+  if (!my) return;
+  // Hỏi song song, cái nào có trước hiện trước: dò máy chủ đang chạy có khi mất vài giây.
+  const ask = <T>(ch: string, put: (r: T | null) => void) => call<T>(ch).catch((e: unknown) => {
+    console.warn("[preview] tìm thứ để xem:", ch, e);
+    return null;
+  }).then((r) => { if (my === chat) { put(r); draw(); } });
+  await Promise.all([ask<SeenPages>("pages", (r) => { files = r ?? []; }),
+    ask<PreviewServers>("servers", (r) => { servers = r ?? []; })]);
 }
 const go = (to: string) => act(async () => {
   await stopEdit();
@@ -227,13 +225,15 @@ function drawBar() {
   mount(bar, line, h("div", { class: "xc-line pv-tools" }, size, owning ? own : null,
     tool(look[0], t(look[1]), () => void act(() => call("look", { look: NEXT[v!.look] })),
       { off, on: v!.look !== "auto" }),
-    tool("Camera", t("Chụp và vẽ"), () => void snap(), { off }),
+    edit ? null : tool("Camera", t("Chụp và vẽ"), () => void snap(), { off }),
     tool("History", t("Các bản"), () => void showVersions(), { off, on: !!(versions || versus) }),
     n ? h("button", { class: "pv-bad", type: "button", "aria-expanded": String(open),
       onclick: () => { open = !open; draw(); } }, icon("Alert", 14), t("{n} lỗi", { n })) : null,
     h("span", { class: "xc-state ell", role: "status" }, v!.loading ? t("Đang tải…") : said1),
     ...(edit ? [undoB("undo"), undoB("redo")] : []),
-    chat.startsWith("code-") && !edit ? btn(t("Đưa lên web"), "", () => void act(() => call("publish")), { off }) : null,
+    chat.startsWith("code-") && !edit ? h("button", { class: "btn pv-pub", type: "button", disabled: off,
+      title: t("Đưa lên web"), "aria-label": t("Đưa lên web"), onclick: () => void act(() => call("publish")) },
+    icon("Rocket", 14), h("span", {}, t("Đưa lên web"))) : null,
     btn(edit ? t("Xong") : t("Chỉnh"), edit ? "dark" : "", () => void toggleEdit(), { off,
       name: edit ? t("Xong") : t("Chỉnh trên trang") })));
 }

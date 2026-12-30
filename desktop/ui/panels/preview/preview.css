@@ -38,6 +38,17 @@ textarea.pv-in{height:auto;padding:7px 10px;resize:none;line-height:1.5}
 .pv-flip svg{scale:-1 1}
 .pv-own{width:58px;flex:none;text-align:right}
 .pv-tools .xc-state{min-width:0}
+.pv-pub svg{display:none}
+/* Khung hẹp: nút đưa lên web còn biểu tượng, số lỗi xuống dòng riêng khi không đủ chỗ. */
+@media (max-width:460px){
+  .pv-tools{flex-wrap:wrap;gap:4px}
+  .pv-tools .xc-sel{width:88px;min-width:0}
+  .pv-tools .xc-state{flex:1 1 0;width:0}
+  .pv-pub{width:28px;padding:0;justify-content:center}
+  .pv-pub svg{display:block}
+  .pv-pub span{display:none}
+  .pv-bad{order:9}
+}
 .pv-slides{justify-content:center;font-size:var(--fs-2);color:var(--text-2);font-variant-numeric:tabular-nums}
 @media (max-width:640px){
   .pv-main{flex-direction:column}
