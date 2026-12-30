@@ -9,7 +9,8 @@ const { pagePicker } = await import("./picker.mjs").catch((e) => {
 });
 
 const WORLD = "synchro-pick", SAY = "synchroPickSay";
-const warn = (what) => (e) => { if (process.env.SYNCHRO_BROWSER_DEBUG) console.log(`[browser] pick ${what}: ${e.message}`); };
+const warn = (what) => (e) => { if (process.env.SYNCHRO_BROWSER_DEBUG)
+  console.log(`[browser] pick ${what}: ${e.message}`); };
 
 /** send: gửi một tin của bộ chỉ phần tử cho người xem. */
 export function pickBridge(send) {
@@ -26,11 +27,13 @@ export function pickBridge(send) {
   const put = async (c) => {
     ctx = 0;
     const { frameTree } = await c.send("Page.getFrameTree");
-    await c.send("Runtime.addBinding", { name: SAY, executionContextName: WORLD });
     const w = await c.send("Page.createIsolatedWorld", { frameId: frameTree.frame.id, worldName: WORLD });
+    // Sau khi thế giới đã có: Chrome chỉ gắn hàm này vào những thế giới đang tồn tại lúc gọi.
+    await c.send("Runtime.addBinding", { name: SAY, executionContextName: WORLD });
     if (c !== cdp || !on) return;
     ctx = w.executionContextId;
-    await run(`globalThis.__pick??=(${String(pagePicker)})((m)=>${SAY}(JSON.stringify(m)),${JSON.stringify({ props })});0`);
+    await run(`globalThis.__pick??=(${String(pagePicker)})((m)=>${SAY}(JSON.stringify(m)),`
+      + `${JSON.stringify({ props })});0`);
     send({ t: "ready", rev: "" });
   };
   const shot = async () => {
@@ -55,6 +58,10 @@ export function pickBridge(send) {
     },
     /** Tin của người xem. */
     async take(m) {
+      // Trang vừa chuyển đi thì lệnh hỏng là thường; trang mới tới sẽ báo "ready" và khung chỉnh chọn lại.
+      await this.apply(m).catch(warn(m.t));
+    },
+    async apply(m) {
       if (m.t === "scheme") {
         scheme = m.v === "dark" || m.v === "light" ? m.v : "";
         if (cdp) await media(cdp);
