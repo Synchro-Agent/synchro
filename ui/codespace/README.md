@@ -104,6 +104,16 @@ Files:
   code block editor / runner with Auto-Fix; `work.ts` holds the pure parts.
 - `review.tsx`: the session overview (workspace status and stop, git status, commit, pull, push, new branch, pull
   request, open pull requests, context files).
+- `studio/`: the Preview pane as a design studio. The editing core is plain code shared with the chat page's artifacts and
+  the Mac app (`shared/visualedit/`): it finds the source of a clicked element and changes only those characters.
+  - `preview.tsx`, `bar.tsx`, `device.tsx`: pages, slides, SVG, images and PDF of the session or a dev server; widths,
+    light and dark, full screen, edit, undo, redo, publish. The page is served by `server/codesite.ts` on a signed,
+    expiring address with its own CSP sandbox, so its scripts never share an origin with Synchro.
+  - `live.tsx`: a dev server's page, seen through the workspace browser's live screen; no port leaves the workspace.
+  - `editing.ts`, `api.ts`: one editing session: writes name the version they were based on, only a click or a key press
+    in the inspector writes, and what cannot be placed with certainty is asked of the model instead of guessed.
+  - `versions.tsx`: before and after of every turn and every editing session, to look at only.
+  - `open.ts`, `host.tsx`, `pane.ts`: opening the pane from a finished turn, from a file, or from the other parts.
 - `repo.tsx`: the GitHub repo dialog, the branch question and the one-line question dialog.
 - `settingsdialog.tsx`: the host's native Settings dialog. Prism mounts its own settings card under Appearance; the
   rest of the dialog (frame, tabs, the thinking switch) is the host's.
