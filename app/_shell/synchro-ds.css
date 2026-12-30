@@ -863,6 +863,10 @@ html body .sk-modal{border-radius:var(--r-panel);padding:22px 24px;background:va
 html body .sk-mh{font-size:var(--fs-4);font-weight:var(--fw-strong);gap:10px;margin-bottom:8px}
 html body .sk-mh .icon-btn{width:32px!important;height:32px!important;border-radius:999px;box-shadow:inset 0 0 0 1px var(--ds-line-2)}
 html body .sk-actions{margin-top:20px;align-items:center}
+/* Điện thoại: hàng nút của một skill dài hơn hộp thì nút Xóa bị cắt mất. Xuất và tải lên ở hàng trên, Xóa và Tắt ở dưới. */
+@media (max-width:640px){html body .sk-actions{flex-wrap:wrap}
+  html body .sk-actions:has(>.danger)>:is(.danger,.danger~span,.dark){order:1}
+  html body .sk-actions:has(>.danger)>.btn:not(.danger,.dark){flex:1 1 auto;justify-content:center}}
 
 /* Nút icon đứng cạnh nút chữ trong cùng hàng: cùng cao 36px. Ô soạn tin của Code: nút 34px như nút gửi. */
 html body :is(.api-btns,.cn-actions,.tk-acts,.sk-actions,.modal-foot) .icon-btn{width:var(--ds-h);height:var(--ds-h);border-radius:var(--r-pill)}

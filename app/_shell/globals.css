@@ -1206,7 +1206,7 @@ html body .btn.dark{color:var(--btn-dark-text)}
 .sk-st.on{background:var(--text);color:var(--bg);box-shadow:none}
 .sk-st.on:hover{background:var(--text);color:var(--bg);opacity:.9}
 .sk-st:disabled{opacity:.6;cursor:default}
-.sk-studio-n{color:var(--text-3);margin-left:4px}
+.sk-studio-n{color:var(--text-3)}
 .sk-studio-n .lnk{font-size:var(--fs-1)}
 .pl-b.st{color:var(--text-2);background:transparent;box-shadow:inset 0 0 0 .5px var(--border-strong,var(--border))}
 

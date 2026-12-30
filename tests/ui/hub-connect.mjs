@@ -4,6 +4,7 @@
 //   skill xong thì quay lại chọn tiếp.
 // - Esc trong menu chỉ đóng menu đó, không đóng Cài đặt. Tìm ra skill nằm trong thư viện; không có gì thì nói rõ.
 // - Quay lại tab thì đọc lại danh sách (skill vừa tắt ở tab khác).
+// - Chi tiết một skill: mọi nút ở chân hộp thấy trọn, cả màn 390px.
 // - Connectors: thẻ đầu không dính vào chữ phía trên; đổi mà lỗi thì thẻ về trạng thái cũ, danh sách còn nguyên;
 //   thêm connector thì cuộn tới thẻ mới, kể cả ở trang khác; nhãn quyền hiện trọn chữ ở cả hai ngôn ngữ, cả màn 390px.
 // - Lưu lời dặn thành skill: tên đề xuất giữ đủ chữ. Dự án → thêm từ GitHub: đọc trạng thái hỏng thì có nút thử lại.
@@ -106,6 +107,9 @@ const route = async (m, p, req, raw) => {
   if (p === "/api/github") return S.down ? { status: 503, error: "Đang khởi động lại." }
     : { configured: true, allowed: true, linked: false, login: null };
   if (p === "/api/skills") return { skills: S.skills };
+  if (p.startsWith("/api/skills/")) {
+    return { skill: { ...S.skills.find((x) => p.endsWith(x.name)), body: "Làm việc.", files: [], studio: null } };
+  }
   if (p === "/api/plugins") return { plugins: [lib], directory: [], admin: false, canInstall: true, studios: {} };
   if (p === "/api/connectors" && m === "GET") return S.down ? { status: 500, error: "Lỗi máy chủ." }
     : { connectors: S.conns, policy: { custom: true, allowed: [], destructive: true },
@@ -289,6 +293,14 @@ try {
         return { t: v.textContent, cut: v.scrollWidth > v.clientWidth + 1 }; })`);
       ok(cut.length >= 5 && cut.every((x) => !x.cut), `nhãn quyền hiện trọn chữ (${lang})`, cut);
       await snap(`conn-open-${w}-${lang}`);
+      reset(); await open("hub", lang);
+      await press(".pl-row2 b button", "bao-cao-tuan");
+      const btns = await t.ev(`(() => { const m = document.querySelector(".sk-modal"), b = m.getBoundingClientRect();
+        return [...m.querySelectorAll("button")].map((e) => [e.textContent, e.getBoundingClientRect()])
+          .map(([n, r]) => [n, Math.round(r.left - b.left), Math.round(b.right - r.right)]); })()`);
+      ok(btns.length > 3 && btns.every(([, l, r]) => l >= 8 && r >= 8),
+        `chi tiết skill: mọi nút (kể cả Xóa) nằm trọn trong hộp (${lang})`, btns);
+      await snap(`hub-detail-${w}-${lang}`);
     }
   }
 } catch (e) {
