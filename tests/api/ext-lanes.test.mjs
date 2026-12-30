@@ -423,6 +423,27 @@ try {
     const has = async (l) => (await C.call({ action: "downloads" }, `x-${l}`, l, l)).downloads.length;
     ok(await has("desktop") === 1 && await has("web") === 0, "tệp Desktop bấm tải, dù Web từng mở đúng địa chỉ đó");
   }
+  console.log("7. Trang của chính Synchro");
+  {
+    // Nút Đưa lên web, Chia sẻ và Đồng ý chỉ người dùng bấm được: lượt của AI không chạm tới trang chứa chúng.
+    const own = "https://synchro.test", say = (p) => p.then(() => "", (e) => e.message);
+    const W = fake([{ title: "Levitate", url: `${own}/code?c=1`, active: true },
+      { title: "Trang đã đưa lên", url: `${own}/apps/9` }]), C = make(W);
+    const list = (await C.call({ action: "tabs", op: "list" }, "web", "web", "web")).tabs;
+    ok(!list.some((x) => x.url.startsWith(own)), "danh sách tab của AI không có trang Synchro", list);
+    for (const id of [101, 102]) {
+      ok(await say(C.call({ action: "tabs", op: "switch", id }, "web", "web", "web")) && !W.attached.has(id),
+        "AI gọi thẳng số tab của Synchro: từ chối");
+    }
+    await open(C, "web", "https://a.test/");
+    const mine = tabOf(C, "web");
+    W.T.get(mine).url = `${own}/code?c=1`;
+    W.keys.length = 0;
+    const why = await say(C.call({ action: "click", x: 5, y: 5 }, "web", "web", "web"));
+    ok(why.includes("chính Synchro") && !W.keys.length, "tab của AI đi tới trang Synchro: bấm bị từ chối", [why, W.keys]);
+    ok(![101, 102].some((id) => W.attached.has(id)) && !W.scripts.some((x) => x.tabId < 103),
+      "không gắn, không chèn gì vào trang Synchro");
+  }
 } catch (e) { ok(false, "chạy hết bài", e.stack); }
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(`\n${pass} đạt, ${fail} lỗi`);
