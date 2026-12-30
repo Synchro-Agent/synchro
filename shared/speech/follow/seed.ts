@@ -1,7 +1,7 @@
 // Những gì ElevenLabs có vào ngày viết tệp này. Chỉ dùng khi chưa đọc được lần nào (máy mới, mất mạng); đọc được rồi
 // thì theo bản đọc. Giá, khả năng và model thay thế ghi ở đây vẫn có ích về sau: nguồn của hãng không nói hết.
 import type { Catalog, Control, Cost, ModelInfo, ToolInfo, ToolKey } from "../../types/speechfollow";
-import { BASE_FORMAT, parseFormat, sortFormats } from "./tools";
+import { BASE_FORMAT, FIELD_EN, FIELD_LABEL, parseFormat, sortFormats } from "./tools";
 
 const L3 = ("af ar hy as ast az be bn bs bg my yue ca ceb ny hr cs da nl en et fil fi fr gl ka de el gu ha he hi hu is "
   + "id ga it ja jv kn kk ky ko lv ln lt lb mk ms ml mt zh mi mr mn ne no oc or ps fa pl pt pa ro ru sr sd sk sl so "
@@ -107,15 +107,13 @@ export const SEED_LIMITS: Partial<Record<ToolKey, Record<string, number>>> = {
 const V2 = ["eleven_voice_changer_v2"];
 const ctl = (c: Partial<Control> & Pick<Control, "name" | "label" | "kind">): Control => ({ required: false,
   isNew: true, ...c });
+const known = (name: string) => ({ name, label: FIELD_LABEL[name].vi, en: { label: FIELD_EN[name] } });
 /** Tham số mới đã biết của Đổi giọng v2, để lần chạy đầu không mạng vẫn có. */
 export const SEED_EXTRAS: Partial<Record<ToolKey, Control[]>> = {
   changer: [
-    ctl({ name: "voice_changer_mode", label: "Kiểu bản thu", en: { label: "Recording type" }, kind: "choice",
-      models: V2, def: "speech",
-      options: [{ value: "speech", label: "Lời nói" }, { value: "singing", label: "Hát" }] }),
-    ctl({ name: "pitch_shift_semitones", label: "Cao độ (nửa cung)", en: { label: "Pitch (semitones)" }, kind: "range",
-      min: -24, max: 24,
-      step: 1, def: 0, models: V2 }),
+    ctl({ ...known("voice_changer_mode"), kind: "choice", models: V2, def: "speech",
+      options: Object.entries(FIELD_LABEL.voice_changer_mode.opts!).map(([value, label]) => ({ value, label })) }),
+    ctl({ ...known("pitch_shift_semitones"), kind: "range", min: -24, max: 24, step: 1, def: 0, models: V2 }),
   ],
 };
 

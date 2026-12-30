@@ -79,8 +79,10 @@ function hold(u: UserRow, credits: number) {
   const b = speechBudget(), mine = u.email_verified ? b.user : b.unverified;
   if (spentToday(u.id) <= mine && spentToday() <= speechShared()) return;
   adjustSpend(u.id, -credits);
-  throw new SpeechErr(`Lần chạy này cần giữ trước ${credits.toLocaleString("vi-VN")} credit, nhiều hơn phần còn lại hôm `
-    + "nay của bạn. Mai thử lại, hoặc nhờ quản trị viên tăng mức.", 429, "limit");
+  const need = credits.toLocaleString("vi-VN");
+  throw new SpeechErr(
+    `Lần chạy này cần giữ trước ${need} credit, hơn phần bạn còn hôm nay. Mai thử lại, hoặc nhờ quản trị viên.`,
+    429, "limit");
 }
 const told = (r: Response) => Math.max(0, Math.round(Number(r.headers.get("character-cost")) || 0));
 

@@ -127,8 +127,9 @@ export async function gateVoices(u: UserRow, ids: string[]) {
     if (v && voiceHidden(v, u.id)) throw notYours();
   }
 }
-const notYours = () => new SpeechErr("Giọng này chưa được gán cho tài khoản của bạn. Hãy chọn giọng khác, hoặc nhờ quản trị "
-  + "viên gán lại nếu đây là giọng bạn đã tạo.", 403, "voice");
+const notYours = () => new SpeechErr(
+  "Giọng này chưa được gán cho tài khoản của bạn. Hãy chọn giọng khác, hoặc nhờ quản trị viên gán lại nếu đây là giọng bạn đã tạo.",
+  403, "voice");
 /** Giọng người này chọn được với gói hiện tại. */
 async function open(u: UserRow): Promise<VoiceOut[]> {
   const [p, list] = await Promise.all([plan(), voices().catch((): VoiceOut[] => [])]);

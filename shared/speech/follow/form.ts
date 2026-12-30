@@ -1,7 +1,7 @@
 // Từ một trường trong mô tả API thành một ô nhập, và từ một endpoint mới thành một công cụ chạy được. Mô tả là dữ liệu
 // của bên ngoài: chỉ nhận những dạng đã liệt kê ở đây, thứ gì lạ thì không đưa ra và nói lý do.
 import type { Control, MoreTool } from "../../types/speechfollow";
-import { FIELD_LABEL, TOOL_SPECS, banned } from "./tools";
+import { FIELD_EN, FIELD_LABEL, TOOL_SPECS, banned } from "./tools";
 
 export type Json = null | boolean | number | string | Json[] | { [k: string]: Json };
 export type Obj = { [k: string]: Json };
@@ -110,9 +110,8 @@ export function controlOf(name: string, raw: Obj | null, required: boolean): Mad
       : bad("giá trị cố định không dùng được");
   }
   const lab = Object.hasOwn(FIELD_LABEL, name) ? FIELD_LABEL[name] : null;
-  const en = { label: lab?.en ?? plain(human(name), 60), help: lab?.help?.[1] ?? (plain(text, 240) || undefined) };
-  const base = { name, label: lab?.vi ?? en.label, en, ...(lab?.help ? { help: lab.help[0] } : en.help
-    ? { help: en.help } : {}), required };
+  const help = plain(text, 240) || undefined, en = { label: lab ? FIELD_EN[name] : plain(human(name), 60), help };
+  const base = { name, label: lab?.vi ?? en.label, en, ...(help ? { help } : {}), required };
   const cond = condOf(text), more = cond ? { cond } : {};
   if (name === "voice_id") return { ok: { ...base, kind: "voice" } };
   if (Array.isArray(list)) {
