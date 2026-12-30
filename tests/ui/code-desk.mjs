@@ -45,7 +45,7 @@ window.turn = async (sid) => {
   catch (e) { return { err: e.message, status: e.status }; }
   return { got };
 };
-window.__say = []; window.__made = []; window.__ask = [];
+window.__say = []; window.__made = []; window.__ask = []; window.__seed = [];
 const say = (m) => window.__say.push(m);
 function App() {
   const [o, set] = useState({ sid: null, used: false, busy: false });
@@ -61,7 +61,7 @@ function App() {
     folder: mac.folder, narrow: false, say, send: () => {}, seed: () => {}, stop: () => {}, go: () => {},
     openPane: w.show, openSettings: () => {} };
   return <div className="cs-root"><I18n />
-    <DeskFrame sid={o.sid} ask={(m) => window.__ask.push(m)} />
+    <DeskFrame sid={o.sid} ask={(m) => window.__ask.push(m)} seed={(m) => window.__seed.push(m)} />
     <section className="cs-cols"><main className="cs-mainbody">
       <header className="cs-head"><div className="cs-head-lead" /><div className="cs-tools">
         <HeadTools w={w} sid={o.sid} rail={false} onRail={() => {}} /></div></header>
@@ -79,9 +79,9 @@ const CSS = ["app/_shell/tokens.css", "app/_shell/globals.css", "app/_shell/glas
   .map((f) => fs.readFileSync(f, "utf8").replace(/^@import .*$/gm, "")).join("\n")
   // Màu của Levitate do Prism đặt lúc chạy; trang này không chạy Prism nên đặt sẵn một bộ sáng và một bộ tối.
   + `html,body,#app{height:100%;margin:0} html{--background:#fff;--foreground:#1f2328;--popover:#fff;--border:#e5e7eb;--secondary:#eaeef2;
-    --muted-foreground:#656d76}
+    --muted-foreground:#656d76;--card:#fff;--secondary-foreground:#3b424a}
   html[data-theme="dark"]{--background:#101010;--foreground:#ccc;--popover:#191919;--border:#222;
-    --secondary:#272727;--muted-foreground:#8c8c8c}`;
+    --secondary:#272727;--muted-foreground:#8c8c8c;--card:#191919;--secondary-foreground:#b8b8b8}`;
 
 const sent = [];
 let known = [];
@@ -188,7 +188,7 @@ try {
   ok(await t.ev(`document.querySelector('[data-testid="cs-pane-changes"]').getAttribute("aria-pressed") === "true"`),
     "nút sáng khi khung đang mở");
   ok(!(await calls("togglePanel")).length && !(await calls("openPanel")).length, "không mở thêm cột riêng của app");
-  await pressId("toggle-aux-sidebar");
+  await pressId("cs-pane-terminal");
   ok(await fits("terminal"), "Terminal của máy Mac nằm trong khung", [await slot(), await spot()]);
   ok((await t.ev(`document.querySelectorAll('[data-testid="cs-pane-tab-terminal"]').length`)) === 1
     && (await t.ev(`document.querySelector('[data-testid="cs-term-mac"]').getAttribute("aria-selected")`)) === "true",
@@ -249,6 +249,7 @@ try {
     window.__deskCompose({ text: "phiên khác", send: true, chat: "code-1" });
     window.__deskCompose({ text: "chưa gửi", send: false, chat: ${J(chat)} })`);
   ok((await t.ev("window.__ask")).join() === "sửa A", "chỉ gửi tin dành cho phiên đang mở", await t.ev("window.__ask"));
+  ok((await t.ev("window.__seed")).join() === "chưa gửi", "tin chưa gửi thì nằm chờ trong ô soạn", await t.ev("window.__seed"));
 
   // Máy chủ MCP của phiên nằm trong menu "Máy Mac này".
   await t.ev(`window.__mcp = [{ id: "db", name: "Kho dữ liệu", on: false, tools: 3 }, { id: "x", name: "Hỏng", on: false,
@@ -310,16 +311,16 @@ try {
   ok(await t.ev(`!document.querySelector(".cdk-menu") && document.activeElement?.classList.contains("cdk-main")`),
     "Escape đóng bảng, về lại nút đã mở");
   await t.ev(`document.activeElement.click()`); await sleep(100);
-  await t.ev(`document.querySelector('[data-testid="toggle-aux-sidebar"]').focus()`); await sleep(150);
+  await t.ev(`document.querySelector('[data-testid="cs-pane-terminal"]').focus()`); await sleep(150);
   ok(await t.ev(`!document.querySelector(".cdk-menu")`), "đi sang nút khác thì bảng đóng");
 
   // App bản cũ: chưa đặt được khung vào trang thì mở ở cột riêng như trước, chưa có lệnh mở Finder thì không có mục đó.
   await t.ev(`window.__deskCalls.length = 0; window.__deskSet({ shell: { slot: false } }),
     window.__reveal = window.synchroDesktop.revealFolder, delete window.synchroDesktop.revealFolder, 1`);
   await sleep(200);
-  await pressId("toggle-aux-sidebar");
+  await pressId("cs-pane-terminal");
   ok((await calls("togglePanel")).join() === "terminal" && !(await has('[data-testid="cs-pane"]'))
-    && await t.ev(`document.querySelector('[data-testid="toggle-aux-sidebar"]').getAttribute("aria-pressed") === "true"`),
+    && await t.ev(`document.querySelector('[data-testid="cs-pane-terminal"]').getAttribute("aria-pressed") === "true"`),
   "app bản cũ: Terminal mở ở cột riêng, nút vẫn sáng", await calls("togglePanel"));
   await t.ev(`document.querySelector(".cdk-main").click()`); await sleep(150);
   const oldMenu = await t.ev(`[...document.querySelectorAll(".cdk-menu button")].map((e) => e.innerText.trim())`);

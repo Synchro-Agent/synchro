@@ -5,6 +5,8 @@
 .cs-cols{position:relative;flex:1;min-width:0;min-height:0;display:flex}
 .cs-head{height:44px;padding:0 10px 0 var(--cs-lead,14px)}
 .cs-side-top{height:44px}
+/* Prism vẽ vạch chia rộng 1px sau thanh bên: thanh bên thu lại thì vạch hết chỗ đứng, không để hở mép trái cửa sổ. */
+html[data-code-space]:not(#_) .cs-split:is([data-collapsed],[data-narrow])>.cs-sash{width:0!important;min-width:0!important}
 .cs-crumb-w{flex:none;display:flex;margin-left:-6px}
 .cs-crumb-b{width:24px;color:var(--muted-foreground)}
 .cs-row-m-host{display:contents}
@@ -46,18 +48,21 @@
 /* Chỗ của khung app: nền trơn và tên khung khi app tạm cất khung của nó. */
 .cs-slot{display:grid;place-items:center;font-size:13px;color:var(--muted-foreground)}
 .cs-slot[data-on]>span{visibility:hidden}
-.cs-pane-in>.cs-term-t{flex:none;display:flex;gap:2px;padding:0 8px 6px}
+.cs-pane-in>.cs-term-t{flex:none;display:flex;gap:2px;padding:6px 8px}
 .cs-term-t>button{display:flex;align-items:center;gap:6px;height:26px;padding:0 10px;border:0;border-radius:8px;
   background:none;color:var(--muted-foreground);font:inherit;font-size:12.5px;cursor:pointer}
 .cs-term-t>button:hover{color:var(--foreground)}
-.cs-term-t>button[aria-selected="true"]{background:var(--secondary);color:var(--foreground)}
+.cs-term-t>button[aria-selected="true"]{background:color-mix(in srgb,var(--foreground) 9%,transparent);
+  color:var(--foreground)}
 .cs-term-c{display:flex;flex-direction:column}
 .cs-term-c[hidden]{display:none}
 .cs-term-c>*{flex:1;min-height:0}
 
-/* Thanh ngữ cảnh dưới ô soạn: phiên đang làm ở đâu. Chữ lặng, không khung; chip chữ dài thì cắt, không xuống dòng. */
-.cs-cxbar{display:flex;align-items:center;gap:2px;min-width:0;height:28px;margin-top:6px;padding:0 4px;font-size:12.5px;
-  color:var(--muted-foreground)}
+/* Thanh ngữ cảnh dưới ô soạn: phiên đang làm ở đâu. Chữ lặng, một nền thẻ mỏng ôm vừa các chip (hình nền của Prism ở
+   ngay dưới, chữ xám đứng thẳng trên đó thì không đọc được); chip chữ dài thì cắt, không xuống dòng. */
+.cs-cxbar{display:flex;align-items:center;gap:2px;width:fit-content;max-width:100%;min-width:0;height:30px;margin-top:6px;
+  padding:0 1px;font-size:12.5px;color:var(--secondary-foreground);border-radius:9px;
+  background:color-mix(in srgb,var(--card) 84%,transparent)}
 .cs-cx-w{display:flex;min-width:0;flex:0 1 auto}
 .cs-cx-w[data-k="place"],.cs-cx-w[data-k="pending"]{flex:none}
 .cs-cx,.cs-cxbar>.cs-ship-chip{display:flex;align-items:center;gap:6px;min-width:0;height:28px;padding:0 9px;border:0;

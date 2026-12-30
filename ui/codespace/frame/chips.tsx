@@ -78,17 +78,20 @@ export function ChipRow({ chips, note, children }: { chips: Chip[]; note?: strin
   }, []);
   const main = chips.filter((c) => !c.extra);
   return (
-    <div className="cs-cxbar" ref={row} role="group" aria-label={tr("Phiên làm việc ở đâu")} data-testid="cs-context">
-      {one ? <>
-        <button type="button" className="cs-cx cs-cx-one" data-testid="cs-context-one" aria-haspopup="dialog"
-          aria-expanded={sheet} onClick={() => setSheet(true)}>
-          {main[0]?.icon}<span className="cs-cx-t">{main.map((c, i) => (
-            <span key={c.k} data-notr={c.raw || undefined}>{i > 0 && " · "}{c.text}</span>))}</span>
-          <I.Chevron size={11} /></button>
-        {chips.filter((c) => c.extra).map((c) => <ChipBtn key={c.k} c={c} />)}
-      </> : chips.map((c) => <ChipBtn key={c.k} c={c} />)}
-      {note && !one && <span className="cs-cx-n" title={note}>{note}</span>}
-      {children}
+    // Khối ngoài rộng hết ô soạn để đo chỗ; thanh bên trong ôm vừa các chip.
+    <div ref={row}>
+      <div className="cs-cxbar" role="group" aria-label={tr("Phiên làm việc ở đâu")} data-testid="cs-context">
+        {one ? <>
+          <button type="button" className="cs-cx cs-cx-one" data-testid="cs-context-one" aria-haspopup="dialog"
+            aria-expanded={sheet} onClick={() => setSheet(true)}>
+            {main[0]?.icon}<span className="cs-cx-t">{main.map((c, i) => (
+              <span key={c.k} data-notr={c.raw || undefined}>{i > 0 && " · "}{c.text}</span>))}</span>
+            <I.Chevron size={11} /></button>
+          {chips.filter((c) => c.extra).map((c) => <ChipBtn key={c.k} c={c} />)}
+        </> : chips.map((c) => <ChipBtn key={c.k} c={c} />)}
+        {note && !one && <span className="cs-cx-n" title={note}>{note}</span>}
+        {children}
+      </div>
       {sheet && <Sheet chips={main} onClose={() => setSheet(false)} />}
     </div>
   );

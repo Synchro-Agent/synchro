@@ -15,9 +15,6 @@ import { menuEntries } from "./commands";
 import { HEAD_PANES } from "./panes";
 
 const MacSum = dynamic(() => import("../desk/deskbar").then((m) => m.MacSum), { ssr: false });
-// Nút Terminal mang mốc toggle-aux-sidebar như nút Terminal của chủ nhà gốc.
-const testid = (k: string) => (k === "terminal" ? "toggle-aux-sidebar" : `cs-pane-${k}`);
-
 /** Số dòng thêm, bớt của phiên; không có thay đổi thì không hiện gì. */
 export function Sum({ add, del }: { add: number; del: number }) {
   if (!add && !del) return null;
@@ -38,13 +35,14 @@ export function HeadTools({ w, sid, rail, onRail }: {
   const macTerm = !w.mac.folder && !w.mac.slot && w.mac.panels.includes("terminal");
   return <>
     {head.map((d) => (
-      <button key={d.k} type="button" className="cs-icon cs-head-p" data-testid={testid(d.k)} aria-pressed={w.isOn(d.k)}
+      <button key={d.k} type="button" className="cs-icon cs-head-p" data-testid={`cs-pane-${d.k}`} aria-pressed={w.isOn(d.k)}
         data-k={d.k} aria-label={trc(d.label, "khung")} title={trc(d.label, "khung")} onClick={() => w.toggle(d.k)}>
         <I.Icon name={d.icon} size={16} />
         {d.k === "changes" && (w.mac.folder && sid !== null ? <MacSum chat={`code-${sid}`} />
           : <Sum add={files.reduce((n, f) => n + f.add, 0)} del={files.reduce((n, f) => n + f.del, 0)} />)}</button>
     ))}
-    {last && <button type="button" className="cs-icon cs-head-one" data-testid="cs-head-pane" aria-pressed={!!w.pane}
+    {/* Mốc của nút khung bên phải ở chủ nhà gốc: Prism vẽ hình khung phải cho nó và tìm nó để biết đầu khung nào. */}
+    {last && <button type="button" className="cs-icon cs-head-one" data-testid="toggle-aux-sidebar" aria-pressed={!!w.pane}
       aria-label={tr("Khung bên phải")} title={trc(last.label, "khung")} onClick={() => w.toggle(last.k)}>
       <I.PanelR size={16} /></button>}
     <div ref={m.ref} className="cs-pop-anchor cs-head-more">
