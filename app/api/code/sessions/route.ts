@@ -2,6 +2,7 @@ import { AuthError, handle, requireUser, sameOrigin } from "../../../../server/a
 import { shipConv, takeOffline } from "../../../../server/appfiles";
 import { revokeConvShare } from "../../../../server/sharestore";
 import { stopAgentRun } from "../../../../server/agentruns";
+import { searchSessions } from "../../../../server/codesearch";
 import { stopPrFix } from "../../../../server/prwork";
 import { archiveIdle, deleteSession, getPrefs, getSession, listSessions, patchSession, putSession, SESSION_MAX } from "../../../../server/codestore";
 
@@ -10,7 +11,8 @@ export const dynamic = "force-dynamic";
 
 const idOf = (v: unknown) => { const n = Number(v); if (!Number.isSafeInteger(n) || n <= 0) throw new AuthError("Phiên không hợp lệ.", 400); return n; };
 
-// Phiên Synchro Code đồng bộ giữa các thiết bị. GET: danh sách (?since=: chỉ phiên đổi sau mốc này); ?id=: một phiên kèm nội dung.
+// Phiên Synchro Code đồng bộ giữa các thiết bị. GET: danh sách (?since=: chỉ phiên đổi sau mốc này); ?id=: một phiên kèm nội dung;
+// ?q=: các phiên có chữ này trong hội thoại.
 // Mỗi lần lấy danh sách cũng lưu trữ các phiên không hoạt động quá ngưỡng người dùng chọn.
 export const GET = handle(async (req) => {
   const { user } = requireUser(req);
@@ -22,6 +24,8 @@ export const GET = handle(async (req) => {
     // Thiết bị đã có bản này rồi: không gửi lại nội dung.
     return Response.json(since && s.updated <= since ? { ...s, data: undefined, same: true } : s);
   }
+  const q = u.searchParams.get("q");
+  if (q !== null) return Response.json(await searchSessions(user.id, q.slice(0, 200)));
   archiveIdle(user.id);
   const since = Number(u.searchParams.get("since") ?? 0) || 0;
   return Response.json({ sessions: listSessions(user.id, since), now: Date.now(), sync: getPrefs(user.id).sync });
