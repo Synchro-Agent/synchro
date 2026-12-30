@@ -88,9 +88,10 @@ html[data-code-space]:not(#_) .cs-split:is([data-collapsed],[data-narrow])>.cs-s
 /* Menu chưa có mục nào thì chính bảng nhận phím: không vẽ vòng quanh cả bảng. */
 .cdk-menu:focus-visible{outline:none!important}
 
-/* Thông báo đứng trên cột hội thoại, không đè khung bên phải (--cs-pane-w do frame/panehost.tsx đặt) và cao hơn cả ô
-   soạn lẫn thanh ngữ cảnh dưới nó (145px): khung mở thì ô soạn rộng tới tận góc này. */
-@media (min-width:1101px){.cs-toast{right:calc(18px + var(--cs-pane-w,0px));bottom:162px}}
+/* Thông báo đứng trên cột hội thoại, không đè khung bên phải (--cs-pane-w do frame/panehost.tsx đặt) và cao hơn mép
+   trên ô soạn (--cs-foot do useToast đo): khung mở thì ô soạn rộng tới tận góc này. */
+@media (min-width:1101px){.cs-toast{right:calc(18px + var(--cs-pane-w,0px));
+  bottom:clamp(162px,var(--cs-foot,0px) + 14px,100vh - 120px)}}
 @media (max-width:1100px){
   .cs-side{width:240px}
   .cs-split[data-collapsed] .cs-side{margin-left:-240px}

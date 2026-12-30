@@ -90,13 +90,17 @@ const hashOverlay = (h = location.hash) => (h === "#settings" ? "settings" : h =
 
 function useToast() {
   const [msg, setMsg] = useState("");
+  // Mép trên ô soạn lúc này, tính từ đáy: ở màn mở đầu ô soạn đứng giữa trang, có nhiều dòng thì nó cao lên.
+  const [foot, setFoot] = useState(0);
   const t = useRef<ReturnType<typeof setTimeout> | null>(null);
   const say = useCallback((m: string) => {
     setMsg(m);
+    const box = document.querySelector(".surface-composer-card")?.getBoundingClientRect();
+    setFoot(box ? Math.round(innerHeight - box.top) : 0);
     if (t.current) clearTimeout(t.current);
     t.current = setTimeout(() => setMsg(""), Math.min(9000, Math.max(2600, m.length * 55)));
   }, []);
-  return { msg, say };
+  return { msg, foot, say };
 }
 
 // Prism đến sau trang vài trăm mili giây rồi mới tô màu, đổi icon, thêm nút đầu trang và thẻ thống kê (đẩy ô soạn
@@ -242,7 +246,7 @@ function VerifyNote({ email, pending }: { email: string; pending: boolean }) {
 }
 
 function Space({ me }: { me: BootData["user"] }) {
-  const { msg, say } = useToast();
+  const { msg, foot, say } = useToast();
   const cp = useCodePrefs();
   const [list, setListRaw] = usePref<CodeItem[]>("codeList", []);
   const setList = useCallback((f: (l: CodeItem[]) => CodeItem[]) => setListRaw(f), [setListRaw]);
@@ -721,8 +725,8 @@ function Space({ me }: { me: BootData["user"] }) {
         <div className="agy-toast cs-toast" role="alert">
           {prismErr}
         </div>, document.body)}
-      {msg && createPortal(<div className="agy-toast cs-toast" role="status">
-        {msg}</div>, document.body)}
+      {msg && createPortal(<div className="agy-toast cs-toast" role="status"
+        style={{ ["--cs-foot" as string]: `${foot}px` }}>{msg}</div>, document.body)}
       {cover !== "gone" && (
         <div className="cs-cover" data-testid="cs-cover" data-off={cover === "off" || undefined} aria-hidden>
           <span>{tf("Đang mở {name}…", { name: codeSpaceName() })}</span></div>

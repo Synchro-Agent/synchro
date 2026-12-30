@@ -221,7 +221,8 @@ html[data-ag-cs-has-crab="1"] .cs-col{padding-bottom:48px}
 .cs-user [data-testid="user-message-bubble"]{max-width:82%;padding:10px 14px;border-radius:16px;
   background:var(--secondary);white-space:pre-wrap;line-height:1.55;font-size:14.5px}
 .cs-agent{display:flex;flex-direction:column;gap:10px;font-size:14.5px;line-height:1.65}
-.cs-md{min-width:0}
+/* Đường dẫn dài ngắt được ở bất cứ đâu, không tràn khỏi cột hẹp; ô của bảng vẫn giữ bề rộng theo chữ. */
+.cs-md{min-width:0;overflow-wrap:break-word}
 /* Chữ của câu trả lời: lớp đặt lại kiểu của Synchro xóa hết lề và dấu đầu dòng, nên nhịp chữ dựng lại ở đây. Khối cách
    khối 12px (gap-3 của chủ nhà gốc), tiêu đề cách phần trên 20px và gần phần dưới 6px, nét mảnh. */
 .cs-md>div>*+*{margin-top:12px}
