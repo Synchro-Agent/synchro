@@ -3,6 +3,7 @@
 // danh sách chọn của trang chữ và các công cụ khác dùng chung.
 import { useEffect, useRef, useState } from "react";
 import { AGES, GENDERS } from "../../shared/speech/data";
+import { tr } from "../i18n";
 import { SpeechError, api } from "./plan";
 import { useMyVoices, type Voice } from "./client";
 
@@ -18,6 +19,14 @@ const NORTH = /north|ha ?noi|bắc|hà nội/i, SOUTH = /south|sai ?gon|ho chi m
 export const regionOf = (v: Pick<Voice, "accent" | "desc">): "north" | "south" | "" => {
   const t = `${v.accent} ${v.desc}`;
   return NORTH.test(t) ? "north" : SOUTH.test(t) ? "south" : "";
+};
+// Nhãn vùng hay gặp của ElevenLabs. Nhãn khác để nguyên: người tự đặt có thể ghi tên thành phố.
+const PLACES = new Map([["northern", "Miền Bắc"], ["southern", "Miền Nam"], ["central", "Miền Trung"],
+  ["american", "Mỹ"], ["british", "Anh"], ["australian", "Úc"], ["indian", "Ấn Độ"]]);
+export const placeOf = (v: Pick<Voice, "accent" | "langCode">) => {
+  const name = PLACES.get(v.accent.trim().toLowerCase());
+  // "Southern" ở giọng tiếng Anh là miền Nam nước Mỹ, không phải miền Nam Việt Nam.
+  return name && (!name.startsWith("Miền") || v.langCode.startsWith("vi")) ? tr(name) : v.accent;
 };
 export const kindOf = (v: Pick<Voice, "category" | "lib">) =>
   v.lib ? "library" : v.category === "premade" ? "premade" : v.category === "generated" ? "designed" : "cloned";
@@ -37,7 +46,7 @@ export function voiceFits(v: Voice, f: VoiceFilter): boolean {
 }
 /** Mỗi chữ gõ vào phải có trong tên, chất giọng, vùng, tiếng hoặc cách dùng. */
 export function voiceMatches(v: Voice, q: string): boolean {
-  const text = `${v.name} ${v.desc} ${v.accent} ${v.lang} ${v.gender} ${v.age} ${v.use}`.toLowerCase();
+  const text = `${v.name} ${v.desc} ${v.accent} ${placeOf(v)} ${v.lang} ${v.gender} ${v.age} ${v.use}`.toLowerCase();
   return q.toLowerCase().split(/\s+/).filter(Boolean).every((w) => text.includes(w));
 }
 

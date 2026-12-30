@@ -17,6 +17,12 @@ test("vùng đọc được từ nhãn tiếng Anh, tiếng Việt, tên thành 
   assert.equal(F.regionOf(voice({ accent: "", desc: "Giọng miền Nam" })), "south");
   assert.equal(F.regionOf(voice({ accent: "Central" })), "");
 });
+test("vùng hiện bằng tiếng Việt; nhãn lạ và miền Nam nước Mỹ để nguyên", () => {
+  assert.equal(F.placeOf(voice()), "Miền Bắc");
+  assert.equal(F.placeOf(voice({ accent: "american", langCode: "en" })), "Mỹ");
+  assert.equal(F.placeOf(voice({ accent: "Southern", langCode: "en" })), "Southern");
+  assert.equal(F.placeOf(voice({ accent: "Đà Nẵng" })), "Đà Nẵng");
+});
 test("bộ lọc: từng điều kiện và nhiều điều kiện cùng lúc", () => {
   const f = (o) => ({ ...F.NO_FILTER, ...o });
   assert.ok(F.voiceFits(voice(), f({ chip: "female", age: "young", use: "Kể chuyện", kind: "premade" })));

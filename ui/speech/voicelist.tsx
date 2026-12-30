@@ -11,7 +11,8 @@ import { Find, Mark, Pill, Pills } from "./controls";
 import { useFrameInfo } from "./frame";
 import { MenuButton } from "./layers";
 import { Hear } from "./stroke";
-import { NO_FILTER, kindOf, useVoiceFind, type VoiceFilter, type VoiceFind, type VoiceMode } from "./voicefind";
+import { NO_FILTER, kindOf, placeOf, useVoiceFind,
+  type VoiceFilter, type VoiceFind, type VoiceMode } from "./voicefind";
 
 const CHIPS: [string, string][] = [["", "Tất cả"], ["own", "Tôi tạo"], ["female", "Nữ"], ["male", "Nam"],
   ["vi", "Tiếng Việt"], ["en", "Tiếng Anh"]];
@@ -64,7 +65,7 @@ function VoiceRow({ v, mode, on, ticks, busy, full, onPick, onUse }: RowProps) {
         onClick={() => (ticks ? ticks.flip(v) : onPick(v))}>
         <b><span className="cut" data-notr>{v.name}</span><Mark of={v} /></b>
         <small className="cut" data-notr={untranslated(v.desc) || undefined}>{v.desc || " "}</small></button>
-      <span className="rg"><span className="cut" data-notr={v.accent ? true : undefined}>{v.accent || v.lang}</span>
+      <span className="rg"><span className="cut" data-notr={v.accent ? true : undefined}>{placeOf(v) || v.lang}</span>
         <small className="cut">{mode === "library" ? tf("{n} người dùng", { n: fmtNum(v.uses ?? 0) })
           : kindName(v)}</small></span>
       <span className="ac">{v.need
@@ -97,7 +98,7 @@ function IdRow({ find, onUse, busy }: { find: VoiceFind; onUse: (v: Voice) => vo
       <Hear voice={v} size="m" />
       <span className="nm"><b><span className="cut" data-notr>{v.name}</span><Mark of={v} /></b>
         <small className="cut num" data-notr>{id}</small></span>
-      <span className="rg"><span className="cut" data-notr>{v.accent || v.desc}</span><small>{v.lang}</small></span>
+      <span className="rg"><span className="cut" data-notr>{placeOf(v) || v.desc}</span><small>{v.lang}</small></span>
       <span className="ac">{v.need
         ? <span className="sx-need"><PhIcon ph="lock-simple" size={14} /><span data-notr>{v.need}</span></span>
         : <button type="button" className="sx-btn" disabled={!!busy} onClick={() => onUse(v)}>Dùng</button>}</span>

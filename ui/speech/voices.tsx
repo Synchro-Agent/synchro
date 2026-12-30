@@ -13,7 +13,7 @@ import { useFrameInfo } from "./frame";
 import { Screen, type ActProps } from "./shell";
 import { Hear, type StrokeVoice } from "./stroke";
 import { VoiceList, kindName } from "./voicelist";
-import { useVoiceFind } from "./voicefind";
+import { placeOf, useVoiceFind } from "./voicefind";
 import type { ToolProps } from "./view";
 
 export const VoicesTool = (p: ToolProps & { area: "voices" | "create" }) =>
@@ -113,7 +113,7 @@ function Facts({ v, lib, say, admin, canDel, onDelete, onRemix }: {
         <div className="sx-vn"><span className="grow"><b className="cut" data-notr>{v.name}</b>
           <small className="cut" data-notr={untranslated(v.desc) || undefined}>{v.desc}</small></span></div></section>
       <section>
-        {v.accent && <Line label="Vùng" value={<span data-notr>{v.accent}</span>} />}
+        {v.accent && <Line label="Vùng" value={<span data-notr>{placeOf(v)}</span>} />}
         <Line label="Tiếng" value={v.lang || tr("chưa đo")} />
         <Line label="Cao độ" value={pitchOf((v as StrokeVoice).stroke)} />
         {lib ? <Line label={trc("Đang dùng", "Speech")} value={tf("{n} người", { n: fmtNum(v.uses ?? 0) })} />

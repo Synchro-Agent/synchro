@@ -266,5 +266,6 @@ export const TOOLS_VI2EN: Record<string, string> = {
   "Đã bắt đầu huấn luyện. Vài giờ nữa giọng dùng được.": "Training has started. The voice is ready in a few hours.",
   "Đã lưu giọng “{name}”": "Voice “{name}” saved", "Đã đọc xong, có thay đổi mới": "Checked; there are changes",
   "Đã đổi người dùng giọng này": "Changed who can use this voice", "đã trở lại": "back",
-  "gói không có tệp âm thanh nào": "there is no audio file in it", "Trầm": "Low", "thô": "raw", "điện thoại": "phone",
+  "gói không có tệp âm thanh nào": "there is no audio file in it", "Trầm": "Low",
+  "Miền Trung": "Central", "Úc": "Australian", "Ấn Độ": "Indian", "thô": "raw", "điện thoại": "phone",
 };

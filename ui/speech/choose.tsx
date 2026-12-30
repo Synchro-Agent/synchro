@@ -13,14 +13,15 @@ import { creditsFor, extraValues, savedModel, toolInfo, useCatalogState } from "
 import { useFrameInfo } from "./frame";
 import { Hear, Stroke, type StrokeVoice } from "./stroke";
 import { VoiceList } from "./voicelist";
-import { useVoiceFind } from "./voicefind";
+import { placeOf, useVoiceFind } from "./voicefind";
 
 const swapText = (s: Swap) => tf(s.why === "plan" ? "Gói hiện tại không dùng được {from}, đã chuyển sang {to}."
   : s.kind === "voice" ? "Thay cho {from}, giọng này không còn ở ElevenLabs."
     : "{from} đã ngừng, đã chuyển sang {to}.", { from: seedOf(s.from)?.name ?? s.from, to: s.to });
 /** "MP3 44,1 kHz · 128 kbps", "PCM 48 kHz (thô)": danh mục viết theo tiếng Việt, đổi dấu thập phân
  *  và phần trong ngoặc. */
-const fileType = (label: string) => label.replace(/(\d+),(\d+)/, (_, a, b) => Number(`${a}.${b}`).toLocaleString(locale()))
+const fileType = (label: string) => label
+  .replace(/(\d+),(\d+)/, (_, a, b) => Number(`${a}.${b}`).toLocaleString(locale()))
   .replace(/\((.+)\)$/, (_, w: string) => `(${tr(w)})`);
 /** Model, thông số mới và định dạng của một công cụ. fields: phần gửi kèm lời gọi. */
 export function useModel(tool: ToolKey) {
@@ -85,7 +86,7 @@ export function useVoiceBox(o: {
   const mine = useMyVoices(), find = useVoiceFind("pick", open), v = o.voice;
   const pick = (x: Voice) => { o.onVoice(x); find.setQ(""); setOpen(false); };
   const rest = (mine ?? []).filter((x) => x.id !== v?.id && !x.need && (!o.only || o.only(x))).slice(0, 3);
-  const place = [v?.desc, v?.accent || v?.lang].filter(Boolean).join(" · ");
+  const place = [v?.desc, (v && placeOf(v)) || v?.lang].filter(Boolean).join(" · ");
   return {
     /** Trang danh sách, khi đang chọn. */
     page: open ? <VoiceList mode="pick" find={find} value={v?.id} only={o.only} onPick={pick} onCreate={o.onCreate}
