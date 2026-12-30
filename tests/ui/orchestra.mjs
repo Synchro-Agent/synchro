@@ -307,13 +307,11 @@ try {
   const ran = await api("POST", `/api/tasks/${made.task.id}/run`, {});
   ok(!!ran?.run, "chạy ngay", ran);
   await ev(`[...document.querySelectorAll(".nav-item")].find((e) => /Autopilot/.test(e.textContent))?.click()`);
-  await until(`!!document.querySelector(".pl-seg")`, 30000);
-  await ev(`[...document.querySelectorAll(".pl-seg button")].find((b) => /Kết quả/.test(b.textContent))?.click()`);
-  const row = `[...document.querySelectorAll(".tk-item")]
+  const row = `[...document.querySelectorAll(".au-row[data-go^='run:']")]
     .find((e) => e.textContent.includes(${JSON.stringify(title)}))`;
-  ok(await until(`!!${row}`, 30000), "lần chạy có trong Kết quả");
-  await ev(`${row}.querySelector(".tk-row").click()`);
-  const acard = `${row}?.querySelector(".tk-body .orc")`;
+  ok(await until(`!!${row}`, 30000), "lần chạy có trong Hôm nay");
+  await ev(`${row}.click()`);
+  const acard = `document.querySelector(".au-read .orc")`;
   ok(await until(`!!${acard}`, 120000), "thẻ Workflow trong kết quả");
   const doneAp = `!${acard}.classList.contains("live") && [...${acard}.querySelectorAll(".orc-c")].every((x) =>
     x.classList.contains("done"))`;

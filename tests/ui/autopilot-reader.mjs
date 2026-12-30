@@ -8,6 +8,7 @@
 // - Tờ việc: sửa thì hàng nút thành Lưu thay đổi; đi khỏi rồi quay lại còn chữ; để trống ngày thì không lưu.
 // - Việc mới: kế hoạch, bảy ngày tới, không model nào trả lời, tạo rồi chạy thử.
 // Chạy tay: node tests/ui/autopilot-reader.mjs   SHOTS=<thư mục>: giữ ảnh.   ONLY=<tên>: chỉ các trạng thái có tên đó.
+// LOOK=1: chỉ xem các trạng thái.   NOLOOK=1: chỉ kiểm hành vi.
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
@@ -540,8 +541,27 @@ async function live() {
   ok((await acted("stop"))[0]?.[1] === "r-shopee", "dừng được");
 }
 
-const PARTS = process.env.NOLOOK ? [results, failed, decide, waiting, sheet, effort, create, live] : process.env.ONLY
-  || process.env.LOOK ? [look] : [results, failed, decide, waiting, sheet, effort, create, live, look];
+/** Bảng chọn giờ nằm trọn trong màn hình, không bị khung đọc cắt; Esc chỉ đóng bảng này. */
+async function clockPick() {
+  for (const [w, h] of [[1440, 900], [390, 844]]) {
+    await t.size(w, h, w < 700);
+    await load("12-mot-viec");
+    await row(1); await chip(3);
+    await click(box(".auj-ed .tpk input"), "ô giờ"); await sleep(300);
+    const seen = `(() => { const p = document.querySelector(".tpk-pop"); if (!p) return null;
+      const r = p.getBoundingClientRect(); return { r: [r.left, r.top, r.right, r.bottom],
+        top: !!document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest(".tpk-pop") }; })()`;
+    const v = await t.ev(seen);
+    ok(v?.top && v.r[0] >= 0 && v.r[1] >= 0 && v.r[2] <= w && v.r[3] <= h, `${w}px: bảng chọn giờ hiện trọn`, v);
+    await t.key("Escape", "Escape", 27); await sleep(250);
+    ok(!(await t.ev(seen)) && await t.ev(`!!${box(".auj-ed")}`), `${w}px: Esc đóng bảng giờ, ô sửa vẫn mở`);
+  }
+  await t.size(1440, 900, false);
+}
+
+const PARTS = process.env.NOLOOK ? [results, failed, decide, waiting, sheet, clockPick, effort, create, live]
+  : process.env.ONLY
+  || process.env.LOOK ? [look] : [results, failed, decide, waiting, sheet, clockPick, effort, create, live, look];
 try {
   for (const f of PARTS) {
     try { await f(); } catch (e) { ok(false, `${f.name}: ${e.message}`, t.logs); }
