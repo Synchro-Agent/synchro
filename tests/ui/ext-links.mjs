@@ -162,7 +162,7 @@ try {
   ok(sent.some((x) => x.j.op === "off" && x.j.surface === "desktop" && x.j.off === true), "tắt đúng Desktop", sent);
   r = await rows();
   ok(r[1].s === "Đang tắt" && r[1].on === "false" && r[0].on === "true", "Desktop Đang tắt, Web giữ nguyên", r);
-  await click("[aria-label=Web] .ext-row .icon-btn");
+  await click("[aria-label=Web] .ext-row [aria-label='Gỡ trình duyệt này']");
   ok(sent.some((x) => x.j.op === "remove" && x.j.id === "a"), "gỡ đúng trình duyệt", sent);
 
   const held = { acting: false, paused: true, tab: TAB };

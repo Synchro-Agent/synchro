@@ -4,7 +4,7 @@
 //      (chủ đề 4 nút, nút mở Dock, khối ghi công, CSS Dock, mặc định riêng);
 //   2. nút settings-button, menu ⋮ và địa chỉ /code#settings mở hộp thoại gốc ở mục Giao diện, thẻ của Prism gắn
 //      vào đó;
-//   3. sáu mục của Synchro nằm ngoài Giao diện (thẻ Prism không có ở đó, gắn lại khi quay về), đọc / ghi đúng chỗ cũ:
+//   3. bảy mục của Synchro nằm ngoài Giao diện (thẻ Prism không có ở đó, gắn lại khi quay về), đọc / ghi đúng chỗ cũ:
 //      /api/code/prefs cho cài đặt ở máy chủ, khóa lưu của trình duyệt cho cài đặt ở máy; thẻ, nhóm phân đoạn, nút
 //      đang chọn và công tắc của chúng có đúng kiểu (đo bằng getComputedStyle) như của trung tâm cài đặt Prism; không
 //      còn dòng "Gợi ý câu nhắn tiếp" (trùng Prompt Suggester của Prism);
@@ -159,10 +159,11 @@ try {
     "phần của chủ nhà trong hộp thoại không có chủ đề 4 nút, nút mở Dock hay ghi công", look.slice(0, 30));
   const navs = await ev(`[...${dlg}.querySelectorAll('nav [data-testid]')].map((b) => b.dataset.testid)`);
   ok(J(navs) === J(["settings-nav-item-Appearance", "cs-set-tab-sessions", "cs-set-tab-perm", "cs-set-tab-browser",
-    "cs-set-tab-github", "cs-set-tab-editor", "cs-set-tab-run"]), "Giao diện rồi sáu mục của Synchro", navs);
+    "cs-set-tab-ext", "cs-set-tab-github", "cs-set-tab-editor", "cs-set-tab-run"]),
+    "Giao diện rồi bảy mục của Synchro", navs);
 
   if (process.env.DEBUG_CFG) console.log("   cfg đổi:", await cfgDiff());
-  console.log("— sáu mục của Synchro, ngoài Giao diện");
+  console.log("— bảy mục của Synchro, ngoài Giao diện");
   const row = (name) => `[...${dlg}.querySelectorAll('.cs-setdlg-row')].find((r) => r.dataset.row === ${J(name)})`;
   for (const k of ["sessions", "perm", "browser", "github", "editor", "run"]) {
     await click(tid("cs-set-tab-" + k), "mục " + k);
