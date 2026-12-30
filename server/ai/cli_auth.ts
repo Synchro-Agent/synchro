@@ -19,17 +19,19 @@ import { type Cli, engineHome, find, makeDir, removeDir, runCli, spawnCli, strip
 import { dropAccount } from "./cli_pool";
 import { dropCodexServer } from "./codex_server";
 import { redact } from "./errors";
-import { asksUser, linkText, loginStep, screenOf, vendorSentence } from "./cli_screen";
+import { accountCheck, asksUser, linkText, loginStep, screenOf, vendorSentence } from "./cli_screen";
 
 export type Method = "token" | "oauth" | "chatgpt" | "apikey" | "google" | "grok" | null;
 export type LoginState = {
-  state: "starting" | "open_url" | "verifying" | "done" | "error";
+  state: "starting" | "open_url" | "verifying" | "verify_account" | "done" | "error";
   method: Method;
   url?: string;
   /** Mã một lần người dùng nhập trên trang của hãng (codex). */
   userCode?: string;
   /** Người dùng phải dán mã trang đăng nhập trả về (claude, agy). */
   needsCode: boolean;
+  /** Hãng đòi chủ tài khoản xác minh trước (agy). url: trang xác minh của hãng; tries: số lần đã kiểm tra lại. */
+  verify?: { url: string; tries: number };
   message?: string;
   startedAt: number;
 };
@@ -282,7 +284,7 @@ export function extractToken(text: string, settled = false): string | null {
   return tok && tok.length >= 40 ? tok : null;
 }
 // Lỗi CLI in ra sau khi dán mã (mã sai, hết hạn, không khớp link đang mở…): báo ngay thay vì chờ hết giờ.
-const CODE_ERROR = /(OAuth\s*error[^\n]*|Invalid\s*code[^\n]*|invalid\s*authorization\s*code[^\n]*|Login\s*failed[^\n]*|Authentication\s*failed[^\n]*)/i;
+const CODE_ERROR = /(token\s*exchange\s*failed[^\n]*|invalid_grant|OAuth\s*error[^\n]*|Invalid\s*code[^\n]*|invalid\s*authorization\s*code[^\n]*|Login\s*failed[^\n]*|Authentication\s*failed[^\n]*)/i;
 
 function loginState(cli: Cli, scope: string): LoginState | null {
   const p = g.pending.get(key(cli, scope));
@@ -350,7 +352,11 @@ function pickUrl(cli: Cli, text: string): string | undefined {
 const LOGIN_LATE = "Hết thời gian đăng nhập (15 phút). Bắt đầu lại nhé.";
 const VIA: Record<Cli, string> = { claude: "Claude Code", codex: "Codex", agy: "Antigravity", grok: "Grok" };
 const RETRY = "Bấm Đăng nhập để thử lại";
-const NOT_SAVED = "Antigravity chưa lưu được phiên đăng nhập. Kiểm tra mã rồi thử lại.";
+const NOT_SAVED = "Antigravity đã nhận mã nhưng chưa đăng nhập xong. Bấm Đăng nhập để thử lại với link mới.";
+const NO_VERIFY_LINK = "Google đòi xác minh tài khoản này trước nhưng không đưa ra link. Hãy mở Gmail bằng đúng tài "
+  + "khoản đó, làm theo yêu cầu xác minh của Google rồi bấm Đăng nhập lại ở đây.";
+const RECHECK_FAILED = "Synchro chưa hỏi lại Google được. Bấm Đăng nhập để thử lại với link mới.";
+const LOGIN_GONE = "Lượt đăng nhập này không còn (máy chủ vừa khởi động lại hoặc đã hết hạn). Hãy bấm Đăng nhập lại.";
 const ASKS_YOU = "Antigravity đang hỏi một điều cần chính bạn trả lời (như điều khoản hay gói trả phí) nên Synchro "
   + "không chọn thay. Hãy mở Antigravity trên máy của bạn, trả lời bằng cùng tài khoản Google rồi bấm Đăng nhập lại "
   + "ở đây.";
@@ -435,7 +441,7 @@ export async function startLogin(cli: Cli, scope: string, method: Method = null)
   } while (g.pending.has(k));
   // Đăng nhập lại Claude bằng token mới: bỏ token cũ để CLI không dùng nó trong lúc đăng nhập.
   const env = engineEnv(cli, scope); delete env.CLAUDE_CODE_OAUTH_TOKEN;
-  const proc = spawnCli(bin, a.args, { env, cwd: dir, pty: a.pty, timeoutMs: LOGIN_TTL_MS });
+  const proc = spawnCli(bin, a.args, { env, cwd: dir, pty: a.pty, timeoutMs: LOGIN_TTL_MS * (cli === "agy" ? 4 : 1) });
   const p: Pending = {
     cli, scope, proc, raw: "", timer: setTimeout(() => finish(p, false, LOGIN_LATE), LOGIN_TTL_MS),
     st: { state: "starting", method: a.method, needsCode: a.needsCode, startedAt: Date.now() },
@@ -443,7 +449,9 @@ export async function startLogin(cli: Cli, scope: string, method: Method = null)
   };
   g.pending.set(k, p);
   const onData = (d: Buffer) => {
-    p.raw = (p.raw + d.toString()).slice(-200_000);
+    const all = p.raw + d.toString(), cut = Math.max(0, all.length - 200_000);
+    p.raw = all.slice(cut);
+    if (cut && p.pastedAt >= 0) p.pastedAt = Math.max(0, p.pastedAt - cut);
     // Đã hủy hay đã có kết quả: chữ CLI còn in nốt trước khi bị dừng không được đổi gì nữa (kể cả lưu token).
     if (over(p)) return;
     const text = stripAnsi(p.raw);
@@ -475,7 +483,7 @@ export async function startLogin(cli: Cli, scope: string, method: Method = null)
     if (p.pastedAt >= 0 && p.st.state === "verifying") {
       const err = CODE_ERROR.exec(stripAnsi(p.raw.slice(p.pastedAt)))?.[1];
       if (err) {
-        finish(p, false, failText(p, BAD_CODE));
+        finish(p, false, p.st.verify ? failText(p) : failText(p, BAD_CODE));
         return;
       }
     }
@@ -509,7 +517,8 @@ function output(p: Pending) {
   // agy vẽ lại menu bằng cách dời con trỏ: nối các chữ đã in thì câu lỗi dính vào đuôi menu. Đọc đúng như trên màn hình.
   let s = (p.cli === "agy" ? `${screenOf(raw).join("\n")}\n` : stripAnsi(raw)) + stripAnsi(p.proc.stderr());
   for (const h of p.hide) s = s.split(h).join("[đã che]");
-  return redact(s);
+  // Mã của Google có khi bị terminal ngắt dòng nên không khớp nguyên văn; link xác minh là của riêng tài khoản đó.
+  return redact(s.replace(/\b4\/[\w-]{8,}/g, "[đã che]").replace(/(https?:\/\/[^/\s]+\/)\S+/g, "$1…"));
 }
 /** Đoạn cuối đầu ra, chỉ để ghi nhật ký máy chủ. */
 const tail = (p: Pending) =>
@@ -540,10 +549,104 @@ function finish(p: Pending, ok: boolean, message?: string) {
   setTimeout(() => { if (g.pending.get(key(p.cli, p.scope)) === p) g.pending.delete(key(p.cli, p.scope)); }, 60_000).unref?.();
 }
 
+const sleep = (ms: number) => new Promise<void>((r) => { setTimeout(r, ms); });
+const checking = (p: Pending) => p.st.state === "verifying" && p.proc.child.exitCode === null;
+/** Chờ màn hình đứng yên 2,5 giây (nhiều nhất 30 giây). */
+async function quiet(p: Pending) {
+  let size = -1, still = 0;
+  for (let t = 0; t < 30_000 && still < 2500 && checking(p); t += 250) {
+    await sleep(250);
+    if (p.raw.length === size) still += 250; else { size = p.raw.length; still = 0; }
+  }
+}
+
+// Trang xác minh chỉ được là trang của Google: link này hiện thành nút cho người dùng bấm.
+const GOOGLE_PAGE = new RegExp(String.raw`https:\/\/(?:[\w-]+\.)*(?:google\.com|google|g\.co|goo\.gle)\/[^\s"'<>]+`
+  + String.raw`|http:\/\/(?:127\.0\.0\.1|localhost):\d+\/mock-verify\/\S*`, "g");
+/** Link xác minh tài khoản đang hiện; link mới nhất đứng trước, trang trợ giúp chỉ dùng khi không có link nào khác. */
+function verifyLink(p: Pending): string | undefined {
+  const screen = screenOf(p.raw);
+  for (const raw of [p.raw.slice(p.pastedAt), p.raw]) {
+    const all = [...linkText(raw, screen).matchAll(GOOGLE_PAGE)].map((m) => m[0].replace(/[)\].,'"]+$/, ""))
+      .filter((u) => !/\/o\/oauth2\//.test(u));
+    const link = all.findLast((u) => /^https:\/\/accounts\./.test(u))
+      ?? all.findLast((u) => !/^https:\/\/support\./.test(u)) ?? all.at(-1);
+    if (link) return link;
+  }
+  return undefined;
+}
+
+/**
+ * agy sau khi dán mã hoặc sau khi hỏi lại Google. agy không tự thoát khi đăng nhập xong (vào màn hình làm quen hoặc màn
+ * hình chat) và chỉ ghi phiên xuống đĩa khi đã xong hẳn: `agy models` lúc tiến trình này còn chạy có thể báo nhầm. Chờ
+ * màn hình đứng yên, cho agy thoát (/exit ở màn hình chat; màn hình làm quen thì không gõ phím nào vì đó là lựa chọn của
+ * người dùng), rồi kiểm tra bằng tiến trình mới.
+ */
+async function concludeAgy(p: Pending) {
+  await quiet(p);
+  // Đã báo lỗi mã (mã sai, hết hạn) trong lúc chờ: dừng ở đây.
+  if (p.st.state !== "verifying") return;
+  const alive = p.proc.child.exitCode === null, screen = screenOf(p.raw);
+  if (alive && accountCheck(screen)) {
+    const url = verifyLink(p);
+    if (!url) return finish(p, false, NO_VERIFY_LINK);
+    // Xác minh ở trang của Google (điện thoại, mã SMS) có thể lâu: tính lại 15 phút từ đây.
+    clearTimeout(p.timer);
+    p.timer = setTimeout(() => finish(p, false, LOGIN_LATE), LOGIN_TTL_MS);
+    return update(p, { state: "verify_account", verify: { url, tries: p.st.verify ? p.st.verify.tries + 1 : 0 } });
+  }
+  const asks = asksUser(screen);
+  if (alive) {
+    if (!asks && !/invalid|error/i.test(stripAnsi(p.raw).slice(-300))) { p.proc.write("\x1b"); p.proc.write("/exit\r"); }
+    const exited = !asks && (await Promise.race([p.proc.done.then(() => true), sleep(8000).then(() => false)]));
+    if (!exited) { p.proc.kill(); await p.proc.done; }
+  }
+  const s = await probe("agy", p.scope, find("agy")!).catch(() => null);
+  if (s?.loggedIn) finish(p, true);
+  else finish(p, false, asks ? ASKS_YOU : failText(p, NOT_SAVED));
+}
+
+/** Đưa con trỏ tới mục kiểm tra lại rồi Enter đúng một lần; false khi không tới được mục đó. */
+async function pressRetry(p: Pending): Promise<boolean> {
+  let at = -1, sent = 0, again = false;
+  for (const end = Date.now() + 15_000; Date.now() < end && checking(p); await sleep(TICK_MS)) {
+    const c = accountCheck(screenOf(p.raw));
+    if (!c || c.key === null) return false;
+    const late = Date.now() - sent >= WAIT_MS;
+    if (c.key === "\r") {
+      // Đã gõ lại mũi tên thì phím trước có thể chỉ tới chậm: Enter ngay lúc này dễ rơi vào mục "Sign out" bên dưới.
+      if (again && !late) continue;
+      p.pastedAt = p.raw.length;
+      p.proc.write("\r");
+      return true;
+    }
+    if (c.cur === at && !late) continue;
+    again ||= c.cur === at;
+    at = c.cur;
+    sent = Date.now();
+    p.proc.write(c.key);
+  }
+  return false;
+}
+
+/** Người dùng báo đã xác minh tài khoản ở trang của Google: bảo CLI hỏi lại Google rồi đọc kết quả. */
+export async function confirmAccount(cli: Cli, scope: string): Promise<LoginState> {
+  const p = g.pending.get(key(cli, scope));
+  if (!p || p.st.state !== "verify_account") throw new Error(LOGIN_GONE);
+  update(p, { state: "verifying" });
+  if (await pressRetry(p)) {
+    // CLI có thể im lặng trong lúc hỏi Google. Màn hình cũ còn nguyên thì chưa phải câu trả lời, chờ thêm đã.
+    const shown = () => screenOf(p.raw).join("\n"), before = shown();
+    for (let t = 0; t < 12_000 && checking(p) && shown() === before; t += TICK_MS) await sleep(TICK_MS);
+    await concludeAgy(p);
+  } else finish(p, false, RECHECK_FAILED);
+  return { ...p.st };
+}
+
 /** Dán mã trang đăng nhập trả về (claude, agy) rồi chờ CLI xác nhận. */
 export async function submitCode(cli: Cli, scope: string, code: string): Promise<LoginState> {
   const p = g.pending.get(key(cli, scope));
-  if (!p || p.st.state !== "open_url" || !p.st.needsCode) throw new Error("Lượt đăng nhập này không còn (máy chủ vừa khởi động lại hoặc đã hết hạn). Hãy bấm Đăng nhập lại.");
+  if (!p || p.st.state !== "open_url" || !p.st.needsCode) throw new Error(LOGIN_GONE);
   const c = code.trim();
   if (!c || c.length > 2048 || /[\x00-\x1f\x7f]/.test(c)) throw new Error("Mã không hợp lệ.");
   // Trạng thái đổi trong lúc chờ (đầu ra CLI, tiến trình thoát): đọc lại mỗi lần.
@@ -555,29 +658,8 @@ export async function submitCode(cli: Cli, scope: string, code: string): Promise
   p.proc.write(c);
   await new Promise((r) => setTimeout(r, 400));
   p.proc.write("\r");
-  if (cli === "agy") {
-    // agy không tự thoát sau khi đăng nhập (vào màn hình làm quen hoặc màn hình chat), và chỉ lưu phiên đăng nhập xuống đĩa khi đăng nhập
-    // xong hẳn: kiểm tra bằng `agy models` lúc tiến trình đăng nhập còn chạy có thể báo nhầm. Chờ màn hình đứng yên, cho agy thoát
-    // (/exit ở màn hình chat; màn hình làm quen thì không gõ phím nào vì đó là lựa chọn của người dùng), rồi kiểm tra bằng tiến trình mới.
-    const bin = find("agy")!;
-    let size = -1, still = 0;
-    for (let t = 0; t < 30_000 && still < 2500 && p.proc.child.exitCode === null && state() === "verifying"; t += 250) {
-      await new Promise((r) => setTimeout(r, 250));
-      if (p.raw.length === size) still += 250; else { size = p.raw.length; still = 0; }
-    }
-    // Đã báo lỗi mã (mã sai, hết hạn) trong lúc chờ: dừng ở đây.
-    if (state() !== "verifying") return { ...p.st };
-    if (p.proc.child.exitCode === null) {
-      const text = stripAnsi(p.raw);
-      const onboarding = asksUser(screenOf(p.raw));
-      if (!onboarding && !/invalid|error/i.test(text.slice(-300))) { p.proc.write("\x1b"); p.proc.write("/exit\r"); }
-      const exited = !onboarding && (await Promise.race([p.proc.done.then(() => true), new Promise<boolean>((r) => setTimeout(() => r(false), 8000))]));
-      if (!exited) { p.proc.kill(); await p.proc.done; }
-    }
-    const s = await probe("agy", scope, bin).catch(() => null);
-    if (s?.loggedIn) finish(p, true);
-    else finish(p, false, failText(p, NOT_SAVED));
-  } else await waitFor(p, () => state() !== "verifying", 45_000);
+  if (cli === "agy") await concludeAgy(p);
+  else await waitFor(p, () => state() !== "verifying", 45_000);
   if (state() === "verifying") finish(p, false, "CLI không phản hồi sau khi dán mã. Bấm Đăng nhập để thử lại với link mới.");
   return { ...p.st };
 }
