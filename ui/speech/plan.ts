@@ -8,17 +8,20 @@ import type { Feat, Plan } from "../../shared/types/speech";
 
 export type Credits = Plan["credits"];
 
-export class SpeechError extends Error { constructor(msg: string, public code?: string, public status = 0) { super(msg); } }
+/** field: ô nhập mà máy chủ không nhận (công cụ mới dựng từ mô tả API). */
+export class SpeechError extends Error {
+  constructor(msg: string, public code?: string, public status = 0, public field?: string) { super(msg); }
+}
 
 export async function api<T = Record<string, unknown>>(path: string, init: RequestInit = {}): Promise<T> {
   // Lời gọi tạo âm thanh rơi đúng lúc máy chủ đổi bản: chờ rồi gửi lại, người dùng không phải bấm lần nữa.
   const send = init.method === "POST" ? postTurn : fetch;
   const r = await send(`/api/speech/${path}`, init).catch(() => { throw new SpeechError(NO_SERVER); });
-  const j = (await r.json().catch(() => ({}))) as T & { error?: string; code?: string; credits?: Credits };
+  const j = (await r.json().catch(() => ({}))) as T & { error?: string; code?: string; field?: string; credits?: Credits };
   if (!r.ok) {
     // budget: vừa chạm hạn mức (của riêng mình hoặc chung của máy chủ): đọc lại để số credit ở đầu trang về đúng, không còn hiện số cũ.
     if (j.code === "plan" || j.code === "budget") void refreshPlan(false);
-    throw new SpeechError(j.error ?? (r.status === 413 ? "Tệp quá lớn để tải lên (tối đa 40 MB). Dán liên kết thay vì tải lên." : `Lỗi ${r.status}`), j.code, r.status);
+    throw new SpeechError(j.error ?? (r.status === 413 ? "Tệp quá lớn để tải lên (tối đa 40 MB). Dán liên kết thay vì tải lên." : `Lỗi ${r.status}`), j.code, r.status, j.field);
   }
   if (j.credits) setCredits(j.credits);
   return j;

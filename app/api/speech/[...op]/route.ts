@@ -15,6 +15,7 @@ import {
   DUB_CREDIT_PER_MIN, PROJECT_HOLD, STT_CREDIT_PER_MIN, VOICE_CREDIT_PER_MIN, estCredits, estMinCredits, estMusicCredits,
   estSfxCredits, estStemCredits,
 } from "../../../../shared/speech/data";
+import { seedCatalog } from "../../../../shared/speech/follow/seed";
 
 // Thời lượng (giây) của MP3 128 kbps theo số byte: ước lượng chi phí nhạc khi người dùng để AI tự chọn độ dài.
 const mp3Sec = (bytes: number) => (bytes * 8) / 128_000;
@@ -167,6 +168,7 @@ async function allDicts(): Promise<DictRow[]> {
 }
 async function GETop(req: Request, u: UserRow, op: string) {
   const q = new URL(req.url).searchParams;
+  if (op === "catalog") return Response.json(seedCatalog());
   if (op === "plan") { const p = await plan({ fresh: q.get("fresh") === "1" }); return Response.json({ ...p, owner: isOwner(u), credits: userCredits(u, p) }); }
   if (op === "voices") {
     if (q.get("lib") === "1") {

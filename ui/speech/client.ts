@@ -6,13 +6,14 @@ import { fmtDurOf, itemTitleKey, langLabelOf, micErrorOf } from "../../shared/sp
 
 // Kiểu dùng chung với phía bên kia: shared/types/speech.ts.
 export type { Feat, ModelOut, Plan } from "../../shared/types/speech";
+import type { VoiceMark } from "../../shared/types/speechfollow";
 import { api } from "./plan";
 export * from "./plan";
 export type Voice = {
   lib?: boolean;
   id: string; name: string; desc: string; lang: string; langCode: string; accent: string; gender: string; age: string; use: string; category: string;
   preview: string | null; mine: boolean; owner?: string; canDelete?: boolean; holder?: string; free?: boolean; uses?: number; notice?: number | null; added?: boolean;
-};
+} & VoiceMark;
 export type Item = { id: string; kind: string; title: string; meta: Record<string, unknown>; mime: string | null; size: number; createdAt: number; url: string | null };
 export type Dict = { id: string; name: string; desc: string; version: string; count: number; createdAt?: number; rules?: Rule[] };
 export type Rule = { word: string; type: "alias" | "phoneme"; say: string; alphabet?: string; cs?: boolean };

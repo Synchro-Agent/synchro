@@ -33,4 +33,5 @@ export const Voices = mk("users", "user-sound");
 export const TOOL_ICON: Record<SpeechTool, (p: P) => React.ReactNode> = {
   home: Home, tts: TextToSpeech, changer: VoiceChanger, agent: Agent, voices: Voices, create: VoiceClone, stt: SpeechToText, dub: Dubbing,
   music: Music, sfx: SoundEffects, isolate: Isolator, dict: Dictionary, native: AudioNative, studio: Audiobook,
+  more: VoiceDesign, changes: Agent,
 };

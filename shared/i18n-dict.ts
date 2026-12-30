@@ -1,4 +1,5 @@
 import { SPEECH_RULES_EN, SPEECH_VI2EN } from "./speech/i18n";
+import { FOLLOW_RULES_EN, FOLLOW_VI2EN } from "./speech/i18n-follow";
 import { DIRECTORY } from "./connectordir";
 import { UX_RULES_EN, UX_VI2EN } from "./i18n-ux";
 import { OPS_RULES_EN, OPS_VI2EN } from "./i18n-ops";
@@ -578,6 +579,8 @@ export const RULES_EN: [RegExp, (m: RegExpMatchArray) => string][] = [
 // Mục Speech: chỉ thêm chuỗi chưa có, không ghi đè bản dịch sẵn có.
 for (const [k, v] of Object.entries(SPEECH_VI2EN)) if (!Object.prototype.hasOwnProperty.call(VI2EN, k)) VI2EN[k] = v;
 RULES_EN.push(...SPEECH_RULES_EN);
+for (const [k, v] of Object.entries(FOLLOW_VI2EN)) VI2EN[k] ??= v;
+RULES_EN.push(...FOLLOW_RULES_EN);
 RULES_EN.push(...DESKB_RULES_EN);
 
 // Bổ sung sau lượt quét toàn web (giao diện tiếng Anh).
