@@ -387,6 +387,9 @@ html body .sidebar .nav-sub{position:relative;display:flex;flex-direction:column
 html body .sidebar .nav-sub .nav-item{flex:none;height:28px;gap:10px;font-size:var(--fs-label);color:var(--text-2)}
 html body .sidebar .nav-sub .nav-item svg{--ics:16;width:16px;height:16px;color:var(--text-3)}
 html body .sidebar .nav-sub .nav-item:is(:hover,.active){color:var(--text)}
+/* Speech xếp công cụ theo việc: mỗi nhóm một nhãn nhỏ, chữ thẳng mép icon của các hàng dưới nó. */
+.sidebar .nav-sub>[role=group]{display:flex;flex-direction:column;gap:1px}
+.sidebar .nav-job{flex:none;padding:8px 10px 3px;font-size:var(--fs-1);line-height:16px;color:var(--text-3)}
 /* Danh sách: nhãn nhóm 12.5px chữ cách mép tấm 18px; hàng đoạn chat 30px, chữ cách mép tấm 28px. Đáy mờ dần để hàng
    cuối không bị góc bo của tấm cắt cụt. */
 html body .sidebar .chat-scroll{flex:1;min-height:0;padding:0 0 18px;
@@ -553,7 +556,7 @@ html body .topbar{height:52px}
 /* Máy tính: thanh trên của trang (cả thanh trên của Code, Speech, Bộ não) hạ xuống để nút của nó cùng đường tâm với
    logo đầu thanh điều hướng (--hdr-c). Điện thoại: thanh điều hướng nằm trong ngăn kéo, chính logo ở đầu thanh trên nên
    không cần. */
-@media (min-width:761px){:is(.main>.topbar,.cv-bar,.sp-bar,.bw-top){margin-top:calc(var(--hdr-c) - 26px)}}
+@media (min-width:761px){:is(.main>.topbar,.cv-bar,.sx-top,.bw-top){margin-top:calc(var(--hdr-c) - 26px)}}
 /* Khung artifact, tệp, trình duyệt cạnh đoạn chat: đầu khung hạ xuống cùng mức, nút của nó cùng đường tâm với thanh
    trên (hộp thoại artifact giữa màn hình thì không). */
 @media (min-width:761px){
@@ -578,14 +581,14 @@ html body .topbar .btn{height:var(--ds-h)}
 html body .page.ds-page{padding:4px 0 72px}
 /* Dải nhắc xác minh email: thẻ bo góc thẳng hàng với nút ở thanh trên (lề 16px), không chạm mép tấm thanh bên;
    tiêu đề trang bên dưới cách dải 24px (trước đây 4px, dính sát dải). */
-:is(.main,.sp)>.verify-banner{margin:0 16px;border:0;border-radius:12px;padding:6px 8px 6px 14px}
+.main>.verify-banner{margin:0 16px;border:0;border-radius:12px;padding:6px 8px 6px 14px}
 /* Bảng artifact mở: dải chừa chỗ cho bảng mà vẫn giữ lề 16px bên phải như bên trái (điện thoại: bảng phủ toàn
    màn hình, lề 16px). */
 .main.has-art>.verify-banner{margin-right:calc(var(--art-w) + 16px)}
 @media (max-width:760px){.main.has-art>.verify-banner{margin-right:16px}}
 .main>.verify-banner+.page.ds-page{padding-top:24px}
 /* Điện thoại: câu nhắc chiếm hết hàng đầu, hai nút xuống hàng dưới nằm bên phải (không trôi về mép trái). */
-:is(.main,.sp)>.verify-banner>.btn{margin-left:auto}
+.main>.verify-banner>.btn{margin-left:auto}
 html body .ds-page>.page-in{max-width:1080px;width:calc(100% - 64px)}
 .ds-head{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;margin:0 0 24px}
 .ds-head-t{min-width:0}
