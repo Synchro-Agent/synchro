@@ -4,7 +4,7 @@ import { revokeConvShare } from "../../../../server/sharestore";
 import { stopAgentRun } from "../../../../server/agentruns";
 import { searchSessions } from "../../../../server/codesearch";
 import { stopPrFix } from "../../../../server/prwork";
-import { archiveIdle, deleteSession, getPrefs, getSession, listSessions, patchSession, putSession, SESSION_MAX } from "../../../../server/codestore";
+import { archiveIdle, deleteSession, getPrefs, getSession, listSessions, patchSession, putSession, SESSION_MAX, sessionsOfProject } from "../../../../server/codestore";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 const idOf = (v: unknown) => { const n = Number(v); if (!Number.isSafeInteger(n) || n <= 0) throw new AuthError("Phiên không hợp lệ.", 400); return n; };
 
 // Phiên Synchro Code đồng bộ giữa các thiết bị. GET: danh sách (?since=: chỉ phiên đổi sau mốc này); ?id=: một phiên kèm nội dung;
-// ?q=: các phiên có chữ này trong hội thoại.
+// ?q=: các phiên có chữ này trong hội thoại. ?project=: mã các phiên thuộc dự án này.
 // Mỗi lần lấy danh sách cũng lưu trữ các phiên không hoạt động quá ngưỡng người dùng chọn.
 export const GET = handle(async (req) => {
   const { user } = requireUser(req);
@@ -26,6 +26,8 @@ export const GET = handle(async (req) => {
   }
   const q = u.searchParams.get("q");
   if (q !== null) return Response.json(await searchSessions(user.id, q.slice(0, 200)));
+  const project = u.searchParams.get("project");
+  if (project !== null) return Response.json({ ids: sessionsOfProject(user.id, idOf(project)) });
   archiveIdle(user.id);
   const since = Number(u.searchParams.get("since") ?? 0) || 0;
   return Response.json({ sessions: listSessions(user.id, since), now: Date.now(), sync: getPrefs(user.id).sync });

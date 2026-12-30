@@ -90,6 +90,10 @@ export function listSessions(uid: string, since = 0): SessionMeta[] {
   const prOf = new Map(prs.map((p) => [p.sid, p]));
   return rows.map((r) => meta(r, prOf.get(r.id)));
 }
+/** Mã các phiên thuộc một dự án của người dùng. */
+export const sessionsOfProject = (uid: string, project: number) =>
+  init().prepare(`SELECT id FROM code_sessions WHERE user_id = ? AND deleted = 0 AND json_valid(data)
+    AND json_extract(data, '$.project.id') = ? ORDER BY touched_at DESC LIMIT 500`).pluck().all(uid, project) as number[];
 export function getSession(uid: string, id: number) {
   const r = init().prepare("SELECT * FROM code_sessions WHERE user_id = ? AND id = ?").get(uid, id) as SRow | undefined;
   if (!r) return null;
