@@ -151,6 +151,8 @@ export class EditSession {
       if (via) {
         // Lần sửa sau so với chữ mới.
         if (p.texts.length) p.texts[i] = value; else p.texts = [value];
+        // Gõ ngay trên trang thì ô chữ trong khung cũng phải theo.
+        if (this.pick === p) this.ui.show(p);
         if (this.h.hot || via.list) this.refresh(p.path);
       } else if (!this.waiting) return;
       else this.h.send({ t: "text", i, value: p.texts[i] ?? "" });

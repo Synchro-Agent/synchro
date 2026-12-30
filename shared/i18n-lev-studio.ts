@@ -22,6 +22,7 @@ export const LEV_STUDIO_VI2EN: Record<string, string> = {
     "Start the project's dev server ({cmd}{dir}) in the background so I can preview it, then tell me the address.",
   ", trong thư mục {d}": ", in the {d} folder",
   "Trang xem trước báo lỗi, hãy tìm nguyên nhân và sửa.": "The preview page reports errors. Find the cause and fix it.",
+  "Trang": "Page", "Trước": "Before", "Sau": "After",
   "Lỗi của trang": "Page errors", "{n} lỗi, nhờ sửa": "{n} errors, ask for a fix",
   "Slide trước": "Previous slide", "Slide sau": "Next slide",
   "Dự án này cần máy chủ thử để xem được trang.": "This project needs its dev server before its pages can be shown.",

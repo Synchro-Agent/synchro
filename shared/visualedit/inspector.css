@@ -29,7 +29,8 @@
   border-radius:calc(var(--r) - 2px);
   background:var(--i);outline:none;min-width:0}
 .vx-num{width:58px;flex:none;text-align:right;font-variant-numeric:tabular-nums}
-.vx-two .vx-num{width:52px}
+.vx-two .vx-f{gap:4px}
+.vx-two .vx-num{width:44px;padding:0 6px}
 .vx-hex,.vx-sel{flex:1}
 .vx-sel{appearance:none;padding-right:22px;text-overflow:ellipsis;
   background-image:linear-gradient(45deg,transparent 50%,

@@ -11,6 +11,7 @@ import { Stage } from "../../previewstage";
 import { Spinner } from "../../spinner";
 import { useCodeUi } from "../../wsclient";
 import type { PaneProps } from "../frame/panes";
+import { imagePlace } from "../../../shared/visualedit/place";
 import { openShip } from "../ship/open";
 import { type Dev, type Page, pathUrl, siteApi } from "./api";
 import { Bar, type Dark, nameOf, type Target } from "./bar";
@@ -31,19 +32,6 @@ function pageDark(): boolean {
     ?? parseColor(getComputedStyle(document.body).backgroundColor);
   return !!c && (c.r * 299 + c.g * 587 + c.b * 114) / 1000 < 128;
 }
-/** Chỗ đặt ảnh mới: nơi trang đã để ảnh, không thì thư mục images cạnh trang; dự án có máy chủ thử thì vào public. */
-function imagePlace(t: Target | null, pages: Page[]) {
-  if (t?.k === "file") {
-    const top = dirOf(t.path), up = top ? `${top}/` : "";
-    const had = pages.find((p) => /\.(?:png|jpe?g|webp|avif|gif|svg)$/i.test(p.path) && p.path.startsWith(up)
-      && p.path !== t.path);
-    return { dir: had ? dirOf(had.path) || "." : `${up}images`, ref: (p: string) => p.slice(up.length) };
-  }
-  const pub = pages.find((p) => /(?:^|\/)public\//.test(p.path))?.path, root = pub
-    ? pub.slice(0, pub.lastIndexOf("public/") + 7) : "public/";
-  return { dir: root.slice(0, -1), ref: (p: string) => `/${p.startsWith(root) ? p.slice(root.length) : p}` };
-}
-
 export function PreviewPane(p: PaneProps) {
   return p.sid === null ? null : <Studio key={p.sid} {...p} sid={p.sid} />;
 }
@@ -101,7 +89,7 @@ function Studio({ sid, active, say, arg, c }: PaneProps & { sid: number }) {
       if (file) siteApi.stamp(sid, file).then((s) => { stamp.current = s; }, (e: unknown) => console.warn("[studio] dấu tệp", e));
     }, 150);
   }, [sid, file]);
-  const images = useMemo(() => imagePlace(target, pages ?? []), [target, pages]);
+  const images = useMemo(() => imagePlace(file, pages ?? []), [file, pages]);
   const ed = editing.current = useEditing({
     c, sid, box: side, surface, page: file, on: edit && !ver, images, wrote: restamp, kept: () => undefined,
     leave: () => setEdit(false),
