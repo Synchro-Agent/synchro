@@ -338,8 +338,9 @@ function within<T>(p: Promise<T>, ms: number, signal?: AbortSignal): Promise<T> 
     const stop = () => fin(() => no(new Error("Đã dừng.")));
     const timer = setTimeout(() => fin(() => no(new Error(`Quá ${Math.round(ms / 1000)} giây chưa xong.`))), ms);
     const fin = (f: () => void) => { clearTimeout(timer); signal?.removeEventListener("abort", stop); f(); };
+    // Nhận kết cục của p trước mọi lối ra: bấm Dừng đúng lúc p vừa mở thì lỗi của p không còn ai nhận.
+    p.then((v) => fin(() => yes(v)), (e) => fin(() => no(e)));
     if (signal?.aborted) return stop();
     signal?.addEventListener("abort", stop, { once: true });
-    p.then((v) => fin(() => yes(v)), (e) => fin(() => no(e)));
   });
 }
