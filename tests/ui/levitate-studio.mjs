@@ -27,6 +27,17 @@ process.on("exit", () => dev.kill());
 const port = Number(await new Promise((y) => dev.stdout.once("data", (d) => y(String(d)))));
 await fetch(`http://localhost:${port}/app.js`);
 
+/** Một PDF một trang có dòng chữ t. */
+const pdf = (t) => {
+  const draw = `BT /F1 36 Tf 72 700 Td (${t}) Tj ET`, objs = ["<</Type/Catalog/Pages 2 0 R>>",
+    "<</Type/Pages/Kids[3 0 R]/Count 1>>", "<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Contents 4 0 R"
+      + "/Resources<</Font<</F1 5 0 R>>>>>>", `<</Length ${draw.length}>>stream\n${draw}\nendstream`,
+    "<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>"];
+  let out = "%PDF-1.4\n";
+  const at = objs.map((o, i) => { const n = out.length; out += `${i + 1} 0 obj${o}endobj\n`; return n; }), x = out.length;
+  return `${out}xref\n0 6\n0000000000 65535 f \n${at.map((n) => `${String(n).padStart(10, "0")} 00000 n \n`).join("")}`
+    + `trailer<</Size 6/Root 1 0 R>>\nstartxref\n${x}\n%%EOF`;
+};
 /** Những gì trang gửi đi để lưu thành artifact. */
 const arts = [];
 const L = await openLev(`
@@ -296,6 +307,21 @@ try {
   ok(await wait(async () => await text() === "15 tỷ"), "khung chỉnh theo chữ vừa gõ", await text());
   await shot("slide-chinh-1440");
   ok(await ev(`${q("cs-st-slide")}.innerText`) === "2 / 3", "vẫn ở slide hai");
+
+  console.log("6b. PDF và ảnh");
+  s.put("in/bao-cao.pdf", pdf("Bao cao quy 4"));
+  fs.mkdirSync(s.at("in"), { recursive: true });
+  // Tệp nhị phân: chép thẳng, s.put chỉ ghi chữ.
+  fs.copyFileSync("public/icon-192.png", s.at("in/anh.png"));
+  await open("in/bao-cao.pdf");
+  ok(await wait(() => inPage("canvas"), 30000), "PDF dựng được trong khung cô lập");
+  ok(!await ev(`!!${q("cs-st-edit")}`), "PDF thì không có nút Chỉnh");
+  await sleep(800);
+  await shot("pdf-1440");
+  await open("in/anh.png");
+  ok(await wait(async () => (await inPage("img"))?.x > 0), "ảnh hiện trong khung");
+  await sleep(1500);
+  await shot("anh-1440");
 
   console.log("7. Cỡ màn hình, nền tối, toàn màn hình");
   await open("web/index.html");
