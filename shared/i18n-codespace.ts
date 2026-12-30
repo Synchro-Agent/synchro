@@ -471,7 +471,7 @@ export const CODESPACE_RULES_EN: [RegExp, (m: RegExpMatchArray) => string][] = [
 ];
 // Chữ giữ nguyên ở cả hai ngôn ngữ. Các câu lỗi CDP là văn bản của giao thức mà đường truyền thay CDP trả cho daemon
 // Prism đúng như Chrome trả (mã upstream so khớp nguyên chữ), nên không dịch.
-export const CODESPACE_SAME = ["Extra High", "Workspace, git, pull request", "Push ({n})",
+export const CODESPACE_SAME = ["Extra High", "{n} skill", "Workspace, git, pull request", "Push ({n})",
   "socket closed", "Invalid parameters", "Cannot find context with specified id",
   "Cannot find default execution context",
   "Execution context was destroyed.", "Target closed", "Uncaught", "Invalid arguments: should be exactly one string."];

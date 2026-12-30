@@ -52,6 +52,8 @@ export const LEV_POWERS_VI2EN: Record<string, string> = {
   "Mở Brain ‹Levitate›": "Open Brain",
   "Mở trang dự án": "Open the projects page",
   "Quản trị viên chưa cho phép": "Not allowed by the administrator",
+  "Không có connector nào khớp.": "No matching connector.",
+  "Chưa kết nối ứng dụng nào.": "No apps connected yet.",
   "Không có skill nào khớp.": "No matching skill.",
   "Chưa bật skill nào.": "No skill is turned on yet.",
   "Brain chưa có ghi chú nào.": "Brain has no notes yet.",

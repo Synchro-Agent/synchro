@@ -7,7 +7,7 @@ import { installA11y } from "../../a11y";
 import * as I from "../../icons";
 import type { AuthUser } from "../../auth";
 import { useCaps } from "../../capsclient";
-import { tf, tr, trc } from "../../i18n";
+import { tf, tr } from "../../i18n";
 import { lazyView } from "../../lazy";
 import { AppCtx, type AppApi } from "../../store";
 import { Confirm } from "../../modals";
@@ -85,7 +85,7 @@ export function PlaceView({ c, at, lead }: { c: SpaceCtx; at: Place; lead?: Reac
   }), [me, close]);
   const f = me?.perms.features;
   const exit = <button type="button" className="cs-icon" data-testid="cs-place-close"
-    aria-label={trc("Đóng", "codeSpace")} title={tr("Về phiên đang mở (Esc)")} onClick={close}>
+    aria-label={tr("Đóng")} title={tr("Về phiên đang mở (Esc)")} onClick={close}>
     <I.X size={16} /></button>;
   return (
     <AppCtx.Provider value={app}>
