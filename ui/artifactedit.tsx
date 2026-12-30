@@ -105,7 +105,7 @@ export default function ArtifactEdit({ art, ai, store, say, busy, onSave, onAsk,
           aria-label="Hoàn tác" data-tip="Hoàn tác" data-testid="ae-undo"><I.Restore size={16} /></button>
         <button type="button" className="icon-btn ae-flip" disabled={!can.redo}
           onClick={() => part.current?.back("redo")}
-          aria-label="Làm lại" data-tip="Làm lại" data-testid="ae-redo"><I.Restore size={16} /></button>
+          aria-label={trc("Làm lại", "artifact")} data-tip={trc("Làm lại", "artifact")} data-testid="ae-redo"><I.Restore size={16} /></button>
         <span className="ae-said" role="status">{busy ? tr("Chờ trả lời xong rồi lưu") : ""}</span>
         <button type="button" className="btn" onClick={drop} data-testid="ae-drop">
           {dirty ? tr("Bỏ thay đổi") : tr("Đóng")}</button>

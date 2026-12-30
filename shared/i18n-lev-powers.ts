@@ -31,7 +31,7 @@ export const LEV_POWERS_VI2EN: Record<string, string> = {
   "{done}/{total} phần": "{done}/{total} parts",
   "{n} phần": "{n} part|{n} parts",
   "chờ: {what}": "waiting for: {what}",
-  "Thành viên": "Members",
+  "Thành viên ‹codeSpace›": "Members",
   "Thử lại phần này": "Retry this part",
   "Làm lại phần “{t}” mà nhóm chưa xong{why}. Giữ nguyên các phần khác.":
     "Redo the part “{t}” that the team did not finish{why}. Keep the other parts as they are.",

@@ -109,7 +109,7 @@ function Members({ s, live, title }: { s: OrchState; live: boolean; title: (id: 
   const list = ORCH_ROLES.flatMap((r) => s.members.filter((m) => m.role === r));
   return (
     <div className="cs-wf-sec">
-      <div className="cs-mgroup-h">{tr("Thành viên")}</div>
+      <div className="cs-mgroup-h">{trc("Thành viên", "codeSpace")}</div>
       {list.map((m) => {
         const k = `${m.role}-${m.model}`, mine = s.tasks.filter((t) => t.model === m.model && t.role === m.role);
         const over = !live || !!s.ended, word = over && m.status === "idle" ? "" : said(m.status);

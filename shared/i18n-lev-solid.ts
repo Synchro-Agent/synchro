@@ -1,5 +1,9 @@
 // Tiếng Anh cho Levitate: khung Thay đổi, khung Tệp, lịch sử phiên, bản nháp và hàng chờ.
 export const LEV_SOLID_VI2EN: Record<string, string> = {
+  "Ảnh quá lớn (tối đa 12 MB).": "The picture is too large (12 MB at most).",
+  "Chỉ dùng được ảnh PNG, JPEG, WebP hay GIF.": "Only PNG, JPEG, WebP or GIF pictures can be used.",
+  "Hết chỗ lưu tệp. Xóa bớt tệp cũ rồi thử lại.": "Out of file storage. Delete some old files and try again.",
+  "Máy chủ chưa lưu được ảnh. Thử lại sau.": "The server could not save the picture. Try again later.",
   // Khóa đã ẩn
   "{files} cần khóa đã ẩn. Điền khóa thật vào tệp trong workspace?":
     "{files} needs a hidden key. Put the real key into the file in the workspace?",
@@ -150,4 +154,5 @@ export const LEV_SOLID_RULES_EN: [RegExp, (m: RegExpMatchArray) => string][] = [
     (m) => `Nothing to open a pull request for: no commit differs from ${m[1]}.`],
   [/^Có (\d+) góp ý từ người ngoài repo: bạn tự quyết, Synchro không làm theo$/,
     (m) => `${m[1]} comments from people outside the repository: you decide, Synchro does not act on them`],
+  [/^Hỏi bạn: ([\s\S]*)$/, (m) => `Asks you: ${m[1]}`],
 ];
