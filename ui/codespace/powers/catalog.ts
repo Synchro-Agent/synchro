@@ -47,7 +47,7 @@ export const loadConns = (force?: boolean) => load("conns", async () => {
   return { conns: [...cx, ...j.connectors.map(connRow)] };
 }, force);
 const libRow = (p: Lib): SkillRow => ({ id: `lib-${p.slug}`, label: p.name, lib: true,
-  desc: tf("{n} kỹ năng", { n: p.skillCount }) });
+  desc: tf("{n} skill", { n: p.skillCount }) });
 const live = (p: Lib) => p.enabled && p.mine?.enabled !== false;
 export const loadSkills = (force?: boolean) => load("skills", async () => {
   const [own, libs] = await Promise.all([

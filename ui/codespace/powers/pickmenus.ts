@@ -1,7 +1,7 @@
 "use client";
 // SPDX-License-Identifier: GPL-3.0-only (phần nối của Levitate với Obsidian Prism, xem ui/codespace/README.md)
-// Phần thêm của bảng @ và bảng /: tệp trong workspace, connector, ghi chú Brain, dự án sau @; kỹ năng và thư viện sau
-// /.
+// Phần thêm của hai bảng gõ nhanh. Sau @: tệp trong workspace, connector, ghi chú Brain, dự án. Sau /: kỹ năng và thư
+// viện kỹ năng.
 import { useEffect, useMemo, useState } from "react";
 import type { Feature } from "../../../shared/catalog";
 import { trc } from "../../i18n";
@@ -69,7 +69,7 @@ export function useSlashSkills(text: string, can: Can): SlashItem[] {
     const mine = matchRows(skills ?? [], q, 30, true), seen = new Set(mine.map((s) => s.id));
     const more = q.length > 1 ? (libs.rows ?? []).filter((s) => !seen.has(s.id)).slice(0, 10) : [];
     const all = [...mine.filter((s) => !s.lib), ...mine.filter((s) => s.lib), ...more];
-    return all.map((s) => ({ cmd: s.label, desc: s.desc || trc("Kỹ năng", "Levitate"),
+    return all.map((s) => ({ cmd: s.label, desc: s.desc || trc("Skill", "tên mục"),
       pick: { k: "skill", id: s.id, label: s.label },
       lib: s.lib }));
   }, [on, q, skills, libs.rows]);

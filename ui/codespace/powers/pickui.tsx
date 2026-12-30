@@ -17,8 +17,8 @@ export type SubKind = "conn" | "skill" | "note" | "project";
 export const SUBS: { k: SubKind; icon: ReactNode; label: () => string; place: PlaceKey; manage: () => string }[] = [
   { k: "conn", icon: <I.Connectors size={15} />, label: () => "Connector", place: "connectors",
     manage: () => tr("Quản lý connector") },
-  { k: "skill", icon: <I.Plugins size={15} />, label: () => trc("Kỹ năng", "Levitate"), place: "skills",
-    manage: () => tr("Mở kho kỹ năng") },
+  { k: "skill", icon: <I.Plugins size={15} />, label: () => trc("Skill", "tên mục"), place: "skills",
+    manage: () => tr("Mở Kho kỹ năng") },
   { k: "note", icon: <I.Brain size={15} />, label: () => trc("Ghi chú Brain", "Levitate"), place: "brain",
     manage: () => trc("Mở Brain", "Levitate") },
   { k: "project", icon: <I.Layers size={15} />, label: () => tr("Dự án"), place: "projects",
@@ -88,7 +88,11 @@ function Conns({ q, picks, onPick, say, leave }: SubProps) {
       onPick={() => onPick(p)}
       act={c.state === "login" &&
         <button type="button" className="cs-chip" data-testid="cs-pick-login" disabled={busy === c.id}
-        onClick={() => void login(c)}>{tr("Đăng nhập lại")}</button>} />;
+          onClick={(e) => {
+            // Nút tắt đi trong lúc chờ thì mất tiêu điểm, chữ gõ tiếp rơi vào ô soạn: đưa về ô tìm trước.
+            e.currentTarget.closest(".cs-pk-menu")?.querySelector("input")?.focus();
+            void login(c);
+          }}>{tr("Đăng nhập lại")}</button>} />;
   });
 }
 function Skills({ q, picks, onPick }: SubProps) {
@@ -99,7 +103,7 @@ function Skills({ q, picks, onPick }: SubProps) {
   if (!skills) return <Note>{tr("Đang tải…")}</Note>;
   const mine = matchRows(skills, q, 60), seen = new Set(mine.map((s) => s.id));
   const rows: SkillRow[] = [...mine, ...(q.trim().length > 1 ? more.rows ?? [] : []).filter((s) => !seen.has(s.id))];
-  if (!rows.length) return <Note>{q.trim() ? tr("Không có kỹ năng nào khớp.") : tr("Chưa bật kỹ năng nào.")}</Note>;
+  if (!rows.length) return <Note>{q.trim() ? tr("Không có skill nào khớp.") : tr("Chưa bật skill nào.")}</Note>;
   return rows.map((s) => {
     const p: Pick = { k: "skill", id: s.id, label: s.label };
     return <PickRow key={s.id} label={s.label} desc={s.desc} on={picks.some((x) => samePick(x, p))}

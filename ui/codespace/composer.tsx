@@ -353,7 +353,10 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
     ...(can("skills") ? ["skill" as const] : []),
     "note", ...(can("projects") ? ["project" as const] : [])];
   // Mở thư mục là việc của thanh ngữ cảnh (desk/deskbar.tsx ghi nó vào sổ lệnh); chụp màn hình dùng hộp chọn của macOS.
-  const mac = desk() ? { folder: () => commandItems().find((x) => x.k === "desk-folder")?.f(),
+  const mac = desk() ? { folder: () => {
+    const it = commandItems().find((x) => x.k === "desk-folder");
+    if (it) it.f(); else say(tr("Đợi lượt này xong rồi hãy đổi thư mục."));
+  },
     shot: () => void import("../desktop/plusmenu")
       .then((m) => m.deskCapture((f) => { a.addFiles(f); return undefined; }, say)) } : undefined;
   return (

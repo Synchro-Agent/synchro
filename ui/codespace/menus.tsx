@@ -124,7 +124,7 @@ export function PlusMenu({ onFiles, onUpload, onErr, mac, subs, ...picks }: {
             <Item icon={<I.Clip size={15} />} label={tr("Tải tệp lên")} onPick={pick(onUpload)} testid="cs-upload" />
             <Item icon={<I.Folder size={15} />} label={tr("Tải cả thư mục")}
               onPick={pick(() => dir.current?.click())} />
-            <Item icon={<I.Layers size={15} />} label={tr("Tải tệp .zip")} onPick={pick(() => zip.current?.click())} />
+            <Item icon={<I.Archive size={15} />} label={tr("Tải tệp .zip")} onPick={pick(() => zip.current?.click())} />
             <Item icon={<I.Alert size={15} />} label={tr("Dán log lỗi / stack trace")} onPick={pick(onErr)}
               testid="cs-paste-error" />
             {mac && <>

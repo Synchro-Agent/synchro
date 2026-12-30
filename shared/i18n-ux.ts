@@ -163,7 +163,7 @@ export const UX_VI2EN: Record<string, string> = {
   "trong {n} giờ": "in {n} h",
   "Máy chủ thư của {to} đã nhận thư ({sec} giây). Hãy mở hộp thư để chắc thư không vào Spam.": "The mail server for {to} accepted it ({sec} s). Open the inbox to be sure it didn't land in Spam.",
   "{users24} người trong 24 giờ, {users7} người trong 7 ngày. Lần cuối {ago}.": "{users24} people in 24 hours, {users7} in 7 days. Last {ago}.",
-  "{n} skill": "{n} skills",
+  "{n} skill": "{n} skill|{n} skills",
   "{n} từ": "{n} words",
   "{n} đang dựng": "{n} building",
   "{n} mục": "{n} items",

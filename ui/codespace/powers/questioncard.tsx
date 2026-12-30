@@ -129,7 +129,7 @@ export function QuestionCard({ id, qs, state, a, onSend }: {
           {tr("Quay lại")}</button>}
         <button type="button" className="cs-q-b" data-testid="cs-question-skip" disabled={off}
           onClick={() => send(null)}
-          title={tr("Model tự chọn phương án hợp lý nhất rồi làm tiếp")}>{tr("Bỏ qua")}</button>
+          title={tr("Model tự chọn phương án hợp lý nhất rồi làm tiếp")}>{trc("Bỏ qua", "thẻ hỏi")}</button>
         <span className="cs-q-sp" />
         {last ? (
           <button type="button" className="cs-q-b" data-primary data-testid="cs-question-send" disabled={off || !all}
