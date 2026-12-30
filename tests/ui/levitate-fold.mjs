@@ -121,6 +121,10 @@ try {
   s = await see();
   ok(s.line === "17 tệp đã đổi · 10 việc đã xong" && s.high === 28 && s.lines === 1 && !s.files && !s.plan && !s.tools,
     "xong: một dòng 28px, không còn hàng nào đứng", s);
+  const acts = () => t.ev(`[...document.querySelectorAll(".cs-fold-h > .cs-fold-a")].map((e) => { const c = getComputedStyle(e);
+    return [c.fontSize, c.fontWeight, c.color, e.innerText].join("|"); })`);
+  let a = await acts();
+  ok(a.length === 2 && a[0].replace("Xem lại", "") === a[1].replace("Đưa lên web", ""), "hai nút cuối dòng cùng một kiểu chữ", a);
   if (process.env.SHOTS) { await t.ev(`${vp}.scrollTop = 1e6`); await sleep(100); await t.shot("fold-done-1440"); }
   const first = s;
   await put(done, false, { key: 1 });
@@ -176,6 +180,8 @@ try {
   await put(bad, false, { key: 5 });
   s = await see();
   ok(s.line === "2 bước lỗi · 7/10 việc · 17 tệp đã đổi" && !s.files, "phần hỏng nói trước", s);
+  a = await acts();
+  ok(a.length === 1 && a[0].endsWith("Xem lại"), "lượt còn dở: chưa mời đưa lên web", a);
   ok(/npm test/.test(s.rest) && /npm run build/.test(s.rest) && /Việc số 8/.test(s.rest) && !/Việc số 7/.test(s.rest),
     "hàng hỏng và việc chưa xong ở lại, việc đã xong thì không", s.rest);
   if (process.env.SHOTS) await t.shot("fold-bad-1440");
@@ -188,7 +194,8 @@ try {
       await put(n, false, { key: `${w}${theme}${k}` });
       if (k === "done") { await click("cs-fold-line"); await t.ev(`${vp}.scrollTop = 1e6`); await sleep(100); }
       s = await see();
-      ok(!s.over && s.lines === 1, `không tràn: ${lang} ${theme} ${w} ${k}`, s);
+      const cut = await t.ev(`(() => { const e = document.querySelector(".cs-fold-l"); return e.scrollWidth > e.clientWidth; })()`);
+      ok(!s.over && s.lines === 1 && !cut, `không tràn, dòng đọc đủ chữ: ${lang} ${theme} ${w} ${k}`, { ...s, cut });
       if (lang === "en") ok(s.line === (k === "bad" ? "2 steps failed · 7/10 tasks · 17 files changed"
         : "17 files changed · 10 tasks done"), "tiếng Anh", s.line);
       if (process.env.SHOTS) await t.shot(`fold-${k}-${lang}-${theme}-${w}`);

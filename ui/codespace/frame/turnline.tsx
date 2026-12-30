@@ -141,7 +141,8 @@ export function TurnLine({ n, fold, team, open, setOpen, onReview, sid, tool, te
             onClick={() => onReview(files[0].path, n.id)}>{tr("Xem lại")}</button>
         )}
         <TurnPreview n={n} sid={sid} />
-        <TurnShip n={n} sid={sid} />
+        {/* Lượt còn phần hỏng hay dở dang thì chưa mời đưa lên web; vẫn làm được từ khung Xem trước. */}
+        {!fold.bad && <TurnShip n={n} sid={sid} />}
       </div>
       {fold.bad && !open && (
         <div className="cs-fold-rest" data-testid="cs-fold-rest">

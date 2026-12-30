@@ -127,8 +127,10 @@ html[data-desktop][data-ag-cs-sidebar="on"][data-ag-cs-sidebar-collapsed="1"]:no
 .cs-fold-t>svg{flex:none;opacity:.7;transition:transform .12s}
 .cs-fold-t[aria-expanded="true"]>svg{transform:rotate(90deg)}
 .cs-fold[data-bad] .cs-fold-l>span:first-child{color:var(--foreground)}
-.cs-turn .cs-fold-a{font-weight:400!important;color:var(--muted-foreground)!important}
-.cs-turn .cs-fold-a:hover{color:var(--foreground)!important}
+/* Prism tô riêng nút Xem lại (chữ đậm hơn, nhỏ hơn): hai nút cạnh nhau phải cùng một kiểu. */
+html[data-code-space]:not(#_) .cs-fold-h>.cs-fold-a{font-weight:400!important;font-size:12.5px!important;
+  padding:0 8px!important;color:var(--muted-foreground)!important}
+html[data-code-space]:not(#_) .cs-fold-h>.cs-fold-a:hover{color:var(--foreground)!important}
 .cs-fold-a{flex:none;height:26px;padding:0 8px;border:0;border-radius:8px;background:none;color:inherit;font:inherit;
   font-size:12.5px;cursor:pointer}
 :is(.cs-fold-t,.cs-fold-a,.cs-changed-more):hover{background:color-mix(in srgb,var(--foreground) 6%,transparent);
