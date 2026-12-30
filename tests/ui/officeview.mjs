@@ -160,7 +160,7 @@ const PORT = 9361;
 const chrome = spawn(process.env.CHROME_PATH ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", ["--headless=new", `--remote-debugging-port=${PORT}`, `--user-data-dir=${PROF}`, "--no-first-run", "--no-default-browser-check", "about:blank"], { stdio: "ignore" });
 const quit = (c) => { chrome.kill(); srv.close(); console.log(`\nKết quả: ${pass} đạt, ${fail} lỗi`); process.exit(c); };
 chrome.on("error", () => { console.log("  (bỏ qua: máy không có Chrome)"); srv.close(); process.exit(0); });
-let ver; for (let i = 0; i < 50 && !ver; i++) { await sleep(200); ver = await fetch(`http://127.0.0.1:${PORT}/json/version`).then((r) => r.json()).catch(() => null); }
+let ver; for (let i = 0; i < 300 && !ver; i++) { await sleep(200); ver = await fetch(`http://127.0.0.1:${PORT}/json/version`).then((r) => r.json()).catch(() => null); }
 const ws = new WebSocket(ver.webSocketDebuggerUrl); await new Promise((r) => ws.addEventListener("open", r));
 let seq = 0; const waits = new Map(), errors = [];
 ws.addEventListener("message", (e) => { const m = JSON.parse(e.data); if (m.id && waits.has(m.id)) { const [a, b] = waits.get(m.id); waits.delete(m.id); m.error ? b(new Error(m.error.message)) : a(m.result); } else if (m.method === "Runtime.exceptionThrown") errors.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text); });

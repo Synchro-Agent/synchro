@@ -31,7 +31,7 @@ const chrome = spawn(process.env.CHROME_PATH ?? (process.platform === "darwin" ?
   ["--headless=new", `--remote-debugging-port=${CDP}`, `--user-data-dir=${PROF}`, "--window-size=1440,900", "--no-first-run", "--no-default-browser-check", "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", "about:blank"], { stdio: "ignore" });
 // Lỗi giữa chừng (máy giả lập tắt, hết giờ chờ…) vẫn đóng Chrome: Chrome bị bỏ lại giữ cổng và làm treo bộ chạy sau dùng cùng cổng.
 process.on("exit", () => { try { chrome.kill(); } catch {} });
-let ver; for (let i = 0; i < 50 && !ver; i++) { await sleep(200); ver = await fetch(`http://127.0.0.1:${CDP}/json/version`).then((r) => r.json()).catch(() => null); }
+let ver; for (let i = 0; i < 300 && !ver; i++) { await sleep(200); ver = await fetch(`http://127.0.0.1:${CDP}/json/version`).then((r) => r.json()).catch(() => null); }
 const ws = new WebSocket(ver.webSocketDebuggerUrl);
 await new Promise((r) => ws.addEventListener("open", r));
 let seq = 0; const waits = new Map();
