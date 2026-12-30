@@ -98,7 +98,8 @@ await P("Page.addScriptToEvaluateOnNewDocument", { source: `(() => {
   };
   window.fetch = async (...a) => {
     const r = await f0(...a), p = String(a[0]);
-    const scribe = { token: "t", url: el + "/speech-to-text/realtime" };
+    const scribe = { token: "t", url: el + "/speech-to-text/realtime", model: "scribe_v2_realtime",
+      params: { include_timestamps: "true", include_language_detection: "true" } };
     if (p.includes("/api/speech/live/token")) return r.ok ? r : Response.json(scribe);
     if (!p.endsWith("voice/session") && !p.endsWith("agent/session")) return r;
     if (forced) return Response.json(forced);
@@ -317,7 +318,7 @@ const CASES = {
     await quiet("rời khi đang ghi âm");
     await tool("Chép lời", "Từ tệp");
     await click(".sx-kept button", "Dùng");
-    await need(`/Ghi âm/.test(document.querySelector(".sx-src")?.textContent ?? "")`, "bản ghi dở thành tệp nguồn");
+    await need(`/Ghi âm/.test(document.querySelector(".sx-deck .sx-dh")?.textContent ?? "")`, "bản ghi dở thành tệp nguồn");
     ok(true, "quay lại: dùng được bản ghi dở");
   },
   "ghi âm: tải lại trang giữa chừng": async () => {

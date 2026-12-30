@@ -155,7 +155,7 @@ const ITEMS = () => [
   item("c1", "changer", "ghi-am-sang.m4a", 15, { seed: 2, meta: { voiceName: "Hoàng Nam" } }),
   item("i1", "isolate", "quan-ca-phe.m4a", 15, { seed: 3 }),
   item("m1", "music", "Lo-fi ấm, piano, mưa ngoài cửa sổ", 30, { seed: 4, ago: DAY }),
-  item("x1", "sfx", "Mưa rào trên mái tôn", 6, { seed: 5, ago: 2 * DAY }),
+  item("x1", "sfx", "Mưa rào trên mái tôn", 6, { seed: 5, ago: 2 * DAY, meta: { dur: undefined, duration: 6 } }),
   item("t1", "stt", "hop-tuan.m4a", 18, { seed: 1, ago: 3600_000, meta: { lang: "vie", prob: .98,
     speakers: ["speaker_0", "speaker_1"], preview: TALK[0][1] } }),
   item("a1", "call", "Lễ tân phòng khám · 29/12", 62, { ago: DAY, top: { url: null, mime: null } }),
@@ -417,6 +417,9 @@ export const LAYOUT = `(() => { const r = [],
       r.push("chữ bị cắt: " + e.textContent.slice(0, 34)); }
   for (const e of document.querySelectorAll(".sx-hr small"))
     if (V(e) && e.offsetHeight > 30) r.push("hàng gần đây gãy dòng: " + e.textContent.slice(0, 24));
+  for (const e of document.querySelectorAll(".sx-deck .sx-play")) { const b = V(e); if (!b) continue;
+    const at = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+    if (at && !e.contains(at)) r.push("nút phát bị phủ bởi " + (at.className || at.tagName)); }
   const m = document.querySelector(".sx-act .sx-btn"); if (m && V(m)) { const b = V(m);
     if (b.bottom > innerHeight || b.right > innerWidth) r.push("nút chính ngoài màn"); }
   for (const e of document.querySelectorAll(".sx-act .sx-btn,.sx-tab,.sx-tb,.sx-seg button,.sx-verbs button,.sx-btn"))
