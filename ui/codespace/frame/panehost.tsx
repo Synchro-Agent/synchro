@@ -5,10 +5,11 @@
 // Desktop bên trong nó chọn máy Mac hay đám mây. Khung của app (terminal, tệp, thay đổi, Xcode… của máy Mac) hiện ngay
 // trong khung này qua MacSlot. Vỏ ngoài mang móc của ứng dụng gốc mà Prism trang trí (tiling-splitter, .agy-aux-tab,
 // toggle-maximize-pane, agy-inset-shell, sidecar-iframe).
+import dynamic from "next/dynamic";
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 import * as I from "../../icons";
 import { tr, trc } from "../../i18n";
-import { BrowserPane, docTitle, FilesPane, TerminalPane, useFileDocs } from "../../codepanes";
+import { docTitle, FilesPane, TerminalPane, useFileDocs } from "../../codepanes";
 import type { PanelId } from "../../../shared/desktop/webapi";
 import { MenuItem, MenuList } from "../desk/menu";
 import { Popper, useMenu } from "../menus";
@@ -18,6 +19,8 @@ import { PANES, type PaneDef, type PaneKey } from "./panes";
 import type { SpaceCtx } from "./spacectx";
 import { useSlot } from "./useslot";
 
+// Khung trình duyệt kéo theo các bước ghép Chrome của người dùng: chỉ tải khi mở.
+const BrowserWork = dynamic(() => import("../machine/browserwork").then((m) => m.BrowserWork), { ssr: false });
 const paneIcon = (d: PaneDef, size: number) => <I.Icon name={d.icon} size={size} />;
 
 /** Một thẻ của dải: hình, tên, nút đóng. raw: tên riêng (tệp, trang), không đi qua bộ dịch. */
@@ -103,7 +106,7 @@ function Body({ d, w, sid, c, hold }: { d: PaneDef; w: Workspace; sid: number; c
   return (
     <div className="cs-pane-in" data-testid={`cs-pane-in-${d.k}`} hidden={!active}>
       {panel ? active && <MacSlot key={sid} panel={panel} name={trc(d.label, "khung")} hold={hold} />
-        : d.View && <d.View sid={sid} active={active} say={c.say} arg={w.args[d.k]} c={c} />}
+        : d.View && <d.View sid={sid} active={active} say={c.say} arg={w.args[d.k]} c={c} hold={hold} />}
     </div>
   );
 }
@@ -189,7 +192,7 @@ export function PaneHost({ w, c, onFix, rail, over }: {
           )}
           {sid !== null && own("browser") && (
             <div data-testid="sidecar-iframe-slot" className="cs-pane-in" hidden={w.pane !== "browser"}>
-              <BrowserPane sid={sid} visible={w.pane === "browser"} say={say}
+              <BrowserWork c={c} sid={sid} visible={w.pane === "browser"} cloud={w.status?.available !== false}
                 autoOpen={w.autoBrowser} setAutoOpen={w.setAutoBrowser} goto={w.goto}
                 onGoto={() => w.setGoto("")} /></div>
           )}

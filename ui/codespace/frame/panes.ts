@@ -17,6 +17,8 @@ export type PaneKey = "preview" | "changes" | "files" | "terminal" | "browser" |
 export type PaneCtx = { desk: boolean; folder: boolean; cloud: boolean; panels: PanelId[] };
 export type PaneProps = {
   sid: number | null; active: boolean; say: (m: string) => void; arg?: unknown; c: SpaceCtx;
+  /** Đang kéo đổi bề rộng khung: khung của app (useSlot) tạm ẩn rồi đặt lại một lần. */
+  hold: boolean;
 };
 export type PaneDef = {
   k: PaneKey; label: string; icon: IconName; when: (c: PaneCtx) => boolean;
@@ -30,7 +32,7 @@ export const PANES: PaneDef[] = [
   changesPane,
   { k: "terminal", label: "Terminal", icon: "Terminal", mac: "terminal", when: () => true },
   { k: "files", label: "Tệp", icon: "Folder", mac: "files", when: () => true },
-  { k: "browser", label: "Trình duyệt", icon: "Globe", when: (c) => !c.folder || c.cloud },
+  { k: "browser", label: "Trình duyệt", icon: "Globe", when: () => true },
   { k: "xcode", label: "Xcode", icon: "Cube", mac: "simulator", when: (c) => has(c, "simulator") },
   screenPane,
   dataPane,
