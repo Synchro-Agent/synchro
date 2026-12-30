@@ -79,7 +79,10 @@ console.log("Nút +");
     "kỹ năng và thư viện đang bật; cái đang tắt, đang ẩn không hiện", r);
   await click(row("viet-test")); await click(row("Độ bền"));
   await click(`${pop}.querySelector(".cs-pk-h button")`);
-  await sub("note"); await listed("Khách quen"); await click(row("Khách quen"));
+  await sub("note"); await listed("Khách quen");
+  r = (await rows()).find((x) => x.n === "Khách quen");
+  ok(r?.d === "Danh sách khách đặt nhiều ở Hải Âu, tệp khach_quen.csv", "đoạn đầu ghi chú không lẫn dấu markdown", r);
+  await click(row("Khách quen"));
   await click(`${pop}.querySelector(".cs-pk-h button")`);
   await sub("project"); await listed("Hải Âu"); await click(row("Hải Âu"));
   ok(!(await ev(`!!${pop}`)) && /Hải Âu/.test(await text(tid("cs-proj-chip"))),

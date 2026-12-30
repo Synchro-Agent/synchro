@@ -39,7 +39,7 @@ export function memory(o = {}) {
       skill("tat-roi", "Đang tắt", { enabled: false })],
     libs: [lib("do-ben", "Độ bền", 4), lib("an-di", "Đã ẩn", 2, { mine: { enabled: false } })],
     notes: [{ title: "Quy ước đặt tên", kind: "topic", snippet: "Tên bảng số ít" },
-      { title: "Khách quen", kind: "note", snippet: "Danh sách khách đặt nhiều" }],
+      { title: "Khách quen", kind: "note", snippet: "_Danh sách_ **khách** đặt nhiều ở [[Hải Âu]], tệp khach_quen.csv" }],
     sessions: new Map(), ...o,
   };
 }

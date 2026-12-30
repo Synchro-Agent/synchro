@@ -86,10 +86,15 @@ function useFound<T>(on: boolean, q: string, ask: (q: string) => Promise<T[]>):
   return { ...st, again: () => { setSt({ rows: null, bad: false }); setN((x) => x + 1); } };
 }
 export type NoteRow = { id: string; label: string; desc?: string };
+/** Đoạn đầu ghi chú là markdown thô: hàng một dòng chỉ cần chữ, bỏ dấu liên kết, đậm, nghiêng, tiêu đề. */
+const plain = (s: string) => s.replace(/!?\[\[(?:[^\]|]*\|)?([^\]|]*)\]\]/g, "$1")
+  .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+  .replace(/[*`]+|~~|(^|\s)(?:#{1,6}|>|-)(?=\s)/g, "$1").replace(/(^|\s)_+(?=\S)|(\S)_+(?=\s|$)/g, "$1$2")
+  .replace(/\s+/g, " ").trim();
 /** Ghi chú Brain khớp chữ đang gõ; ô trống thì các ghi chú mới sửa. */
 export const useNotes = (on: boolean, q: string) => useFound<NoteRow>(on, q, async (x) => (await get<{
   results: { title: string; snippet?: string }[] }>(`/api/brain?q=${encodeURIComponent(x.slice(0, 200))}`)).results
-  .map((r) => ({ id: r.title, label: r.title, desc: r.snippet?.slice(0, 160) })));
+  .map((r) => ({ id: r.title, label: r.title, desc: r.snippet && plain(r.snippet).slice(0, 160) })));
 /** Thư viện từ danh mục lớn không nằm trong danh sách tải sẵn: hỏi máy chủ khi đã gõ hai chữ. */
 export const useLibs = (on: boolean, q: string) => useFound<SkillRow>(on && q.trim().length > 1, q,
   async (x) => (await get<{
