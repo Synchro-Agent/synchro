@@ -429,6 +429,10 @@ try {
         lab.reset(); await t.size(w, h, w < 500);
         await SCREENS[k]();
         for (const e of await t.ev(LAYOUT)) all.push(`${k} ${w}: ${e}`);
+        // Khung cuộn dọc mà lắc được sang ngang: có thứ rộng hơn cột.
+        for (const e of await t.ev(`[...document.querySelectorAll(".sx, .sx *")].filter((x) =>
+          /auto|scroll/.test(getComputedStyle(x).overflowY) && x.scrollWidth > x.clientWidth + 1)
+          .map((x) => x.className + " " + (x.scrollWidth - x.clientWidth))`)) all.push(`${k} ${w}: lắc ngang ${e}`);
         if (process.env.SHOTS) for (const th of ["dark", "light"]) {
           await t.theme(th); await sleep(400); await t.shot(`${k}-${w}-${th}`);
         }
