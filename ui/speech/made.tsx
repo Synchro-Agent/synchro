@@ -8,6 +8,7 @@ import { PhIcon } from "../phicon";
 import { useApp } from "../store";
 import { userScope } from "../userscope";
 import { ago, api, del, fmtDur, itemTitle, langLabel, useItems, type Item } from "./client";
+import { fmtClockOf } from "../../shared/speech/fmt";
 import type { ItemExtra } from "../../shared/types/speechfollow";
 import type { DeckProps, Lane } from "./deck";
 import { useFrameInfo } from "./frame";
@@ -83,6 +84,8 @@ const when = (t: number) => {
     ? d.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" })
     : d.toLocaleDateString(locale(), { day: "numeric", month: "numeric" });
 };
+/** Dưới một giây thì ghi cả phần mười, để tiếng động ngắn không thành 0:00 hay 0:01. */
+const lasts = (sec?: number) => (!sec ? "" : sec < 1 ? fmtClockOf(sec, sec, locale()) : fmtDur(sec));
 /** Điều đáng biết nhất về một bản, ngoài tên: giọng, số người nói, thứ tiếng, số phần. */
 const gist = ({ meta: m }: Item) => (m.voiceName ? String(m.voiceName)
   : Array.isArray(m.speakers) && m.speakers.length > 1 ? tf("{n} người nói", { n: m.speakers.length })
@@ -101,7 +104,7 @@ export function Recent({ kinds, icon, title = "Gần đây", onOpen, take = 4 }:
           <small className="cut" data-notr>{gist(it)}</small>
           {plays(it) && (it.meta as ItemExtra).peaks?.length
             ? <Mini peaks={(it.meta as ItemExtra).peaks!} sec={secOfItem(it) ?? 0} /> : <span />}
-          <small className="num">{secOfItem(it) ? fmtDur(secOfItem(it)!) : ""}</small>
+          <small className="num">{lasts(secOfItem(it))}</small>
           <small className="num">{when(it.createdAt)}</small></button>))}
     </>
   );

@@ -3,10 +3,10 @@
 // danh mục, định dạng tệp, và ô giọng ở đầu giá kèm danh sách đầy đủ.
 import { useEffect, useState } from "react";
 import { usePref } from "../store";
-import { tf, tr, trc, untranslated } from "../i18n";
+import { locale, tf, tr, trc, untranslated } from "../i18n";
 import { PhIcon } from "../phicon";
 import type { Cost, Swap, ToolKey } from "../../shared/types/speechfollow";
-import { fmtNum, useMyVoices, type Voice } from "./client";
+import { useMyVoices, type Voice } from "./client";
 import { Extras, FormatRow, H2, ModelRow, SwapNote, type Values } from "./controls";
 import { seedOf } from "../../shared/speech/follow/seed";
 import { creditsFor, extraValues, savedModel, toolInfo, useCatalogState } from "./follow";
@@ -20,7 +20,7 @@ const swapText = (s: Swap) => tf(s.why === "plan" ? "Gói hiện tại không d�
     : "{from} đã ngừng, đã chuyển sang {to}.", { from: seedOf(s.from)?.name ?? s.from, to: s.to });
 /** "MP3 44,1 kHz · 128 kbps", "PCM 48 kHz (thô)": danh mục viết theo tiếng Việt, đổi dấu thập phân
  *  và phần trong ngoặc. */
-const fileType = (label: string) => label.replace(/(\d+),(\d+)/, (_, a, b) => fmtNum(Number(`${a}.${b}`)))
+const fileType = (label: string) => label.replace(/(\d+),(\d+)/, (_, a, b) => Number(`${a}.${b}`).toLocaleString(locale()))
   .replace(/\((.+)\)$/, (_, w: string) => `(${tr(w)})`);
 /** Model, thông số mới và định dạng của một công cụ. fields: phần gửi kèm lời gọi. */
 export function useModel(tool: ToolKey) {
