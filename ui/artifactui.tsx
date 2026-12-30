@@ -497,7 +497,7 @@ function DeckView({ art, ai, onError, onMsg, ctl, store, loc, start, onUp }: { a
  */
 const DECK_EVERY = 2000;
 // Khung không báo gì (mã trong slide lỗi): vẫn thay sau chừng này để không đứng mãi ở bản cũ.
-const DECK_WAIT = 9000;
+const DECK_WAIT = 9000, DECK_PAINT = 160;
 function LiveDeck({ deck, live, title, at }: {
   deck: PartialDeck; live: boolean; title: string; at: React.RefObject<number>;
 }) {
@@ -685,15 +685,16 @@ export function ArtifactPanel({
   const slideAt = useRef(0);
   // Viết xong thì khung của cả bộ còn phải nạp ảnh, có khi vài giây: giữ slide đang xem tới lúc nó vẽ xong, không để
   // khung trắng xen vào giữa. Khung không báo (mã trong slide lỗi) thì cũng thôi giữ sau DECK_WAIT.
-  const [held, setHeld] = useState<{ ident: string; deck: PartialDeck } | null>(null);
-  const drop = useCallback(() => setHeld(null), []);
-  const holding = !partial && art.complete && held?.ident === art.ident ? held.deck : null;
+  // up: bản đầy đủ đã báo xong nhưng trình duyệt còn cần vài khung hình để tô, nên nó hiện bên dưới DECK_PAINT rồi mới lộ.
+  const [held, setHeld] = useState<{ ident: string; deck: PartialDeck; up?: boolean } | null>(null);
+  const deckUp = useCallback(() => setHeld((h) => h && { ...h, up: true }), []);
+  const holding = !partial && art.complete && held?.ident === art.ident ? held : null;
   useEffect(() => { if (partial) setHeld({ ident: art.ident, deck: partial }); }, [partial, art.ident]);
   useEffect(() => {
     if (!holding) return;
-    const t = setTimeout(drop, DECK_WAIT);
+    const t = setTimeout(() => setHeld(null), holding.up ? DECK_PAINT : DECK_WAIT);
     return () => clearTimeout(t);
-  }, [holding, drop]);
+  }, [holding]);
   const showCode = tab === "code" || !runnable || (!art.complete && !partial);
   const deck = art.complete && isDeck(art);
   // Tab Mã: tô màu cú pháp (Shiki, tải chậm) khi artifact đã viết xong; đang viết thì chữ đơn sắc như cũ.
@@ -896,10 +897,11 @@ Yêu cầu: ${req.trim()}`);
               onFix={() => onApplyFix?.(art, f)} onSkip={() => setSkip((x) => new Set(x).add(`${ver}:${f.line_start}:${f.title}`))} />)}</Fragment>;
           })}{!art.complete && live && <div className="art-caret"><span />▍</div>}</pre>
         ) : partial || deck ? (<>
-          {(partial || holding) && <LiveDeck key={art.ident} deck={(partial ?? holding)!} live={!!live || !!holding}
-            title={art.title} at={slideAt} />}
-          {deck && !partial && <div className={holding ? "deck-wait" : "deck-up"}>
-            <DeckView key={reload} start={slideAt} onUp={drop} art={art} ai={ai} onError={setErr} onMsg={onMsg}
+          {(partial || holding) && <div className="deck-hold"><LiveDeck key={art.ident} title={art.title} at={slideAt}
+            deck={partial ?? holding!.deck} live={!!live || !!holding} /></div>}
+          {deck && !partial && <div inert={!!holding}
+            className={holding ? `deck-under${holding.up ? "" : " wait"}` : "deck-up"}>
+            <DeckView key={reload} start={slideAt} onUp={deckUp} art={art} ai={ai} onError={setErr} onMsg={onMsg}
               ctl={(s) => { send.current = s; }} store={conv ? { art: { conv, ident: art.ident } } : undefined}
               loc={!!onAsk} />
           </div>}

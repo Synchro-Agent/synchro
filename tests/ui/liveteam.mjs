@@ -121,9 +121,9 @@ try {
   // Khung nhìn thấy phải luôn là khung đã vẽ xong (đã báo số slide), kể cả lúc chuyển sang bản đầy đủ.
   await t.until(seen, 12000);
   await t.ev(`window.__blank = 0; window.__on = true; (function f() {
-    const e = [...document.querySelectorAll(".deck-stage iframe")]
-      .filter((x) => getComputedStyle(x).visibility === "visible");
-    if (e.length !== 1 || !window.__drawn.has(e[0].contentWindow)) window.__blank++;
+    const b = document.querySelector(".deck-stage").getBoundingClientRect();
+    const e = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2);
+    if (e?.tagName !== "IFRAME" || !window.__drawn.has(e.contentWindow)) window.__blank++;
     if (window.__on) requestAnimationFrame(f); })()`);
   await art(`${deck(5)}</body></html>`, true, false);
   ok(await t.until(`document.querySelector(".deck-count")?.textContent.replace(/\\s+/g, " ").includes("2 / 5")`, 15000),
