@@ -18,16 +18,14 @@ import { Week } from "./week";
 
 // Việc mẫu: bấm để điền ô giao việc rồi sửa cho đúng ý mình. when: giờ hay nhịp nói trong câu, chỉ để đọc lướt.
 const EXAMPLES = [
-  { when: "08:30", label: "Giá cổ phiếu mỗi sáng", text: "Thứ Hai đến thứ Sáu lúc 8h30 sáng, tra giá cổ phiếu FPT và "
-    + "VNM (giá đóng cửa hôm trước, khối lượng, tin mới), phân tích xu hướng và đưa ra gợi ý giao dịch kèm lý do và "
-    + "rủi ro" },
-  { when: "07:00", label: "Repo GitHub hay → skill", text: "Mỗi ngày lúc 7h sáng, lên GitHub tìm những repo mới có ý "
-    + "tưởng hay, tốt, đột phá ở mọi lĩnh vực, phân tích từng repo và chuyển repo đáng giá nhất thành skill (hỏi tôi "
-    + "trước khi tạo skill)" },
-  { when: "07:00", label: "Bản tin AI buổi sáng", text: "Mỗi ngày 7h sáng tóm tắt 5 tin công nghệ và AI quan trọng "
-    + "nhất trong 24 giờ qua, mỗi tin một đoạn ngắn kèm nguồn" },
-  { when: 6, label: "Theo dõi giá sản phẩm", text: "Mỗi 6 giờ kiểm tra giá iPhone 17 Pro 256GB ở các nhà bán lẻ lớn "
-    + "tại Việt Nam, so với lần trước và báo rõ nơi nào đang rẻ nhất" },
+  { when: "08:30", label: "Giá cổ phiếu mỗi sáng",
+    text: "8h30 sáng các ngày làm việc, tra giá FPT và VNM, nêu xu hướng rồi gợi ý mua bán kèm lý do và rủi ro" },
+  { when: "07:00", label: "Bản tin AI buổi sáng",
+    text: "7h sáng mỗi ngày, tóm tắt 5 tin công nghệ và AI quan trọng nhất trong 24 giờ qua, kèm nguồn" },
+  { when: "07:15", label: "Repo GitHub hay thành skill",
+    text: "7h15 sáng mỗi ngày, tìm repo GitHub mới đáng chú ý, chuyển repo hay nhất thành skill, hỏi trước khi tạo" },
+  { when: 6, label: "Theo dõi giá sản phẩm",
+    text: "Mỗi 6 giờ kiểm tra giá iPhone 17 Pro 256GB ở các nhà bán lẻ lớn tại Việt Nam, báo nơi rẻ nhất" },
 ] as const;
 
 /** Kế hoạch đang xem. guess: không model nào trả lời, lịch chỉ là phỏng đoán từ câu đã viết. kept: mở lại phần dở. */
@@ -145,7 +143,8 @@ function PlanPane({ s, now, say, onClose }: { s: State; now: Doing; say: NewProp
         onClick={() => void s.save(true)}>
         {s.busy === "run" ? <Spinner className="art-spin sm" /> : <I.Play size={14} />}{tr("Tạo và chạy thử")}</button>}
       <span className="au-gap" />
-      <button type="button" className="btn ghost" disabled={!!s.busy} onClick={s.drop}>{tr("Viết lại")}</button>
+      <button type="button" className="btn ghost" disabled={!!s.busy} onClick={s.drop}>
+        {trc("Viết lại", "autopilot")}</button>
     </>}>
     {now.kept && <p className="auj-kept">{tr("Đã mở lại phần bạn đang gõ dở.")}{" "}
       <button type="button" className="auj-lk" onClick={s.drop}>{tr("Bỏ phần này")}</button></p>}
@@ -158,13 +157,13 @@ function PlanPane({ s, now, say, onClose }: { s: State; now: Doing; say: NewProp
 export function NewPane(p: NewProps) {
   const s = useNew(p);
   if (s.now) return <PlanPane s={s} now={s.now} say={p.say} onClose={p.onClose} />;
-  return <Pane onClose={p.onClose} title={tr("Việc mới")}
+  return <Pane onClose={p.onClose} title={trc("Việc mới", "autopilot")}
     meta={tr("Viết như nhắn cho một người trợ lý: làm gì và khi nào")}><Writer s={s} focus /></Pane>;
 }
 /** Lần đầu vào, chưa có việc và kết quả nào: ô giao việc ở giữa trang, lên kế hoạch xong thì tờ việc thay vào đó. */
 export function FirstRun(p: NewProps) {
   const s = useNew(p);
-  if (s.now) return <PlanPane s={s} now={s.now} say={p.say} />;
+  if (s.now) return <div className="auj-plan"><PlanPane s={s} now={s.now} say={p.say} /></div>;
   return <div className="auj-first">
     <h2>{tr("Giao một việc, Synchro tự làm đúng giờ")}</h2>
     <p>{tr("Kể cả khi bạn tắt tab hay gập máy. Việc cần quyết, Synchro hỏi bạn trước.")}</p>

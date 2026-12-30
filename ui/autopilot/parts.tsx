@@ -38,7 +38,7 @@ export const Asks = ({ asks, go }: { asks: Proposal[]; go: Go }) => asks.map((a)
   st={ASKED[a.status][1]} sub={tr(ASKED[a.status][0])} label={tr("Xem")} onGo={() => go.need(a.id)} />);
 
 export const Facts = ({ rows }: { rows: [string, ReactNode][] }) => (rows.length ? <dl className="auj-kv">
-  {rows.map(([k, v], i) => <Fragment key={i}><dt>{tr(k)}</dt><dd>{v}</dd></Fragment>)}</dl> : null);
+  {rows.map(([k, v], i) => <Fragment key={i}><dt>{k}</dt><dd>{v}</dd></Fragment>)}</dl> : null);
 
 /** Nút gửi lệnh: khóa tới khi máy chủ trả lời, bấm đúp không gửi hai lệnh. */
 export function Send({ onSend, icon, dark, ghost, label, off }: {

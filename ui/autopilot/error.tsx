@@ -2,7 +2,7 @@
 // Lần chạy chưa xong: đã làm gì ra bên ngoài, đã thử lại chưa, bao giờ chạy tiếp, và nút sửa được đúng lỗi đó.
 import { useState } from "react";
 import { failInfo, failLine } from "../../shared/taskerr";
-import { tf, tr } from "../i18n";
+import { tf, tr, trc } from "../i18n";
 import * as I from "../icons";
 import { lazyView } from "../lazy";
 import { AUTO, modelName } from "../models";
@@ -37,7 +37,7 @@ export function ErrorPane({
       {login ? <SignIn dark /> : again && task && <Send dark label={tr("Chạy lại")} icon={<I.Retry size={16} />}
         onSend={() => onRetry(task)} />}
       {task && !(login && task.model === AUTO) && <button type="button" className="btn"
-        onClick={() => go.job(task.id, "model")}>{tr("Đổi model")}</button>}
+        onClick={() => go.job(task.id, "model")}>{trc("Đổi model", "autopilot")}</button>}
       {onSkip && <><span className="au-gap" /><Send ghost label={tr("Bỏ qua")} onSend={onSkip} /></>}
     </>}>
     <Past runs={runs} cur={x.run} go={go} />
@@ -45,11 +45,11 @@ export function ErrorPane({
     <Note x={x} skip={SAID_IN_FACTS} />
     {more && <p className="auj-cons" data-notr>{more}</p>}
     <Facts rows={[
-      ...(n ? [["Đã tự thử lại", tries(n)] as [string, string]] : []),
-      ...(did.length ? [["Đã làm ra bên ngoài", <span key="d" data-notr>{did.join(", ")}
+      ...(n ? [[tr("Đã tự thử lại"), tries(n)] as [string, string]] : []),
+      ...(did.length ? [[tr("Đã làm ra bên ngoài"), <span key="d" data-notr>{did.join(", ")}
         <small>{tr("Synchro không tự chạy lại để tránh làm hai lần.")}</small></span>] as [string, React.ReactNode]]
-        : x.end ? [["Đã làm ra bên ngoài", tr("Chưa gửi hay sửa gì")] as [string, string]] : []),
-      ...(next ? [["Lần tới theo lịch",
+        : x.end ? [[tr("Đã làm ra bên ngoài"), tr("Chưa gửi hay sửa gì")] as [string, string]] : []),
+      ...(next ? [[tr("Lần tới theo lịch"),
         `${zoneWhen(task!.schedule.tz, next)}, ${tr("vẫn chạy như thường")}`] as [string, string]] : []),
     ]} />
     {detail && <><button type="button" className="auj-lk auj-raw" aria-expanded={raw} onClick={() => setRaw(!raw)}>

@@ -57,9 +57,9 @@ function Fold({ label, value, mono, onEdit }: {
   const [open, setOpen] = useState(false);
   return <section className={`auj-trust${open ? " open" : ""}`}>
     <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}><I.Pencil size={16} />
-      <span className="auj-tt">{tr(label)}</span><I.Chevron size={14} /></button>
+      <span className="auj-tt">{label}</span><I.Chevron size={14} /></button>
     {open && <textarea className={`field auj-src${mono ? " mono" : ""}`} rows={mono ? 12 : 6} spellCheck={!mono}
-      aria-label={tr(label)} value={value} readOnly={!onEdit} data-notr onChange={(e) => onEdit?.(e.target.value)} />}
+      aria-label={label} value={value} readOnly={!onEdit} data-notr onChange={(e) => onEdit?.(e.target.value)} />}
   </section>;
 }
 
@@ -95,12 +95,13 @@ export function ProposalPane({ p, task, say, go, pos, onClose, onDone }: Common 
     ...(pl.source ? [[trc("Nguồn", "autopilot"), <a key="s" className="auj-lk" href={pl.source} target="_blank"
       rel="noopener noreferrer"
       data-notr>{bare(pl.source)}</a>] as [string, ReactNode]] : []),
-    ...(pl.files?.length ? [["Tệp kèm theo", <span key="f" data-notr>{pl.files.map((f) => f.path).join(", ")}</span>] as
-      [string, ReactNode]] : []),
-    ...(admin && open ? [["Ai dùng được", <div key="w" className="auj-chs" role="radiogroup"
-      aria-label={tr("Ai dùng được")}>{([["me", "Chỉ mình tôi"], ["org", "Mọi người"]] as const).map(([k, l]) => (
+    ...(pl.files?.length ? [[tr("Tệp kèm theo"), <span key="f" data-notr>
+      {pl.files.map((f) => f.path).join(", ")}</span>] as [string, ReactNode]] : []),
+    ...(admin && open ? [[tr("Ai dùng được"), <div key="w" className="auj-chs" role="radiogroup"
+      aria-label={tr("Ai dùng được")}>
+      {([["me", tr("Chỉ mình tôi")], ["org", trc("Mọi người", "autopilot")]] as const).map(([k, l]) => (
         <button key={k} type="button" role="radio" aria-checked={scope === k} className={scope === k ? "on" : ""}
-          disabled={!!busy} onClick={() => setScope(k)}>{tr(l)}</button>))}</div>] as [string, ReactNode]] : []),
+          disabled={!!busy} onClick={() => setScope(k)}>{l}</button>))}</div>] as [string, ReactNode]] : []),
   ] : p.kind === "site" ? [[trc("Trang web", "autopilot"), <span key="u" data-notr>{bare(pl.url || pl.host)}</span>]]
     : p.kind === "tool" ? [
       [trc("Công cụ", "autopilot"),
@@ -127,9 +128,10 @@ export function ProposalPane({ p, task, say, go, pos, onClose, onDone }: Common 
     {(p.kind === "action" || (p.kind === "skill" && p.summary !== pl.description)) && p.summary
       && <article className="mdx auj-md auj-box"><Markdown text={p.summary} say={say} /></article>}
     <Facts rows={rows} />
-    {p.kind === "skill" && <Fold label={open ? "Xem và sửa SKILL.md" : "Xem SKILL.md"} mono value={draft}
+    {p.kind === "skill" && <Fold mono value={draft}
+      label={open ? tr("Xem và sửa SKILL.md") : trc("Xem SKILL.md", "autopilot")}
       onEdit={open ? setDraft : undefined} />}
-    {p.kind === "action" && <Fold label={open ? "Xem và sửa việc Synchro sẽ làm" : "Xem việc Synchro đã nhận"}
+    {p.kind === "action" && <Fold label={tr(open ? "Xem và sửa việc Synchro sẽ làm" : "Xem việc Synchro đã nhận")}
       value={draft} onEdit={open ? setDraft : undefined} />}
   </Pane>;
 }
@@ -185,7 +187,7 @@ export function LoginPane({ name, tasks, say, go, pos, onClose, onDone }: Common
     foot={<><SignIn dark /><Send label={tr("Đổi sang Tự động")} onSend={auto} /></>}>
     <p className="auj-cons">{tr(one ? ON_ITS_OWN.one : ON_ITS_OWN.many)}
     </p>
-    {one ? <Facts rows={[["Khi nào", <span key="w" data-notr>{scheduleText(one.schedule)}</span>],
+    {one ? <Facts rows={[[trc("Khi nào", "autopilot"), <span key="w" data-notr>{scheduleText(one.schedule)}</span>],
       ["Model", <span key="m" data-notr>{modelName(one.model ?? AUTO)}</span>]]} />
       : <Facts rows={tasks.map((t) => [scheduleText(t.schedule),
         <JobLink key={t.id} task={t} title={t.title} go={go} />])} />}

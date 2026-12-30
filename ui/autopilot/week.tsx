@@ -2,7 +2,7 @@
 // Bảy ngày tới của một lịch: vạch rỗng ở đúng giờ, để thấy lịch có đúng ý trước khi tạo. Giờ do máy chủ tính bằng vòng
 // của bộ hẹn giờ (POST /api/tasks/fires) và hiện theo múi giờ của việc, như dòng "Khi nào".
 import { useEffect, useMemo, useState } from "react";
-import { tf, tr } from "../i18n";
+import { tf, tr, trc } from "../i18n";
 import { api } from "./api";
 import { rest, wdShort, zoned, zoneWhen } from "./clock";
 import type { Schedule } from "./types";
@@ -30,7 +30,7 @@ export function Week({ schedule }: { schedule: Schedule }) {
     const from = Date.now();
     return Array.from({ length: 7 }, (_, i) => {
       const t = from + i * DAY, at = zoned(zone, t);
-      return { key: at.day, name: i ? `${wdShort(at.wd)} ${at.d}` : tr("Nay"),
+      return { key: at.day, name: i ? `${wdShort(at.wd)} ${at.d}` : trc("Nay", "autopilot"),
         marks: (fires ?? []).map((x) => zoned(zone, x)).filter((x) => x.day === at.day) };
     });
   }, [zone, fires]);

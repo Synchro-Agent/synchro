@@ -2,7 +2,7 @@
 // Các bước của một lần chạy (nhật ký, bước đang làm) và dòng "Đã dùng …" ở cuối kết quả.
 import type { ReactNode } from "react";
 import { stepKind, usedOf, type StepKind, type Used } from "../../shared/taskused";
-import { tf, tr, trCx } from "../i18n";
+import { tf, tr, trc, trCx } from "../i18n";
 import * as I from "../icons";
 import { Spinner } from "../spinner";
 import { hm } from "./clock";
@@ -16,16 +16,17 @@ const ICON: Record<StepKind, (p: { size?: number }) => ReactNode> = {
 const icon = (k: StepKind, key?: string | number) => { const X = ICON[k]; return <X key={key} size={16} />; };
 // Loại dùng nhiều lần thì đếm; trình duyệt và ứng dụng thì chỉ nói tên, số lần bấm không giúp gì cho người đọc.
 const COUNT: Partial<Record<StepKind, string>> = {
-  search: "tìm web {n} lần", read: "đọc {n} trang", command: "chạy {n} lệnh", image: "làm {n} ảnh",
+  search: "tìm web {n} lần", read: "đọc {n} trang", command: "{n} lệnh", image: "làm {n} ảnh",
 };
-const NAME: Partial<Record<StepKind, string>> = {
-  chrome: "Chrome của bạn", browser: "trình duyệt của Synchro", code: "chạy code", file: "đọc và sửa tệp",
-  brain: "bộ não", skill: "skill", artifact: "làm sản phẩm", tool: "công cụ khác",
+const NAME: Partial<Record<StepKind, () => string>> = {
+  chrome: () => tr("Chrome của bạn"), browser: () => tr("trình duyệt của Synchro"), skill: () => "skill",
+  code: () => trc("chạy code", "autopilot"), file: () => tr("đọc và sửa tệp"), brain: () => trc("bộ não", "autopilot"),
+  artifact: () => tr("làm sản phẩm"),
 };
 // "Gửi đề xuất" không phải thứ đã dùng: người đọc thấy nó ở phần chờ quyết.
 const shownOf = (used: Used[]) => used.filter((u) => u.k !== "ask");
 const usedText = (used: Used[]) => used.map((u) => (u.name ?? (COUNT[u.k]
-  ? tf(COUNT[u.k]!, { n: u.n }) : tr(NAME[u.k] ?? "công cụ khác")))).join(", ");
+  ? tf(COUNT[u.k]!, { n: u.n }) : NAME[u.k]?.() ?? tr("công cụ khác")))).join(", ");
 
 const LOG_KINDS = new Set(["tool", "note", "step", "say", "steer"]);
 export const stepsOf = (events: RunEv[] | null) => (events ?? []).filter((e) => LOG_KINDS.has(e.kind));

@@ -4,7 +4,7 @@ import {
   allowsModel, AUTO_EFFORTS, clampEffort, codeViewOnly, effortCap, isEffort, modelEfforts,
 } from "../../shared/catalog";
 import * as I from "../icons";
-import { tr } from "../i18n";
+import { tr, trc } from "../i18n";
 import { lazyView } from "../lazy";
 import { Dropdown } from "../listbox";
 import { AUTO, modelName, useModels } from "../models";
@@ -16,11 +16,12 @@ const EffortTrack = lazyView(() => import("../efforttrack").then((m) => m.Effort
 
 export type Use = "auto" | "synchro" | "user" | "code";
 export const useOf = (d: Pick<JobDraft, "browser" | "engine">): Use => (d.engine === "code" ? "code" : d.browser);
-export const USES: Record<Use, [string, string]> = {
-  auto: ["Tự chọn trình duyệt", "Trình duyệt của Synchro, chỉ dùng Chrome của bạn khi cần tài khoản đã đăng nhập"],
-  synchro: ["Trình duyệt của Synchro", "Chạy trên máy chủ, không đụng tới Chrome của bạn"],
-  user: ["Chrome của bạn", "Dùng tài khoản đã đăng nhập. Chrome tắt thì chờ tối đa 12 giờ"],
-  code: ["Levitate", "Workspace riêng giữ lại giữa các lần chạy: tệp, lệnh, git, pull request"],
+export const USES: Record<Use, { name: string; note: string }> = {
+  auto: { name: "Tự chọn trình duyệt",
+    note: "Trình duyệt của Synchro, chỉ dùng Chrome của bạn khi cần tài khoản đã đăng nhập" },
+  synchro: { name: "Trình duyệt của Synchro", note: "Chạy trên máy chủ, không đụng tới Chrome của bạn" },
+  user: { name: "Chrome của bạn", note: "Dùng tài khoản đã đăng nhập. Chrome tắt thì chờ tối đa 12 giờ" },
+  code: { name: "Levitate", note: "Workspace riêng giữ lại giữa các lần chạy: tệp, lệnh, git, pull request" },
 };
 type Props = { d: JobDraft; set: (x: Partial<JobDraft>) => void };
 
@@ -29,13 +30,13 @@ export function UseEdit({ d, set, code, chrome }: Props & { code: boolean; chrom
   const cur = useOf(d), list = (Object.keys(USES) as Use[]).filter((k) => k !== "code" || code);
   // Rời Levitate thì về trình duyệt vừa chọn; vào Levitate thì giữ nguyên lựa chọn trình duyệt cho lần quay lại.
   const pick = (k: Use) => set(k === "code" ? { engine: "code" } : { engine: "chat", browser: k });
-  return <div className="auj-ops" role="radiogroup" aria-label={tr("Bằng gì")}>{list.map((k) => {
+  return <div className="auj-ops" role="radiogroup" aria-label={trc("Bằng gì", "autopilot")}>{list.map((k) => {
     const off = k === "user" && !chrome;
     return <button key={k} type="button" role="radio" aria-checked={k === cur} disabled={off}
       className={k === cur ? "on" : ""} onClick={() => pick(k)}>
       <span className="auj-ck">{k === cur && <I.Check size={14} />}</span>
-      <span className="au-tx"><b>{tr(USES[k][0])}</b>
-        <span>{tr(off ? "Quản trị viên chưa cho phép tài khoản của bạn dùng" : USES[k][1])}</span></span>
+      <span className="au-tx"><b>{tr(USES[k].name)}</b>
+        <span>{tr(off ? "Quản trị viên chưa cho phép tài khoản của bạn dùng" : USES[k].note)}</span></span>
     </button>;
   })}</div>;
 }

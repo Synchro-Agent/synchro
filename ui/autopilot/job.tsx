@@ -2,7 +2,7 @@
 // Một việc: trạng thái và lần tới ở đầu, tờ việc đọc và sửa tại chỗ, các lần chạy ở dưới.
 import { useEffect, useState } from "react";
 import { keepDraft, readDraft } from "../formdraft";
-import { tf, tr } from "../i18n";
+import { tf, tr, trc } from "../i18n";
 import * as I from "../icons";
 import { Spinner } from "../spinner";
 import { useApp, usePref } from "../store";
@@ -80,7 +80,8 @@ export function JobPane({ t, runs, ask, sending, say, part, onRun, onStop, onFli
     meta={<span data-notr>{jobLine(t)}</span>}
     acts={<><span className="auj-swl"><span>{tr(on ? "Đang bật" : "Đang tắt")}</span>
       <button type="button" className={`toggle${on ? " on" : ""}`} role="switch" aria-checked={on}
-        aria-label={tr("Chạy theo lịch")} data-tip={on ? "Tạm dừng" : "Bật lại"} onClick={onFlip} /></span>{menu}</>}
+        aria-label={tr("Chạy theo lịch")} data-tip={on ? tr("Tạm dừng") : trc("Bật lại", "autopilot")}
+        onClick={onFlip} /></span>{menu}</>}
     foot={dirty ? <>
       <button type="button" className="btn dark" disabled={busy || !d.title.trim() || !d.prompt.trim()}
         aria-busy={busy} onClick={() => void save()}>{busy && <Spinner className="art-spin sm" />}
@@ -121,4 +122,4 @@ export function JobPane({ t, runs, ask, sending, say, part, onRun, onStop, onFli
 const WORD: Record<string, string> = {
   running: "Đang chạy", error: "Chưa xong", stopped: "Đã dừng", expired: "Kết quả đã quá cũ, không còn lưu",
 };
-const runWord = (r: RunLine) => tr(WORD[r.status] ?? "Đã xong");
+const runWord = (r: RunLine) => (WORD[r.status] ? tr(WORD[r.status]) : trc("Đã xong", "autopilot"));

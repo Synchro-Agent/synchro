@@ -13,7 +13,7 @@ const KINDS: [Kind, string][] = [
 ];
 const HOURS = [1, 2, 3, 4, 6, 8, 12];
 /** "Asia/Ho_Chi_Minh" là "Việt Nam", còn lại là tên thành phố. */
-export const zoneName = (z: string) => (z === "Asia/Ho_Chi_Minh" ? tr("Việt Nam")
+export const zoneName = (z: string) => (z === "Asia/Ho_Chi_Minh" ? trc("Việt Nam", "autopilot")
   : z.split("/").pop()!.replace(/_/g, " "));
 
 /** savedDay: ngày hẹn đang lưu của việc. Ngày đó có thể đã qua (việc chạy xong, hay đang chờ Chrome từ hôm qua): không
@@ -25,7 +25,7 @@ export function WhenEdit({ d, set, savedDay }: {
     .filter((x, i, l) => x && l.findIndex((y) => sameZone(x, y)) === i);
   const clock = d.kind === "daily" || d.kind === "weekdays" || d.kind === "weekly" || d.kind === "at";
   return <>
-    <div className="auj-chs" role="radiogroup" aria-label={tr("Khi nào")}>{KINDS.map(([k, name]) => (
+    <div className="auj-chs" role="radiogroup" aria-label={trc("Khi nào", "autopilot")}>{KINDS.map(([k, name]) => (
       <button key={k} type="button" role="radio" aria-checked={d.kind === k} className={d.kind === k ? "on" : ""}
         onClick={() => set({ kind: k })}>{tr(name)}</button>
     ))}</div>
@@ -42,7 +42,7 @@ export function WhenEdit({ d, set, savedDay }: {
       </label>}
       {clock && <div className="auj-fld"><span>{tr("Lúc")}</span>
         <TimePick value={d.time} onChange={(time) => set({ time })} /></div>}
-      {d.kind === "cron" && <label className="auj-fld wide"><span>{tr("Biểu thức")}</span>
+      {d.kind === "cron" && <label className="auj-fld wide"><span>{trc("Biểu thức", "autopilot")}</span>
         <input className="field mono" value={d.cron} maxLength={120} spellCheck={false} data-notr
           placeholder="0 8 * * 1-5" onChange={(e) => set({ cron: e.target.value })} /></label>}
       <div className="auj-fld"><span>{trc("Múi giờ", "autopilot")}</span>

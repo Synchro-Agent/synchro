@@ -1,7 +1,7 @@
 "use client";
 // Lần đang chạy: từng bước đang làm, nhắn thêm và dừng.
 import { useEffect, useState } from "react";
-import { tf, tr } from "../i18n";
+import { tf, tr, trc } from "../i18n";
 import * as I from "../icons";
 import { lazyView } from "../lazy";
 import { Spinner } from "../spinner";
@@ -47,7 +47,8 @@ export function LivePane({ x, runs, asks, go, say, reload, onStop, menu, pos, on
   }, []);
   const ran = now - x.at;
   return <Pane dock onClose={onClose} over={tr("Đang làm")} title={x.title} acts={<>{pos}{menu}</>}
-    meta={upper([tf("bắt đầu {t}", { t: hm(x.at) }), tf("đã chạy {t}", { t: ran < 10_000 ? tr("vài giây") : dur(ran) }),
+    meta={upper([tf("bắt đầu {t}", { t: hm(x.at) }),
+      tf("đã chạy {t}", { t: ran < 10_000 ? trc("vài giây", "autopilot") : dur(ran) }),
       usually ? tf("thường mất khoảng {t}", { t: dur(usually) }) : ""].filter(Boolean).join(", "))}
     foot={<><Steer run={x.run} say={say} />
       <Send label={tr("Dừng")} icon={<I.Stop size={14} />} onSend={() => onStop(x.run)} /></>}>

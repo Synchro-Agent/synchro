@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { canRunAgain, isExpired } from "../../shared/taskerr";
 import { afterLine } from "../../shared/apline";
-import { tf, tr } from "../i18n";
+import { tf, tr, trc } from "../i18n";
 import * as I from "../icons";
 import { lazyView } from "../lazy";
 import { modelName } from "../models";
@@ -40,7 +40,7 @@ function OldPane({ x, task, runs, go, menu, pos, onClose, onRetry }: RunPaneProp
   return <Pane onClose={onClose} over={<JobLink task={task} title={x.title} go={go} />} acts={<>{pos}{menu}</>}
     title={tr("Kết quả đã quá cũ, không còn lưu")} meta={`${dayName(x.at)} ${hm(x.at)}`}
     foot={task && <><Send dark label={tr("Chạy lại")} icon={<I.Retry size={16} />} onSend={() => onRetry(task)} />
-      <button type="button" className="btn" onClick={() => go.job(task.id)}>{tr("Mở việc")}</button></>}>
+      <button type="button" className="btn" onClick={() => go.job(task.id)}>{trc("Mở việc", "autopilot")}</button></>}>
     <Past runs={runs} cur={x.run} go={go} />
   </Pane>;
 }
@@ -49,7 +49,7 @@ function DonePane({ x, task, runs, asks, say, go, reload, menu, pos, onClose, on
   const events = useRunLog(x, reload), orch = useRunOrch(x, events), [log, setLog] = useState(false);
   const stopped = x.status === "stopped", took = x.end ? dur(x.end - x.at) : "";
   // Tiêu đề là câu đầu của kết quả, nên chữ bên dưới bắt đầu từ sau câu đó.
-  const title = x.line || tr(stopped ? "Bạn đã dừng việc này, phần đã làm vẫn còn." : "Đã xong");
+  const title = x.line || (stopped ? tr("Bạn đã dừng việc này, phần đã làm vẫn còn.") : trc("Đã xong", "autopilot"));
   const body = x.line ? afterLine(x.text, x.line) : x.text;
   return <Pane onClose={onClose} over={<JobLink task={task} title={x.title} go={go} />} title={title}
     acts={<>{pos}{menu}</>}
@@ -57,11 +57,11 @@ function DonePane({ x, task, runs, asks, say, go, reload, menu, pos, onClose, on
       x.model ? modelName(x.model) : ""].filter(Boolean).join(", ")}
     foot={<>
       {(x.chat || x.text) && <button type="button" className="btn dark" onClick={() => onChat()}>
-        <I.Chat2 size={16} />{tr("Hỏi tiếp")}</button>}
+        <I.Chat2 size={16} />{trc("Hỏi tiếp", "autopilot")}</button>}
       {task && canRunAgain(x) && <Send label={tr("Chạy lại")} icon={<I.Retry size={16} />}
         onSend={() => onRetry(task)} />}
       {task && <><span className="au-gap" /><button type="button" className="btn ghost"
-        onClick={() => go.job(task.id)}>{tr("Mở việc")}</button></>}
+        onClick={() => go.job(task.id)}>{trc("Mở việc", "autopilot")}</button></>}
     </>}>
     <Past runs={runs} cur={x.run} go={go} />
     <Asks asks={asks} go={go} />

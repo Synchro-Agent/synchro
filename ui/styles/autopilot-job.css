@@ -28,7 +28,7 @@
 .auj-md .md-sort{position:absolute;left:calc(100% + 4px)}
 .auj-md th[style*=right] .md-th{text-align:right}
 .auj-md th[style*=right] .md-sort{right:calc(100% + 4px);left:auto}
-.auj-md .md-tbl .md-tbl-bar{left:auto;right:0;float:none;order:1;align-self:flex-end;margin:2px 0 0;border:0;
+.auj-md .md-tbl .md-tbl-bar{left:auto;right:0;float:none;order:1;align-self:flex-end;margin:2px 0 -8px;border:0;
   background:none}
 .auj-md>:last-child,.auj-md>:last-child>:last-child{margin-bottom:0}
 .auj-box{margin:0 0 14px}
@@ -185,6 +185,8 @@
 .auj-first h2{margin:0;font-size:var(--fs-7);font-weight:var(--fw-display);letter-spacing:-.02em;line-height:36px;
   text-wrap:balance}
 .auj-first>p{margin:8px 0 26px;color:var(--ds-muted);font-size:var(--fs-4);line-height:26px}
+/* Kế hoạch của lần đầu: đứng đúng chỗ ô giao việc vừa đứng, hàng nút luôn trong tầm mắt. */
+.auj-plan{display:flex;width:100%;max-width:704px;height:100%;margin:0 auto}
 
 @media (max-width:760px){
   .auj-row>button,.auj-line{grid-template-columns:92px minmax(0,1fr) auto;min-height:50px}
@@ -219,5 +221,9 @@
 .au .btn.ghost:not(.auth-root *)::before{content:none}
 .auj-ed textarea.field:not(.auth-root *),textarea.auj-src.field:not(.auth-root *){border-radius:var(--r-plate)}
 textarea.auj-src.mono:not(.auth-root *){font-family:ui-monospace,Menlo,monospace;font-size:var(--fs-1);line-height:20px}
-@media (max-width:760px){.auj-say .icon-btn:not(.auth-root *){top:0;right:0}}
+@media (max-width:760px){
+  .auj-say .icon-btn:not(.auth-root *){top:0;right:0}
+  :is(.auj-ask,.auj-out,.auj-wr-b) .btn:not(.auth-root *),.auj-ed :is(.dd,.field):not(textarea,.auth-root *){height:40px}
+  .auj-ed .tpk-ic:not(.auth-root *){width:36px;height:36px}
+}
 }

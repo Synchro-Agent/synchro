@@ -1,7 +1,7 @@
 "use client";
 // Tên việc là chính ô sửa tên: chữ to như tiêu đề, dài thì xuống dòng, Enter là xong.
 import { useLayoutEffect, useRef } from "react";
-import { tr } from "../i18n";
+import { trc } from "../i18n";
 
 export function Title({ value, onChange, placeholder }: {
   value: string; onChange: (v: string) => void; placeholder?: string;
@@ -19,7 +19,8 @@ export function Title({ value, onChange, placeholder }: {
     return () => ro.disconnect();
   }, [value]);
   return <textarea ref={box} className="auj-ttl" rows={1} value={value} maxLength={120} spellCheck={false} data-notr
-    aria-label={tr("Tên việc")} placeholder={placeholder} onChange={(e) => onChange(e.target.value.replace(/\n/g, " "))}
+    aria-label={trc("Tên việc", "autopilot")} placeholder={placeholder}
+    onChange={(e) => onChange(e.target.value.replace(/\n/g, " "))}
     onKeyDown={(e) => {
       if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); box.current?.blur(); }
     }} />;

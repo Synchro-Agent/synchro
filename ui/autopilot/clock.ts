@@ -1,6 +1,6 @@
 // Giờ, ngày và khoảng thời gian thành chữ, một chỗ duy nhất cho các màn mới của Autopilot.
 // Giờ của lần chạy theo múi giờ máy người xem; lịch và "Lần tới" theo múi giờ của việc (zoneWhen).
-import { getLang, tf, tr } from "../i18n";
+import { getLang, tf, tr, trc } from "../i18n";
 import { tz } from "./time";
 
 const DAY = 86_400_000;
@@ -61,12 +61,13 @@ const near = (x: Local, at: (t: number) => Local) => {
 /** "Hôm nay", "Hôm qua", "Ngày mai", "Thứ Sáu 25/12", tiếng Anh "Fri Dec 25". */
 export function dayName(t: number) {
   const x = here(t), n = near(x, here);
-  if (n !== null) return tr(n === 0 ? "Hôm nay" : n < 0 ? "Hôm qua" : "Ngày mai");
+  if (n !== null) return n > 0 ? trc("Ngày mai", "autopilot") : tr(n < 0 ? "Hôm qua" : "Hôm nay");
   return `${WD[getLang()][x.wd][getLang() === "en" ? 1 : 0]} ${date(x)}`;
 }
 const say = (x: Local, at: (t: number) => Local) => {
   const n = near(x, at);
-  return n === 0 ? x.hm : `${x.hm} ${n === 1 ? tr("ngày mai") : n === -1 ? tr("hôm qua") : date(x)}`;
+  return n === 0 ? x.hm
+    : `${x.hm} ${n === 1 ? trc("ngày mai", "autopilot") : n === -1 ? trc("hôm qua", "autopilot") : date(x)}`;
 };
 /** "10:30" trong hôm nay, "08:30 ngày mai", "09:00 25/12". */
 export const whenAt = (t: number) => say(here(t), here);
