@@ -107,7 +107,7 @@ const MEASURE = `(() => {
     const b = btn?.getBoundingClientRect(), text = row.querySelector(".au-tx");
     return { name: text.querySelector("b").textContent, line: text.querySelector("b + span")?.textContent ?? "",
       bad: !!row.querySelector(".au-mk.error"), btn: btn?.innerText.trim() ?? "", nested: !!row.querySelector("button"),
-      inside: b ? b.left >= box.left - 0.5 && b.right <= box.right + 0.5 && b.top >= box.top - 0.5
+      open: row.classList.contains("on"), inside: b ? b.left >= box.left - 0.5 && b.right <= box.right + 0.5 && b.top >= box.top - 0.5
         && b.bottom <= box.bottom + 0.5 : null, bh: b ? Math.round(b.height) : 0,
       textW: Math.round(text.getBoundingClientRect().width) }; };
   return { r1: pick("need:${R1}"), r2: pick("need:${R2}"), r3: pick("run:${R3}"),
@@ -121,7 +121,9 @@ function checkRows(tag, m, phone) {
     JSON.stringify(r1));
   ok(r2?.line === "Chưa xong: Lần chạy này không hoàn thành nhưng không ghi lại lý do.",
     `${tag}: lỗi không lý do ghi câu trung tính`, r2?.line);
-  ok([r1, r2].every((r) => r?.btn === "Chạy lại" && !r.nested && r.inside),
+  // Mục đang mở ở khung đọc thì nút nằm ở đó, trên dòng ẩn đi.
+  ok([r1, r2].every((r) => r?.btn === "Chạy lại" && !r.nested && (r.inside || (r.open && !phone)))
+    && [r1, r2].some((r) => r.inside),
     `${tag}: nút Chạy lại cạnh dòng, không lồng, nằm trong khung dòng`, JSON.stringify([r1, r2]));
   ok(r3 && !r3.btn && !r3.bad && r3.name === "Kết quả đã quá cũ, không còn lưu",
     `${tag}: dòng quá cũ không phải lỗi, không nút`, JSON.stringify(r3));
@@ -162,6 +164,8 @@ try {
       // Bước cuối (đổi dữ liệu): bấm Chạy lại trên dòng lỗi R1.
       if (name === "sang-chay-lai") {
         ok(db.prepare("SELECT retried FROM task_runs WHERE run_id = ?").get(R1).retried === 0, "trước khi bấm: lần lỗi còn chờ bộ hẹn giờ tự chạy lại");
+        await s.click(`document.querySelector('[data-go="need:${R2}"]')`, "mở dòng khác");
+        await sleep(400);
         await s.click(`document.querySelector('[data-go="need:${R1}"]').closest(".au-rw").querySelector(".btn")`, "rerun");
         await s.until(`!document.querySelector('[data-go="need:${R1}"]')`, 60000, "lần lỗi cũ rời Cần bạn");
         await sleep(800);
