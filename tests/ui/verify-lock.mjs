@@ -185,8 +185,11 @@ await part("5. Thành viên dùng đủ tính năng, máy chủ chưa có khóa 
   await sleep(500);
   await t.shot("5-speech-390");
   await size(t, 1440, 900);
-  await t.load("#v=speech");
-  ok(await t.until(`document.querySelector(".sx-page h1")?.innerText === "Speech chưa sẵn sàng"`), "mở thẳng #v=speech cũng vậy");
+  // Trang này không có ô chữ nào nên không dùng t.load (nó chờ ô soạn tin).
+  await t.ev(`location.href = "/?thang=1#v=speech"; 1`);
+  await sleep(300);
+  ok(await t.until(`document.readyState === "complete" && location.search === "?thang=1"
+    && document.querySelector(".sx-page h1")?.innerText === "Speech chưa sẵn sàng"`, 20_000), "mở thẳng #v=speech cũng vậy");
   await t.load();
   await WAYS["dán"](t);
   ok(await t.until(`document.querySelectorAll(".composer .ft").length === 1`), "dán tệp như thường");
