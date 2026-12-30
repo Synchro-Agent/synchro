@@ -1,5 +1,10 @@
 // Bản dịch cho các trạng thái lỗi, tải, trống và trợ năng (trang lỗi, thẻ lỗi của lượt chat, phiên hết hạn, làm quen tài khoản mới…).
 export const UX_VI2EN: Record<string, string> = {
+  "Mất mạng. Synchro tự nối lại khi có mạng, việc đang chạy ở máy chủ không dừng.":
+    "You are offline. Synchro reconnects by itself, and work on the server keeps running.",
+  "Đang mất mạng. Phần này tự mở khi có mạng lại.":
+    "You are offline. This part opens by itself when you are back online.",
+  "Mất mạng, chờ có mạng để gửi": "Offline, waiting for a connection to send",
   "Model nói đã có {list} nhưng Synchro không nhận được tệp đó. Nhắn “tạo lại tệp” hoặc đổi model.":
     "The model says {list} is ready, but Synchro received no such file. Reply “create the file again” or switch "
     + "models.",

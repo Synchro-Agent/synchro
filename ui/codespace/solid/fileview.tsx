@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: GPL-3.0-only (phần nối của Levitate với Obsidian Prism, xem ui/codespace/README.md)
 // Nội dung một tệp đang mở: trình soạn, bản so sánh, tệp nhị phân. Tệp trên đĩa đã khác bản đang sửa thì hỏi ngay trên
 // đầu tệp: giữ bản của mình, lấy bản mới, hay xem hai bản cạnh nhau rồi mới quyết.
-import dynamic from "next/dynamic";
 import { useEffect } from "react";
 import type { Monaco as MonacoApi } from "@monaco-editor/react";
 import * as I from "../../icons";
 import { tf, tr, trc } from "../../i18n";
+import { lazyView } from "../../lazy";
 import { Dialog } from "../attach";
 import { useHostDark } from "../modelicon";
 import {
@@ -17,9 +17,8 @@ import { DiffLines } from "./difflines";
 import { download } from "./fileops";
 
 const Loading = () => <div className="cs-ed-load">{tr("Đang mở trình soạn…")}</div>;
-const Editor = dynamic(() => import("@monaco-editor/react"), { ssr: false, loading: Loading });
-const Compare = dynamic(() => import("@monaco-editor/react").then((m) => m.DiffEditor),
-  { ssr: false, loading: Loading });
+const Editor = lazyView(() => import("@monaco-editor/react").then((m) => m.Editor), () => <Loading />);
+const Compare = lazyView(() => import("@monaco-editor/react").then((m) => m.DiffEditor), () => <Loading />);
 const LANG: Record<string, string> = {
   ts: "typescript", tsx: "typescript", js: "javascript", jsx: "javascript", mjs: "javascript", cjs: "javascript",
   py: "python", html: "html", css: "css", scss: "scss", json: "json", md: "markdown", go: "go", rs: "rust",

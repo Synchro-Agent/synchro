@@ -8,9 +8,9 @@
 // Kiểu của khung trình duyệt (bp-*) và bảng ngữ cảnh dùng chung với trang Trình duyệt của chat.
 import "../styles/codeview.css";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import dynamic from "next/dynamic";
 import * as I from "../icons";
 import { tf, tr } from "../i18n";
+import { lazyView } from "../lazy";
 import { usePref } from "../store";
 import { useDev } from "../devstore";
 import { readGit, useCodeUi, wsStatus, type AgentEvent } from "../wsclient";
@@ -21,9 +21,8 @@ import { desk } from "../desktop/bridge";
 import { type MacPanes, paneCtx } from "./desk/macpanes";
 import { PANES, panesFor, type PaneKey } from "./frame/panes";
 
-const Monaco = dynamic(() => import("@monaco-editor/react"), {
-  ssr: false, loading: () => <div className="cs-muted cs-pad" role="status">{tr("Đang tải trình soạn mã…")}</div>,
-});
+const Monaco = lazyView(() => import("@monaco-editor/react").then((m) => m.Editor),
+  () => <div className="cs-muted cs-pad" role="status">{tr("Đang tải trình soạn mã…")}</div>);
 type Say = (m: string) => void;
 type Pane = PaneKey;
 /** Khung chỉ có trong workspace trên đám mây (khi phiên không mở thư mục trên máy). */

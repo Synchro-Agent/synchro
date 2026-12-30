@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-only (phần nối của Levitate với Obsidian Prism, xem ui/codespace/README.md)
 // Việc làm được với một phiên (đổi tên, ghim, lưu trữ, xóa), dùng chung cho hàng của nó ở thanh bên và tên phiên ở đầu
 // khung hội thoại.
-import dynamic from "next/dynamic";
 import { type RefObject, useState } from "react";
 import * as I from "../../icons";
 import { tr } from "../../i18n";
@@ -10,7 +9,8 @@ import type { CodeItem } from "../../hometypes";
 import { MenuItem, MenuList } from "../desk/menu";
 import { Popper, useMenu } from "../menus";
 import { AskLine } from "../repo";
-const DeleteAsk = dynamic(() => import("../ship/deleteask").then((m) => m.DeleteAsk), { ssr: false });
+// Tải cùng trang: xóa phiên phải làm được cả lúc mất mạng.
+import { DeleteAsk } from "../ship/deleteask";
 
 export type SessionOps = {
   patch: (id: number, p: Partial<CodeItem>) => void; remove: (id: number) => void;
