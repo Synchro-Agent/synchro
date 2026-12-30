@@ -13,7 +13,9 @@ import { openShipPage, sleep } from "../lib/shippage.mjs";
 
 process.chdir(path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../.."));
 const P = await openShipPage({ port: 9673 });
-const { S, me, ev, until, ok, got, id, look, t } = P;
+const { S, me, ev, ok, got, id, look, t } = P;
+// Mỗi bước chạy lệnh thật trong workspace: máy đang bận (build, bài thử khác) thì chậm chứ không sai.
+const until = (e, ms = 120000) => P.until(e, ms);
 const CS = S.L.m["server/codestore"], SH = S.L.m["server/sharestore"], AP = S.L.m["server/appfiles"];
 const J = JSON.stringify, SID = 1001;
 const KEY = `sk_${"live"}_${crypto.randomBytes(18).toString("hex")}`;
@@ -175,7 +177,7 @@ try {
   await ev(`window.put({ sid: 1004 })`);
   got.length = 0;
   await ev("window.openShare()");
-  ok(await until(`!!${id("cs-share-view")}`, 15000), "bản xem trước hiện ra", await text("cs-share"));
+  ok(await until(`!!${id("cs-share-view")}`), "bản xem trước hiện ra", await text("cs-share"));
   ok((await text("cs-share-view")).includes("khóa đã ẩn") && !(await text("cs-share")).includes(KEY)
     && /1/.test(await text("cs-share-hidden")), "khóa bị che và được đếm", await text("cs-share-hidden"));
   ok(!SH.shareOfConv(me.id, "code-1004"), "chưa bấm: chưa có đường dẫn nào");
@@ -246,7 +248,7 @@ c.executemany("INSERT INTO khach VALUES(?,?,?,?,?,?)", ((i, ten[i%4], "khach%d@v
 c.executemany("INSERT INTO don_hang VALUES(?,?,?)", ((i, i%50+1, i*12000.0) for i in range(1,501)))
 c.commit()`], { cwd: db });
   await ev(`window.put({ sid: 1006, view: "data" })`);
-  ok(await until(`document.querySelectorAll('[data-testid="dg-table"]').length === 3`, 20000), "thấy ba bảng",
+  ok(await until(`document.querySelectorAll('[data-testid="dg-table"]').length === 3`), "thấy ba bảng",
     await text("dg"));
   // Đổi ngôn ngữ thì trình xem dựng lại từ danh sách bảng: mở lại đúng chỗ rồi mới chụp.
   const table = async () => {
@@ -270,6 +272,16 @@ c.commit()`], { cwd: db });
   ok(await until(`${id("dg-grid")}?.innerText.includes("Trần Thị Bình")`), "mở bảng khách", await text("dg"));
   ok(!(await text("dg-grid")).includes("h0000"), "cột mật khẩu hiện chấm");
   ok(await ev(`${id("dg-grid")}.querySelectorAll(".dg-c").length`) < 1500, "bảng 300.000 dòng: chỉ vẽ phần nhìn thấy");
+  await t.size(390, 844);
+  await sleep(400);
+  const [gx, gy] = await ev(`(() => { const b = ${id("dg-grid")}.getBoundingClientRect();
+    return [b.x + 120, b.y + 60]; })()`);
+  await t.click(gx, gy);
+  await until(`!!${id("dg-row")}`);
+  const edge = await ev(`${id("dg-row")}?.getBoundingClientRect().right ?? 999`);
+  ok(edge <= 384, "390: chọn một ô, đủ ba nút ở chân bảng trong màn", edge);
+  await t.shot("data-chon-390");
+  await t.size(1440, 900);
   await shots("data-bang", table);
   await query("DELETE FROM khach");
   ok(await until(`/chỉ/i.test(document.querySelector(".dg-out")?.innerText ?? "")`), "câu xóa bị từ chối, nói rõ",

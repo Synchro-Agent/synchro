@@ -350,7 +350,8 @@ export class DataExplorer {
       ? t("hơn {n} dòng", { n: number(100_000) }) : t("{n} dòng dữ liệu", { n: number(all) });
     const full = n >= KEEP_ROWS && this.more ? t("Đang xem {n} dòng đầu, hãy lọc để thấy phần sau.",
       { n: number(n) }) : count;
-    this.foot.replaceChildren(h("span", { "data-testid": "dg-count" }, full), h("span", {}, `${this.ms} ms`),
+    this.foot.replaceChildren(h("span", { "data-testid": "dg-count" }, full),
+      h("span", { class: "dg-ms" }, `${this.ms} ms`),
       h("span", { class: "dg-gap" }), ...(sel ? [
         sel.rows * sel.cols > 1 ? h("span", {}, t("{r} × {c} ô", { r: sel.rows, c: sel.cols })) : null,
         this.btn(t("Chép ‹bảng›"), () => this.grid.copy("cell"), { id: "dg-copy" }),

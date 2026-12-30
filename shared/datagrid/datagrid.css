@@ -58,7 +58,8 @@
 .dg-foot{display:flex;align-items:center;gap:12px;flex:none;min-height:32px;padding:2px 8px 2px 12px;
   border-top:1px solid var(--dg-line);color:var(--dg-dim);font-size:12px;font-variant-numeric:tabular-nums;
   white-space:nowrap;overflow:hidden}
-.dg-foot .dg-btn{height:24px;padding:0 8px}
+.dg-foot>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.dg-foot .dg-btn{flex:none;height:24px;padding:0 8px}
 .dg-foot .dg-btn+.dg-btn{margin-left:-8px}
 
 /* Lưới: đầu bảng và cột số dòng đứng yên khi cuộn. */
@@ -135,6 +136,7 @@
   display:none}
 .dg:is([data-narrow],[data-none]) .dg-rail{border-right:0}
 .dg:not([data-narrow]) .dg-back{display:none}
+.dg[data-narrow] .dg-foot:has(.dg-btn)>.dg-ms{display:none}
 .dg[data-narrow] .dg-bar{padding-left:6px}
 .dg[data-narrow] .dg-row{width:100%;border-left:0}
 .dg[data-narrow] .dg-q-acts{flex-wrap:wrap}
