@@ -287,6 +287,10 @@
 @media (max-width:640px){
   /* Điện thoại: hộp chọn model cao nhất xuống dòng dưới phần mô tả, chiếm trọn bề ngang (đứng cạnh nhau thì mô tả bị ép còn một chữ mỗi dòng). */
   .adm-perm-row.us-top{flex-wrap:wrap}
+  /* Nhãn trạng thái không co được: đứng cạnh thì câu giải thích còn vài chữ mỗi dòng và nhãn lòi khỏi thẻ. */
+  .adm-perm-row:has(>.s-badge){flex-wrap:wrap;row-gap:6px}
+  .adm-perm-row:has(>.s-badge)>:first-child{flex:1 1 200px;min-width:0}
+  .adm-perm-row>.s-badge{margin-left:auto}
   .adm-perm-row.us-top .us-sel{width:100%}
   /* Dòng của từng người: phiên và tuần chia đôi bề ngang (cột thứ hai 64px từng cắt ô tuần), hai hộp chọn khóa chung mỗi hộp một dòng. */
   .us-p-m{grid-column:2}

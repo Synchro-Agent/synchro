@@ -372,6 +372,9 @@ html body .modal.pl-modal{background:var(--card)}
 .menu.pl-menu{--gl-fill:var(--card)}
 html body .pl-top{display:flex;align-items:center;gap:8px;margin:0 0 14px;flex-wrap:nowrap}
 .pl-top .pl-title{display:none}
+/* Thiếu chỗ thì ô tìm co lại, không phải hai thẻ: ở hộp Cài đặt 768px chữ của thẻ từng gãy làm hai dòng. */
+.pl-top .pl-seg{flex:none}
+.pl-top .pl-seg>button{white-space:nowrap}
 html body .pl-top .pl-search{flex:1 1 auto;width:auto;min-width:0;height:var(--ds-h);padding:0 13px;gap:8px;border-radius:var(--r-pill);background:color-mix(in srgb,var(--ds-plate) 60%,transparent);
   box-shadow:inset 0 0 0 1px var(--ds-line-2);color:var(--ds-faint)}
 html body .pl-top .pl-search input{font-size:var(--fs-2);color:var(--ds-ink);outline:0}
@@ -423,6 +426,11 @@ html body .pl-top .pl-scan{flex:none;height:var(--ds-h);padding:0 14px 0 12px;ga
 @media (max-width:640px){html body .pl-top .pl-scan+.pl-addw{margin-left:0}}
 /* Điện thoại hẹp: hai thẻ, Quét skill rác và Thêm vẫn một hàng. Bớt đệm và mũi tên của Thêm. */
 @media (max-width:480px){html body .pl-top .pl-add{padding:0 13px 0 10px}.pl-add>svg:last-child{display:none}}
+/* Trong hộp Cài đặt ở điện thoại chỉ còn chừng 240px: nút Thêm đứng cạnh ô tìm thay vì lẻ một hàng. */
+@media (max-width:480px){
+  html body .modal.settings .pl-top .pl-search{flex:1 1 120px}
+  html body .modal.settings .pl-top .pl-addw{order:6;margin-left:0}
+}
 @media (max-width:640px){.scan-pick .scan-dd{flex:1 1 100%}}
 .st-opt{--icon-line:clamp(1.1px,.109em,1.7px)}
 }

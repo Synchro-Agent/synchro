@@ -133,10 +133,18 @@ try {
     const box = await t.ev(`(() => { const e = document.querySelector(".sy-settings ${sel} .s-search"),
       r = e.getBoundingClientRect(); return { w: r.width, r: r.right, see: e.checkVisibility() }; })()`);
     ok(box.see && box.w >= 120 && box.r <= w, `${w}px: ${tab} còn ô tìm`, box);
+    // Ô tìm hiện lại thì chật thêm: hai thẻ của Kho kỹ năng vẫn một dòng chữ, nút Thêm không đứng lẻ một hàng.
+    if (sel !== ".pl-top") continue;
+    const top = await t.ev(`(() => { const q = (s) => document.querySelector(".sy-settings .pl-top " + s),
+      y = (e) => { const r = e.getBoundingClientRect(); return (r.top + r.bottom) / 2; };
+      return { tabs: [...q(".pl-seg").children].map((b) => b.scrollHeight - b.clientHeight),
+        add: Math.abs(y(q(".pl-addw")) - y(q(".pl-search"))) }; })()`);
+    ok(top.tabs.every((n) => n <= 0) && top.add <= 2, `${w}px: ${tab}, thẻ một dòng, Thêm cạnh ô tìm`, top);
   }
   // Cột chữ ở điện thoại chỉ còn chừng 270px: chữ không bị nút ép thành cột một hai từ, không tràn khỏi thẻ.
   await t.size(390, 844, true);
-  for (const [tab, sel, min] of [["Account", ".ins-auto-t", 180], ["Health", ".row .d.mono", 120]]) {
+  for (const [tab, sel, min] of [["Account", ".ins-auto-t", 180], ["Health", ".row .d.mono", 120],
+    ["Health", ".adm-perm-row .d", 180]]) {
     await go("/#s=" + encodeURIComponent(tab));
     await must(`!!document.querySelector(".sy-settings ${sel}")`, 60000, tab);
     await sleep(500);

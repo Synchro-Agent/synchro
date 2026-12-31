@@ -197,7 +197,7 @@ export function HealthPanel({ Toggle }: { Toggle: (p: { on: boolean; set: (v: bo
       {h.problems.length > 0 ? (
         <div className="adm-card" role="status">
           <div className="adm-card-h"><b>Needs attention</b></div>
-          {h.problems.map((p) => <div key={p.code} className="adm-perm-row"><div className="d" data-notr style={p.level === "crit" ? { color: "#c6422f" } : undefined}>{problemText(p)}</div><span className={`s-badge`} style={{ marginLeft: 12 }}>{p.level === "crit" ? "Urgent" : "Worth a look"}</span></div>)}
+          {h.problems.map((p) => <div key={p.code} className="adm-perm-row"><div className="d" data-notr style={p.level === "crit" ? { color: "#c6422f" } : undefined}>{problemText(p)}</div><span className="s-badge">{p.level === "crit" ? "Urgent" : "Worth a look"}</span></div>)}
         </div>
       ) : <p className="d adm-privacy"><I.Check size={14} />Nothing needs attention right now.</p>}
 
