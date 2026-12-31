@@ -59,8 +59,8 @@ const setFiles = async (expr, list) => {
   await P("DOM.setFileInputFiles", { files: list, objectId: result.objectId });
 };
 const gapReset = () => ev(`(() => { window.__gap = 0; if (window.__gapOn) return; window.__gapOn = 1;
-  let a = performance.now(); const f = () => { const b = performance.now(); window.__gap = Math.max(window.__gap, b - a);
-    a = b; requestAnimationFrame(f); }; f(); })()`);
+  let a = performance.now(); const f = () => { const b = performance.now();
+    window.__gap = Math.max(window.__gap, b - a); a = b; requestAnimationFrame(f); }; f(); })()`);
 const gap = () => ev("Math.round(window.__gap)");
 const card = (n) => ev(`(() => { const c = [...document.querySelectorAll('[data-testid="input-attachment"]')]
   .find((x) => x.querySelector(".cs-att-n").textContent === ${J(n)}); return c && { st: c.dataset.state,
@@ -73,7 +73,8 @@ async function attach(how, name, act) {
   const t0 = Date.now(), seen = new Set();
   await act();
   const done = await waitFor(async () => { const c = await card(name);
-    if (/^\d+%$/.test(c?.s ?? "")) seen.add(parseInt(c.s, 10)); return c?.st === "ready" || c?.st === "error"; }, 300_000);
+    if (/^\d+%$/.test(c?.s ?? "")) seen.add(parseInt(c.s, 10));
+    return c?.st === "ready" || c?.st === "error"; }, 300_000);
   const c = await card(name), g = await gap();
   ok(done && c?.st === "ready" && seen.size >= 3, `${how}: 100 MB vào ô soạn, có phần trăm thật`, { c, n: [...seen] });
   ok(g < STALL, `${how}: trang không đứng`, g);
@@ -81,8 +82,8 @@ async function attach(how, name, act) {
 }
 let sid = "";
 const inWs = (p) => path.join(DATA, "ws", u.uid, `s${sid}`, p);
-const landed = (p, size = BIG, ms = 240_000) => waitFor(() => fs.existsSync(inWs(p)) && fs.statSync(inWs(p)).size === size
-  , ms);
+const landed = (p, size = BIG) =>
+  waitFor(() => fs.existsSync(inWs(p)) && fs.statSync(inWs(p)).size === size, 240_000);
 
 try {
   await P("Network.enable");
@@ -126,7 +127,8 @@ try {
   await t.until(`!!${tid("input-cancel-button")}`, 30_000);
   ok(await t.until(`!${tid("input-cancel-button")}`, 240_000), "lượt xong");
   const got = files.map((f) => inWs(`.synchro/uploads/${path.basename(f)}`));
-  ok(got.every((f, i) => fs.existsSync(f) && sha1File(f) === sums[i]), "bốn tệp trong phiên giống bản gốc từng byte", got);
+  ok(got.every((f, i) => fs.existsSync(f) && sha1File(f) === sums[i]),
+    "bốn tệp trong phiên giống bản gốc từng byte", got);
   const M = process.env.MOCK_URL ?? "http://127.0.0.1:4010";
   const hist = J(await (await fetch(`${M}/_debug/hist`)).json());
   ok(sums.every((s) => hist.includes(s)), "model nhận mã băm từ lệnh nó chạy trên từng tệp");
@@ -142,7 +144,8 @@ try {
   ok(await drop(row("data"), [big.zip]) === 1, "kéo qua thư mục: đúng thư mục đó sáng lên");
   ok(await t.until(`/\\d+%/.test(${tid("cs-tree-up")}?.textContent ?? "")`, 20_000), "dòng tiến độ có phần trăm");
   await t.shot("3-dang-tha-vao-cay");
-  ok(await landed("data/goi.zip") && sha1File(inWs("data/goi.zip")) === sums[1], "tệp vào đúng thư mục, giống từng byte");
+  ok(await landed("data/goi.zip") && sha1File(inWs("data/goi.zip")) === sums[1],
+    "tệp vào đúng thư mục, giống từng byte");
   ok(await t.until(`!!${row("data/goi.zip")}`, 20_000), "cây tệp hiện tệp mới");
   console.log(`    thả vào cây: ${((Date.now() - t0) / 1000).toFixed(1)} giây, trang đứng lâu nhất ${await gap()} ms`);
   ok(await gap() < STALL, "trang không đứng", await gap());
@@ -193,7 +196,10 @@ try {
     await card("du-an"));
   console.log(`    ${((Date.now() - t0) / 1000).toFixed(1)} giây, trang đứng lâu nhất ${await gap()} ms`);
   ok(await gap() < STALL, "nén thư mục: trang không đứng", await gap());
-} catch (e) { ok(false, "bài thử chạy hết", e.stack); await t.shot("loi").catch(() => { /* Chrome đã đóng */ }); } finally {
+} catch (e) {
+  ok(false, "bài thử chạy hết", e.stack);
+  await t.shot("loi").catch(() => { /* Chrome đã đóng */ });
+} finally {
   t.close();
   await u.remove();
   fs.rmSync(tmp, { recursive: true, force: true });
