@@ -90,7 +90,7 @@ export function checker(name) {
   let n = 0, bad = 0;
   return { ok: (c, what, x = "") => { n++; if (!c) { bad++;
     console.log(`  ✗ ${what} — ${JSON.stringify(x)?.slice(0, 600)}`); } },
-    done: () => { console.log(`${name}: ${n - bad}/${n} mục đạt`); process.exit(bad ? 1 : 0); } };
+    done: () => { console.log(`${name}: ${n - bad} đạt, ${bad} lỗi`); process.exit(bad ? 1 : 0); } };
 }
 /** Bốn nguồn đọc lại ngay, bất kể vừa đọc xong. */
 export const readAll = (F) => F.check(["fast", "slow"], 0);

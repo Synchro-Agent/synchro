@@ -218,5 +218,5 @@ ok(V('["Cao độ","Tốc độ"]').Pitch === "Cao độ" && V('```json\n["Cao �
 ok(!Object.keys(V('["một"]')).length && !Object.keys(V("xin lỗi")).length && !V('["<img src=x>","Tốc độ"]').Pitch
   && !V('["xem https://evil.example","b"]').Pitch && !V(`["${"dài ".repeat(60)}","b"]`).Pitch, "bỏ bản dịch lạ");
 
-console.log(`speech-follow-server: ${n - bad}/${n} mục đạt`);
+console.log(`speech-follow-server: ${n - bad} đạt, ${bad} lỗi`);
 process.exit(bad ? 1 : 0);

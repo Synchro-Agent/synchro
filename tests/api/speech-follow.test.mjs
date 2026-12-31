@@ -297,5 +297,5 @@ for (const [name, r] of Object.entries({
 ok(!models([tts("eleven_v4_exp", "x"), tts("eleven_v4", "x"), tts("Bad ID", "x"),
   tts("constructor", "x")]).models.some((m) => m.id !== "eleven_v4"), "mã nội bộ và mã lạ bị bỏ");
 
-console.log(bad ? `speech-follow: ${bad}/${n} mục hỏng` : `speech-follow: ${n} mục đạt`);
+console.log(`speech-follow: ${n - bad} đạt, ${bad} lỗi`);
 process.exit(bad ? 1 : 0);
