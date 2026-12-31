@@ -17,6 +17,7 @@ import { CAT_LABEL, LANGS, api, fmtDur, fmtNum, hueOf, micError, on, post, refre
 import { AGES, CATEGORIES, GENDERS } from "../../shared/speech/data";
 import { MAX_FILE_BYTES } from "../../shared/fileproc/types";
 import { Spinner } from "../spinner";
+import { useSending } from "../sending";
 import {
   AudioPlayer, clockPair, DURATION_EVENT, mediaDuration, saveAudioUrl, type AudioPlayerProps,
 } from "../audioplayer";
@@ -68,7 +69,7 @@ export function Field({ label, hint, children, htmlFor }: { label: string; hint?
 const size = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1).replace(".", ",")} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 // Vùng thả tệp: bấm để chọn, kéo thả, hiện tên và dung lượng tệp đã chọn; tệp quá giới hạn tải lên thì báo ngay.
 export function Drop({ title, sub, accept, file, onFile, multiple, compact, say, max = MAX_UPLOAD }: { title: string; sub: string; accept?: string; file?: File | null; onFile: (f: File[]) => void; multiple?: boolean; compact?: boolean; say?: (m: string) => void; max?: number }) {
-  const ref = useRef<HTMLInputElement>(null);
+  const ref = useRef<HTMLInputElement>(null), sending = useSending("speech");
   const [over, setOver] = useState(false);
   const take = (fl: File[]) => {
     const big = fl.find((f) => f.size > max);
@@ -82,7 +83,7 @@ export function Drop({ title, sub, accept, file, onFile, multiple, compact, say,
       <input ref={ref} type="file" hidden accept={accept} multiple={multiple} onChange={(e) => { take(Array.from(e.target.files ?? [])); e.target.value = ""; }} />
       <span className="sp-drop-ic"><I.Upload size={18} /></span>
       <b>{file ? file.name : title}</b>
-      <span>{file ? `${size(file.size)} · bấm để chọn tệp khác` : sub}</span>
+      <span>{!file ? sub : sending || `${size(file.size)} · bấm để chọn tệp khác`}</span>
     </button>
   );
 }

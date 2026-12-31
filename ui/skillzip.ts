@@ -22,18 +22,21 @@ const okSeg: Record<Mode, (s: string) => boolean> = {
   library: (s) => !SKIP_LIB.has(s) && (!s.startsWith(".") || DOT_LIB.has(s)),
 };
 const dirOf = (p: string) => (p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : "");
-const cache = new WeakMap<File, Promise<File>>();
+const cache = new WeakMap<File, Map<string | undefined, Promise<File>>>();
 
 /** Gói .zip lớn: trả gói mới chỉ gồm thư mục các skill (cùng tên tệp); gói nhỏ hoặc không phải .zip: trả nguyên tệp.
- *  Vẫn lớn hơn max sau khi lọc / không có SKILL.md / không đọc được: báo lỗi rõ ràng (không tải lên vô ích). */
-export function slimSkillZip(f: File, max: number, mode: Mode = "skill"): Promise<File> {
+ *  Vẫn lớn hơn max sau khi lọc / không có SKILL.md / không đọc được: báo lỗi rõ ràng (không tải lên vô ích).
+ *  pick: chỉ cần skill ở thư mục này, để thêm cả gói thì mỗi skill gửi đúng phần của nó, không gửi lại cả gói. */
+export function slimSkillZip(f: File, max: number, mode: Mode = "skill", pick?: string): Promise<File> {
   if (f.size <= SLIM_OVER || !/\.zip$/i.test(f.name)) return Promise.resolve(f);
-  let p = cache.get(f);
-  if (!p) { p = slim(f, max, mode); cache.set(f, p); p.catch(() => cache.delete(f)); }
+  const of = cache.get(f) ?? new Map<string | undefined, Promise<File>>();
+  cache.set(f, of);
+  let p = of.get(pick);
+  if (!p) { p = slim(f, max, mode, pick); of.set(pick, p); p.catch(() => of.delete(pick)); }
   return p;
 }
 
-async function slim(f: File, max: number, mode: Mode): Promise<File> {
+async function slim(f: File, max: number, mode: Mode, pick?: string): Promise<File> {
   const JSZip = (await import("jszip")).default;
   let zip: InstanceType<typeof JSZip>;
   try { zip = await JSZip.loadAsync(await f.arrayBuffer()); }
@@ -42,6 +45,7 @@ async function slim(f: File, max: number, mode: Mode): Promise<File> {
   let roots = all.filter(({ p }) => p === "SKILL.md" || p.endsWith("/SKILL.md")).map(({ p }) => dirOf(p));
   roots = roots.filter((r) => !roots.some((o) => o !== r && (o === "" || r.startsWith(o + "/"))));
   if (!roots.length) throw new Error(tf("Không tìm thấy SKILL.md trong {name} ({size}). Gói skill cần có thư mục chứa SKILL.md.", { name: f.name, size: size(f.size) }));
+  if (pick !== undefined && roots.includes(pick)) roots = [pick];
   const keep = all.filter(({ p }) => roots.some((r) => r === "" || p.startsWith(r + "/")));
   const out = new JSZip();
   for (const { e } of keep) out.file(e.name, await e.async("uint8array"));

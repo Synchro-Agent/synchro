@@ -21,6 +21,7 @@ import { downloadExport, ScoreBadge, SkillsPanel, SKILL_STUDIOS, SKILLS_CHANGED,
 import { PageBar, usePage } from "./pager";
 import { SkillScan } from "./skillscanui";
 import { Spinner } from "./spinner";
+import { useSending } from "./sending";
 import { useCascade } from "./cascade";
 
 type Data = { plugins: PluginSummary[]; catalogInstalled?: { libraries: number; skills: number }; directory: DirPlugin[]; admin: boolean; canInstall: boolean; studios?: Partial<Record<Studio, StudioInfo>> };
@@ -147,7 +148,7 @@ function Detail({ p: sum, admin, onClose, onChange: up }: { p: PluginSummary; ad
   const p: PluginSummary | PublicPlugin = full ?? sum;
   const manage = p.scope === "personal" || admin;
   const [busy, setBusy] = useState("");
-  const file = useRef<HTMLInputElement>(null);
+  const file = useRef<HTMLInputElement>(null), sending = useSending("skills");
   const patch = (body: unknown) => api<{ plugins: PluginSummary[]; plugin: PublicPlugin }>("PATCH", `/api/plugins/${p.id}`, body).then((r) => { onChange(r); fire(); }).catch((e) => app.say(e.message));
   const act = async (action: string) => {
     setBusy(action);
@@ -215,7 +216,8 @@ function Detail({ p: sum, admin, onClose, onChange: up }: { p: PluginSummary; ad
           {manage && <>
             <input ref={file} type="file" accept=".zip" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) upload(f); e.target.value = ""; }} />
             <button className="btn" disabled={!!busy} onClick={() => file.current?.click()}>{busy === "upload"
-              ? <Spinner className="art-spin sm" /> : <I.Plus size={16} />}Add skills from zip</button>
+              ? <Spinner className="art-spin sm" /> : <I.Plus size={16} />}{(busy === "upload" && sending)
+              || "Add skills from zip"}</button>
             {p.updateAvailable
               ? <button className="btn dark" disabled={!!busy} onClick={() => act("update")}>{busy === "update"
               ? <Spinner className="art-spin sm" /> : null}Update</button>

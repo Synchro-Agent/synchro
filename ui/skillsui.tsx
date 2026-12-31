@@ -13,6 +13,7 @@ import { MAX_FILE_BYTES } from "../shared/fileproc/types";
 import { slimSkillZip, tooLarge } from "./skillzip";
 import { PageBar, usePage } from "./pager";
 import { Spinner } from "./spinner";
+import { useSending } from "./sending";
 
 // studio: mục ở trang Artifacts (Tài liệu / Trình bày / Thiết kế) mà Synchro tự xếp skill vào (src: bộ luật / model / người dùng tự chọn).
 type Kind = "docs" | "slides" | "design";
@@ -63,7 +64,7 @@ async function send(src: Src, dry: boolean, onWait?: () => void): Promise<{ prev
       await new Promise((ok) => setTimeout(ok, 2500));
     }
   }
-  const fd = new FormData(); fd.append("file", await slimSkillZip(src.file, SKILL_ZIP_MAX));
+  const fd = new FormData(); fd.append("file", await slimSkillZip(src.file, SKILL_ZIP_MAX, "skill", src.pick));
   if (dry) fd.append("dry", "1");
   if (src.pick !== undefined) fd.append("pick", src.pick);
   const { stageForm } = await import("./chunkup");
@@ -135,7 +136,7 @@ export async function shareSkill(name: string, source?: string) {
 // (kiểm tra giấy phép, cập nhật theo commit); còn lại (tải lên, skill Synchro viết từ repo, link git khác) thì lưu rồi đưa vào thư viện.
 export function SkillAddModal({ src, pv, onClose, onDone, onOrg }: { src: Src; pv: Preview; onClose: () => void; onDone: () => void; onOrg?: () => void }) {
   const app = useApp();
-  const [saving, setSaving] = useState(false);
+  const [saving, setSaving] = useState(false), sending = useSending("skills");
   const [err, setErr] = useState("");
   const admin = useIsAdmin();
   const [scope, setScope] = useState<Scope>("me");
@@ -170,7 +171,8 @@ export function SkillAddModal({ src, pv, onClose, onDone, onOrg }: { src: Src; p
         <div className="sk-actions">
           <span style={{ flex: 1 }} />
           <button className="btn" disabled={saving} onClick={onClose}>Cancel</button>
-          <button className="btn dark" disabled={saving} onClick={confirm}>{saving ? "Saving…" : scope === "org" ? "Add for everyone" : pv.exists ? "Update and keep state" : "Add and enable"}</button>
+          <button className="btn dark" disabled={saving} onClick={confirm}>{saving ? sending || "Saving…"
+            : scope === "org" ? "Add for everyone" : pv.exists ? "Update and keep state" : "Add and enable"}</button>
         </div>
       </div>
     </div>
@@ -206,7 +208,7 @@ export function SkillsPanel({ q, Toggle }: { q: string; Toggle: ComponentType<{ 
   const [pending, setPending] = useState<{ src: Src; pv: Preview } | null>(null);
   const [choose, setChoose] = useState<{ src: Src; choices: Choice[] } | null>(null);
   const [bulk, setBulk] = useState<{ done: number; total: number } | null>(null);
-  const [checking, setChecking] = useState(false);
+  const [checking, setChecking] = useState(false), sending = useSending("skills");
   const [err, setErr] = useState("");
   const [detail, setDetail] = useState<Detail | null>(null);
   const [fileView, setFileView] = useState<{ path: string; text: string } | null>(null);
@@ -290,7 +292,8 @@ export function SkillsPanel({ q, Toggle }: { q: string; Toggle: ComponentType<{ 
     <>
       {(list === null || list.length > 0 || !q) && <div className="pl-sec">Your skills <i>{list?.length ?? 0}</i>{list
         && list.length > 0 && <span className="pl-sec-d">{`${on} enabled`}</span>}{checking
-        && <Spinner className="art-spin sm" />}<span className="pl-sec-r"><BulkButton b={bs} compact /></span></div>}
+        && <><Spinner className="art-spin sm" /><span className="pl-sec-d" role="status">{sending}</span></>}<span
+        className="pl-sec-r"><BulkButton b={bs} compact /></span></div>}
       {err && <div className="sk-err" role="alert"><span>{err}</span><button className="icon-btn" aria-label={tr("Đóng")} style={{ width: 22, height: 22 }} onClick={() => setErr("")}><I.X size={14} /></button></div>}
       {loadErr && <div className="sk-err">{loadErr}</div>}
       {list !== null && !list.length && !q && <div className="hub-empty"><I.Scroll size={18} /><span>Single skills you add show up here. Paste a GitHub link above, or drop a .zip skill folder or a SKILL.md anywhere on this page.</span></div>}
