@@ -241,15 +241,16 @@ try {
   await click(`document.querySelector(".modal.settings .close")`); await sleep(300);
 
   console.log("Autopilot: tab nào lỗi cũng có nút thử lại, không quay mãi");
+  const AU = '.au .au-st[role="alert"]';
   await ev(`(() => { window.__f = window.fetch; window.fetch = (u, i) => ` +
     `(/\\/api\\/(tasks|autopilot)/.test(String(u)) ? Promise.reject(new TypeError("Failed to fetch")) : ` +
     `window.__f(u, i)); })()`);
   await click(`document.querySelector("[data-nav=autopilot]")`);
-  await until(`!!document.querySelector(".err-box")`, 8000, "hộp lỗi tab Kết quả");
-  ok(!/Failed to fetch/.test(await ev(`document.querySelector(".err-box").textContent`)), "không lộ Failed to fetch", await ev(`document.querySelector(".err-box").textContent`));
+  await until(`!!document.querySelector(${JSON.stringify(AU)})`, 8000, "hộp lỗi của Autopilot");
+  ok(!/Failed to fetch/.test(await ev(`document.querySelector(${JSON.stringify(AU)}).textContent`)), "không lộ Failed to fetch", await ev(`document.querySelector(${JSON.stringify(AU)}).textContent`));
   await ev(`window.fetch = window.__f`);
-  await click(`document.querySelector(".err-box .btn")`);
-  await until(`!document.querySelector(".err-box")`, 8000, "thử lại được");
+  await click(`document.querySelector(${JSON.stringify(`${AU} .btn`)})`);
+  await until(`!document.querySelector(${JSON.stringify(AU)})`, 8000, "thử lại được");
   ok(true, "bấm Thử lại: tải lại được");
 
   console.log("Phiên hết hạn");

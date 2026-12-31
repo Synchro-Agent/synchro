@@ -150,7 +150,9 @@ try {
         el = el.nextElementSibling;
       }
       return { rows: out, vw: document.documentElement.clientWidth, sw: document.documentElement.scrollWidth }; })()`);
-    const full = rows.rows.length === 3 && rows.rows.every((r) => r.t && r.badge);
+    // Sau ba dòng này còn dòng Tự chọn skill của cùng trang.
+    const full = ["HEIC", "Office", "OCR"].every((w, i) => rows.rows[i]?.t.includes(w))
+      && rows.rows.every((r) => r.t && r.badge);
     ok(full, `${w}px: ba dòng HEIC / Office cũ / OCR có trạng thái`, rows.rows);
     const fits = rows.sw <= rows.vw + 1 && rows.rows.every((r) => r.r <= rows.vw + 1);
     ok(fits, `${w}px: không tràn, không cuộn ngang`, rows);
