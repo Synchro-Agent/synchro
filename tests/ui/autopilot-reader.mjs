@@ -229,6 +229,8 @@ Object.assign(STATES, {
   "07b-sua-skill": { ...STATES["07-duyet-skill"], go: fold }, "08d-sua-viec": { ...STATES["08-duyet-viec"], go: fold },
   "12b-sua-lich": { ...JOB, go: async () => { await row(1); await chip(5); } }, "12c-sua-model": { ...JOB, go: () =>
     row(3) },
+  "12c2-muc-ultra": { ...JOB, data: { ...JOB.data, tasks: Object.values(T).map((x) => x.id !== "stock" ? x
+    : { ...x, model: "o/sol", effort: "ultra" }) }, go: () => row(3) },
   "12g-bang-gi": { ...JOB, q: { code: 1, chrome: 0 }, go: () => row(2) },
   "21-ke-hoach": { ...NEW, go: plan }, "30b-lan-dau-ke-hoach": { ...STATES["30-lan-dau"], go: plan },
     "21b-ke-hoach-cron": { ...NEW, go: async () => { await plan(); await row(1); await chip(6); } },
@@ -243,7 +245,9 @@ const MODELS = { default: null, allowed: [], effort: {}, replaced: {}, providers
     name: "Claude Opus 5.6" },
     { key: "c/sonnet", id: "claude-sonnet-5-5", name: "Claude Sonnet 5.5" }] },
   { id: "g", kind: "gemini", name: "Gemini", models: [{ key: "g/gemini", id: "gemini-3.5-pro",
-    name: "Gemini 3.5 Pro" }] }] };
+    name: "Gemini 3.5 Pro" }] },
+  { id: "o", kind: "openai", name: "ChatGPT", models: [{ key: "o/sol", id: "gpt-6.1-sol", name: "GPT-6.1 Sol",
+    efforts: ["low", "medium", "high", "extra", "max", "ultra"] }] }] };
 let S;
 const reset = () => { S = { sent: [], decide: null, model: "c/sonnet", chrome: false, browser: "auto",
   admin: false }; };
@@ -524,6 +528,17 @@ async function effort() {
   const [b] = sent("PATCH", "/api/tasks/stock");
   ok(b && b.effort !== "auto", "kéo thanh nỗ lực thì lưu vào việc", b);
   ok(await t.ev(mine) === before && !sent("PUT", "/api/prefs").length, "mức của khung chat giữ nguyên");
+  // Model có nhiều mức nhất (Ultra): khung bên hẹp hơn menu của ô soạn, tên mức vẫn không được đè nhau.
+  for (const [w, h] of [[1440, 900], [1180, 800], [1024, 768], [390, 844], [360, 740]]) {
+    await t.size(w, h, w < 700);
+    await load("12c2-muc-ultra");
+    await t.until("document.querySelector('.auj-eff .et-names')");
+    const n = await t.ev(`[...document.querySelectorAll(".auj-eff .et-names span")].map((e) => {
+      const b = e.getBoundingClientRect(); return [e.textContent, Math.round(b.left), Math.round(b.right)]; })`);
+    ok(n.length === 7 && n[6][0] === "Ultra" && n.every((x, i) => !i || x[1] >= n[i - 1][2] + 2)
+      && n[0][1] >= 0 && n[6][2] <= w, `${w}px: bảy mức hiện trọn, tên không đè nhau`, n);
+  }
+  await t.size(1440, 900);
 }
 
 async function create() {
