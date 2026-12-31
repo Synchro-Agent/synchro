@@ -13,14 +13,14 @@ import {
 import { errorAtt, pastedName, type Att, type Sent } from "./compose";
 
 type Say = (m: string) => void;
-type Entry = { path: string; file: File };
+export type Entry = { path: string; file: File };
 // Tệp chữ / code nhỏ: đọc thêm nội dung làm ngữ cảnh (tắt sẵn) để @ nhắc đến tệp, hàm và @codebase tìm được trong đó.
 const TEXT_RE = new RegExp("\\.(txt|md|mdx|js|jsx|ts|tsx|mjs|cjs|py|rb|go|rs|java|kt|swift|c|cc|cpp|h|hpp|cs|php|sh|sql"
   + "|html?|css|scss|json|ya?ml|toml|vue|svelte|lua|dart)$", "i");
 const TEXT_MAX = 400_000;
 
 // Đọc cả thư mục được kéo thả (giữ nguyên mọi tệp và cấu trúc, chỉ bỏ tệp rác của hệ điều hành).
-async function readEntry(en: FileSystemEntry, base: string, out: Entry[]) {
+export async function readEntry(en: FileSystemEntry, base: string, out: Entry[]) {
   if (en.isFile) {
     if (en.name === ".DS_Store" || en.name === "Thumbs.db") return;
     const file = await new Promise<File>((res, rej) => (en as FileSystemFileEntry).file(res, rej));
@@ -89,7 +89,7 @@ export function useAttach(say: Say, onText?: (items: { name: string; text: strin
     }
     for (const [root, list] of groups) await addFolder(root, list);
   };
-  const onDrop = async (e: DragEvent) => {
+  const onDrop = async (e: Pick<DragEvent, "preventDefault" | "dataTransfer">) => {
     e.preventDefault();
     const items = Array.from(e.dataTransfer.items ?? []);
     const entries = items.map((i) => i.webkitGetAsEntry?.()).filter(Boolean) as FileSystemEntry[];
