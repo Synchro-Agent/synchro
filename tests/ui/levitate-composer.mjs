@@ -223,7 +223,9 @@ try {
   await typeBox("/re");
   const sl = await ev(`[...document.querySelectorAll('[data-testid="slash-command-menu"] [role="option"] b')]
     .map((e) => e.textContent)`);
-  ok(JSON.stringify(sl) === '["/review","/refactor"]', "gõ /re gợi ý /review, /refactor", sl);
+  // Skill quản trị viên chia sẻ có chữ "re" trong tên cũng hiện, nhưng phải đứng sau lệnh.
+  ok(sl.slice(0, 2).join() === "/review,/refactor" && !sl.slice(2).some((x) => x.startsWith("/")),
+    "gõ /re gợi ý /review, /refactor trước, skill đứng sau", sl);
   await shot("slash-menu");
   await key("Tab", "Tab", 9);
   await sleep(200);
