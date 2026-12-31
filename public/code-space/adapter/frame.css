@@ -103,6 +103,10 @@ html[data-code-space]:not(#_) .cs-split:is([data-collapsed],[data-narrow])>.cs-s
   .cs-toast{left:calc(50% - var(--cs-pane-w,0px) / 2);top:56px}
 }
 
+/* Ô thống kê ở màn phiên mới: khung chờ của Prism cao 56px, có số thì 76px, đẩy ô soạn xuống 19px sau khi trang đã
+   mở. Giữ sẵn chiều cao lúc có số. */
+html[data-code-space] .ag-cs-home-stat{min-height:76px}
+
 /* Synchro Desktop: cửa sổ tràn viền, đèn giao thông của macOS nổi trên đầu thanh bên. Hàng trên cùng của cả ba cột cao
    --top-row nên mọi nút cùng đường tâm với đèn; chỗ trống của ba hàng đó kéo được cửa sổ. */
 html[data-desktop]:not([data-fullscreen]){
