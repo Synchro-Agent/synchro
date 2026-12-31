@@ -22,7 +22,8 @@ export const POST = handle(async (req) => {
     detail: detail.slice(0, 200) });
   if (b.action === "seen") markSeen();
   else if (b.action === "check") {
-    const { changed } = await check(["fast", "slow"]);
+    // Người bấm muốn đọc thật: chỉ bỏ qua khi vừa đọc xong vài giây trước (bấm đúp), không đợi đủ một phút như lịch.
+    const { changed } = await check(["fast", "slow"], 5_000);
     // Gói và giọng của tài khoản đọc luôn: "kiểm tra ngay" là mọi thứ. Hỏng thì các nguồn ở trên vẫn đã đọc xong.
     if (hasKey()) {
       await plan({ fresh: true }).then(() => voices({ fresh: true }))

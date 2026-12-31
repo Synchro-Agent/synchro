@@ -263,6 +263,12 @@ r = await call(admin, "GET", "admin/speech");
 ok(r.s === 200 && r.j.models.length > 10 && r.j.sources.length === 4, "quản trị viên xem được", r.j.sources);
 r = await call(admin, "POST", "admin/speech", { action: "check" });
 ok(r.s === 200 && typeof r.j.changed === "boolean" && r.j.state.last, "kiểm tra ngay", r.j.state);
+later(10 / 3600);
+await el({ addModel: { id: "eleven_vua_ra", name: "Eleven Vừa Ra" } });
+r = await call(admin, "POST", "admin/speech", { action: "check" });
+ok(r.j.changed && r.j.models.some((m) => m.id === "eleven_vua_ra"),
+  "bấm kiểm tra lần nữa sau mười giây: đọc thật, thấy model vừa ra", r.j.changed);
+await el({ dropModel: { id: "eleven_vua_ra" } });
 r = await call(admin, "POST", "admin/speech", { action: "default", tool: "tts", id: "eleven_v3" });
 ok(r.j.defaults.find((d) => d.tool === "tts").pinned && (await call(A, "GET",
   "catalog")).j.tools.tts.def === "eleven_v3", "ghim mặc định", r.j.defaults);
