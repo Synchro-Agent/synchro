@@ -441,7 +441,7 @@ for (const target of TARGETS) {
     const code = (await api("POST", "/api/browser/ext", { op: "code" })).j.code;
     const prof = path.resolve("data-mock/ext-lab-mock");
     fs.rmSync(prof, { recursive: true, force: true });
-    const proc = spawn(process.execPath, ["tools/mock-extension.mjs", "--server", B, "--code", code, "--headless", "--quiet", "--profile", prof], { stdio: ["ignore", "pipe", "inherit"] });
+    const proc = spawn(process.execPath, ["tools/mock-extension.mjs", "--server", B, "--code", code, "--headless", "--mute-audio", "--quiet", "--profile", prof], { stdio: ["ignore", "pipe", "inherit"] });
     let ready = null;
     await new Promise((res) => { let buf = ""; proc.stdout.on("data", (d) => { buf += d; const m = /\{"ready".*\}/.exec(buf); if (m && !ready) { ready = JSON.parse(m[0]); res(); } }); proc.on("exit", res); setTimeout(res, 30_000); });
     const ctl = (p, b) => fetch(`http://127.0.0.1:${ready.control}${p}`, { method: b ? "POST" : "GET", headers: { "content-type": "application/json" }, body: b ? JSON.stringify(b) : undefined }).then((r) => r.json());
@@ -467,7 +467,7 @@ for (const target of TARGETS) {
     fs.mkdirSync(path.join(prof, "Default"), { recursive: true });
     fs.writeFileSync(path.join(prof, "Default", "Preferences"), JSON.stringify({ download: { default_directory: dlDir, prompt_for_download: false, directory_upgrade: true }, savefile: { default_directory: dlDir } }));
     // Chrome thật, chạy ẩn, màn hình tỉ lệ 2 như Retina; nạp tiện ích qua đường ống DevTools (Chrome có thương hiệu không còn --load-extension).
-    const proc = spawn(chromeBin, ["--headless=new", "--enable-unsafe-extension-debugging", "--remote-debugging-pipe", "--remote-debugging-port=0", "--force-device-scale-factor=2",
+    const proc = spawn(chromeBin, ["--headless=new", "--mute-audio", "--enable-unsafe-extension-debugging", "--remote-debugging-pipe", "--remote-debugging-port=0", "--force-device-scale-factor=2",
       "--no-first-run", "--no-default-browser-check", `--user-data-dir=${prof}`, "--window-size=1280,900", "about:blank"], { stdio: ["ignore", "ignore", "pipe", "pipe", "pipe"] });
     let n = 0, buf = Buffer.alloc(0);
     const wait = new Map();

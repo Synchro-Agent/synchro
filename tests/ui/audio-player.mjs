@@ -72,7 +72,7 @@ const CHROME = process.env.CHROME_PATH
   ?? (process.platform === "darwin" ? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" : "google-chrome");
 // Cổng gỡ lỗi 0: Chrome tự chọn cổng trống rồi ghi vào DevToolsActivePort, không đụng các bộ kiểm thử chạy song song.
 const chrome = spawn(CHROME, [
-  "--headless=new", "--remote-debugging-port=0", `--user-data-dir=${PROF}`, "--window-size=1440,900",
+  "--headless=new", "--mute-audio", "--remote-debugging-port=0", `--user-data-dir=${PROF}`, "--window-size=1440,900",
   "--no-first-run", "--no-default-browser-check", "--autoplay-policy=no-user-gesture-required", "about:blank",
 ], { stdio: "ignore" });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

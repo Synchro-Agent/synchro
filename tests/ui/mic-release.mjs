@@ -39,7 +39,7 @@ const api = (p) => fetch(B + p, { headers: { cookie } }).then((r) => r.json());
 const WSS = MOCK.replace(/^http/, "ws") + "/elevenlabs/v1";
 const mac = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const chrome = spawn(process.env.CHROME_PATH ?? (process.platform === "darwin" ? mac : "google-chrome"), [
-  "--headless=new", `--remote-debugging-port=${PORT}`, `--user-data-dir=${PROF}`, "--window-size=1440,900",
+  "--headless=new", "--mute-audio", `--remote-debugging-port=${PORT}`, `--user-data-dir=${PROF}`, "--window-size=1440,900",
   "--no-first-run", "--no-default-browser-check", "--autoplay-policy=no-user-gesture-required",
   "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", "about:blank",
 ], { stdio: "ignore" });

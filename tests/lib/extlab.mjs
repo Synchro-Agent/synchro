@@ -79,7 +79,7 @@ export async function openExtLab({
   }));
   const bin = process.env.CHROME_PATH ?? (process.platform === "darwin"
     ? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" : "google-chrome");
-  const chrome = spawn(bin, ["--headless=new", "--enable-unsafe-extension-debugging", "--remote-debugging-pipe",
+  const chrome = spawn(bin, ["--headless=new", "--mute-audio", "--enable-unsafe-extension-debugging", "--remote-debugging-pipe",
     "--no-first-run", "--no-default-browser-check", "--use-mock-keychain", "--lang=vi", "--accept-lang=vi",
     `--user-data-dir=${prof}`, ...args, "about:blank"], { stdio: ["ignore", "ignore", "ignore", "pipe", "pipe"] });
   let id = 0, buf = Buffer.alloc(0);

@@ -51,7 +51,7 @@ for (const f of ["SingletonLock", "SingletonSocket", "SingletonCookie"]) fs.rmSy
   pref.savefile = { ...(pref.savefile ?? {}), default_directory: dl };
   fs.mkdirSync(path.dirname(pf), { recursive: true }); fs.writeFileSync(pf, JSON.stringify(pref));
 }
-const proc = spawn(CHROME, [...(HEADLESS ? ["--headless=new"] : []), "--no-first-run", "--no-default-browser-check", "--disable-background-networking", "--use-mock-keychain", "--password-store=basic",
+const proc = spawn(CHROME, [...(HEADLESS ? ["--headless=new", "--mute-audio"] : []), "--no-first-run", "--no-default-browser-check", "--disable-background-networking", "--use-mock-keychain", "--password-store=basic",
   "--remote-debugging-port=0", "--remote-allow-origins=*", `--user-data-dir=${prof}`, "--window-size=1280,860", "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
 const port = await new Promise((ok, no) => {
   let buf = "";
