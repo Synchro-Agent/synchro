@@ -722,7 +722,10 @@ export async function need(f: Feat) {
   const p = await plan();
   if (!p.connected) throw new SpeechErr(p.note ?? "Chưa gắn khóa ElevenLabs. Quản trị viên vào Cài đặt → Providers để thêm khóa.", 503, "no_key");
   if (p.perms[f]) throw new SpeechErr(`Khóa ElevenLabs chưa được cấp quyền "${p.perms[f]}" nên tính năng này đang ẩn. Vào elevenlabs.io → API keys, sửa khóa và bật quyền này.`, 403, "perm");
-  if (!p.features[f]) throw new SpeechErr(p.locked[f] ? "Gói ElevenLabs hiện tại chưa có tính năng này." : `Tính năng này cần gói ElevenLabs ${TIER_NAME[MIN[f]] ?? "cao hơn"} trở lên.`, 403, "plan");
+  // Gói miễn phí mà vẫn thiếu thì "cần gói Free trở lên" là câu vô nghĩa: nói thẳng là gói này chưa có.
+  if (!p.features[f]) throw new SpeechErr(p.locked[f] || MIN[f] === "free"
+    ? "Gói ElevenLabs hiện tại chưa có tính năng này."
+    : `Tính năng này cần gói ElevenLabs ${TIER_NAME[MIN[f]] ?? "cao hơn"} trở lên.`, 403, "plan");
   return p;
 }
 
