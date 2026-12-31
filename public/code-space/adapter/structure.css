@@ -627,9 +627,9 @@ button.cs-mi,a.cs-mi{width:100%;border:0;background:none;color:inherit;font:inhe
 .cs-att[data-state="error"]{border-color:var(--destructive,currentColor)}
 .cs-att-thumb{width:22px;height:22px;border-radius:5px;object-fit:cover;flex:none}
 .cs-att-n{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.cs-att-s{flex:none;font-size:11.5px;font-variant-numeric:tabular-nums}
+.cs-att-s{flex:none;font-size:11.5px}
 /* Phần trăm giữ một bề rộng suốt lúc tải (từ 0% tới 99%), các thẻ bên cạnh không nhích theo từng nấc. */
-.cs-att[data-state="uploading"] .cs-att-s{min-width:3.4ch}
+.cs-att[data-state="uploading"] .cs-att-s{min-width:3.4ch;font-variant-numeric:tabular-nums}
 /* Lý do từ chối dài hơn một con số: nới thẻ để tên tệp không bị ép còn vài chữ. */
 .cs-att[data-state="error"],.cs-att[data-state="uploading"]{max-width:min(340px,100%)}
 .cs-att-x,.cs-att-open{display:flex;align-items:center;gap:6px;border:0;background:none;color:inherit;font:inherit;
