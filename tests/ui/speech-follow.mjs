@@ -248,6 +248,23 @@ try {
     if (Object.keys(all).length) console.log(JSON.stringify(all, null, 1));
   });
 
+  await step("15. Trang mở sẵn: model, giọng và công cụ mới tự tới khi quay lại, không tải lại trang", async () => {
+    await lab.open("tts"); await sleep(400);
+    await t.ev("window.__same = 1");
+    const m = tool("tts").models[0], v = state.voices[0];
+    tool("tts").models.push({ ...m, id: "vendor_new_9", name: "Model Tới Sau", isNew: true });
+    state.voices.unshift({ ...v, id: "giongtoisau01", name: "Giọng Tới Sau" });
+    state.plan = { ...state.plan, rev: state.plan.rev + 1 };
+    await t.ev(`(() => { const now = Date.now; Date.now = () => now() + 60_000;
+      window.dispatchEvent(new Event("focus")); })()`);
+    await sleep(900); await row("Model");
+    ok(await has("Model Tới Sau", ".sx-fold"), "model mới trong trang đang mở", await lab.text(".sx-fold"));
+    ok(await has("Giọng Tới Sau"), "giọng mới trong trang đang mở", await lab.text(".sx-rack"));
+    const asked = () => lab.sent.filter((x) => x.key === "GET plan").length, was = asked();
+    await t.ev(`window.dispatchEvent(new Event("focus"))`); await sleep(300);
+    ok(asked() === was && await t.ev("window.__same") === 1, "bấm qua lại liên tục không hỏi dồn", [was, asked()]);
+  });
+
   await step("14. Bố cục: mọi trạng thái ở ba bề rộng, không tràn, không đè, không cắt chữ", async () => {
     const all = [];
     for (const k of Object.keys(STATES)) {
