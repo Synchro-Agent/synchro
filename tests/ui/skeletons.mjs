@@ -8,7 +8,7 @@
 // - Khung artifact đang tải: cùng chỗ, cùng bề rộng, thanh tiêu đề cùng cao (khung hẹp: tiêu đề hai hàng), có sẵn tên artifact.
 // - Cài đặt đang tải: tiêu đề mục và hàng đầu tiên trùng chỗ tiêu đề mục và hàng thật.
 // Chạy tay: BASE=http://localhost:3500 SHOTS=/tmp/sk node tests/ui/skeletons.mjs   (BEFORE=1: chỉ đo CLS, không đòi khung chờ — đo bản cũ)
-import { login, openChrome, sleep } from "../lib/cdp.mjs";
+import { freshPrefs, login, openChrome, sleep } from "../lib/cdp.mjs";
 import { idbWipe } from "../lib/idbchats.mjs";
 
 const B = process.env.BASE ?? "http://localhost:3200";
@@ -275,6 +275,8 @@ try {
   console.log("\n━━ giao diện tối");
   await t.size(1280, 800);
   await seed([{ id: srv.id, title: srv.title, msgs: [], stub: true }]);
+  // seed đã xóa sổ đồng bộ, máy này thành máy mới: màu sáng mà tài khoản giữ từ các phần trên sẽ thắng nếu không quên nó.
+  freshPrefs(uid);
   await ev(`localStorage.setItem("theme", "dark")`);
   await hold(/\/api\/chats\?(keys|since)=/);
   await go(`${B}/#c=${srv.id}`);
