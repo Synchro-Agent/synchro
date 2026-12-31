@@ -7,14 +7,16 @@
 //   ở khung trình duyệt; đã chọn thì cả lượt dùng tiếp trình duyệt đó.
 // Dùng ở khung chat (chatengine.ts) và ở Synchro Code (agentcore.ts, mặc định trình duyệt của workspace).
 import "server-only";
+import { readFileSync } from "node:fs";
 import { AuthError } from "./authstore";
 import { fitShot } from "./ai/claudeimages";
 import { needsRenderEscalation } from "./ai/webescalate";
-import { processFile, storedFile } from "./fileproc";
-import { mimeOf, readOutput } from "./outputs";
+import { processFile, storedPath } from "./fileproc";
+import { mimeOf, outputFile } from "./outputs";
 import { cancelRun, currentRun, turnSignal } from "./runs";
 import { SIGNIN_STOP, signInRefusal, signInService, urlsOf } from "./signinguard";
-import { agent as wsAgent } from "./workspace";
+import { agent as wsAgent, exec, putFile, WORK } from "./workspace";
+import { inputName } from "./runinputs";
 import { chromeOffAt } from "./browserext";
 import type { Lane, Surface } from "../shared/surface";
 
@@ -222,7 +224,18 @@ function format(name: string, r: R): BrowserOut {
 }
 
 export type BrowserTarget = "synchro" | "user";
-export type ChatFile = { name: string; mime: string; data: Buffer };
+/** Tệp người dùng tải lên nằm trên đĩa (file, sha1 là mã tệp): data chỉ đọc khi có nơi thật sự cần nội dung, nên danh sách
+ *  tệp của đoạn chat không kéo mấy trăm MB vào bộ nhớ. */
+export type ChatFile = { name: string; mime: string; size: number; data: Buffer; file?: string; sha1?: string };
+const inMemory = (o: { name: string; mime: string; data: Buffer }): ChatFile =>
+  ({ name: o.name, mime: o.mime, data: o.data, size: o.data.length });
+const onDisk = (name: string, p: { file: string; size: number; mime?: string; sha1?: string }): ChatFile =>
+  ({ name, mime: p.mime ?? mimeOf(name), size: p.size, file: p.file, sha1: p.sha1,
+    get data() { return readFileSync(p.file); } });
+const made = (uid: string, id: string): ChatFile[] => {
+  const o = outputFile(uid, id);
+  return o ? [onDisk(o.name, { ...o, file: o.path })] : [];
+};
 /** Trình duyệt của một lượt: def = theo lựa chọn của người dùng (caps.browserDefault), target = trình duyệt đã dùng trong lượt,
  *  files = tệp người dùng đính kèm trong đoạn chat (và tệp Synchro tạo ra) để browser_upload tải lên trang. */
 // scope: phiên dùng trình duyệt ("code:<id>", "chat:<id>"); cookies: cách giữ cookie / đăng nhập của trình duyệt Synchro
@@ -274,14 +287,16 @@ export function chatFiles(messages: unknown, uid: string, outs?: () => { id: str
           label = /^\[File: ([^\]\n]+)\]/.exec(b.text)?.[1] ?? "";
           for (const fm of b.text.matchAll(/<file name="([^"]+)" id="([a-f0-9]{40})"/g)) {
             if (seen.has(fm[1])) continue;
-            const f = await storedFile(fm[2], uid);
-            if (f) add({ name: fm[1], mime: mimeOf(fm[1]), data: f.buf });
+            const f = await storedPath(fm[2], uid);
+            if (f) add(onDisk(fm[1], { ...f, sha1: fm[2] }));
           }
-          for (const om of b.text.matchAll(/\/api\/outputs\/([\w-]{8,40})/g)) { const o = readOutput(uid, om[1]); if (o) add({ name: o.name, mime: o.mime, data: o.data }); }
+          for (const om of b.text.matchAll(/\/api\/outputs\/([\w-]{8,40})/g)) made(uid, om[1]).forEach(add);
         } else if ((b?.type === "image" || b?.type === "document") && label) {
           const src = (b.source ?? {}) as R;
           const data = b.data ?? src.data, mime = String(b.media_type ?? src.media_type ?? "");
-          if (typeof data === "string" && data) add({ name: String(b.name || label), mime, data: Buffer.from(data, "base64") });
+          if (typeof data === "string" && data) {
+            add(inMemory({ name: String(b.name || label), mime, data: Buffer.from(data, "base64") }));
+          }
           label = "";
         }
       }
@@ -289,14 +304,28 @@ export function chatFiles(messages: unknown, uid: string, outs?: () => { id: str
     return out;
   };
   return async () => {
-    const made = (outs?.() ?? []).map((o) => readOutput(uid, o.id)).filter((o): o is NonNullable<typeof o> => !!o).map((o) => ({ name: o.name, mime: o.mime, data: o.data }));
+    const now = (outs?.() ?? []).flatMap((o) => made(uid, o.id));
     const old = await (memo ??= fromMessages());
-    return [...made, ...old.filter((f) => !made.some((x) => x.name === f.name))];
+    return [...now, ...old.filter((f) => !now.some((x) => x.name === f.name))];
   };
 }
+// Trình duyệt của người dùng nhận tệp trong một gói tin tới tiện ích (trần 32 MB, base64 làm to thêm 1/3).
 const MAX_UPLOAD = 15 * 1024 * 1024;
+/** Phiên riêng trong workspace giữ tệp lớn chờ trang web đọc; quá một ngày thì dọn. */
+const UPLOAD_DIR = "s0";
+async function placeForBrowser(u: string, files: ChatFile[]): Promise<string[]> {
+  await exec(u, UPLOAD_DIR, { argv: ["find", ".", "-mindepth", "1", "-maxdepth", "1", "-mmin", "+1440", "-exec", "rm",
+    "-rf", "{}", "+"], timeout: 60 });
+  const out: string[] = [];
+  for (const f of files) {
+    const rel = `${crypto.randomUUID()}/${inputName(f.name)}`;
+    await putFile(u, UPLOAD_DIR, rel, f.file!);
+    out.push(`${WORK}/${UPLOAD_DIR}/${rel}`);
+  }
+  return out;
+}
 // browser_upload với file = tên tệp đính kèm: gửi kèm nội dung tệp cho trình duyệt (tiện ích hay workspace dựng lại tệp trong trang).
-async function attachFiles(a: R, ctx?: BrowserCtx): Promise<string> {
+async function attachFiles(a: R, u: string, target: BrowserTarget, ctx?: BrowserCtx): Promise<string> {
   const want = ([] as unknown[]).concat(a.file ?? []).map((x) => String(x ?? "").trim()).filter(Boolean);
   delete a.file;
   if (!Array.isArray(a.files) || a.files.some((f) => typeof f !== "object")) delete a.files;
@@ -309,8 +338,13 @@ async function attachFiles(a: R, ctx?: BrowserCtx): Promise<string> {
     if (!f) return `Không thấy tệp "${w}" trong các tệp của đoạn chat này${all.length ? ` (có: ${all.map((x) => x.name).join(", ")})` : " (đoạn chat chưa có tệp đính kèm)"}. Tệp có sẵn trên máy thì dùng path.`;
     picked.push(f);
   }
-  const size = picked.reduce((n, f) => n + f.data.length, 0);
-  if (size > MAX_UPLOAD) return `Tệp lớn quá để Synchro tải lên (${Math.round(size / 1048576)} MB, tối đa ${MAX_UPLOAD / 1048576} MB).`;
+  const size = picked.reduce((n, f) => n + f.size, 0);
+  if (size > MAX_UPLOAD && target === "user") {
+    return `Tệp nặng ${Math.round(size / 1048576)} MB, tiện ích Chrome chỉ nhận tối đa ${MAX_UPLOAD / 1048576} MB mỗi `
+      + "lần. Dùng trình duyệt của Synchro (browser=\"synchro\"), hoặc nhờ người dùng tự chọn tệp trên trang.";
+  }
+  if (size > MAX_UPLOAD && picked.every((f) => f.file)) { a.paths = await placeForBrowser(u, picked); return ""; }
+  if (size > MAX_UPLOAD) return `Tệp lớn quá để Synchro tải lên (${Math.round(size / 1048576)} MB).`;
   a.files = picked.map((f) => ({ name: f.name, mime: f.mime, data: f.data.toString("base64") }));
   return "";
 }
@@ -418,8 +452,8 @@ export async function runBrowserTool(u: string, name: string, input: R, ctx?: Br
     args.stopAt = SIGNIN_STOP;
   }
   // Tệp đính kèm trong chat cần tải lên trang (browser_upload, kể cả trong browser_batch).
-  const bad = action === "upload" ? await attachFiles(args, ctx) : "";
-  if (action === "batch" && Array.isArray(args.actions)) for (const x of args.actions as R[]) if (x?.action === "upload" && x.file != null) { const e = await attachFiles(x, ctx); if (e) return { content: e, is_error: true, summary: "Không thấy tệp" }; }
+  const bad = action === "upload" ? await attachFiles(args, u, target, ctx) : "";
+  if (action === "batch" && Array.isArray(args.actions)) for (const x of args.actions as R[]) if (x?.action === "upload" && x.file != null) { const e = await attachFiles(x, u, target, ctx); if (e) return { content: e, is_error: true, summary: "Không thấy tệp" }; }
   if (bad) return { content: bad, is_error: true, summary: "Không thấy tệp" };
   const ms = action === "batch" ? 240_000 : 90_000;
   // Mỗi lần một model nhận việc là một mã: người dùng bấm Dừng trong Chrome thì tiện ích từ chối mọi thao tác còn lại

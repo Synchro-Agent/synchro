@@ -2,7 +2,7 @@
 // dùng được bằng mọi công cụ (đọc, giải nén, chạy), như khi kéo tệp vào Claude Code. Ảnh, PDF, tệp chữ còn được gửi thẳng cho model.
 import "server-only";
 import crypto from "node:crypto";
-import { storedFile } from "./fileproc";
+import { storedPath } from "./fileproc";
 import { AuthError } from "./authstore";
 import { exec, putFile } from "./workspace";
 import { distinctName } from "../shared/fileproc/names";
@@ -41,21 +41,21 @@ export async function placeUploads(u: string, d: string, list: Upload[]) {
   // Tên đã dùng trong lần chép này (tên → id tệp): hai tệp khác nhau cùng tên nằm cạnh nhau, không ghi đè nhau.
   const placed = new Map<string, string>();
   for (const f of list) {
-    const s = await storedFile(f.id, u);
+    const s = await storedPath(f.id, u);
     const name = distinctName(safe(f.name), (c) => placed.has(c) && placed.get(c) !== f.id);
     placed.set(name, f.id);
     if (!s) { errors.push(`"${f.name}" không còn trên máy chủ, hãy tải lên lại.`); continue; }
     try {
       if (f.folder) {
         const tmp = `${UPLOADS}/.tai-len-${crypto.randomBytes(5).toString("hex")}.zip`;
-        await putFile(u, d, tmp, s.buf);
+        await putFile(u, d, tmp, s.file);
         const r = await exec(u, d, { argv: ["python3", "-c", UNZIP_PY, tmp, `${UPLOADS}/${name}`], timeout: 300 });
         if (r.code) throw new AuthError((r.err || r.out).trim().split("\n").pop()?.slice(0, 200) || "giải nén lỗi", 500);
         const [n, ...files] = r.out.trim().split("\n");
         lines.push(`- ${UPLOADS}/${name}/ (thư mục, ${n} tệp)${files.length ? "\n" + files.map((x) => `    ${x}`).join("\n") + (Number(n) > files.length ? `\n    … và ${Number(n) - files.length} tệp khác` : "") : ""}`);
       } else {
-        await putFile(u, d, `${UPLOADS}/${name}`, s.buf);
-        lines.push(`- ${UPLOADS}/${name} (${kindLabel(name)}, ${size(s.buf.length)})`);
+        await putFile(u, d, `${UPLOADS}/${name}`, s.file);
+        lines.push(`- ${UPLOADS}/${name} (${kindLabel(name)}, ${size(s.size)})`);
       }
     } catch (e) { errors.push(`Không chép được "${f.name}" vào workspace: ${(e as Error).message}`); }
   }

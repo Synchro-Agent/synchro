@@ -62,7 +62,8 @@ console.log("5. Quá dung lượng");
 const big = Buffer.alloc(RI.INPUTS_MAX + 1, 1);
 const [o2] = OUT.saveOutputs(uid, [{ path: "lon.bin", data: big }]);
 r = await RI.runInputs(uid, [], [o2.id, o1.id], new Set());
-ok(r.over.join() === "lon.bin" && r.names.join() === "anh-moi.png", "tệp quá lớn được báo, tệp khác vẫn chép", r);
+ok(r.names.join() === "lon.bin,anh-moi.png" && !r.over.length && r.files[0].file, "thư mục được giữ: tệp trên 100 MB vẫn chép, đi từ đĩa",
+  r.names);
 
 const [o3] = OUT.saveOutputs(uid, [{ path: "video-cu.mp4", data: Buffer.alloc(31 * 1048576, 2) }]);
 const tr3 = [{ role: "assistant", content: "x", trace: [{ name: "run_code", status: "ok", summary: `<files>\noutputs/${o3.name} (31 MB) — đã gửi cho người dùng\n</files>` }] }];
