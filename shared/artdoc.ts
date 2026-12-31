@@ -63,7 +63,8 @@ export function csp(origin: string) {
   ];
   return `<meta http-equiv="Content-Security-Policy" content="${rules.join("; ")}">`;
 }
-// dark: giao diện của Synchro quanh khung; null: tệp tải về đứng một mình, theo máy người mở. Khung mà theo máy thì
+// dark: giao diện của Synchro quanh khung, và của tệp tải về từ khung đó (mở ở máy nào cũng đúng như đã xem); null:
+// theo máy người mở. Khung mà theo máy thì
 // Synchro sáng trên máy để tối, artifact không tự đặt màu ra chữ trắng nền đen. data-sx-base: cầu nối đổi giao diện tại
 // chỗ qua thẻ này.
 export function baseCss(dark: boolean | null) {
@@ -82,9 +83,11 @@ export function withHead(content: string, head: string, kit = "", dark: boolean 
   return `<!doctype html><html><head>${head}${baseCss(dark)}${kit}</head><body>${content}</body></html>`;
 }
 // Tệp HTML tải về của bản trình bày: mở bằng trình duyệt là trình chiếu được (phím mũi tên, bấm chuột), in ra mỗi slide một trang.
-export const deckExport = (content: string, origin = "") => withHead(content, `<meta charset="utf-8"><script>window.__sxPresent=true</script>${deckRuntime(null)}`, kitHead(content, origin));
+export const deckExport = (content: string, origin = "", dark: boolean | null = null) => withHead(content,
+  `<meta charset="utf-8"><script>window.__sxPresent=true</script>${deckRuntime(null)}`, kitHead(content, origin), dark);
 /** Tệp HTML tải về của trang thường: trang dùng bộ CSS phải kèm bộ CSS, không thì mở ra vỡ hết; trang khác giữ nguyên từng byte. */
-export const htmlExport = (content: string, origin = "") => (usesKit(content) ? withHead(content, `<meta charset="utf-8">`, kitHead(content, origin)) : content);
+export const htmlExport = (content: string, origin = "", dark: boolean | null = null) => (usesKit(content)
+  ? withHead(content, `<meta charset="utf-8">`, kitHead(content, origin), dark) : content);
 /** Tệp SVG tải về đứng một mình: hình dùng biến --sx-… phải mang theo bộ CSS trong chính tệp (CDATA vì tệp là XML);
  *  hình khác giữ nguyên từng byte.
  *  faces: các @font-face đã nhúng dạng data: (ui/artfonts.ts svgDownload), để chữ đúng phông ở máy không cài phông. */

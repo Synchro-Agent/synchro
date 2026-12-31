@@ -1,6 +1,6 @@
 import { adminAudit, adminStats, adminUsers, ADMIN_EMAILS, defaultPerms, handle, OWNER_EMAILS, requireAdmin, roleOf, signupOpen, verifyGateOn } from "../../../server/authstore";
 import { providerFailures, providerStatus } from "../../../server/oauth";
-import { speechBudget, spentToday } from "../../../server/speechapi";
+import { speechBudget, speechShared, spentToday } from "../../../server/speechapi";
 import { turnstileAdmin } from "../../../server/turnstile";
 
 import { repBudget, repToday } from "../../../server/ai/replicate";
@@ -23,7 +23,7 @@ export const GET = handle(async (req) => {
     role: roleOf(user),
     owners: [...OWNER_EMAILS],
     audit: adminAudit(100),
-    settings: { signupOpen: signupOpen(), defaultPerms: defaultPerms(), verifyGate: verifyGateOn(), speechBudget: speechBudget(), speechToday: spentToday(), turnstile: turnstileAdmin(), ...repSettings() },
+    settings: { signupOpen: signupOpen(), defaultPerms: defaultPerms(), verifyGate: verifyGateOn(), speechBudget: speechBudget(), speechToday: spentToday(), speechShared: speechShared(), turnstile: turnstileAdmin(), ...repSettings() },
     providers: providerStatus(),
     providerFailures: providerFailures(),
     admins: [...ADMIN_EMAILS],

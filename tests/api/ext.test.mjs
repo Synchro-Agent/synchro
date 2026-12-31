@@ -52,7 +52,7 @@ console.log("1. Chưa ghép nối: model vẫn có tham số chọn trình duy�
 let r = await me("GET", "/api/browser/ext");
 ok(r.s === 200 && r.j.allowed === true && r.j.devices.length === 0 && r.j.connected === false && r.j.target === "synchro", "GET /api/browser/ext: chưa có trình duyệt nào, mặc định trình duyệt của Synchro", JSON.stringify(r.j));
 r = await me("GET", "/api/caps");
-ok(r.j.paired === false && r.j.caps.mine === false && r.j.locks.mine === undefined, "Cài đặt → Khả năng: chưa ghép nối, chưa dùng Chrome của bạn", JSON.stringify(r.j));
+ok(r.j.paired === false && r.j.caps.mine === false && r.j.locks.mine === undefined, "Cài đặt → Extension: chưa ghép nối, chưa dùng Chrome của bạn", JSON.stringify(r.j));
 r = await ask("anthropic/claude-haiku-5-5", MINE);
 const L0 = await last();
 const nav = L0.anthropic.tools?.find((t) => t.name === "browser_navigate");
@@ -74,7 +74,7 @@ if (!chrome) {
 } else {
   const PROFILE = path.resolve("data-mock/ext-test");
   fs.rmSync(PROFILE, { recursive: true, force: true });
-  const proc = spawn(process.execPath, ["tools/mock-extension.mjs", "--server", B, "--code", code.code, "--headless", "--quiet", "--profile", PROFILE], { stdio: ["ignore", "pipe", "inherit"] });
+  const proc = spawn(process.execPath, ["tools/mock-extension.mjs", "--server", B, "--code", code.code, "--headless", "--mute-audio", "--quiet", "--profile", PROFILE], { stdio: ["ignore", "pipe", "inherit"] });
   const ready = await new Promise((res) => { let buf = ""; proc.stdout.on("data", (d) => { buf += d; const l = buf.split("\n").find((x) => x.startsWith("{")); if (l) res(JSON.parse(l)); }); proc.on("exit", () => res(null)); setTimeout(() => res(null), 30_000); });
   ok(!!ready?.control, "tiện ích giả lập bật Chrome thật và ghép nối xong", JSON.stringify(ready));
   const ctl = (p, body) => fetch(`http://127.0.0.1:${ready.control}${p}`, { method: body ? "POST" : "GET", body: body ? JSON.stringify(body) : undefined }).then((x) => x.json());
@@ -329,7 +329,7 @@ console.log("9. Quản trị viên tắt “Your Chrome” (Quyền truy cập):
   await me("PATCH", "/api/caps", { browse: true, mine: true });
   await setChrome(false);
   r = await me("GET", "/api/caps");
-  ok(r.j.locks.mine === "admin" && r.j.caps.mine === false && r.j.paired === false && r.j.caps.browse === true, "Cài đặt → Khả năng: Chrome của bạn bị khóa bởi quản trị viên, trình duyệt của Synchro vẫn dùng được", JSON.stringify(r.j));
+  ok(r.j.locks.mine === "admin" && r.j.caps.mine === false && r.j.paired === false && r.j.caps.browse === true, "Cài đặt → Extension: Chrome của bạn bị khóa bởi quản trị viên, trình duyệt của Synchro vẫn dùng được", JSON.stringify(r.j));
   r = await me("GET", "/api/browser/ext");
   ok(r.j.allowed === false && r.j.locked === true && r.j.connected === false && r.j.target === "synchro", "GET /api/browser/ext: không cho dùng, mặc định trình duyệt của Synchro", JSON.stringify(r.j).slice(0, 300));
   ok((await me("GET", "/api/browser")).j?.ext?.allowed === false, "GET /api/browser: tiện ích không dùng được");

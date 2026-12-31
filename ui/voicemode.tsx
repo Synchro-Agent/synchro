@@ -15,6 +15,7 @@ import { usePref, VOICE_LANG } from "./store";
 import { SiriWave, startMicLevel, useSpeakingLevel } from "./voicefx";
 import { startRealtime, type RtPhase } from "./realtime";
 import { startScribe, type Scribe } from "./scribe";
+import { endHold } from "./livehold";
 import { elSpeed, speakAI, type Speaking } from "./speak";
 import { createVad } from "./vad";
 import { takeMic } from "./mic";
@@ -182,12 +183,12 @@ export function VoiceMode({ onClose, onAsk, onTurn, busy, reply, rate, voice, sa
     const free = takeMic(() => close());
     (async () => {
       const s = await fetch("/api/voice/session", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ voice }) }).then((r) => r.json()).catch(() => ({ fallback: true }));
-      if (dead || ac.signal.aborted) return;
+      if (dead || ac.signal.aborted) { endHold(s.hold, 0); return; }
       if (s.value) {
         try {
           const conn = await startRealtime({
             url: s.url, model: s.model, secret: s.value, micLevel: micLv, outLevel: aiLv,
-            muted: () => mutedRef.current, barge: () => bargeRef.current, signal: ac.signal,
+            muted: () => mutedRef.current, barge: () => bargeRef.current, signal: ac.signal, hold: s.hold,
           }, {
             onPhase: (p: RtPhase) => !dead && setPhase((cur) => (cur === "paused" ? cur : p)),
             onCaption: (t) => !dead && setCaption(t),

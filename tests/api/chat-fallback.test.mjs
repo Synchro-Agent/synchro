@@ -79,7 +79,10 @@ try {
 
   console.log("1c. Giờ hiện tại, nối phiên quá 60 tin");
   r = await post({ model: "sub-codex/default", text: "#nowcheck chào", tz: "Asia/Ho_Chi_Minh" });
-  ok(r.s === 200 && new RegExp(`NOW: .*${new Date().getFullYear()}.*\\(Asia/Ho_Chi_Minh\\)`).test(r.j.text), "tin nhắn mới nhất kèm ngày giờ đúng múi giờ người dùng", JSON.stringify(r.j));
+  // Năm theo giờ của người dùng: đêm giao thừa máy chạy theo giờ UTC vẫn còn ở năm cũ.
+  const year = new Intl.DateTimeFormat("en", { timeZone: "Asia/Ho_Chi_Minh", year: "numeric" }).format(new Date());
+  ok(r.s === 200 && new RegExp(`NOW: .*${year}.*\\(Asia/Ho_Chi_Minh\\)`).test(r.j.text),
+    "tin nhắn mới nhất kèm ngày giờ đúng múi giờ người dùng", JSON.stringify(r.j));
   r = await post({ model: "sub-codex/default", text: "#nowcheck chào", tz: "Không/Phải" });
   ok(r.s === 200 && /NOW: .*\d{4}/.test(r.j.text), "múi giờ sai: dùng giờ máy chủ, không làm hỏng lượt", JSON.stringify(r.j));
   const conv = `long-${Date.now()}`, hist = (n) => Array.from({ length: n }, (_, i) => ({ role: i % 2 ? "assistant" : "user", content: `tin ${i}` }));

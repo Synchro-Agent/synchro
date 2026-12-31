@@ -10,6 +10,7 @@ import { FLASH_READ, flashProbe } from "../lib/flashprobe.mjs";
 import { loadTs } from "../lib/ts.mjs";
 
 const B = process.env.BASE ?? "http://localhost:3200", H = { "content-type": "application/json", origin: B };
+const CDP = Number(process.env.CDP_PORT ?? 9381);
 const PROF = tmpdir() + "/synchro-ui/chrome-prof-langflash";
 const { "i18n-dict": D, langdetect: L } = await loadTs(["i18n-dict", "langdetect"]);
 const FLASH = flashProbe([...D.SAME_WORDS], 9000);
@@ -28,8 +29,8 @@ let cookie = "", share = null;
 
 rmSync(PROF, { recursive: true, force: true });
 const chrome = spawn(process.env.CHROME_PATH ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-  ["--headless=new", "--remote-debugging-port=9381", `--user-data-dir=${PROF}`, "--window-size=1440,900", "--no-first-run", "--no-default-browser-check", "about:blank"], { stdio: "ignore" });
-let ver; for (let i = 0; i < 50 && !ver; i++) { await sleep(200); ver = await fetch("http://127.0.0.1:9381/json/version").then((r) => r.json()).catch(() => null); }
+  ["--headless=new", "--mute-audio", `--remote-debugging-port=${CDP}`, `--user-data-dir=${PROF}`, "--window-size=1440,900", "--no-first-run", "--no-default-browser-check", "about:blank"], { stdio: "ignore" });
+let ver; for (let i = 0; i < 300 && !ver; i++) { await sleep(200); ver = await fetch(`http://127.0.0.1:${CDP}/json/version`).then((r) => r.json()).catch(() => null); }
 const ws = new WebSocket(ver.webSocketDebuggerUrl);
 await new Promise((r) => ws.addEventListener("open", r));
 let seq = 0; const waits = new Map();

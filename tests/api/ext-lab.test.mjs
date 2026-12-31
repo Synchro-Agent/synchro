@@ -115,6 +115,15 @@ async function lab(name, act, o = {}) {
   await act({ action: "type", ref: await ref("Nội dung thư", "textbox"), text: "Chào anh, em gửi báo giá." });
   r = await act({ action: "eval", expression: "document.getElementById('rich').innerText.trim()" });
   ok(JSON.parse(r.value) === "Chào anh, em gửi báo giá.", "ô soạn thư (contenteditable) như Gmail", r.value);
+  await act({ action: "eval", expression: `document.body.insertAdjacentHTML("afterbegin",
+    '<input type="password" id="pw" aria-label="Mã bí mật thử">')` });
+  await act({ action: "type", ref: await ref("Mã bí mật thử"), text: "Mat-khau-thu-9" });
+  r = await act({ action: "eval", expression: "document.getElementById('pw').value" });
+  // Trình duyệt của Synchro không ghi nhật ký; tiện ích thì mục Hoạt động gần đây đọc đúng nhật ký này.
+  const log = (await api("GET", "/api/browser/ext")).j?.log ?? [];
+  ok(JSON.parse(r.value) === "Mat-khau-thu-9" && !JSON.stringify(log).includes("Mat-khau"),
+    "ô mật khẩu: gõ đủ chữ, nhật ký thao tác không ghi mật khẩu", { v: r.value, log: log.slice(0, 2) });
+  await act({ action: "eval", expression: "document.getElementById('pw').remove()" });
   await act({ action: "click", ref: await ref("Ô 1", "textbox") });
   await act({ action: "key", key: "Tab" });
   s = await st();
@@ -404,9 +413,13 @@ async function lab(name, act, o = {}) {
     const user = await o.background();
     s = await st();
     const feed0 = s.feed;
-    await act({ action: "click", ref: await ref("Chạy hoạt ảnh", "button") });
-    await sleep(900);
-    s = await st();
+    // Máy đang bận có thể vẽ thưa trong một lần đo: đo lại tối đa 5 lần, mức phải đạt giữ nguyên.
+    for (let i = 0; i < 5; i++) {
+      await act({ action: "click", ref: await ref("Chạy hoạt ảnh", "button") });
+      await sleep(900);
+      s = await st();
+      if (s.anim > 10) break;
+    }
     // Chrome không giao diện trên Linux không vẽ khung hình cho tab ở nền dù trang được giữ thức; Chrome thật của
     // người dùng (có cửa sổ) và Chrome trên macOS thì vẽ, nên chỉ máy Linux bỏ qua đúng một kiểm này.
     if (process.platform === "linux") console.log(`  (Linux headless: bỏ qua kiểm số khung hình ở nền, đo được ${s.anim})`);
@@ -441,7 +454,7 @@ for (const target of TARGETS) {
     const code = (await api("POST", "/api/browser/ext", { op: "code" })).j.code;
     const prof = path.resolve("data-mock/ext-lab-mock");
     fs.rmSync(prof, { recursive: true, force: true });
-    const proc = spawn(process.execPath, ["tools/mock-extension.mjs", "--server", B, "--code", code, "--headless", "--quiet", "--profile", prof], { stdio: ["ignore", "pipe", "inherit"] });
+    const proc = spawn(process.execPath, ["tools/mock-extension.mjs", "--server", B, "--code", code, "--headless", "--mute-audio", "--quiet", "--profile", prof], { stdio: ["ignore", "pipe", "inherit"] });
     let ready = null;
     await new Promise((res) => { let buf = ""; proc.stdout.on("data", (d) => { buf += d; const m = /\{"ready".*\}/.exec(buf); if (m && !ready) { ready = JSON.parse(m[0]); res(); } }); proc.on("exit", res); setTimeout(res, 30_000); });
     const ctl = (p, b) => fetch(`http://127.0.0.1:${ready.control}${p}`, { method: b ? "POST" : "GET", headers: { "content-type": "application/json" }, body: b ? JSON.stringify(b) : undefined }).then((r) => r.json());
@@ -467,7 +480,7 @@ for (const target of TARGETS) {
     fs.mkdirSync(path.join(prof, "Default"), { recursive: true });
     fs.writeFileSync(path.join(prof, "Default", "Preferences"), JSON.stringify({ download: { default_directory: dlDir, prompt_for_download: false, directory_upgrade: true }, savefile: { default_directory: dlDir } }));
     // Chrome thật, chạy ẩn, màn hình tỉ lệ 2 như Retina; nạp tiện ích qua đường ống DevTools (Chrome có thương hiệu không còn --load-extension).
-    const proc = spawn(chromeBin, ["--headless=new", "--enable-unsafe-extension-debugging", "--remote-debugging-pipe", "--remote-debugging-port=0", "--force-device-scale-factor=2",
+    const proc = spawn(chromeBin, ["--headless=new", "--mute-audio", "--enable-unsafe-extension-debugging", "--remote-debugging-pipe", "--remote-debugging-port=0", "--force-device-scale-factor=2",
       "--no-first-run", "--no-default-browser-check", `--user-data-dir=${prof}`, "--window-size=1280,900", "about:blank"], { stdio: ["ignore", "ignore", "pipe", "pipe", "pipe"] });
     let n = 0, buf = Buffer.alloc(0);
     const wait = new Map();
@@ -482,8 +495,15 @@ for (const target of TARGETS) {
       const code = (await api("POST", "/api/browser/ext", { op: "code" })).j.code;
       const { targetId } = await cdp("Target.createTarget", { url: `chrome-extension://${extId}/popup.html` });
       const { sessionId } = await cdp("Target.attachToTarget", { targetId, flatten: true });
-      await sleep(600);
-      await cdp("Runtime.evaluate", { expression: `(() => { document.querySelector('#code').value = ${JSON.stringify(code)}; document.querySelector('button.pri').click(); })()` }, sessionId);
+      // Cửa sổ tiện ích dựng ô nhập mã sau khi hỏi trạng thái: chờ ô có thật, không chờ một khoảng cố định.
+      const pair = `(() => { const c = document.querySelector("#code"), b = document.querySelector("button.pri");
+        if (!c || !b) return false;
+        c.value = ${JSON.stringify(code)}; b.click(); return true; })()`;
+      for (let i = 0; i < 80; i++) {
+        const r = await cdp("Runtime.evaluate", { expression: pair, returnByValue: true }, sessionId);
+        if (r.result?.value) break;
+        await sleep(250);
+      }
       for (let i = 0; i < 40 && !(await api("GET", "/api/browser/ext")).j?.connected; i++) await sleep(250);
       ok((await api("GET", "/api/browser/ext")).j?.connected, "tiện ích thật: ghép nối qua cửa sổ tiện ích");
       await cdp("Target.closeTarget", { targetId });

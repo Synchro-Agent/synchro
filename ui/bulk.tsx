@@ -6,7 +6,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { isAway } from "./clickaway";
 import * as I from "./icons";
+import { tf, tr } from "./i18n";
 import { useApp } from "./store";
+import { Menu } from "./ui";
 import { Spinner } from "./spinner";
 
 export type BulkAct<T> = {
@@ -142,10 +144,11 @@ export function BulkBar<T>({ b, acts, noun = "mục", compact }: { b: Bulk<T>; a
             <button className={`bk-act${a.danger ? " danger" : ""}${pick === a.id ? " open" : ""}`} disabled={!b.count || !!busy} onClick={() => run(a)} aria-label={a.label} data-tip={compact ? a.label : undefined}>
               {busy === a.id ? <Spinner className="art-spin sm" /> : a.icon}{!compact && <span>{a.label}</span>}
             </button>
-            {pick === a.id && a.choices && (
-              <div className="menu bk-menu" role="menu">
-                {a.choices().map((c) => <button key={c.id} className="menu-item" role="menuitem" onClick={() => run(a, c.id)}><span className="cv-ell">{c.label}</span></button>)}
-              </div>
+            {a.choices && (
+              <Menu open={pick === a.id} className="bk-menu">
+                {pick === a.id && a.choices().map((c) => <button key={c.id} className="menu-item"
+                  onClick={() => run(a, c.id)}><span className="cv-ell">{c.label}</span></button>)}
+              </Menu>
             )}
           </span>
         ))}
@@ -155,7 +158,14 @@ export function BulkBar<T>({ b, acts, noun = "mục", compact }: { b: Bulk<T>; a
   );
 }
 
-/** Chạy lần lượt cho từng mục (giữ thứ tự, dừng ở lỗi đầu tiên và báo). */
-export async function each<T>(items: T[], f: (x: T) => Promise<unknown> | unknown) {
-  for (const x of items) await f(x);
+/** Chạy lần lượt cho từng mục, một mục hỏng không bỏ dở các mục sau. after (tải lại danh sách) luôn chạy, rồi mới báo làm
+ *  được bao nhiêu và lý do của mục hỏng đầu tiên. */
+export async function each<T>(items: T[], f: (x: T) => Promise<unknown> | unknown, after?: () => unknown) {
+  const bad: Error[] = [];
+  for (const x of items) { try { await f(x); } catch (e) { bad.push(e as Error); } }
+  await after?.();
+  if (!bad.length) return;
+  if (items.length === 1) throw bad[0];
+  throw new Error(tf("Làm được {ok}/{all} mục. Phần còn lại: {why}",
+    { ok: items.length - bad.length, all: items.length, why: tr(bad[0].message) }));
 }

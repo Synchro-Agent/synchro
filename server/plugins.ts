@@ -588,13 +588,30 @@ export function catalogInstalled(uid: string): { libraries: number; skills: numb
 }
 
 /** Bản rút gọn (trang chủ, bảng lệnh, menu + ở ô chat): chỉ tên, trạng thái và số skill — không có danh sách skill (vài MB với cả danh mục). */
-export type PluginLite = Pick<PluginSummary, "id" | "scope" | "slug" | "catalogId" | "name" | "studio" | "enabled" | "mine"> & { skillCount: number };
-// Thư viện từ danh mục Claude có thể lên tới hơn 3.000 tên: không gửi hết (hơn 100 KB mỗi lần mở bảng lệnh), chỉ tìm khi người dùng gõ (q).
+export type PluginLite = Pick<
+  PluginSummary, "id" | "scope" | "slug" | "catalogId" | "name" | "studio" | "enabled" | "mine"
+> & { skillCount: number; /** Tên skill khớp câu tìm, khi tên thư viện không khớp. */ hit?: string };
+// Thư viện từ danh mục có thể lên tới hơn 3.000 tên: không gửi hết (hơn 100 KB mỗi lần mở bảng lệnh), chỉ tìm khi người
+// dùng gõ (q). Câu tìm khớp tên một skill bên trong thì cũng ra thư viện đó, kể cả thư viện ngoài danh mục.
 export function listPluginsLite(uid: string, q?: string): PluginLite[] {
-  const c = snap(), prefs = prefsOf(uid), words = q ? q.toLowerCase().split(/\s+/).filter(Boolean) : null;
-  const keep = (r: Row) => (words ? isCatRow(r) && words.every((w) => r.name.toLowerCase().includes(w) || r.slug.toLowerCase().includes(w)) : !isCatRow(r));
-  return c.rows.filter((r) => (r.owner === "org" || r.owner === uid) && keep(r)).slice(0, words ? 60 : undefined).map((r) => ({ id: r.id, scope: r.owner === "org" ? "org" : "personal", slug: r.slug, catalogId: r.catalog_id, name: r.name,
-    studio: (r.studio as Studio) ?? null, enabled: !!r.enabled, mine: mineOf(r, prefs.get(r.id)), skillCount: c.lite.get(r.id)?.length ?? 0 }));
+  const c = snap(), prefs = prefsOf(uid), words = q ? fold(q).split(/\s+/).filter(Boolean) : null;
+  const all = (t: string) => !!words && words.every((w) => t.includes(w));
+  const out: PluginLite[] = [];
+  for (const r of c.rows) {
+    if (r.owner !== "org" && r.owner !== uid) continue;
+    const skills = c.lite.get(r.id) ?? [];
+    let hit: string | undefined;
+    if (!words) { if (isCatRow(r)) continue; }
+    else if (out.length >= 60) break;
+    else if (all(fold(r.name)) || all(r.slug.toLowerCase())) { if (!isCatRow(r)) continue; }
+    else if (!(hit = skills.find((s) => all(s.name.toLowerCase()))?.name)) continue;
+    out.push({
+      id: r.id, scope: r.owner === "org" ? "org" : "personal", slug: r.slug, catalogId: r.catalog_id, name: r.name,
+      studio: (r.studio as Studio) ?? null, enabled: !!r.enabled, mine: mineOf(r, prefs.get(r.id)),
+      skillCount: skills.length, ...(hit ? { hit } : {}),
+    });
+  }
+  return out;
 }
 
 /** Nội dung mọi skill trong các thư viện người này thấy, kể cả skill đang tắt (Kho kỹ năng → Quét skill rác). keep: chỉ đọc các thư viện này. */

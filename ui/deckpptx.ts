@@ -72,10 +72,15 @@ function sxBg(el){var a=[el,document.body,document.documentElement],i,b;
 for(i=0;i<a.length;i++){b=getComputedStyle(a[i]).backgroundColor;if(b&&b!=="rgba(0, 0, 0, 0)")return b}
 var s=document.createElement("span");s.style.cssText="position:fixed;background:Canvas";
 document.body.appendChild(s);b=getComputedStyle(s).backgroundColor;s.remove();return b||"#ffffff"}
+// Cả trang: cao đúng bằng nội dung. scrollHeight không bao giờ nhỏ hơn khung xem, nên trang ngắn từng ra ảnh trống nửa
+// dưới. Trang tự đặt min-height:100vh thì đáy của nó là đáy khung, vẫn giữ đủ.
+function sxTall(){var b=document.body,top=pageYOffset,y=b.getBoundingClientRect().bottom+top+(parseFloat(getComputedStyle(b).marginBottom)||0);
+[].forEach.call(b.querySelectorAll("*"),function(e){var r=e.getBoundingClientRect();if(r.height&&r.bottom+top>y)y=r.bottom+top});
+return Math.max(1,Math.ceil(Math.min(y,Math.max(document.documentElement.scrollHeight,innerHeight))))}
 function sxCapture(id,fontCss,scale){var thaw=sxFreeze(),gl=sxGlFreeze();requestAnimationFrame(function(){requestAnimationFrame(function(){
 var P=document.querySelectorAll(".sx-poster,.sx-og"),fx=(window.__sxCur&&window.__sxCur())||(P.length===1?P[0]:null),el=fx||document.body;
 var bg=sxBg(el);
-var w=el.scrollWidth||innerWidth,pr=fx?Math.max(3,1920/w):2,o={pixelRatio:pr,skipFonts:true,fontEmbedCSS:fontCss||undefined,backgroundColor:bg,style:fx?{translate:"none"}:undefined,width:w,height:el===document.body?Math.max(document.documentElement.scrollHeight,innerHeight):el.scrollHeight||innerHeight};
+var w=el.scrollWidth||innerWidth,pr=fx?Math.max(3,1920/w):2,o={pixelRatio:pr,skipFonts:true,fontEmbedCSS:fontCss||undefined,backgroundColor:bg,style:fx?{translate:"none"}:undefined,width:w,height:el===document.body?sxTall():el.scrollHeight||innerHeight};
 var dw=fx&&fx.matches(".sx-og")?1200:fx&&fx.matches(".sx-poster")?1080:0;
 if(scale&&dw){var R=fx.getBoundingClientRect();o.width=R.width;o.height=R.height;o.pixelRatio=1;o.canvasWidth=dw*scale;o.canvasHeight=Math.round(dw*scale*R.height/R.width/10)*10}
 function done(){gl();thaw()}

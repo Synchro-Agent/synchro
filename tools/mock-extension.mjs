@@ -3,7 +3,7 @@
 // (tools/mock-chrome.mjs).
 // Đi đúng đường của tiện ích thật: ghép nối bằng mã → khóa riêng → vé WebSocket → /ws-agent/ext của workspace (giả lập).
 // Dùng: node tools/mock-extension.mjs --code ABCD-EFGH [--server http://localhost:3200] [--headless] [--profile thư-mục]
-//   Mã ghép nối: Synchro → Cài đặt → Khả năng → Trình duyệt của bạn → Ghép nối (hoặc khung trình duyệt → Chrome của bạn).
+//   Mã ghép nối: Synchro → Cài đặt → Extension → Ghép nối (hoặc khung trình duyệt → Chrome của bạn).
 //   Đã ghép nối thì chạy lại không cần --code (khóa lưu trong hồ sơ, mặc định data-mock/ext-chrome).
 // Sẵn sàng thì in một dòng JSON { ready, control, devtools }: cổng HTTP điều khiển (127.0.0.1, cho kiểm thử) và cổng DevTools của Chrome.
 // Cổng điều khiển: GET /state · POST /stop (như bấm Dừng) · POST /pause, /resume (như bấm Tạm dừng / Tiếp tục) · POST /cancel (như bấm Hủy trên thanh gỡ lỗi của Chrome) · POST /scope { scope }
@@ -51,7 +51,7 @@ for (const f of ["SingletonLock", "SingletonSocket", "SingletonCookie"]) fs.rmSy
   pref.savefile = { ...(pref.savefile ?? {}), default_directory: dl };
   fs.mkdirSync(path.dirname(pf), { recursive: true }); fs.writeFileSync(pf, JSON.stringify(pref));
 }
-const proc = spawn(CHROME, [...(HEADLESS ? ["--headless=new"] : []), "--no-first-run", "--no-default-browser-check", "--disable-background-networking", "--use-mock-keychain", "--password-store=basic",
+const proc = spawn(CHROME, [...(HEADLESS ? ["--headless=new", "--mute-audio"] : []), "--no-first-run", "--no-default-browser-check", "--disable-background-networking", "--use-mock-keychain", "--password-store=basic",
   "--remote-debugging-port=0", "--remote-allow-origins=*", `--user-data-dir=${prof}`, "--window-size=1280,860", "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
 const port = await new Promise((ok, no) => {
   let buf = "";
@@ -104,7 +104,7 @@ if (CODE && CODE !== true) {
   } catch (e) { console.error("Không ghép nối được:", e.message); quit(); }
 } else if (!paired()) {
   console.error("Chưa ghép nối: chạy lại với --code <mã ghép nối> "
-    + "(Synchro → Cài đặt → Khả năng → Trình duyệt của bạn).");
+    + "(Synchro → Cài đặt → Extension).");
   quit();
 }
 

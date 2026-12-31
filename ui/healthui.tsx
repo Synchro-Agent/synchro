@@ -5,7 +5,7 @@ import "./styles/settings.css";
 import { useCallback, useEffect, useState } from "react";
 import { call, ago, fmtDate } from "./adminui";
 import { useApp } from "./store";
-import { getLang, locale, tf, tr, trc } from "./i18n";
+import { getLang, locale, tf, tr, trc, trs } from "./i18n";
 import * as I from "./icons";
 import type { MemSample } from "../shared/types/health";
 import type { LoopSample } from "../shared/types/health";
@@ -25,6 +25,7 @@ type Health = {
   mail: { sent24: number; sent7: number; failed24: number; failed7: number; lastOkAt: number | null; lastFailAt: number | null; smtp: boolean; failures: { at: number; source: string; detail: string; n: number }[] };
   dns: { domain: string; spf: boolean; dkim: boolean; dmarc: boolean } | null;
   media?: MediaCaps | null;
+  skillPick?: { key: boolean; n: number };
   cli: { source: string; users24: number; users7: number; n24: number; n7: number; last: number }[]; cliRecent: { at: number; source: string; n: number; email: string | null }[];
   csp: { at: number; source: string; detail: string; n: number }[];
   backup: BackupStatus | null; watchdog: WatchdogState | null; wdEvents: { at: number; event: string; detail?: string }[];
@@ -34,9 +35,11 @@ type Health = {
   loop?: (LoopSample & { live: boolean }) | null;
 };
 // Bộ đệm lớn trong bộ nhớ máy chủ (server/memstat.ts): tên dễ hiểu cho quản trị viên.
-const CACHE: Record<string, string> = { skillIndex: "Skill index", brainRecall: "Brain recall index", codeRuns: "Levitate runs kept", pluginZips: "Downloaded plugin packages", artImages: "Artifact images", d2Svgs: "D2 diagrams", approvals: "Replies waiting for approval", vectors: "Semantic search vectors" };
+const CACHE: Record<string, string> = { skillIndex: "Skill index", brainRecall: "Brain recall index", codeRuns: "Levitate runs kept", pluginZips: "Downloaded plugin packages", artImages: "Artifact images", d2Svgs: "D2 diagrams", approvals: "Replies waiting for approval", vectors: "Semantic search vectors",
+  claudeImages: "Images sent to models", pictures: "Picture searches kept", renders: "Page captures kept",
+  skillBases: "Prepared skill sets" };
 // Đơn vị của từng số đếm trong bộ nhớ đệm: mẫu "{n} …" dịch bằng tf (MB, KB giữ nguyên).
-const UNIT: Record<string, string> = { skills: "{n} skill", words: "{n} từ", vocab: "{n} từ", building: "{n} đang dựng", n: "{n} mục", users: "{n} người", docs: "{n} ghi chú", pending: "{n} đang chờ", runs: "{n} lượt", sets: "{n} bộ đang nạp", vectors: "{n} vector", embedded: "{n} mục đã embed", calls: "{n} lần gọi API", skippedCap: "{n} lần dừng vì hạn mức", errors: "{n} lỗi", rejected: "{n} mục bị hãng từ chối", queryTimeouts: "{n} câu hỏi quá thời gian", queued: "{n} đang xếp hàng" };
+const UNIT: Record<string, string> = { skills: "{n} skill", words: "{n} từ", vocab: "{n} từ", building: "{n} đang dựng", n: "{n} mục", cells: "{n} ô ảnh", users: "{n} người", docs: "{n} ghi chú", pending: "{n} đang chờ", runs: "{n} lượt", sets: "{n} bộ đang nạp", vectors: "{n} vector", embedded: "{n} mục đã embed", calls: "{n} lần gọi API", skippedCap: "{n} lần dừng vì hạn mức", errors: "{n} lỗi", rejected: "{n} mục bị hãng từ chối", queryTimeouts: "{n} câu hỏi quá thời gian", queued: "{n} đang xếp hàng" };
 const UNIT_SAME: Record<string, string> = { MB: "MB", kb: "KB" };
 // Dấu · dính vào chữ trước (khoảng trắng không ngắt): giá trị xuống dòng (768px, nhãn giữ tới 45% hàng) thì dấu · không đứng đầu dòng mới.
 const cacheText = (v: Record<string, number>) => Object.entries(v).map(([a, b]) => (UNIT[a] ? tf(UNIT[a], { n: b.toLocaleString(locale()) }) : `${b.toLocaleString(locale())} ${UNIT_SAME[a] ?? a}`)).join("\u00a0· ");
@@ -124,6 +127,25 @@ function MediaRow({ t, d, cap }: { t: string; d: string; cap: MediaCap }) {
   );
 }
 
+// Không có khóa embedding thì việc tự chọn skill lùi về bảng từ khóa: trước đây chỉ có một dòng trong nhật ký máy chủ.
+function SkillPick({ s }: { s: { key: boolean; n: number } }) {
+  const meaning = s.key && s.n > 0;
+  return (
+    <div className="row" data-notr>
+      <div>
+        <div className="t">{tr("Tự chọn skill")}</div>
+        <div className="d">{meaning
+          ? tf("Synchro so nghĩa của yêu cầu với {n} skill đã lập chỉ mục.", { n: s.n.toLocaleString(locale()) })
+          : s.key ? tr("Có khóa embedding nhưng chưa skill nào được lập chỉ mục, nên đang chọn theo bảng từ khóa.")
+          : trs("Chưa có khóa embedding nên Synchro chọn skill theo bảng từ khóa, dễ sót cách diễn đạt lạ.",
+            "Thêm khóa OpenAI hoặc Gemini ở Cài đặt → Providers để chọn theo nghĩa.")}</div>
+      </div>
+      <span className={`s-badge ${meaning ? "ok" : ""}`}>
+        {meaning ? trc("Theo nghĩa", "chọn skill") : trc("Theo từ khóa", "chọn skill")}</span>
+    </div>
+  );
+}
+
 function Kv({ k, v, bad, wrap }: { k: string; v: React.ReactNode; bad?: boolean; wrap?: boolean }) {
   return <div className={`adm-kv${wrap ? " wrap" : ""}`}><span>{k}</span><b data-notr style={bad ? { color: "#c6422f" } : undefined}>{v}</b></div>;
 }
@@ -141,7 +163,7 @@ export function HealthPanel({ Toggle }: { Toggle: (p: { on: boolean; set: (v: bo
     try { setTest(await call("POST", "/api/admin/health", { action: "mail_test", lang: getLang() })); await load(); } catch (e) { app.say((e as Error).message); } finally { setSending(false); }
   };
 
-  if (err) return <div className="empty" style={{ marginTop: 80 }}><I.Alert size={24} /><span>{err}</span><button className="btn" onClick={load}>Try again</button></div>;
+  if (err && !h) return <div className="empty" style={{ marginTop: 80 }}><I.Alert size={24} /><span>{err}</span><button className="btn" onClick={load}>Try again</button></div>;
   if (!h) return <SettingsSkeleton />;
 
   const low = Math.min(...h.disks.map((d) => d.freeMB), Infinity);
@@ -175,7 +197,7 @@ export function HealthPanel({ Toggle }: { Toggle: (p: { on: boolean; set: (v: bo
       {h.problems.length > 0 ? (
         <div className="adm-card" role="status">
           <div className="adm-card-h"><b>Needs attention</b></div>
-          {h.problems.map((p) => <div key={p.code} className="adm-perm-row"><div className="d" data-notr style={p.level === "crit" ? { color: "#c6422f" } : undefined}>{problemText(p)}</div><span className={`s-badge`} style={{ marginLeft: 12 }}>{p.level === "crit" ? "Urgent" : "Worth a look"}</span></div>)}
+          {h.problems.map((p) => <div key={p.code} className="adm-perm-row"><div className="d" data-notr style={p.level === "crit" ? { color: "#c6422f" } : undefined}>{problemText(p)}</div><span className="s-badge">{p.level === "crit" ? "Urgent" : "Worth a look"}</span></div>)}
         </div>
       ) : <p className="d adm-privacy"><I.Check size={14} />Nothing needs attention right now.</p>}
 
@@ -205,6 +227,8 @@ export function HealthPanel({ Toggle }: { Toggle: (p: { on: boolean; set: (v: bo
         </p>
         {mediaRows().map((r) => <MediaRow key={r.k} t={r.t} d={r.d} cap={h.media![r.k]} />)}
       </>}
+
+      {h.skillPick && <SkillPick s={h.skillPick} />}
 
       {h.mem && (() => {
         const m = h.mem, first = m.history[0], hours = first ? (m.now.at - first.at) / 3_600_000 : 0, grew = first ? m.now.heapUsed - first.heapUsed : 0;

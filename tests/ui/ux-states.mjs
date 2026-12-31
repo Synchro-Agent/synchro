@@ -6,9 +6,10 @@ import { mkdirSync, rmSync } from "node:fs";
 import os from "node:os";
 
 const B = process.env.BASE ?? "http://localhost:3200";
+const CDP = Number(process.env.CDP_PORT ?? 9347);
 const SCR = os.tmpdir() + "/synchro-ui/ux/";
 mkdirSync(SCR, { recursive: true });
-const PROF = SCR + "chrome-prof";
+const PROF = SCR + `chrome-prof-${CDP}`;
 rmSync(PROF, { recursive: true, force: true });
 const results = [];
 const ok = (c, n, x = "") => { results.push([!!c, n]); console.log(c ? "  ✓" : "  ✗", n, c ? "" : String(x).slice(0, 300)); };
@@ -31,9 +32,9 @@ if (!cookie) throw new Error("login failed");
 const uid = (await (await fetch(B + "/api/auth/me", { headers: { cookie } })).json()).user.id;
 
 const chrome = spawn(process.env.CHROME_PATH ?? (process.platform === "darwin" ? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" : "google-chrome"),
-  ["--headless=new", "--remote-debugging-port=9347", `--user-data-dir=${PROF}`, "--window-size=1440,900", "--no-first-run", "--no-default-browser-check"], { stdio: "ignore" });
+  ["--headless=new", "--mute-audio", `--remote-debugging-port=${CDP}`, `--user-data-dir=${PROF}`, "--window-size=1440,900", "--no-first-run", "--no-default-browser-check"], { stdio: "ignore" });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-let ver; for (let i = 0; i < 50 && !ver; i++) { await sleep(200); ver = await fetch("http://127.0.0.1:9347/json/version").then((r) => r.json()).catch(() => null); }
+let ver; for (let i = 0; i < 300 && !ver; i++) { await sleep(200); ver = await fetch(`http://127.0.0.1:${CDP}/json/version`).then((r) => r.json()).catch(() => null); }
 const ws = new WebSocket(ver.webSocketDebuggerUrl);
 await new Promise((r) => ws.addEventListener("open", r));
 let seq = 0; const waits = new Map();
@@ -189,6 +190,12 @@ try {
     await sleep(500);
     const tw = await ev(`document.querySelector(".dock ${COMPOSER}").getBoundingClientRect().width`);
     ok(tw >= 200, `${w}px: ô nhập rộng ${Math.round(tw)}px khi mở khung xem`, tw);
+    // Cột chat hẹp hơn cửa sổ nhiều: ô sửa tin theo cột chat, không tràn sang thanh bên.
+    await ev(`document.querySelector(".u-actions [aria-label='Sửa tin nhắn'], .u-actions [aria-label='Edit message']").click()`);
+    await until(`!!document.querySelector(".u-edit textarea")`, 3000);
+    const over = await ev(`(() => { const r = (x) => document.querySelector(x).getBoundingClientRect();
+      return Math.round(r(".thread-in").left - r(".u-edit").left); })()`);
+    ok(over <= 0, `${w}px: ô sửa tin nằm trong cột chat`, over);
   }
   await P("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
 
@@ -234,15 +241,16 @@ try {
   await click(`document.querySelector(".modal.settings .close")`); await sleep(300);
 
   console.log("Autopilot: tab nào lỗi cũng có nút thử lại, không quay mãi");
+  const AU = '.au .au-st[role="alert"]';
   await ev(`(() => { window.__f = window.fetch; window.fetch = (u, i) => ` +
     `(/\\/api\\/(tasks|autopilot)/.test(String(u)) ? Promise.reject(new TypeError("Failed to fetch")) : ` +
     `window.__f(u, i)); })()`);
   await click(`document.querySelector("[data-nav=autopilot]")`);
-  await until(`!!document.querySelector(".err-box")`, 8000, "hộp lỗi tab Kết quả");
-  ok(!/Failed to fetch/.test(await ev(`document.querySelector(".err-box").textContent`)), "không lộ Failed to fetch", await ev(`document.querySelector(".err-box").textContent`));
+  await until(`!!document.querySelector(${JSON.stringify(AU)})`, 8000, "hộp lỗi của Autopilot");
+  ok(!/Failed to fetch/.test(await ev(`document.querySelector(${JSON.stringify(AU)}).textContent`)), "không lộ Failed to fetch", await ev(`document.querySelector(${JSON.stringify(AU)}).textContent`));
   await ev(`window.fetch = window.__f`);
-  await click(`document.querySelector(".err-box .btn")`);
-  await until(`!document.querySelector(".err-box")`, 8000, "thử lại được");
+  await click(`document.querySelector(${JSON.stringify(`${AU} .btn`)})`);
+  await until(`!document.querySelector(${JSON.stringify(AU)})`, 8000, "thử lại được");
   ok(true, "bấm Thử lại: tải lại được");
 
   console.log("Phiên hết hạn");
@@ -256,7 +264,8 @@ try {
   ok(String(await ev(`document.querySelector(${JSON.stringify(COMPOSER)})?.value`)).includes("nháp đang gõ dở"), "phần đang gõ vẫn còn dưới màn hình đăng nhập");
 
   console.log("Đổi ngôn ngữ ở màn hình đăng nhập");
-  await click(`document.querySelector('.auth-lang button[lang="en"]')`); await sleep(400);
+  await click(`document.querySelector('.auth-lang button[lang="en"]')`);
+  await until(`/expired/i.test(document.querySelector(".auth-notice").textContent)`, 8000);
   ok((await ev(`document.documentElement.lang`)) === "en", "bấm English: giao diện tiếng Anh");
   ok(await ev(`/expired/i.test(document.querySelector(".auth-notice").textContent)`), "câu báo phiên hết hạn đã dịch");
   await click(`document.querySelector('.auth-lang button[lang="vi"]')`); await sleep(300);

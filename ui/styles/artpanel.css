@@ -43,4 +43,22 @@
     .art-head:has(.prod-sw) .art-tabs{order:5;margin-right:auto}
   }
 }
+/* Trình chiếu ở trình duyệt không cho mở toàn màn hình (iPhone): khung slide phủ hết cửa sổ, có nút thoát. */
+.deck-stage.cover{position:fixed;inset:0;z-index:var(--z-modal);width:auto;aspect-ratio:auto;border-radius:0;box-shadow:none}
+.deck-x{position:absolute;top:calc(10px + env(safe-area-inset-top));right:10px;width:44px;height:44px;z-index:1;
+  color:#fff;background:rgba(0,0,0,.45);border-radius:999px}
+.deck-x:hover{color:#fff;background:rgba(0,0,0,.65)}
+/* Bộ slide đứng một mình ở trang ứng dụng: khung slide vừa chiều cao cửa sổ, còn chỗ cho hàng nút và dải ảnh nhỏ. */
+.app-body>.deck{flex:1;min-width:0}
+.app-body>.deck>*{width:min(100%,calc((100dvh - 232px) * 16 / 9));margin-inline:auto}
+.sh-art>.sh-warn{margin:0;padding:8px 12px}
+.sh-art>.deck{height:auto}
+/* Văn bản hành chính: trang A4 dựng đúng cỡ rồi thu nhỏ theo khung (VbhcView). */
+.vbhc-box{position:relative;overflow:hidden}
+.vbhc-box .vbhc-frame{position:absolute;left:0;top:0;flex:none;transform-origin:0 0}
+.sh-art>.vbhc-box{height:auto;aspect-ratio:818/1146;max-height:1146px}
+.art-d2-src pre{margin:8px 0 0;padding:12px 14px;overflow:auto;border-radius:var(--r-plate);background:var(--hover);
+  font:var(--fs-2)/1.6 var(--font-mono)}
+/* Nút Xóa hiện khi rê chuột: chữ nhường chỗ, không nằm dưới nút (số phiên bản ở cuối dòng). */
+@media (hover:hover){.art-tile:is(:hover,:focus-within) .art-tile-meta>div{padding-right:34px}}
 }

@@ -33,6 +33,8 @@ export type ChatState = {
   /** Đổi vài trường của một đoạn chat. */
   patchChat: (id: number, p: Partial<Chat>) => void;
   togglePin: (id: number) => void;
+  /** Cất đoạn chat khỏi danh sách ở thanh bên, hoặc đưa về. */
+  archiveChats: (ids: number[], on: boolean) => void;
   setChatTags: (id: number, tags: string[]) => void;
   /** Bỏ các đoạn chat khỏi danh sách (dừng lượt chạy, báo máy chủ là việc của nơi gọi). */
   removeChats: (ids: number[]) => void;
@@ -64,6 +66,10 @@ export const useChatStore = create<ChatState>()((set, get) => {
     patch: (id, fn) => setChats((cs) => cs.map((c) => (c.id === id ? { ...c, msgs: fn(c.msgs) } : c))),
     patchChat: (id, p) => setChats((cs) => cs.map((c) => (c.id === id ? { ...c, ...p } : c))),
     togglePin: (id) => setChats((cs) => cs.map((x) => (x.id === id ? { ...x, pinned: !x.pinned } : x))),
+    archiveChats: (ids, on) => {
+      const hit = new Set(ids);
+      setChats((cs) => cs.map((x) => (hit.has(x.id) && !!x.archived !== on ? { ...x, archived: on || undefined } : x)));
+    },
     setChatTags: (id, tags) => setChats((cs) => cs.map((x) => (x.id === id ? { ...x, tags: tags.length ? tags : undefined } : x))),
     removeChats: (ids) => { const del = new Set(ids); setChats((cs) => cs.filter((c) => !del.has(c.id))); },
     setBusy: (id, on) => put("running")((s) => { if (s.has(id) === on) return s; const n = new Set(s); if (on) n.add(id); else n.delete(id); return n; }),
@@ -102,10 +108,11 @@ export function sameFields<T extends object>(a: T | undefined, b: T | undefined)
 export const selectCurChat = (s: ChatState) => (s.cur === null ? undefined : s.chats.find((c) => c.id === s.cur));
 
 /** Phần của đoạn chat đang mở mà Home cần (thanh tiêu đề, địa chỉ trang, ô soạn tin): không có tin nhắn, nên chữ đang chảy không đổi nó. */
-export type ChatMeta = { id: number; title: string; inc?: boolean; pinned?: boolean; tags?: string[]; project?: number; studio?: Chat["studio"]; stub?: boolean; browser?: boolean };
+export type ChatMeta = { id: number; title: string; inc?: boolean; pinned?: boolean; archived?: boolean; tags?: string[]; project?: number; studio?: Chat["studio"]; stub?: boolean; browser?: boolean };
 export const selectChatMeta = (s: ChatState): ChatMeta | undefined => {
   const c = selectCurChat(s);
-  return c && { id: c.id, title: c.title, inc: c.inc, pinned: c.pinned, tags: c.tags, project: c.project, studio: c.studio, stub: c.stub, browser: c.browser };
+  return c && { id: c.id, title: c.title, inc: c.inc, pinned: c.pinned, archived: c.archived, tags: c.tags,
+    project: c.project, studio: c.studio, stub: c.stub, browser: c.browser };
 };
 
 /** Câu trả lời đang chạy dừng chờ người dùng duyệt công cụ (thẻ hỏi lại ở trạng thái chờ). */
@@ -114,7 +121,9 @@ const waitsForYou = (c: Chat) => { const m = c.msgs[c.msgs.length - 1]; return m
 export const selectNeedKey = (s: ChatState) => s.chats.filter((c) => s.running.has(c.id) && waitsForYou(c)).map((c) => c.id).join(",");
 
 /** Một dòng đoạn chat ở thanh bên: chỉ những gì dòng đó hiện, không có tin nhắn. */
-export type SideChat = { id: number; title: string; pinned?: boolean; project?: number; tags?: string[]; running: boolean; need: boolean };
+export type SideChat = {
+  id: number; title: string; pinned?: boolean; archived?: boolean; project?: number; tags?: string[]; running: boolean; need: boolean;
+};
 let side: { chats: Chat[]; running: ReadonlySet<number>; list: SideChat[]; by: Map<number, SideChat> } | null = null;
 /** Danh sách đoạn chat (bỏ ẩn danh) cho thanh bên. Dòng không đổi trường nào thì giữ đúng đối tượng cũ, nên mẩu chữ đang chảy cho ra danh sách
  *  sameList với lần trước và thanh bên không vẽ lại; chỉ dựng lại khi danh sách đoạn chat hay tập "đang chạy" đổi. */
@@ -124,8 +133,8 @@ export function selectSideList(s: ChatState): SideChat[] {
   for (const c of s.chats) {
     if (c.inc) continue;
     const running = s.running.has(c.id), need = running && waitsForYou(c), o = prev?.get(c.id);
-    const x = o && o.title === c.title && o.pinned === c.pinned && o.project === c.project && o.tags === c.tags && o.running === running && o.need === need ? o
-      : { id: c.id, title: c.title, pinned: c.pinned, project: c.project, tags: c.tags, running, need };
+    const x = o && o.title === c.title && o.pinned === c.pinned && o.archived === c.archived && o.project === c.project && o.tags === c.tags && o.running === running && o.need === need ? o
+      : { id: c.id, title: c.title, pinned: c.pinned, archived: c.archived, project: c.project, tags: c.tags, running, need };
     by.set(c.id, x);
     list.push(x);
   }

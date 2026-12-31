@@ -163,6 +163,10 @@ ok(/recalc: true/.test(engine) && /dùng công cụ generate_image nếu có/.te
 console.log("6. Log dài không che lỗi và trạng thái");
 {
   const { runtext: X } = await loadTs(["runtext"]);
+  const open = "Mình sẽ đọc tệp trước. ";
+  ok(X.onceSaid(open.trim().repeat(5)) === open.trim(), "câu mở đầu lặp năm lần: giữ một", X.onceSaid(open.repeat(5)));
+  ok(X.onceSaid(open + open + "Xong.") === open + open + "Xong.", "có chữ khác: giữ nguyên");
+  ok(X.onceSaid("ha ha ha ha") === "ha ha ha ha" && X.onceSaid("") === "", "cụm ngắn và rỗng: giữ nguyên");
   const { clipSink: wsSink } = await import("../../workspace/safefs.mjs");
   const log = "x".repeat(200_000) + "\nRuntimeError: hết bộ nhớ";
   const c = X.clipOut(log, 60_000);

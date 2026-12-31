@@ -54,7 +54,7 @@ if (MAC) {
   ok("svg" in lo && D.cachedD2(lightOnly, true) === null && D.cachedD2(lightOnly, true, true) === lo.svg, "người xem nền tối, chủ chỉ vẽ nền sáng: có bản nền sáng thay vì báo lỗi");
   process.env.SYNCHRO_D2_BIN = "/khong-co/d2";
   const miss = await D.renderD2("u-d2", "x -> y", false);
-  ok("error" in miss && /Sandbox chưa có D2/.test(miss.error), "sandbox chưa có D2: báo rõ cần image mới", miss);
+  ok(miss.off === true && !/sandbox|image/i.test(miss.error), "nơi chạy code chưa có D2: câu dễ hiểu, không mời sửa sơ đồ", miss);
   process.env.SYNCHRO_D2_BIN = REAL || FAKE;
 }
 
@@ -62,7 +62,7 @@ console.log("2. Lỗi gọn, giới hạn");
 {
   if (MAC) {
     const bad = REAL ? await D.renderD2("u-d2", "a -> {", false) : await D.renderD2("u-d2", "a: boom", false);
-    ok("error" in bad && /^dòng \d+:\d+: /.test(bad.error), "lỗi cú pháp ghi theo dòng:cột", bad);
+    ok("error" in bad && !bad.off && /^dòng \d+:\d+: /.test(bad.error), "lỗi cú pháp ghi theo dòng:cột", bad);
     ok("error" in bad && !/\/(tmp|private|var|Users|home|srv)\//.test(bad.error) && !/in\.d2/.test(bad.error), "lỗi không lộ đường dẫn thư mục chạy", bad);
   }
   ok("error" in await D.renderD2("u-d2", "   \n", false), "sơ đồ trống bị từ chối");
@@ -76,7 +76,7 @@ console.log("2. Lỗi gọn, giới hạn");
   }
   delete process.env.CODE_RUN;
   const off = await D.renderD2("u-d2", "khong -> chay", false);
-  ok("error" in off && /chưa có nơi chạy code/.test(off.error), "máy chủ không có nơi chạy code: báo rõ, không lỗi 500", off);
+  ok(off.off === true && !!off.error, "máy chủ không có nơi chạy code: báo rõ, không lỗi 500", off);
   process.env.CODE_RUN = "local";
   const src = fs.readFileSync("server/d2render.ts", "utf8");
   ok(/net: false/.test(src) && /timeout: 20/.test(src), "chạy không mạng, tối đa 20 giây");
@@ -99,7 +99,7 @@ else {
   const r = await api("/api/d2", { code });
   const j = await r.json();
   // Máy chủ giả lập không có D2 (không đặt SYNCHRO_D2_BIN khi chạy npm run dev:mock): chỉ kiểm lời báo rõ ràng, không lỗi 500.
-  const noD2 = r.status === 422 && /Sandbox chưa có D2|chưa có nơi chạy code|chỉ chạy được trên macOS/.test(j.error ?? "");
+  const noD2 = r.status === 422 && (j.off === true || /chỉ chạy được trên macOS/.test(j.error ?? ""));
   if (noD2) {
     console.log("  (máy chủ giả lập chưa có D2: đặt SYNCHRO_D2_BIN khi chạy dev:mock để kiểm phần vẽ)");
     ok(true, "chưa có D2: 422 kèm lời báo cần image mới");

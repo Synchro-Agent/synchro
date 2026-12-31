@@ -10,7 +10,10 @@ import path from "node:path";
 import { db, type UserRow } from "../authstore";
 import { quickLimit, runAge, turnsTotal } from "../runs";
 import { acquire, firstWord, holdsSlot, noteRefused, queuedOf, queueLimit, withSlot } from "../turngate";
-import { ALL, equivalentModel, splitKey, vendorOf, type ProviderInfo } from "../../shared/catalog";
+import {
+  ALL, clampEffort, effortsFor, equivalentModel, isEffort, NO_CAP, splitKey, vendorOf, type Effort, type ProviderInfo,
+} from "../../shared/catalog";
+import { effortLevels, fromVendor } from "../../shared/effortlevels";
 import { canModel } from "../authstore";
 import { catalog, shownModels } from "../providers";
 import { engineFor } from "./selector";
@@ -204,24 +207,38 @@ async function claudeInfo(): Promise<{ ver: string | null; ids: ClaudeIds | null
   return { ver: g.resolvedVer ?? null, ids: null };
 }
 
+const VARIANT_ALIAS: Record<string, string> = { "extra-low": "minimal" };
+/**
+ * Các mức nỗ lực chọn được cho một model của gói. Codex báo mức của từng model; agy tách mỗi mức thành một biến thể (chỉ
+ * có một biến thể thì không có gì để chọn), model Gemini không tách thì nhận --effort, model hãng khác của agy thì không;
+ * Claude Code và Grok theo bảng của hãng, tính theo model thật mà tên gọi tắt đang trỏ tới.
+ */
+export function planEfforts(cli: Cli, m: PlanModel): Effort[] {
+  const split = Object.keys(m.variants ?? {}).filter((k) => k !== "default");
+  if (split.length > 1) return fromVendor(split.map((k) => VARIANT_ALIAS[k] ?? k));
+  if (split.length || (cli === "agy" && !isGeminiId(m.id) && m.id !== "default")) return [];
+  return effortLevels(SUB[cli].vendor, m.real ?? m.id, m.efforts?.length ? m.efforts : undefined);
+}
 /** Model CLI thật sự chạy cho một model gói và mức effort: agy đổi sang biến thể đúng mức; không có biến thể thì truyền effort riêng. */
 export function resolvePlanModel(cli: Cli, uid: string, id: string, effort?: string): { model?: string; effort?: string } {
   const pm = g.models.get(`${cli}:${uid}`)?.v.find((m) => m.id === id);
   const v = pm?.variants && Object.keys(pm.variants).some((k) => k !== "default") ? pm.variants : null;
   if (!v) {
-    // Codex: chọn mức gần nhất trong các mức model này hỗ trợ (Synchro "extra" = xhigh; "max" khi model có, không thì xhigh…).
-    let e = effort;
-    if (effort && pm?.efforts?.length) {
-      const order = ["minimal", "low", "medium", "high", "xhigh", "max", "ultra"], want = effort === "extra" ? "xhigh" : effort;
-      const i = order.indexOf(want);
-      e = i < 0 ? undefined : [...order.slice(0, i + 1)].reverse().find((x) => pm.efforts!.includes(x)) ?? pm.efforts[0];
-    }
+    // Mức gần nhất trong các mức model này nhận; model không có mức nào thì không gửi (Synchro "extra" = xhigh của hãng,
+    // cli_engines.ts đổi tên lúc chạy).
+    const ok = pm ? planEfforts(cli, pm) : effortLevels(SUB[cli].vendor, id);
+    let e: string | undefined = isEffort(effort) ? (ok.length ? clampEffort(effort, NO_CAP, ok) : undefined) : effort;
     // agy: model Claude / GPT qua Antigravity không nhận --effort (agy 1.4.11 dừng lượt: "--effort is not supported for model").
     if (cli === "agy" && !isGeminiId(id)) e = undefined;
     return { model: pm?.variants?.default ?? (id && id !== "default" ? id : undefined), effort: e };
   }
-  const want = effort === "extra" ? ["xhigh", "high", "max"] : effort === "max" ? ["max", "xhigh", "high"] : effort === "low" ? ["low", "minimal", "extra-low", "medium"]
-    : effort === "high" ? ["high", "xhigh", "medium"] : ["medium", "default", "high", "low"];
+  // Biến thể gần nhất với mức đã chọn, theo thứ tự ưu tiên.
+  const near: Record<string, string[]> = {
+    minimal: ["minimal", "extra-low", "low", "medium"], low: ["low", "minimal", "extra-low", "medium"],
+    high: ["high", "xhigh", "medium"], extra: ["xhigh", "high", "max"], max: ["max", "xhigh", "high"],
+    ultra: ["ultra", "max", "xhigh", "high"],
+  };
+  const want = near[effort ?? ""] ?? ["medium", "default", "high", "low"];
   const pick = want.map((w) => v[w]).find(Boolean) ?? v.default ?? Object.values(v)[0];
   return { model: pick };
 }
@@ -243,7 +260,9 @@ async function planModels(cli: Cli, u: UserRow, note = false, asRead = false) {
   const list = (ms: PlanModel[]) => ms.map((m) => {
     // Hạn mức riêng của một model (tuần · Opus): chỉ model đó tạm nghỉ, các model khác của gói vẫn dùng được.
     const own = modelBlock(cli, u.id, m.id), plan = planBlock(cli, u.id);
+    const efforts = planEfforts(cli, m), same = efforts.join() === effortsFor(SUB[cli].vendor).join();
     return { key: `${SUB_PREFIX}${cli}/${m.id}`, id: m.id, name: m.name, ...(m.real ? { real: m.real } : {}),
+      ...(same ? {} : { efforts }),
       ...(own && own !== plan ? { blockedUntil: own } : {}) };
   });
   // Hãng từ chối đăng nhập: nhóm vẫn ở lại bộ chọn model kèm ghi chú đăng nhập lại (từng biến mất hẳn, người dùng không biết chuyện gì xảy ra).

@@ -1,5 +1,36 @@
 // Bản dịch cho các trạng thái lỗi, tải, trống và trợ năng (trang lỗi, thẻ lỗi của lượt chat, phiên hết hạn, làm quen tài khoản mới…).
 export const UX_VI2EN: Record<string, string> = {
+  "Đã dừng khi đang chờ mạng": "Stopped while waiting for the network",
+  "Nội dung quá dài cho một mã QR": "Too long for a QR code",
+  "Đã lưu trữ đoạn chat": "Chat archived",
+  "Đã đưa đoạn chat về danh sách": "Chat back in your list",
+  "{m} lên làm trưởng nhóm: người trước chưa chạy được": "{m} now leads the team: the previous lead could not run",
+  "Orchestra chưa chia được việc lần này nên một model làm trọn câu trả lời.":
+    "Orchestra could not split the work this time, so one model wrote the whole answer.",
+  "Mất mạng. Synchro tự nối lại khi có mạng, việc đang chạy ở máy chủ không dừng.":
+    "You are offline. Synchro reconnects by itself, and work on the server keeps running.",
+  "Đang mất mạng. Phần này tự mở khi có mạng lại.":
+    "You are offline. This part opens by itself when you are back online.",
+  "Mất mạng, chờ có mạng để gửi": "Offline, waiting for a connection to send",
+  "Giao diện và giọng đọc bạn đã chọn được giữ lại.": "Your look and voice choices are kept.",
+  "Sửa tin chờ gửi": "Edit the waiting message",
+  "Mã QR cho ứng dụng tạo mã": "QR code for your authenticator app",
+  "Quét bằng Google Authenticator, Authy hay ứng dụng tạo mã khác, rồi nhập mã nó hiện ra.":
+    "Scan with Google Authenticator, Authy or another authenticator app, then enter the code it shows.",
+  "Không quét được? Nhập tay khóa này:": "Can't scan it? Type this key:",
+  "Chép khóa này": "Copy key",
+  "Mở ứng dụng tạo mã": "Open authenticator app",
+  "Tải tệp lên": "Upload files",
+  "Nhắn thêm, gửi sau khi xong…": "Add a message, sent when this is done…",
+  "Không có bản xem trước cho loại tệp này. Dùng “Tải về” để mở tệp gốc.":
+    "No preview for this file type. Use “Download” to open the original.",
+  "Tệp này không còn trên máy chủ.": "This file is no longer on the server.",
+  "Chưa đọc được nội dung tệp. Kiểm tra kết nối mạng rồi mở lại.":
+    "Couldn't read the file. Check your connection and open it again.",
+  "Chưa đọc được nội dung tệp. Hãy mở lại.": "Couldn't read the file. Open it again.",
+  "Đã xuất bản ứng dụng": "App published",
+  "Đoạn chat ẩn danh này mất ngay khi xóa, không có bản nào khác.":
+    "This incognito chat is gone as soon as you delete it. There is no other copy.",
   "Model nói đã có {list} nhưng Synchro không nhận được tệp đó. Nhắn “tạo lại tệp” hoặc đổi model.":
     "The model says {list} is ready, but Synchro received no such file. Reply “create the file again” or switch "
     + "models.",
@@ -68,7 +99,6 @@ export const UX_VI2EN: Record<string, string> = {
   "Hãy kết nối một gói AI để gửi tin này": "Connect an AI plan to send this message",
   "Đến nội dung chính": "Skip to main content", "Ngôn ngữ": "Language",
   "Chưa tải được danh sách artifact": "Couldn't load your artifacts",
-  "Chưa tải được Autopilot": "Couldn't load Autopilot",
   "Hướng dẫn và khả năng": "Instructions and capabilities",
   // Terminal của Synchro Code, các thẻ làm việc
   "Đã ngắt kết nối": "Disconnected", "Đang nối lại…": "Reconnecting…", "mất kết nối mạng": "network connection lost", "Rê chuột": "Hover", "Kéo thả": "Drag and drop", "Tải tệp": "Upload file",
@@ -108,10 +138,20 @@ export const UX_VI2EN: Record<string, string> = {
   // Sơ đồ D2 (vẽ trong sandbox), poster dựng ở máy chủ
   "Đăng nhập để vẽ sơ đồ này.": "Sign in to draw this diagram.", "Sơ đồ trống.": "The diagram is empty.",
   "Bố cục TALA là phần mềm thương mại, Synchro dùng elk hoặc dagre.": "The TALA layout is commercial software. Synchro uses elk or dagre.",
-  "Máy chủ chưa có nơi chạy code nên chưa vẽ được sơ đồ D2.": "The server has nowhere to run code yet, so it can't draw D2 diagrams.",
-  "Vẽ sơ đồ quá 20 giây.": "Drawing the diagram took longer than 20 seconds.", "Sandbox chưa có D2 (cần image workspace mới).": "The sandbox doesn't have D2 yet (it needs the new workspace image).",
+  "Máy chủ này chưa vẽ được sơ đồ D2.": "This server can't draw D2 diagrams yet.",
+  "Chưa vẽ được sơ đồ này lúc này. Mã của sơ đồ:": "This diagram can't be drawn right now. Its source:",
+  "Vẽ sơ đồ quá 20 giây.": "Drawing the diagram took longer than 20 seconds.",
   "Không vẽ được sơ đồ D2.": "Couldn't draw the D2 diagram.", "Sơ đồ quá lớn.": "The diagram is too large.", "Kết quả không phải SVG.": "The result isn't an SVG.",
   "Đang dựng poster 3600×1890": "Rendering the poster at 3600×1890",
+  // Trang Artifacts, ứng dụng đã xuất bản, trình chiếu
+  "{names} dài hơn {n} ký tự nên không vào trang Artifacts, chỉ còn trong đoạn chat":
+    "{names} is longer than {n} characters, so it stays in the chat only, not on the Artifacts page",
+  "Chưa tải được danh sách ứng dụng": "Couldn't load your apps",
+  "Đường dẫn sẽ không mở được nữa. Dữ liệu và bình luận mọi người đã lưu trong ứng dụng này bị xóa, không hoàn tác được.":
+    "The link will stop working. Data and comments people saved in this app are deleted. This can't be undone.",
+  "Đường dẫn sẽ không mở được nữa. Dữ liệu đã lưu trong ứng dụng này bị xóa, không hoàn tác được.":
+    "The link will stop working. Data saved in this app is deleted. This can't be undone.",
+  "Thoát trình chiếu": "Exit slideshow",
   // Tạo ảnh bằng khóa Replicate của máy chủ
   "hạn mức ảnh Replicate hôm nay": "today's Replicate image limit", "Replicate trả về dữ liệu không đọc được.": "Replicate returned data Synchro couldn't read.",
   "quá thời gian chờ mà Replicate chưa xong": "Replicate didn't finish in time", "Replicate đã hủy lượt chạy.": "Replicate canceled the run.",
@@ -166,7 +206,8 @@ export const UX_VI2EN: Record<string, string> = {
   "{n} skill": "{n} skills",
   "{n} từ": "{n} words",
   "{n} đang dựng": "{n} building",
-  "{n} mục": "{n} items",
+  "{n} mục": "{n} item|{n} items",
+  "{n} tệp ngữ cảnh": "{n} context file|{n} context files", "{n} mục ghi nhớ": "{n} memory|{n} memories",
   "Mở {name}, {n} mục": "Open {name}, {n} item|Open {name}, {n} items",
   "Đóng {name}, {n} mục": "Close {name}, {n} item|Close {name}, {n} items",
   "{n} người": "{n} users",
@@ -213,7 +254,11 @@ export const UX_VI2EN: Record<string, string> = {
   "Lịch sử hội thoại": "Conversation",
 };
 export const UX_RULES_EN: [RegExp, (m: RegExpMatchArray) => string][] = [
+  [/^Trang Artifacts đã đủ (\d+) mục nên sản phẩm mới chỉ còn trong đoạn chat\. Hãy xóa bớt để lưu tiếp\.$/,
+    (m) => `Your Artifacts page is full (${m[1]} items), so new work stays in the chat only. Delete some to save more.`],
   [/^Khóa Replicate không hợp lệ hoặc không có quyền \((\d+)\)\.$/, (m) => `The Replicate key is invalid or lacks permission (${m[1]}).`],
+  [/^"(.+)" mang đuôi ảnh nhưng nội dung không phải ảnh\. Hãy kiểm tra lại tệp\.$/,
+    (m) => `"${m[1]}" is named like a picture but holds something else. Check the file.`],
   [/^Tài khoản Replicate đã hết số dư \(402\): (.*)$/, (m) => `The Replicate account is out of credit (402): ${m[1]}`],
   [/^Replicate đang giới hạn lượt gọi \(429\): (.*)$/, (m) => `Replicate is rate limiting calls (429): ${m[1]}`],
   [/^Replicate báo lỗi (\d+): (.*)$/, (m) => `Replicate reported error ${m[1]}: ${m[2]}`],

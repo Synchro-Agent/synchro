@@ -103,7 +103,8 @@ type Edits = { skill_md?: unknown; instructions?: unknown; scope?: unknown };
 export async function decideProposal(user: UserRow, id: string, decision: "approve" | "reject", edits: Edits = {}): Promise<{ proposal: Proposal; run?: string }> {
   const p = getProposal(user.id, id);
   if (!p) throw new TaskError("Không tìm thấy đề xuất.", 404);
-  if (p.status !== "pending") throw new TaskError(p.status === "running" ? "Đề xuất này đang được thực hiện." : "Đề xuất này đã được xử lý.", 409);
+  // Đã duyệt mà công cụ báo lỗi: người dùng thử lại hay bỏ qua được, không kẹt ở trạng thái lỗi.
+  if (p.status !== "pending" && p.status !== "failed") throw new TaskError(p.status === "running" ? "Đề xuất này đang được thực hiện." : "Đề xuất này đã được xử lý.", 409);
   if (decision === "reject") {
     if (!claimProposal(user.id, id, "rejected")) throw new TaskError("Đề xuất này đã được xử lý.", 409);
     return { proposal: getProposal(user.id, id)! };

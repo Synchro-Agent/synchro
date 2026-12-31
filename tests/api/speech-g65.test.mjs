@@ -140,8 +140,8 @@ ok(c997.join(" ") === "0:00 0:10 0:10", "tiếng động 9,97 giây: “0:00 / 0
 const c994 = [F.fmtClockOf(9.94, 9.94, "en-US"), F.fmtClockOf(9.96, 9.94, "en-US"), F.fmtClockOf(4.96, 9.94, "en-US")];
 ok(c994.join(" ") === "0:09.9 0:09.9 0:05.0", "9,94 giây vẫn có phần mười; vị trí làm tròn trước khi định dạng (4,96 → “0:05.0”)", c994);
 ok(tfe("{n} bản", { n: 1 }) === "1 item" && tfe("{n} bản", { n: 3 }) === "3 items" && en("1 bản") === "1 item" && en("12 bản") === "12 items" && tfv("{n} bản", { n: 1 }) === "1 bản", "số bản trong Kết quả: “1 item”, “3 items” (không còn “1 items”)", [tfe("{n} bản", { n: 1 }), en("1 bản")]);
-const estEn = tfe("≈ {n} credit · ước tính theo thời lượng", { n: (1000).toLocaleString("en-US") }), estVi = tfv("≈ {n} credit · ước tính theo thời lượng", { n: (3750).toLocaleString("vi-VN") });
-ok(estEn === "≈ 1,000 credits · estimated by length" && estVi === "≈ 3.750 credit · ước tính theo thời lượng", "ước tính Nhạc theo ngôn ngữ giao diện: “≈ 1,000 credits” (không còn “≈ 1.000”)", [estEn, estVi]);
+const estEn = tfe("≈ {n} credit", { n: (1000).toLocaleString("en-US") }), estVi = tfv("≈ {n} credit", { n: (3750).toLocaleString("vi-VN") });
+ok(estEn === "≈ 1,000 credits" && estVi === "≈ 3.750 credit", "ước tính Nhạc theo ngôn ngữ giao diện: “≈ 1,000 credits” (không còn “≈ 1.000”)", [estEn, estVi]);
 ok(tfe("Ghi âm {time}", { time: "14-05" }) === "Recording 14-05" && tfv("Ghi âm {time}", { time: "14-05" }) === "Ghi âm 14-05", "tên tệp ghi âm theo ngôn ngữ giao diện: “Recording 14-05”");
 ok(en("Trợ lý Synchro") === "Synchro assistant" && SD.AGENT_TEMPLATES.every((t) => ["name", "first", "prompt"].every((k) => !/[ạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹđ]/i.test(en(t[k])))), "mẫu agent (tên mặc định “Trợ lý Synchro”, lời chào, hướng dẫn) đều có bản tiếng Anh");
 ok(F.langLabelOf("vie", "en-US") === "Vietnamese" && F.langLabelOf("en", "en-US") === "English" && F.langLabelOf("en", "vi-VN") === "Tiếng Anh", "tên ngôn ngữ theo giao diện (không còn “Tiếng Anh” ở giao diện tiếng Anh)");

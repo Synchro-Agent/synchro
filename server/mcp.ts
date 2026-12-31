@@ -4,7 +4,7 @@
 //  - legacy (2025-03-26 … 2025-11-25): Streamable HTTP, bắt tay initialize rồi gửi kèm Mcp-Session-Id.
 //  - sse (2024-11-05, đã ngừng khuyến nghị): mở luồng GET, nhận sự kiện "endpoint", gửi POST tới endpoint đó, kết quả về qua luồng.
 import "server-only";
-import { downText, retryAfterMs, safeFetch, TempFail, timeLimit } from "./safefetch";
+import { downText, FetchBlocked, retryAfterMs, safeFetch, TempFail, timeLimit } from "./safefetch";
 import type { ServerIcon } from "./connicons";
 
 export const MODERN = "2026-07-28";
@@ -396,7 +396,8 @@ export class McpClient {
     const probe: PostOpts = { timeout: PROBE_MS, retry: true, lateNoRetry: true, signal: stop };
     let down: TempFail | null = null, denied: McpError | null = null;
     const note = (e: unknown) => {
-      if (e instanceof McpError && (e.kind === "auth" || e.kind === "scope")) throw e;
+      // Địa chỉ sai hay bị chặn (tên miền không có, mạng nội bộ): thử kiểu gọi khác cũng vậy, báo ngay.
+      if (e instanceof FetchBlocked || (e instanceof McpError && (e.kind === "auth" || e.kind === "scope"))) throw e;
       if (e instanceof McpError && e.kind === "forbidden") denied = e;
       else if (e instanceof TempFail) down = e;
       else if (e instanceof McpError && isDown(e.status)) down = new TempFail(this.downMsg(e.status), e.status);

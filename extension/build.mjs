@@ -2,7 +2,7 @@
 // (cùng mã với trình duyệt của Synchro), phông Google Sans Flex của app (public/fonts, SIL OFL, kèm giấy phép) và Unbounded của bộ nhận diện (node_modules/@fontsource-variable)
 // cho cửa sổ tiện ích, và config.js ghi sẵn
 // địa chỉ máy chủ. Dùng ở
-// - /api/browser/ext/download (nút "Tải tiện ích" trong Cài đặt → Khả năng → Trình duyệt của bạn) → tệp .zip;
+// - /api/browser/ext/download (nút "Tải tiện ích" trong Cài đặt → Extension) → tệp .zip;
 // - npm run dev:mock (ghi sẵn bản giải nén vào data-mock/extension để "Load unpacked") và tiện ích giả lập (tools/mock-extension.mjs).
 // Chạy tay: node extension/build.mjs <địa chỉ Synchro> <thư mục ra>
 import fs from "node:fs";
@@ -19,6 +19,10 @@ function walk(dir, base = "") {
   }
   return out;
 }
+
+/** Số bản của tiện ích đang phát, để giao diện nhắc người còn dùng bản cũ. */
+export const extensionVersion = (root) =>
+  JSON.parse(fs.readFileSync(path.join(root, "extension", "manifest.json"), "utf8")).version;
 
 /** [đường dẫn trong tiện ích, nội dung] của bản tiện ích cho máy chủ server. */
 export function extensionFiles(root, server) {

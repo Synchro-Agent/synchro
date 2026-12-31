@@ -4,7 +4,7 @@ Tiện ích này cho Synchro tự làm việc ngay trên trình duyệt của b�
 
 ## Cài đặt (khoảng 1 phút)
 
-1. **Tải tiện ích.** Trong Synchro mở **Cài đặt → Khả năng → Trình duyệt của bạn** (hoặc khung **Trình duyệt → Chrome của bạn**), bấm **Tải tiện ích (.zip)**. Tệp tải về đã ghi sẵn địa chỉ máy chủ Synchro của bạn.
+1. **Tải tiện ích.** Trong Synchro mở **Cài đặt → Extension** (hoặc khung **Trình duyệt → Chrome của bạn**), bấm **Tải tiện ích (.zip)**. Tệp tải về đã ghi sẵn địa chỉ máy chủ Synchro của bạn.
 2. **Giải nén** tệp `synchro-chrome.zip` (Windows: chuột phải → Extract All; macOS: bấm đúp). Bạn được thư mục `synchro-chrome` (tải nhiều lần thì tên có thêm số, như `synchro-chrome (1)`); để thư mục này ở chỗ cố định, không xóa (trình duyệt chạy tiện ích từ chính thư mục đó).
 3. **Mở trang quản lý tiện ích:** gõ `chrome://extensions` vào thanh địa chỉ (Edge: `edge://extensions`, Brave: `brave://extensions`).
 4. **Bật Developer mode** (Chế độ dành cho nhà phát triển) ở góc trên bên phải trang.
@@ -19,7 +19,7 @@ Tiện ích giữ **hai kết nối riêng**: **Web** (Synchro mở trên trình
 2. Bấm biểu tượng Synchro trên thanh công cụ của trình duyệt, nhập mã rồi bấm **Kết nối**. Đã có một kết nối thì bấm **Ghép nối** ở dòng còn lại.
 3. Synchro hiện "Đã kết nối". Từ giờ cứ nhờ trong khung chat, ví dụ: "mở Gmail trên Chrome của tôi và tóm tắt thư chưa đọc".
 
-Mới ghép một bên thì bên kia dùng chung kết nối đó. Không muốn vậy, hoặc muốn tạm nghỉ ở một nơi: gạt tắt dòng **Web** hay **Desktop** trong Cài đặt → Khả năng → Trình duyệt của bạn.
+Mới ghép một bên thì bên kia dùng chung kết nối đó. Không muốn vậy, hoặc muốn tạm nghỉ ở một nơi: gạt tắt dòng **Web** hay **Desktop** trong Cài đặt → Extension.
 
 Mỗi tài khoản Synchro ghép nối trình duyệt của mình bằng mã riêng. Trên máy khác, hoặc với tài khoản khác: đăng nhập Synchro bằng tài khoản đó, tải tiện ích, cài và ghép nối lại theo các bước trên. Một tệp .zip dùng chung được cho mọi tài khoản trên cùng máy chủ Synchro (tệp không chứa khóa hay mật khẩu nào).
 
@@ -37,7 +37,7 @@ Tải tệp .zip mới, giải nén rồi chép đè vào đúng thư mục cũ,
 
 ## Gỡ
 
-Synchro → **Cài đặt → Khả năng → Trình duyệt của bạn** → biểu tượng thùng rác cạnh trình duyệt; hoặc nút **Ngắt** ở dòng Web hay Desktop trong cửa sổ tiện ích (bên kia vẫn nối); hoặc gỡ tiện ích ở `chrome://extensions`.
+Synchro → **Cài đặt → Extension** → biểu tượng thùng rác cạnh trình duyệt; hoặc nút **Ngắt** ở dòng Web hay Desktop trong cửa sổ tiện ích (bên kia vẫn nối); hoặc gỡ tiện ích ở `chrome://extensions`.
 
 ## Quyền tiện ích dùng
 

@@ -3,10 +3,10 @@
 // Các việc này chạy lâu ở ElevenLabs: tạo xong thì Synchro tự hỏi lại trạng thái tới khi có âm thanh.
 import { useEffect, useState } from "react";
 import * as I from "../icons";
-import { tr } from "../i18n";
-import { DUB_LANGS } from "../../shared/speech/data";
+import { tr, trc } from "../i18n";
+import { DUB_CREDIT_PER_MIN, DUB_LANGS, PROJECT_HOLD, estMinCredits } from "../../shared/speech/data";
 import { LANGS, ago, del, fmtDur, langLabel, on, running, usePoll, post, postForm, useItems, useMyVoices, usePlan, type Item, type Voice } from "./client";
-import { Drop, ErrBox, Field, Player, Seg, Select, Spin, Tabs, Toggle, VoiceChip, VoicePicker } from "./parts";
+import { Cost, Drop, ErrBox, Field, Player, Seg, Select, Spin, Tabs, Toggle, VoiceChip, VoicePicker, useFileSec } from "./parts";
 import { Head, Wide } from "./shell";
 import type { ToolProps } from "./view";
 
@@ -93,6 +93,10 @@ function Dub({ say }: { say: (m: string) => void }) {
   const [items, setItems] = useItems(["dub"]);
   usePoll(items, setItems, "dub");
   const clean = on(plan, "dubClean");
+  const perMin = clean && !wm ? DUB_CREDIT_PER_MIN.clean : DUB_CREDIT_PER_MIN.marked;
+  // Cắt đoạn thì chỉ tính đoạn đó; để trống “Kết thúc ở” là tới hết tệp.
+  const all = useFileSec(file), from = secOf(start), to_ = secOf(end);
+  const sec = to_ > from ? (all ? Math.min(all, to_) : to_) - from : Math.max(0, all - from);
   const go = async () => {
     setBusy(true); setErr("");
     const fd = new FormData();
@@ -124,7 +128,7 @@ function Dub({ say }: { say: (m: string) => void }) {
             <Toggle checked={noClone} onChange={setNoClone} label="Không nhân bản giọng gốc" hint="Dùng giọng có sẵn thay vì giọng người nói trong video" />
           </>
         )}
-        <div className="sp-gen"><span className="sp-muted">Tính theo phút</span><button className="btn dark sp-go" style={{ marginLeft: "auto" }} disabled={(!file && !/^https?:\/\//.test(url.trim())) || busy} onClick={go}>{busy ? <Spin /> : <I.Globe size={16} />}Lồng tiếng</button></div>
+        <div className="sp-gen"><Cost n={estMinCredits(sec, perMin)} perMin={perMin} /><button className="btn dark sp-go" style={{ marginLeft: "auto" }} disabled={(!file && !/^https?:\/\//.test(url.trim())) || busy} onClick={go}>{busy ? <Spin /> : <I.Globe size={16} />}<span data-notr>{trc("Lồng tiếng", "nút tạo")}</span></button></div>
         <ErrBox msg={err} />
       </div>
       <Projects items={items} setItems={setItems} say={say} kind="dub" />
@@ -172,7 +176,7 @@ function Podcast({ say }: { say: (m: string) => void }) {
         <Field label="Độ dài"><Seg small label="Độ dài" value={len} onChange={setLen} items={[{ k: "short", label: "Ngắn" }, { k: "default", label: "Vừa" }, { k: "long", label: "Dài" }]} /></Field>
         <Select id="pc-l" label="Ngôn ngữ" value={lang} options={LANGS.filter(([c]) => c)} onChange={setLang} inline />
         <Field label="Hướng nội dung" hint="Không bắt buộc" htmlFor="pc-f"><input id="pc-f" className="sp-input" value={focus} onChange={(e) => setFocus(e.target.value)} placeholder="vd. Tập trung vào lợi ích cho sinh viên" /></Field>
-        <div className="sp-gen"><button className="btn dark sp-go" style={{ marginLeft: "auto" }} disabled={!src.trim() || !h || busy} onClick={go}>{busy ? <Spin /> : <I.Bars size={16} />}Tạo podcast</button></div>
+        <div className="sp-gen"><Cost n={PROJECT_HOLD}><span>{" · tính lại khi xong"}</span></Cost><button className="btn dark sp-go" style={{ marginLeft: "auto" }} disabled={!src.trim() || !h || busy} onClick={go}>{busy ? <Spin /> : <I.Bars size={16} />}Tạo podcast</button></div>
         <ErrBox msg={err} />
       </div>
       <Projects items={items} setItems={setItems} say={say} kind="podcast" />
@@ -205,7 +209,7 @@ function Book({ say }: { say: (m: string) => void }) {
         <Drop title="Thả sách hoặc tài liệu" sub="EPUB, PDF, DOCX, TXT, HTML · tối đa 40 MB" accept=".epub,.pdf,.docx,.txt,.html" file={file} onFile={(f) => setFile(f[0])} compact say={say} />
         <Field label="Người đọc"><VoiceChip v={v} onClick={() => setPick(true)} /></Field>
         <Select id="bk-q" label="Chất lượng" value={q} options={[["standard", "Chuẩn"], ["high", "Cao"], ["ultra", "Siêu cao"], ["ultra_lossless", "Không nén"]]} onChange={setQ} inline />
-        <div className="sp-gen"><button className="btn dark sp-go" style={{ marginLeft: "auto" }} disabled={!file || !v || busy} onClick={go}>{busy ? <Spin /> : <I.Book size={16} />}Chuyển cả sách</button></div>
+        <div className="sp-gen"><Cost n={PROJECT_HOLD}><span>{" · tính lại khi xong"}</span></Cost><button className="btn dark sp-go" style={{ marginLeft: "auto" }} disabled={!file || !v || busy} onClick={go}>{busy ? <Spin /> : <I.Book size={16} />}Chuyển cả sách</button></div>
         <ErrBox msg={err} />
       </div>
       <Projects items={items} setItems={setItems} say={say} kind="book" />

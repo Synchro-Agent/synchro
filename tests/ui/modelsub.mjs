@@ -2,7 +2,8 @@
 import { spawn } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 
-const B = "http://localhost:3200";
+const B = process.env.BASE ?? process.env.SYNCHRO_URL ?? "http://localhost:3200";
+const CDP = Number(process.env.CDP_PORT ?? 9345);
 const SCR = (await import("node:os")).tmpdir() + "/synchro-ui/";
 mkdirSync(SCR, { recursive: true });
 const PROF = SCR + "chrome-prof-msub";
@@ -19,9 +20,9 @@ const api = async (method, p, body) => {
 await api("POST", "/api/auth/login", { email, password });
 if (!cookie) throw new Error("login failed");
 const chrome = spawn(process.env.CHROME_PATH ?? (process.platform === "darwin" ? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" : "google-chrome"),
-  ["--headless=new", "--remote-debugging-port=9345", `--user-data-dir=${PROF}`, "--window-size=1440,900", "--no-first-run", "--no-default-browser-check", "about:blank"], { stdio: "ignore" });
+  ["--headless=new", "--mute-audio", `--remote-debugging-port=${CDP}`, `--user-data-dir=${PROF}`, "--window-size=1440,900", "--no-first-run", "--no-default-browser-check", "about:blank"], { stdio: "ignore" });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-let ver; for (let i = 0; i < 50 && !ver; i++) { await sleep(200); ver = await fetch("http://127.0.0.1:9345/json/version").then((r) => r.json()).catch(() => null); }
+let ver; for (let i = 0; i < 300 && !ver; i++) { await sleep(200); ver = await fetch(`http://127.0.0.1:${CDP}/json/version`).then((r) => r.json()).catch(() => null); }
 const ws = new WebSocket(ver.webSocketDebuggerUrl);
 await new Promise((r) => ws.addEventListener("open", r));
 let seq = 0; const waits = new Map();
@@ -74,12 +75,18 @@ try {
     await sleep(300);
     const names = await ev(`(async () => (await (await fetch("/api/models")).json()).providers.map((p) => p.name))()`);
     for (let i = 0; i < 3; i++) {
-      const pt = await ev(`(() => { const e = [...document.querySelectorAll(".model-menu .menu-item")].filter((x) => !x.closest(".model-sub")).find((x) => x.textContent.trim().startsWith(${JSON.stringify(names[i])})); if (!e) return null; const b = e.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; })()`);
+      // Màn thấp thì menu tự cuộn: cuộn tới dòng cần chỉ như người dùng làm, điểm bị khuất không nhận chuột.
+      const pt = await ev(`(() => { const e = [...document.querySelectorAll(".model-menu .menu-item")].filter((x) => !x.closest(".model-sub")).find((x) => x.textContent.trim().startsWith(${JSON.stringify(names[i])})); if (!e) return null; e.scrollIntoView({ block: "nearest" }); const b = e.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; })()`);
       if (!pt) { ok(false, `${h}px: không thấy dòng ${names[i]}`); continue; }
+      // Cuộn thì menu con đóng (mất chỗ neo), mà sự kiện cuộn tới trễ một khung hình: như người dùng, cuộn xong mới chỉ.
+      await P("Input.dispatchMouseEvent", { type: "mouseMoved", x: 5, y: 5 });
+      await sleep(250);
       await P("Input.dispatchMouseEvent", { type: "mouseMoved", x: pt[0], y: pt[1] });
+      const openSub = `[...document.querySelectorAll(".msub-models")].find((e) => !e.classList.contains("out"))`;
+      // Máy bận thì menu con hiện trễ: chờ nó có thật rồi mới chờ hiệu ứng mở chạy xong.
+      await until(`!!${openSub}`, 8000, "menu con").catch(() => {});
       await sleep(450);
       // Menu con chỉ hiện đội hình ngắn: mở "Xem tất cả model" để có danh sách dài thật sự phải cuộn.
-      const openSub = `[...document.querySelectorAll(".msub-models")].find((e) => !e.classList.contains("out"))`;
       if (await ev(`!!${openSub}?.querySelector(".mall")`)) {
         await click(`${openSub}.querySelector(".mall")`, "Xem tất cả model");
         await sleep(450);

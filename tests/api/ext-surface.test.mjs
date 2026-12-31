@@ -268,6 +268,26 @@ try {
       "model sau làm bằng mã riêng", l.got.at(-1));
     B.releaseBrowser(v.id, two); live.delete("r1");
   }
+
+  console.log("Đổi tên trình duyệt, số bản, hoạt động gần đây");
+  {
+    const r = user("r@ext.test"), other = user("o@ext.test");
+    const p = await pair(r, "web"), id = p.j.device?.id ?? (await r.get("web")).j.devices[0].id;
+    const name = async () => (await r.get("web")).j.devices[0].name;
+    ok((await r.post("web", { op: "rename", id, name: "  Máy   ở nhà " })).status === 200
+      && await name() === "Máy ở nhà", "đặt tên");
+    X.touchDevice(id, { name: "Google Chrome · macOS" });
+    ok(await name() === "Máy ở nhà", "tiện ích nối lại không đè tên người dùng đặt", await name());
+    ok((await other.post("web", { op: "rename", id, name: "x" })).status === 404 && await name() === "Máy ở nhà",
+      "tài khoản khác không đổi được");
+    await r.post("web", { op: "rename", id, name: " " });
+    ok(await name() === "Google Chrome · macOS", "để trống: về tên tiện ích tự báo", await name());
+    const w = await link(p.j.token);
+    w.say({ t: "act", s: "web", kind: "click", label: "Mua" });
+    const v = (await r.get("web")).j;
+    ok(/^\d+\.\d+\.\d+$/.test(v.latest) && v.log[0].label === "Mua"
+      && v.log[0].d === id, "có số bản mới nhất và thao tác", v);
+  }
 } catch (e) { ok(false, "chạy hết bài", e.stack); }
 finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }); }
 console.log(`\n${pass} đạt, ${fail} lỗi`);

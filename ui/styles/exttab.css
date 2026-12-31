@@ -1,0 +1,38 @@
+@layer properties, theme, base, components, utilities, syn, syn-over;
+@layer syn {
+/* Cài đặt → Extension (ui/exttab.tsx): tấm và khoảng cách theo hàng cài đặt (.sy-settings .row). */
+.xt-links,.xt-card{margin-top:10px}
+.xt-links .ext-links{border:0;border-radius:0;background:none;gap:10px}
+.xt-links :is(.ext-lnk,.ext-lnk+.ext-lnk),.xt-card{border:1px solid var(--ds-line);border-radius:var(--r-plate);
+  background:var(--ds-plate)}
+.xt-links .ext-lnk{padding:12px 16px}
+.xt-links .ext-links>.ext-old{display:none}
+.xt-setup{padding:4px 16px}
+.sy-settings .row a.btn{text-decoration:none}
+.xt-gap{height:10px}
+.xt-pair{position:relative;margin-left:44px;border-top:1px solid var(--ds-line)}
+.xt-pair>.icon-btn{position:absolute;top:8px;right:-6px;z-index:1}
+.xt-pair .ext-step>div{padding-right:28px}
+.xt-wait{display:flex;align-items:center;gap:8px;margin-top:18px}
+.sy-settings .s-body>p.xt-after{margin:8px 0 0;font-size:var(--fs-1);line-height:17px}
+.sy-settings .s-body>p.xt-lead{margin-bottom:10px}
+.xt-log{list-style:none;margin-bottom:0;padding:4px 16px}
+.xt-log li{display:flex;align-items:center;gap:10px;min-height:36px;font-size:var(--fs-2)}
+.xt-log li+li{border-top:1px solid var(--ds-line)}
+.xt-log svg{flex:none;color:var(--ds-muted)}
+.xt-log-l{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.xt-log-l b{margin-right:3px;font-weight:inherit;color:var(--ds-muted)}
+.xt-log-s{flex:none;font-size:var(--fs-1);color:var(--ds-muted);font-variant-numeric:tabular-nums}
+.ext-row .ext-name{flex:1;min-width:0;height:34px;margin:0}
+@media (max-width:560px){
+  .ext-row .ext-name{flex:1 1 100%}
+  .xt-links .ext-lnk>.ext-row{margin-left:0;padding-left:12px}
+  .xt-pair{margin-left:0}
+  .xt-setup{padding:4px 12px}
+  .xt-setup .ext-step{gap:10px}
+  .xt-setup .ext-step .btn{padding-inline:11px}
+  .xt-log li{flex-wrap:wrap;row-gap:0;padding:7px 0}
+  .xt-log-l{flex:1 1 calc(100% - 26px)}
+  .xt-log-s{margin-left:26px}
+}
+}

@@ -125,6 +125,9 @@ const CODE_ONLY_RE = /(?:^|[-_])(?:build|codex|coder|codestral|devstral)(?:[-_]|
  * dù mã có chữ "pro". Không vào đội hình ở bộ chọn, Tự động và Orchestra; người dùng vẫn chọn tay được.
  */
 export const orchestratorOnly = (idOrName: string): boolean => /orchestrator/i.test(idOrName);
+/** Tên đọc được của một mã model không còn trong danh sách nào ("claude-opus-9" → "Claude opus 9"). */
+export const plainModelName = (id: string): string => id.replace(/^claude-/, "Claude ").replace(/^gpt/i, "GPT")
+  .replace(/^grok-/, "Grok ").replace(/^deepseek-/, "DeepSeek ").replace(/-/g, " ");
 export const codeOnly = (key: string): boolean => CODE_ONLY_RE.test(key.toLowerCase().split("/").pop() ?? "");
 
 /**

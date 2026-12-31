@@ -38,7 +38,7 @@ export const PROXY_TOOL = "COMPOSIO_PROXY_EXECUTE";
 const SEARCH_TOOL = "COMPOSIO_SEARCH_TOOLS", SCHEMAS_TOOL = "COMPOSIO_GET_TOOL_SCHEMAS";
 /** Công cụ luôn hỏi mỗi lần (chạy lệnh / code tùy ý trên máy của Composio): không bao giờ "Luôn cho phép", không "Cho phép trong cuộc trò chuyện này". */
 const ALWAYS_ASK = new Set(["COMPOSIO_REMOTE_BASH_TOOL", "COMPOSIO_REMOTE_WORKBENCH"]);
-/** Công cụ không đặt được "Luôn cho phép" / "Hỏi một lần mỗi cuộc trò chuyện" ở trang Connectors (chỉ Hỏi mỗi lần hoặc Chặn).
+/** Công cụ không đặt được "Luôn cho phép" / "Hỏi một lần mỗi chat" ở trang Connectors (chỉ Hỏi mỗi lần hoặc Chặn).
  *  Gọi API (PROXY_EXECUTE) không ở đây: quyền của nó chỉ áp cho GET, phương thức khác luôn hỏi (strictCall). */
 export const askOnlyTool = (name: string) => ALWAYS_ASK.has(name);
 export function annotate<T extends McpTool>(tools: T[]): T[] {

@@ -63,6 +63,12 @@ console.log("Thêm Apple: Apple gửi kết quả bằng POST từ trang khác, 
   r = await finish(b.ck, b.state);
   ok(/Couldn't add/.test(loc(r)) && !appleOf(d), "gửi lại: vé chỉ dùng một lần, không gắn nhầm ai", loc(r));
 
+  const s5 = sess(d);
+  b = await begin(s5);
+  pendingSub.v = "apple-c";
+  r = await finish(b.ck, b.state);
+  ok(/auth_error=taken/.test(loc(r)) && !appleOf(d), "tài khoản đó đã gắn với người khác: có mã lý do", loc(r));
+
   const s2 = sess(d);
   b = await begin(s2);
   AS.db().prepare("DELETE FROM sessions WHERE user_id = ?").run(d.id);

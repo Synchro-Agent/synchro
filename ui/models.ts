@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from "react";
 import { allowsModel, equivalentModel, splitKey, vendorOf, type Effort, type ProviderInfo } from "../shared/catalog";
 import { userScope } from "./userscope";
+import { plainModelName } from "../shared/modelrules";
 
 // effort: mức nỗ lực cao nhất quản trị viên cho phép theo từng model ("*" là mọi model).
 // replaced: model hãng đã gỡ hoặc đã cũ → bản mới nhất cùng dòng (sổ model, server/modelreg.ts), kèm tên model cũ để báo người dùng.
@@ -73,8 +74,7 @@ export const AUTO = "auto";
 export function modelName(key: string) {
   if (key === AUTO) return "Tự động";
   for (const p of state.providers) for (const m of p.models) if (m.key === key) return m.name;
-  const id = splitKey(key).id || key;
-  return id.replace(/^claude-/, "Claude ").replace(/^gpt/i, "GPT").replace(/^grok-/, "Grok ").replace(/^deepseek-/, "DeepSeek ").replace(/-/g, " ");
+  return plainModelName(splitKey(key).id || key);
 }
 
 // Loại việc chế độ Tự động nhận ra (router.ts Task), để hiện "Tự động chọn … cho việc …" dưới câu trả lời.

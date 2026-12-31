@@ -257,7 +257,7 @@ createRoot(document.getElementById("app")).render(<><Home boot={null} /><I18n />
   if (shots) fs.mkdirSync(shots, { recursive: true });
   const bin =
     process.platform === "darwin" ? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" : "google-chrome";
-  const flags = ["--headless=new", "--no-first-run", "--no-default-browser-check", "--window-size=1280,860"];
+  const flags = ["--headless=new", "--mute-audio", "--no-first-run", "--no-default-browser-check", "--window-size=1280,860"];
   const chrome = spawn(
     process.env.CHROME_PATH ?? bin,
     [...flags, `--remote-debugging-port=${port}`, `--user-data-dir=${prof}`],

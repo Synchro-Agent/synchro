@@ -4,10 +4,11 @@ import { spawn } from "node:child_process";
 import { mkdirSync, rmSync, readdirSync, statSync, writeFileSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 
-const B = "http://localhost:3200";
+const B = process.env.BASE ?? process.env.SYNCHRO_URL ?? "http://localhost:3200";
+const CDP = Number(process.env.CDP_PORT ?? 9336);
 const SCR = (await import("node:os")).tmpdir() + "/synchro-ui/";
 (await import("node:fs")).mkdirSync(SCR, { recursive: true });
-const DL = SCR + "dl", PROF = SCR + "chrome-prof";
+const DL = SCR + `dl-${CDP}`, PROF = SCR + `chrome-prof-${CDP}`;
 rmSync(DL, { recursive: true, force: true }); mkdirSync(DL, { recursive: true });
 rmSync(PROF, { recursive: true, force: true });
 const ONLY = process.argv[2] ?? "";
@@ -38,9 +39,9 @@ if (!process.env.ADMIN) {
   const u = (await (await fetch(B + "/api/admin", { headers: { cookie: ac } })).json()).users.find((x) => x.email === email);
   if (u) await fetch(B + `/api/admin/users/${u.id}`, { method: "PATCH", headers: { "content-type": "application/json", origin: B, cookie: ac }, body: JSON.stringify({ action: "set_perms", perms: { models: ["*"], features: Object.fromEntries(Object.keys(u.perms.features).map((k) => [k, true])) } }) }); }
 
-const chrome = spawn(process.env.CHROME_PATH ?? (process.platform === "darwin" ? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" : "google-chrome"), ["--headless=new", "--remote-debugging-port=9336", `--user-data-dir=${PROF}`, "--window-size=1440,900", "--no-first-run", "--no-default-browser-check", "about:blank"], { stdio: "ignore" });
+const chrome = spawn(process.env.CHROME_PATH ?? (process.platform === "darwin" ? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" : "google-chrome"), ["--headless=new", "--mute-audio", `--remote-debugging-port=${CDP}`, `--user-data-dir=${PROF}`, "--window-size=1440,900", "--no-first-run", "--no-default-browser-check", "about:blank"], { stdio: "ignore" });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-let ver; for (let i = 0; i < 50 && !ver; i++) { await sleep(200); ver = await fetch("http://127.0.0.1:9336/json/version").then((r) => r.json()).catch(() => null); }
+let ver; for (let i = 0; i < 300 && !ver; i++) { await sleep(200); ver = await fetch(`http://127.0.0.1:${CDP}/json/version`).then((r) => r.json()).catch(() => null); }
 
 const ws = new WebSocket(ver.webSocketDebuggerUrl);
 await new Promise((r) => ws.addEventListener("open", r));
@@ -94,6 +95,14 @@ const click = async (expr, what) => {
   if (process.env.DBG) { await sleep(250); console.log("    click", what, r.map(Math.round), "→", hit, await ev("JSON.stringify(window.__ev)")); }
   if (process.env.DBG) await ev(`window.__ev = []; for (const t of ["pointerdown","mousedown","mouseup","click"]) addEventListener(t, (e) => __ev.push(t + ":" + e.target.tagName), { capture: true, once: true }); 1`);
   for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) await P("Input.dispatchMouseEvent", { type, x: r[0], y: r[1], button: "left", clickCount: 1 });
+};
+// Hộp thoại còn đang trượt vào thì vị trí đo được đã cũ khi chuột tới nơi: đợi phần tử đứng yên rồi mới bấm.
+const still = async (sel) => {
+  const at = () => ev(`(() => { const b = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect();
+    return b.x + "," + b.y; })()`);
+  for (let i = 0, a = await at(), n = 0; i < 40 && n < 3; i++) {
+    await sleep(100); const b = await at(); n = a === b ? n + 1 : 0; a = b;
+  }
 };
 const byText = (sel, text) => `[...document.querySelectorAll(${JSON.stringify(sel)})].find((e) => e.textContent.trim().startsWith(${JSON.stringify(text)}))`;
 
@@ -149,9 +158,21 @@ try {
     ok(rows.some((r) => r.startsWith("Connectors")), `gõ "${q}" → có lệnh Connectors`, rows.join(" | "));
     await key("Escape", "Escape", 27); await sleep(400);
   }
+  for (const q of ["tien ich", "chrome", "extension"]) {
+    rows = await palette(q);
+    ok(rows.some((r) => r.startsWith("Extension")), `gõ "${q}" → có lệnh Extension`, rows.join(" | "));
+    await key("Escape", "Escape", 27); await sleep(400);
+  }
+  // Speech và Levitate là hai không gian riêng: gõ tên hay việc của chúng đều ra lệnh mở.
+  for (const [q, want] of [["speech", "Speech"], ["giong noi", "Speech"], ["levitate", "Levitate"],
+    ["lap trinh", "Levitate"]]) {
+    rows = await palette(q);
+    ok(rows.some((r) => r.startsWith(want)), `gõ "${q}" → có lệnh ${want}`, rows.join(" | "));
+    await key("Escape", "Escape", 27); await sleep(400);
+  }
   rows = await palette("hop thu");
   await key("Enter", "Enter", 13);
-  await until(`!!document.querySelector(".tk-top")`, 8000, "inbox page");
+  await until(`!!document.querySelector(".au-top")`, 8000, "inbox page");
   await sleep(600);
   ok(!(await ev(`!!document.querySelector(".pal") && !document.querySelector(".pal").closest(".closing")`)),
     "Enter mở trang Autopilot, bảng lệnh đóng");
@@ -179,7 +200,8 @@ try {
   await until(`!!document.querySelector(".ss-chip")`, 8000, "chip");
   ok(/lời dặn lâu dài|standing instruction/.test(await ev(`document.querySelector(".ss-chip").textContent`)), "lời dặn \"từ giờ luôn…\" → hiện gợi ý dưới câu trả lời");
   await shot("3-chip");
-  await click(`document.querySelector(".ss-chip .lnk")`, "save chip"); await sleep(500);
+  await click(`document.querySelector(".ss-chip .lnk")`, "save chip");
+  await until(`!!document.querySelector(".ss-modal")`, 8000, "save modal");
   const name = await ev(`document.querySelector(".ss-modal input.field").value`);
   ok(/^[a-z0-9-]+$/.test(name) && /ngan-gon/.test(name), "tên skill tự đặt từ lời dặn (bỏ dấu): " + name);
   ok(/Từ giờ luôn trả lời ngắn gọn/.test(await ev(`document.querySelector(".ss-modal textarea.mono").value`)), "nội dung SKILL.md có đúng lời dặn");
@@ -200,10 +222,11 @@ try {
   await ask("Khi so sánh các gói sản phẩm hãy dùng bảng");
   await until(`!!document.querySelector(".ss-chip")`, 8000, "repeat chip");
   ok(/2 lần|2 times/.test(await ev(`document.querySelector(".ss-chip").textContent`)), "dặn lại ở đoạn chat khác → gợi ý \"đã dặn 2 lần\"");
-  await click(`document.querySelector(".ss-chip .lnk")`, "save chip 2"); await sleep(500);
+  await click(`document.querySelector(".ss-chip .lnk")`, "save chip 2");
+  await until(`!!document.querySelector(".ss-modal")`, 8000, "save modal 2"); await still(".ss-modal .sk-actions .btn");
   ok(await ev(`document.querySelectorAll(".ss-rule").length`) === 2, "hộp lưu liệt kê cả hai lời dặn để chọn");
-  await click(`document.querySelector(".ss-modal .btn:not(.dark)")`, "cancel"); await sleep(300);
-  await click(`document.querySelector(".ss-chip .icon-btn")`, "dismiss"); await sleep(300);
+  await click(`document.querySelector(".ss-modal .sk-actions .btn:not(.dark)")`, "cancel"); await until(`!document.querySelector(".ss-modal")`, 8000, "modal gone");
+  await click(`document.querySelector(".ss-chip .icon-btn")`, "dismiss"); await until(`!document.querySelector(".ss-chip")`, 8000, "chip gone").catch(() => {});
   ok(!(await ev(`!!document.querySelector(".ss-chip")`)), "bấm × bỏ qua gợi ý");
 
   console.log("3. Điểm skill trong Kho kỹ năng");

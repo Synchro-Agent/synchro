@@ -9,7 +9,8 @@
 export type ToolErrNote = { text: string; tone: "bad" | "soft" };
 // Một mục công cụ cần để xét lỗi: thứ tự (seq), nhãn/tên công cụ (label) và kết quả (ok === false là lỗi, true là xong, undefined là đang chạy).
 // name: loại công cụ do máy chủ gửi kèm kết quả (chatengine.ts → kindOf: tên công cụ thật, Composio kèm ứng dụng · thao tác); ưu tiên hơn đoán từ nhãn.
-// perm: không chạy được vì macOS chưa cho quyền (câu trả lời có dòng "Mở Cài đặt"): không phải lỗi của công cụ.
+// perm: không chạy vì chưa được phép (người dùng từ chối, còn chờ duyệt, macOS chưa cho quyền): không phải lỗi của
+// công cụ.
 export type ToolLike = { seq?: number; label: string; ok?: boolean; name?: string; perm?: boolean };
 
 // Nhãn "<loại>: <tham số>" mà phần trước dấu ":" là loại công cụ cố định (chatengine.ts → describe, taskagent.ts).

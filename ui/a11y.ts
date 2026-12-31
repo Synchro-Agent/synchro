@@ -12,7 +12,7 @@ const active = () => document.activeElement as HTMLElement | null;
 const visible = (e: HTMLElement) => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== "hidden";
 const raf2 = (f: () => void) => requestAnimationFrame(() => requestAnimationFrame(f));
 
-const ITEM = 'button.menu-item,a.menu-item,.cv-mode-item,.cv-opt,.cm-find input,.menu-item>.toggle,.msub-note button,[role^="menuitem"]';
+const ITEM = 'button.menu-item,a.menu-item,.cv-mode-item,.cv-opt,.cm-find input,.menu-item>.toggle,.msub-note button,[role^="menuitem"],[role="slider"]';
 const itemsOf = (m: HTMLElement) => [...m.querySelectorAll<HTMLElement>(ITEM)].filter((x) => x.closest(".menu") === m && !(x as HTMLButtonElement).disabled && visible(x));
 
 // Nút mở của một menu: nút đứng ngay trước menu (cùng cha).
@@ -111,6 +111,8 @@ function menuKey(e: KeyboardEvent) {
   const typing = !!a && a.matches("input,textarea,select,[contenteditable=true]");
   // Đang gõ (ô soạn tin, ô luật dự án trong menu…): mũi tên vẫn là của ô đó, trừ ô tìm ở đầu danh sách.
   if (typing && !(known && a.matches(".cm-find input,.menu-scroll input"))) return false;
+  // Thanh trượt trong menu (mức nỗ lực): trái / phải, Home, End là của nó; lên / xuống vẫn sang mục khác.
+  if (known && a?.getAttribute("role") === "slider" && !/^Arrow(Up|Down)$|^Tab$/.test(e.key)) return false;
   if (e.key === "ArrowDown" || e.key === "ArrowUp" || (!typing && (e.key === "Home" || e.key === "End"))) {
     e.preventDefault();
     moveIn(box, e.key, known ? a : null);

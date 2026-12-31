@@ -18,7 +18,7 @@ export const LEGACY_KEEP = 7 * 86_400_000;
  */
 export type IdxRow = {
   id: number; title: string; upd: number; pinned?: boolean; project?: number; tags?: string[]; studio?: Chat["studio"];
-  named?: boolean; run?: string; srv?: boolean;
+  named?: boolean; archived?: boolean; run?: string; srv?: boolean;
   /** Dấu của lần ghi thân gần nhất (ngẫu nhiên): khác dấu trang này biết nghĩa là thẻ khác của trình duyệt đã ghi đè
    * từ lúc đó. */
   ver?: string;
@@ -71,6 +71,10 @@ export function renewCut(s: string, cut: IdxRow["cut"], keep: readonly string[] 
   const next = { ...c, msgs: [...msgs] };
   return { s: serialChat(next), old: cutSince(userKeys(c.msgs), next) };
 }
+// Tin k bị bỏ lúc nào: lúc nhắn tin đầu tiên sau nó còn trong c, vì sửa tin là bỏ tin cũ ngay khi gửi tin mới. Lần lưu
+// đến muộn hơn vài trăm ms (máy bận thì lâu hơn), mà thẻ kia có thể đã cho chạy lại tin đó trong khoảng ấy.
+const cutTime = (c: Chat, k: string, now: number) =>
+  Math.min(now, ...c.msgs.map((m) => (m.role === "user" && !m.steer && m.time! > Number(k) ? m.time! : now)));
 /** Danh sách tin đã bỏ sau khi ghi thân s: thêm tin vừa bỏ (more), quên tin đã quay lại (hoàn tác), trừ lượt đang chạy
  * dở (rescue để yên nó, chạy xong mới bỏ). Giữ 40 tin gần nhất: chỉ cần cho thẻ chưa kịp đồng bộ. */
 export function cutAfter(old: IdxRow["cut"], more: readonly string[], s: string, live: boolean, now = Date.now()) {
@@ -78,7 +82,7 @@ export function cutAfter(old: IdxRow["cut"], more: readonly string[], s: string,
   const c = JSON.parse(s) as Chat, here = new Set(userKeys(c.msgs));
   const flowing = live ? lastTurn(c) : undefined;
   if (flowing) here.delete(flowing);
-  const all = { ...Object.fromEntries(more.map((k) => [k, now])), ...old };
+  const all = { ...Object.fromEntries(more.map((k) => [k, cutTime(c, k, now)])), ...old };
   const left = Object.entries(all).filter(([k]) => !here.has(k)).sort((a, b) => a[1] - b[1]).slice(-40);
   return left.length ? Object.fromEntries(left) : undefined;
 }
@@ -115,6 +119,7 @@ export function idxOf(c: Chat): IdxRow {
   if (Array.isArray(c.tags) && c.tags.length) r.tags = [...c.tags];
   if (c.studio) r.studio = c.studio;
   if (c.named) r.named = true;
+  if (c.archived) r.archived = true;
   const last = c.msgs?.[c.msgs.length - 1];
   if (last && last.role === "ai" && last.run) r.run = last.run;
   if (c.stub && !c.local) r.srv = true;
@@ -131,6 +136,7 @@ export function stubOfRow(r: IdxRow): Chat {
   if (r.tags?.length) c.tags = [...r.tags];
   if (r.studio) c.studio = r.studio;
   if (r.named) c.named = true;
+  if (r.archived) c.archived = true;
   return c;
 }
 
@@ -140,7 +146,7 @@ export function stubOfRow(r: IdxRow): Chat {
  */
 export function withIdx(body: Chat, stub: Chat): Chat {
   const out: Chat = { ...body, title: stub.title };
-  for (const k of ["pinned", "project", "tags", "studio", "named"] as const) {
+  for (const k of ["pinned", "project", "tags", "studio", "named", "archived"] as const) {
     if (stub[k] === undefined) delete out[k];
     else (out as Record<string, unknown>)[k] = stub[k];
   }

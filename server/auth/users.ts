@@ -44,6 +44,7 @@ export function publicUser(u: UserRow) {
   return {
     id: u.id, email: u.email, name: u.name, avatar: avatarUrl(u), isAdmin: isAdmin(u), role: roleOf(u), hasPassword: !!u.password_hash, methods: methodsOf(u), createdAt: u.created_at,
     verifyPending: needsVerify(u), verifyLocked: verifyLocked(u),
+    emailVerified: !!u.email_verified,
     profile: { fullName: u.full_name, nickname: u.nickname, birthDate: u.birth_date, occupation: u.occupation, instructions: u.instructions ?? "" },
     needsProfile: !u.full_name || !u.birth_date,
     // Phần chỉ chờ xác minh email: giao diện để mục đó ở trạng thái khóa kèm cách mở, thay vì giấu đi.

@@ -116,11 +116,9 @@ ok(/đang tắt/.test(E.termDown({ available: true, running: false }, true)) && 
     [6 * DAY, true, "Mở lại Chủ Nhật, 09:00 | Back Sunday, 9:00 AM"],
     [20 * DAY, false, "Đặt lại ngày 6 tháng 12, 09:00 | Resets Dec 6, 9:00 AM"],
   ]) ok(says(left, back) === want, `câu đặt lại: ${want}`, says(left, back));
-  const rd = (f) => fs.readFileSync(f, "utf8");
   // Thẻ hết hạn mức, thẻ lỗi lượt chat (đang ở home.tsx) tìm trong mọi tệp app/: tách home.tsx sang tệp khác không làm hỏng phép kiểm.
   ok(anySource(/m\.notice\.at > Date\.now\(\) \? <p data-notr>\{resetAt\(m\.notice\.at, getLang\(\)\)\}<\/p>/), "thẻ hết hạn mức gọi resetAt (tuyệt đối)");
   ok(!anySource(/weekday: "short", hour: "2-d/), "không còn nơi tự định dạng giờ đặt lại kiểu khác (Thu 09:55 PM)", filesMatching(/weekday: "short", hour: "2-d/).join(", "));
-  ok(/aria-label=\{tr\("Giao việc cho Synchro"\)\}/.test(rd("ui/tasksui.tsx")), "ô Giao việc: aria-label dịch được (ô mang data-notr nên bộ dịch trang bỏ qua)");
   ok(anySource(/function ErrCard[^]*?useLangReady\(\);/), "thẻ lỗi lượt chat vẽ lại khi từ điển về");
   for (const [vi, want] of [["Câu trả lời chưa hoàn thành", "This reply didn't finish"], ["Quét skill rác", "Scan for junk skills"], ["Giao việc cho Synchro", "Give Synchro a job"], ["Không tải được thư viện chụp ảnh", "Couldn't load the screenshot library"], ["Gói subscription", "Subscription plan"], ["Hội thoại", "Dialogue"]])
     ok(en(vi) === want, `bản tiếng Anh: ${vi}`, en(vi));

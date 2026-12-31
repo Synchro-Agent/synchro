@@ -89,6 +89,16 @@ const DOC = [
   "",
   "Hết.",
 ].join("\n");
+// Mỗi loại công thức một dòng: tên thẻ Word phải có trong tệp.
+const MATH = [
+  [String.raw`\sum_{i=1}^{n} i = \frac{n(n+1)}{2}`, "m:nary"],
+  [String.raw`\lim_{x \to 0} \frac{\sin x}{x} = 1`, "m:limLow"],
+  [String.raw`\left(\frac{a}{b}\right)^2 = \sqrt[3]{y} + \sqrt{z}`, "m:rad"],
+  [String.raw`f(x) = \begin{cases} x & x > 0 \\ -x & \text{còn lại} \end{cases}`, "m:d"],
+  [String.raw`\begin{pmatrix} a & b \\ c & d \end{pmatrix} \vec{v} = \hat{x} + \overline{AB}`, "m:m"],
+  [String.raw`\begin{aligned} a &= b + c \\ &= d \end{aligned}`, "m:cGp"],
+  [String.raw`\underbrace{a + b}_{n} \in \mathbb{R}, \binom{n}{k}, \boxed{x_1^2}`, "m:borderBox"],
+];
 const REACT = `import { useState } from "react";
 export default function App() {
   const [n, setN] = useState(0);
@@ -124,7 +134,7 @@ window.mount = (kind, p) => {
   root?.unmount(); root = createRoot(document.getElementById("app"));
   root.render(kind === "panel" ? <Panel {...p} /> : kind === "share" ? <ShareView {...p} />
     : <AppCtx.Provider value={{ confirm: (t, x, o, f) => f() }}>
-        <ArtifactsGallery tab={0} q="" ai={false} say={say} onOpenChat={() => true} /></AppCtx.Provider>);
+        <ArtifactsGallery q="" ai={false} say={say} onOpenChat={() => true} /></AppCtx.Provider>);
 };
 // Tệp tải về: giữ lại nội dung thay vì ghi ra đĩa. Khung in: giữ lại trang thay vì mở hộp thoại in.
 const blobs = new Map(), mk = URL.createObjectURL.bind(URL);
@@ -311,14 +321,23 @@ try {
       );
       ok(/Gửi kế toán/.test(all), "Word: danh sách con của việc cần làm không mất", all);
       ok(
-        /Năng lượng E=mc\^2 ở đây\./.test(all) && times(all, "mc") === 1,
-        "Word: công thức trong dòng hiện đúng một lần",
+        /Năng lượng E=mc2 ở đây\./.test(all) && /<m:oMath><m:r>[\s\S]*?<m:sSup><m:e>/.test(xml),
+        "Word: công thức trong dòng là phương trình Word, có số mũ",
         all,
       );
+      const eq = /<m:oMathPara>[\s\S]*?<\/m:oMathPara>/.exec(xml)?.[0] ?? "";
       ok(
-        times(all, "\\int_0^1") === 1 && all.includes("\\frac{1}{3}") && !all.includes("13\\int"),
-        "Word: công thức riêng dòng hiện đúng một lần",
-        all,
+        /<m:chr m:val="∫"\/>/.test(eq) && /<m:sub>[\s\S]*?0[\s\S]*?<\/m:sub><m:sup>/.test(eq) &&
+          /<m:f><m:num>[\s\S]*?1[\s\S]*?<\/m:num><m:den>[\s\S]*?3/.test(eq) && !/\\(int|frac)/.test(xml),
+        "Word: tích phân có hai cận, phân số có tử và mẫu, không còn mã LaTeX",
+        eq || all,
+      );
+      ok(
+        xml
+          .split("</w:p>")
+          .filter((x) => /[☑☐]/.test(x))
+          .every((x) => !/<w:numPr>/.test(x)),
+        "Word: ô việc cần làm không kèm thêm dấu chấm đầu dòng",
       );
       const pics = Object.keys(z.files)
         .filter((n) => /^word\/media\/.+\.png$/.test(n))
@@ -398,6 +417,28 @@ try {
         txt,
       );
     }
+  }
+
+  console.log("1b. Công thức nhiều loại và trích dẫn trong tệp Word");
+  await home();
+  const table = "| Đại lượng |\n|---|\n| $x_1$ |";
+  const formulas = [...MATH.map(([f]) => `$$${f}$$`), "> Trích một câu.", table].join("\n\n");
+  await mount("panel", { art: art("markdown", formulas) });
+  await t.until(`document.querySelectorAll(".art-md .katex").length >= ${MATH.length + 1}`, 25000);
+  const eqs = await download("Word (.docx)");
+  if (eqs) {
+    const xml = await (await JSZip.loadAsync(eqs)).file("word/document.xml").async("string");
+    const parts = xml.split("<m:oMathPara>").slice(1);
+    ok(parts.length === MATH.length && !/\\[a-z]+/.test(xml), "Word: đủ công thức, không còn mã LaTeX", parts.length);
+    for (const [i, one] of parts.entries())
+      ok(new RegExp(`<${MATH[i][1]}[ >]`).test(one), `Word: ${MATH[i][0].slice(0, 40)}`, one);
+    ok(/còn\slại/.test(xml), "Word: chữ Việt trong công thức còn đủ dấu", /<m:t[^>]*>c[^<]*/.exec(xml)?.[0]);
+    ok(/<w:tc>[\s\S]*<m:sSub>[\s\S]*<\/w:tc>/.test(xml), "Word: công thức trong ô bảng");
+    ok(/<w:pBdr><w:left [\s\S]*Trích một câu/.test(xml), "Word: trích dẫn có vạch bên trái");
+    const bad = await t.ev(`new DOMParser().parseFromString(${JSON.stringify(xml)}, "text/xml")
+      .querySelector("parsererror")?.textContent ?? ""`);
+    ok(!bad, "Word: XML hợp lệ", bad);
+    keep("cong-thuc.docx", eqs);
   }
 
   console.log("2. Sơ đồ Mermaid: PNG và SVG");

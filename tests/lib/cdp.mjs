@@ -1,7 +1,8 @@
 // Chrome ẩn điều khiển qua CDP cho các bài kiểm thử giao diện mới: đăng nhập tài khoản thử nghiệm của npm run dev:mock, mở một tab, tiện ích chờ / chụp.
 // Dùng: const t = await openChrome({ base, port }); await t.P("Page.navigate", { url }); … await t.close();
 import { spawn } from "node:child_process";
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 
 export { sleep, waitFor, settle } from "./wait.mjs";
@@ -15,6 +16,22 @@ export async function login(base, email = "admin@synchro.test", password = "sync
   return { cookie, uid };
 }
 
+/** Model bằng khóa API của máy giả lập: trả lời có artifact, câu trả lời đoán trước được. Ở chế độ Tự động, máy chủ chọn
+ *  theo gói mà bộ kiểm trước để lại trên tài khoản quản trị (CLI giả lập chỉ nhắc lại câu hỏi). */
+export const API_MODEL = "anthropic/claude-sonnet-5-5";
+/** Lệnh chạy trước mỗi trang: tài khoản uid dùng model này. Dùng với Page.addScriptToEvaluateOnNewDocument. */
+export const pinModel = (uid, key = API_MODEL) =>
+  `try { localStorage.setItem(${JSON.stringify(`u:${uid}:model`)}, ${JSON.stringify(key)}); } catch {}`;
+/** Mức dùng của tài khoản về 0 (chỉ data-mock của máy này): bộ kiểm chạy trước dùng hết hạn mức thì lượt nào cũng bị chặn. */
+export function freshUsage(uid) {
+  const file = process.env.MOCK_DB ?? "data-mock/synchro.db";
+  if (!existsSync(file)) return;
+  const db = new (createRequire(`${process.cwd()}/package.json`)("better-sqlite3"))(file);
+  db.pragma("busy_timeout = 5000");
+  db.prepare("DELETE FROM usage_events WHERE user_id = ?").run(uid);
+  db.close();
+}
+
 /** Chrome ẩn riêng cho một lượt đo dài: cổng do Chrome tự chọn, hồ sơ riêng theo tiến trình, tắt theo bài kiểm.
  *  Cổng cố định thì một Chrome sót lại từ lần chạy hỏng trước vẫn giữ cổng: bài sau gắn nhầm vào nó, mang theo phiên
  *  đăng nhập cũ và hỏng giữa chừng. */
@@ -24,7 +41,7 @@ export async function ownChrome(name, args = []) {
   const wipe = () => rmSync(prof, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   wipe();
   const chrome = spawn(process.env.CHROME_PATH ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-    ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${prof}`, "--window-size=1440,900",
+    ["--headless=new", "--mute-audio", "--remote-debugging-port=0", `--user-data-dir=${prof}`, "--window-size=1440,900",
       "--no-first-run", "--no-default-browser-check", ...args, "about:blank"], { stdio: "ignore" });
   const kill = () => chrome.kill("SIGKILL");
   process.once("exit", kill);
@@ -51,7 +68,8 @@ export async function ownChrome(name, args = []) {
 // args: cờ thêm cho Chrome (vd. giả làm máy đang để giao diện tối). prefs: cài đặt sẵn trong hồ sơ của Chrome (vd. mức
 // phóng trang mặc định, thứ không có cờ hay lệnh CDP nào đặt được).
 export async function openChrome({ base, port = 9360, name = "r9", shots, args = [], prefs }) {
-  const PROF = `${tmpdir()}/synchro-ui/chrome-prof-${name}`;
+  // Kèm cổng: hai lượt cùng một bài chạy cạnh nhau mà chung hồ sơ thì lượt sau xóa mất hồ sơ Chrome của lượt trước.
+  const PROF = `${tmpdir()}/synchro-ui/chrome-prof-${name}-${port}`;
   rmSync(PROF, { recursive: true, force: true });
   if (shots) mkdirSync(shots, { recursive: true });
   if (prefs) {
@@ -59,9 +77,10 @@ export async function openChrome({ base, port = 9360, name = "r9", shots, args =
     writeFileSync(`${PROF}/Default/Preferences`, JSON.stringify(prefs));
   }
   const chrome = spawn(process.env.CHROME_PATH ?? (process.platform === "darwin" ? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" : "google-chrome"),
-    ["--headless=new", `--remote-debugging-port=${port}`, `--user-data-dir=${PROF}`, "--window-size=1440,900", "--no-first-run", "--no-default-browser-check", "--hide-scrollbars",
+    ["--headless=new", "--mute-audio", `--remote-debugging-port=${port}`, `--user-data-dir=${PROF}`, "--window-size=1440,900", "--no-first-run", "--no-default-browser-check", "--hide-scrollbars",
       ...args], { stdio: "ignore" });
-  let ver; for (let i = 0; i < 60 && !ver; i++) { await sleep(200); ver = await fetch(`http://127.0.0.1:${port}/json/version`).then((r) => r.json()).catch(() => null); }
+  // Máy đang bận thì Chrome mở mất vài chục giây: chờ tới một phút rồi mới coi là hỏng.
+  let ver; for (let i = 0; i < 300 && !ver; i++) { await sleep(200); ver = await fetch(`http://127.0.0.1:${port}/json/version`).then((r) => r.json()).catch(() => null); }
   if (!ver) { chrome.kill(); throw new Error("Chrome không mở được"); }
   const ws = new WebSocket(ver.webSocketDebuggerUrl);
   await new Promise((r) => ws.addEventListener("open", r));

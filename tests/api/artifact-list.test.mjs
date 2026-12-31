@@ -94,6 +94,32 @@ console.log("Lưu ở máy chủ khi câu trả lời xong, và thêm artifact c
   ok(!!run && of(String(run))[0]?.ident === "autopilot",
     "kết quả Autopilot: có ngay ở trang Artifacts", { run, l: mine() });
 }
+
+console.log("Đủ số mục: không nhận thêm, không lặng lẽ xóa sản phẩm cũ");
+{
+  const { authstore: U, artsave: S } = await loadTs(["authstore", "artsave"]);
+  const { id: day } = U.createUser({ email: "day@synchro.test", name: "Đầy", verified: true });
+  const put = (ident, content = "nội dung") => A.saveArtifact(day, "9", { ident, title: ident, type: "html", content });
+  const max = A.ART_LIMITS.perUser, all = () => A.listArtifacts(day);
+  const oldest = put("cu-nhat");
+  for (let i = 1; i < max; i++) put(`m${i}`);
+  let err = null;
+  try { put("moi"); } catch (e) { err = e; }
+  ok(err?.status === 413 && /đã đủ 500 mục/.test(err.message), "mục thứ 501 bị từ chối, có lý do", err?.message);
+  ok(all().length === max && A.getArtifact(day, oldest), "đủ 500 mục cũ, mục cũ nhất còn nguyên", all().length);
+  put("cu-nhat", "bản hai");
+  ok(A.getArtifact(day, oldest).versions.length === 2, "vẫn lưu được phiên bản mới của mục đã có");
+  const u = U.getUser(day);
+  const art = (id, x) => `<artifact identifier="${id}" type="text/html" title="${id}">\n${x}\n</artifact>\n`;
+  S.saveReplyArts(u, "9", art("hai", "<h1>Mới tinh</h1>") + art("cu-nhat", "<h1>bản ba</h1>"));
+  ok(A.getArtifact(day, oldest).versions.length === 3 && all().length === max,
+    "một câu trả lời có cả mục mới và bản sửa: hết chỗ cho mục mới, bản sửa vẫn được lưu");
+  A.deleteArtifact(day, all().at(-1).id);
+  ok(!!put("moi") && all().length === max, "xóa bớt một mục: lưu tiếp được");
+  const big = { ident: "to", title: "Bản to", type: "html", content: "x".repeat(A.ART_LIMITS.content + 1) };
+  ok(A.tooLong([big, { ...big, content: "ngắn" }, null]).join() === "Bản to" && !A.validArt(big),
+    "nội dung quá dài: nói tên để giao diện báo", A.tooLong([big]));
+}
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(`\nKết quả: ${pass} đạt, ${fail} lỗi`);
 process.exit(fail ? 1 : 0);

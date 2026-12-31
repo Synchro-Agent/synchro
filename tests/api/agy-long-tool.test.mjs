@@ -57,13 +57,18 @@ console.log("1. Công cụ chạy lâu hơn hạn của agy");
 }
 console.log("2. Chờ người dùng duyệt lâu hơn hạn của agy");
 {
-  let answer = () => {};
-  const held = M.openBridge({ uid: U, tools, hold: 150, call: () => new Promise((r) => { answer = () => r({ content: "đã được duyệt và chạy", is_error: false }); }) });
+  // Tính giờ từ lúc thẻ duyệt hiện (công cụ được gọi), không từ lúc CLI khởi động: 1,3 giây là hơn ba lần hạn của agy.
+  let asked = () => {};
+  const card = new Promise((res) => { asked = res; });
+  const held = M.openBridge({ uid: U, tools, hold: 150, call: () => new Promise((r) => {
+    asked(() => r({ content: "đã được duyệt và chạy", is_error: false }));
+  }) });
   const p = runTurn("#tool=duyet", held);
+  const answer = await Promise.race([card, sleep(60_000)]);
   await sleep(1300);
-  answer();
+  answer?.();
   const r = await p;
-  ok(/đã được duyệt và chạy/.test(r.final) && !r.err, "câu trả lời duyệt tới sau nhiều lần chờ vẫn tới được model", r);
+  ok(/đã được duyệt và chạy/.test(r.final) && /đã chờ \d+ lần/.test(r.final) && !r.err, "câu trả lời duyệt tới sau nhiều lần chờ vẫn tới được model", r);
   held.close();
 }
 console.log("3. Model bỏ lửng, kết thúc lượt khi job chưa xong");
@@ -80,16 +85,17 @@ console.log("3. Model bỏ lửng, kết thúc lượt khi job chưa xong");
 console.log("4. Bấm Dừng khi đang chờ");
 {
   const stop = new AbortController();
-  let seen = false, begun = () => {};
-  const called = new Promise((r) => { begun = r; });
+  let seen = false;
+  // Bấm Dừng đúng lúc công cụ đang chạy: máy bận thì CLI giả lập khởi động lâu hơn một khoảng chờ cố định, Dừng khi chưa
+  // có công cụ nào thì không có gì để hủy.
+  let started = () => {};
+  const running = new Promise((res) => { started = res; });
   const held = M.openBridge({ uid: U, tools, hold: 100, call: (_n, _i, cancel) => new Promise((res) => {
-    cancel.addEventListener("abort", () => { seen = true; res({ content: "đã hủy", is_error: true }); });
-    begun();
+    cancel.addEventListener("abort", () => { seen = true; res({ content: "đã hủy", is_error: true }); }, { once: true });
+    started();
   }) });
   const p = runTurn("#tool=chay_lau", held, stop.signal);
-  // Máy bận thì CLI mở chậm: Dừng trước khi công cụ được gọi thì không có gì để hủy.
-  await Promise.race([called, sleep(20_000)]);
-  await sleep(200);
+  await Promise.race([running, sleep(60_000)]);
   const t0 = Date.now();
   stop.abort();
   const r = await p;

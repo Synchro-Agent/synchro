@@ -5,6 +5,9 @@ import "server-only";
 import crypto from "node:crypto";
 import { registerMemStat } from "./memstat";
 import type { Skill } from "./skillstore";
+import {
+  EN_POLITE, EN_VERB, EN_WEAK, EVERYDAY, isCraft, makesSoftware, SOFTWARE_NOUN, type Concept,
+} from "./skillwords";
 
 // Mã băm mô tả (SHA-1 của mô tả đã chuẩn hóa) — cùng cách tính với skillscan.ts; để riêng ở đây nên skillroute không phải kéo theo DB.
 // Bộ định tuyến và chatengine dùng bản này (skillscan kéo theo từ điển dịch ở máy chủ, không nhập vào đường chat).
@@ -16,7 +19,8 @@ export const fold = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀
 // Bỏ dấu làm nhiều từ ngắn trùng nhau (thư / thủ, chậm / chăm, màu / mẫu, lỗi / lời), nên chỉ dùng cụm từ đủ dài để không nhầm.
 // Dấu generic (phần tử thứ ba): khái niệm về hình thức ("kế hoạch", "báo cáo", "viết"), không phải lĩnh vực. Câu đã nói rõ lĩnh vực ("kế hoạch marketing")
 // thì từ khóa của nó chỉ tính nhẹ, không để "Lập kế hoạch marketing" toàn ra skill làm tài liệu.
-const CONCEPTS: [string[], string[], true?][] = [
+const CONCEPTS: Concept[] = [
+  ...EVERYDAY,
   [["thiet ke", "giao dien", "ui", "ux", "trang web", "website", "web", "landing", "man hinh", "layout", "bo cuc", "dashboard", "mockup", "prototype", "frontend", "front end", "design"],
     ["design", "frontend", "interface", "interfaces", "ui", "ux", "web", "page", "pages", "layout", "visual", "landing", "components"]],
   [["dep", "tham my", "sang trong", "hien dai", "phong cach", "tinh te", "chuyen nghiep", "style", "aesthetic"],
@@ -148,37 +152,53 @@ const STOP = new Set("the and for with use used using when this that user users 
 
 // Âm tiết tiếng Việt sau khi bỏ dấu trùng tên hiếm trong kho ("cà" thành "ca" khớp admisibilidad-ca), mà IDF lại cho từ hiếm điểm cao nhất.
 // Từ dưới 3 chữ không dùng để chấm điểm, trừ các viết tắt quen thuộc.
-const SHORT_OK = new Set("ui ux qa ai hr cv pr ml db js ts go r c".split(" "));
+const SHORT_OK = new Set("ui ux qa ai hr cv pr ml db js ts go r c qr 3d".split(" "));
 // Âm tiết tiếng Việt hay gặp khi gõ không dấu. Câu không có dấu nào mà phần lớn là các âm tiết này thì là tiếng Việt: "hang", "ban", "lieu" chỉ là âm tiết, trùng tên skill
 // tiếng Anh (go-debugging, board-minutes vì chữ "hang") là tình cờ, không được tính như từ người dùng thật sự viết.
 const VI_BARE = new Set("toi minh ban lam giup cho cua cac nhung mot nay khong duoc voi nao roi nhe hay can muon tao viet dang khi neu vao len sau truoc trong ngoai nhieu rat thi cung nhu phan tich lieu hang khach cam kiem tra bao mat cao ngan sach dam cuoi ke hoach tieu thi truong noi dung quan cong viec tuyen nhan vien san pham gia tien tai chinh thue hop dong hoa don thong tin giao dien trang web ung dung hoc sinh sinh giao duc suc khoe benh thuoc dich sang tieng anh sua loi code chay nhanh cham dep xau mau chu hinh anh ve video nhac thu dien moi xin nghi phep gui nhan doc xem tim kiem so sanh danh gia nghien cuu tom tat quy trinh quang cao lich hen doanh nghiep cong ty thang nam tuan ngay".split(" "));
-const looksVi = (q: string) => {
+export const looksVi = (q: string) => {
   const ws = fold(q).split(/[^a-z0-9]+/).filter(Boolean);
   return ws.length >= 2 && ws.filter((w) => VI_BARE.has(w)).length / ws.length >= 0.5;
 };
+// Chữ không thể là một âm tiết tiếng Việt ("tarot", "dcf"): trong câu tiếng Việt nó là tên gọi người dùng cố ý viết.
+export const VI_SYLLABLE =
+  /^(?:ngh|ng|nh|gh|gi|kh|ph|th|tr|ch|qu|[bcdghklmnprstvx])?[aeiouy]{1,3}(?:ng|nh|ch|[cmnpt])?$/;
 const VI_STOP = new Set("toi minh ban lam giup cho cua cac nhung mot nay khong duoc voi nao roi nhe hay can muon tao viet dang khi neu vao len sau truoc trong ngoai nhieu rat thi cung nhu".split(" "));
+/** Động từ mở đầu câu nhờ tiếng Anh, hoặc rỗng khi câu không phải một lời nhờ. */
+const englishVerb = (q: string) => {
+  if (HAS_VI.test(q) || looksVi(q)) return "";
+  const first = q.trim().toLowerCase().replace(EN_POLITE, "").match(/^[a-z]+/)?.[0] ?? "";
+  return EN_VERB.has(first) ? first : "";
+};
+// "cost" và "costs" là một từ.
+const otherForm = (w: string) => (w.length > 3 && w.endsWith("s") ? w.slice(0, -1) : `${w}s`);
 const tokens = (s: string) => fold(s).split(/[^a-z0-9]+/).filter((w) => (w.length > 2 || SHORT_OK.has(w)) && !STOP.has(w));
-const HAS_VI = /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i;
+export const HAS_VI = /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i;
 const hasPhrase = (text: string, p: string) => !!p && text.includes(p) && new RegExp(`(^|[^a-z0-9])${p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^a-z0-9])`).test(text);
 
 // Bỏ dấu làm vài từ ngắn trùng hẳn nghĩa khác: "thuê nhà" thành "thue" (thuế), "danh sách" thành "sach" (sách), "nhắc tôi" thành "nhac" (nhạc), "Việt Nam" thành "viet" (viết).
 // Với các từ này: câu có dấu thì so trên chữ còn dấu; câu không dấu nào thì so trên chữ đã bỏ dấu, trừ các cụm chắc chắn là nghĩa khác.
-const AMBIGUOUS: Record<string, { vi: string; not?: RegExp }> = {
+// drop: cụm có đúng chữ đó, đúng dấu, mà mang nghĩa khác ("chiến dịch" không phải dịch chữ): bỏ khỏi câu trước khi so.
+const AMBIGUOUS: Record<string, { vi: string; not?: RegExp; drop?: RegExp }> = {
   thue: { vi: "thuế", not: /\b(?:thue (?:nha|xe|phong|mat bang|can ho|may|nguoi)|cho thue|di thue)\b/ },
-  sach: { vi: "sách", not: /\b(?:danh sach|chinh sach|ngan sach)\b/ },
-  nhac: { vi: "nhạc", not: /\b(?:nhac (?:toi|minh|em|nho|lai|hen|lich|hop|den)|nhac nho)\b/ },
+  sach: { vi: "sách", not: /\b(?:danh sach|chinh sach|ngan sach)\b/, drop: /(?:danh|chính|ngân) sách/giu },
+  song: { vi: "song", not: /\b(?:cuoc song|doi song|song sot|song con|dang song|muc dich song|cach song)\b/ },
+  nhac: { vi: "nhạc", not: /\b(?:nhac (?:toi|minh|em|nho|lai|hen|lich|hop|den|viec|ten|nhau)|nhac nho)\b/ },
   viet: { vi: "viết", not: /\b(?:viet nam|tieng viet|nguoi viet)\b/ },
   dep: { vi: "đẹp", not: /\bdep (?:lao|kep|tong)\b/ },
+  dich: {
+    vi: "dịch",
+    not: /\b(?:(?:muc|giao|chien|du|kich|chu) dich|dich (?:vu|benh|te|chuyen|den))\b/,
+    drop: /(?:dịch (?:vụ|bệnh|tễ|chuyển))|(?:(?:giao|chiến|du|xê|xích) dịch)/giu,
+  },
   truyen: { vi: "truyện", not: /\b(?:truyen (?:thong|hinh|tai|du lieu)|tuyen truyen|di truyen|lan truyen)\b/ },
 };
 const VI_WORD_EDGE = (w: string) => new RegExp(`(?<![\\p{L}\\p{N}])${w}(?![\\p{L}\\p{N}])`, "iu");
 const AMBI_VI = new Map(Object.entries(AMBIGUOUS).map(([k, v]) => [k, VI_WORD_EDGE(v.vi)]));
-// "danh sách", "chính sách", "ngân sách" vẫn có đúng chữ "sách": bỏ trước khi so.
-const NOT_BOOK = /(?:danh|chính|ngân) sách/giu;
 function triggered(q: string, t: string, marked: boolean, p: string): boolean {
   const am = AMBIGUOUS[p];
   if (!am) return hasPhrase(t, p);
-  if (marked) return AMBI_VI.get(p)!.test(p === "sach" ? q.replace(NOT_BOOK, " ") : q);
+  if (marked) return AMBI_VI.get(p)!.test(am.drop ? q.replace(am.drop, " ") : q);
   return hasPhrase(t, p) && !am.not?.test(t);
 }
 
@@ -189,17 +209,37 @@ export type Hit = Candidate & { score: number };
 // Từ khóa mở rộng của yêu cầu: chính các từ người dùng viết, cộng từ khóa tiếng Anh của mọi khái niệm khớp.
 // weak: từ chỉ tính nhẹ: âm tiết tiếng Việt của câu hỏi (mô tả skill phần lớn bằng tiếng Anh, khớp được là do trùng chữ; chỉ có ích khi mô tả cũng
 // bằng tiếng Việt) và từ khóa của khái niệm về hình thức khi câu đã nói rõ lĩnh vực. literal: từ người dùng thật sự viết; groups: từ khóa của từng khái niệm.
-export function expand(q: string): { terms: Set<string>; weak: Set<string>; concepts: number; literal: Set<string>; groups: string[][]; named: Set<string> } {
+export function expand(q: string): {
+  terms: Set<string>; weak: Set<string>; concepts: number; literal: Set<string>; groups: string[][];
+  named: Set<string>; everyday: Set<string[]>;
+} {
   const t = fold(q);
   const terms = new Set<string>(), weak = new Set<string>(), literal = new Set<string>();
   const vi = HAS_VI.test(q), bareVi = !vi && looksVi(q);
   for (const w of q.split(/[^\p{L}\p{N}]+/u)) for (const x of tokens(w)) {
     if (VI_STOP.has(x) && (vi || bareVi || HAS_VI.test(w))) continue;
     terms.add(x); literal.add(x);
-    if (HAS_VI.test(w) || ((vi || bareVi) && (x.length < 5 || VI_BARE.has(x)))) weak.add(x);
+    const syllable = (vi || bareVi) && VI_SYLLABLE.test(x) && (x.length < 5 || VI_BARE.has(x));
+    if (HAS_VI.test(w) || syllable || EN_WEAK.has(x)) weak.add(x);
   }
+  // Động từ mở đầu chỉ nói làm gì, danh từ mới nói việc gì ("estimate cloud costs"): tính nhẹ, trừ khi nó là một khái
+  // niệm.
+  const verb = englishVerb(q);
+  if (verb && [...literal].some((w) => w !== verb && !weak.has(w))) weak.add(verb);
+  for (const w of literal) if (!vi && !bareVi && !weak.has(w)) terms.add(otherForm(w));
   let concepts = 0;
-  const hit = CONCEPTS.filter(([trig]) => trig.some((p) => triggered(q, t, vi, p)));
+  let hit = CONCEPTS.filter(([trig]) => trig.some((p) => triggered(q, t, vi, p)));
+  if (makesSoftware(t)) {
+    const topic = hit.filter((c) => !isCraft(c));
+    hit = hit.filter(isCraft);
+    // Chữ chỉ chủ đề ("recipe", "todo") cũng không được tự khớp tên skill.
+    const about = new Set(topic.flatMap(([trig, kw]) => [...trig, ...kw]));
+    for (const w of literal) {
+      if (!SOFTWARE_NOUN.has(w) && !about.has(w) && !about.has(otherForm(w))) continue;
+      for (const s of [terms, weak, literal]) s.delete(w);
+      terms.delete(otherForm(w));
+    }
+  }
   const special = hit.some(([, , generic]) => !generic);
   const groups: string[][] = [];
   // Câu tiếng Việt gọi đúng tên khái niệm ("bảo mật", "hóa đơn"): từ khóa đầu của nó chính là chữ người dùng viết, chỉ khác tiếng; tính gần bằng từ viết trực tiếp, không thì chữ "website" trần thắng "security".
@@ -212,8 +252,22 @@ export function expand(q: string): { terms: Set<string>; weak: Set<string>; conc
     groups.push(kw);
     for (const k of kw) { if (generic && special && !terms.has(k)) weak.add(k); else weak.delete(k); terms.add(k); }
   }
-  return { terms, weak, concepts, literal, groups, named };
+  const everyday = new Set(hit.filter((c) => EVERYDAY.includes(c)).map(([, kw]) => kw));
+  return { terms, weak, concepts, literal, groups, named, everyday };
 }
+
+/** Các khái niệm có trong câu, để tìm trong danh mục skill (claudedir.ts): cụm người dùng viết (đã bỏ dấu) và từ khóa
+ *  tiếng Anh của nó. Câu đã nói rõ lĩnh vực thì bỏ khái niệm chỉ về hình thức ("viết", "báo cáo"). */
+export function conceptsIn(q: string): { said: string[]; words: string[] }[] {
+  const t = fold(q), vi = HAS_VI.test(q);
+  const hit = CONCEPTS.map(([trig, words, generic]) => ({
+    said: trig.filter((p) => triggered(q, t, vi, p)), words, generic,
+  })).filter((c) => c.said.length);
+  const special = hit.filter((c) => !c.generic);
+  return special.length ? special : hit;
+}
+/** Từ đệm tiếng Việt ("giúp", "cho", "của"), đã bỏ dấu: không nói lên việc cần tìm. */
+export const isFiller = (w: string) => VI_STOP.has(w);
 
 // Chấm điểm theo IDF: từ hiếm trong cả kho (như "animation") nặng hơn từ phổ biến (như "design"); khớp tên skill nhân ba.
 // Từ của tên và mô tả mỗi skill được tách một lần rồi giữ theo chính đối tượng skill (thư viện chung có ~18.000 skill, nằm sẵn trong bộ đệm
@@ -319,7 +373,13 @@ export function rank(q: string, cands: Candidate[], limit = 10): Hit[] {
       return m * idf(w);
     };
     // Từ người dùng thật sự viết ("seo") nặng hơn từ khóa suy ra từ khái niệm; mỗi khái niệm chỉ tính từ khớp tốt nhất, để mô tả kể lể mọi từ của một khái niệm không vượt được skill đúng tên.
-    for (const w of literal) { const v = value(w); score += weak.has(w) ? v : v * LITERAL; }
+    for (const w of literal) {
+      if (weak.has(w)) { score += value(w); continue; }
+      const o = otherForm(w), v = value(w);
+      // Dạng số nhiều hiếm hơn thì IDF cao hơn: tính theo dạng hay gặp, để "invoices" không vượt "invoice".
+      const other = !v && terms.has(o) && !literal.has(o) ? value(o) * Math.min(1, idf(w) / idf(o)) : 0;
+      score += Math.max(v, other) * LITERAL;
+    }
     // Từ khóa đầu của khái niệm là nghĩa chính, các từ sau là nghĩa rộng dần (từ hiếm được IDF cao, từng đưa "regulation" vượt "contract" cho câu về hợp đồng).
     // Tên có hai từ của cùng khái niệm ("data-analysis") đúng hơn tên có một từ hiếm: từ thứ hai tính thêm một nửa, từ thứ ba trở đi không tính.
     for (const g of extra) { let a = 0, b = 0; g.forEach((w, i) => { const v = value(w) * (named.has(w) ? NAMED : i < 3 ? 1 : 0.5); if (v > a) { b = a; a = v; } else if (v > b) b = v; }); score += a + b / 2; }
@@ -333,14 +393,38 @@ export function rank(q: string, cands: Candidate[], limit = 10): Hit[] {
 /** Người dùng có skill riêng hợp rõ với câu này (đường nhanh không có mục lục skill nên phải biết trước). */
 export const ownSkillFits = (q: string, skills: Skill[]) => suggest(q, skills.map((skill) => ({ skill })), 1).length > 0;
 
+/**
+ * Câu ngoài bảng khái niệm: chỉ gợi ý khi tên skill đứng đầu có đúng một từ nói về việc đó. Câu nhờ tiếng Anh: từ bất
+ * kỳ, trừ động từ chung; câu hỏi tiếng Anh: chữ viết tắt ("KYC"); câu tiếng Việt: tên gọi không phải âm tiết Việt.
+ */
+function wordFit(q: string, best: Skill): boolean {
+  const vi = HAS_VI.test(q) || looksVi(q), ask = !vi && !englishVerb(q);
+  const { literal, weak } = expand(q), { name } = docOf(best);
+  const own = (w: string) => (vi ? !VI_SYLLABLE.test(w) : !ask || new RegExp(`\\b${w.toUpperCase()}\\b`).test(q));
+  return [...literal].some((w) => !weak.has(w) && own(w) && (name.has(w) || name.has(otherForm(w))));
+}
+
 // Gợi ý cho lượt chat: chỉ khi yêu cầu có dấu hiệu là một việc cần chuyên môn (khớp khái niệm hoặc gọi đúng tên skill),
 // và chỉ giữ những skill có điểm đủ gần skill tốt nhất. Câu chào hỏi, câu hỏi ngắn thì không gợi ý gì.
 export function suggest(q: string, cands: Candidate[], max = 4): Hit[] {
-  const { concepts } = expand(q);
-  const hits = rank(q, cands, 12);
+  const { concepts, groups, everyday, literal, weak } = expand(q);
+  // Người mới chỉ có vài chục skill nên một chữ lạc trong mô tả cũng đủ đứng đầu: "So sánh các model" từng ra skill viết
+  // tài liệu vì mô tả của nó có chữ "decision". Phải có một từ trong tên skill, hoặc hai từ khác nhau trong mô tả; khái
+  // niệm chuyên môn (thiết kế, báo cáo) thì một từ là đủ.
+  const said = [...literal].filter((w) => !weak.has(w));
+  const sure = ({ skill }: Hit) => {
+    const { name, body, folded, vi } = docOf(skill);
+    if (hasPhrase(fold(q), folded)) return true;
+    // Skill người dùng tự viết bằng tiếng Việt chỉ có âm tiết để khớp ("hợp", "đồng"): hai âm tiết trùng là trùng thật.
+    if (vi && [...literal].filter((w) => name.has(w) || body.has(w)).length > 1) return true;
+    if (groups.some((g) => !everyday.has(g) && g.some((w) => name.has(w) || body.has(w)))) return true;
+    const words = [...said.flatMap((w) => [w, otherForm(w)]), ...groups.flat()];
+    return words.some((w) => name.has(w)) || new Set(words.filter((w) => body.has(w))).size > 1;
+  };
+  const hits = rank(q, cands, 12).filter(sure);
   if (!hits.length) return [];
   const named = hits.some((h) => hasPhrase(fold(q), fold(h.skill.name)));
-  if (!concepts && !named) return [];
+  if (!concepts && !named && !wordFit(q, hits[0].skill)) return [];
   const top = hits[0].score;
   if (top < 2) return [];
   return hits.filter((h) => h.score >= top * 0.45).slice(0, max);

@@ -1,0 +1,3 @@
+[
+  { "table": "tasks", "column": "hold", "def": "TEXT" }
+]

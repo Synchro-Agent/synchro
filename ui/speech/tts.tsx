@@ -11,7 +11,7 @@ import { tf, tr } from "../i18n";
 import { DISTANCES, FX_VI, MODEL_NOTE, RECOMMENDED, STARTERS, TAG_GROUPS, creditRate, estCredits, stripTags, tagsOk } from "../../shared/speech/data";
 import { ago, api, del, fmtNum, on, post, useDicts, useEffectsCatalog, useItems, useMyVoices, usePlan,
   type Item, type Voice } from "./client";
-import { ErrBox, Field, ModelPick, Player, Range, Seg, Select, Spin, Toggle, VoiceAvatar, VoiceChip, VoicePicker } from "./parts";
+import { Cost, ErrBox, Field, ModelPick, Player, Range, Seg, Select, Spin, Toggle, VoiceAvatar, VoiceChip, VoicePicker, useReveal } from "./parts";
 import { Group, Head, Split } from "./shell";
 import type { ToolProps } from "./view";
 import { BulkBar, BulkButton, BulkCheck, bulkRow, useBulk } from "../bulk";
@@ -63,6 +63,7 @@ export function TTS({ say, sub, setSub, go, draft, auto, voice: shared, setVoice
   const [fx, setFx] = useState<Fx>({});
   const [dictSel, setDictSel] = usePref<DictSel[]>("spDicts", []);
   const [results, setResults] = useState<Item[]>([]);
+  const shown = useReveal<HTMLDivElement>(results[0] ?? null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [tagOpen, setTagOpen] = useState(false);
@@ -172,7 +173,7 @@ export function TTS({ say, sub, setSub, go, draft, auto, voice: shared, setVoice
       <div className="sp-bottom-l">
         {plan && Number.isFinite(left) && <span className="sp-muted"><b className="sp-num">{fmtNum(left)}</b> credit còn lại</span>}
         <span className="sp-muted"><b className="sp-num">{fmtNum(chars)}</b> / {fmtNum(max)} ký tự</span>
-        {chars > 0 && <span className={`sp-cost ${cost > left ? "bad" : ""}`}>≈ {fmtNum(cost)} credit{m && creditRate(m) === 0.5 && " · nửa giá"}{cost > left ? " · vượt số credit còn lại" : ""}</span>}
+        <Cost n={cost}>{m && creditRate(m) === 0.5 && " · nửa giá"}</Cost>
         {!empty && <button className="sp-link" onClick={() => (mode === "single" ? setText("") : setLines([{ id: Date.now(), sp: 0, text: "" }, { id: Date.now() + 1, sp: 1, text: "" }]))}>Xóa hết</button>}
       </div>
       <div className="sp-bottom-r">
@@ -289,12 +290,12 @@ export function TTS({ say, sub, setSub, go, draft, auto, voice: shared, setVoice
       </div>
       <ErrBox msg={err} />
       {busy && <div className="sp-gcard pending"><Spin /><span>{`Đang tạo giọng nói với ${m?.name ?? "ElevenLabs"}…`}</span></div>}
-      {results.map((r) => (
-        <div key={r.id} className="sp-gcard">
+      {results.map((r, i) => (
+        <div key={r.id} className="sp-gcard" ref={i ? undefined : shown}>
           <div className="sp-gcard-h">
             <VoiceAvatar v={{ id: String(r.meta.voice ?? r.id) }} size={22} />
             <b data-notr>{r.kind === "dialogue" ? `Hội thoại · ${(r.meta.speakers as string[] | undefined)?.length ?? 2} người nói` : String(r.meta.voiceName || voice?.name || "")}</b>
-            <span className="sp-muted">{String(r.meta.modelName ?? "")} · {fmtNum(Number(r.meta.cost) || Number(r.meta.chars) || 0)} credit · {ago(r.createdAt)}</span>
+            <span className="sp-muted">{String(r.meta.modelName ?? "")} · {fmtNum(Number(r.meta.cost) || 0)} credit · {ago(r.createdAt)}</span>
             <button className="icon-btn" style={{ marginLeft: "auto" }} aria-label="Xóa" title="Xóa" onClick={() => remove(r)}><I.Trash size={16} /></button>
           </div>
           <p data-notr>{r.title}</p>

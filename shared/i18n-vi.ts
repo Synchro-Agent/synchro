@@ -3,6 +3,7 @@ import { DIRECTORY } from "./connectordir";
 import { UX_EN2VI, UX_RULES_VI } from "./i18n-ux";
 import { OPS_EN2VI, OPS_RULES_VI } from "./i18n-ops";
 import { MODELS_EN2VI } from "./i18n-models";
+import { EXT_EN2VI } from "./i18n-ext";
 import { AUTH_EN2VI } from "./i18n-auth";
 import { FX_EN2VI } from "./i18n-features";
 import { BUG_EN2VI } from "./i18n-bugreport";
@@ -91,7 +92,7 @@ export const EN2VI: Record<string, string> = {
   "Introduce yourself and tell Synchro how you like to work. Synchro takes this in as what it already knows about you, together with your name above and what it remembers from your chats, in every chat, in Levitate and in voice conversations, with every model, on any device.": "Giới thiệu về bạn và dặn Synchro cách làm việc với bạn. Synchro coi đây là những gì nó vốn đã biết về bạn, cùng với tên gọi ở trên và những điều nó nhớ từ các cuộc trò chuyện, trong mọi đoạn chat, trong Levitate và khi trò chuyện bằng giọng nói, với mọi model, trên mọi thiết bị.",
   "e.g. I'm a high school student preparing for my exams and IELTS. Always answer in Vietnamese. Explain step by step, keep answers short and get to the point.": "Ví dụ: Mình là học sinh lớp 12 đang ôn thi THPT và IELTS. Luôn trả lời bằng tiếng Việt, giải thích từng bước, ngắn gọn và đi thẳng vào ý chính.",
   "> Fix the auth bug in signup flow": "> Sửa lỗi đăng nhập ở bước đăng ký",
-  "Synchro runs on its owner’s own server. Your chats and projects are kept in this browser and synced to your account on that server (incognito chats are not synced, but still pass through the server to reach the model, and are removed from it about 10 minutes after each reply). The server also keeps what it needs to answer and run your tools: recent replies (7 days), the sessions of the AI plans you signed in to, memory and brain notes, uploaded files, skills, connectors, apps and your Levitate workspace. What you send to a model goes to that provider (Anthropic, OpenAI, Google or xAI), normally through the plan you signed in with.": "Synchro chạy trên máy chủ riêng của chủ sở hữu. Đoạn chat và dự án của bạn lưu trong trình duyệt này và đồng bộ vào tài khoản của bạn trên máy chủ đó (đoạn chat ẩn danh không đồng bộ, nhưng vẫn đi qua máy chủ để tới model và bị xóa khỏi máy chủ khoảng 10 phút sau mỗi câu trả lời). Máy chủ cũng giữ những gì cần để trả lời và chạy công cụ: các lượt trả lời gần đây (7 ngày), phiên của các gói AI bạn đã đăng nhập, bộ nhớ và ghi chú bộ não, tệp tải lên, skill, connector, ứng dụng và workspace Levitate. Nội dung gửi cho model đi tới nhà cung cấp đó (Anthropic, OpenAI, Google hoặc xAI), thường qua gói bạn đã đăng nhập.",
+  "Synchro runs on its owner’s own server. Your chats and projects are kept in this browser and synced to your account on that server (incognito chats are not synced, but still pass through the server to reach the model, and are removed from it about 10 minutes after each reply). The server also keeps what it needs to answer and run your tools: recent replies (7 days), the sessions of the AI plans you signed in to, memory and brain notes, uploaded files, skills, connectors, apps and your Levitate workspace. What you send to a model goes to its provider, normally through the plan you signed in with; voice, connectors and some other features use other services. The privacy policy lists each one and what it receives.": "Synchro chạy trên máy chủ riêng của chủ sở hữu. Đoạn chat và dự án của bạn lưu trong trình duyệt này và đồng bộ vào tài khoản của bạn trên máy chủ đó (đoạn chat ẩn danh không đồng bộ, nhưng vẫn đi qua máy chủ để tới model và bị xóa khỏi máy chủ khoảng 10 phút sau mỗi câu trả lời). Máy chủ cũng giữ những gì cần để trả lời và chạy công cụ: các lượt trả lời gần đây (7 ngày), phiên của các gói AI bạn đã đăng nhập, bộ nhớ và ghi chú bộ não, tệp tải lên, skill, connector, ứng dụng và workspace Levitate. Nội dung gửi cho model đi tới nhà cung cấp của nó, thường qua gói bạn đã đăng nhập; giọng nói, connector và vài tính năng khác dùng dịch vụ khác. Chính sách quyền riêng tư liệt kê từng dịch vụ và dữ liệu nó nhận.",
   "Rate limit reported by the provider for your API key. When it runs out, replies wait until it resets.": "Hạn mức do nhà cung cấp báo cho khóa API của bạn. Hết hạn mức thì câu trả lời chờ tới khi được đặt lại.",
   "Optional spending caps for yourself. Leave empty for no limit. When a cap is reached, chats pause until it resets.": "Giới hạn chi tiêu tự đặt (không bắt buộc). Để trống là không giới hạn. Chạm giới hạn thì chat tạm dừng tới khi được đặt lại.",
   "Starts with your first message.": "Bắt đầu từ tin nhắn đầu tiên.",
@@ -434,7 +435,6 @@ Object.assign(EN2VI, {
 export const RULES_VI: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^Used (\d+) times$/, (m) => `Đã dùng ${m[1]} lần`],
   [/^Restore v(\d+)\?$/, (m) => `Khôi phục v${m[1]}?`],
-  [/^Adding (\d+)\/(\d+)…$/, (m) => `Đang thêm ${m[1]}/${m[2]}…`],
   [/^Add all \((\d+)\)$/, (m) => `Thêm tất cả (${m[1]})`],
   [/^(\d+) found$/, (m) => `Tìm thấy ${m[1]}`],
   [/^This account signs in with (.+)\. Use that button above\.$/, (m) => `Tài khoản này đăng nhập bằng ${m[1]}. Hãy dùng nút đó ở phía trên.`],
@@ -492,7 +492,7 @@ Object.assign(EN2VI, {
   "· optional, for proxies or compatible gateways": "· không bắt buộc, dùng cho proxy hoặc cổng tương thích",
   "Verify and save": "Kiểm tra và lưu", "Removed sign-in method": "Gỡ cách đăng nhập", "Requested email change": "Yêu cầu đổi email", "Changed email": "Đổi email", "Changed user email": "Đổi email người dùng", "Turned on two-step verification": "Bật xác minh hai bước", "Turned off two-step verification": "Tắt xác minh hai bước", "Assigned voice owner": "Gán chủ giọng", "· only for keys not tied to one workspace": "· chỉ dùng cho khóa không gắn với một workspace", "Choose a workspace": "Chọn workspace", "Find the ID in Claude Console": "Tìm ID trong Claude Console",
   "Add a key above, then send a test message to any model here.": "Thêm khóa ở trên, rồi gửi thử tin nhắn tới bất kỳ model nào tại đây.",
-  "Model": "Model", "Message (optional)": "Tin nhắn (không bắt buộc)", "Sending…": "Đang gửi…", "Send test": "Gửi thử", "Works": "Hoạt động tốt",
+  "Model": "Model", "Message (optional)": "Tin nhắn (không bắt buộc)", "Message": "Tin nhắn", "Sending…": "Đang gửi…", "Send test": "Gửi thử", "Works": "Hoạt động tốt",
   "Create a key": "Tạo khóa", "Sign in to the provider's console, add billing, and create an API key.": "Đăng nhập trang quản lý của nhà cung cấp, thêm phương thức thanh toán rồi tạo khóa API.",
   "Paste it here": "Dán khóa vào đây", "Synchro checks the key and loads every model it can use.": "Synchro kiểm tra khóa và tải mọi model mà khóa đó dùng được.",
   "Choose what people see": "Chọn model mọi người thấy", "In Administrator, pick which models appear in the model picker and who may use them.": "Ở mục Quản trị viên, chọn model nào hiện trong bộ chọn model và ai được dùng.",
@@ -518,7 +518,7 @@ RULES_VI.push(
 );
 // Giới hạn mức nỗ lực trong Quyền truy cập (giao diện tiếng Việt).
 Object.assign(EN2VI, {
-  "Effort limit": "Giới hạn mức nỗ lực", "Max (no limit)": "Tối đa (không giới hạn)", "Extra high": "Cao hơn", "High": "Cao", "Medium": "Trung bình", "Low": "Thấp",
+  "Effort limit": "Giới hạn mức nỗ lực", "Maximum": "Tối đa", "Extra high": "Cao hơn", "High": "Cao", "Medium": "Trung bình", "Low": "Thấp", "Minimal": "Tối thiểu",
   "Highest level this person can pick. Higher effort gives more thorough answers but uses more tokens.": "Mức cao nhất người này được chọn. Mức nỗ lực cao cho câu trả lời kỹ hơn nhưng tốn nhiều token hơn.",
   "Effort limit for all models": "Giới hạn mức nỗ lực cho mọi model",
 });
@@ -561,9 +561,9 @@ RULES_VI.push(
 
 // Connectors: quyền chi tiết (giao diện tiếng Việt / tiếng Anh).
 Object.assign(EN2VI, {
-  "Ask once per chat": "Hỏi một lần mỗi cuộc trò chuyện", "Ask every time": "Hỏi mỗi lần", "Use in": "Dùng trong", "Where Synchro may use this connector.": "Nơi Synchro được dùng connector này.",
-  "Chats": "Cuộc trò chuyện", "New tools": "Công cụ mới", "Permission for tools the server adds later.": "Quyền cho công cụ máy chủ thêm sau này.", "Permission for new tools": "Quyền cho công cụ mới",
-  "Automatic (read-only: allow, others: ask)": "Tự động (chỉ đọc: cho phép, còn lại: hỏi)", "Tools that delete data": "Công cụ xóa dữ liệu",
+  "Once per chat": "Hỏi một lần mỗi chat", "Ask every time": "Hỏi mỗi lần", "Use in": "Dùng trong", "Where Synchro may use this connector.": "Nơi Synchro được dùng connector này.",
+  "Chats": "Cuộc trò chuyện", "New tools": "Công cụ mới", "Permission for tools the server adds later. Automatic allows tools that only read and asks before the others.": "Quyền cho công cụ máy chủ thêm sau này. Tự động: công cụ chỉ đọc thì cho phép, còn lại thì hỏi.", "Permission for new tools": "Quyền cho công cụ mới",
+  "Tools that delete data": "Công cụ xóa dữ liệu",
   "Let Synchro use tools the server marks as able to delete data.": "Cho Synchro dùng công cụ được máy chủ đánh dấu là có thể xóa dữ liệu.",
   "Calls per message": "Số lần gọi mỗi tin nhắn", "Most times Synchro may call this connector while answering one message.": "Số lần nhiều nhất Synchro được gọi connector này khi trả lời một tin nhắn.",
   "No limit": "Không giới hạn", "Turned off by this connector's setting for tools that delete data.": "Đang tắt theo cài đặt công cụ xóa dữ liệu của connector này.",
@@ -896,23 +896,8 @@ Object.assign(EN2VI, {
   "This server has no workspace service yet, so there is no browser.": "Máy chủ chưa bật dịch vụ workspace nên chưa có trình duyệt.",
 });
 Object.assign(EN2VI, {
-  "Synchro can open websites and click, type, fill in forms, and finish tasks on the web for you, with any model: in its own browser, which you watch live next to the chat, or in your own Chrome through the Synchro extension. You can take over or stop it at any time. Sign-ins are kept for next time.":
-    "Synchro mở trang web rồi tự bấm, gõ, điền biểu mẫu và làm xong việc trên web cho bạn, với mọi model: trong trình duyệt của nó (bạn xem trực tiếp cạnh khung chat), hoặc ngay trên Chrome của bạn qua tiện ích Synchro. Bạn giành lại quyền điều khiển hay dừng bất cứ lúc nào. Các lần đăng nhập được giữ cho lần sau.",
   "Your administrator has not enabled Levitate and Cloud sandbox for your account, so Synchro's own browser is off. Your own Chrome still works through the extension.":
     "Quản trị viên chưa bật Levitate và Cloud sandbox cho tài khoản của bạn nên trình duyệt của Synchro đang tắt. Chrome của bạn vẫn dùng được qua tiện ích.",
-  "Your browser": "Trình duyệt của bạn",
-  ["Install the Synchro extension in Chrome, Edge or Brave and pair it with your account. Synchro then works "
-    + "right in your browser, with the sites you are already signed in to. By default it only uses tabs it opens "
-    + "and tabs you share; you can allow every tab in the extension. Web and Desktop connect separately and work "
-    + "side by side. Each Synchro account pairs its own browsers, on any computer."]:
-    "Cài tiện ích Synchro vào Chrome, Edge hoặc Brave rồi ghép nối với tài khoản của bạn. Từ đó Synchro làm việc ngay "
-    + "trên trình duyệt của bạn, với các trang bạn đã đăng nhập sẵn. Mặc định Synchro chỉ dùng tab nó tự mở và tab bạn "
-    + "chia sẻ; muốn nó dùng mọi tab thì chọn trong cửa sổ tiện ích. Web và Desktop kết nối riêng, dùng song song "
-    + "được. Mỗi tài khoản Synchro ghép nối trình duyệt của mình, trên bất kỳ máy nào.",
-  ["When this is on, Synchro works in your browser unless you ask for its own browser. Web and Desktop each keep "
-    + "their own choice. You can also just say “on my Chrome” in a message."]:
-    "Khi bật, Synchro làm trên trình duyệt của bạn trừ khi bạn nhờ dùng trình duyệt của Synchro. Web và Desktop mỗi "
-    + "nơi nhớ lựa chọn riêng. Bạn cũng có thể chỉ cần nói “trên Chrome của tôi” trong tin nhắn.",
 });
 // Nhật ký quản trị: ghép nối trình duyệt qua tiện ích Synchro.
 EN2VI["Paired a browser (Synchro extension)"] = "Ghép nối trình duyệt (tiện ích Synchro)";
@@ -923,6 +908,7 @@ EN2VI["Signed in inside Synchro Desktop"] = "Đăng nhập ngay trong Synchro De
 // Synchro Code: chế độ quyền, thẻ duyệt, kiểu xem / kiểu trả lời, trạng thái phiên, đồng bộ, trang được phép, cookie, tự sửa / tự lưu trữ PR.
 // Chỉ thêm mục chưa có (không ghi đè bản dịch sẵn có của cùng chữ ở chỗ khác).
 const addNew = (d: Record<string, string>, o: Record<string, string>) => { for (const [k, v] of Object.entries(o)) if (!Object.prototype.hasOwnProperty.call(d, k)) d[k] = v; };
+addNew(EN2VI, EXT_EN2VI);
 addNew(EN2VI, UX_EN2VI);
 RULES_VI.push(...UX_RULES_VI);
 addNew(EN2VI, OPS_EN2VI);
@@ -1011,7 +997,6 @@ Object.assign(EN2VI, {
   "Your administrator has not allowed your account to use your own Chrome with Synchro.": "Quản trị viên chưa cho phép tài khoản của bạn dùng Chrome của bạn với Synchro.",
   "Your administrator has not enabled a browser for your account: Synchro's own browser needs Levitate and Cloud sandbox, and your own Chrome needs Your Chrome.": "Quản trị viên chưa bật trình duyệt nào cho tài khoản của bạn: trình duyệt của Synchro cần Levitate và Sandbox đám mây, còn Chrome của bạn cần quyền Chrome của người dùng.",
 });
-Object.assign(EN2VI, { "Paste a git repository link (GitHub, GitLab…)": "Dán link repo git (GitHub, GitLab…)", "Paste a git repository link": "Dán link repo git" });
 
 // Chạy code ra mọi trang web công khai (Cài đặt → Khả năng).
 Object.assign(EN2VI, {
@@ -1052,7 +1037,8 @@ Object.assign(EN2VI, {
 });
 
 // Dồn từ i18n-dict.ts khi gộp nhánh.
-Object.assign(EN2VI, { "Paste a git repository link (GitHub, GitLab…)": "Dán link repo git (GitHub, GitLab…)", "Paste a git repository link": "Dán link repo git" });
+Object.assign(EN2VI, { "Paste a git repository link (GitHub, GitLab…)": "Dán link repo git (GitHub, GitLab…)",
+  "Paste a git repository link": "Dán link repo git", "Git repository link": "Link repo git" });
 Object.assign(EN2VI, {
   "Reach the whole public web": "Truy cập mọi trang web công khai",
   "Code can also download images, fonts and data from any public website and call public APIs, not just package registries. Addresses inside the server and private networks stay blocked.": "Code tải được cả ảnh, phông chữ, dữ liệu từ mọi trang web công khai và gọi API công khai, không chỉ kho thư viện. Địa chỉ bên trong máy chủ và mạng riêng vẫn bị chặn.",

@@ -1,8 +1,9 @@
+import crypto from "node:crypto";
 import { bodyOf, limit, verifyLocked } from "../../../server/authstore";
 import { route } from "../../../server/route";
 import { overLimit, usageScope } from "../../../server/usage";
 import { chatPost } from "../../../server/chatengine";
-import { quickLimit, queueFull, startRun, turnsTotal, withStop } from "../../../server/runs";
+import { getRun, quickLimit, queueFull, startRun, turnsTotal, withStop } from "../../../server/runs";
 import { acquire, noteRefused, runningOf, withSlot } from "../../../server/turngate";
 import { subCli } from "../../../server/ai/subs";
 import { AUTO } from "../../../server/router";
@@ -31,6 +32,12 @@ export const POST = route({ auth: "user", json: true }, async ({ req, user, sess
   // Đoạn chat ở web hay ở Synchro Desktop: chọn kết nối của tiện ích Chrome (browsertools.ts). Luôn ghi đè giá trị
   // trình duyệt gửi. Khác deskOrigin: người đăng nhập ngay trong cửa sổ app vẫn đang ngồi ở Desktop.
   if (body && typeof body === "object") body.surface = surfaceOf(req, session);
+  // Mã của lần bấm gửi. Mạng rớt sau khi yêu cầu đã tới đây thì trình duyệt không biết và gửi lại khi có mạng: trả về
+  // đúng lượt đã mở, không chạy việc đó hai lần. Mã lượt tính từ tài khoản và mã lần gửi nên còn đúng qua lần phát hành.
+  // Xét trước hạn mức: chính lượt đó có thể vừa làm chạm hạn mức, mà câu trả lời của nó thì vẫn đang tới.
+  const once = body?.async === true && typeof body.once === "string" && /^[\w-]{16,64}$/.test(body.once)
+    ? `run_${crypto.createHash("sha256").update(`${c.user.id}:${body.once}`).digest("base64url").slice(0, 24)}` : undefined;
+  if (once && getRun(once, c.user.id)) return Response.json({ run: once });
   // Mọi lời gọi model trong yêu cầu này được tính vào mức dùng của tài khoản; hết hạn mức thì dừng trước khi gọi.
   // Model của gói subscription (chạy bằng gói của chính người dùng) không tính vào hạn mức chi phí API.
   // Hết hạn mức chi phí API mà đang để Tự động: không khóa, chỉ chọn trong gói subscription đã kết nối (không tốn hạn mức API);
@@ -41,10 +48,11 @@ export const POST = route({ auth: "user", json: true }, async ({ req, user, sess
   if (over && body?.model === AUTO) body.plansOnly = overLimit(c.user, "plans") ?? over;
   else if (over) return Response.json({ error: over, usageLimit: true }, { status: 429 });
   if (body.async === true) {
-    const { async: _, ...rest } = body;
+    const { async: _, once: _once, ...rest } = body;
     // Lượt tiếp sau khi duyệt công cụ thuộc lượt đã nhận: từ chối ở đây là mất lượt giữa chừng, nên chỉ xếp hàng.
     if (!body.resume && queueFull(c.user.id)) return Response.json({ error: TOO_MANY, turnQueue: true }, { status: 429 });
-    return Response.json({ run: startRun(c.user, "chat", rest, typeof body.conv === "string" ? body.conv.slice(0, 64) : null, { at, authMs }) });
+    const conv = typeof body.conv === "string" ? body.conv.slice(0, 64) : null;
+    return Response.json({ run: startRun(c.user, "chat", rest, conv, { at, authMs, id: once }) });
   }
   // Lời gọi chờ kết quả là việc phụ ngắn (đặt tên, gợi ý…).
   const quick = quickLimit(c.user);

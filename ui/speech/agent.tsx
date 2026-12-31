@@ -6,14 +6,15 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import * as I from "../icons";
 import { usePref } from "../store";
 import { startRealtime, type RtHandlers, type RtPhase } from "../realtime";
+import { endHold } from "../livehold";
 import { startCascade } from "../voicecall";
 import { PearlOrb, PearlWave } from "../pearlorb";
 import { tr, locale } from "../i18n";
-import { AGENT_MODELS, AGENT_TEMPLATES } from "../../shared/speech/data";
+import { AGENT_CREDIT_PER_MIN, AGENT_MODELS, AGENT_TEMPLATES } from "../../shared/speech/data";
 import { takeMic, type MicWhy } from "../mic";
 import { flushCalls, queueCall } from "./keep";
-import { LANGS, ago, api, checkMic, del, fmtDur, langLabel, micError, post, useItems, usePlan, type Item, type Voice } from "./client";
-import { ErrBox, Field, ModelPick, Range, Select, Spin, Toggle, VoiceAvatar, VoicePicker } from "./parts";
+import { LANGS, ago, api, checkMic, del, fmtDur, langLabel, micError, post, refreshPlan, useItems, usePlan, type Item, type Voice } from "./client";
+import { Cost, ErrBox, Field, ModelPick, Range, Select, Spin, Toggle, VoiceAvatar, VoicePicker, bareVoice } from "./parts";
 import { Head, Split } from "./shell";
 import type { ToolProps } from "./view";
 
@@ -87,6 +88,8 @@ export function AgentTool({ say, sub, setSub, voice: shared }: ToolProps) {
     heardRef.current = ""; capRef.current = "";
     const ls = linesRef.current = [...linesRef.current, ...rest];
     setLines(ls); setPhase("idle"); setCaption(""); setHeard("");
+    // Gọi nối tiếp trừ credit theo từng lần nghe và đọc: đọc lại số còn lại ở đầu trang.
+    if (why !== "page") void refreshPlan();
     if (msg) say(msg);
     if (!ls.length) return;
     const title = `${c.name} · ${new Date().toLocaleString(locale())}`;
@@ -110,8 +113,8 @@ export function AgentTool({ say, sub, setSub, voice: shared }: ToolProps) {
     if (signal.aborted) return;
     if (bad) { setMicErr(bad); fail(bad); return; }
     try {
-      const s = await post<{ value?: string; url: string; model: string; voice: string; cascade?: boolean }>("agent/session", { model: c.model, voice: voiceId, prompt: c.prompt, lang: c.lang, eagerness: c.eager < 34 ? "low" : c.eager < 67 ? "medium" : "high", interrupt: c.interrupt, maxMin: c.maxMin });
-      if (signal.aborted) return;
+      const s = await post<{ value?: string; url: string; model: string; voice: string; cascade?: boolean; hold?: string }>("agent/session", { model: c.model, voice: voiceId, prompt: c.prompt, lang: c.lang, eagerness: c.eager < 34 ? "low" : c.eager < 67 ? "medium" : "high", interrupt: c.interrupt, maxMin: c.maxMin });
+      if (signal.aborted) { endHold(s.hold, 0); return; }
       const handlers: RtHandlers = {
         onPhase: setPhase,
         onCaption: (t) => { capRef.current = t; setCaption(t); },
@@ -135,7 +138,7 @@ export function AgentTool({ say, sub, setSub, voice: shared }: ToolProps) {
         x = await startCascade({ ...common, system: c.prompt, voice, maxSeconds: c.maxMin * 60 }, handlers);
       } else {
         if (voiceId && !s.voice) say("Giọng đã chọn chưa dùng được cho Realtime, agent dùng giọng mặc định");
-        x = await startRealtime({ ...common, url: s.url, model: s.model, secret: s.value }, handlers);
+        x = await startRealtime({ ...common, url: s.url, model: s.model, secret: s.value, hold: s.hold }, handlers);
       }
       if (signal.aborted) x.close(); else conn.current = x;
     } catch (e) {
@@ -204,10 +207,13 @@ export function AgentTool({ say, sub, setSub, voice: shared }: ToolProps) {
           <div className="sp-agent-orb"><PearlOrb level={level} active={live} /></div>
           <PearlWave level={level} active={live} />
           <b className="sp-call-n" data-notr>{c.name}</b>
-          <span className="sp-muted">{!live ? `${rt ? model.name : "Scribe + Synchro + ElevenLabs"} · giọng ${voiceName} · ${LANGS.find((x) => x[0] === c.lang)?.[1] ?? langLabel(c.lang, c.lang)}` : phase === "connecting" ? "Đang kết nối…" : `${phase === "speak" ? "Đang nói" : phase === "think" ? "Đang nghĩ" : "Đang nghe"} · ${fmtDur(sec)}`}</span>
+          <span className="sp-muted">{!live ? `${rt ? model.name : "Scribe + Synchro + ElevenLabs"} · giọng ${bareVoice(voiceName)} · ${LANGS.find((x) => x[0] === c.lang)?.[1] ?? langLabel(c.lang, c.lang)}` : phase === "connecting" ? "Đang kết nối…" : `${phase === "speak" ? "Đang nói" : phase === "think" ? "Đang nghĩ" : "Đang nghe"} · ${fmtDur(sec)}`}</span>
           <div className="sp-call-a">
             {!live ? (
-              <button className="btn dark sp-go" onClick={start}><I.Mic size={16} />Gọi thử</button>
+              <>
+                {rt && <Cost n={0} perMin={AGENT_CREDIT_PER_MIN} />}
+                <button className="btn dark sp-go" onClick={start}><I.Mic size={16} />Gọi thử</button>
+              </>
             ) : (
               <>
                 <button className={`sp-round ${muted ? "on" : ""}`} aria-pressed={muted} aria-label={muted ? "Bật micro" : "Tắt micro"} onClick={() => setMuted(!muted)}><I.Mic size={18} /></button>

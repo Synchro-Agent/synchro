@@ -8,7 +8,8 @@
 import { spawn } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 
-const B = "http://localhost:3200";
+const B = process.env.BASE ?? process.env.SYNCHRO_URL ?? "http://localhost:3200";
+const CDP = Number(process.env.CDP_PORT ?? 9395);
 const SCR = (await import("node:os")).tmpdir() + "/synchro-ui/";
 mkdirSync(SCR, { recursive: true });
 const PROF = SCR + "chrome-prof-lineup";
@@ -23,14 +24,14 @@ for (const c of login.headers.getSetCookie?.() ?? []) if (c.startsWith("synchro_
 if (!cookie) throw new Error("login failed");
 const MAC_CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const chromeBin = process.env.CHROME_PATH ?? (process.platform === "darwin" ? MAC_CHROME : "google-chrome");
-const chrome = spawn(chromeBin, ["--headless=new", "--remote-debugging-port=9395", `--user-data-dir=${PROF}`,
+const chrome = spawn(chromeBin, ["--headless=new", "--mute-audio", `--remote-debugging-port=${CDP}`, `--user-data-dir=${PROF}`,
   "--window-size=1440,900", "--no-first-run", "--no-default-browser-check", "about:blank"], { stdio: "ignore" });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let ver;
-for (let i = 0; i < 50 && !ver; i++) {
+for (let i = 0; i < 300 && !ver; i++) {
   await sleep(200);
   // Chrome chưa mở xong cổng gỡ lỗi thì lần hỏi này lỗi: chờ rồi hỏi lại.
-  ver = await fetch("http://127.0.0.1:9395/json/version").then((r) => r.json()).catch(() => null);
+  ver = await fetch(`http://127.0.0.1:${CDP}/json/version`).then((r) => r.json()).catch(() => null);
 }
 const ws = new WebSocket(ver.webSocketDebuggerUrl);
 await new Promise((r) => ws.addEventListener("open", r));

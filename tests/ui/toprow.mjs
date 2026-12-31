@@ -11,7 +11,7 @@
 import { mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { login, openChrome, sleep } from "../lib/cdp.mjs";
+import { freshUsage, login, openChrome, pinModel, sleep } from "../lib/cdp.mjs";
 import { deskFake } from "../lib/deskfake.mjs";
 import { MEASURE, ROW, iconCheck, near, rowCheck } from "../lib/toprow.mjs";
 
@@ -46,7 +46,8 @@ const PILL = `(() => {
 const PAGE_ITEMS = new Set(["incognito", "products", "tasks", "browser", "chat-files", "more", "share"]);
 const pageItems = {};
 
-const { cookie } = await login(B);
+const { cookie, uid } = await login(B);
+freshUsage(uid);
 let t = null;
 try {
   t = await openChrome({ base: B, port: Number(process.env.CDP_PORT ?? 9383), name: "toprow", shots: SHOTS });
@@ -63,6 +64,7 @@ try {
     ok(!all.length, `${tag}: không có lỗi lúc chạy (ngoại lệ, console.error)`, all);
   };
   await t.P("Network.setCookie", { name: "synchro_session", value: cookie.split("=")[1], url: B });
+  await t.P("Page.addScriptToEvaluateOnNewDocument", { source: pinModel(uid) });
   await t.size(1280, 820);
   const ready = () => t.until(`!!document.querySelector(".composer textarea")
     && !!document.querySelector(".app>aside.sidebar")`, 120_000);
@@ -92,6 +94,13 @@ try {
   // cạnh đoạn chat), phóng to khi bảng đoạn chat thu gọn, rồi cửa sổ 760px (khung phủ cả cửa sổ).
   async function artifactCases(mode) {
     await t.size(1280, 820);
+    // Tự làm một artifact có đoạn chat riêng: artifact sẵn có của tài khoản dùng chung có thể không còn đoạn chat.
+    await goNew();
+    await t.ev(`document.querySelector(".composer textarea").focus()`);
+    await t.type("Làm trang web cho quán cà phê"); await t.key("Enter", "Enter", 13);
+    ok(await t.until(`!!document.querySelector(".art-card:not(.busy)") && !document.querySelector(".wl-status")`,
+      120_000), `${mode}: đoạn chat có một artifact`);
+    await t.shot(`${mode}-art-made`);
     await t.ev(`document.querySelector('.sidebar .nav [data-nav="artifacts"]')?.click()`);
     if (!(await t.until(`!!document.querySelector(".art-tile:not(.sk) .art-tile-open")`, 30_000))) {
       return ok(false, `${mode}: thư viện Artifacts có artifact để mở`);
@@ -176,6 +185,7 @@ try {
     ok(await t.until(`!!document.querySelector(".verify-banner")`, 90_000), "tài khoản mới: có dải xác minh");
     // Nội dung ngay dưới dải của từng màn (dải công cụ của Speech ẩn khi danh sách công cụ nằm ở thanh bên).
     const cases = [["Speech", "speech", ".sp-bar", ".sp-body"], ["Bộ não", "brain", ".bw-top", ".bw-left"],
+      ["Autopilot", "autopilot", ".au-top", ".au-panel"],
       ["Trang chủ", "new", ".main>.topbar", ".composer"]];
     for (const [name, nav, bar, target] of cases) {
       if (nav === "new") await goNew();
@@ -291,9 +301,10 @@ try {
     await t.ev(`document.querySelector('.workbar [data-wb="terminal"]').click()`);
 
     // Code là trang riêng (/code, Levitate) với hàng trên của nó, không còn là một màn của trang chat.
-    console.log("━━ Speech, Bộ não: thanh trên riêng của màn nằm đúng trên hàng, thanh công cụ ở cuối");
+    console.log("━━ Speech, Bộ não, Autopilot: thanh trên riêng của màn nằm đúng trên hàng, thanh công cụ ở cuối");
     // Tìm mục theo khóa màn (data-nav), không theo chữ: trang đang ở ngôn ngữ của vòng cuối.
-    for (const [name, bar, nav] of [["Speech", ".sp-bar", "speech"], ["Bộ não", ".bw-top", "brain"]]) {
+    for (const [name, bar, nav] of [["Speech", ".sp-bar", "speech"], ["Bộ não", ".bw-top", "brain"],
+      ["Autopilot", ".au-top", "autopilot"]]) {
       await t.ev(openView(nav));
       ok(await t.until(`!!document.querySelector(${JSON.stringify(`${bar} .wb-btn`)})`, 30_000),
         `${name}: thanh công cụ`);

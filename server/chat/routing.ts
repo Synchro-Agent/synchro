@@ -5,7 +5,7 @@ import { enabledSkills, recordUse } from "../skillstore";
 import { skillsPrompt, skillTools, type ToolRun } from "../skillruntime";
 import { can, canModel, deniedMsg, limit, modelDeniedMsg, permsOf, type UserRow } from "../authstore";
 import {
-  clampEffort, connPolicy, effortCap, isEffort, legacyModel, type CapsState,
+  clampEffort, connPolicy, effortCap, EFFORTS, isEffort, legacyModel, type CapsState,
 } from "../../shared/catalog";
 import { asSurface } from "../../shared/surface";
 import { catalog, shownModels, pickDefault, resolveModel } from "../providers";
@@ -33,7 +33,7 @@ import { CODE_RULES, runCodeTool, runner } from "../coderun";
 import { buildNote, buildRules, buildTools, picturesOn, type BuildTurn } from "./buildtools";
 import type { OutFile } from "../outputs";
 import { anthropicWebSearch, isFrontier } from "../../shared/modelrules";
-import { untested } from "../modelreg";
+import { effortsOf, untested } from "../modelreg";
 import { chatOnce, HttpErr, vendorSay, toAnthropic, toOpenAI, toResponses, withPages } from "../llmcall";
 import { apiAgreed, prewarmClaude, sessionPlain, SUB, subCli, subTurn } from "../ai/subs";
 import { planResetMsg, sharedKeyMsg } from "../limitmsg";
@@ -54,6 +54,7 @@ import {
 } from "../brain";
 import { agyOwnTool, deniedError, deniedNudge, EMPTY_ERR, EMPTY_NUDGE, MAX_NUDGE, NUDGE, stalled } from "../stall";
 import { CONT_JOB } from "../ai/helperquota";
+import { onceSaid } from "../../shared/runtext";
 import { TASK_TOOL, taskBrowser, taskOf, taskRules } from "../tasktools";
 import { resolveTool } from "../connproxy";
 import { getPrefs as codePrefs } from "../codestore";
@@ -75,7 +76,7 @@ import {
   QUALITY_RULES, BRIDGE_CLIS, brainOn, CLI_TOOLS_NOTE, NARRATE_RULES, withRecall, designOf, nowBlock, crisisBlock,
   ARTIFACT_SYSTEM, useMemory, withDesignImages,
 } from "./prompt";
-import { sweep, pending, unparkApproval, type Decision, needsAsk, applyEdit } from "./approvals";
+import { sweep, pending, unparkApproval, type Decision, needsAsk, applyEdit, NOT_RUN } from "./approvals";
 import { notePlan } from "./planmerge";
 import { desktopTurn, type DeskTurn } from "../desktop/turn";
 import type { CallOrigin } from "../../shared/desktop/protocol";
@@ -332,7 +333,9 @@ async function chatPostTurn(body: Parameters<typeof chatPost>[0], c: Who, scope:
   // Nỗ lực: người dùng để "Tự động" (hoặc chưa chọn) thì theo độ khó của việc; chọn tay thì giữ lựa chọn đó.
   // Trưởng nhóm hợp nhất kết quả của cả nhóm nên không dưới mức "cao".
   const autoE = team && (r.effort === "low" || r.effort === "medium") ? "high" : r.effort;
-  const effort = body.effort === "auto" || !isEffort(body.effort) ? autoE : body.effort;
+  // Tự động chọn model không có "ultra" (AUTO_EFFORTS): lựa chọn cũ còn sót lại thì chạy ở mức tối đa.
+  const effort = body.effort === "auto" || !isEffort(body.effort) ? autoE
+    : clampEffort(body.effort, "max", [...EFFORTS]);
   progress("note", team ? teamNote(team, shown(r.model) ?? r.model)
     : `Tự động chọn ${shown(r.model)} · việc ${taskLabel(r.task)} · nỗ lực ${effortLabel(effort)}`);
   const fromSub = !!subCli(r.model);
@@ -705,6 +708,9 @@ async function deskOf(
     return null;
   }
 }
+/** Mức nỗ lực cho model của gói: giới hạn quản trị viên đặt cũng áp cho gói; hạ theo model là việc của subs.ts. */
+const planEffort = (e: unknown, user: UserRow, model: string) =>
+  (isEffort(e) ? clampEffort(e, effortCap(permsOf(user).effort, model), [...EFFORTS]) : undefined);
 // Lượt này có nên làm trên Chrome của người dùng qua tiện ích không. Chỉ hỏi khi lượt có công cụ của máy Mac: hỏi phải
 // qua dịch vụ workspace, lượt chat thường không cần chờ thêm.
 const chromeHere = (uid: string, body: Record<string, unknown>, browse: boolean, st: CapsState | null) => async () =>
@@ -759,7 +765,7 @@ async function chatTurn(
       if (d[call.id] !== "deny" && e !== undefined) {
         const ct = p.x.sess!.get(call.name)!;
         const bad = !e || typeof e !== "object" || Array.isArray(e) || JSON.stringify(e).length > 100_000 ? ["Tham số phải là một đối tượng JSON."] : validateArgs(ct.tool.inputSchema ?? {}, e);
-        if (bad.length) { d[call.id] = "deny"; (p.x.denied ??= new Map()).set(call.id, `Tham số người dùng sửa không hợp lệ nên công cụ chưa chạy (${bad.slice(0, 3).join("; ")}). Báo người dùng.`); continue; }
+        if (bad.length) { d[call.id] = "deny"; (p.x.denied ??= new Map()).set(call.id, { why: `Tham số người dùng sửa không hợp lệ nên công cụ chưa chạy (${bad.slice(0, 3).join("; ")}). Báo người dùng.`, sum: NOT_RUN }); continue; }
         applyEdit(p.x, call, e as Record<string, unknown>);
       }
       if (v === "always") p.x.sess!.allowAlways(call.name, call.input);
@@ -901,7 +907,7 @@ async function chatTurn(
         job: cont ? CONT_JOB : undefined,
         user: c.user, model, system: am ? ARTIFACT_SYSTEM : [system || (planSys || toolSys ? "Bạn là một trợ lý AI hữu ích." : ""), planSys, toolSys, contextOf(body, c.user), pinnedBlock(body.pinned)].filter(Boolean).join("\n\n"),
         ephemeral: body.incognito === true, messages: msgs, conv: am ? undefined : convId,
-        effort: isEffort(wanted) ? wanted : wanted === "auto" ? autoEffort(routeInput(body, c.user)) : undefined,
+        effort: planEffort(wanted === "auto" ? autoEffort(routeInput(body, c.user)) : wanted, c.user, model),
         signal: steer ? steer.arm() : turnSignal(), onInject: steer?.onInject, cut: steer?.cut, onPhase: steer?.onPhase,
         onSession: steer?.onSession,
         onDelta: say, onToolUse: am ? undefined : toolUseSeen,
@@ -1142,7 +1148,7 @@ async function chatTurn(
       if (x && r.status === 200) recordUse(c.user.id, names);
       // Lỗi giữa chừng (hết hạn mức, treo…): phần đã viết, tệp đã tạo, dấu vết công cụ không bị bỏ; partialWork: đã làm việc không chạy lại được.
       if (r.status !== 200) {
-        const partial = am ? "" : scrubServerPaths(x?.held || x?.claim !== undefined ? settleGate(x, "", true) : liveNow() || String((r.json as J).text ?? ""));
+        const partial = am ? "" : onceSaid(scrubServerPaths(x?.held || x?.claim !== undefined ? settleGate(x, "", true) : liveNow() || String((r.json as J).text ?? "")));
         return Response.json({ ...(r.json as Record<string, unknown>), ...sources, ...(partial.trim() ? { text: withTurnArts(x, partial) } : { text: undefined }), ...(x?.outs.length || natOuts.length ? { files: x?.outs ?? natOuts } : {}), ...(x?.trace.length ? { trace: x.trace } : {}), ...(usedAll.length ? { skills: usedAll, libs: usedLibs(x!, names) } : {}), ...(x?.effects?.length ? { partialWork: true } : {}) }, { status: r.status });
       }
       const cancelled = !!(r.json as J).cancelled;
@@ -1163,7 +1169,8 @@ async function chatTurn(
   // Mức nỗ lực người dùng chọn, hạ xuống giới hạn quản trị viên đặt cho model này (quản trị viên không bị giới hạn).
   // "auto": mức nỗ lực theo độ khó của yêu cầu (việc dễ trả lời nhanh, việc khó suy nghĩ kỹ).
   const want = wanted === "auto" ? autoEffort(routeInput(body, c.user)) : wanted;
-  const effort = isEffort(want) ? clampEffort(want, effortCap(permsOf(c.user).effort, model), t.kind) : undefined;
+  const effort = isEffort(want) ? clampEffort(want, effortCap(permsOf(c.user).effort, model),
+    effortsOf(t.kind, t.provider, t.model)) : undefined;
   if (feature === "artifact") {
     if (!capsState(c.user).caps.ai) return Response.json({ error: "Artifact dùng AI đang tắt. Bật trong Cài đặt → Khả năng." }, { status: 403 });
     limit("artai:" + c.user.id, 120, 10 * 60_000);
@@ -1326,7 +1333,15 @@ function failedTurn(e: unknown, x: Exec | null, used: ToolRun["used"][]): Respon
 function keepArts(body: Parameters<RunExec>[0], user: UserRow, text: string) {
   if (body.incognito === true || (body.feature && body.feature !== "chat")) return;
   if (typeof body.conv !== "string" || !/^[\w-]{1,64}$/.test(body.conv)) return;
-  saveReplyArts(user, body.conv, text, assistantTexts(body.messages as Hist), body.artBase);
+  const before = Array.isArray(body.messages) ? assistantTexts(body.messages as Hist) : [];
+  saveReplyArts(user, body.conv, text, before, body.artBase);
+}
+
+/** Yêu cầu gốc của lượt đang chạy tiếp sau thẻ duyệt. Lựa chọn lúc hỏi (ẩn danh, đoạn chat) đứng trên những gì yêu cầu
+ *  chạy tiếp gửi lại. */
+function askedTurn(body: Parameters<RunExec>[0], user: UserRow): Parameters<RunExec>[0] {
+  const p = typeof body.resume === "string" ? pending.get(body.resume) : undefined;
+  return p?.asked && p.uid === user.id ? { ...body, ...p.asked } : body;
 }
 
 /** Chạy chat ở nền (lượt chạy bền): kiểm tra hạn mức như /api/llm rồi dùng chung chatPost. runs.ts lấy thẳng hàm này từ bản mô-đun
@@ -1336,18 +1351,20 @@ export const chatExec: RunExec = async (body, user) => {
   const over = subCli(body.model) ? null : overLimit(user);
   if (over && body.model === AUTO) body = { ...body, plansOnly: overLimit(user, "plans") ?? over };
   else if (over) return { http: 429, json: { error: over, usageLimit: true } };
-  const scope = { uid: user.id, feature: "chat" };
+  const scope = { uid: user.id, feature: "chat" }, turn = askedTurn(body, user);
   const res = await usageScope.run(scope, () => chatPost(body, { user }, scope));
   const json = await res.json();
+  const wait = pending.get(String(json?.approval?.id));
+  if (wait) wait.asked = turn;
   // Việc tự động chạy theo lịch không phải đoạn chat: không rút bộ nhớ hay chưng cất vào bộ não (kết quả các lần trước đã đi cùng lần chạy sau).
-  if (taskOf(body)) return { http: res.status, json };
-  if (res.status === 200 && typeof json?.text === "string") try { keepArts(body, user, json.text); } catch (e) {
+  if (taskOf(turn)) return { http: res.status, json };
+  if (res.status === 200 && typeof json?.text === "string") try { keepArts(turn, user, json.text); } catch (e) {
     console.error("[artifact] không lưu được artifact của câu trả lời", e);
   }
   // Rút bộ nhớ từ lượt vừa xong ở nền (không làm chậm câu trả lời).
-  if (res.status === 200 && useMemory(body, user) && typeof json?.text === "string") void learnFromTurn(user, lastUserText(body.messages), json.text).then((n) => (n ? rewarmAfterMemory(user) : undefined)).catch(() => {});
+  if (res.status === 200 && useMemory(turn, user) && typeof json?.text === "string") void learnFromTurn(user, lastUserText(turn.messages), json.text).then((n) => (n ? rewarmAfterMemory(user) : undefined)).catch(() => {});
   // Bộ não tổng hợp: ghi nhận đoạn chat để chưng cất thành một nhánh (chạy nền, không làm chậm câu trả lời).
-  if (res.status === 200 && json && typeof json === "object") try { afterTurn(user, body, json); } catch (e) { console.error("[brain]", e); }
+  if (res.status === 200 && json && typeof json === "object") try { afterTurn(user, turn, json); } catch (e) { console.error("[brain]", e); }
   return { http: res.status, json };
 };
 registerExec("chat", chatExec);

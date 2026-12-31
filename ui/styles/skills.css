@@ -15,7 +15,7 @@
   box-shadow:inset 0 0 0 1px var(--ds-line-2);white-space:nowrap}
 .st-prog{position:absolute;left:14px;right:14px;bottom:0;height:2px;border-radius:2px;background:var(--ds-line);overflow:hidden}
 @keyframes st-prog{from{transform:scaleX(0)}to{transform:scaleX(1)}}
-.st-stage{position:relative;min-height:296px;background-color:var(--ds-sunken);
+.st-stage{position:relative;min-height:296px;container:st-stage/inline-size;background-color:var(--ds-sunken);
   background-image:radial-gradient(circle at 1px 1px,color-mix(in srgb,var(--ds-ink) 13%,transparent) 1px,transparent 1.3px);background-size:16px 16px;background-position:8px 8px}
 .st-scene{width:100%;height:100%;display:block;overflow:visible}
 .st-foot{position:absolute;left:24px;right:20px;bottom:16px;display:flex;align-items:center;justify-content:space-between;gap:12px}
@@ -23,7 +23,8 @@
 .st-cap span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .st-capb{height:28px;padding:0 8px;margin-left:-8px;border-radius:var(--r-pill);cursor:pointer;background:none;border:0;font:inherit;font-size:var(--fs-1);color:var(--ds-muted)}
 .st-capb span{white-space:normal;text-align:left;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-@media (max-width:520px){.st-capb{height:auto;min-height:28px;padding:4px 8px}}
+.st-capb .st-capx{display:inline}
+@container st-stage (max-width:470px){.st-capb .st-capx{display:none}}
 .st-shelf{display:flex;flex-direction:column;gap:10px;max-height:min(720px,calc(100dvh - 48px))}
 .st-shelf .d{margin:0}
 .st-shelf-list{flex:1;min-height:160px;overflow:auto;display:flex;flex-direction:column;gap:2px}
@@ -120,26 +121,6 @@ html body .st .st-go svg{transition:transform var(--ds-mid) var(--ds-ease)}
 .pub-vis button svg{flex:none;margin-top:2px}
 .apps-row:hover{background:var(--hover)}
 .app-cmt.on{background:var(--hover)}
-.tk-row:hover{background:var(--hover)}
-
-.tk-tabs .pl-seg button{display:inline-flex;align-items:center;white-space:nowrap;flex:none}
-.tk-badge.warn{background:var(--tk-warn)}
-.dd.tk-filter{max-width:200px}.tk-more.on svg{transform:rotate(180deg)}
-@media (max-width:640px){
-  .tk-tabs .pl-seg button{padding:0 10px}
-  /* Cơ sở 104px vừa chữ "Mọi việc" cùng mũi tên: flex:1 tính cơ sở là 0 nên hàng không xuống dòng mà bóp ô lọc còn
-     28px. */
-  .dd.tk-filter{max-width:100%;flex:1 1 104px}
-}
-/* Máy hẹp nhất: ba thứ không vừa một hàng thì ô lọc nhận trọn một hàng, hai nút ở hàng dưới. */
-@media (max-width:359px){.tk-page .dd.tk-filter{max-width:100%;flex-basis:100%}}
-.tk-tabs>.ds-seg{margin-right:auto}
-/* Hẹp thì nút chọn hàng loạt chỉ còn biểu tượng (như ở Kho kỹ năng) để ô lọc và hai nút vừa một hàng, nút này không rơi
-   xuống một hàng riêng. */
-@media (max-width:1100px){
-  .tk-tabs>.bk-btn:not(.on){width:var(--ds-h);padding:0;justify-content:center;margin-left:auto}
-  .tk-tabs>.bk-btn:not(.on) .bk-l{display:none}
-}
 .sk-fix-h .muted{font-size:var(--fs-1)}
 .sk-fix-m:empty{display:none}
 /* Hết phần chuyển từ globals.css. */
@@ -223,40 +204,6 @@ html body .st .st-go{height:var(--ds-h);padding:0 13px 0 15px;gap:8px}
   .st-layer{inset:12px 12px 60px}
 }
 html body .ds-art .apps-row{border-radius:var(--r-card);background:var(--ds-plate);box-shadow:inset 0 0 0 1px var(--ds-line);border:0}
-html body .tk-page .tk-comp{padding:16px 14px 12px 18px;border-radius:var(--r-panel);margin:0 0 14px}
-html body .tk-page .tk-comp textarea{font-size:var(--fs-4);line-height:22px;padding:0;min-height:44px;color:var(--ds-ink)}
-html body .tk-page .tk-comp-bar{gap:8px}
-.tk-page .tk-ex .chip{height:30px;padding:0 12px;font-size:var(--fs-label)}
-html body .tk-page .tk-status{gap:8px;margin:0 0 24px}
-html body .tk-page .tk-pill{height:28px;padding:0 12px;font-size:var(--fs-label);color:var(--ds-ink-2);background:color-mix(in srgb,var(--ds-plate) 70%,transparent);box-shadow:inset 0 0 0 1px var(--ds-line);-webkit-backdrop-filter:none;backdrop-filter:none}
-html body .tk-page .tk-pill.warn{color:var(--ds-warn);background:color-mix(in srgb,var(--ds-warn) 9%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ds-warn) 25%,transparent)}
-html body .tk-page .tk-tabs{margin:0 0 16px}
-html body .tk-page .ds-seg .tk-badge,html body .tk-page .ds-seg .tk-count{display:inline-grid;place-items:center;
-  min-width:18px;height:18px;padding:0 5px;margin-left:2px;border-radius:var(--r-pill);font-size:var(--fs-1);
-  font-weight:var(--fw-title);font-style:normal;
-  background:var(--ds-ink);color:var(--ds-inv-fg);opacity:1}
-.tk-page .ds-seg button.on .tk-badge,.tk-page .ds-seg button.on .tk-count{background:var(--ds-inv-fg);color:var(--ds-inv)}
-.tk-page .ds-seg .tk-badge.warn{background:var(--ds-warn);color:#fff}
-.tk-page .dd.tk-filter{max-width:220px}
-html body .tk-page .tk-feed{gap:20px}
-html body .tk-page .tk-day{margin:0 0 8px;font-size:var(--fs-1);font-weight:var(--fw-label);letter-spacing:.005em;color:var(--ds-faint);text-transform:none}
-html body .tk-page .tk-list{gap:0;border-radius:var(--r-card);background:var(--ds-plate);box-shadow:inset 0 0 0 1px var(--ds-line)}
-html body .tk-page .tk-item{border-radius:0;border-top:1px solid var(--ds-line)}
-html body .tk-page .tk-item:first-child{border-top:0}
-html body .tk-page .tk-item.open{background:color-mix(in srgb,var(--ds-sunken) 55%,transparent)}
-html body .tk-page .tk-row{min-height:56px;padding:10px 16px;border-radius:0;gap:12px}
-/* Nền rê chuột nằm trên cả dòng (gồm nút Chạy lại) và bo theo góc thẻ: nền vuông của riêng nút dòng lòi ra ngoài góc bo
-   ở dòng đầu và dòng cuối. Đang mở thì cạnh dưới của dòng nằm giữa thẻ nên để vuông. */
-.tk-page .tk-line{border-radius:inherit}
-.tk-page .tk-item.open>.tk-line{border-bottom-left-radius:0;border-bottom-right-radius:0}
-.tk-page .tk-line:hover{background:var(--ds-hover)}
-html body .tk-page .tk-row:hover{background:transparent}
-/* 36px = lề dòng 16 + dấu trạng thái 8 + khe 12: phần mở ra thẳng cột với tên việc. */
-.tk-page .tk-body{padding-left:36px}
-.tk-page .tk-item.unread .tk-dot{background:var(--ds-ink)}
-html body .tk-page .tk-t em{color:var(--ds-muted)}
-html body .tk-page .tk-when{color:var(--ds-faint)}
-html body .tk-page .apps-empty{border-radius:var(--r-card);border:1px dashed var(--ds-line-2);padding:48px 24px}
 .ds-tabs::-webkit-scrollbar{display:none}
 .ds-tabs>button svg{--ics:16;width:16px;height:16px}
 .ds-tabs>button:hover{color:var(--ds-ink)}
@@ -339,41 +286,18 @@ html body .scan-modal .btn.scan-danger{color:var(--ds-bad);background:transparen
 .pub-w{position:relative}
 .sk-scope-l{grid-column:1/-1;font-size:var(--fs-1);color:var(--text-3)}
 .app-home{font-family:var(--font-sans);font-size:var(--fs-5);color:var(--ink-strong);text-decoration:none}
-.app-meta{font-size:var(--fs-label);color:var(--text-3)}.cl-pres .cl-av+.cl-av{margin-left:-6px}
+/* Một dòng: tên người chia sẻ dài từng xuống ba dòng và bị thanh 44px cắt. Màn hẹp giữ tên ứng dụng, bỏ dòng này. */
+.app-meta{font-size:var(--fs-label);color:var(--text-3);min-width:0;white-space:nowrap;overflow:hidden;
+  text-overflow:ellipsis}
+@media (max-width:640px){.app-meta{display:none}}
+.cl-pres .cl-av+.cl-av{margin-left:-6px}
 .app-miss .btn{text-decoration:none}
-.tk-item.unread .tk-dot{background:var(--accent)}
-.tk-dot.running{animation:pulse 1.2s ease-in-out infinite}
-.tk-item.unread .tk-t b{font-weight:var(--fw-strong)}
-.tk-when{flex:none;font-size:var(--fs-1);color:var(--text-3)}
-.tk-line>.tk-row{flex:1;min-width:0}
-.tk-why{color:var(--ds-bad)}
-.tk-err{flex-wrap:wrap}.tk-err summary{cursor:pointer;opacity:.8}
 .field.tpk:focus-within,.field.tpk.open{border-color:var(--text-2);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 14%,transparent)}
 /* Gắn vào body, nổi trên hộp thoại (z-index 70); div.… để thắng quy tắc kính .menu (z-index 20) trong glass.css. */
 html body div.menu.tpk-pop{position:fixed;z-index:calc(var(--z-overlay) + 20);width:248px;min-width:0;padding:8px;border-radius:var(--r-menu);transform-origin:top left}
 .tpk-col::-webkit-scrollbar{display:none}
 .tpk-col button:focus-visible{outline:2px solid color-mix(in srgb,var(--accent) 50%,transparent);outline-offset:-2px}
 @media (prefers-reduced-motion:reduce){html body div.menu.tpk-pop{animation:none}
-}
-.tk-item.open .tk-chip,.tk-job .tk-chip{background:color-mix(in srgb,var(--text) 6%,transparent)}
-.tk-log li.say{color:var(--text)}
-/* Tin người dùng nhắn thêm cho việc đang chạy: phân biệt với bước của model. Ô nhập bỏ lề dưới chung của .field
-   (18px) để thẳng hàng với nút "Thêm vào việc". */
-.tk-log li.steer{color:var(--text);font-style:italic}
-.tk-steer{display:flex;gap:6px;align-items:center;margin-top:10px}
-.tk-steer .field{flex:1;min-width:0;margin:0}
-.tk-steer .btn{display:inline-flex;align-items:center;gap:6px;flex:none}
-.tk-prop.pending{box-shadow:0 0 0 1px color-mix(in srgb,var(--tk-warn) 45%,transparent),var(--gl-shadow-small),inset 1px 1.5px 2px -1px rgba(255,255,255,.7)}
-[data-theme="dark"] .tk-prop.pending{box-shadow:0 0 0 1px color-mix(in srgb,var(--tk-warn) 45%,transparent),var(--gl-shadow-small),inset 1px 1.5px 2px -1px rgba(255,255,255,.14)}
-.tk-prop-s{font-size:var(--fs-chat)}
-.tk-job .tk-acts .icon-btn{margin-left:auto}
-.tk-modal .modal-foot{flex-wrap:wrap}
-/* Điện thoại: ba nút không vừa một hàng; xếp dọc, nút chính ở trên, thay vì rớt lẻ một nút. */
-@media (max-width:520px){.tk-modal .modal-foot{flex-direction:column-reverse;align-items:stretch}
-  .tk-modal .modal-foot .btn{justify-content:center}}
-@media (max-width:640px){
-  .tk-comp-bar .btn.dark{margin-left:auto}
-  .tk-rerun.btn.sm>span:not(.art-spin){display:none}
 }
 .sk-fix.stale,.sk-fix.rejected,.sk-fix.reverted{opacity:.7}
 .sk-fix-h .sk-tag{margin-left:0}
@@ -446,9 +370,11 @@ html body .modal.pl-modal{background:var(--card)}
 .menu.pl-menu .menu-item:hover .pl-mic{background:var(--card);color:var(--text)}
 .menu.pl-menu.right .menu-item{gap:12px;padding-left:8px}
 .menu.pl-menu{--gl-fill:var(--card)}
-.tk-tabs .pl-seg{max-width:100%;overflow-x:auto;scrollbar-width:none}
 html body .pl-top{display:flex;align-items:center;gap:8px;margin:0 0 14px;flex-wrap:nowrap}
 .pl-top .pl-title{display:none}
+/* Thiếu chỗ thì ô tìm co lại, không phải hai thẻ: ở hộp Cài đặt 768px chữ của thẻ từng gãy làm hai dòng. */
+.pl-top .pl-seg{flex:none}
+.pl-top .pl-seg>button{white-space:nowrap}
 html body .pl-top .pl-search{flex:1 1 auto;width:auto;min-width:0;height:var(--ds-h);padding:0 13px;gap:8px;border-radius:var(--r-pill);background:color-mix(in srgb,var(--ds-plate) 60%,transparent);
   box-shadow:inset 0 0 0 1px var(--ds-line-2);color:var(--ds-faint)}
 html body .pl-top .pl-search input{font-size:var(--fs-2);color:var(--ds-ink);outline:0}
@@ -500,20 +426,21 @@ html body .pl-top .pl-scan{flex:none;height:var(--ds-h);padding:0 14px 0 12px;ga
 @media (max-width:640px){html body .pl-top .pl-scan+.pl-addw{margin-left:0}}
 /* Điện thoại hẹp: hai thẻ, Quét skill rác và Thêm vẫn một hàng. Bớt đệm và mũi tên của Thêm. */
 @media (max-width:480px){html body .pl-top .pl-add{padding:0 13px 0 10px}.pl-add>svg:last-child{display:none}}
+/* Trong hộp Cài đặt ở điện thoại chỉ còn chừng 240px: nút Thêm đứng cạnh ô tìm thay vì lẻ một hàng. */
+@media (max-width:480px){
+  html body .modal.settings .pl-top .pl-search{flex:1 1 120px}
+  html body .modal.settings .pl-top .pl-addw{order:6;margin-left:0}
+}
 @media (max-width:640px){.scan-pick .scan-dd{flex:1 1 100%}}
 .st-opt{--icon-line:clamp(1.1px,.109em,1.7px)}
 }
 @layer syn-over{
 /* Chuyển từ synchro-ds.css (B5 bước 10, tools/css-move.mjs): luật chỉ trúng phần tử của màn này, giữ thứ tự cũ (đứng trước luật riêng của tệp). */
 .st-layer:not(.on) *{animation-play-state:paused}
-html body .tk-page .tk-count{background:transparent;color:inherit;padding:0;min-width:0}
 /* Hết phần chuyển từ synchro-ds.css. */
 /* Chuyển từ globals.css (B5 bước 10, tools/css-move.mjs): luật chỉ trúng phần tử của màn này, giữ thứ tự cũ (đứng trước luật riêng của tệp). */
 .menu.pl-menu::before{background:var(--card)}
 .menu.pub-menu::before{background:var(--card)}
-.tk-dot.running{background:#d97706}
-.tk-dot.error{background:#dc2626}
-button.tk-chip.warn:hover{background:color-mix(in srgb,var(--tk-warn) 20%,transparent)}
 /* Hết phần chuyển từ globals.css. */
 /* B5: khai báo trước đây mang !important chỉ để thắng thứ tự. Lớp syn-over đứng sau syn nên các luật này thắng mọi luật thường của syn bất kể specificity; giữa chúng với nhau vẫn theo specificity rồi thứ tự. Sửa một luật ở trên thì tìm cùng selector ở đây. */
 .pl-search{margin:0}
@@ -524,23 +451,4 @@ button.tk-chip.warn:hover{background:color-mix(in srgb,var(--tk-warn) 20%,transp
 .pl-row2{padding:12px 12px 12px 16px;border-radius:0;border-bottom:0;background:transparent}
 html body .pl-row2:hover{background:var(--ds-hover)}
 .modal.settings .pl-top{padding-right:0}
-
-/* Autopilot: chấm trạng thái của từng lần chạy (ui/tasksui.tsx). Đang chạy: chấm cam thở (luật chung ở trên, không
-   vòng màu nào quanh chấm). Có đề xuất chờ duyệt: chấm cam "hỏi trước" có quầng, gợn ra ba lần rồi đứng. Xong mà chưa
-   đọc: dấu tích xanh tự vẽ nét, gợn một lần 800ms. Lỗi: chấm đỏ đứng yên. Chờ Chrome: vòng rỗng (luật ở syn-over bên
-   dưới vì luật màu nền cũ nằm ở lớp đó). */
-.tk-list .tk-item .tk-dot{position:relative}
-.tk-list .tk-item .tk-dot.ask{background:var(--ds-ask);
-  box-shadow:0 0 0 3px color-mix(in oklab,var(--ds-ask) 16%,transparent)}
-.tk-list .tk-item .tk-dot:is(.ask,:has(>.sy-tick))::after{content:"";position:absolute;inset:0;border-radius:50%;
-  box-shadow:0 0 0 1.5px currentColor;opacity:0;pointer-events:none;animation:sy-ping 2s var(--sy-ease-out) 3}
-.tk-list .tk-item .tk-dot.ask{color:var(--ds-ask)}
-.tk-list .tk-item .tk-dot:has(>.sy-tick){display:grid;place-items:center;width:12px;height:12px;margin:-2px;
-  background:none;color:var(--ds-ok)}
-.tk-list .tk-item .tk-dot:has(>.sy-tick)::after{animation-duration:.8s;animation-iteration-count:1}
-@keyframes sy-ping{from{opacity:.55;transform:scale(1)}to{opacity:0;transform:scale(2.4)}}
-.tk-list .tk-item .tk-dot.error{background:var(--ds-bad)}
-}
-@layer syn-over{
-.tk-list .tk-item .tk-dot.waiting{background:none;opacity:1;box-shadow:inset 0 0 0 1.5px var(--tk-warn)}
 }

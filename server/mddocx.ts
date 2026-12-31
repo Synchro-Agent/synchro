@@ -1,7 +1,8 @@
 // Tài liệu Markdown → tệp Word thật (.docx, chỉ chạy ở máy chủ). Trước đây "Word" là HTML đổi tên .doc: Word mở được nhưng biểu mẫu nộp tệp có thể từ chối.
 import "server-only";
-import { AlignmentType, BorderStyle, Document, ExternalHyperlink, HeadingLevel, ImageRun, LevelFormat, Packer, Paragraph, ShadingType, Table, TableCell, TableRow, TextRun, WidthType } from "docx";
+import { AlignmentType, BorderStyle, BuilderElement, Document, ExternalHyperlink, HeadingLevel, ImageRun, LevelFormat, Packer, Paragraph, type ParagraphChild, ShadingType, Table, TableCell, TableRow, TextRun, WidthType } from "docx";
 import type { DocBlock, Run } from "../ui/htmlblocks";
+import type { MathTree } from "../ui/mathtree";
 
 const FONT = "Calibri", MONO = "Consolas";
 // A4, lề 2,54 cm: vùng chữ 9026 twip (dùng chung cho độ rộng bảng, ảnh tối đa ~ 600 px).
@@ -17,8 +18,39 @@ function textRun(r: Run) {
     ...(r.u || r.href ? { underline: {} } : {}), ...(r.href ? { color: "0563C1" } : {}),
     ...(r.code ? { font: MONO, size: 20, shading: { type: ShadingType.CLEAR, color: "auto", fill: "F2F2F2" } } : {}) });
 }
-function runs(list: unknown) {
-  return (Array.isArray(list) ? (list as Run[]) : []).slice(0, 5000).map((r) => {
+// Công thức: cây do trình duyệt gửi (ui/mathtree.ts). Chỉ ghi các thẻ biết trước, đúng độ sâu; cây lạ thì trả null và tệp
+// giữ công thức dạng chữ.
+const MATH_TAGS = new Set(("acc accPr bar barPr begChr borderBox borderBoxPr cGp cGpRule chr count d dPr deg degHide den e "
+  + "endChr f fPr groupChr groupChrPr hideBot hideLeft hideRight hideTop lim limLoc limLow limUpp m mPr mc mcJc mcPr mcs mr "
+  + "nary naryPr num phant phantPr plcHide pos r rPr rad radPr sSub sSubSup sSup scr show strikeBLTR strikeH strikeTLBR sty "
+  + "sub subHide sup supHide t type vertJc").split(" ").map((t) => `m:${t}`));
+const MATH_FONT = () => new BuilderElement({ name: "w:rPr", children: [new BuilderElement({ name: "w:rFonts", attributes: {
+  ascii: { key: "w:ascii", value: "Cambria Math" }, hAnsi: { key: "w:hAnsi", value: "Cambria Math" } } })] });
+function mathNode(x: unknown, left: { n: number }, depth = 0): BuilderElement | null {
+  if (!Array.isArray(x) || !MATH_TAGS.has(x[0]) || depth > 80 || --left.n < 0) return null;
+  const [tag, val, ...kids] = x as MathTree;
+  if (tag === "m:t") {
+    return new BuilderElement({ name: tag, attributes: { space: { key: "xml:space", value: "preserve" } },
+      children: [str(kids[0], 5000)] as never[] });
+  }
+  const made = kids.map((k) => mathNode(k, left, depth + 1));
+  if (made.includes(null)) return null;
+  // Phông của chữ trong công thức đứng sau m:rPr và trước m:t.
+  if (tag === "m:r") made.splice(-1, 0, MATH_FONT());
+  return new BuilderElement({ name: tag, children: made as BuilderElement[],
+    ...(typeof val === "string" ? { attributes: { val: { key: "m:val", value: val.slice(0, 20) } } } : {}) });
+}
+/** alone: công thức đứng riêng một dòng, Word canh giữa và vẽ cỡ lớn. */
+function mathRun(r: Run, alone: boolean) {
+  const left = { n: 20_000 }, kids = (Array.isArray(r.m) ? r.m : []).map((x) => mathNode(x, left));
+  if (!kids.length || kids.includes(null)) return null;
+  const math = new BuilderElement({ name: "m:oMath", children: kids as BuilderElement[] });
+  return alone ? new BuilderElement({ name: "m:oMathPara", children: [math] }) : math;
+}
+function runs(list: unknown): ParagraphChild[] {
+  return (Array.isArray(list) ? (list as Run[]) : []).slice(0, 5000).map((r, _, all) => {
+    const math = r?.m && mathRun(r, !!r.d && all.length === 1);
+    if (math) return math as unknown as ParagraphChild;
     const href = str(r?.href, 2000);
     return /^(https?:|mailto:)/i.test(href) ? new ExternalHyperlink({ link: href, children: [textRun(r)] }) : textRun(r);
   });
@@ -50,7 +82,8 @@ export async function blocksToDocx(blocks: DocBlock[], title: string): Promise<B
       case "quote": children.push(new Paragraph({ spacing: { after: 120 }, indent: { left: 360 }, border: { left: { style: BorderStyle.SINGLE, size: 12, color: "CCCCCC", space: 8 } }, children: runs(b.runs) })); break;
       case "li": {
         const level = Math.max(0, Math.min(8, Number(b.level) || 0));
-        children.push(new Paragraph({ spacing: { after: 60 }, ...(b.ordered ? { numbering: { reference: "ol", level, instance: Number(b.list) || 0 } } : { bullet: { level } }), children: runs(b.runs) }));
+        children.push(new Paragraph({ spacing: { after: 60 }, ...(b.task ? { indent: { left: 360 + level * 360, hanging: 360 } }
+          : b.ordered ? { numbering: { reference: "ol", level, instance: Number(b.list) || 0 } } : { bullet: { level } }), children: runs(b.runs) }));
         break;
       }
       case "code": str(b.text).split("\n").forEach((l) => children.push(new Paragraph({ spacing: { after: 0 }, shading: { type: ShadingType.CLEAR, color: "auto", fill: "F6F6F6" }, children: [new TextRun({ text: l, font: MONO, size: 20 })] }))); children.push(new Paragraph({ spacing: { after: 60 }, children: [] })); break;

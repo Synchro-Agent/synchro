@@ -35,6 +35,14 @@ ok(D.SAME_WORDS.has("Synchro") && D.SAME_WORDS.has("Claude") && !D.SAME_WORDS.ha
 console.log("3. Câu có giá trị chèn (tf) và dịch ở máy chủ (trOn / tfOn)");
 const { "i18n-core": C } = await loadTs(["i18n-core"]);
 const EN = { map: { ...D.VI2EN, "{n} bước (thử)": "{n} step|{n} steps", "Gói {name} hết hạn (thử)": "Your {name} plan ran out" }, rules: D.RULES_EN };
+const VI = { map: D.EN2VI, rules: D.RULES_VI };
+ok(C.trWith(VI, "Đăng nhập lại ở Cài đặt → Providers.", "vi") === "Đăng nhập lại ở Cài đặt → Nhà cung cấp."
+  && C.trWith(VI, "Mở Providers", "vi") === "Mở Nhà cung cấp"
+  && C.trcWith(VI, "Mở Providers", "mức dùng", "vi") === "Mở Nhà cung cấp"
+  && C.tfWith(VI, "Xem {x} ở Cài đặt → Usage", { x: "→ Usage" }, "vi") === "Xem → Usage ở Cài đặt → Mức dùng",
+  "tiếng Việt chỉ đúng tên mục Cài đặt đang hiện ở menu", C.tfWith(VI, "Xem {x} ở Cài đặt → Usage", { x: "1" }, "vi"));
+ok(["Cài đặt → Khả năng", "Cài đặt → Chung", "Providers of maps", "Đăng nhập lại ở Settings → Providers"]
+  .every((x) => C.trWith(VI, x, "vi") === x), "chữ khác giữ nguyên");
 ok(C.tfWith(EN, "{n} bước (thử)", { n: 1 }, "en") === "1 step" && C.tfWith(EN, "{n} bước (thử)", { n: 4 }, "en") === "4 steps", "tf chọn số ít / số nhiều theo n", C.tfWith(EN, "{n} bước (thử)", { n: 4 }, "en"));
 ok(C.tfWith(EN, "Gói {name} hết hạn (thử)", { name: "Claude" }, "en") === "Your Claude plan ran out", "tf dịch nguyên mẫu rồi mới điền giá trị");
 ok(C.tfWith(undefined, "{n} bước (thử)", { n: 3 }, "vi") === "3 bước (thử)" && C.tfWith(undefined, "Gói {name} hết hạn (thử)", { name: "$&x" }, "vi") === "Gói $&x hết hạn (thử)", "tiếng Việt / chưa có từ điển: điền vào câu gốc (giá trị có $ vẫn nguyên)");

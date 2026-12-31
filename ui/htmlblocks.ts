@@ -1,8 +1,11 @@
 // Tài liệu đã hiện trong khung xem (Markdown đã dựng) → danh sách khối đơn giản để máy chủ tạo tệp Word thật (server/mddocx.ts). Chạy ở trình duyệt.
-export type Run = { t: string; b?: 1; i?: 1; u?: 1; s?: 1; code?: 1; href?: string; br?: 1 };
+import { mathTree, type MathTree } from "./mathtree";
+
+// m: công thức (t là bản LaTeX, dùng khi không dựng được); d: công thức đứng riêng một dòng.
+export type Run = { t: string; m?: MathTree[]; d?: 1; b?: 1; i?: 1; u?: 1; s?: 1; code?: 1; href?: string; br?: 1 };
 export type DocBlock =
   | { k: "h"; level: number; runs: Run[] } | { k: "p"; runs: Run[] } | { k: "quote"; runs: Run[] }
-  | { k: "li"; ordered: boolean; level: number; list: number; runs: Run[] }
+  | { k: "li"; ordered: boolean; level: number; list: number; runs: Run[]; task?: 1 }
   | { k: "code"; text: string } | { k: "hr" }
   | { k: "table"; rows: { head: boolean; cells: Run[][] }[] }
   // w: bề rộng tự nhiên (px) khi ảnh được dựng nét gấp đôi
@@ -21,6 +24,11 @@ function runsOf(n: Node, f: Omit<Run, "t"> = {}, out: Run[] = []): Run[] {
     if (c.nodeType !== 1) return;
     const e = c as Element, tag = tagOf(e);
     if (SKIP.test(tag) || BLOCK.test(tag) || tag === "IMG" || tag === "SVG") return;
+    if (tag === "MATH") {
+      const tex = e.querySelector("annotation")?.textContent ?? e.textContent ?? "";
+      out.push({ t: tex.trim(), m: mathTree(e), ...(e.getAttribute("display") === "block" ? { d: 1 as const } : {}) });
+      return;
+    }
     if (tag === "BR") { out.push({ t: "", br: 1, ...f }); return; }
     const g: Omit<Run, "t"> = { ...f };
     if (tag === "STRONG" || tag === "B") g.b = 1;
@@ -76,7 +84,8 @@ export function htmlToBlocks(root: Element): DocBlock[] {
         else if (el && (BLOCK.test(tagOf(el)) || tagOf(el) === "IMG" || tagOf(el) === "SVG")) others.push(el);
         else holder.appendChild(c.cloneNode(true));
       });
-      out.push({ k: "li", ordered, level: Math.min(level, 8), list: id, runs: trim(runsOf(holder)) });
+      out.push({ k: "li", ordered, level: Math.min(level, 8), list: id, runs: trim(runsOf(holder)),
+        ...(li.classList.contains("task") ? { task: 1 as const } : {}) });
       others.forEach((x) => walk(x, false));
       nested.forEach((x) => list(x, level + 1));
     });

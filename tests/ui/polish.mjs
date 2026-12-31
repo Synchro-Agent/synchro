@@ -384,10 +384,20 @@ for (const theme of THEMES) for (const size of SIZES) {
   });
   await step0("hop-thu", async () => {
     await go("autopilot"); await check("hop-thu"); await tabs("hop-thu");
-    await click(byText("button", /^(Tự đặt|Set up manually)/), "manual task"); await until(`!!document.querySelector(".modal textarea")`, 8000, "task editor"); await ready();
+    // Trang còn trống thì ô giao việc nằm sẵn ở giữa, không có nút Việc mới.
+    if (await ev(`!!document.querySelector(".au-top>.btn.dark")`)) {
+      await click(`document.querySelector(".au-top>.btn.dark")`, "new task");
+    }
+    await until(`!!document.querySelector(".auj-wr-b .btn.ghost")`, 8000, "task composer"); await ready();
     await check("viec-tu-dong-moi");
-    // Ô chọn của hộp thoại (Dropdown thay <select>): danh sách mở ra cũng được đo.
-    if (await ev(`!!document.querySelector(".modal .dd")`)) { await click(`document.querySelector(".modal .dd")`, "dropdown"); await ready(); await check("viec-tu-dong-o-chon"); await esc(); }
+    await click(`document.querySelector(".auj-wr-b .btn.ghost")`, "manual task");
+    await until(`!!document.querySelector(".auj-sheet textarea")`, 8000, "task sheet"); await ready();
+    await check("viec-tu-dong-tung-muc");
+    // Ô chọn của tờ việc: danh sách mở ra cũng được đo.
+    if (await ev(`!!document.querySelector(".auj-sheet .dd")`)) {
+      await click(`document.querySelector(".auj-sheet .dd")`, "dropdown"); await ready();
+      await check("viec-tu-dong-o-chon"); await esc();
+    }
     await esc();
   });
   await step0("bo-nao", async () => {

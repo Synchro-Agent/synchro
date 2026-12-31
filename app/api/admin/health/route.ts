@@ -10,6 +10,7 @@ import { agentAlive, wsConfigured } from "../../../../server/workspace";
 import { latencySummary } from "../../../../server/tracing";
 import { setTimeout as delay } from "node:timers/promises";
 import { mediaCaps, mediaCapsNow } from "../../../../server/fileproc/mediacaps";
+import { skillPickState } from "../../../../server/vecstore";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -37,7 +38,8 @@ export const GET = handle(async (req) => {
   const uptimeSec = Math.round(process.uptime());
   const mem = memReport();
   const loop = loopReport();
-  return Response.json({ ...snap, problems, media, agent, dns, build, uptimeSec, latency, mem, loop });
+  const skillPick = skillPickState();
+  return Response.json({ ...snap, problems, media, agent, dns, build, uptimeSec, latency, mem, loop, skillPick });
 });
 
 // { action: "mail_test", lang }: gửi thử tới chính email của quản trị viên và chờ kết quả (không cho nhập địa chỉ khác: nút này không phải công cụ gửi thư).
