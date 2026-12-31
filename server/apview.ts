@@ -1,5 +1,6 @@
 // Dữ liệu cho phần nhìn theo giờ của Autopilot: các lần đã chạy, kết quả gần nhất của từng việc, các giờ sắp chạy. Chỉ
 // đọc, không gửi chữ kết quả: trang vẽ vạch trên trục giờ, còn chữ đã có ở /api/autopilot.
+import "server-only";
 import { db } from "./authstore";
 import { fires } from "./schedule";
 import { inbox, inboxCount, listTasks, taskRuns, type InboxItem, type TaskRun } from "./tasks";
