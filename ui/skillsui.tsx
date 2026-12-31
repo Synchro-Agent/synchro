@@ -9,6 +9,7 @@ import { useApp } from "./store";
 import { BulkBar, BulkButton, BulkCheck, bulkRow, each, useBulk, type BulkAct } from "./bulk";
 import { getLang, locale, tf, tr } from "./i18n";
 import { diffLines } from "./md";
+import { MAX_FILE_BYTES } from "../shared/fileproc/types";
 import { slimSkillZip, tooLarge } from "./skillzip";
 import { PageBar, usePage } from "./pager";
 import { Spinner } from "./spinner";
@@ -44,7 +45,7 @@ const api = async (url: string, init?: RequestInit) => {
   return j;
 };
 // Dung lượng tối đa một gói skill tải lên (LIMITS.zip trong skillstore.ts): gói lớn hơn được lọc trong trình duyệt, chỉ giữ thư mục các skill.
-const SKILL_ZIP_MAX = 20 * 1024 * 1024;
+const SKILL_ZIP_MAX = MAX_FILE_BYTES;
 const fmt = (n: number) => (n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1048576).toFixed(1)} MB`);
 const ago = (iso: string) => new Date(iso).toLocaleDateString(locale(), { day: "numeric", month: "short" });
 // Dòng thông tin phụ của skill, theo ngôn ngữ giao diện (nằm trong data-notr nên tự dịch ở đây).
@@ -65,7 +66,8 @@ async function send(src: Src, dry: boolean, onWait?: () => void): Promise<{ prev
   const fd = new FormData(); fd.append("file", await slimSkillZip(src.file, SKILL_ZIP_MAX));
   if (dry) fd.append("dry", "1");
   if (src.pick !== undefined) fd.append("pick", src.pick);
-  return api("/api/skills", { method: "POST", body: fd });
+  const { stageForm } = await import("./chunkup");
+  return api("/api/skills", { method: "POST", body: await stageForm(fd, "skills") });
 }
 /** Kiểm tra (không lưu) rồi trả bản xem trước để người dùng duyệt trước khi bật. */
 export async function dryRunSkill(f: File): Promise<Preview> {

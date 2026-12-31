@@ -1,14 +1,14 @@
 "use client";
-// Gói skill tải lên quá lớn (vd. "Download ZIP" cả một repo: hyperframes-main.zip 143 MB, 11 nghìn tệp, trong đó các skill chỉ ~5 MB) bị
-// nginx chặn với lỗi 413 trước khi tới máy chủ. Trình duyệt mở gói ngay trên máy, chỉ giữ thư mục của các skill rồi mới tải lên.
+// Gói skill tải lên quá lớn (vd. "Download ZIP" cả một repo: hyperframes-main.zip 143 MB, 11 nghìn tệp, trong đó các skill chỉ ~5 MB)
+// vượt giới hạn mỗi tệp. Trình duyệt mở gói ngay trên máy, chỉ giữ thư mục của các skill rồi mới tải lên.
 // Lọc giống hệt máy chủ — "skill": parseUpload trong skillstore.ts (bỏ rác hệ điều hành và mọi thư mục ẩn: .git, .github…); "library":
 // addZipToPlugin trong plugins.ts (bỏ .git, node_modules, dist…; giữ .claude / .agents / .claude-plugin / .codex). Skill là thư mục có
 // SKILL.md (skill lồng trong skill khác thuộc skill ngoài); giữ nguyên đường dẫn nên danh sách skill để chọn và pick không đổi.
+import { MAX_FILE_BYTES } from "../shared/fileproc/types";
 import { tf } from "./i18n";
 
 const MB = 1024 * 1024;
-/** Giới hạn mỗi lần tải lên của nginx (client_max_body_size). */
-export const UPLOAD_MAX = 40 * MB;
+export const UPLOAD_MAX = MAX_FILE_BYTES;
 const size = (n: number) => `${(n / MB).toFixed(1)} MB`;
 export const tooLarge = () => tf("Tệp quá lớn để tải lên (tối đa {mb} MB mỗi lần).", { mb: UPLOAD_MAX / MB });
 

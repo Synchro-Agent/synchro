@@ -8,6 +8,7 @@ import crypto from "node:crypto";
 import JSZip from "jszip";
 import { measureZip, SKILL_ZIP_MAX } from "../scripts/zipguard.mjs";
 import { parse as parseYaml } from "yaml";
+import { MAX_FILE_BYTES } from "../shared/fileproc/types";
 import { db, DATA_DIR } from "./authstore";
 import { runner } from "./coderun";
 import { classify, dropTag, getTag, refine, userKey } from "./skillstudio";
@@ -15,8 +16,8 @@ import { classify, dropTag, getTag, refine, userKey } from "./skillstudio";
 export const ROOT = process.env.SKILLS_DIR ?? path.join(DATA_DIR, "skills");
 
 export const LIMITS = {
-  zip: 20 * 1024 * 1024,
-  unzipped: 100 * 1024 * 1024,
+  zip: MAX_FILE_BYTES,
+  unzipped: 200 * 1024 * 1024,
   files: 5000,        // số tệp tối đa mỗi skill (skill thật có thể kèm cả nghìn ảnh / biểu tượng mẫu); dung lượng giới hạn ở unzipped
   fileRead: 100_000, // ký tự tối đa trả cho model mỗi lần đọc
   bodyTokens: 5000,

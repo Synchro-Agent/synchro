@@ -163,7 +163,11 @@ function Detail({ p: sum, admin, onClose, onChange: up }: { p: PluginSummary; ad
     const fd = new FormData();
     setBusy("upload");
     // Gói lớn (cả repo): chỉ tải lên thư mục các skill, lọc như máy chủ (addZipToPlugin).
-    try { fd.append("file", await slimSkillZip(f, UPLOAD_MAX, "library")); const r = await api<{ added: string[]; plugins: PluginSummary[]; plugin: PublicPlugin }>("POST", `/api/plugins/${p.id}`, fd); app.say(`${tr("Added")} ${r.added.join(", ")}`); onChange(r); fire(); }
+    try { fd.append("file", await slimSkillZip(f, UPLOAD_MAX, "library"));
+      const { stageForm } = await import("./chunkup");
+      const r = await api<{ added: string[]; plugins: PluginSummary[]; plugin: PublicPlugin }>("POST",
+        `/api/plugins/${p.id}`, await stageForm(fd, "skills"));
+       app.say(`${tr("Added")} ${r.added.join(", ")}`); onChange(r); fire(); }
     catch (e) { app.say((e as Error).message); }
     setBusy("");
   };

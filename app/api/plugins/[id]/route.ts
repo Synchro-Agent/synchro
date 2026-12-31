@@ -1,4 +1,5 @@
 import { AuthError, bodyOf, handle, isAdmin, requireUser, sameOrigin } from "../../../../server/authstore";
+import { stagedForm } from "../../../../server/fileproc/staged";
 import { markRemoved } from "../../../../server/plugjob";
 import { addZipToPlugin, checkUpdate, getPlugin, listPlugins, pluginOwner, PluginError, removePlugin, removePluginSkills, setPlugin, setPref, updatePlugin, type StudioMode } from "../../../../server/plugins";
 
@@ -56,9 +57,12 @@ export const POST = handle(async (req: Request, ctx: Ctx) => {
   if (!a.manage) throw new AuthError("Chỉ quản trị viên mới cập nhật được plugin của tổ chức.", 403);
   try {
     if ((req.headers.get("content-type") ?? "").includes("multipart/form-data")) {
-      const f = (await req.formData()).get("file");
-      if (!(f instanceof File)) return Response.json({ error: "Thiếu file zip." }, { status: 400 });
-      const r = await addZipToPlugin(a.id, Buffer.from(await f.arrayBuffer()));
+      const { form, done } = await stagedForm(req, a.user.id);
+      const r = await (async () => {
+        const f = form.get("file");
+        return f instanceof File ? addZipToPlugin(a.id, Buffer.from(await f.arrayBuffer())) : null;
+      })().finally(done);
+      if (!r) return Response.json({ error: "Thiếu file zip." }, { status: 400 });
       return Response.json({ added: r.added, plugin: getPlugin(a.id, a.user.id), plugins: listPlugins(a.user.id) });
     }
     const b = await bodyOf(req);
