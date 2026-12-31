@@ -17,7 +17,8 @@ import { fetchIntro } from "./fetch-intro.mjs";
 const PORT = Number(process.env.PORT ?? 3200), MOCK_PORT = Number(process.env.MOCK_PORT ?? 4010), MCP_PORT = Number(process.env.MCP_PORT ?? 4011), WS_PORT = Number(process.env.WS_PORT ?? 4012), GH_PORT = Number(process.env.GH_PORT ?? 4013);
 // Workspace giả lập cho Synchro Code (khóa chỉ dùng trên máy này).
 const WS_SECRET = "mock-workspace-secret-for-dev-only-0123456789";
-const DATA = path.resolve("data-mock");
+// MOCK_DATA: thư mục dữ liệu khác, khi data-mock/ đang thuộc về một lần chạy khác (khóa API trong đó trỏ tới cổng của nó).
+const DATA = path.resolve(process.env.MOCK_DATA ?? "data-mock");
 // Tài khoản quản trị chỉ tồn tại trong data-mock/ trên máy này.
 const ADMIN = { email: "admin@synchro.test", password: "synchro-mock-123", fullName: "Quản trị thử nghiệm" };
 const B = `http://localhost:${PORT}`, M = `http://127.0.0.1:${MOCK_PORT}`;

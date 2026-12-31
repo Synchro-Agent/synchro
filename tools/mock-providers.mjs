@@ -853,6 +853,11 @@ async function handler(req, res) {
     return send(res, 200, { text: MEETING_TEXT });
   }
 
+  // Chép lời ElevenLabs Scribe: câu trả lời kèm số byte đã nhận, để bài thử biết tệp tới nơi đủ.
+  if (p === "/elevenlabs/v1/speech-to-text" && req.method === "POST") {
+    return send(res, 200, { language_code: "vi", text: `Nghe ${(req.__raw ?? "").length} byte. ${MEETING_TEXT}`, words: [] });
+  }
+
   // Cloudflare Turnstile siteverify (TURNSTILE_VERIFY_URL): như khóa thử của Cloudflare. Khóa bí mật 1x…AA luôn đạt, 2x…AB luôn trượt, 3x…AA báo mã đã dùng.
   // Mã "XXXX.DUMMY.TOKEN.XXXX" là mã giả mà khóa site thử của Cloudflare trả cho trình duyệt; "bad" luôn trượt. Mỗi mã chỉ đạt một lần (như thật).
   if (p === "/turnstile/v0/siteverify" && req.method === "POST") {
