@@ -170,7 +170,7 @@ export function CommandPalette({ chats, projects, cmds, go, seed, onClose }: {
       // hit: câu tìm khớp một skill nằm trong thư viện, không khớp tên thư viện: hiện tên skill, kèm thư viện chứa nó.
       for (const l of [...rem.libs, ...catLibs]) {
         add({ key: `lib:${l.name}:${l.hit ?? ""}`, group: "Skill và thư viện", label: l.hit ?? l.name,
-          sub: `${tr("Thư viện")} · ${l.hit ? l.name : `${l.skillCount} skill`}`, icon: <I.Plugins size={16} />,
+          sub: `${tr("Thư viện")} · ${l.hit ? l.name : tr(`${l.skillCount} skill`)}`, icon: <I.Plugins size={16} />,
           run: () => go.skillHub(l.hit ?? l.name) });
       }
     }

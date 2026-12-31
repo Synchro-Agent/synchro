@@ -20,6 +20,7 @@ import { ColorField } from "./colorpick";
 import { type Chat, useApp, usePref } from "./store";
 import { keepDraft, readDraft } from "./formdraft";
 import { getLang, locale, tf, tr, trc } from "./i18n";
+import { useFitPlaceholder } from "./phfit";
 import { brainFrameEn } from "../shared/brainframe";
 import { modelName } from "./models";
 import { maxW } from "./breakpoints";
@@ -89,6 +90,14 @@ const KIND_ICON: Partial<Record<Kind, (p: { size?: number }) => React.ReactNode>
 const KindIcon = ({ k, size = 16 }: { k: Kind; size?: number }) => { const Ic = KIND_ICON[k]; return Ic ? <span className="bw-ki" aria-hidden><Ic size={size} /></span> : <span className="bw-ki" aria-hidden>#</span>; };
 const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/gi, "d").toLowerCase().trim();
 const dateStr = (ms: number) => new Date(ms).toLocaleDateString(locale(), { day: "numeric", month: "short", year: "numeric" });
+// Chữ đi sau số đếm (chân đồ thị, Cài đặt → Bộ não): tiếng Anh cần số ít khi đúng một ("1 topic").
+const COUNT = {
+  notes: (n?: number) => (n === 1 ? trc("ghi chú", "một, số đếm bộ não") : tr("ghi chú")),
+  links: (n?: number) => (n === 1 ? trc("liên kết", "một, số đếm bộ não") : trc("liên kết", "số đếm bộ não")),
+  chats: (n?: number) => (n === 1 ? trc("đoạn chat đã học", "một, số đếm bộ não") : tr("đoạn chat đã học")),
+  topics: (n?: number) => (n === 1 ? trc("chủ đề", "một, số đếm bộ não") : trc("chủ đề", "số đếm bộ não")),
+  entities: (n?: number) => (n === 1 ? trc("tên riêng", "một, số đếm bộ não") : trc("tên riêng", "số đếm bộ não")),
+};
 const timeStr = (ms: number) => new Date(ms).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" });
 const HUB_TITLE = "Bộ não";
 const slug = (s: string) => fold(s).replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "");
@@ -1012,6 +1021,7 @@ export function BrainWorkspace({ initial, onInitial, sideOpen = true, onSide, wo
   }, [q, ver]);
   // Phím tắt: ⌘/Ctrl+[ ] lùi / tiến, "/" để tìm.
   const search = useRef<HTMLInputElement>(null);
+  const findPh = useFitPlaceholder(search, ["Tìm trong bộ não", "Tìm kiếm…"]);
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key === "[") { e.preventDefault(); setHist((h) => ({ ...h, i: Math.max(0, h.i - 1) })); }
@@ -1095,7 +1105,7 @@ export function BrainWorkspace({ initial, onInitial, sideOpen = true, onSide, wo
           <div className={`bw-find ${findOpen ? "open" : ""}`} ref={findRef}>
             <I.Search size={16} />
             <input ref={search} value={q} onChange={(e) => { setQ(e.target.value); setSel(0); setFindOpen(true); }} onFocus={() => setFindOpen(true)} onKeyDown={findKey}
-              placeholder={tr("Tìm trong bộ não")} aria-label={tr("Tìm trong bộ não")} role="combobox" aria-expanded={findOpen} aria-controls="bw-find-list" />
+              placeholder={tr(findPh)} aria-label={tr("Tìm trong bộ não")} role="combobox" aria-expanded={findOpen} aria-controls="bw-find-list" />
             {!q && <kbd>/</kbd>}
             {q && <button className="bw-find-x" aria-label={tr("Xóa ô tìm")} onClick={() => { setQ(""); search.current?.focus(); }}><I.X size={12} /></button>}
             {findOpen && (
@@ -1176,7 +1186,9 @@ export function BrainWorkspace({ initial, onInitial, sideOpen = true, onSide, wo
             <BrainGraph data={g} gs={gs} cutoff={cut} active={null} height="100%" onOpen={(t) => open(t)} onBg={() => setPanel(false)} />
             <button className={`bw-gear ${panel ? "on" : ""}`} aria-expanded={panel} onClick={() => setPanel(!panel)}><I.Sliders size={16} />{tr("Tùy chỉnh")}</button>
             {panel && <GraphPanel gs={gs} set={setGs} onAnimate={animate} onClose={() => setPanel(false)} />}
-            {s && <div className="bw-count"><span><b>{s.notes}</b>{tr("ghi chú")}</span><span><b>{s.links}</b>{trc("liên kết", "số đếm bộ não")}</span><span><b>{s.topics}</b>{trc("chủ đề", "số đếm bộ não")}</span><span><b>{s.entities}</b>{trc("tên riêng", "số đếm bộ não")}</span></div>}
+            {s && <div className="bw-count"><span><b>{s.notes}</b>{COUNT.notes(s.notes)}</span>
+              <span><b>{s.links}</b>{COUNT.links(s.links)}</span><span><b>{s.topics}</b>{COUNT.topics(s.topics)}</span>
+              <span><b>{s.entities}</b>{COUNT.entities(s.entities)}</span></div>}
           </div>
           {tab === "note" && at ? <div className="bw-reader"><NoteView key={`${at.title}`} title={at.title} sub={at.sub} exists={exists} onOpen={open} onChanged={() => void load()} onLoaded={setCur} /></div>
             : tab === "bases" ? <div className="bw-pad"><Bases onOpen={open} version={ver} /></div> : tab === "activity" ? <div className="bw-pad"><Activity onOpen={open} version={ver} /></div> : null}
@@ -1208,11 +1220,11 @@ export function BrainSettings({ memory }: { memory: React.ReactNode }) {
       <h3 style={{ marginTop: 0 }}>{tr("Bộ não")}</h3>
       <p className="d" style={{ margin: "-4px 0 12px" }}>{tr("Sau mỗi đoạn chat, Synchro tự rút ra phần tinh túy và nối nó vào bộ não chung: trang chủ đề, tên riêng, chân dung của bạn, các đoạn chat liên quan. Định kỳ nó tự gộp điều trùng, tự nối liên kết, xếp chủ đề vào bản đồ và tự cập nhật Hướng dẫn cho Synchro. Claude, ChatGPT, Gemini, Grok và DeepSeek là các bán cầu dùng chung bộ não này. Bộ não lưu trên máy chủ của bạn.")}</p>
       {(s || wait) && <div className="bn-stats" aria-busy={wait}>
-        <span><b>{s?.notes ?? "–"}</b>{tr("ghi chú")}</span>
-        <span><b>{s?.links ?? "–"}</b>{trc("liên kết", "số đếm bộ não")}</span>
-        <span><b>{s?.chats ?? "–"}</b>{tr("đoạn chat đã học")}</span>
-        <span><b>{s?.topics ?? "–"}</b>{trc("chủ đề", "số đếm bộ não")}</span>
-        <span><b>{s?.entities ?? "–"}</b>{trc("tên riêng", "số đếm bộ não")}</span>
+        <span><b>{s?.notes ?? "–"}</b>{COUNT.notes(s?.notes)}</span>
+        <span><b>{s?.links ?? "–"}</b>{COUNT.links(s?.links)}</span>
+        <span><b>{s?.chats ?? "–"}</b>{COUNT.chats(s?.chats)}</span>
+        <span><b>{s?.topics ?? "–"}</b>{COUNT.topics(s?.topics)}</span>
+        <span><b>{s?.entities ?? "–"}</b>{COUNT.entities(s?.entities)}</span>
         {/* Luôn có ô này, kể cả bằng 0: thêm bớt một ô thì cả hàng đổi bề ngang, chữ xuống dòng và đẩy phần dưới. */}
         <span className={s?.pending ? "wait" : ""}><b>{s?.pending ?? "–"}</b>{trc("đang học", "số đếm bộ não")}</span>
       </div>}

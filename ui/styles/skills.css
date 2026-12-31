@@ -15,7 +15,7 @@
   box-shadow:inset 0 0 0 1px var(--ds-line-2);white-space:nowrap}
 .st-prog{position:absolute;left:14px;right:14px;bottom:0;height:2px;border-radius:2px;background:var(--ds-line);overflow:hidden}
 @keyframes st-prog{from{transform:scaleX(0)}to{transform:scaleX(1)}}
-.st-stage{position:relative;min-height:296px;background-color:var(--ds-sunken);
+.st-stage{position:relative;min-height:296px;container:st-stage/inline-size;background-color:var(--ds-sunken);
   background-image:radial-gradient(circle at 1px 1px,color-mix(in srgb,var(--ds-ink) 13%,transparent) 1px,transparent 1.3px);background-size:16px 16px;background-position:8px 8px}
 .st-scene{width:100%;height:100%;display:block;overflow:visible}
 .st-foot{position:absolute;left:24px;right:20px;bottom:16px;display:flex;align-items:center;justify-content:space-between;gap:12px}
@@ -23,7 +23,8 @@
 .st-cap span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .st-capb{height:28px;padding:0 8px;margin-left:-8px;border-radius:var(--r-pill);cursor:pointer;background:none;border:0;font:inherit;font-size:var(--fs-1);color:var(--ds-muted)}
 .st-capb span{white-space:normal;text-align:left;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-@media (max-width:520px){.st-capb{height:auto;min-height:28px;padding:4px 8px}}
+.st-capb .st-capx{display:inline}
+@container st-stage (max-width:470px){.st-capb .st-capx{display:none}}
 .st-shelf{display:flex;flex-direction:column;gap:10px;max-height:min(720px,calc(100dvh - 48px))}
 .st-shelf .d{margin:0}
 .st-shelf-list{flex:1;min-height:160px;overflow:auto;display:flex;flex-direction:column;gap:2px}

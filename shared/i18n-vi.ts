@@ -997,7 +997,6 @@ Object.assign(EN2VI, {
   "Your administrator has not allowed your account to use your own Chrome with Synchro.": "Quản trị viên chưa cho phép tài khoản của bạn dùng Chrome của bạn với Synchro.",
   "Your administrator has not enabled a browser for your account: Synchro's own browser needs Levitate and Cloud sandbox, and your own Chrome needs Your Chrome.": "Quản trị viên chưa bật trình duyệt nào cho tài khoản của bạn: trình duyệt của Synchro cần Levitate và Sandbox đám mây, còn Chrome của bạn cần quyền Chrome của người dùng.",
 });
-Object.assign(EN2VI, { "Paste a git repository link (GitHub, GitLab…)": "Dán link repo git (GitHub, GitLab…)", "Paste a git repository link": "Dán link repo git" });
 
 // Chạy code ra mọi trang web công khai (Cài đặt → Khả năng).
 Object.assign(EN2VI, {
@@ -1038,7 +1037,8 @@ Object.assign(EN2VI, {
 });
 
 // Dồn từ i18n-dict.ts khi gộp nhánh.
-Object.assign(EN2VI, { "Paste a git repository link (GitHub, GitLab…)": "Dán link repo git (GitHub, GitLab…)", "Paste a git repository link": "Dán link repo git" });
+Object.assign(EN2VI, { "Paste a git repository link (GitHub, GitLab…)": "Dán link repo git (GitHub, GitLab…)",
+  "Paste a git repository link": "Dán link repo git", "Git repository link": "Link repo git" });
 Object.assign(EN2VI, {
   "Reach the whole public web": "Truy cập mọi trang web công khai",
   "Code can also download images, fonts and data from any public website and call public APIs, not just package registries. Addresses inside the server and private networks stay blocked.": "Code tải được cả ảnh, phông chữ, dữ liệu từ mọi trang web công khai và gọi API công khai, không chỉ kho thư viện. Địa chỉ bên trong máy chủ và mạng riêng vẫn bị chặn.",

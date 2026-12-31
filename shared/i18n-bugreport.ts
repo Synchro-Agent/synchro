@@ -40,7 +40,7 @@ export const BUG_VI2EN: Record<string, string> = {
   "Tối đa 6 ảnh mỗi báo lỗi.": "Up to 6 images per report.",
   "Hãy mô tả lỗi bạn gặp.": "Please describe the problem.",
   "Tiêu đề ngắn": "Short title", "(không bắt buộc)": "(optional)",
-  "Ví dụ: Nút Gửi không phản hồi": "e.g. The Send button does nothing",
+  "Ví dụ: Nút Gửi không phản hồi": "e.g. Send does nothing",
   "Chuyện gì đã xảy ra?": "What happened?",
   "Bạn đang làm gì, Synchro đã làm gì khác với bình thường…":
     "What were you doing, and what did Synchro do differently from usual…",

@@ -552,6 +552,10 @@ export const RULES_EN: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^Xóa (\d+) mục đã chọn$/, (m) => `Delete ${m[1]} selected`],
   // Nhãn thời gian ("Cập nhật" đơn lẻ là động từ trên nút, ở đây là "đã cập nhật").
   [/^Cập nhật (vừa xong|\d+ (?:phút|giờ|ngày) trước)$/, (m) => `Updated ${m[1] === "vừa xong" ? "just now" : m[1].replace(/^(\d+) (phút|giờ|ngày) trước$/, (_, n, u) => `${n}${u === "phút" ? "m" : u === "giờ" ? "h" : "d"} ago`)}`],
+  [/^, gồm ([\d.,]+) skill Synchro tự nhận diện$/, (m) => `, including ${m[1]} Synchro detected automatically`],
+  // Ngày ở trang pháp lý ("26/12/2026"): tiếng Anh ghi tên tháng như mọi ngày khác, 05/12 không bị đọc thành tháng 5.
+  [/^Cập nhật lần cuối: (\d{1,2})\/(\d{1,2})\/(\d{4})$/, (m) => "Last updated: "
+    + new Date(+m[3], +m[2] - 1, +m[1]).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })],
   [/^Cập nhật (.+)$/, (m) => "Updated " + m[1]],
   [/^(\d+) giờ trước$/, (m) => `${m[1]}h ago`],
   [/^(\d+) ngày trước$/, (m) => `${m[1]}d ago`],

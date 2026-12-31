@@ -16,6 +16,8 @@ type Item = { k: StudioKey; name: string; desc: string; lib?: Lib | null };
 const API_KEY: Record<StudioKey, string> = { doc: "docs", slides: "slides", design: "design" };
 // Nói rõ số đếm gồm cả skill tự nhận diện, không để người xem tưởng đó là thư viện chọn lọc.
 const countText = (l: Lib) => (l.autoTotal ? `${fmtCount(l.skills)} skill, gồm ${fmtCount(l.autoTotal)} skill Synchro tự nhận diện` : `${fmtCount(l.skills)} skill`);
+// Phần tách riêng để khung hẹp ẩn được (skills.css): cả câu thì bị cắt thành "6 skill, gồm 1…" và đè lên hình.
+const autoText = (l: Lib) => `, gồm ${fmtCount(l.autoTotal!)} skill Synchro tự nhận diện`;
 const LOOP = 7200;
 const ICON: Record<StudioKey, (p: { size?: number }) => React.JSX.Element> = { doc: I.Article, slides: I.Slides, design: I.PenNib };
 const GO: Record<StudioKey, string> = { doc: "Tạo tài liệu", slides: "Tạo trang trình bày", design: "Tạo thiết kế" };
@@ -117,7 +119,9 @@ export function Studio({ items, onCreate }: { items: Item[]; onCreate: (k: Studi
       <div className="st-stage">
         {items.map((t) => <div key={`${t.k}-${runs[t.k]}`} className={`st-layer ${act === t.k ? "on" : ""}`}><StudioScene k={t.k} /></div>)}
         <div className="st-foot">
-          {cur.lib ? <button className="st-cap st-capb" onClick={() => setShelf(cur.k)} title="Xem và tìm skill của mục này"><I.Plugins size={14} /><span className="st-capt">{`${countText(cur.lib)}`}</span></button> : <span className="st-cap" />}
+          {cur.lib ? <button className="st-cap st-capb" onClick={() => setShelf(cur.k)} title="Xem và tìm skill của mục này"><I.Plugins size={14} /><span className="st-capt">
+            {`${fmtCount(cur.lib.skills)} skill`}{cur.lib.autoTotal ? <span className="st-capx">{autoText(cur.lib)}</span> : null}
+            </span></button> : <span className="st-cap" />}
           <button className="btn dark st-go" onClick={() => onCreate(cur.k)}>{GO[cur.k]}<I.ArrowRight size={16} /></button>
         </div>
       </div>
