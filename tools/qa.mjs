@@ -6,6 +6,7 @@
 //      --smoke: bộ ngắn (SMOKE), chạy sau mỗi thay đổi; không thay cho lần chạy đủ trước khi deploy.
 import { spawn } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 
 // Mỗi bộ: [tên, tệp, biến môi trường thêm (tùy chọn)]: một tệp chạy nhiều lần với biến khác nhau (vd. THEME sáng / tối) là nhiều bộ.
 // Bộ API chạy trước: các bộ giao diện để lại việc chạy nền ở máy chủ (đặt tên đoạn chat, hội đồng phản biện…) gọi model giả lập liên tục,
@@ -121,8 +122,20 @@ const run = (file, env = {}) => new Promise((ok) => {
   p.on("close", (code) => ok({ code, out }));
 });
 
+// Lựa chọn hiển thị đi theo tài khoản: bộ trước để giao diện tối thì bộ sau, mở Chrome mới bằng cùng tài khoản quản trị
+// thử nghiệm, sẽ nhận giao diện tối. Mỗi bộ bắt đầu từ mặc định.
+const MOCK_DB = process.env.MOCK_DB ?? "data-mock/synchro.db";
+const resetPrefs = () => {
+  if (!existsSync(MOCK_DB)) return;
+  const db = new (createRequire(import.meta.url)("better-sqlite3"))(MOCK_DB);
+  db.pragma("busy_timeout = 5000");
+  db.exec("DELETE FROM user_prefs");
+  db.close();
+};
+
 const res = [];
 for (const [name, file, env] of suites) {
+  resetPrefs();
   console.log(`\n████ ${name} (${file})`);
   const t = Date.now();
   const { code, out } = await run(file, env);

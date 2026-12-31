@@ -13,8 +13,21 @@ export async function login(base, email = "admin@synchro.test", password = "sync
   const cookie = (r.headers.getSetCookie?.() ?? []).find((c) => c.startsWith("synchro_session="))?.split(";")[0];
   if (!cookie) throw new Error("login failed");
   const uid = (await (await fetch(base + "/api/auth/me", { headers: { cookie } })).json()).user.id;
+  freshPrefs(uid);
   return { cookie, uid };
 }
+
+/** Cơ sở dữ liệu của máy giả lập, chỉ khi chạy trên máy này. */
+function mockDb(run) {
+  const file = process.env.MOCK_DB ?? "data-mock/synchro.db";
+  if (!existsSync(file)) return;
+  const db = new (createRequire(`${process.cwd()}/package.json`)("better-sqlite3"))(file);
+  db.pragma("busy_timeout = 5000");
+  try { run(db); } finally { db.close(); }
+}
+/** Quên lựa chọn hiển thị mà tài khoản đang giữ: bộ kiểm trước để lại giao diện tối hay tiếng Anh thì bộ này, mở bằng
+ *  hồ sơ Chrome mới, sẽ nhận về đúng như một máy mới của cùng người đó. */
+export const freshPrefs = (uid) => mockDb((db) => db.prepare("DELETE FROM user_prefs WHERE user_id = ?").run(uid));
 
 /** Model bằng khóa API của máy giả lập: trả lời có artifact, câu trả lời đoán trước được. Ở chế độ Tự động, máy chủ chọn
  *  theo gói mà bộ kiểm trước để lại trên tài khoản quản trị (CLI giả lập chỉ nhắc lại câu hỏi). */
@@ -23,14 +36,8 @@ export const API_MODEL = "anthropic/claude-sonnet-5-5";
 export const pinModel = (uid, key = API_MODEL) =>
   `try { localStorage.setItem(${JSON.stringify(`u:${uid}:model`)}, ${JSON.stringify(key)}); } catch {}`;
 /** Mức dùng của tài khoản về 0 (chỉ data-mock của máy này): bộ kiểm chạy trước dùng hết hạn mức thì lượt nào cũng bị chặn. */
-export function freshUsage(uid) {
-  const file = process.env.MOCK_DB ?? "data-mock/synchro.db";
-  if (!existsSync(file)) return;
-  const db = new (createRequire(`${process.cwd()}/package.json`)("better-sqlite3"))(file);
-  db.pragma("busy_timeout = 5000");
-  db.prepare("DELETE FROM usage_events WHERE user_id = ?").run(uid);
-  db.close();
-}
+export const freshUsage = (uid) =>
+  mockDb((db) => db.prepare("DELETE FROM usage_events WHERE user_id = ?").run(uid));
 
 /** Chrome ẩn riêng cho một lượt đo dài: cổng do Chrome tự chọn, hồ sơ riêng theo tiến trình, tắt theo bài kiểm.
  *  Cổng cố định thì một Chrome sót lại từ lần chạy hỏng trước vẫn giữ cổng: bài sau gắn nhầm vào nó, mang theo phiên
