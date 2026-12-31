@@ -265,6 +265,28 @@ try {
     ok(asked() === was && await t.ev("window.__same") === 1, "bấm qua lại liên tục không hỏi dồn", [was, asked()]);
   });
 
+  await step("16. Điện thoại: tắt micro khi gọi, một nút kết thúc, đổi tệp thì tiếng cũ dừng", async () => {
+    const low = () => t.ev(`[...document.querySelectorAll(".sx-low button")].map((b) => b.innerText || b.ariaLabel)`);
+    await t.size(390, 844);
+    await show(lab, "tro-chuyen");
+    // Micro mở mãi chưa xong: cuộc gọi đứng ở bước nối, đủ để thấy các nút.
+    await t.ev("navigator.mediaDevices.getUserMedia = () => new Promise(() => {}), 1");
+    await lab.press("Gọi thử", ".sx-act"); await sleep(400);
+    ok((await low()).filter((x) => x === "Kết thúc").length === 1, "một nút kết thúc", await low());
+    await lab.press("Tắt micro", ".sx-low"); await sleep(200);
+    ok((await low()).includes("Bật micro"), "tắt rồi thì nút thành Bật micro", await low());
+    await show(lab, "phoi-giong");
+    ok(await has("Chọn giọng gốc ở Tùy chỉnh trước", ".sx-low"), "nút mờ có lý do", await lab.text(".sx-low"));
+    await t.size(1440, 900);
+    await show(lab, "doi-giong");
+    const stop = () => t.ev(`!!document.querySelector('.sx-play[aria-label="Tạm dừng"]')`);
+    if (!await stop()) { await t.ev(`document.querySelector(".sx-play").click()`); await sleep(300); }
+    ok(await stop(), "bản mới đang phát");
+    await lab.file("tep-khac.m4a", 12); await sleep(400);
+    ok(!await stop() && await t.ev(`![...document.querySelectorAll("audio")].some((a) => !a.paused)`),
+      "đổi tệp: tiếng của tệp trước dừng");
+  });
+
   await step("14. Bố cục: mọi trạng thái ở ba bề rộng, không tràn, không đè, không cắt chữ", async () => {
     const all = [];
     for (const k of Object.keys(STATES)) {

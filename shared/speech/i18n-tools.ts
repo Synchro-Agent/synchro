@@ -180,6 +180,7 @@ export const TOOLS_VI2EN: Record<string, string> = {
   "Tả điều cần đổi: trẻ hơn, trầm hơn": "Describe the change: younger, deeper",
   "Chọn giọng gốc ở Tùy chỉnh trước.": "Choose the voice to start from in Settings first.",
   "Đổi giọng có sẵn thành giọng mới": "Turn a voice you have into a new one",
+  "Đổi ‹Speech›": "Convert",
   "Giọng bạn cần nghe thế nào?": "How should the voice sound?",
   "Âm thanh ‹Speech›": "Audio", "Hình ảnh ‹Speech›": "Image",
   "Giọng của tôi": "My voice",
@@ -227,7 +228,7 @@ export const TOOLS_VI2EN: Record<string, string> = {
 
   // Báo trạng thái, hỏi lại, và chữ của các mảnh dùng chung
   "Đang ghi ‹Speech›": "Recording", "AI đang viết đoạn văn cho bạn đọc": "AI is writing a passage for you to read",
-  "Đọc tiếng Anh": "Read in English", "Đọc tiếng Việt": "Read in Vietnamese", "Lời tả bản nhạc": "Music description",
+  "Đọc tiếng Anh": "In English", "Đọc tiếng Việt": "In Vietnamese", "Lời tả bản nhạc": "Music description",
   "Từ của tôi": "My words",
   "Bật được tối đa ba từ điển. Tắt bớt một cái.": "Up to three dictionaries can be on. Turn one off first.",
   "Cất từ điển “{name}”?": "Archive the dictionary “{name}”?",

@@ -48,7 +48,9 @@ export type DeckProps = {
   keep?: "word" | "time" | "none";
   drop?: DropProps | null;
   /** Nút tròn là nút thu: ghi âm, chép trực tiếp, cuộc gọi. */
-  rec?: { on: boolean; label: string; icon: string; onClick: () => void; title?: string; time?: string } | null;
+  rec?: { on: boolean; label: string; icon: string; onClick: () => void; title?: string; time?: string;
+    /** Nút chính của màn cũng dừng: ở điện thoại hai nút sát nhau nên chỉ giữ nút chính. */
+    twin?: boolean } | null;
   /** Tên chung thay cho tên của làn. */
   title?: string;
   /** Việc thêm ở đầu máy. */
@@ -322,8 +324,10 @@ function Table(v: View & { inFull?: boolean }) {
   const status = rec?.time ?? (act?.run ? trc("Đang tạo", "Speech") : act?.err ? trc("Không tạo được", "Speech")
     : bad ? tr("Không phát được bản này") : null);
   const gear = !rec && ready(act);
+  // Chỉ chạy cùng khi máy phát đang giữ một làn ở đây: tiếng của tệp trước không được vẽ lên tệp mới.
+  const joint = tall && v.keep !== "none" && rows.some((l) => !!l.src && l.src === now.src);
   const wave = (l: Lane, on: boolean, o: { big?: boolean; only?: [number, number][] } = {}) =>
-    (l.err ? <Failed lane={l} big={o.big} /> : <Wave lane={l} max={max} on={on} together={tall && v.keep !== "none"}
+    (l.err ? <Failed lane={l} big={o.big} /> : <Wave lane={l} max={max} on={on} together={joint}
       {...o}
       onPick={() => pick(l.id)} onLearn={learn} />);
   const label = (l: Lane, on: boolean, n: string, s?: string) => (
@@ -425,8 +429,8 @@ function Bar(v: View & { onFull: () => void }) {
   const { rows, act, play, rec, learn, pick } = v;
   const l = rows.find((x) => x.run || x.err) ?? act;
   return (
-    <div className="sx-deck one">
-      <PlayButton act={act} rec={rec} play={play} />
+    <div className={`sx-deck one ${rec?.twin ? "solo" : ""} ${v.actions ? "act" : ""}`}>
+      {!rec?.twin && <PlayButton act={act} rec={rec} play={play} />}
       {l ? (l.err ? <Failed lane={l} big /> : <Wave lane={l} max={0} on={l.id === act?.id} ownTime
         onPick={() => pick(l.id)} onLearn={learn} />)
         : <span className="cut mut">{rec?.title}</span>}
@@ -435,6 +439,7 @@ function Bar(v: View & { onFull: () => void }) {
             <Clock lane={l} sec={l.sec ?? 0} one />{rows.length > 1 && <em className="num">{rows.length}</em>}
             <PhIcon ph="caret-up" size={16} /></button>
         : <span className="num mut">{rec?.time}</span>}
+      {v.actions}
     </div>
   );
 }

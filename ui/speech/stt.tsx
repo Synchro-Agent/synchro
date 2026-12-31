@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { usePref } from "../store";
 import { copySay } from "../copytext";
 import { getLang, tf, tr, trc } from "../i18n";
+import { Spinner } from "../spinner";
 import { EDIT_IDEAS, STT_CREDIT_PER_MIN } from "../../shared/speech/data";
 import { fmtDur, langLabel, post, saveText, type Item } from "./client";
 import { Area, Find, H2, LangRow, Line, Pick, Pill, Pills, Row, Seg, Slider, Toggle } from "./controls";
@@ -14,7 +15,7 @@ import { KeyTermsRow, useKeyTerms } from "./keyterms";
 import { lateSave } from "./latesave";
 import { Failed, Recent, fileUrl, itemLane, readItem, sendForm, useFileSec, useJob, useMade } from "./made";
 import { perMin, priceFor, setFields, useModel } from "./choose";
-import { player } from "./player";
+import { hush, player } from "./player";
 import { useGift } from "./place";
 import { Script } from "./script";
 import { In, Screen, type ActProps } from "./shell";
@@ -53,13 +54,14 @@ function FileTool({ say }: ToolProps) {
   };
   const load = (it: Item) => { readItem<Transcript>(it.id).then(show,
     (e: Error) => { made.setActive(""); say(e.message); }); };
-  const take = (f: File) => { setUrl(""); job.setErr(""); setFile(f); made.setActive(""); };
+  const k = useFrameInfo().tab.k;
+  const take = (f: File) => { hush(k); setUrl(""); job.setErr(""); setFile(f); made.setActive(""); };
   useGift("stt", ({ text }) => { if (text) { setFile(null); setUrl(text); job.setErr(""); made.setActive(""); } });
   // Mở từ Đã tạo: danh sách chỉ có tên, chữ thì đọc bây giờ.
   const late = cur && !data ? cur : null, open = useRef(load);
   useEffect(() => { open.current = load; });
   useEffect(() => { if (late) open.current(late); }, [late]);
-  const fresh = () => { setFile(null); setUrl(""); job.setErr(""); made.setActive(""); };
+  const fresh = () => { hush(k); setFile(null); setUrl(""); job.setErr(""); made.setActive(""); };
   const source = { accept: ACCEPT, onFile: take };
   const has = !!file || !!url, max = m.limits.keyterms ?? 100;
   useTaker(has || cur ? source : null);
@@ -79,7 +81,7 @@ function FileTool({ say }: ToolProps) {
     return <Done key={cur.id} open={{ item: cur, data }} say={say} onNew={fresh} onDelete={() => made.remove(cur)} />;
   }
   if (late) {
-    return <Screen page={<In><p className="sx-live" role="status"><span className="sx-spin" />
+    return <Screen page={<In><p className="sx-live" role="status"><Spinner className="sx-spin" />
       Đang mở bản chép</p></In>} />;
   }
   const speakers = m.limits.speakers ?? 32;
@@ -129,7 +131,7 @@ function FileTool({ say }: ToolProps) {
       <p className="sx-lead">{job.on ? <span className="cut" data-notr>{name}</span>
         : "Biết trước số người nói thì đặt trong Số người, bản chép tách đúng hơn."}</p>
       {!file && !job.on && <p className="sx-p cut" data-notr>{url}</p>}
-      {job.on && <p className="sx-live" role="status"><span className="sx-spin" />
+      {job.on && <p className="sx-live" role="status"><Spinner className="sx-spin" />
         Tệp dài thì mất vài phút.</p>}
       {job.err && <Failed text={job.err} />}
     </In> : null}

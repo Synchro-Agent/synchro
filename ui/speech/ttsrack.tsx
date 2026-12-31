@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { DISTANCES, FX_VI, TAG_GROUPS } from "../../shared/speech/data";
 import { tf, tr, trc } from "../i18n";
 import { usePref } from "../store";
+import { Spinner } from "../spinner";
 import { useDicts, useEffectsCatalog } from "./client";
 import { Find, Pill, Pills, Row, Seg, Toggle } from "./controls";
 
@@ -70,7 +71,7 @@ export function DictRow({ of: { all, sel, setSel }, onEdit }: { of: ReturnType<t
   return (
     <Row id="dict" label={trc("Từ điển", "Speech")}
       value={sel.length ? <span data-notr>{sel.map((d) => d.name).join(", ")}</span> : trc("Không", "Speech")}>
-      {all === null && <p className="sx-live" role="status"><span className="sx-spin" />Đang tải</p>}
+      {all === null && <p className="sx-live" role="status"><Spinner className="sx-spin" />Đang tải</p>}
       {all?.length === 0 && <p className="sx-p">Dạy AI đọc đúng tên riêng, chữ viết tắt.</p>}
       {all?.map((d) => {
         const on = sel.some((x) => x.id === d.id);

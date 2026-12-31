@@ -60,6 +60,8 @@ function audio() {
   return (au = a);
 }
 
+/** Đổi sang tệp khác ở công cụ k: tiếng của tệp cũ dừng lại, vì nút dừng của nó không còn trên trang. */
+export const hush = (k: string) => { if (now.home === k) player.close(); };
 export const player = {
   now: () => now,
   /** Vị trí (giây) của một bản; bản khác đang phát thì 0. */

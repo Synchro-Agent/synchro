@@ -90,7 +90,7 @@ const sampleDeck = (s: ReturnType<typeof useSamples>, rec: RecorderState, more: 
     return { lanes: s.lanes, active: s.active, onActive: s.setActive,
       rec: { on: true, label: tr("Dừng ghi"), icon: "stop",
       onClick: rec.stop, title: rec.state === "opening" ? tr("Đang mở micro") : trc("Đang ghi", "Speech"),
-      time: clock(rec.sec) } };
+      time: clock(rec.sec), twin: true } };
   }
   return s.lanes.length ? { lanes: s.lanes, active: s.active || s.lanes[0].id, onActive: s.setActive, keep: "none",
     actions: more && <button type="button" className="sx-btn" onClick={() => void rec.start()}>
@@ -284,7 +284,7 @@ type Prev = { id: string; audio: string; dur: number };
 const kept: Record<"design" | "remix", { text: string; list: Prev[]; of: string }> = {
   design: { text: "", list: [], of: "" }, remix: { text: "", list: [], of: "" } };
 function Draft({ way, say, go, setSub, voice, back }: Sub & { way: "design" | "remix" }) {
-  const remix = way === "remix", m = useModel(way), job = useJob(way, say), slots = useSlots();
+  const remix = way === "remix", { phone } = useFrameInfo(), m = useModel(way), job = useJob(way, say), slots = useSlots();
   const [text, setText0] = useState(kept[way].text), [list, setList] = useState(kept[way].list),
     [of, setOf] = useState(kept[way].of);
   const [active, setActive] = useState(""), [name, setName] = useState(""), [saving, setSaving] = useState(0);
@@ -331,7 +331,7 @@ function Draft({ way, say, go, setSub, voice, back }: Sub & { way: "design" | "r
       busy: saving ? { since: saving } : null,
       note: slots.full ? "Đã hết chỗ lưu giọng của gói. Xóa bớt một giọng rồi thêm." : undefined }
     : { label: remix ? trc("Phối giọng", "Speech") : "Ra ba bản", icon: "magic-wand", run: () => void make(),
-      disabled: !ready, note: remix && !src && text.trim() ? "Chọn giọng gốc ở Tùy chỉnh trước." : undefined,
+      disabled: !ready, note: remix && !src && (phone || text.trim()) ? "Chọn giọng gốc ở Tùy chỉnh trước." : undefined,
       price: ready ? price : undefined, busy: job.busy };
   const rack = <>
     <Other setSub={setSub} />

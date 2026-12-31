@@ -13,7 +13,7 @@ import type { ItemExtra } from "../../shared/types/speechfollow";
 import type { DeckProps, Lane } from "./deck";
 import { useFrameInfo } from "./frame";
 import { Mini } from "./history";
-import { player } from "./player";
+import { hush, player } from "./player";
 import { OtherFile, SourceRow, fits, sizeText, useSourceFile, type SourceProps } from "./source";
 import type { Peaks } from "./wave";
 import type { Words } from "./words";
@@ -203,10 +203,11 @@ export function useFileTool(k: string, accept: string, say: (m: string) => void)
   const file = any && fits(any, accept) ? any : null, sec = useFileSec(file);
   const at = made.items.find((x) => x.id === made.active), old = at && !origin.has(at.id) ? at : null;
   const items = old ? [old] : file ? made.items.filter((x) => origin.get(x.id) === file) : [];
-  const take = (f: File) => { job.setErr(""); made.setActive(""); setFile(f); };
+  const { phone, tab } = useFrameInfo();
+  const take = (f: File) => { hush(tab.k); job.setErr(""); made.setActive(""); setFile(f); };
   const source = { accept, onFile: take };
-  const has = !!file || !!old, { phone } = useFrameInfo();
-  const other = () => { job.setErr(""); made.setActive(""); setFile(null); };
+  const has = !!file || !!old;
+  const other = () => { hush(tab.k); job.setErr(""); made.setActive(""); setFile(null); };
   return {
     file, sec, made, job, old, items, has, source,
     fresh: other,

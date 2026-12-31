@@ -5,6 +5,7 @@ import "../styles/speech-tools.css";
 import { useEffect, useRef } from "react";
 import { tf, tr, trc, untranslated } from "../i18n";
 import { PhIcon } from "../phicon";
+import { Spinner } from "../spinner";
 import { AGES } from "../../shared/speech/data";
 import { LANGS, fmtNum, type Voice } from "./client";
 import { Find, Mark, Pill, Pills } from "./controls";
@@ -73,7 +74,7 @@ function VoiceRow({ v, mode, on, ticks, busy, full, onPick, onUse }: RowProps) {
         : ticks ? can && <i className={`sx-ck ${ticked ? "on" : ""}`}>{ticked && <PhIcon ph="check" size={14} />}</i>
           : mode === "pick" ? on && <PhIcon ph="check" />
             : <button type="button" className="sx-btn" disabled={busy || (add && full)} onClick={() => onUse(v)}>
-              {busy ? <span className="sx-spin" /> : null}{add ? "Thêm" : "Dùng"}</button>}</span>
+              {busy ? <Spinner className="sx-spin" /> : null}{add ? "Thêm" : "Dùng"}</button>}</span>
     </div>
   );
 }
@@ -86,7 +87,7 @@ const Note = ({ children, again }: { children: React.ReactNode; again?: () => vo
 function IdRow({ find, onUse, busy }: { find: VoiceFind; onUse: (v: Voice) => void; busy?: string }) {
   const s = find.id;
   if (s.k === "wait") {
-    return <p className="sx-live pad" role="status"><span className="sx-spin" />Đang tìm giọng này</p>;
+    return <p className="sx-live pad" role="status"><Spinner className="sx-spin" />Đang tìm giọng này</p>;
   }
   if (s.k === "missing") return <Note>Không có giọng nào với mã này.</Note>;
   if (s.k === "net") return <Note>Chưa hỏi được ElevenLabs. Kiểm tra mạng rồi thử lại.</Note>;
@@ -152,7 +153,7 @@ export function VoiceList(p: VoiceListProps) {
       </div>
       <div className="sx-in sx-vlist">
         {find.id.k !== "none" ? <IdRow find={find} onUse={use} busy={busy} />
-          : !list ? <p className="sx-live pad" role="status"><span className="sx-spin" />Đang tải giọng</p>
+          : !list ? <p className="sx-live pad" role="status"><Spinner className="sx-spin" />Đang tải giọng</p>
             : <>
               {list.map((v) => <VoiceRow key={v.id} v={v} mode={mode} on={v.id === value} ticks={ticks}
                 busy={busy === v.id} full={full} onPick={onPick} onUse={use} />)}
@@ -160,7 +161,7 @@ export function VoiceList(p: VoiceListProps) {
                 <p className="sx-p pad">{onCreate ? <>Không có giọng khớp. Thử chữ khác, hoặc{" "}
                   <button type="button" className="sx-lk" onClick={onCreate}>{trc("tạo giọng", "Speech")}</button></>
                   : "Không có giọng khớp."}</p>)}
-              {shelf.more && <div ref={end} className="sx-live pad"><span className="sx-spin" /></div>}
+              {shelf.more && <div ref={end} className="sx-live pad"><Spinner className="sx-spin" /></div>}
               {foot}
             </>}
       </div>

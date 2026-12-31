@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { locale, tf, tr, trc } from "../i18n";
 import { PhIcon } from "../phicon";
 import { useApp } from "../store";
+import { Spinner } from "../spinner";
 import { api, del, download, fmtDur, itemTitle, type Item } from "./client";
 import { Find, H2, Seg } from "./controls";
 import { secOfItem } from "./made";
@@ -113,7 +114,7 @@ export function useHistory({ on, sheet, tab, say, onOpen }: {
         {kinds.length > 0 && <Seg label={trc("Loại", "Speech")} showLabel={false} value={mine} onChange={setMine}
           options={[["all", trc("Mọi loại", "Speech")], ["this", nameOf(tab)]]} />}
       </section>
-      {items === null && <p className="sx-live" role="status"><span className="sx-spin" />Đang tải</p>}
+      {items === null && <p className="sx-live" role="status"><Spinner className="sx-spin" />Đang tải</p>}
       {bad && <p className="sx-p">{tr("Chưa đọc được danh sách.")}{" "}
         <button type="button" className="sx-lk" onClick={() => void load()}>Thử lại</button></p>}
       {items && !bad && !shown.length && !(more && words) && <p className="sx-p">{words ? "Không có bản nào khớp."

@@ -346,7 +346,7 @@ Object.assign(SPEECH_VI2EN, {
   "Tạo giọng của riêng bạn theo bốn cách: nhân bản nhanh từ vài phút ghi âm, nhân bản chuyên sâu giống thật nhất, thiết kế giọng từ một câu mô tả, hoặc remix một giọng sẵn có.": "Make your own voice four ways: instant cloning from a few minutes of audio, professional cloning for the most lifelike result, voice design from a description, or remixing an existing voice.",
   "Chọn cách tạo giọng ở các thẻ bên dưới": "Pick a method from the cards below",
   "Tải mẫu lên, hoặc bấm Ghi âm và đọc to đoạn văn AI đưa ra (thiết kế giọng thì chỉ cần mô tả)": "Upload samples, or press Record and read aloud the passage the AI gives you (voice design only needs a description)",
-  "Đọc to đoạn này khi ghi âm": "Read this aloud while recording", "Ngôn ngữ đoạn văn": "Passage language", "Đoạn khác": "Another passage", "AI đang viết đoạn văn cho bạn đọc…": "The AI is writing a passage for you to read…",
+  "Đọc to đoạn này khi ghi âm": "Read this aloud while recording", "Ngôn ngữ đoạn văn": "Passage language", "Đoạn khác": "New passage", "AI đang viết đoạn văn cho bạn đọc…": "The AI is writing a passage for you to read…",
   "Ghi âm và đọc": "Record and read", "[Verse]\nSáng nay nắng vàng trên phố quen…\n\n[Chorus]\nCùng hát lên nào…": "[Verse]\nGolden sunlight on a street I know…\n\n[Chorus]\nSing along with me…", "hoặc ghi âm trực tiếp": "or record directly",
   "Lưu lại: giọng mới nằm trong Giọng nói, dùng được ngay": "Save it: the new voice appears in Voices, ready to use",
   "Mẫu sạch, một người nói, không nhạc nền cho kết quả tốt nhất.": "Clean samples with one speaker and no music give the best result.",

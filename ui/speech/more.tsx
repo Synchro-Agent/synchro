@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState } from "react";
 import { getLang, locale, tf, tr, trc } from "../i18n";
 import { PhIcon } from "../phicon";
+import { Spinner } from "../spinner";
 import type { Control, MoreFact, MoreTool as Tool } from "../../shared/types/speechfollow";
 import { download, fmtNum, useItems, useMyVoices, type Item } from "./client";
 import { Area, ControlView, Row, Option, type Values } from "./controls";
@@ -28,7 +29,7 @@ export function MoreTool({ sub, go, admin }: ToolProps) {
   const tool = found ?? (last?.id === sub ? last : null);
   if (tool) return <Form key={tool.id} tool={tool} off={!found} go={go} admin={!!admin} />;
   return <Screen page={<div className="sx-in">{ready ? <h1>Công cụ này vừa tắt.</h1>
-    : <p className="sx-live" role="status"><span className="sx-spin" />Đang tải</p>}</div>} />;
+    : <p className="sx-live" role="status"><Spinner className="sx-spin" />Đang tải</p>}</div>} />;
 }
 
 function Form({ tool, off, go, admin }: { tool: Tool; off: boolean } & Pick<ToolProps, "go" | "admin">) {

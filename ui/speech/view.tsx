@@ -8,13 +8,15 @@ import { PhIcon } from "../phicon";
 import { tf, tr, trc, useLangVer } from "../i18n";
 import { useApp } from "../store";
 import { useStripActive } from "../strip";
+import { Spinner } from "../spinner";
 import { normTool, type SpeechTool } from "../../shared/speech/data";
-import { defaultVoice, fmtDur, itemTitle, refreshPlan, useMyVoices, usePlan, usePlanFailed, type Item,
+import { defaultVoice, fmtDur, itemTitle, useMyVoices, usePlan, usePlanFailed, type Item,
   type Voice } from "./client";
 import { NotConnected } from "./browserread";
 import { Line, Mark } from "./controls";
 import { CreditMenu, CreditNumber, leftOf, useUnseen } from "./credit";
 import { Dropped } from "./dropped";
+import { useFresh } from "./fresh";
 import { useCatalog } from "./follow";
 import { FrameCtx, type Frame } from "./frame";
 import { Help, nameOf } from "./help";
@@ -80,9 +82,8 @@ export function SpeechView({ say, tool: raw, setTool, sideOpen, onSide, workbar,
   const off = !open && tool !== "more" && !!plan?.connected;
   const none = !!plan && !plan.connected, loading = !plan && !failed;
 
-  // Đọc to, micro và trò chuyện trong chat cũng trừ credit: mở Speech thì đọc lại số còn lại.
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- chỉ một lần khi mở
-  useEffect(() => { if (plan) void refreshPlan(); }, []);
+  // Trò chuyện, đọc to trong chat cũng trừ credit, và ElevenLabs có thứ mới: hỏi lại lúc mở và khi trang mở lâu.
+  useFresh();
   useEffect(() => { if (raw !== tool) setTool(tool); }, [raw, tool, setTool]);
   useEffect(() => { if (open) visit(open); }, [open]);
   useLayoutEffect(() => {
@@ -202,7 +203,7 @@ export function SpeechView({ say, tool: raw, setTool, sideOpen, onSide, workbar,
   const running = jobs.length > 0 && (
     <MenuButton className="sx-tb" width={320} label={tf("{n} việc đang chạy", { n: jobs.length })}
       menu={(close) => jobs.map((it) => <Running key={it.id} it={it} onClick={() => { close(); openItem(it); }} />)}>
-      <span className="sx-spin" /><span className="num">{jobs.length}
+      <Spinner className="sx-spin" /><span className="num">{jobs.length}
         <span className="lg">{" "}{trc("đang chạy", "Speech")}</span></span></MenuButton>
   );
   return (

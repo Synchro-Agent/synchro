@@ -93,7 +93,7 @@ dl.sx-dl{margin:14px 0 30px}
   font-size:var(--sx-t4);font-weight:370;align-items:center}
 .sx-dt>span{font-size:var(--fs-label);color:var(--ds-muted);padding-bottom:4px}
 .sx-dt input{height:46px;border:0;background:none;border-bottom:1px solid var(--sx-line);min-width:0;width:100%;
-  outline:0}
+  outline:0;text-overflow:ellipsis}
 .sx-dt input:focus{border-bottom-color:var(--ds-ink)}
 .sx-dt input::placeholder{color:var(--ds-faint)}
 .sx-dt .k{height:46px;display:flex;align-items:center;gap:6px;color:var(--ds-muted);font-size:var(--fs-3);

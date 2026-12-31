@@ -65,7 +65,8 @@ export function ChangerTool({ say, voice, setVoice, go }: ToolProps) {
   </>;
   const price = priceFor(m.model?.cost ?? perMin(VOICE_CREDIT_PER_MIN), { sec });
   return <Screen voice={voice ?? undefined} tall={t.has && !box.page} rack={box.bare ? null : rack}
-    act={box.bare ? null : { label: trc("Đổi giọng", "Speech"), icon: "arrows-left-right", run: () => void run(),
+    act={box.bare ? null : { label: trc("Đổi giọng", "Speech"), short: trc("Đổi", "Speech"),
+      icon: "arrows-left-right", run: () => void run(),
       disabled: !file || !voice || !!bad || !!t.old, note: bad || undefined, price: file && !t.old ? price : undefined,
       busy: job.busy }}
     page={box.page ?? (t.has ? t.row() : null)}

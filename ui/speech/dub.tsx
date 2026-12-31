@@ -12,7 +12,7 @@ import type { Lane } from "./deck";
 import { useFrameInfo } from "./frame";
 import { Recent, fileUrl, itemLane, jobLane, sendForm, useFileSec, useJob } from "./made";
 import { Picture, VideoButton } from "./picture";
-import { player } from "./player";
+import { hush, player } from "./player";
 import { Screen } from "./shell";
 import { OtherFile, SourceRow, sizeText, useSourceFile } from "./source";
 import { secOf } from "./transcript";
@@ -49,7 +49,7 @@ function useClock(active: boolean) {
 let last: { url?: string; name?: string } = {};
 
 export function DubTool({ say }: ToolProps) {
-  const { phone } = useFrameInfo();
+  const { phone, tab } = useFrameInfo();
   const plan = usePlan(), app = useApp(), [file, setFile] = useSourceFile(), sec = useFileSec(file);
   const [src, setSrc] = useState(last), job = useJob("dub", say), [items, setItems] = useItems(["dub"]);
   usePoll(items, setItems, "dub");
@@ -59,8 +59,8 @@ export function DubTool({ say }: ToolProps) {
   const [stock, setStock] = useState(false), [a, setA] = useState(""), [b, setB] = useState("");
   const [active, setActive] = useState(""), [show, setShow] = useState(false);
   const open = (x: typeof last) => { last = x; setSrc(x); setActive(""); setShow(false); job.setErr(""); };
-  const take = (f: File) => { open({}); setFile(f); };
-  const fresh = () => { open({}); setFile(null); };
+  const take = (f: File) => { hush(tab.k); open({}); setFile(f); };
+  const fresh = () => { hush(tab.k); open({}); setFile(null); };
   const reopen = (it: Item) => { open({ name: it.title }); setActive(it.id); };
   useGift("dub", ({ item }) => { if (item) reopen(item); });
   // Các bản của cùng một video mang cùng tên, kể cả bản làm từ lần trước.

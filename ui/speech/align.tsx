@@ -9,7 +9,9 @@ import { STT_CREDIT_PER_MIN } from "../../shared/speech/data";
 import { saveText } from "./client";
 import { H2, Seg } from "./controls";
 import { perMin, priceFor } from "./choose";
+import { useFrameInfo } from "./frame";
 import { Failed, fileUrl, sendForm, useFileSec, useJob } from "./made";
+import { hush } from "./player";
 import { Paper } from "./script";
 import { In, Screen } from "./shell";
 import { giveFile, useSourceFile, useTaker } from "./source";
@@ -29,7 +31,8 @@ export function AlignTool({ say }: ToolProps) {
   // Sửa chữ hay đổi tệp thì mốc cũ không còn đúng.
   const ok = done && done.file === file && done.text === text ? done : null;
   const type = (v: string) => { kept.text = v; setText(v); };
-  const take = (f: File) => { job.setErr(""); setFile(f); };
+  const home = useFrameInfo().tab.k;
+  const take = (f: File) => { hush(home); job.setErr(""); setFile(f); };
   const source = { accept: "audio/*,video/*", onFile: take };
   useTaker(source);
   const run = () => job.run(async (signal) => {

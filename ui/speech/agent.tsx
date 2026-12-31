@@ -236,11 +236,12 @@ export function AgentTool({ say, go, voice: shared }: ToolProps) {
         price: cost ? priceFor(cost, { sec }) : undefined }
       : { label: open ? trc("Gọi lại", "Speech") : trc("Gọi thử", "Speech"), icon: "phone", run: () => void start(),
         price: cost ?? undefined }}
-    deck={live ? { lanes: [{ id: "call", name: c.name, title: c.name, peaks: wave, sec: Math.max(1, sec) }],
+    deck={live ? { lanes: [{ id: "call", name: c.name, sub: "", title: c.name, peaks: wave, sec: Math.max(1, sec) }],
       onActive: () => {}, title: phase === "connecting" ? trc("Đang nối", "Speech")
         : tf("Đang nói chuyện với {name}", { name: c.name }),
       actions: <button type="button" className="sx-btn" aria-pressed={muted} onClick={() => setMuted(!muted)}>
         <PhIcon ph={muted ? "microphone" : "microphone-slash"} size={16} />{muted ? "Bật micro" : "Tắt micro"}</button>,
-      rec: { on: true, label: trc("Kết thúc", "Speech"), icon: "phone-x", onClick: () => end(), time: fmtDur(sec) } }
+      rec: { on: true, label: trc("Kết thúc", "Speech"), icon: "phone-x", onClick: () => end(), time: fmtDur(sec),
+        twin: true } }
         : null} />;
 }

@@ -6,7 +6,9 @@ import { tf, tr, trc } from "../i18n";
 import { ago, fmtNum, itemTitle, running, type Item } from "./client";
 import { useVoiceBox } from "./choose";
 import { Seg } from "./controls";
+import { useFrameInfo } from "./frame";
 import { Recent, jobLane, sendForm, useJob } from "./made";
+import { hush } from "./player";
 import { chaptersOf, projectLane, useProjects } from "./projects";
 import { In, Screen } from "./shell";
 import { SourceRow, fits, sizeText, useSourceFile } from "./source";
@@ -22,7 +24,8 @@ export function BookTool({ say, go, voice, setVoice }: ToolProps) {
     usePref<Quality>("spBookQuality", "high");
   const box = useVoiceBox({ label: trc("Người đọc", "Speech"), voice, onVoice: setVoice,
     onCreate: () => go("create") });
-  const take = (f: File) => { job.setErr(""); all.close(); setFile(f); }, source = { accept: ACCEPT, onFile: take };
+  const home = useFrameInfo().tab.k;
+  const take = (f: File) => { hush(home); job.setErr(""); all.close(); setFile(f); }, source = { accept: ACCEPT, onFile: take };
   const run = () => void job.run(async (signal) => {
     if (!file || !voice) return;
     const fd = new FormData();
@@ -36,7 +39,7 @@ export function BookTool({ say, go, voice, setVoice }: ToolProps) {
       fail: tr("Không làm được sách nói."),
       onDelete: () => all.remove(cur) }), parts = chaptersOf(cur), wait = running(cur);
     return <Screen page={<><SourceRow name={itemTitle(cur)} source={source}
-      onOther={() => { all.close(); setFile(null); }}
+      onOther={() => { hush(home); all.close(); setFile(null); }}
       info={[parts.length ? tf("{n} chương", { n: parts.length }) : "",
         ago(cur.createdAt)].filter(Boolean).join(" · ")} />
       {parts.length > 0 && <In><ol className="sx-parts">{parts.map((c, i) => <li key={i}><span data-notr>{c.name}</span>

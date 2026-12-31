@@ -98,9 +98,11 @@ export function LiveTool({ say, go }: ToolProps) {
     act={live
       ? { label: "Dừng và lưu", icon: "stop", tone: "plain", run: finish, price: sec ? priceFor(cost, { sec }) : cost }
       : { label: blocked ? "Thử lại" : "Bắt đầu", icon: "microphone", run: () => void start(), price: cost }}
-    deck={live ? { lanes: [{ id: "mic", name: "Micro", title: tr("Đang nghe"), peaks: wave, sec: Math.max(1, sec) }],
+    deck={live ? { lanes: [{ id: "mic", name: "Micro", sub: "", title: tr("Đang nghe"), peaks: wave,
+      sec: Math.max(1, sec) }],
       onActive: () => {}, title: tr(st === "on" ? "Đang nghe" : "Đang mở micro"), actions: !!lines.length && copy,
-      rec: { on: true, label: trc("Dừng", "Speech"), icon: "stop", onClick: finish, time: fmtDur(sec) } } : null}
+      rec: { on: true, label: trc("Dừng", "Speech"), icon: "stop", onClick: finish, time: fmtDur(sec),
+        twin: true } } : null}
     page={<In>
       {!text && <><h1>{blocked ? "Micro đang bị chặn" : live ? "Nói đi, đang nghe" : "Nói, chữ hiện ngay"}</h1>
         <p className="sx-lead" role={blocked ? "alert" : undefined}>{blocked
