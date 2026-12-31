@@ -318,6 +318,8 @@ try {
         fullscreen: false } }) }) : {};
     await P("Page.navigate", { url: B + "/privacy" });
     await until(`document.readyState === "complete"`);
+    // Máy trống: sáng tối đi theo tài khoản, màu của người trước trên cùng trình duyệt không thành màu của người này.
+    await ev("localStorage.clear(); 1");
     await t.theme(r.theme);
     await ev(seed(u.uid));
     const kinds = {};

@@ -7,6 +7,7 @@
 import { spawn } from "node:child_process";
 import { rmSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { freshPrefs } from "../lib/cdp.mjs";
 import { loadTs } from "../lib/ts.mjs";
 import { FLASH_READ, flashProbe } from "../lib/flashprobe.mjs";
 
@@ -25,6 +26,7 @@ let cookie = "";
   for (const c of r.headers.getSetCookie?.() ?? []) if (c.startsWith("synchro_session=")) cookie = c.split(";")[0];
   if (!cookie) throw new Error("login failed");
 }
+const { user } = await (await fetch(B + "/api/auth/me", { headers: { cookie } })).json();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Gom chữ sai ngôn ngữ đang hiện trên trang (chữ và các thuộc tính placeholder / title / aria-label / data-tip).
@@ -74,6 +76,8 @@ const report = new Map();
 const flashes = new Map();
 for (const lang of LANGS) {
   console.log(`\n━━ ${lang}`);
+  // Ngôn ngữ đi theo tài khoản: vòng tiếng Việt đã ghi lại thì vòng tiếng Anh, mở như một máy mới, sẽ nhận tiếng Việt.
+  freshPrefs(user.id);
   rmSync(PROF, { recursive: true, force: true });
   const chrome = spawn(process.env.CHROME_PATH ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
     ["--headless=new", "--mute-audio", `--remote-debugging-port=${CDP}`, `--user-data-dir=${PROF}`, "--window-size=1440,900", "--no-first-run", "--no-default-browser-check", "about:blank"], { stdio: "ignore" });
