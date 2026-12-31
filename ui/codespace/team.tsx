@@ -47,8 +47,8 @@ const memberCell = (m: OrchMember, over: boolean): Cell => (m.status === "workin
 // Thẻ được dựng lại khi lượt xong (từ trên câu trả lời xuống dòng gọn): thứ người dùng đang mở thì vẫn mở.
 type Kept = { open: boolean; part: string | null };
 const kept = new Map<string, Kept>();
-function useKept(id: string | undefined): [Kept, (p: Partial<Kept>) => void] {
-  const [v, set] = useState<Kept>(() => (id && kept.get(id)) || { open: false, part: null });
+function useKept(id: string | undefined, first: boolean): [Kept, (p: Partial<Kept>) => void] {
+  const [v, set] = useState<Kept>(() => (id && kept.get(id)) || { open: first, part: null });
   return [v, (p) => {
     const next = { ...v, ...p };
     set(next);
@@ -170,13 +170,15 @@ function Log({ s, title }: { s: OrchState; title: (id?: string) => string }) {
   );
 }
 
-export function TeamCard({ s: raw, live, hold = false, ...acts }: {
+export function TeamCard({ s: raw, live, hold = false, first = false, ...acts }: {
   s: OrchState; live: boolean;
   /** Lượt đang chờ người dùng duyệt hay chọn: bước của trưởng nhóm mang dấu chờ. */
   hold?: boolean;
+  /** Mở sẵn: thẻ nằm trong dòng gọn thì người dùng đã bấm một lần để xem nó. */
+  first?: boolean;
 } & TeamActs) {
   const s = settled(raw, live);
-  const [v, keep] = useKept(s.id);
+  const [v, keep] = useKept(s.id, first);
   // Giờ theo đồng hồ máy chủ (mốc của bản chụp do máy chủ ghi); chỉ chạy khi nhóm còn làm.
   const [now, setNow] = useState(() => serverNow());
   const ticking = live && !s.ended && !s.paused;

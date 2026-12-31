@@ -255,7 +255,7 @@ export function AgentTurn({ n, live, onAnswer, onAsk, say, ws, view, thinking, d
   onAsk?: (text: string) => void;
 }) {
   // Tên bước có đường dẫn xen giữa nên bộ dịch của trang không đổi giúp: đổi ngôn ngữ thì vẽ lại.
-  useLangVer();
+  const lang = useLangVer();
   const steps = useMemo(() => n.steps ?? [], [n.steps]);
   const running = live && !n.done;
   const codeDev = dev && { ...dev, ask: askBlock(n.id, onAsk) };
@@ -270,7 +270,9 @@ export function AgentTurn({ n, live, onAnswer, onAsk, say, ws, view, thinking, d
   // lại mở: họ đang xem nó.
   const box = useRef<HTMLDivElement>(null);
   const folded = useFolded(!running, box);
-  const team = useMemo(() => (folded ? teamPart(n.orch) : null), [folded, n.orch]);
+  // Chữ của phần nhóm được dịch ngay khi tính: từ điển tới sau thì tính lại.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const team = useMemo(() => (folded ? teamPart(n.orch) : null), [folded, n.orch, lang]);
   const fold = useMemo(() => foldOf({ steps, plan: n.plan, team }), [steps, n.plan, team]);
   const [open, setOpen] = useState(false);
   const mine = (what: "line" | "steps") => (e: MouseEvent) => {
@@ -281,7 +283,8 @@ export function AgentTurn({ n, live, onAnswer, onAsk, say, ws, view, thinking, d
   const nSteps = steps.filter((x) => x.k === "tool" && !hasCard(x.name)).length;
   const worked = folded && n.done && nSteps > 0;
   const shutNow = worked && shut;
-  const teamCard = n.orch && <TeamCard s={n.orch} live={running} say={say} onReview={onReview && ((p) => onReview(p, n.id))}
+  const teamCard = n.orch && <TeamCard s={n.orch} live={running} first={folded} say={say}
+    onReview={onReview && ((p) => onReview(p, n.id))}
     hold={running && steps.some((x) => (x.k === "ask" || x.k === "question") && x.state === "wait")}
     onRetry={running ? undefined : onAsk} />;
   const body = (
