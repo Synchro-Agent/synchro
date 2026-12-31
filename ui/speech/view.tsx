@@ -10,7 +10,7 @@ import { useApp } from "../store";
 import { useStripActive } from "../strip";
 import { Spinner } from "../spinner";
 import { normTool, type SpeechTool } from "../../shared/speech/data";
-import { defaultVoice, fmtDur, itemTitle, useMyVoices, usePlan, usePlanFailed, type Item,
+import { fmtDur, itemTitle, useMyVoices, usePlan, usePlanFailed, type Item,
   type Voice } from "./client";
 import { NotConnected } from "./browserread";
 import { Line, Mark } from "./controls";
@@ -24,6 +24,7 @@ import { tabOfKind, useHistory } from "./history";
 import { useLongJobs } from "./longjobs";
 import { openMade } from "./made";
 import { doorOf, give, setSub, useSubs, visit } from "./place";
+import { useVoiceChoice } from "./myvoice";
 import { player, useNow } from "./player";
 import { In, MenuButton, MenuItem, Screen, Sheet } from "./shell";
 import { giveFile, sourceFile, takerFor } from "./source";
@@ -69,7 +70,7 @@ export function SpeechView({ say, tool: raw, setTool, sideOpen, onSide, workbar,
   useLangVer();
   const admin = !!useApp().me?.isAdmin, plan = usePlan(), failed = usePlanFailed(), cat = useCatalog();
   const phone = usePhone(), room = useRef<HTMLDivElement>(null), [wide, setWide] = useState(true);
-  const mine = useMyVoices(), [picked, setVoice] = useState<Voice | null>(null);
+  const mine = useMyVoices(), [voice, setVoice] = useVoiceChoice(mine);
   const [aside, setAside] = useState<"hist" | "help" | "jobs" | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [over, setOver] = useState(false), [said, setSaid] = useState("");
@@ -190,7 +191,7 @@ export function SpeechView({ say, tool: raw, setTool, sideOpen, onSide, workbar,
     other: <Other tab={tab.k} />, open: openItem, all: () => setAside("hist"),
     use: (f) => { setAside(null); setFile(f); },
   };
-  const p: ToolProps = { say, sub, setSub: (s) => setSub(tool, s), go, voice: picked ?? defaultVoice(mine), setVoice,
+  const p: ToolProps = { say, sub, setSub: (s) => setSub(tool, s), go, voice, setVoice,
     admin };
   const page = none ? <NotConnected admin={admin} /> : file ? <Dropped file={file} go={go} />
     : off ? <Screen page={<In><h1>Gói này chưa có công cụ này</h1>
@@ -303,9 +304,9 @@ function Other({ tab }: { tab: string }) {
 }
 
 const WORK: Record<string, string> = { dub: "Đang lồng tiếng", podcast: "Đang làm podcast", book: "Đang đọc sách",
-  native: "Đang chuẩn bị bài đọc" };
+  native: "Đang chuẩn bị bài đọc", more: "Công cụ mới đang chạy" };
 function Running({ it, onClick }: { it: Item; onClick: () => void }) {
-  const { part, left } = dubPart(it, Date.now());
+  const { part: guess, left } = dubPart(it, Date.now()), told = Number(it.meta.part), part = told > 0 ? told : guess;
   return (
     <button type="button" role="menuitem" className="sx-job" onClick={onClick}>
       <b className="cut" data-notr>{itemTitle(it)}</b><small className="num">

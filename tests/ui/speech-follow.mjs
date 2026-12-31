@@ -277,6 +277,25 @@ try {
     ok(asked() === was && await t.ev("window.__same") === 1, "bấm qua lại liên tục không hỏi dồn", [was, asked()]);
   });
 
+  await step("17. Giọng đang dùng: giọng mới không chen vào, giọng đã chọn còn nguyên khi mở lại", async () => {
+    const now = () => t.ev(`document.querySelector(".sx-rack .sx-vn b")?.textContent`);
+    const [head, second] = state.voices.filter((v) => v.langCode === "vi");
+    await lab.open("tts"); await sleep(400);
+    const was = await now();
+    state.voices.unshift({ ...head, id: "giongmoinhat1", name: "Giọng Mới Nhất", isNew: true });
+    await lab.open("tts", "", { stay: true }); await sleep(400);
+    ok(!!was && await now() === was && await has("Giọng Mới Nhất"), "chưa chọn bao giờ: giọng cũ đứng yên",
+      [was, await now()]);
+    const other = second.name === was ? head.name : second.name;
+    await t.ev(`[...document.querySelectorAll(".sx-rack .sx-vr")].find((b) => b.innerText.includes(${
+      JSON.stringify(other)})).click()`);
+    await sleep(200);
+    ok(await now() === other, "chọn giọng khác", [other, await now()]);
+    await lab.open("tts", "", { stay: true }); await sleep(400);
+    ok(await now() === other, "tải lại trang vẫn là giọng đã chọn", [other, await now()]);
+    state.voices.shift();
+  });
+
   await step("16. Điện thoại: tắt micro khi gọi, một nút kết thúc, đổi tệp thì tiếng cũ dừng", async () => {
     const low = () => t.ev(`[...document.querySelectorAll(".sx-low button")].map((b) => b.innerText || b.ariaLabel)`);
     await t.size(390, 844);

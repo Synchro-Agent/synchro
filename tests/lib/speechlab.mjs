@@ -314,7 +314,7 @@ export async function openLab({ port, name = "speechlab", shots, api = {} }) {
       return send(200, "text/html; charset=utf-8", `<!doctype html>
         <html lang="vi" data-theme="light"><meta charset="utf-8">
         <meta name="viewport" content="width=device-width"><style>${css}${SHELL}</style>
-        <body><div id="app"></div><script>localStorage.clear();
+        <body><div id="app"></div><script>if (!location.search.includes("stay=1")) localStorage.clear();
         for (const [k, v] of Object.entries(JSON.parse(new URLSearchParams(location.search).get("prefs") || "{}")))
           localStorage.setItem("u:U1:p:" + k, JSON.stringify(v));</script>
         <script src="/b/main.js"></script></body></html>`);
@@ -325,17 +325,18 @@ export async function openLab({ port, name = "speechlab", shots, api = {} }) {
   const base = `http://127.0.0.1:${srv.address().port}`;
   const t = await openChrome({ base, port, name, shots, args: ["--autoplay-policy=no-user-gesture-required",
     "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] });
-  const load = async (prefs = {}) => {
-    await t.P("Page.navigate",
-      { url: `${base}/lab?${new URLSearchParams({ n: ++seq, prefs: JSON.stringify(prefs) })}` });
+  /** stay: tải lại trang như người dùng, bộ nhớ của trình duyệt còn nguyên. */
+  const load = async (prefs = {}, stay = false) => {
+    await t.P("Page.navigate", { url: `${base}/lab?${new URLSearchParams({ n: ++seq, prefs: JSON.stringify(prefs),
+      ...(stay ? { stay: 1 } : {}) })}` });
     if (!(await t.until(`window.ready && location.search.startsWith("?n=${seq}&")`)))
       throw new Error("lab không mở được");
   };
   const lab = {
     t, base, sent, state, over, load,
     /** Mở một công cụ từ trang mới tinh: không còn tệp, bản nháp hay bản đã tạo của lần trước. */
-    open: async (tool, sub = "", { lang = "vi", keep = false, prefs = {}, member = false } = {}) => {
-      if (!keep) await load(prefs);
+    open: async (tool, sub = "", { lang = "vi", keep = false, stay = false, prefs = {}, member = false } = {}) => {
+      if (!keep) await load(prefs, stay);
       sent.length = 0;
       if (lang !== "vi") await t.ev(`lang(${JSON.stringify(lang)})`);
       await t.ev(`go(${JSON.stringify(tool)}, ${JSON.stringify(sub)}, ${member})`);
