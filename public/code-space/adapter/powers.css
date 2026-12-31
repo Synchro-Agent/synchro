@@ -193,7 +193,9 @@ html[data-code-space]:not(#_) .cs-q-l>.cs-q-o{padding-inline:8px!important;borde
 .cs-nav-i>svg{flex:none}
 .cs-nav-i>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cs-nav-i:hover{background:var(--secondary);color:var(--foreground)}
-.cs-nav-i[aria-current]{background:color-mix(in srgb,var(--foreground) 7%,transparent);color:var(--foreground)}
+/* Prism xóa nền của mọi mục điều hướng: chỗ đang mở phải nhận ra được như phiên đang chọn. */
+html[data-code-space]:not(#_) .cs-nav-i[aria-current]{
+  background:color-mix(in srgb,var(--foreground) 7%,transparent)!important;color:var(--foreground)!important}
 
 /* Thanh bên của Prism chừa sẵn chỗ đầu hàng; khi nó tắt (hay Prism không chạy) thì dấu của phiên đè lên chữ đầu. */
 .cs-row:has(>:is(.cs-spin,.cs-dot)){padding-left:26px}
