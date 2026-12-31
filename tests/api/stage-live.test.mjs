@@ -100,9 +100,10 @@ try {
   console.log("1b. Gói ChatGPT: app-server báo lượt đã bắt đầu thì đổi dòng trạng thái");
   await A.startLogin("codex", user.id);
   for (let i = 0; i < 40 && !(await A.status("codex", user.id, { fresh: true })).loggedIn; i++) await sleep(200);
+  // Nghĩ 2 giây rồi mới viết: chữ tới cùng lúc với "đã nhận" thì dòng trạng thái không còn gì để báo.
   Rn.registerExec("chat", async () => {
     const r = await SUBS.subTurn({ user, model: "sub-codex/gpt-6-luna", system: "x", effort: "low", onStage: Rn.stage,
-      messages: [{ role: "user", content: "chào" }], onDelta: Rn.delta });
+      messages: [{ role: "user", content: "[mock:slowcodex] chào" }], onDelta: Rn.delta });
     return { http: r.status, json: { text: r.text ?? "" } };
   });
   const fx = await watch(Rn.startRun(user, "chat", { messages: ["x"] }, null));
