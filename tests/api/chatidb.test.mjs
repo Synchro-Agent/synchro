@@ -895,12 +895,12 @@ console.log("21. Thẻ chưa thấy lần sửa ghi sau: tin đã bỏ không qu
   ok((await users()) === "gốc|X sửa|Z" && r.merged?.length === 1,
     "thẻ kia gửi thêm: giữ tin mới, tin đã sửa không quay lại", await users());
   ok(!(await kept()).compact, "bản tóm tắt có kể tin đã bỏ thì không giữ", (await kept()).compact);
-  // Đang chạy lại chính tin đã bỏ: để yên tới khi chạy xong.
-  const again = [m("user", "X", t0 + 2), m("ai", "", t0 + 8, { run: "r-1", done: false })];
+  // Tin đã bỏ đang được chạy lại từ trước lúc sửa (t0 + 4): để yên tới khi chạy xong.
+  const again = [m("user", "X", t0 + 2), m("ai", "", t0 + 3, { run: "r-1", done: false })];
   await s2.save([make(...again)]);
   ok((await users()).endsWith("|X") && cut().split(",").includes("2"),
     "tin đã bỏ đang được chạy lại: chưa đụng tới, vẫn nhớ là đã bỏ", [await users(), cut()]);
-  await s2.save([make(again[0], m("ai", "đáp lại", t0 + 9))]);
+  await s2.save([make(again[0], m("ai", "đáp lại", t0 + 9, { dur: 6 }))]);
   ok(!(await users()).split("|").includes("X"), "chạy xong thì bỏ", await users());
   // Người dùng cho chạy lại tin đã bỏ SAU lúc bỏ: câu trả lời đó vừa được hỏi, thành một lượt mới chứ không mất.
   const next = m("ai", "đáp lần nữa", late + 5, { dur: 5 });
@@ -930,6 +930,12 @@ console.log("21. Thẻ chưa thấy lần sửa ghi sau: tin đã bỏ không qu
   const many = Object.fromEntries(Array.from({ length: 60 }, (_, i) => [String(i), i]));
   const left = Object.keys(K.cutAfter(many, ["mới"], C.serialChat(make()), false));
   ok(left.length === 40 && left.includes("mới") && !left.includes("0"), "chỉ nhớ 40 tin bỏ gần nhất", left.length);
+  // Lần lưu đến sau lúc sửa vài trăm ms: thẻ kia thử lại tin đó trong khoảng ấy thì câu trả lời không được mất.
+  const saved = C.serialChat(make(m("user", "X sửa", t0 + 100)));
+  const dropped = K.cutAfter(undefined, [String(t0 + 2)], saved, false, t0 + 400);
+  const redo = C.serialChat(make(again[0], m("ai", "đáp lại X", t0 + 300, { dur: 170 })));
+  ok(dropped[t0 + 2] === t0 + 100 && !K.staleTurns(K.renewCut(redo, dropped).s, dropped).length,
+    "lúc bỏ là lúc gửi tin thay thế, không phải lúc lưu: thử lại ngay sau đó vẫn giữ câu trả lời", dropped);
   t1.close(); t2.close();
 }
 
