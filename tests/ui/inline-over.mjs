@@ -28,7 +28,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 if (await fetch(`http://127.0.0.1:${CDP}/json/version`).then(() => true, () => false)) throw new Error(`cổng ${CDP} đang có Chrome khác: đóng nó hoặc đặt CDP_PORT`);
 // Micro giả (không hỏi quyền) để menu micro mở được trong Chrome ẩn.
 const chrome = spawn(process.env.CHROME_PATH ?? (process.platform === "darwin" ? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" : "google-chrome"),
-  ["--headless=new", `--remote-debugging-port=${CDP}`, `--user-data-dir=${PROF}`, "--window-size=1440,900", "--no-first-run", "--no-default-browser-check", "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", "about:blank"], { stdio: "ignore" });
+  ["--headless=new", "--mute-audio", `--remote-debugging-port=${CDP}`, `--user-data-dir=${PROF}`, "--window-size=1440,900", "--no-first-run", "--no-default-browser-check", "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", "about:blank"], { stdio: "ignore" });
 // Lỗi giữa chừng (máy giả lập tắt, hết giờ chờ…) vẫn đóng Chrome: Chrome bị bỏ lại giữ cổng và làm treo bộ chạy sau dùng cùng cổng.
 process.on("exit", () => { try { chrome.kill(); } catch {} });
 let ver; for (let i = 0; i < 300 && !ver; i++) { await sleep(200); ver = await fetch(`http://127.0.0.1:${CDP}/json/version`).then((r) => r.json()).catch(() => null); }

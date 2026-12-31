@@ -74,7 +74,7 @@ if (!chrome) {
 } else {
   const PROFILE = path.resolve("data-mock/ext-test");
   fs.rmSync(PROFILE, { recursive: true, force: true });
-  const proc = spawn(process.execPath, ["tools/mock-extension.mjs", "--server", B, "--code", code.code, "--headless", "--quiet", "--profile", PROFILE], { stdio: ["ignore", "pipe", "inherit"] });
+  const proc = spawn(process.execPath, ["tools/mock-extension.mjs", "--server", B, "--code", code.code, "--headless", "--mute-audio", "--quiet", "--profile", PROFILE], { stdio: ["ignore", "pipe", "inherit"] });
   const ready = await new Promise((res) => { let buf = ""; proc.stdout.on("data", (d) => { buf += d; const l = buf.split("\n").find((x) => x.startsWith("{")); if (l) res(JSON.parse(l)); }); proc.on("exit", () => res(null)); setTimeout(() => res(null), 30_000); });
   ok(!!ready?.control, "tiện ích giả lập bật Chrome thật và ghép nối xong", JSON.stringify(ready));
   const ctl = (p, body) => fetch(`http://127.0.0.1:${ready.control}${p}`, { method: body ? "POST" : "GET", body: body ? JSON.stringify(body) : undefined }).then((x) => x.json());

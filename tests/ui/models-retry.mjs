@@ -29,7 +29,7 @@ const say = (ok, msg) => { if (!ok) fails++; console.log(`  ${ok ? "✓" : "✗"
 // Cổng gỡ lỗi đang có Chrome khác (lần chạy trước bị ngắt): báo ngay thay vì nối nhầm vào đó rồi treo vì kết nối không bao giờ đóng.
 if (await fetch(`http://127.0.0.1:${CDP}/json/version`).then(() => true, () => false)) throw new Error(`cổng ${CDP} đang có Chrome khác: đóng nó hoặc đặt CDP_PORT`);
 const chrome = spawn(process.env.CHROME_PATH ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-  ["--headless=new", `--remote-debugging-port=${CDP}`, `--user-data-dir=${PROF}`, "--window-size=1440,900", "--no-first-run", "--no-default-browser-check", "about:blank"], { stdio: "ignore" });
+  ["--headless=new", "--mute-audio", `--remote-debugging-port=${CDP}`, `--user-data-dir=${PROF}`, "--window-size=1440,900", "--no-first-run", "--no-default-browser-check", "about:blank"], { stdio: "ignore" });
 try {
   let ver; for (let i = 0; i < 300 && !ver; i++) { await sleep(200); ver = await fetch(`http://127.0.0.1:${CDP}/json/version`).then((r) => r.json()).catch(() => null); }
   const ws = new WebSocket(ver.webSocketDebuggerUrl);
