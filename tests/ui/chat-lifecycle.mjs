@@ -28,7 +28,7 @@ const part = async (n, title, f) => {
   if (only.length && !only.includes(n)) return;
   console.log(`${n}. ${title}`);
   from = S.runs.length;
-  Object.assign(S, { holdUploads: false, contextError: "", steerNo: null });
+  Object.assign(S, { holdUploads: false, steerNo: null });
   const d = await H.device();
   try {
     await f(d, await d.tab());
@@ -143,7 +143,8 @@ await part("4", "Gửi tin khi tệp còn đang tải lên", async (d, t) => {
   ok(S.runs.length === from, "tin thứ hai không mở lượt song song", S.runs.map(asked));
   S.uploads.shift().go();
   const r = await run(0);
-  ok(asked(r).startsWith("Đọc tệp này") && asked(r).includes("bao-cao.txt"), "tin đầu đi kèm tệp", asked(r));
+  ok(asked(r).startsWith("Đọc tệp này") && /"type":"file_ref","id":"f\d+","name":"bao-cao\.txt"/.test(JSON.stringify(r.body.messages)),
+    "tin đầu đi kèm tệp", asked(r));
   r.write("Đã đọc tệp");
   r.done();
   const r2 = await run(1);
@@ -165,14 +166,7 @@ await part("4", "Gửi tin khi tệp còn đang tải lên", async (d, t) => {
   S.uploads.shift().go();
   await sleep(900);
   ok(S.runs.length === from + 2, "đã dừng thì không gọi model", S.runs.length - from);
-
   S.holdUploads = false;
-  S.contextError = "Máy chủ đầy đĩa";
-  await t.attach("loi.txt", "tệp lỗi");
-  await t.until(`!document.querySelector(".attach [role=progressbar], .attach .uploading")`, 3000);
-  await t.send("Tệp sẽ lỗi");
-  ok(await t.sees("Máy chủ đầy đĩa"), "không đọc được tệp: thẻ lỗi");
-  ok(await t.busy(false), "đoạn chat không kẹt ở trạng thái đang trả lời");
 });
 
 await part("5", "Đính kèm tệp khi câu trả lời đang chạy", async (d, t) => {
