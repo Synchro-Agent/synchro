@@ -415,7 +415,8 @@ export function ProjectPage({ proj, chats, composer, patch, onBack, onOpenChat, 
         <div className="pj-hero-t">
           <h1 data-notr>{proj.name}</h1>
           {proj.desc && <p data-notr>{proj.desc}</p>}
-          <div className="pj-facts"><span><I.Clock size={14} />{`Cập nhật ${ago(projUpd(proj, chats))}`}</span><span>{mine.length} đoạn chat</span><span>{ctx.length} tệp ngữ cảnh</span><span>{mem.length} mục ghi nhớ</span></div>
+          <div className="pj-facts"><span><I.Clock size={14} />{`Cập nhật ${ago(projUpd(proj, chats))}`}</span><span>{tf("{n} đoạn chat", { n: mine.length })}</span>
+            <span>{tf("{n} tệp ngữ cảnh", { n: ctx.length })}</span><span>{tf("{n} mục ghi nhớ", { n: mem.length })}</span></div>
         </div>
         <div className="ds-acts pj-tools">
           <button className={`icon-btn pj-pinbtn ${proj.pinned ? "on" : ""}`} data-tip={proj.pinned ? "Bỏ ghim dự án" : "Ghim dự án"} aria-label={proj.pinned ? "Bỏ ghim dự án" : "Ghim dự án"} onClick={() => { patch(proj.id, { pinned: !proj.pinned }); say(proj.pinned ? "Đã bỏ ghim dự án" : "Đã ghim dự án"); }}>{proj.pinned ? <I.M icon="PinOff" /> : <I.M icon="Pin" />}</button>
@@ -456,7 +457,7 @@ export function ProjectPage({ proj, chats, composer, patch, onBack, onOpenChat, 
         {tab === "chats" && (mine.length === 0 ? (
           <div className="pj-chats-empty"><Bubble /><p>Synchro sử dụng cùng một nguồn kiến thức mỗi khi bạn trò chuyện với Synchro trong dự án này.</p></div>
         ) : (
-          <><div className="bk-head"><span className="bk-head-n">{mine.length} đoạn chat</span><BulkButton b={bkC} compact /></div>
+          <><div className="bk-head"><span className="bk-head-n">{tf("{n} đoạn chat", { n: mine.length })}</span><BulkButton b={bkC} compact /></div>
           <div className="pj-chats">{pgC.items.map((c) => <button key={c.id} className="pj-chat" onClick={() => onOpenChat(c.id)} {...bulkRow(bkC, c)}>{bkC.on ? <BulkCheck on={bkC.has(c)} /> : <span className="pj-chat-ic"><Bubble size={16} /></span>}<b>{c.title}</b><span>{ago(c.id)}</span>{!bkC.on && <I.ChevronR size={14} />}</button>)}</div>
           <PageBar pg={pgC} />
           <BulkBar b={bkC} acts={chatActs} noun="đoạn chat" /></>
@@ -466,7 +467,7 @@ export function ProjectPage({ proj, chats, composer, patch, onBack, onOpenChat, 
           ? <div className="pj-note"><p className="muted">Bộ nhớ dự án sẽ hiển thị ở đây sau vài đoạn chat.</p></div>
           : <>
             <div className="bk-head">
-              <span className="bk-head-n">{mem.length} mục</span><BulkButton b={bkM} compact /></div>
+              <span className="bk-head-n">{tf("{n} mục", { n: mem.length })}</span><BulkButton b={bkM} compact /></div>
             <ul className="pj-mem pj-list">{pgMem.items.map((m) => <li key={m.id} {...bulkRow(bkM, m)}>
               {bkM.on && <BulkCheck on={bkM.has(m)} />}{m.content}</li>)}</ul>
             <PageBar pg={pgMem} /><BulkBar b={bkM} acts={memActs} noun="mục" />

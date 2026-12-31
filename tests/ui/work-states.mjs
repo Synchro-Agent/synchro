@@ -354,6 +354,9 @@ part("9. Giao diện tiếng Anh", async () => {
   await sleep(300);
   const jobs = await t.ev(`[...document.querySelectorAll(".tk-job")].map((e) => e.innerText).join("\\n")`);
   ok(!/Tự động|tạm dừng/.test(jobs) && /sign in to Grok again/i.test(jobs), "thẻ việc không còn tiếng Việt", jobs);
+  await load("pj", { lang: "en" });
+  const facts = await t.ev(`document.querySelector(".pj-facts").innerText`);
+  ok(/\b1 context file\b/.test(facts) && /\b0 memories\b/.test(facts), "một tệp là số ít, còn lại số nhiều", facts);
   await load("brain", { lang: "en" });
   await click(by(".bw-entry button", "Brain"), "Brain");
   ok(await see(by(".bn-title", "Brain")), "tên trang", await t.ev(`document.querySelector(".bn-title")?.textContent`));
