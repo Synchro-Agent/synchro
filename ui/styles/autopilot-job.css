@@ -230,6 +230,8 @@
 .auj-say .icon-btn:not(.auth-root *){position:absolute;top:1px;right:1px}
 .au .btn.ghost:not(.auth-root *){box-shadow:none}
 .au .btn.ghost:not(.auth-root *)::before{content:none}
+/* Ô trong hộp thoại chừa 18px phía dưới; ở tờ việc các ô đứng cùng hàng nên không cần. */
+.auj-fld .field:not(.auth-root *){margin-bottom:0}
 .auj-ed textarea.field:not(.auth-root *),textarea.auj-src.field:not(.auth-root *){border-radius:var(--r-plate)}
 textarea.auj-src.mono:not(.auth-root *){font-family:ui-monospace,Menlo,monospace;font-size:var(--fs-1);line-height:20px}
 @media (max-width:760px){

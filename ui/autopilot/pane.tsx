@@ -32,7 +32,8 @@ export function Pane({ over, title, meta, acts, foot, dock, onClose, children }:
         aria-label={tr("Quay lại")}><I.ChevronL size={18} /></button>}
       <div className="au-dt">
         {over && <p className="au-ov">{over}</p>}
-        {typeof title === "string" ? <h2 tabIndex={-1} data-notr>{title}</h2> : title}
+        {typeof title === "string" ? <h2 tabIndex={-1} data-notr
+          data-long={title.length > 90 || undefined}>{title}</h2> : title}
         {meta && <p className="au-meta">{meta}</p>}
       </div>
       <div className="au-da">{acts}

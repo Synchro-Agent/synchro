@@ -118,7 +118,7 @@ html[data-theme=dark] .au{--au-solid:color-mix(in srgb,var(--ds-plate) 96%,var(-
 .au-row:hover,.au-jr:hover{background:var(--ds-hover)}
 .au-row.on,.au-jr.on{background:color-mix(in srgb,var(--ds-ink) 8%,transparent)}
 .au-row time{color:var(--ds-faint);font-size:var(--fs-label);white-space:nowrap}
-.au-row:hover time,.au-row:hover .au-fig{color:var(--ds-muted)}
+.au-row:is(.on,:hover) :is(time,.au-fig){color:var(--ds-muted)}
 .au-sp{display:grid;place-items:center start;height:20px}
 .au-tx{display:block;min-width:0}
 .au-tx>b,.au-tx>span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -242,6 +242,8 @@ html[data-theme=dark] .au{--au-solid:color-mix(in srgb,var(--ds-plate) 96%,var(-
 .au-dt{flex:1;min-width:0;max-width:616px}
 .au-dt h2{margin:0;font-size:var(--fs-5);font-weight:var(--fw-body);letter-spacing:-.015em;line-height:28px;
   overflow-wrap:anywhere;text-wrap:pretty}
+/* Câu đầu của kết quả đôi khi là cả một đoạn: chữ nhỏ lại một bậc để không chiếm nửa màn hình. */
+.au-dt h2[data-long]{font-size:var(--fs-4);letter-spacing:0;line-height:24px}
 .au-dt h2:focus{outline:0}
 .au-dt>p{margin:0;color:var(--ds-muted);font-size:var(--fs-label);line-height:20px}
 .au-dt>.au-ov{margin:0 0 3px}

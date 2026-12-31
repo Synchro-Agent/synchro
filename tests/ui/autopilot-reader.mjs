@@ -41,7 +41,8 @@ const ME = { id: "U1", email: "a@x.test", name: "An", avatar: null, isAdmin: fal
 const did = (k) => (...a) => { window.__act.push([k, ...a.map((x) =>
   x?.id ?? x?.run ?? x)]); return Promise.resolve(); };
 const act = { say, ...Object.fromEntries(["reload", "run", "stop", "flip", "del", "read", "remove", "openChat", "only",
-  "settled", "made"].map((k) => [k, did(k)])) };
+  "settled", "made"].map((k) => [k, did(k)])),
+  read: async (...a) => { await did("read")(...a); return true; } };
 function App() {
   const known = useLangReady(); // như trang chính: từ điển về rồi mới vẽ
   const [s, set] = useState(null), [sel, setSel] = useState(null), [w, setW] = useState(innerWidth);
