@@ -1,6 +1,8 @@
 // Đọc một tệp SQLite trong workspace: mã Python chạy bằng python3 có sẵn trong image (thư viện chuẩn, không cài gì).
 // Chỉ đọc theo bốn lớp độc lập: mở ở chế độ ro, query_only, bộ cấp quyền của SQLite chỉ cho SELECT / READ / hàm (không
 // load_extension, không ATTACH), một câu lệnh mỗi lần. Quá năm giây thì ngắt. Lỗi trả về dạng mã, bản dịch ở giao diện.
+import "server-only";
+
 export const SQLITE_PY = String.raw`
 import json, os, shutil, sqlite3, sys, tempfile, time
 
