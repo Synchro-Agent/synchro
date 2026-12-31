@@ -241,16 +241,17 @@ export function ModelMenu({ model, setModel, say, sid, over }: {
         {isTeam ? (
           <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap cs-mtrig-l" data-notr>
             <span className="cs-mtrig-n">Orchestra</span>{" "}
-            {auto ? <span className="cs-mtrig-e">{name}</span>
-              : <span className="opacity-70">{name} {effLabel(model)}</span>}</span>
+            {auto ? <span key="auto" className="cs-mtrig-e">{name}</span>
+              : <span key="level" className="opacity-70">{name} {effLabel(model)}</span>}</span>
         ) : (
           <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap cs-mtrig-l" data-notr>
             {/* Tên và mức là hai phần tử: hết chỗ thì mức rời đi nguyên chữ, tên giữ lại và cắt bằng dấu ba chấm. */}
             <span className="cs-mtrig-n">{name}</span>{" "}
             {/* Prism viết tên mức vào span.opacity-70 theo mức nó đang giữ. Lúc Tự động nó giữ Medium, nên chữ Tự
-                động nằm ở phần tử khác để không bị viết đè thành một mức không ai chọn. */}
-            {showEff && (auto ? <span className="cs-mtrig-e">{effLabel(model)}</span>
-              : <span className="opacity-70">{effLabel(model)}</span>)}</span>
+                động nằm ở phần tử khác (key: Prism còn đánh dấu phần tử cũ bằng data-ces-part) để không bị viết đè
+                thành một mức không ai chọn. */}
+            {showEff && (auto ? <span key="auto" className="cs-mtrig-e">{effLabel(model)}</span>
+              : <span key="level" className="opacity-70">{effLabel(model)}</span>)}</span>
         )}
         <I.Chevron size={14} />
       </button>
