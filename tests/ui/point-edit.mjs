@@ -152,8 +152,10 @@ try {
     for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) await P("Input.dispatchMouseEvent", { type, x: fo[0] + r[0], y: fo[1] + r[1], button: "left", clickCount: 1, modifiers: 1 });
     await until(`!!document.querySelector(".pe-bar .pe-loc")`, 8000, "alt-picked " + what);
     // Chip vừa hiện đè lên khung artifact: trước khung hình kế tiếp, Chrome vẫn đưa cú bấm vào khung ở dưới nên bấm
-    // ngay là trượt. Người thật không bấm nhanh vậy, nên bài thử chờ hai khung hình.
+    // ngay là trượt. Người thật không bấm nhanh vậy, nên bài thử chờ hai khung hình rồi
+    // thêm một nhịp: máy bận thì hai khung hình vẫn chưa đủ.
     await ev(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(1))))`);
+    await sleep(400);
   };
   const sendEdit = async (text, ver) => {
     await click(`document.querySelector(".pe-in input")`, "req"); await P("Input.insertText", { text });
