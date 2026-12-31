@@ -25,6 +25,9 @@ const ROOT = () => path.join(process.cwd(), ".cache", "uploads");
  * cùng gửi tệp lớn một lúc. */
 const PER_USER = Number(process.env.SYNCHRO_UPLOADS_USER) || 30;
 const PER_HOST = Number(process.env.SYNCHRO_UPLOADS_HOST) || 200;
+/** Số khúc một người gửi cùng lúc (trình duyệt gửi 4, chừa chỗ cho vài thẻ khác). Khúc đang nhận chưa tính vào phần
+ * đĩa đã hứa, nên vài trăm khúc cùng lúc sẽ lấp qua sàn đĩa. */
+const PARTS_AT_ONCE = 16;
 /** Tệp của biểu mẫu đang gửi cùng lúc của một người: báo lỗi kèm 6 ảnh lớn nhất. */
 const FORM_BYTES = 6 * MAX_FILE_BYTES;
 /** Phiên không ai đụng tới chừng này thì dọn: đủ để máy ngủ hay mất mạng một lúc rồi gửi tiếp. */
@@ -48,6 +51,8 @@ const okId = (id: string) => /^[a-f0-9]{32}$/.test(id);
 const dirOf = (id: string) => path.join(ROOT(), id);
 const GONE = "Phiên tải lên không còn. Hãy tải tệp lên lại.";
 const BAD_PART = "Một phần của tệp tới nơi không nguyên vẹn, đang gửi lại phần đó.";
+const DONE = "Tệp này đã tải lên xong.";
+const TWIN = "Có tệp khác cùng tên và cỡ đang tải lên. Hãy tải tệp này lên lại.";
 
 function readMeta(id: string): Meta | null {
   if (!okId(id)) return null;
@@ -94,7 +99,9 @@ function active(): Open[] {
   });
 }
 
-export type NewUpload = { name: string; type?: string; size: number; mtime?: number; raw?: boolean; use: StagedUse };
+export type NewUpload = { name: string; type?: string; size: number; mtime?: number; raw?: boolean; use: StagedUse;
+  /** Luôn mở phiên mới: phiên dở cùng tên, cỡ hóa ra là của một tệp khác nội dung (putPart trả 412). */
+  fresh?: boolean };
 /**
  * Mở phiên, hoặc trả lại phiên dở của đúng tệp đó (cùng người, tên, cỡ, lần sửa cuối) cùng các khúc đã có: kéo lại tệp
  * sau khi tải lại trang thì gửi tiếp. Mọi từ chối nằm ở đây, trước khi nhận byte đầu tiên.
@@ -106,7 +113,7 @@ export async function openUpload(uid: string, o: NewUpload): Promise<Opened> {
     throw new AuthError(`"${o.name}" vượt quá giới hạn ${MAX_FILE_BYTES / 1048576}MB.`, 413);
   }
   const all = active(), mine = all.filter((x) => x.meta.uid === uid);
-  const again = mine.find(({ meta: m }) => m.name === o.name && m.size === o.size && m.mtime === (o.mtime ?? 0)
+  const again = o.fresh ? undefined : mine.find(({ meta: m }) => m.name === o.name && m.size === o.size && m.mtime === (o.mtime ?? 0)
     && m.use === o.use && m.raw === !!o.raw);
   // full: đã ghép (đang đọc, hay tiến trình đọc dở đã dừng), không còn khúc nào để gửi, chỉ cần gọi ghép lại.
   if (again) {
@@ -154,13 +161,28 @@ const seenAt = (id: string) => {
   try { return statSync(path.join(dirOf(id), "meta.json")).mtimeMs; } catch { return 0; /* phiên đã hủy */ }
 };
 
+const sending = ((globalThis as unknown as { __synchroUploadParts?: Map<string, number> }).__synchroUploadParts
+  ??= new Map());
 /** Nhận khúc n, ghi thẳng xuống đĩa. Thừa, thiếu byte hay sai mã băm thì bỏ khúc đó, trình duyệt gửi lại riêng nó. */
 export async function putPart(uid: string, id: string, n: number, body: ReadableStream<Uint8Array> | null,
+  sha?: string) {
+  const now = sending.get(uid) ?? 0;
+  if (now >= PARTS_AT_ONCE) {
+    throw new AuthError("Bạn đang tải lên quá nhiều tệp lớn cùng lúc. Hãy chờ các tệp trước xong rồi thử lại.", 429);
+  }
+  sending.set(uid, now + 1);
+  try { return await takePart(uid, id, n, body, sha); } finally {
+    const left = (sending.get(uid) ?? 1) - 1;
+    if (left > 0) sending.set(uid, left); else sending.delete(uid);
+  }
+}
+async function takePart(uid: string, id: string, n: number, body: ReadableStream<Uint8Array> | null,
   sha?: string) {
   const meta = stagedOf(uid, id), dir = dirOf(id);
   if (!Number.isInteger(n) || n < 0 || n >= partCount(meta.size) ||
     !body) throw new AuthError("Khúc không hợp lệ.", 400);
-  if (existsSync(path.join(dir, "beat")) || isDone(id)) throw new AuthError("Tệp này đã tải lên xong.", 409);
+  const joined = () => beatAge(id) !== null || isDone(id);
+  if (joined()) throw new AuthError(DONE, 409);
   // Phiên nằm im lâu không còn giữ chỗ, nên đĩa có thể đã đầy từ lúc mở.
   if (diskLow(process.cwd())) throw new AuthError(DISK_LOW, 507);
   const want = partSize(meta.size, n), tmp = path.join(dir, `t${n}-${randomBytes(6).toString("hex")}`);
@@ -178,11 +200,16 @@ export async function putPart(uid: string, id: string, n: number, body: Readable
     } finally { await fh.close(); }
     const sum = h.digest("hex");
     if (got !== want || (sha && sha !== sum)) throw new AuthError(BAD_PART, 422);
-    await rename(tmp, path.join(dir, `${n}-${sum}`));
-    // Gửi lại khúc này với nội dung khác: giữ bản mới nhất.
-    for (const f of await readdir(dir)) {
-      if (f.startsWith(`${n}-`) && f !== `${n}-${sum}`) await rm(path.join(dir, f), { force: true });
-    }
+    // Khúc cũ tới muộn sau khi đã ghép: để lại thì lần đọc lại sau này ghép nhầm nó.
+    if (joined()) throw new AuthError(DONE, 409);
+    // Khúc đã nhận không bao giờ đổi. Nội dung khác nghĩa là một tệp khác cùng tên, cỡ và giờ sửa (hai thư mục cùng có
+    // "ban-ghi.wav"): nhận vào thì hai tệp trộn làm một mà không ai biết. Xét lại sau khi đặt tên, cho hai khúc khác nhau
+    // tới cùng lúc.
+    const mine = `${n}-${sum}`;
+    const twin = async () => (await readdir(dir)).some((f) => f.startsWith(`${n}-`) && f !== mine);
+    if (await twin()) throw new AuthError(TWIN, 412);
+    await rename(tmp, path.join(dir, mine));
+    if (await twin()) { await rm(path.join(dir, mine), { force: true }); throw new AuthError(TWIN, 412); }
     await touch(id);
     return { n, sha: sum };
   } catch (e) {
@@ -196,19 +223,20 @@ export async function putPart(uid: string, id: string, n: number, body: Readable
   }
 }
 
-/** Ghép các khúc thành tệp whole, vừa ghép vừa băm. Mã băm là của đúng các byte vừa ghi nên kho tệp không thể lệch. */
+const hashed = async (file: string) => {
+  const h = createHash("sha1");
+  for await (const c of createReadStream(file) as AsyncIterable<Buffer>) h.update(c);
+  return { file, sha1: h.digest("hex") };
+};
+/** Ghép các khúc thành tệp whole, vừa ghép vừa băm. Mã băm là của đúng các byte vừa ghi nên kho tệp không thể lệch.
+ * whole chỉ hiện ra khi đã ghép xong (đổi tên từ tệp tạm riêng): tiến trình cũ treo lâu rồi chạy tiếp cùng lúc với tiến
+ * trình thay nó thì không bên nào đọc phải bản dở của bên kia. */
 async function join(id: string, meta: Meta): Promise<{ file: string; sha1: string }> {
   const dir = dirOf(id), parts = partsOf(id), total = partCount(meta.size), file = path.join(dir, "whole");
   // Tiến trình trước ghép xong (chỉ khi đó các khúc mới bị xóa) rồi dừng giữa lúc đọc: dùng lại bản ghép.
-  if (parts.size < total && existsSync(file) && statSync(file).size === meta.size) {
-    const again = createHash("sha1");
-    for await (const c of createReadStream(file) as AsyncIterable<Buffer>) again.update(c);
-    return { file, sha1: again.digest("hex") };
-  }
+  if (parts.size < total && existsSync(file) && statSync(file).size === meta.size) return hashed(file);
   for (let n = 0; n < total; n++) if (!parts.has(n)) throw new AuthError("Tệp chưa tải lên đủ. Hãy thử lại.", 409);
-  // Tệp mới hẳn: bản ghép cũ có thể đã được liên kết vào kho tệp, ghi đè là sửa luôn tệp trong kho.
-  await rm(file, { force: true });
-  const h = createHash("sha1"), out = await open(file, "wx");
+  const tmp = path.join(dir, `j-${randomBytes(6).toString("hex")}`), h = createHash("sha1"), out = await open(tmp, "wx");
   let size = 0;
   try {
     for (let n = 0; n < total; n++) {
@@ -217,13 +245,20 @@ async function join(id: string, meta: Meta): Promise<{ file: string; sha1: strin
         await out.appendFile(c);
       }
     }
+    if (size !== meta.size) throw new AuthError("Tệp tải lên không đúng cỡ đã báo. Hãy tải lên lại.", 422);
+    await rename(tmp, file);
+  } catch (e) {
+    await rm(tmp, { force: true });
+    // Tiến trình kia vừa ghép xong và xóa các khúc: dùng bản của nó.
+    if ((e as NodeJS.ErrnoException).code === "ENOENT" && existsSync(file)) return hashed(file);
+    throw e;
   } finally { await out.close(); }
-  if (size !== meta.size) throw new AuthError("Tệp tải lên không đúng cỡ đã báo. Hãy tải lên lại.", 422);
   for (const [n, s] of parts) await rm(path.join(dir, `${n}-${s}`), { force: true });
   return { file, sha1: h.digest("hex") };
 }
 
-export type Whole = { file: string; sha1: string; meta: Meta; signal: AbortSignal };
+/** live: phiên còn đó. Không còn nghĩa là người gửi đã hủy hay tài khoản vừa bị xóa: đừng cất kết quả vào đâu nữa. */
+export type Whole = { file: string; sha1: string; meta: Meta; signal: AbortSignal; live: () => boolean };
 const running = ((globalThis as unknown as { __synchroUploadJobs?: Map<string, AbortController> }).__synchroUploadJobs
   ??= new Map());
 const beatAge = (id: string) => {
@@ -256,7 +291,7 @@ export async function finishUpload(uid: string, id: string, work: (w: Whole) => 
     try {
       const j = await join(id, meta);
       stop.signal.throwIfAborted();
-      end = { state: "done", result: await work({ ...j, meta, signal: stop.signal }) };
+      end = { state: "done", result: await work({ ...j, meta, signal: stop.signal, live: () => existsSync(dir) }) };
     } catch (e) {
       // Người gửi đã hủy hay đóng tab: không ai chờ kết quả. Quay lại thì phiên hiện là lost và được đọc lại từ đầu.
       if (stop.signal.aborted) return new Response(null);
@@ -279,7 +314,9 @@ const failed = (e: unknown, name: string): JobState => {
   if (e instanceof AuthError) return { state: "error", error: e.message, status: e.status };
   if (e instanceof FileError) return { state: "error", error: e.message, status: 422 };
   console.error("[upload] không xử lý được tệp", e);
-  return { state: "error", error: `Không xử lý được "${name}": ${String((e as Error)?.message ?? e).slice(0, 200)}`,
+  // Lỗi của hệ thống tệp mang đường dẫn trên máy chủ: chỉ báo mã lỗi.
+  const { path: at, code, message } = e as NodeJS.ErrnoException;
+  return { state: "error", error: `Không xử lý được "${name}": ${String(at ? code : message ?? e).slice(0, 200)}`,
     status: 500 };
 };
 export async function uploadState(uid: string, id: string): Promise<JobState> {
@@ -330,16 +367,20 @@ onTick("upload-sweep", (now) => {
  */
 export async function stagedForm(from: Request | FormData, uid: string) {
   const form = from instanceof Request ? await from.formData() : from, ids: string[] = [];
-  const done = async () => { for (const id of ids) await removeDir(id); };
+  const done = async () => { for (const id of ids) { running.delete(id); await removeDir(id); } };
   try {
     for (const v of form.getAll(STAGED_FIELD)) {
       let ref: StagedRef;
       try { ref = JSON.parse(String(v)) as StagedRef;
       } catch { throw new AuthError(GONE, 400); /* không phải của ta */ }
-      const meta = stagedOf(uid, String(ref.id));
-      if (meta.use !== "form" || running.has(ref.id)) throw new AuthError(GONE, 404);
-      ids.push(ref.id);
-      const { file } = await join(ref.id, meta);
+      const id = String(ref.id), meta = stagedOf(uid, id);
+      // Mỗi mã dùng một lần: nhắc lại một mã hàng nghìn lần trong biểu mẫu là bắt máy chủ băm lại 100 MB từng ấy lần.
+      if (ids.includes(id)) throw new AuthError(GONE, 400);
+      if (meta.use !== "form" || running.has(id) || beatAge(id) !== null) throw new AuthError(GONE, 404);
+      ids.push(id);
+      // Giữ phiên cho yêu cầu này: yêu cầu thứ hai cùng mã không được ghép hay xóa tệp đang đọc.
+      running.set(id, new AbortController());
+      const { file } = await join(id, meta);
       form.append(String(ref.field), new File([await openAsBlob(file)], meta.name, { type: meta.type }));
     }
   } catch (e) { await done(); throw e; }

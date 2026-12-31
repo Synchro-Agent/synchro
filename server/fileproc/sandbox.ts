@@ -76,7 +76,9 @@ async function withSlot<T>(name: string, lim: Lim, uid: string | undefined, fn: 
     else { const n = (p.perUser.get(who) ?? 1) - 1; if (n > 0) p.perUser.set(who, n); else p.perUser.delete(who); }
   }
 }
-export const withParseSlot = <T>(uid: string | undefined, fn: () => Promise<T>, signal?: AbortSignal) => withSlot("parse", { run: MAX_RUN, wait: MAX_WAIT, user: MAX_USER, userWait: MAX_FILES_PER_MESSAGE, allWait: MAX_WAIT, waitMs: WAIT_MS }, uid, fn, signal);
+/** long: tệp lớn đọc ở nền (staged.ts), trình duyệt hỏi thăm chứ không giữ một yêu cầu: năm tệp 100 MB của một tin chờ
+ *  nhau được lâu như tệp ghi âm, không báo lỗi sau 90 giây. */
+export const withParseSlot = <T>(uid: string | undefined, fn: () => Promise<T>, signal?: AbortSignal, long = false) => withSlot("parse", { run: MAX_RUN, wait: MAX_WAIT, user: MAX_USER, userWait: MAX_FILES_PER_MESSAGE, allWait: MAX_WAIT, waitMs: long ? CONVERT_WAIT_MS : WAIT_MS }, uid, fn, signal);
 /** MarkItDown, OCR, Office cũ và chép lời chạy tới hàng chục phút: hàng riêng, mỗi người một việc chạy cùng lúc (các tệp sau của họ xếp hàng),
  *  để không chiếm chỗ của tệp đính kèm trong chat. Chờ tối đa WAIT_MS (90 giây, như trước: trình duyệt chỉ chờ tệp thường 2 phút); riêng tệp ghi âm /
  *  video (long, khung soạn chờ AV_TIMEOUT_MS = 16 phút) chờ tối đa CONVERT_WAIT_MS cho cả hai hàng, cộng một lần chép lời (tối đa ~5 phút) vẫn
@@ -153,5 +155,5 @@ export function parseInWorker(kind: string, src: Buffer | string, name: string, 
         child.kill("SIGKILL");
       }
     });
-  }), signal);
+  }), signal, typeof src === "string");
 }

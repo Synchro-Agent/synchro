@@ -123,7 +123,7 @@ export async function readBig(file: string, ctx: Ctx, known?: string): Promise<B
     // Thu nhỏ thẳng từ đĩa rồi đi tiếp như một ảnh nhỏ (nén, trần dung lượng gửi cho model).
     const small = await withParseSlot(uid, () => sharp(file, { limitInputPixels: IMAGE_MAX_PIXELS, failOn: "error" })
       .rotate().resize({ width: IMAGE_MAX_EDGE, height: IMAGE_MAX_EDGE, fit: "inside", withoutEnlargement: true }).png()
-      .toBuffer(), signal).catch((e) => {
+      .toBuffer(), signal, true).catch((e) => {
       if (e instanceof FileError) throw e;
       throw new FileError(`Ảnh "${name}" quá lớn hoặc bị hỏng nên không xử lý được (giới hạn ~40 triệu điểm ảnh).`);
     });

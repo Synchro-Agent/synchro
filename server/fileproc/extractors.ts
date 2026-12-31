@@ -403,7 +403,7 @@ export async function pdfFallback(from: Buffer | string, uid?: string, signal?: 
       lowPriority(job.child.pid);
       const { stdout } = await job;
       return JSON.parse(stdout) as { bad?: string; total: number; texts: string[]; images: string[] };
-    }, signal);
+    }, signal, typeof from === "string");
     if (j.bad) throw new BadPdf(j.bad);
     // Quyết định theo TỪNG trang: trang có dưới 20 ký tự chữ là trang scan → OCR trang đó (khi đã bật OCR và có ảnh
     // trang).

@@ -1,6 +1,6 @@
 import "server-only";
-import { createHash } from "node:crypto";
-import { copyFile, link, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { createHash, randomBytes } from "node:crypto";
+import { copyFile, link, mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { type ContentBlock, FileError, IN_MEMORY_BYTES, LARGE_TOKENS, MAX_ATTACH_BYTES, MAX_FILE_BYTES,
   estTokens } from "../../shared/fileproc/types";
@@ -59,7 +59,12 @@ const NEEDS_TOOL_EXT = /\.(heic|heif|doc|xls|ppt|rtf)$/i;
 const inflight = ((globalThis as unknown as { __synchroFileInflight?: Map<string, Promise<void>> }).__synchroFileInflight ??= new Map());
 
 // signal: yêu cầu tải lên của người gửi; người gửi bỏ đi thì các việc còn đang chờ lượt (chép lời, OCR, Office cũ) rời hàng và không chạy.
-type Opts = { raw?: boolean; signal?: AbortSignal };
+// live: tệp gửi theo khúc đã bị hủy hoặc chủ của nó vừa bị xóa thì trả false, không cất gì vào kho. Khác với signal: đóng tab
+// giữa lúc chép lời thì kết quả vẫn được cất, lần gửi lại không tốn credit nữa.
+type Opts = { raw?: boolean; signal?: AbortSignal; live?: () => boolean };
+const stillWanted = (o: Opts, name: string) => {
+  if (o.live && !o.live()) throw new FileError(`Đã hủy tải lên "${name}".`);
+};
 export const processFile = (buf: Buffer, name: string, uid: string, o: Opts = {}) =>
   processSrc({ buf, size: buf.length, id: createHash("sha1").update(buf).digest("hex") }, name, uid, o);
 /** Tệp đã ghép xong trên đĩa (staged.ts). Cỡ thường thì đi đúng đường của tệp gửi một lần. */
@@ -73,9 +78,13 @@ type Src = ({ buf: Buffer; file?: undefined } | { file: string; buf?: undefined 
 async function keep(src: Src) {
   const to = path.join(DIR, src.id + ".bin");
   if (src.buf) return writeFile(to, src.buf);
-  // Liên kết cứng: không chép 100 MB, và bản ghép của phiên tải lên còn đó nếu phải đọc lại từ đầu.
-  await rm(to, { force: true });
-  await link(src.file, to).catch(() => copyFile(src.file, to));
+  // Liên kết cứng: không chép 100 MB, và bản ghép của phiên tải lên còn đó nếu phải đọc lại từ đầu. Đặt tên tạm rồi mới
+  // thay: tệp này có thể là của người khác nữa, bản ghép biến mất đúng lúc này (người gửi hủy) thì bản của họ phải còn.
+  const tmp = `${to}.${randomBytes(6).toString("hex")}`;
+  try {
+    await link(src.file, tmp).catch(() => copyFile(src.file, tmp));
+    await rename(tmp, to);
+  } finally { await rm(tmp, { force: true }); }
 }
 
 async function processSrc(src: Src, name: string, uid: string, o: Opts): Promise<Stored> {
@@ -93,6 +102,7 @@ async function processSrc(src: Src, name: string, uid: string, o: Opts): Promise
     // lưu khi chưa bật LibreOffice mang loại "binary", nên xét cả đuôi tệp.
     if (hit.raw && (NEEDS_TOOL.has(hit.kind) || NEEDS_TOOL_EXT.test(hit.name))) throw new Error("retry");
     if (hit.raw && !o.raw) throw new FileError(hit.err ?? `Không trích được nội dung từ "${name}".`);
+    stillWanted(o, name);
     // Có đúng nội dung tệp trong tay nên được là chủ, không lộ gì thêm.
     claimFile(uid, id, size, name);
     return { ...hit, name };
@@ -123,6 +133,7 @@ async function extractAndStore(src: Src, name: string, uid: string, o: Opts): Pr
     if (!o.raw) throw e;
     const err = e instanceof FileError ? e.message : `Không trích được nội dung từ "${name}".`;
     const rec: Stored = { id, name, kind, tokens: 0, large: false, raw: true, err, blocks: [{ type: "text", text: `(Tệp "${name}", ${size.toLocaleString("vi-VN")} byte: không đọc được nội dung dạng chữ. ${err})` }] };
+    stillWanted(o, name);
     await keep(src);
     await writeFile(path.join(DIR, id + ".json"), JSON.stringify(rec));
     claimFile(uid, id, size, name);
@@ -133,6 +144,7 @@ async function extractAndStore(src: Src, name: string, uid: string, o: Opts): Pr
   const note = big ? big.note : kind === "application/pdf" &&
     !blocks.some((b) => b.type === "document") ? `"${name}" quá dài để gửi nguyên tệp nên model sẽ đọc phần chữ, không thấy hình và bố cục.` : undefined;
   const rec: Stored = { id, name, kind, tokens, large: tokens > LARGE_TOKENS, blocks, v: EXTRACT_V, ...(note ? { note } : {}), ...(big ? { big: true } : {}) };
+  stillWanted(o, name);
   await keep(src);
   await writeFile(path.join(DIR, id + ".json"), JSON.stringify(rec));
   claimFile(uid, id, size, name);

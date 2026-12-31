@@ -7,6 +7,8 @@ export const UPLOAD_VI2EN: Record<string, string> = {
     "The server is receiving many large files. Try again in a few minutes.",
   "Khúc không hợp lệ.": "Invalid part.",
   "Tệp này đã tải lên xong.": "This file has already finished uploading.",
+  "Có tệp khác cùng tên và cỡ đang tải lên. Hãy tải tệp này lên lại.":
+    "Another file with the same name and size is uploading. Upload this file again.",
   "Tệp chưa tải lên đủ. Hãy thử lại.": "The file hasn't fully uploaded. Try again.",
   "Tệp tải lên không đúng cỡ đã báo. Hãy tải lên lại.":
     "The uploaded file doesn't match its declared size. Upload it again.",
@@ -46,6 +48,7 @@ export const UPLOAD_RULES_EN: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^"(.+)" rất dài: model đọc phần đầu, mục lục và phần cuối, cần thêm thì mở bản gốc bằng code\.$/,
     (m) => `"${m[1]}" is very long: the model reads the beginning, an outline and the end, and opens the original with `
       + "code when it needs more."],
+  [/^Đã hủy tải lên "(.+)"\.$/, (m) => `Upload of "${m[1]}" was cancelled.`],
   [/^Không chép được tệp vào thư mục chạy code: (.*)$/, (m) => `Couldn't copy the files into the code folder: ${m[1]}`],
   [/^\[Tệp đính kèm: (.+) \(không còn trên máy chủ\)\]$/, (m) => `[Attached file: ${m[1]} (no longer on the server)]`],
   [/^\[(.+): tệp của tin này cộng lại quá nặng nên hình không gửi được, chỉ có phần chữ\. Nói rõ với người dùng\.\]$/,
