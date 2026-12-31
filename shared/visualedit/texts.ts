@@ -4,7 +4,7 @@ export const VE_VI2EN: Record<string, string> = {
   "Phần tử": "Element", "Giao diện": "Theme", "Nội dung": "Content", "Chữ": "Text", "Màu": "Colour",
   "Khoảng cách": "Spacing", "Bo góc": "Corners", "Vị trí": "Position", "Ảnh": "Image", "Liên kết": "Link",
   "Địa chỉ ảnh": "Image address", "Mô tả ảnh": "Image description", "Chọn ảnh": "Choose image",
-  "Phông": "Font", "Cỡ": "Size", "Độ đậm": "Weight", "Giãn dòng": "Line height", "Giãn chữ": "Letter spacing",
+  "Phông": "Font", "Cỡ": "Size", "Độ đậm": "Weight", "Giãn dòng": "Line height", "Giãn chữ": "Letter gap",
   "Căn": "Align", "Căn trái": "Align left", "Căn giữa": "Align centre", "Căn phải": "Align right",
   "Căn đều": "Justify", "Màu chữ": "Text colour", "Màu nền": "Background", "Độ mờ": "Opacity",
   "Ngoài": "Margin", "Trong": "Padding", "trên": "top", "phải": "right", "dưới": "bottom", "trái": "left",

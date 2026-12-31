@@ -361,7 +361,7 @@ export function BrowserPane({
         <div className="bp-tablist">
           {tabs.map((t) => (
             <div key={t.id} className={`bp-tab ${t.id === active ? "on" : ""}`} title={t.url}>
-              <button onClick={() => send({ t: "tab", id: t.id })}>{t.icon ? <TabIcon src={t.icon} /> : <I.Globe size={14} />}<span className="cv-ell" data-notr>{blankUrl(t.url) ? "Tab mới" : unesc(t.title || "") || hostOf(t.url)}</span></button>
+              <button onClick={() => send({ t: "tab", id: t.id })}>{t.icon ? <TabIcon src={t.icon} /> : <I.Globe size={14} />}<span className="cv-ell" data-notr>{blankUrl(t.url) ? tr("Tab mới") : unesc(t.title || "") || hostOf(t.url)}</span></button>
               <button className="tp-x" onClick={() => send({ t: "closetab", id: t.id })} aria-label="Đóng tab"><I.X size={11} /></button>
             </div>
           ))}
