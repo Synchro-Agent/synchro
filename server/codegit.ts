@@ -42,6 +42,17 @@ async function status(u: string, d: string) {
   return { git: true as const, branch: val("B"), remote, repo: repoOfRemote(remote), ahead: val("A") === "-" ? null : Number(val("A")), files: [...files.values()] };
 }
 
+/** Điểm đang đứng của workspace: người dùng duyệt việc đẩy code ở đúng điểm này, code đổi sau đó thì phải xem lại.
+ *  null: chưa có git hay chưa có commit. */
+export async function gitPoint(u: string, d: string) {
+  const r = await exec(u, d, { timeout: 30, cmd: `git rev-parse HEAD 2>/dev/null || exit 0
+git symbolic-ref --short -q HEAD || echo
+git remote get-url origin 2>/dev/null | sed -E 's#https://[^@/]*@#https://#' | grep . || echo
+git log --format='%h %s' $(git rev-parse -q --verify @{u} >/dev/null 2>&1 && echo '@{u}..HEAD' || echo '-10') | head -30` });
+  const [head, branch, remote, ...commits] = r.out.split("\n");
+  return head?.trim() ? { head: head.trim(), branch: branch?.trim() ?? "", repo: repoOfRemote(remote?.trim() ?? "") ?? "",
+    commits: commits.map((x) => x.trim().slice(0, 200)).filter(Boolean) } : null;
+}
 const sidOf = (b: Record<string, unknown>) => Number(String(b.sid ?? "").replace(/\D/g, "")) || 0;
 // Tên nhánh mới: tiền tố + nội dung commit gần nhất (bỏ dấu tiếng Việt), kèm đuôi ngắn để không trùng.
 const slug = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40).replace(/-+$/, "");

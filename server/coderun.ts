@@ -264,7 +264,8 @@ const BASE_TOOLS = "Python 3 có sẵn pandas, numpy, matplotlib, openpyxl, pyth
 const NET_NOTE = (net: boolean, web: boolean) => net && web ? "Có internet: tải phông chữ, dữ liệu, gọi API công khai, pip / npm install gói còn thiếu (địa chỉ nội bộ của máy chủ bị chặn)."
   : net ? "Chỉ cài thêm gói được bằng pip / npm từ kho thư viện chính thức và gọi được dịch vụ giọng đọc của edge-tts / gTTS; mọi trang web khác bị chặn." : "Không có internet: không cài thêm gói được, không gọi được trang web nào; chỉ dùng công cụ có sẵn.";
 
-export function runCodeTool(net: boolean, web = false) {
+/** ask: việc Autopilot chưa được tự gửi, code chạy không có mạng, muốn có mạng thì từng lần phải chờ duyệt. */
+export function runCodeTool(net: boolean, web = false, ask = false) {
   return {
     name: "run_code",
     description: `Chạy code thật (Python, JavaScript, bash) trong sandbox Linux cô lập. Thư mục làm việc giữ nguyên giữa các lần chạy trong cùng đoạn chat (24 giờ): bước sau dùng lại được tệp bước trước tải về hay tạo ra. Tệp người dùng gửi có sẵn ở inputs/<tên tệp>. Tệp ghi vào outputs/ được gửi cho người dùng xem và tải về (tối đa ${RUN_LIMITS.files} tệp, ${RUN_LIMITS.fileSize / 1048576} MB mỗi tệp): Word, Excel, PowerPoint, PDF, CSV, ảnh, âm thanh, video MP4… ${runner() === "workspace" ? WS_TOOLS : BASE_TOOLS} Mặc định chạy tối đa ${RUN_LIMITS.timeout} giây; việc nặng (dựng video, chuyển tài liệu lớn) đặt timeout tới ${RUN_LIMITS.maxTimeout}. ${NET_NOTE(net, web)}`,
@@ -274,6 +275,9 @@ export function runCodeTool(net: boolean, web = false) {
         language: { type: "string", enum: Object.keys(LANGS), description: "Ngôn ngữ của code" },
         code: { type: "string", description: "Toàn bộ code cần chạy. Ghi tệp kết quả vào outputs/ (vd. outputs/bao-cao.xlsx, outputs/video.mp4)." },
         timeout: { type: "number", description: `Số giây tối đa cho lần chạy này (mặc định ${RUN_LIMITS.timeout}, tối đa ${RUN_LIMITS.maxTimeout}).` },
+        ...(ask ? { network: { type: "boolean", description: "true: code bắt buộc phải ra mạng. Synchro không chạy "
+          + "ngay mà giữ lại chờ người dùng duyệt, duyệt xong mới chạy đúng code này một lần trong thư mục trống: "
+          + "code phải tự đủ, không dựa vào tệp của lần chạy trước. Bỏ trống: chạy ngay, không có mạng." } } : {}),
       },
       required: ["language", "code"],
     },

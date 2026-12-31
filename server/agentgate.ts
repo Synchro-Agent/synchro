@@ -4,6 +4,7 @@ import "server-only";
 import { isBrowserTool } from "./browsertools";
 import { needAsk, newAskId, rememberSite, siteOf, siteRule, waitAnswer, type Answer, type Ask, type Perm } from "./approvals";
 import { getPrefs } from "./codestore";
+import type { SendLock } from "./sendlock";
 
 /** Lời đáp "không có giao diện để hỏi" (lượt chat không chạy nền, việc chạy nền không người xem). */
 export const NO_UI = "__no_ui__";
@@ -23,10 +24,12 @@ export function makeGate(o: {
   /** Người dùng chọn "Luôn cho phép trong phiên này": lưu khóa vào phiên. */
   allowed?: (key: string) => void;
   /** Địa chỉ trang đang mở của trình duyệt (khi lượt chưa mở trang nào mà đã thao tác trên trang có sẵn). */
-  probe?: () => Promise<string | undefined>;
+  probe?: (browser?: unknown) => Promise<string | undefined>;
   /** D6: điều kiện hỏi thêm tùy lượt cho công cụ trình duyệt (vd. đang mở skill chưa kiểm chứng + Chrome của người dùng). Trả về Ask (chưa có id)
    *  thì hỏi một lần cho mỗi khóa trong lượt; null thì bỏ qua. Đọc trạng thái lượt lúc gọi nên bật được giữa chừng lượt. */
   gateExtra?: (name: string, input: Record<string, unknown>) => Omit<Ask, "id"> | null;
+  /** Khóa gửi của Autopilot (sendlock.ts): lời gọi có thể gửi ra ngoài bị giữ thành mục Cần duyệt. */
+  lock?: SendLock;
 }): Gate {
   const site = { current: null as string | null, once: new Set<string>(), probed: false };
   const askUser = async (a: Omit<Ask, "id">) => {
@@ -39,6 +42,9 @@ export function makeGate(o: {
     return r;
   };
   const note = (r: Answer) => (r.note && r.note !== "Người dùng đã dừng." && r.note !== NO_UI && r.note !== QUEUED ? ` Lời nhắn của người dùng: ${r.note}` : "");
+  // Hỏi đúng trình duyệt mà lời gọi nhắm tới: trang đang mở ở trình duyệt kia không nói lên gì.
+  const hold = async (name: string, input: Record<string, unknown>) =>
+    (o.lock ? o.lock(name, input, async () => o.probe?.(input.browser)) : null);
   return {
     seen: (url) => { if (url) site.current = siteOf("browser_navigate", { url }, site.current); },
     check: async (name, input) => {
@@ -77,8 +83,10 @@ export function makeGate(o: {
           if (!r.ok) return `Người dùng không cho phép dùng trình duyệt trên ${h}.${note(r)} Không thử lại trang này; hỏi người dùng muốn làm thế nào.`;
           if (r.always) rememberSite(o.uid, h!); else site.once.add(h!);
         }
-        return null;
+        return hold(name, input);
       }
+      const held = await hold(name, input);
+      if (held) return held;
       if (!o.perm) return null;
       const q = needAsk(o.perm, name, input);
       if (!q) return null;

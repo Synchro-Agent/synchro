@@ -14,6 +14,9 @@ import {
   currentRun, inboxWaiting, inRun, markEffect, onInbox, progress, registerExec, runSignal, takeInbox,
 } from "./runs";
 import { outsideWork, queueAsk, runPropose, TASK_TOOL, taskOf } from "./tasktools";
+import { holdAgent, noActs } from "./sendlock";
+import { sendRule } from "./tasks";
+import { isBrowserTool } from "./browsertools";
 import { swapNote } from "../shared/codemodels";
 
 // Bước đang làm, hiện ở Autopilot khi việc đang chạy và trong nhật ký.
@@ -38,8 +41,10 @@ registerExec("agent", async (body, user) => {
   const pick = await pickAgentModel(user, body.model ?? "auto", messages, body.effort ?? "auto", 0, { code: true });
   if ("error" in pick) return { http: pick.status, json: { error: pick.error, ...(pick.usageLimit ? { usageLimit: true } : {}) } };
   // Chế độ quyền: Tự động khi người dùng cho phép (Cài đặt → Synchro Code); không thì tự sửa tệp, lệnh cần duyệt thành đề xuất.
-  const prefs = getPrefs(user.id);
-  const perm = { mode: (prefs.allowBypass ? "auto" : "edits") as PermMode, allow: Array.isArray(body.allow) ? (body.allow as unknown[]).filter((x): x is string => typeof x === "string").slice(0, 20) : [] };
+  // Việc chưa được tự gửi thì không có chế độ Tự động: sửa được tệp trong .git là cài được lệnh chạy ngầm.
+  const lock = sendRule(user.id, task.id) === "lock", auto = getPrefs(user.id).allowBypass && !lock;
+  const perm = { mode: (auto ? "auto" : "edits") as PermMode, allow: Array.isArray(body.allow)
+    ? (body.allow as unknown[]).filter((x): x is string => typeof x === "string").slice(0, 20) : [] };
   // Tên model như ở bộ chọn model, không phải mã thô.
   const shown = (await usableModels(user).catch(() => null))?.groups.flatMap((g) => g.models).find((m) => m.key === pick.model)?.name ?? pick.model.split("/").pop();
   progress("note", `Levitate · ${shown} · ${perm.mode === "auto" ? "chế độ Tự động" : "tự sửa tệp, lệnh cần duyệt"}`);
@@ -60,6 +65,7 @@ registerExec("agent", async (body, user) => {
       signal: runSignal() ?? new AbortController().signal, inbox, wake, perm,
       quiet: true, maxSteps: 120, task: task.id,
       extra: [{ def: TASK_TOOL, run: (input) => runPropose(user.id, task, input) }],
+      lock: holdAgent(user.id, task, body.sid, perm),
       onAsk: (a) => { queueAsk(user.id, task, a); answer(user.id, a.id, { ok: false, note: QUEUED }); },
       emit: (e) => {
         if (e.t === "text") said = e.text;
@@ -68,7 +74,8 @@ registerExec("agent", async (body, user) => {
           progress("tool", what);
           // Ghi trước khi chạy: lượt này lỗi hay máy chủ tắt giữa chừng thì không nơi nào tự làm lại lần hai. Việc còn
           // phải chờ duyệt thì chưa làm gì nên không tính.
-          if (outsideWork(e.name, e.input) && !needAsk(perm, e.name, e.input)) markEffect(what);
+          const waits = isBrowserTool(e.name) ? noActs(user.id, task) : !!needAsk(perm, e.name, e.input);
+          if (outsideWork(e.name, e.input) && !waits) markEffect(what);
         }
         else if (e.t === "plan") progress("plan", JSON.stringify(e.items));
         else if (e.t === "steer") progress("steer", e.text);

@@ -4,18 +4,18 @@
 // "hỏi trước" với đúng tham số đã đề xuất.
 import "server-only";
 import JSZip from "jszip";
-import { isAdmin, permsOf, type UserRow } from "./authstore";
+import { audit, isAdmin, type UserRow } from "./authstore";
 import { quickCall } from "./ai/anymodel";
-import { connPolicy } from "../shared/catalog";
 import { looseObject } from "./loosejson";
 import { allowSite } from "./codestore";
-import { ConnectorSession } from "./connectors";
+import { heldTitle, prepareHeld, runHeld } from "./heldrun";
+import type { HeldCall } from "../shared/sendcard";
 import { removeSkill, saveSkill } from "./skillstore";
 import { publishSkill } from "./plugins";
 import { can } from "./authstore";
 import {
-  ACTION_SENT, claimProposal, cleanBrowser, cleanEngine, cleanSchedule, getProposal, localTime, runApproved,
-  settleProposal, TaskError, type BrowserPref, type Engine, type Proposal, type Schedule,
+  ACTION_SENT, claimProposal, cleanBrowser, cleanEngine, cleanSchedule, getProposal, localTime, renameProposal,
+  runApproved, SEND_CUT, settleProposal, TaskError, type BrowserPref, type Engine, type Proposal, type Schedule,
 } from "./tasks";
 
 // ---------------------------------------------------------------- lời giao việc → kế hoạch
@@ -40,9 +40,11 @@ phân tích, trình duyệt, connector, skill, chạy code ngắn).
 - browser: "user" chỉ khi việc cần tài khoản người dùng đã đăng nhập (email, mạng xã hội, tài khoản chứng khoán, trang nội bộ…); còn lại "auto".
 - prompt: hướng dẫn chi tiết, đủ để một trợ lý khác tự làm mà không cần hỏi lại, viết bằng ngôn ngữ người dùng: mục \
 tiêu; nguồn nên tra (trang cụ thể nếu biết); các bước; tiêu chí chọn lọc / đánh giá; định dạng kết quả (tóm tắt trước, \
-bảng nếu hợp, nguồn ở cuối); so sánh với lần chạy trước; những việc phải gửi đề xuất chờ người dùng duyệt bằng \
-autopilot_propose thay vì tự làm (ví dụ tạo skill, gửi tin, giao dịch).
-- approvals: các việc sẽ gửi đề xuất chờ người dùng duyệt (ví dụ "Tạo skill từ repo được chọn"); [] nếu không có.
+bảng nếu hợp, nguồn ở cuối); so sánh với lần chạy trước. Có gửi ra ngoài (thư, tin nhắn, bài đăng, lịch mời): ghi rõ \
+gửi cho ai, qua đâu, nội dung gồm gì; không dặn hỏi lại hay tạo đề xuất, máy chủ tự giữ lại chờ duyệt khi cần. Tạo \
+skill, giao dịch, xóa dữ liệu: dặn gửi đề xuất bằng autopilot_propose thay vì tự làm.
+- approvals: các việc sẽ chờ người dùng duyệt, kể cả mỗi thứ gửi ra ngoài (ví dụ "Gửi thư báo giá", "Tạo skill từ repo \
+được chọn"); [] nếu không có.
 - needs: điều kiện cần có để chạy tốt (ví dụ "Bật Điều khiển trình duyệt", "Kết nối Gmail"); [] nếu không có.
 </automation_plan>`;
 const strs = (x: unknown, n: number) => (Array.isArray(x) ? x.filter((v): v is string => typeof v === "string" && !!v.trim()).map((v) => v.trim().slice(0, 160)).slice(0, n) : []);
@@ -98,18 +100,42 @@ export async function planAutomation(user: UserRow, text: string, tz: string): P
 
 // ---------------------------------------------------------------- duyệt đề xuất
 /** scope "org" (quản trị viên): skill đã duyệt vào "Thư viện cho mọi người" thay vì Skill của bạn. */
-type Edits = { skill_md?: unknown; instructions?: unknown; scope?: unknown };
-/** Người dùng duyệt / bỏ qua một đề xuất. Duyệt thì làm ngay; lỗi (vd. SKILL.md đã sửa sai) thì đề xuất trở lại "chờ duyệt" để sửa và thử lại. */
-export async function decideProposal(user: UserRow, id: string, decision: "approve" | "reject", edits: Edits = {}): Promise<{ proposal: Proposal; run?: string }> {
+type Edits = { skill_md?: unknown; instructions?: unknown; scope?: unknown; input?: unknown };
+const MOVED = "Mục này vừa đổi ở nơi khác. Xem lại rồi bấm.";
+/** Người dùng bấm Gửi một lời gọi bị giữ. Kiểm hết những gì kiểm được, rồi giành mục (chỉ một lần bấm giành được), rồi
+ *  mới gọi. Từ lúc giành tới lúc ghi kết quả mà có gì hỏng thì ghi "không rõ đã gửi chưa", không bao giờ trả về chờ
+ *  duyệt: người dùng sẽ bấm Gửi lần nữa mà không biết lần đầu đã tới nơi. */
+async function sendHeld(user: UserRow, p: Proposal, edit: unknown, seen: number | null) {
+  const call = prepareHeld(user, p.payload as HeldCall, edit);
+  if (!claimProposal(user.id, p.id, "running", seen)) throw new TaskError(MOVED, 409);
+  if (call.edited && edit !== undefined) {
+    audit("tool_args_edited", { actor: user, detail: JSON.stringify({ tool: call.tool, proposal: p.id }) });
+  }
+  try {
+    const r = await runHeld(user, call), next = r.call ?? call;
+    settleProposal(user.id, p.id, r.status, r.text, next);
+    if (next !== p.payload) renameProposal(user.id, p.id, heldTitle(next));
+  } catch (e) {
+    console.error(`[automate] gửi mục ${p.id} bị ngắt:`, e);
+    settleProposal(user.id, p.id, "unsure", `${SEND_CUT} (${(e as Error).message})`, call);
+  }
+  return { proposal: getProposal(user.id, p.id)! };
+}
+/** seen: decidedAt của bản mà màn hình người bấm đang hiện. Lời gọi bị giữ đã từng được quyết thì bắt buộc phải có, để
+ *  một cú bấm muộn trên bản cũ không gửi thêm lần nữa.
+ *  Người dùng duyệt / bỏ qua một đề xuất. Duyệt thì làm ngay; lỗi (vd. SKILL.md đã sửa sai) thì đề xuất trở lại "chờ duyệt" để sửa và thử lại. */
+export async function decideProposal(user: UserRow, id: string, decision: "approve" | "reject", edits: Edits = {},
+  seen?: number | null): Promise<{ proposal: Proposal; run?: string }> {
   const p = getProposal(user.id, id);
   if (!p) throw new TaskError("Không tìm thấy đề xuất.", 404);
   // Đã duyệt mà công cụ báo lỗi: người dùng thử lại hay bỏ qua được, không kẹt ở trạng thái lỗi.
-  if (p.status !== "pending" && p.status !== "failed") throw new TaskError(p.status === "running" ? "Đề xuất này đang được thực hiện." : "Đề xuất này đã được xử lý.", 409);
+  if (!["pending", "failed", "unsure"].includes(p.status)) throw new TaskError(p.status === "running" ? "Đề xuất này đang được thực hiện." : "Đề xuất này đã được xử lý.", 409);
   if (decision === "reject") {
-    if (!claimProposal(user.id, id, "rejected")) throw new TaskError("Đề xuất này đã được xử lý.", 409);
+    if (!claimProposal(user.id, id, "rejected", seen)) throw new TaskError(MOVED, 409);
     return { proposal: getProposal(user.id, id)! };
   }
-  if (!claimProposal(user.id, id, "running")) throw new TaskError("Đề xuất này đã được xử lý.", 409);
+  if (p.kind === "tool") return sendHeld(user, p, edits.input, seen ?? null);
+  if (!claimProposal(user.id, id, "running", seen)) throw new TaskError(MOVED, 409);
   const pl = p.payload;
   try {
     if (p.kind === "skill") {
@@ -138,18 +164,12 @@ export async function decideProposal(user: UserRow, id: string, decision: "appro
         instructions, run });
       return { proposal: getProposal(user.id, id)!, run };
     }
-    if (p.kind === "site") {
-      allowSite(user.id, String(pl.host ?? ""));
-      settleProposal(user.id, id, "done", `Đã cho phép ${pl.host}. Các lần chạy sau dùng được trang này.`);
+    if (pl.act) {
+      settleProposal(user.id, id, "done", `Việc này bấm và gõ được trên ${pl.host} từ lần chạy tới.`);
       return { proposal: getProposal(user.id, id)! };
     }
-    // kind "tool": gọi đúng công cụ connector đã đề xuất với đúng tham số đó (người dùng vừa duyệt lần này).
-    const sess = new ConnectorSession(user.id, { pol: connPolicy(permsOf(user)) });
-    try {
-      if (!sess.get(String(pl.tool ?? ""))) throw new TaskError("Công cụ này không còn (connector đã gỡ hoặc tắt).", 410);
-      const r = await sess.call(String(pl.tool), (pl.input ?? {}) as Record<string, unknown>);
-      settleProposal(user.id, id, r.is_error ? "failed" : "done", r.content.slice(0, 8000));
-    } finally { sess.close(); }
+    allowSite(user.id, String(pl.host ?? ""));
+    settleProposal(user.id, id, "done", `Đã cho phép ${pl.host}. Các lần chạy sau dùng được trang này.`);
     return { proposal: getProposal(user.id, id)! };
   } catch (e) {
     // Làm không được: trả đề xuất về "chờ duyệt" kèm lỗi để người dùng sửa (vd. SKILL.md) và duyệt lại.

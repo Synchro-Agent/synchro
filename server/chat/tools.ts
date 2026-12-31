@@ -84,8 +84,10 @@ import { isDeliverable, type DeliveryCtx } from "./claims";
 import type { Gap } from "../../shared/gap";
 import { DROP_NOTE, EMPTY_ERR, EMPTY_NUDGE, MAX_NUDGE, NUDGE, stalled } from "../stall";
 import { makeGate, NO_UI, QUEUED, type Gate } from "../agentgate";
-import { queueSite, queueTool, runPropose, TASK_TOOL } from "../tasktools";
-import type { TaskCtx } from "../tasks";
+import { queueSite, runPropose, TASK_TOOL } from "../tasktools";
+import { deskSafe, hold, holdBrowser, locked, noActs } from "../sendlock";
+import { sendRule, type TaskCtx } from "../tasks";
+import type { HeldCall } from "../../shared/sendcard";
 import { answer as answerAsk, siteOf, siteRule } from "../approvals";
 import { callArgs, compactSchema, rankTools, resolveTool } from "../connproxy";
 import { INPUTS_MAX, runInputs } from "../runinputs";
@@ -384,6 +386,7 @@ async function runCode(x: Exec, input: Record<string, unknown>): Promise<Run> {
   const lang = (typeof input.language === "string" && input.language in LANGS ? input.language : "python") as Lang;
   const used = { kind: "code" as const, name: lang };
   const code = typeof input.code === "string" ? input.code : "";
+  const shut = !!x.task && locked(x.uid, x.task), net = x.net && !shut, web = !!x.web && !shut;
   if (!x.code) return { content: "Chạy code đang tắt trong Cài đặt → Khả năng.", is_error: true, used };
   if (!code.trim() || code.length > 200_000) return { content: "Thiếu code hoặc code quá dài (tối đa 200.000 ký tự).", is_error: true, used };
   try {
@@ -398,7 +401,7 @@ async function runCode(x: Exec, input: Record<string, unknown>): Promise<Run> {
     // Phải xếp hàng (máy chủ bận, thiếu RAM, đang dựng video khác): người dùng thấy vị trí trong hàng ở dòng tiến trình NGAY TRONG LÚC chờ (dịch vụ
     // workspace gửi từng lần vị trí đổi, W23-4). AsyncResource.bind: lời gọi tới từ sự kiện của kết nối HTTP vẫn ghi vào đúng lượt (progress dùng AsyncLocalStorage).
     const waitLine = queueReporter(AsyncResource.bind((t: string) => { progress("note", t); }));
-    const r = await execRun({ uid: x.uid, files: [{ path: LANGS[lang].file, data: Buffer.from(code) }, ...inp.files], argv: [...LANGS[lang].argv], net: x.net, web: x.web, keep, timeout, signal: runSignal(), recalc: true, onQueue: (q) => waitLine.push(q) });
+    const r = await execRun({ uid: x.uid, files: [{ path: LANGS[lang].file, data: Buffer.from(code) }, ...inp.files], argv: [...LANGS[lang].argv], net, web, keep, timeout, signal: runSignal(), recalc: true, onQueue: (q) => waitLine.push(q) });
     // Đã báo vị trí trong lúc chờ thì thôi; chỉ chờ mà không có vị trí (nơi chạy không gửi được từng bước) thì báo tóm tắt sau khi chạy.
     if (r.queue && !waitLine.shown) progress("note", queueNote(r.queue));
     const { saved, held, full } = deliver(x, r);
@@ -1085,8 +1088,45 @@ export const CUT_NOTE = "Lời gọi công cụ này bị cắt giữa chừng v
   + " model, nên tham số không đầy đủ và công cụ KHÔNG được chạy. Đừng gửi lại nguyên khối lớn đó. Chia thành nhiều"
   + " lần gọi, mỗi lần dưới khoảng 40 KB: ví dụ run_code lần đầu ghi phần đầu dữ liệu / nội dung vào một tệp, các"
   + " lần sau mở tệp ở chế độ nối thêm (\"a\") để ghi tiếp từng phần, lần cuối mới dựng PDF / tài liệu từ tệp đã đủ.";
+/** Lời gọi của việc Autopilot phải chờ người dùng bấm Gửi thay vì chạy; null: chạy được. Tên công cụ model đưa chỉ
+ *  dùng để tra: đọc hay gửi là do máy chủ tự phân loại. Trình duyệt có chốt riêng (holdBrowser). */
+function heldCall(x: Exec, c: Call): HeldCall | null {
+  if (!x.task) return null;
+  const input = c.input ?? {}, lock = locked(x.uid, x.task), dk = deskOfCall(x, c);
+  if (dk) {
+    return !lock || deskSafe(c.name, input) ? null : { via: "desk", tool: c.name, input, device: dk.device,
+      connector: dk.name, act: deskLabel(dk, c.name, input), ...(x.conv ? { conv: x.conv } : {}) };
+  }
+  const ct = x.sess?.get(c.name);
+  if (!ct) {
+    if (c.name !== "run_code" || input.network !== true || !lock || !x.code || !x.web) return null;
+    const { network: _n, ...run } = input;
+    return { via: "code", tool: c.name, input: run, connector: "Synchro", act: "Chạy code có mạng" };
+  }
+  const perm = x.sess!.perm(c.name, input), kind = x.sess!.outKind(c.name, input);
+  // Công cụ người dùng đã chặn: không có gì để duyệt, để nơi gọi báo đúng lý do.
+  if (perm === "block") return null;
+  const must = untrustedConnWrite(x, c) || (perm === "ask" && kind !== "draft")
+    || (kind === "send" && sendRule(x.uid, x.task.id) === "lock");
+  if (!must) return null;
+  const lbl = cxOf(ct, c.input, x.sess!.uid);
+  return { tool: c.name, input, connector: lbl?.app ?? ct.cname, act: lbl?.act ?? toolTitle(ct),
+    ...(kind === "read" ? { read: true } : {}) };
+}
+/** Chạy code người dùng vừa duyệt ở Autopilot: một lần, có mạng theo quyền của tài khoản, trong thư mục trống. */
+export const runApprovedCode = (uid: string, input: Record<string, unknown>, caps: {
+  code: boolean; net: boolean; web: boolean;
+}): Promise<Run> => runCode({ list: [], scripts: false, sess: null, uid, code: caps.code, net: caps.net,
+  web: caps.web, outs: [], trace: [] }, input);
+
 async function runCall(x: Exec, c: Call, d?: Decision): Promise<Run> {
   if (x.cut?.has(c.id)) return { content: CUT_NOTE, is_error: true, used: { kind: "search", name: c.name } };
+  const held = heldCall(x, c);
+  if (held) {
+    const ct = x.sess?.get(c.name);
+    return { content: hold(x.uid, x.task!, held), is_error: true, perm: true, sum: "Đã đưa vào mục Cần duyệt",
+      used: ct ? { kind: "tool", name: usedName(ct, c.input, x.sess!.uid) } : { kind: "search", name: c.name } };
+  }
   const dk = deskOfCall(x, c);
   if (dk) return runDesk(x, c, dk);
   if (isBuildTool(c.name, x.build) && !x.sess?.get(c.name)) {
@@ -1143,7 +1183,9 @@ async function runCall(x: Exec, c: Call, d?: Decision): Promise<Run> {
     if (x.shown !== where) { x.shown = where; progress("ui", where === "user" ? "browser:user" : "browser"); }
     // Trang web được phép (Cài đặt → Synchro Code → Trình duyệt): trang bị chặn thì không làm, trang lạ thì hỏi người dùng ngay trong đoạn chat.
     // Lượt không chạy nền (không có khung chat theo dõi) thì không hỏi được: từ chối luôn, model được dặn nhờ người dùng thêm trang.
-    x.gate ??= makeGate({ uid: x.uid, signal: runSignal(), probe: async () => (await runBrowserTool(x.uid, "browser_tabs", { op: "list" }, x.bctx)).url,
+    x.gate ??= makeGate({ uid: x.uid, signal: runSignal(), probe: async (browser) =>
+      (await runBrowserTool(x.uid, "browser_tabs", { op: "list", ...(browser ? { browser } : {}) }, x.bctx)).url,
+      ...(x.task ? { lock: (name, input, at) => holdBrowser(x.uid, x.task!, name, input, at) } : {}),
       // Việc tự động chạy nền: không ai trả lời giữa chừng, nên gửi đề xuất cho phép trang vào mục Cần duyệt của
       // Autopilot và làm tiếp bằng nguồn khác.
       // Câu hỏi không gắn với trang nào (dùng Chrome khi lượt có nội dung chưa kiểm chứng) thì không có gì để duyệt
@@ -1202,15 +1244,15 @@ async function runCall(x: Exec, c: Call, d?: Decision): Promise<Run> {
   }
   const ct = x.sess?.get(c.name);
   if (!ct) {
-    const r = await runSkillTool(x.list, c.name, c.input, x.scripts, { uid: x.uid, net: x.net, libs: x.libs, heal: x.heal ? (input) => healScript(x.heal!, input) : undefined });
+    const r = await runSkillTool(x.list, c.name, c.input, x.scripts, { uid: x.uid,
+      // Script của skill trong việc chưa được tự gửi chạy không có mạng, như run_code.
+      net: x.net && !(x.task && locked(x.uid, x.task)), libs: x.libs, heal: x.heal ? (input) => healScript(x.heal!, input) : undefined });
     // D6: vừa đọc một skill của danh mục (chưa kiểm chứng) → hạ quyền ghi connector và dùng Chrome của người dùng cho phần còn lại của lượt,
     // và ghi dấu cho cả cuộc trò chuyện: hướng dẫn của skill nằm lại trong lịch sử, các lượt sau (convUntrusted lúc dựng Exec) vẫn hạ quyền.
     if (r.used.untrusted) { x.untrusted = true; markConvUntrusted(x.uid, x.conv); }
     return r;
   }
   const used = { kind: "tool" as const, name: usedName(ct, c.input, x.sess!.uid) };
-  const lbl = cxOf(ct, c.input, x.sess!.uid);
-  if (x.task && (x.sess!.perm(c.name, c.input) === "ask" || untrustedConnWrite(x, c))) return { content: queueTool(x.uid, x.task, c, lbl ? { connector: lbl.app, title: lbl.act } : { connector: ct.cname, title: toolTitle(ct) }), is_error: true, perm: true, sum: "Đã gửi vào mục Cần duyệt", used };
   if (d === "deny") {
     const no = x.denied?.get(c.id) ?? { why: REFUSED, sum: DECLINED };
     return { content: no.why, is_error: true, perm: true, sum: no.sum, used };
@@ -1315,6 +1357,8 @@ function noteEffects(x: Exec, calls: Call[], d: Record<string, Decision>) {
   for (const c of calls) {
     if (x.cut?.has(c.id)) continue;
     if (taints(x, c)) taintDesk(x);
+    // Lời gọi bị giữ lại thì chưa làm gì: chạy lại lượt không gửi hai lần.
+    if (heldCall(x, c) || (x.task && isBrowserTool(c.name) && noActs(x.uid, x.task))) continue;
     const dk = deskOfCall(x, c);
     if (dk) {
       if (d[c.id] === "deny" || dk.readOnly.has(c.name)) continue;

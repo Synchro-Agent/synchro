@@ -19,6 +19,7 @@ import { exec, sdir } from "./workspace";
 import { overLimit } from "./usage";
 import { repoOfRemote } from "./github";
 import { makeGate } from "./agentgate";
+import type { SendLock } from "./sendlock";
 import type { Ask } from "./approvals";
 import { buildContext } from "./fileproc";
 import { toAnthropic, toOpenAI, toResponses, withPages } from "./llmcall";
@@ -184,6 +185,7 @@ export async function runAgentTurn(o: {
   extra?: { def: { name: string; description: string; input_schema: unknown }; run: ExtraTool["run"] }[];
   maxSteps?: number;
   onAsk?: (a: Ask) => void;
+  lock?: SendLock;
   quiet?: boolean;
   /**
    * Mã việc chạy nền (Autopilot, tự sửa pull request "pr:<repo>#<số>"): giới hạn số lần chia cho nhóm mỗi ngày của
@@ -240,8 +242,9 @@ export async function runAgentTurn(o: {
     // siết quyền giữa lượt (tightenPerm) hay kết quả nhóm mang chữ trang web (dưới) có hiệu lực ngay.
     const perm = o.perm;
     const gate0 = makeGate({
-      uid: user.id, perm, signal: o.signal,
-      probe: async () => (await runBrowserTool(user.id, "browser_tabs", { op: "list" }, bctx)).url,
+      uid: user.id, perm, signal: o.signal, lock: o.lock,
+      probe: async (browser) => (await runBrowserTool(user.id, "browser_tabs",
+        { op: "list", ...(browser ? { browser } : {}) }, bctx)).url,
       ask: (a) => {
         if (o.onAsk) return o.onAsk(a);
         // Không ai duyệt: từ chối ngay, model đọc lý do và làm tiếp phần còn lại thay vì treo giữ chỗ chạy Code.
