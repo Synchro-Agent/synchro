@@ -213,6 +213,9 @@ export async function openLab({ port, name = "speechlab", shots, api = {} }) {
     ...o });
     state.items = [it, ...state.items]; return { item: it }; };
   const nameIn = (f) => f.file?.name ?? "tệp";
+  /** Việc không còn thì báo 404 như máy chủ thật: vòng hỏi của màn trước có thể tới sau khi danh sách đã đặt lại. */
+  const job = (q) => { const it = state.items.find((x) => x.id === q.id);
+    return it ? { item: it } : { http: 404, error: "Không tìm thấy việc này." }; };
   const ROUTES = {
     "GET plan": () => state.plan,
     "GET voices": (q) => (q.id ? (() => { const v = [...VOICES, ...SHELF].find((x) => q.id.startsWith(x.id));
@@ -240,7 +243,7 @@ export async function openLab({ port, name = "speechlab", shots, api = {} }) {
     "POST dub": (_q, f) => { const it = { ...dubItem(`d${++seq}`, f.target, { ago: 0, meta: { status: "dubbing",
       expectedSec: 300 } }), title: nameIn(f), url: null, mime: null }; state.items = [it, ...state.items];
         return { item: it }; },
-    "GET dub": (q) => ({ item: state.items.find((x) => x.id === q.id) }),
+    "GET dub": job,
     "POST script": (_q, f) => ({ text: f.lang === "en"
       ? "The river was quiet that morning, and the boats had not left yet. "
       + "A small boy stood on the pier, counting birds."
@@ -267,7 +270,7 @@ export async function openLab({ port, name = "speechlab", shots, api = {} }) {
     "POST more/run": (_q, f) => (f.tool === "detect" ? { facts: [{ name: "Do ElevenLabs tạo", value: true },
       { name: "Tin cậy", value: .97 }, { name: "Công cụ", value: "Đọc văn bản" }] }
       : made("more", "Khớp môi", 20, { meta: { tool: f.tool, status: "running", part: .35 }, top: { url: null } })),
-    "GET more/job": (q) => ({ item: state.items.find((x) => x.id === q.id) }),
+    "GET more/job": job,
   };
   const answer = async (key, q, f) => {
     if (over[key]) return over[key](q, f, state);
