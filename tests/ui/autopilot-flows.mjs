@@ -371,11 +371,11 @@ const PARTS = {
     await h.back();
     await h.click(h.row("need", `Gửi thư ${tag}`), "xin chạy công cụ");
     ok(await h.saw(/mail_send/) && /a@example\.com/.test(await h.said()), "thấy đúng công cụ và nội dung sẽ gửi");
-    await h.btn("Cho phép chạy");
+    await h.btn("Gửi");
     ok(await h.told(/Công cụ này không còn/), "connector đã gỡ: nói lý do", await h.toast());
-    ok(await h.ev(`!!${h.q("button", "Bỏ qua", h.PANE)}`), "vẫn ở mục đó để bỏ qua");
-    await h.btn("Bỏ qua");
-    ok(await wait(async () => (await st(tool))?.status === "rejected", 6000), "bỏ qua công cụ");
+    ok(await h.ev(`!!${h.q("button", "Bỏ", h.PANE)}`), "vẫn ở mục đó để bỏ");
+    await h.btn("Bỏ");
+    ok(await wait(async () => (await st(tool))?.status === "rejected", 6000), "bỏ, không gửi");
     await api("PATCH", "/api/code/prefs", { sites: before });
   },
 

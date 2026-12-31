@@ -275,8 +275,8 @@ r = await a("POST", `/api/tasks/${codeJob.id}/run`);
 it = await until(async () => (await itemsOf(codeJob.id)).find((x) => x.run === r.j?.run && x.status !== "running"), 60_000);
 const held = (await a("GET", "/api/autopilot/proposals")).j.proposals.find((x) => x.task === codeJob.id
   && x.kind === "tool" && x.payload.via === "bash" && x.payload.input.command === CMD);
-const kept = async () => JSON.stringify((await a("POST", "/api/ws", { op: "read", sid: codeJob.sid, path: "ket-qua.txt" }))
-  .j ?? {}).includes(`xin-chao-${TAG}`);
+const kept = async () => JSON.stringify((await a("POST", "/api/ws",
+  { op: "read", sid: codeJob.sid, path: "ket-qua.txt" })).j ?? {}).includes(`xin-chao-${TAG}`);
 ok(it?.status === "done" && Date.now() - t1 < 40_000 && /Chưa gửi/.test(it.text) && !!held && !await kept(),
   "việc chưa được tự gửi: lệnh nằm trong Cần duyệt, chưa chạy, lượt không treo",
   JSON.stringify({ it: it?.text?.slice(0, 200), held }).slice(0, 400));

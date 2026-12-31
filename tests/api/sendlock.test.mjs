@@ -119,8 +119,8 @@ const make = (o = {}) => T.createTask(u.id, { title: "Việc", prompt: "Làm", .
 const old = (o) => { const t = make(o); d.prepare("UPDATE tasks SET send = NULL WHERE id = ?").run(t.id); return t; };
 const exec = (t, o = {}) => ({
   list: [], scripts: true, uid: u.id, code: true, net: true, web: true, browse: true, outs: [], trace: [],
-  conv: `task-${t.id}`, sess: new C.ConnectorSession(u.id, { conv: `task-${t.id}`, pol: CAT.FULL_CONN }), bctx: { target: "synchro",
-    def: "synchro" }, task: { id: t.id, browser: "auto", chrome: false }, ...o,
+  conv: `task-${t.id}`, sess: new C.ConnectorSession(u.id, { conv: `task-${t.id}`, pol: CAT.FULL_CONN }),
+  bctx: { target: "synchro", def: "synchro" }, task: { id: t.id, browser: "auto", chrome: false }, ...o,
 });
 const fq = (x, name) => x.sess.tools.find((k) => k.tool.name === name).fq;
 // Đường mà mọi lời gọi của model đi qua: cầu nối của CLI và vòng lặp API đều vào execute → runCall.
