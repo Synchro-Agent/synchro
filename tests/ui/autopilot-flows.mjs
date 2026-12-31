@@ -589,7 +589,8 @@ const PARTS = {
     await h.btn("Cho phép làm");
     ok(await wait(async () => (await props(t.id))[0].status === "done", 8000), "tab thứ nhất cho phép");
     await w.btn("Cho phép làm").catch(() => undefined);
-    await sleep(1200);
+    // Tab thứ hai hỏi lại máy chủ rồi mới đổi; máy bận thì quá một giây.
+    await w.until(`!/Cho phép làm/.test(${w.PANE}?.innerText ?? "")`, 8000);
     const acts = (await api("GET", "/api/autopilot")).j.items.filter((x) => x.kind === "action" && x.title.includes(A));
     ok(acts.length === 1, "tab thứ hai bấm sau: không làm lần hai", acts.length);
     ok(!/Cho phép làm/.test(await w.said()), "tab thứ hai thấy mục đã xong", (await w.said()).slice(0, 200));
