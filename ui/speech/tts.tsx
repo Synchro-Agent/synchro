@@ -339,7 +339,7 @@ export function TTS({ say, sub, setSub, go, voice, setVoice }: ToolProps) {
   let nth = 0;
   const rows = lines.map((l) => {
     const w = l.text.trim() ? times?.[nth++] : undefined;
-    return { id: String(l.id), who: String(l.sp), text: l.text, ...(w?.length ? { words: w, start: w[0][2] } : {}) };
+    return { id: String(l.id), who: String(l.sp), voice: speakers[l.sp]?.id, text: l.text, ...(w?.length ? { words: w, start: w[0][2] } : {}) };
   });
   const talkBy = (i: number) => setLines((l) => l.map((x) => (String(x.id) === turn?.id ? { ...x, sp: i } : x)));
   const talking = <In><div ref={stage}><Script lines={rows} tags={can?.tags} src={match ? heard?.src : undefined}

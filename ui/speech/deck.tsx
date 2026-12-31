@@ -324,9 +324,9 @@ function Table(v: View & { inFull?: boolean }) {
     <button type="button" role={tall && many ? "radio" : undefined} aria-checked={tall && many ? on : undefined}
       className="sx-lab"
       onClick={() => pick(l.id)}>
-      {tall && many && <i className="num">{ready(l) ? nums.indexOf(l) + 1 : ""}</i>}
-      {w.voice ? <LaneOrb voice={w.voice} src={l.src} peaks={l.peaks} segs={w.segs} />
-        : voiced && <PhIcon ph="waveform" size={20} />}
+      <Lead n={tall && many ? (ready(l) ? nums.indexOf(l) + 1 : "") : undefined}>
+        {w.voice ? <LaneOrb voice={w.voice} src={l.src} peaks={l.peaks} segs={w.segs} />
+          : voiced && <PhIcon ph="waveform" size={20} />}</Lead>
       <span><b className="cut" data-notr>{n}</b><small className="cut num">{s}</small></span></button>
   );
   return (
@@ -375,6 +375,10 @@ function Table(v: View & { inFull?: boolean }) {
     </div>
   );
 }
+/** Cột đầu của một làn, rộng bằng nút phát ở trên: số và quả cầu nằm giữa cột, tên làn thẳng hàng với tên bản. */
+const Lead = ({ n, children }: { n?: number | string; children?: React.ReactNode }) => (
+  <span className="sx-ld">{n !== undefined && <i className="num">{n}</i>}{children}</span>
+);
 const LaneWho = ({ head, body }: { head: React.ReactNode; body: React.ReactNode }) => <>{head}{body}</>;
 
 function LaneMenu({ lane }: { lane: Lane }) {
@@ -401,8 +405,7 @@ function LaneRow({ lane: l, on, n, pick, save, wave }: {
   return (
     <div className={`sx-row ${on ? "on" : ""}`}>
       <button type="button" role="radio" aria-checked={on} className="sx-lab" onClick={() => pick(l.id)}>
-        <i className="num">{ready(l) ? n : ""}</i>
-        {l.voice && <LaneOrb voice={l.voice} src={l.src} peaks={l.peaks} />}
+        <Lead n={ready(l) ? n : ""}>{l.voice && <LaneOrb voice={l.voice} src={l.src} peaks={l.peaks} />}</Lead>
         <span className="cut" data-notr>{l.name}</span>
           <small className="num">{share}</small>
       </button>

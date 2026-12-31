@@ -8,9 +8,11 @@ import { LiquidOrb } from "../liquidorb";
 import { PhIcon } from "../phicon";
 import { hueOf, type Item, type Voice } from "./client";
 import { player, usePlaying } from "./player";
-import { loudAt, type Peaks } from "./wave";
+import { loudAt, raw, type Peaks } from "./wave";
 
 const POINTS = 240;
+/** Tiếng nói hiếm khi chạm đỉnh: nâng phần giữa để quả cầu động thấy rõ, chỗ im vẫn đứng yên. */
+const felt = (x: number | undefined) => (x === undefined ? undefined : Math.min(1, x) ** 0.6);
 /** Sắc của một giọng, đặt lên phần tử chứa sóng; không có giọng thì sóng giữ màu trung tính. */
 export const toneOf = (voice?: string | null) =>
   (voice ? { "--vh": hueOf(voice) } as React.CSSProperties : undefined);
@@ -38,7 +40,7 @@ export function LaneOrb({ voice, src, peaks, segs }: { voice: string; src?: stri
   const level = () => {
     const t = player.at(src);
     if (segs && !segs.some(([a, b]) => t >= a && t <= b)) return 0;
-    return loudAt(src, peaks, t, player.now().dur) ?? talking();
+    return felt(loudAt(src, peaks, t, player.now().dur)) ?? talking();
   };
   return <Orb voice={voice} level={on ? level : 0} />;
 }
@@ -53,11 +55,12 @@ export function Hear({ voice, size, onHear }: { voice: Heard; size: 28 | 40 | 88
     const own = /^(\/|blob:|data:)/.test(src) ? src : `/api/speech/preview?voice=${encodeURIComponent(voice.id)}`;
     let live = true;
     peaks.current = null;
-    decodePeaks(own, POINTS, WAVE_MAX_BYTES).then((r) => { if (live) peaks.current = r.peaks.map((p) => p * 99); },
+    decodePeaks(own, POINTS, WAVE_MAX_BYTES).then((r) => { if (live) peaks.current = raw(r.peaks); },
       (e: Error) => console.debug("[speech] quả cầu động theo nhịp phỏng:", e.message));
     return () => { live = false; };
   }, [on, src, voice.id]);
-  const level = () => loudAt(src, peaks.current ?? undefined, player.at(src), player.now().dur) ?? talking();
+  const level = () =>
+    felt(loudAt(src, peaks.current ?? undefined, player.at(src), player.now().dur)) ?? talking();
   return (
     <button type="button" className={`sx-hear ${size === 88 ? "big" : ""} ${on ? "on" : ""}`} disabled={!src}
       aria-pressed={on} aria-label={tf(on ? "Dừng nghe {name}" : "Nghe thử {name}", { name: voice.name })}

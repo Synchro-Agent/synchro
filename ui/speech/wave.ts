@@ -49,13 +49,15 @@ export function drawWave(c: HTMLCanvasElement, p: Peaks, share: number, o: WaveO
   const step = small ? STEP_S : STEP, bar = Math.max(1, Math.floor((small ? BAR_S : BAR) * dpr)) / dpr;
   g.scale(dpr, dpr);
   g.fillStyle = getComputedStyle(c).color;
-  g.beginPath();
   barsOf(p, Math.floor((w * share) / step), o).forEach((b, i) => {
     if (b === null) return;
     const H = Math.max(bar, b * h);
+    // Micro đang im: vạch nhạt đi, tiếng vào mới rõ dần, để chỗ im không thành một hàng chấm đậm.
+    if (o.live) g.globalAlpha = Math.min(1, 0.25 + b * 3);
+    g.beginPath();
     g.roundRect(i * step, (h - H) / 2, bar, H, bar / 2);
+    g.fill();
   });
-  g.fill();
 }
 
 /** Mốc giờ dưới sóng: bước tròn sao cho nhãn cách nhau ít nhất 64 px. */
@@ -75,7 +77,7 @@ export const GHOST: Peaks = Array.from({ length: PEAKS }, (_, i) =>
 const kept = new Map<string, { peaks: Peaks; sec: number }>();
 const FLAT: Peaks = Array.from({ length: PEAKS }, () => 9);
 /** decodePeaks nâng sàn lên 0,12 cho thanh vạch của đoạn chat; ở đây cần thấy chỗ lặng nên trả về thang gốc. */
-const raw = (p: number[]) => p.map((x) => Math.round(((x - 0.12) / 0.88) * 99));
+export const raw = (p: number[]) => p.map((x) => Math.round(((x - 0.12) / 0.88) * 99));
 
 /** Độ to (0 đến 1) ở giây t của một bản; chưa biết đỉnh thì undefined. */
 export function loudAt(src: string | undefined, given: Peaks | undefined, t: number, sec: number) {

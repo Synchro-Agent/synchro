@@ -468,6 +468,9 @@ try {
     const l = await t.ev(hues), far = (a, b) => Math.min(Math.abs(a - b), 360 - Math.abs(a - b));
     ok(l.length === 3 && l.every(([orb, wave]) => far(orb, wave) < 35), "quả cầu và phần đã nghe cùng sắc", l);
     ok(far(l[0][1], l[1][1]) > 20 && far(l[1][1], l[2][1]) > 20, "ba giọng ba màu", l);
+    const cols = await t.ev(`(() => { const x = (e) => Math.round(e.getBoundingClientRect().left);
+      return [document.querySelector(".sx-tt b"), ...document.querySelectorAll(".sx-lab>span:not(.sx-ld)")].map(x); })()`);
+    ok(cols.length === 5 && Math.max(...cols) - Math.min(...cols) < 2, "tên bản và tên các làn thẳng một cột", cols);
     const at = await t.ev(`(() => { const r = document.querySelector(".sx-deck [role=slider]").getBoundingClientRect();
       return [r.left + r.width * .4, r.top + r.height / 2, r.left, r.width]; })()`);
     await t.click(at[0], at[1]); await sleep(150);
@@ -491,6 +494,15 @@ try {
     await lab.main(); await t.until(`document.querySelectorAll(".sx-deck .sx-wv[data-lane]").length > 1`, 6000);
     const tones = await t.ev(`[...document.querySelectorAll(".sx-deck .sx-wv")].map((x) => x.classList.contains("v"))`);
     ok(tones.join() === "true,false", "bản mới mang màu của giọng, bản gốc màu trung tính", tones);
+    await tts([TALK()]); await openMade("Ê, cậu");
+    ok(await t.ev(`document.querySelectorAll(".sx-scr .who .sx-orb").length`) === LINES.length,
+      "hội thoại: mỗi câu mang quả cầu của người nói");
+    await lab.open("voices", "mine"); await t.until(`document.querySelectorAll(".sx-vi").length > 2`, 5000);
+    const row = await t.ev(`(() => { const r = document.querySelectorAll(".sx-vi")[2].getBoundingClientRect();
+      return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
+    await t.hover(row[0], row[1]); await sleep(300);
+    const seen = await t.ev(`[...document.querySelectorAll(".sx-vi .sx-hear i")].map((e) => +getComputedStyle(e).opacity)`);
+    ok(seen[2] === 1 && !seen[3], "rê vào hàng: quả cầu của hàng đó hiện nút nghe", seen);
   });
 
   const more = (chapters) => item("b1", "book", "Chuyện con hẻm", 44, { seed: 3, meta: { status: "done", chapters } });

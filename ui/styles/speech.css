@@ -36,7 +36,7 @@
   --sx-dim:color-mix(in srgb,var(--ds-ink) 54%,transparent);
   --sx-now:color-mix(in srgb,var(--ds-ink) 10%,transparent);--sx-on:color-mix(in srgb,var(--ds-ink) 7%,transparent);
   --sx-hov:color-mix(in srgb,var(--ds-ink) 4.5%,transparent);--sx-line:color-mix(in srgb,var(--ds-ink) 9%,transparent);
-  --sx-well:color-mix(in srgb,var(--ds-ink) 5%,transparent);--sx-rack:316px;--sx-lab:190px;--sx-x:28px;
+  --sx-well:color-mix(in srgb,var(--ds-ink) 5%,transparent);--sx-rack:316px;--sx-lab:200px;--sx-x:28px;
   --sx-t1:26px;--sx-t2:22px;--sx-t3:19px;--sx-t4:17px;--sx-t5:15px;
   color:var(--ds-ink);font:var(--fw-body) var(--fs-3)/1.45 var(--font-sans)}
 :where([data-theme="dark"] .sx){--sx-glass:color-mix(in srgb,#1c1c1e 72%,transparent);
@@ -186,6 +186,8 @@
 .sx-sl1{display:contents}
 .sx-sl1>*{padding:7px 0}
 .sx-scr .who{font-size:var(--fs-3);line-height:28.4px;color:var(--ds-muted);font-weight:var(--fw-ui)}
+.sx-scr .who:has(.sx-orb){display:flex;align-items:center;gap:8px;height:28.4px;box-sizing:content-box}
+.sx-scr:has(.who .sx-orb){grid-template-columns:128px minmax(0,1fr) auto}
 .sx-scr .who button:hover{color:var(--ds-ink);text-decoration:underline;text-underline-offset:4px;
   text-decoration-thickness:1px}
 .sx-scr .tm{display:flex;align-items:center;gap:6px;height:28.4px;box-sizing:content-box;font-size:var(--fs-1);
@@ -237,9 +239,11 @@
 .sx-duo .sx-orb{position:absolute;left:0;top:0}
 .sx-duo .sx-orb+.sx-orb{left:auto;top:auto;right:0;bottom:0;box-shadow:0 0 0 1.5px var(--bg)}
 .sx-hear{position:relative;display:block;flex:none;border-radius:50%}
+/* Vùng bấm rộng hơn quả cầu, để ngón tay không trượt. */
+.sx-hear::after{content:"";position:absolute;inset:-6px;border-radius:50%}
 .sx-hear i{position:absolute;inset:0;display:grid;place-items:center;border-radius:50%;color:#fff;
   background:rgba(16,16,22,.32);opacity:0;transition:opacity .16s}
-.sx-hear:is(:hover,:focus-visible,.on) i{opacity:1}
+.sx-hear:is(:hover,:focus-visible,.on) i,.sx-vi:hover .sx-hear i{opacity:1}
 @media (hover:none){.sx-hear:not(.on) i{opacity:1;background:rgba(16,16,22,.12)}}
 .sx-hear.big i{inset:auto -3px -3px auto;width:34px;height:34px;opacity:1;background:var(--ds-plate);
   color:var(--ds-ink);  box-shadow:0 0 0 .5px var(--sx-line),0 2px 8px rgba(0,0,0,.16)}
@@ -382,11 +386,13 @@ button.sx-opt:hover{background:var(--sx-hov)}
 /* Vài làn thì cho sóng rộng chỗ hơn; nhiều làn (tách nhạc) thì giữ thấp để thấy hết một lượt. */
 .sx-deck.tall .sx-big:not(:has(>:nth-child(5))) .sx-lane:not(:has(.sx-wait,.sx-err)){height:108px}
 .sx-deck.tall .sx-big:not(:has(>:nth-child(5))) .sx-wv:not(.run){height:72px}
-.sx-lab{display:flex;align-items:center;gap:10px;min-width:0;padding:0 12px 0 6px;border-radius:12px;height:100%;
+.sx-lab{display:flex;align-items:center;gap:14px;min-width:0;padding-right:12px;border-radius:12px;height:100%;
   max-height:64px}
-.sx-lab>svg{flex:none;color:var(--ds-muted)}
-.sx-lab>i{width:14px;color:var(--ds-muted);font-size:var(--fs-1);flex:none}
-.sx-lab>span:not(.sx-orb){min-width:0;flex:1}
+/* Rộng bằng nút phát và thẳng cột với nó: số, quả cầu ở giữa, tên làn thẳng hàng với tên bản. */
+.sx-ld{display:flex;align-items:center;justify-content:center;gap:6px;width:44px;flex:none;color:var(--ds-muted)}
+.sx-ld i{width:10px;font-size:var(--fs-1);flex:none;text-align:center}
+.sx-ld svg{flex:none}
+.sx-lab>span:not(.sx-ld){min-width:0;flex:1}
 .sx-lab b,.sx-lab small{display:block}
 .sx-lab b{font-weight:var(--fw-ui)}
 .sx-lab small{font-size:var(--fs-1)}
@@ -421,12 +427,11 @@ button.sx-opt:hover{background:var(--sx-hov)}
 .sx-rule{height:22px;flex:none;padding-left:var(--sx-lab);margin-top:5px}
 .sx-rule div{position:relative;font-size:var(--fs-1);color:var(--ds-faint)}
 .sx-rule span{position:absolute}
-.sx-rows{margin:6px -6px 0 0;padding-top:6px;border-top:1px solid var(--sx-line);max-height:148px;overflow:auto;
+.sx-rows{margin:6px -6px 0;padding-top:6px;border-top:1px solid var(--sx-line);max-height:148px;overflow:auto;
   scrollbar-width:none}
 .sx-row{position:relative;display:grid;grid-template-columns:var(--sx-lab) minmax(0,1fr);align-items:center;
-  height:34px;border-radius:12px;padding-right:6px}
-.sx-row .sx-lab{padding-right:10px;gap:8px}
-.sx-row .sx-lab>i{width:12px}
+  height:34px;border-radius:12px;padding:0 6px}
+.sx-row .sx-lab{padding-right:10px}
 .sx-row .sx-lab span{white-space:nowrap}
 .sx-row .sx-lab small{font-size:var(--fs-1)}
 .sx-row:hover{background:var(--sx-hov)}
@@ -579,6 +584,7 @@ button.sx-opt:hover{background:var(--sx-hov)}
   .sx-hr small.cut,.sx-hr small:last-child{display:none}
   .sx-scr{display:block;font-size:var(--sx-t4)}
   .sx-sl1{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px}
+  .sx-scr .who:has(.sx-orb){height:20px}
   .sx-scr .who{grid-area:1/1;padding:12px 0 0;line-height:20px;font-size:var(--fs-label)}
   .sx-scr .tm{grid-area:1/2;padding:12px 0 0;height:20px}
   .sx-scr .ln{grid-area:2/1/3/3;padding:2px 0 0}
@@ -588,7 +594,9 @@ button.sx-opt:hover{background:var(--sx-hov)}
   .sx-low .sx-deck.tall{flex:1;padding:6px var(--sx-x) 0}
   .sx-lane,.sx-lane.multi,.sx-row{grid-template-columns:minmax(0,1fr)}
   .sx-lab{padding:0;height:auto;gap:8px}
-  .sx-lab>span:not(.sx-orb){display:flex;gap:10px;align-items:baseline}
+  .sx-ld{width:auto}
+  .sx-ld i:empty,.sx-ld:not(:has(.sx-orb,svg,i:not(:empty))){display:none}
+  .sx-lab>span:not(.sx-ld){display:flex;gap:10px;align-items:baseline}
   .sx-lab .cut{overflow:visible}
   .sx-lane{grid-template-rows:24px 56px;gap:8px;height:auto;padding:8px 0}
   .sx-lane:has(.sx-wait){height:auto;padding-bottom:26px}
@@ -601,7 +609,7 @@ button.sx-opt:hover{background:var(--sx-hov)}
     grid-template-rows:repeat(var(--n),24px 34px)}
   .sx-row{height:56px;padding:6px 10px;grid-template-rows:20px 22px}
   .sx-row .sx-lab{padding:0}
-  .sx-row .sx-lab>span:not(.sx-orb){display:block;flex:none}
+  .sx-row .sx-lab>span:not(.sx-ld){display:block;flex:none}
   .sx-rows{margin:6px -10px 0;max-height:none}
   .sx-xa{display:none}
   .sx-dh .sx-ib{width:40px;height:44px}

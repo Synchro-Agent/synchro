@@ -5,6 +5,7 @@ import { useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useStat
 import { tf, tr, trc } from "../i18n";
 import { PhIcon } from "../phicon";
 import { fmtDur } from "./client";
+import { Orb } from "./orb";
 import { player, useFrame } from "./player";
 import { mapPlain, mark, plain, rangeOf, unmark, wordAt, type Words } from "./words";
 
@@ -123,7 +124,8 @@ export function Paper({ value, onChange, placeholder, label, run, tags, fixed, r
     placeholder={placeholder} z={fixed ?? sizeOf(value.length)} maxLength={maxLength} />;
 }
 
-export type ScriptLine = { id: string; who?: string; text: string; start?: number; words?: Words };
+/** voice: giọng đọc dòng này, hiện quả cầu của nó trước tên. */
+export type ScriptLine = { id: string; who?: string; voice?: string; text: string; start?: number; words?: Words };
 export type ScriptProps = {
   lines: ScriptLine[];
   /** Tên hiện của từng người nói theo mã; thiếu thì dùng chính mã đó. */
@@ -173,6 +175,7 @@ export function Script({ lines, names = {}, src, edit, onSeek, onRename, render,
         return (
           <div className="sx-sl1" key={l.id}>
             <div className="who">
+              {l.voice && <Orb voice={l.voice} />}
               {edit?.onWho ? <button type="button" aria-label={tf("Đổi người nói: {name}", { name: who })} data-notr
                 onClick={(e) => edit.onWho?.(l.id, e.currentTarget)}>{who}</button>
                 : onRename && first ? (naming === l.id
