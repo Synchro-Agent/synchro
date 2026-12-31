@@ -112,5 +112,33 @@ for (const [n, fills] of [["khác nội dung", [8, 9]], ["cùng nội dung", [10
   const refs = (await U.stageForm(fd, "speech")).getAll("__staged").map((x) => JSON.parse(x).id);
   ok(new Set(refs).size === 2 && refs.every((id, i) => whole(id, fills[i])), `${n}: hai mã riêng, đúng từng tệp`, refs);
 }
+console.log("6. Thẻ trình duyệt khác vừa gửi xong đúng tệp này");
+// Các khúc đều bị trả 409 "đã ghép": phải lấy kết quả của phiên chung, không báo lỗi cho người dùng.
+const Xhr = globalThis.XMLHttpRequest;
+globalThis.XMLHttpRequest = class {
+  upload = {};
+  open() {}
+  setRequestHeader() {}
+  abort() {}
+  send() { this.status = 409; this.responseText = JSON.stringify({ error: "Tệp này đã tải lên xong." }); this.onload(); }
+};
+r = await U.uploadBig(file("chung.zip", 11), {}, { maxMs: 60_000 }).catch((e) => e);
+ok(r?.id, "vẫn nhận được tệp", String(r));
+globalThis.XMLHttpRequest = Xhr;
+
+console.log("7. Tiến độ của biểu mẫu và lúc mất mạng");
+srv.rate = 30 * MB;
+const pcts = [], form = new FormData();
+form.append("file", file("bieu-mau.bin", 12));
+await U.stageForm(form, "skills", { onProgress: (n, of) => pcts.push(n / of) });
+ok(pcts.length > 3 && pcts.every((n, i) => n <= 1 && (!i || n >= pcts[i - 1])), "tăng dần tới hết, không quá 100%",
+  pcts);
+srv.rate = Infinity;
+let waits = 0, down = 2;
+const online = globalThis.fetch;
+globalThis.fetch = (u, o) => (down-- > 0 ? Promise.reject(new TypeError("Failed to fetch")) : online(u, o));
+r = await U.uploadBig(file("rot-mang.bin", 13), {}, { maxMs: 60_000, onWait: () => { waits++; } }).catch((e) => e);
+ok(r?.id && waits > 0, "báo đang chờ mạng rồi gửi tiếp được", { r: String(r), waits });
+
 console.log(`\n${pass}/${pass + fail} đạt`);
 process.exit(fail ? 1 : 0);

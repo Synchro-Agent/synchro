@@ -359,20 +359,22 @@ export async function artifactComplete(prompt: unknown): Promise<string> {
 }
 
 // ------------------------------------------------------------ NGỮ CẢNH
-export async function serverExtract(file: File): Promise<string> {
+type ReadOpts = Parameters<typeof import("./chunkup").toMarkdown>[1];
+export async function serverExtract(file: File, o: ReadOpts = {}): Promise<string> {
   try {
     const { toMarkdown } = await import("./chunkup");
-    return await toMarkdown(file);
+    return await toMarkdown(file, o);
   } catch (e) {
+    if (o.signal?.aborted) throw e;
     console.warn("[file] máy chủ không đọc được chữ", file.name, e);
     return "";
   }
 }
 
-export async function extractText(file: File): Promise<string> {
+export async function extractText(file: File, o?: ReadOpts): Promise<string> {
   let t = "";
   try { t = await extractLocal(file); } catch {}
-  return t.replace(/\s+/g, "").length >= 20 ? t : (await serverExtract(file)) || t;
+  return t.replace(/\s+/g, "").length >= 20 ? t : (await serverExtract(file, o)) || t;
 }
 
 async function extractLocal(file: File): Promise<string> {
@@ -388,9 +390,10 @@ async function extractLocal(file: File): Promise<string> {
     }
     return out.join("\n\n");
   }
-  const t = await file.text();
-  // tệp nhị phân (ảnh, zip...) sẽ chứa ký tự lạ -> coi như không đọc được
-  return /\u0000/.test(t.slice(0, 2000)) ? "" : t;
+  // Tệp nhị phân (ảnh, zip...) chứa ký tự lạ ngay ở đầu: coi như không đọc được. Chỉ xem đoạn đầu, vì đổi cả 100 MB
+  // ra chữ rồi mới bỏ thì trang đứng hơn một giây.
+  if (/\u0000/.test(await file.slice(0, 8000).text())) return "";
+  return file.text();
 }
 
 export function chunkText(text: string, size = CHUNK_SIZE): string[] {

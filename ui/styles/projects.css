@@ -128,6 +128,8 @@ html body .modal.pj-modal{border-radius:var(--r-panel);padding:22px 24px 20px;--
 .pj-cb{width:18px;height:18px;border-radius:5px;border:1.5px solid color-mix(in srgb,currentColor 40%,transparent);display:inline-flex;align-items:center;justify-content:center;opacity:0;transition:opacity .15s,background .15s;background:none;padding:0;color:#fff}
 .pj-file-x{position:absolute;top:-8px;right:-8px;width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:1px solid var(--border-strong);background:var(--card,#fff);color:inherit;opacity:0;transform:scale(.7);transition:opacity .15s,transform .15s;cursor:pointer;padding:0}
 .pj-file:hover .pj-file-x{opacity:1;transform:none}
+/* Tệp đang tải lên: nút Hủy luôn thấy, màn cảm ứng không có rê chuột. */
+.pj-file[role="status"] .pj-file-x{opacity:1;transform:none}
 .pj-file.is-sel{border-color:var(--accent)}
 .pj-file.selmode .pj-file-x{display:none}
 .pj-file.sk{pointer-events:none}

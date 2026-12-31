@@ -7,6 +7,7 @@ import {
 } from "../shared/fileproc/types";
 import { ONE_SHOT_BYTES } from "../shared/fileproc/chunks";
 import { uploadBig } from "./chunkup";
+import { pctOf, WAIT_NET } from "./sending";
 import type { Rejected } from "../shared/turnctx";
 import { distinctName } from "../shared/fileproc/names";
 import { tf } from "./i18n";
@@ -17,7 +18,11 @@ import { tf } from "./i18n";
  */
 // note: tệp âm thanh / video đã tải lên xong, máy chủ đang chép lời ("Đang chép lời…") hoặc tệp đang chờ tệp ghi âm trước của chính người dùng
 // ("Đang chờ tệp trước…": máy chủ chép lời lần lượt từng tệp của một người, server/fileproc/sandbox.ts withConvertSlot).
-export type FileStatus = { state: "uploading" | "ready" | "error"; pct: number; id?: string; error?: string; thumb?: string; large?: boolean; tokens?: number; lines?: number; pdf?: boolean; folder?: boolean; count?: number; note?: string };
+export type FileStatus = { state: "uploading" | "ready" | "error"; pct: number; id?: string; error?: string;
+  thumb?: string; large?: boolean; tokens?: number; lines?: number; pdf?: boolean; folder?: boolean; count?: number;
+  note?: string;
+  /** Lý do ngắn cho thẻ (tên tệp đã có trên thẻ). Có mục này là tệp không thể gửi được: không mời thử lại. */
+  short?: string };
 type Meta = Pick<FileStatus, "thumb" | "lines" | "pdf" | "folder" | "count">;
 
 const text = new Map<string, string>();
@@ -26,6 +31,8 @@ const status = new Map<string, FileStatus>();
 const pending = new Map<string, Promise<void>>();
 // Chữ ký nội dung (tên|cỡ|lần sửa cuối): cùng tên nhưng khác nội dung (người dùng sửa tệp rồi kéo lại) được tải lại, không giữ bản cũ sai.
 const sigs = new Map<string, string>();
+// Thẻ của Levitate nhận mọi loại tệp: bấm Thử lại vẫn phải gửi theo lối đó.
+const raws = new Set<string>();
 // Giữ XHR đang chạy để hủy được khi người dùng bỏ thẻ tệp (khỏi tốn băng thông cho tệp không còn gửi).
 const xhrs = new Map<string, { abort: () => void }>();
 const subs = new Set<() => void>();
@@ -75,6 +82,14 @@ export function capFiles(prev: string[], add: string[], say?: (m: string) => voi
 export function useFileStatus(name: string): FileStatus | undefined {
   useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, () => ver, () => 0);
   return status.get(name);
+}
+/** Nhiều tệp gộp làm một (nút "+N", tin đã gửi trong Levitate): phần trăm chung của những tệp còn đang tải, có đang
+ *  chờ mạng không, và có tệp nào lỗi không. */
+export function useRestStatus(names: readonly string[]) {
+  useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, () => ver, () => 0);
+  const all = names.map((n) => status.get(n)), up = all.filter((s) => s?.state === "uploading");
+  return { bad: all.some((s) => s?.state === "error"), off: up.some((s) => s?.note === WAIT_NET),
+    pct: up.length ? Math.round(up.reduce((n, s) => n + (s?.pct ?? 0), 0) / up.length) : null };
 }
 
 // Tệp chữ / code: Claude hiện số dòng dưới tên tệp (bảng tính CSV thì không).
@@ -126,14 +141,21 @@ export function ingestFile(f: File, onError?: (m: string) => void, o: { raw?: bo
   // Cùng tệp (tên, cỡ, lần sửa cuối giống hệt) và chưa lỗi: khỏi tải lại; khác nội dung thì tải lại dù trùng tên.
   if (prev && prev.state !== "error" && sigs.get(key) === sig) return;
   sigs.set(key, sig);
+  if (o.raw) raws.add(key); else raws.delete(key);
   const thumb = !o.folder && /^image\/(png|jpe?g|webp|gif)$/.test(f.type) ? URL.createObjectURL(f) : undefined;
   meta.set(key, { thumb, folder: o.folder || undefined, count: o.count });
   // Kiểm tra dung lượng TRƯỚC khi dựng ảnh thu nhỏ: khỏi phải đọc hết một tệp PDF nặng rồi mới từ chối vì quá cỡ.
-  if (f.size > MAX_FILE_BYTES) { const m = `"${key}" vượt quá giới hạn ${MAX_FILE_BYTES / 1048576}MB${o.folder ? " (sau khi nén)" : ""}`; set(key, { state: "error", pct: 0, error: m }); onError?.(m); return; }
+  if (f.size > MAX_FILE_BYTES) {
+    const mb = MAX_FILE_BYTES / 1048576;
+    const m = `"${key}" vượt quá giới hạn ${mb}MB${o.folder ? " (sau khi nén)" : ""}`;
+    const short = tf("Nặng {n} MB, tối đa {mb} MB", { n: Math.ceil(f.size / 1048576), mb });
+    set(key, { state: "error", pct: 0, error: m, short }); onError?.(m); return;
+  }
   if (o.over) {
     const m = tf("Các tệp của một tin nhắn được tối đa {mb} MB. Hãy gửi \"{name}\" ở tin nhắn sau.",
       { mb: MAX_MESSAGE_BYTES / 1048576, name: key });
-    set(key, { state: "error", pct: 0, error: m }); onError?.(m); return;
+    const short = tf("Tin này đã đủ {mb} MB", { mb: MAX_MESSAGE_BYTES / 1048576 });
+    set(key, { state: "error", pct: 0, error: m, short }); onError?.(m); return;
   }
   if (!o.folder && LINES_RE.test(f.name) && f.size <= 5 * 1048576) {
     f.text().then((t) => addMeta(key, { lines: lineCount(t) })).catch(() => {});
@@ -172,24 +194,25 @@ export function ingestFile(f: File, onError?: (m: string) => void, o: { raw?: bo
 }
 
 type Reply = { id?: string; preview?: string; large?: boolean; tokens?: number; note?: string };
-const READING = "Đang đọc tệp…";
+const READING = "Đang đọc tệp…", IN_LINE = "Chờ lượt tải lên";
 /** Tệp trên 8 MB: gửi theo khúc (chunkup.ts), phần trăm là số byte thật đã tới máy chủ, rồi chờ máy chủ đọc xong. */
 function ingestBig(f: File, key: string, onError: Say | undefined, o: { raw?: boolean; av: boolean }) {
   const stop = new AbortController(), me = { abort: () => stop.abort() };
   xhrs.set(key, me);
   // Thẻ đã gỡ hay thay bằng tệp khác cùng tên thì lần tải này không được ghi gì lên thẻ nữa.
   const mine = () => xhrs.get(key) === me;
+  let pct = 0;
+  const show = (note: string) => { if (mine()) set(key, { state: "uploading", pct, note }); };
+  show(IN_LINE);
   const run = async () => {
     try {
       const j = await uploadBig<Reply>(f, { raw: o.raw }, {
         signal: stop.signal, maxMs: AV_TIMEOUT_MS,
-        onProgress: (n) => {
-          const pct = Math.min(95, Math.round((n / f.size) * 95));
-          if (mine()) set(key, { state: "uploading", pct, note: `${pct}%` });
-        },
+        onProgress: (n) => { pct = pctOf(n / f.size); show(`${pct}%`); },
+        onWait: () => show(WAIT_NET),
         onReading: () => {
           if (!mine()) return;
-          set(key, { state: "uploading", pct: 95, note: READING });
+          show(READING);
           if (o.av && !avOrder.includes(key)) { avOrder.push(key); avNotes(); }
         },
       });
@@ -209,7 +232,9 @@ function ingestBig(f: File, key: string, onError: Say | undefined, o: { raw?: bo
   pending.set(key, run().finally(() => { pending.delete(key); }));
 }
 
-export const saveBlob = (n: string, b: Blob, onError?: (m: string) => void) => { if (b instanceof File) ingestFile(b, onError); else blobs.set(n, b); };
+/** Giữ bản gốc của tệp dự án để xem và tải lại trong phiên này. Phần chữ đã nằm trong dự án nên không tải thêm bản
+ * nào lên máy chủ. */
+export const saveBlob = (n: string, b: Blob) => { blobs.set(n, b); };
 
 /** Phần của một thẻ tệp mà bản nháp ghi lại: mã ở máy chủ, lý do lỗi, chữ ký nội dung, số dòng. */
 export type KeptFile = [name: string, id: string, error: string, sig?: string, lines?: number];
@@ -309,7 +334,7 @@ export function retryFile(name: string, onError?: (m: string) => void) {
   const m = meta.get(name);
   status.delete(name); sigs.delete(name);
   // Giữ đúng tên thẻ: thẻ có thể mang tên "x (2).pdf" khác tên gốc của tệp (attachKeys).
-  ingestFile(f, onError, m?.folder ? { key: name, folder: true, count: m.count } : { key: name });
+  ingestFile(f, onError, { key: name, raw: raws.has(name), ...(m?.folder ? { folder: true, count: m.count } : {}) });
 }
 
 export type MsgContent = string | ContentBlock[];

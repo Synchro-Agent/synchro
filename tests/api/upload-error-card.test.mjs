@@ -24,7 +24,8 @@ const src = fs.readFileSync("ui/fileicon.tsx", "utf8");
 ok(/ft-err-box/.test(src) && /ft-err-msg/.test(src), "có khối lỗi riêng (.ft-err-box) với dòng chữ lý do (.ft-err-msg)");
 const i0 = src.indexOf("ft-err-box");
 const box = src.slice(i0, i0 + 500);
-ok(/\{st\??\.error\}/.test(box) || /\{st\.error\}/.test(box), "lý do (st.error) được in ra làm nội dung chữ, thấy ngay không cần rê chuột", box);
+ok(/\{st\??\.short \?\? st\??\.error\}/.test(box),
+  "lý do (bản ngắn, không có thì st.error) được in ra làm nội dung chữ, thấy ngay không cần rê chuột", box);
 ok(/retryFile\(/.test(box) && /tr\("Thử lại"\)/.test(box), "có nút Thử lại gọi retryFile", box);
 ok(/tr\("Bỏ"\)/.test(box) && /onRemove/.test(box), "có nút Bỏ (onRemove)", box);
 ok(/import\s*\{[^}]*retryFile[^}]*\}\s*from\s*"\.\/filestate"/.test(src), "retryFile được nhập từ filestate");

@@ -935,6 +935,10 @@ html body .btn.dark{color:var(--btn-dark-text)}
 /* Nút "+N": gộp số thẻ vượt quá CHIP_LIMIT ở mép phải, bấm vào trải ra lưới. */
 .attach-more{flex:0 0 auto;align-self:center;display:inline-flex;align-items:center;justify-content:center;min-width:40px;height:32px;padding:0 11px;border-radius:var(--r-pill);border:.5px solid var(--border-strong);background:var(--card);color:var(--text-2);font-size:var(--fs-label);font-weight:var(--fw-label);font-variant-numeric:tabular-nums;cursor:pointer}
 .attach-more:hover{background:var(--hover);color:var(--text)}
+.attach-more{position:relative}
+.attach-more[data-bad]{border:1.5px solid #e5484d;color:#e5484d}
+.attach-more-p{position:absolute;inset:0;border-radius:inherit;overflow:hidden;pointer-events:none}
+.attach-more-p i{position:absolute;left:0;bottom:0;height:2px;background:var(--text-3);transition:width var(--sy-dur-2) var(--sy-ease-out)}
 /* U2: "+N" đứng sát mép phải của dải (blueprint "ở mép phải"), không ngay sau thẻ cuối với một khoảng trống bên phải. Vẫn là phần tử của dải,
    useFitCount đã chừa đúng bề rộng của nó nên số thẻ hiện không đổi. */
 .attach:not(.attach-grid)>.attach-more{margin-left:auto}
@@ -942,7 +946,6 @@ html body .btn.dark{color:var(--btn-dark-text)}
    ::before: "+N" nới đều bốn phía vào khe giữa các thẻ và đệm của dải (nút to thật thì ô soạn Synchro Code ở 390px chỉ còn chỗ cho một thẻ);
    "Thu gọn" chỉ nới lên trên, vào khe 6px và đệm dưới 8px của lưới, không lấn xuống ô nhập ngay dưới. */
 @media (pointer:coarse){
-  .attach-more{position:relative}
   .attach-more::before{content:"";position:absolute;inset:min(0px,calc((100% - 44px) / 2))}
   .attach-more.attach-less::before{inset:-13px 0 0}
 }
@@ -3649,7 +3652,7 @@ html[data-tw="wide"]{--thread-w:1040px}
 .sr-pr-note{margin:2px 0 0 26px;font-size:var(--fs-1)}
 /* Thẻ tệp đính kèm giống hệt Claude (khung soạn, tin đã gửi; chat thường và Synchro Code) */
 :root{--ft-bg:#fff;--ft-ring:rgba(31,30,29,.15);--ft-pill:rgba(31,30,29,.15);--ft-mute:#73726c;--ft-pdf:#f0eee6;--ft-tag:rgba(255,255,255,.88);--ft-x:#fff}
-[data-theme="dark"]{--ft-bg:#191919;--ft-ring:rgba(255,255,255,.2);--ft-pill:rgba(255,255,255,.2);--ft-mute:rgba(255,255,255,.57);--ft-pdf:#303030;--ft-tag:rgba(56,56,56,.7);--ft-x:#303030}
+[data-theme="dark"]{--ft-bg:#191919;--ft-ring:rgba(255,255,255,.2);--ft-pill:rgba(255,255,255,.2);--ft-mute:rgba(255,255,255,.57);--ft-pdf:#303030;--ft-tag:rgba(42,42,42,.92);--ft-x:#303030}
 .attach{gap:8px;padding:10px 10px 8px 8px;margin:-10px -10px 0 -8px}
 /* Thẻ tệp vừa đính kèm nổi lên 4px từ cỡ .965 (260ms, vọt nhẹ). */
 .ft{position:relative;flex:0 0 auto;width:120px;height:120px;border-radius:var(--r-card);
@@ -3669,6 +3672,7 @@ html[data-tw="wide"]{--thread-w:1040px}
 .ft-body:has(.ft-note) .ft-name{-webkit-line-clamp:2;line-clamp:2}
 .ft-ext{margin-top:auto;align-self:flex-start;display:inline-flex;align-items:center;height:18px;padding:0 6px;border-radius:var(--r-pill);border:1.5px solid var(--ft-pill);font-size:var(--fs-1);line-height:14px;font-weight:var(--fw-strong);color:var(--ft-mute);letter-spacing:.01em;box-sizing:border-box}
 .ft-tag{position:absolute;left:10px;bottom:8px;height:18px;padding:0 5px;border-radius:var(--r-pill);background:var(--ft-tag);font-size:var(--fs-1);line-height:18px;font-weight:var(--fw-ui);color:var(--ft-mute);text-transform:uppercase;box-shadow:0 0 0 .5px var(--ft-ring)}
+.ft-tag-n{right:10px;width:fit-content;height:auto;min-height:18px;padding:0 6px;border-radius:9px;line-height:17px;text-transform:none}
 .ft-x{position:absolute;top:-8px;right:-8px;z-index:2;width:20px;height:20px;padding:0;border:0;border-radius:50%;display:grid;place-items:center;background:var(--ft-x);color:var(--ft-mute);box-shadow:0 0 0 .5px var(--ft-ring),0 1px 2px rgba(0,0,0,.08);opacity:0;transition:opacity .15s;cursor:pointer}
 .ft:hover .ft-x,.ft:focus-within .ft-x{opacity:1}
 /* Màn cảm ứng không rê chuột được: nút gỡ tệp luôn hiện, vùng bấm rộng hơn hình tròn 20px. */
@@ -3684,7 +3688,7 @@ html[data-tw="wide"]{--thread-w:1040px}
 .ft-err .ft-card{box-shadow:inset 0 0 0 1.5px #e5484d}
 .ft-err .ft-name{color:#e5484d}
 /* Lỗi tải tệp: lý do (tối đa 2 dòng) + nút Thử lại / Bỏ phủ đáy thẻ, thấy ngay không cần rê chuột (dải tệp cắt tràn dọc nên không đặt dưới thẻ được). */
-.ft-err-box{position:absolute;left:0;right:0;bottom:0;z-index:2;display:flex;flex-direction:column;gap:5px;padding:8px;border-radius:0 0 var(--r-plate) var(--r-plate);background:linear-gradient(to top,var(--ft-bg) 74%,transparent)}
+.ft-err-box{position:absolute;left:1.5px;right:1.5px;bottom:1.5px;z-index:2;display:flex;flex-direction:column;gap:5px;padding:8px 10px 9px;border-radius:0 0 calc(var(--r-plate) - 1.5px) calc(var(--r-plate) - 1.5px);background:linear-gradient(to top,var(--ft-bg) 74%,transparent)}
 .ft-err-msg{font-size:var(--fs-1);line-height:1.3;color:#e5484d;display:-webkit-box;-webkit-line-clamp:2;line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
 .ft-err-act{display:flex;gap:6px}
 .ft-err-act button{font:inherit;font-size:var(--fs-1);line-height:1.4;padding:2px 8px;border-radius:6px;border:.5px solid var(--ft-ring);background:var(--ft-bg);color:var(--text);cursor:pointer}

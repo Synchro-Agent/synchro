@@ -49,11 +49,12 @@ try {
     90_000),
     "phần trăm tăng dần", await t.ev(CARD));
   ok(seen.length >= 3 && seen.every((p, i) => !i || p >= seen[i - 1]), "phần trăm đi từng nấc, không lùi", seen);
+  ok(/\d+%/.test((await t.ev(CARD)).text), "phần trăm hiện bằng số trên thẻ", await t.ev(CARD));
   await t.shot("1-dang-gui");
   await net(12, true);
   await sleep(4000);
   const stuck = await pct();
-  ok(/\d+%/.test((await t.ev(CARD)).text), "phần trăm hiện bằng số trên thẻ", await t.ev(CARD));
+  ok(/Mất kết nối, sẽ gửi tiếp/.test((await t.ev(CARD)).text), "mất mạng: thẻ nói đang chờ mạng", await t.ev(CARD));
   ok(!/ft-err/.test((await t.ev(CARD)).cls), "mất mạng: thẻ vẫn chờ, không báo lỗi", await t.ev(CARD));
   await net(-1);
   await t.ev(`window.dispatchEvent(new Event("online"))`);
@@ -91,6 +92,31 @@ try {
   await t.ev(`document.querySelector(".attach .ft .ft-x").click()`);
   ok(await waitFor(() => open().length === before, 15_000), "gỡ thẻ: dữ liệu trên máy chủ bị xóa ngay", open());
   ok(!(await t.ev(CARD)), "thẻ biến mất");
+
+  console.log("4. Tệp quá 100 MB");
+  const over = path.join(tmp, "qua-nang.zip");
+  fs.writeFileSync(over, "");
+  fs.truncateSync(over, 101 * 1048576);
+  await pick(over);
+  ok(await waitFor(async () => /Nặng 101 MB, tối đa 100 MB/.test((await t.ev(CARD))?.text ?? ""), 10_000),
+    "thẻ nói rõ nặng bao nhiêu, tối đa bao nhiêu", await t.ev(CARD));
+  ok(!/Thử lại/.test((await t.ev(CARD)).text) && /Bỏ/.test((await t.ev(CARD)).text),
+    "không mời thử lại một tệp không thể gửi", await t.ev(CARD));
+  await t.shot("4-qua-nang");
+  await t.ev(`document.querySelector(".attach .ft .ft-x").click()`);
+
+  console.log("5. Gửi tin khi tệp còn đang lên");
+  await pick(big.zip);
+  await waitFor(async () => await pct() >= 5, 60_000);
+  await t.ev(`document.querySelector("textarea").focus()`);
+  await t.type("Gói này có gì");
+  await t.key("Enter", "Enter", 13);
+  const main = `document.querySelector("main").innerText`;
+  ok(await t.until(`/Đang chờ tệp tải lên xong/.test(${main})`, 10_000), "câu trả lời nói đang chờ tệp",
+    await t.ev(main));
+  await t.shot("5-cho-tep");
+  await net(-1);
+  ok(await t.until(`!/Đang chờ tệp tải lên xong/.test(${main})`, 60_000), "tệp lên xong thì thôi nói đang chờ");
 } catch (e) { ok(false, "bài thử chạy hết", e.stack); await t?.shot("loi").catch(() => {}); } finally {
   await t?.close?.();
   await u.remove();

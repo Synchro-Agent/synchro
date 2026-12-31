@@ -4,6 +4,7 @@ import { ONE_SHOT_BYTES, PART_BYTES, partCount, partSize, STAGED_FIELD,
   type JobState } from "../shared/fileproc/chunks";
 import { NO_SERVER, statusText } from "./apierr";
 import { tf } from "./i18n";
+import { setSending } from "./sending";
 import { postTurn } from "./turnretry";
 
 const URL_ = "/api/files/upload";
@@ -49,14 +50,17 @@ async function inTurn<T>(run: () => Promise<T>, signal?: AbortSignal): Promise<T
     if (next) next(); else going--;
   }
 }
-const retryable = (s?: number) => s === undefined || s === 408 || s === 422 || s === 429 || s >= 500;
-async function patient<T>(run: () => Promise<T>, signal?: AbortSignal): Promise<T> {
+// 501: máy chủ chưa cài công cụ, thử lại cũng vậy.
+const retryable = (s?: number) => s === undefined || s === 408 || s === 422 || s === 429 || (s >= 500 && s !== 501);
+/** onWait: không tới được máy chủ, đang chờ để gửi tiếp. */
+async function patient<T>(run: () => Promise<T>, { signal, onWait }: BigOpts): Promise<T> {
   for (let i = 1; ; i++) {
     if (signal?.aborted) throw gone();
     try { return await run(); } catch (e) {
       const s = (e as Fail).status;
       // 507: đĩa máy chủ đầy, thử lại ngay không giúp gì.
       if ((e as Error).name === "AbortError" || !retryable(s) || s === 507 || i >= TRIES) throw e;
+      if (s === undefined) onWait?.();
       await pause(Math.min(15_000, 500 * 2 ** (i - 1)), signal);
     }
   }
@@ -101,22 +105,26 @@ const putPart = (url: string, b: Blob, sha: string | undefined, onSent: (n: numb
     x.send(b);
   });
 
-export type BigOpts = { signal?: AbortSignal; onProgress?: (sent: number) => void };
+export type BigOpts = { signal?: AbortSignal; onProgress?: (sent: number, total: number) => void; onWait?: () => void };
 type Ask = { raw?: boolean; use?: "form"; feature?: string; to?: "markdown" };
 /** Phiên dở trùng tên, cỡ và giờ sửa nhưng là của một tệp khác nội dung: máy chủ trả 412, tệp này cần phiên riêng. */
 const TWIN = 412;
+/** Máy chủ trả khi phiên đã ghép: một thẻ trình duyệt khác vừa gửi xong đúng tệp này. */
+const JOINED = 409;
 type Opened = { id: string; have: [number, string][]; full?: boolean };
 /** Gửi hết các khúc, trả mã phiên. used: các phiên tệp khác của cùng biểu mẫu đang giữ. */
 async function sendParts(f: File, ask: Ask, o: BigOpts, fresh = false, used?: Set<string>): Promise<string> {
+  // Tới lượt gửi: thẻ đổi từ "Chờ lượt" sang 0%.
+  o.onProgress?.(0, f.size);
   const { id, have, full } = await patient(() => call<Opened>("POST", URL_,
-    { name: f.name, type: f.type, size: f.size, mtime: f.lastModified, ...ask, fresh }, o.signal), o.signal);
+    { name: f.name, type: f.type, size: f.size, mtime: f.lastModified, ...ask, fresh }, o.signal), o);
   if (used?.has(id)) return sendParts(f, ask, o, true, used);
   if (full) return id;
   const kept = new Map(have), sent = new Map<number, number>(), total = partCount(f.size);
-  const tell = () => o.onProgress?.([...sent.values()].reduce((a, b) => a + b, 0));
-  let next = 0, broken: unknown;
+  const tell = () => o.onProgress?.([...sent.values()].reduce((a, b) => a + b, 0), f.size);
+  let next = 0, joined = false, broken: unknown;
   const lane = async () => {
-    while (next < total && !broken) {
+    while (next < total && !broken && !joined) {
       const n = next++, size = partSize(f.size, n), b = f.slice(n * PART_BYTES, n * PART_BYTES + size);
       let sha: string | undefined;
       try { sha = await sha256(b); } catch (e) {
@@ -128,12 +136,15 @@ async function sendParts(f: File, ask: Ask, o: BigOpts, fresh = false, used?: Se
       if (sha && kept.has(n) && kept.get(n) !== sha) throw fail(NO_SERVER, TWIN);
       if (!sha || !kept.has(n)) {
         await patient(() => putPart(`${URL_}/${id}?n=${n}`, b, sha, (k) => { sent.set(n, Math.min(k, size)); tell(); },
-          o.signal), o.signal);
+          o.signal), o);
       }
       sent.set(n, size); tell();
     }
   };
-  await Promise.all(Array.from({ length: LANES }, () => lane().catch((e) => { broken ??= e; })));
+  await Promise.all(Array.from({ length: LANES }, () => lane().catch((e) => {
+    // Cùng một tệp mở ở hai thẻ thì chung một phiên. Thẻ kia đã gửi đủ: không còn gì để gửi, chỉ chờ kết quả.
+    if ((e as Fail).status === JOINED) joined = true; else broken ??= e;
+  })));
   if (broken) {
     // Người dùng gỡ thẻ: xóa phần đã gửi. Lỗi khác thì để đó, bấm Thử lại là gửi tiếp.
     if ((broken as Error).name === "AbortError") drop(id);
@@ -172,7 +183,7 @@ export async function uploadBig<T>(f: File, ask: Ask, o: BigOpts & { onReading?:
 async function finish<T>(id: string, ask: Ask, o: BigOpts & { onReading?: () => void; maxMs: number }): Promise<T> {
   const url = `${URL_}/${id}`, until = Date.now() + o.maxMs;
   const start = () => patient(() => call<JobState>("POST", ask.to ? `${url}?to=${ask.to}` : url, undefined,
-    o.signal), o.signal);
+    o.signal), o);
   let st = await start();
   o.onReading?.();
   while (st.state === "run" || st.state === "lost") {
@@ -181,16 +192,17 @@ async function finish<T>(id: string, ask: Ask, o: BigOpts & { onReading?: () => 
     // lost: tiến trình đang đọc đã dừng vì đổi phiên bản; bản ghép còn trên đĩa nên không phải gửi lại.
     if (st.state === "lost") { st = await start(); continue; }
     await pause(POLL_MS, o.signal);
-    st = await patient(() => call<JobState>("GET", url, undefined, o.signal), o.signal);
+    st = await patient(() => call<JobState>("GET", url, undefined, o.signal), o);
   }
   if (st.state === "open") throw fail(NO_SERVER);
-  drop(id);
-  if (st.state === "error") throw fail(st.error, st.status);
+  if (st.state === "error") { drop(id); throw fail(st.error, st.status); }
+  // Để kết quả lại thêm vài nhịp hỏi thăm: thẻ trình duyệt khác cùng chờ tệp này cũng lấy được, khỏi gửi lại từ đầu.
+  setTimeout(() => drop(id), 4 * POLL_MS);
   return st.result as T;
 }
 
 /** Chuyển tệp thành Markdown; tệp lớn gửi theo khúc và máy chủ chuyển ở nền. */
-export async function toMarkdown(f: File, o: BigOpts = {}): Promise<string> {
+export async function toMarkdown(f: File, o: BigOpts & { onReading?: () => void } = {}): Promise<string> {
   if (f.size > ONE_SHOT_BYTES) {
     const ask: Ask = { use: "form", feature: "files", to: "markdown" };
     return (await uploadBig<{ markdown: string }>(f, ask, { ...o, maxMs: 20 * 60_000 })).markdown;
@@ -221,16 +233,21 @@ export async function stageForm(fd: FormData, feature: string | null, o: BigOpts
   if (!big.length) return fd;
   const out = new FormData();
   for (const [k, v] of fd.entries()) if (!big.some((b) => b[1] === v)) out.append(k, v);
-  const used = new Set<string>();
+  const used = new Set<string>(), place = feature ?? "form", total = big.reduce((n, [, f]) => n + f.size, 0);
   let before = 0;
-  for (const [field, f] of big) {
-    const base = before;
-    const send = { ...o, onProgress: (n: number) => o.onProgress?.(base + n) };
-    const ask: Ask = feature ? { use: "form", feature } : { use: "form" };
-    const id = await again((fresh) => inTurn(() => sendParts(f, ask, send, fresh, used), o.signal));
-    used.add(id);
-    before += f.size;
-    out.append(STAGED_FIELD, JSON.stringify({ field, id }));
-  }
+  try {
+    for (const [field, f] of big) {
+      const base = before;
+      const send = { ...o, onProgress: (n: number) => {
+        setSending(place, (base + n) / total);
+        o.onProgress?.(base + n, total);
+      }, onWait: () => { setSending(place, "wait"); o.onWait?.(); } };
+      const ask: Ask = feature ? { use: "form", feature } : { use: "form" };
+      const id = await again((fresh) => inTurn(() => sendParts(f, ask, send, fresh, used), o.signal));
+      used.add(id);
+      before += f.size;
+      out.append(STAGED_FIELD, JSON.stringify({ field, id }));
+    }
+  } finally { setSending(place, null); }
   return out;
 }

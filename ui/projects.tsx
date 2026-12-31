@@ -8,6 +8,7 @@ import * as I from "./icons";
 import { Fade, Menu } from "./ui";
 import { useApp, type Chat, type Project } from "./store";
 import { extractText, PROJECT_CTX_LIMIT } from "./llm";
+import { sendText } from "./sending";
 import { tf, tr, trc } from "./i18n";
 import { UploadModal } from "./modals";
 import { useFileMenu, saveBlob } from "./filemenu";
@@ -17,8 +18,10 @@ import { BulkBar, BulkButton, BulkCheck, bulkRow, useBulk, type BulkAct } from "
 import { PageBar, usePage } from "./pager";
 import { Spinner } from "./spinner";
 import { useCascade } from "./cascade";
+import { MAX_FILE_BYTES } from "../shared/fileproc/types";
 
 type Say = (t: string) => void;
+type Ctx = NonNullable<Project["ctx"]>[number];
 
 // Bật skill riêng cho dự án: model chỉ dùng các skill này khi chat trong dự án (cộng với skill bật cho mọi đoạn chat).
 type PSkill = { name: string; description: string; enabled: boolean; projects: string[] };
@@ -310,7 +313,10 @@ export function ProjectPage({ proj, chats, composer, patch, onBack, onOpenChat, 
   const memActs: BulkAct<{ id: number; content: string }>[] = [
     { id: "del", label: "Xóa", icon: <I.Trash size={16} />, danger: true, confirm: (l) => ({ title: `Xóa ${l.length} mục bộ nhớ?`, text: "Synchro sẽ không dùng các mục này trong dự án nữa.", ok: "Xóa" }), run: (l) => { const ids = new Set(l.map((m) => m.id)); patch(proj.id, { mem: mem.filter((m) => !ids.has(m.id)) }); say(`Đã xóa ${l.length} mục bộ nhớ`); } },
   ];
-  const [busyCtx, setBusyCtx] = useState(false);
+  // Tệp đang thêm vào ngữ cảnh và bước của nó (phần trăm tải lên, đang đọc).
+  const [busyCtx, setBusyCtx] = useState<{ name: string; step: string } | null>(null);
+  const stopCtx = useRef<AbortController | null>(null), ctxNow = useRef(ctx);
+  ctxNow.current = ctx;
   const [sq, setSq] = useState<string | null>(null);
   const [sel, setSel] = useState<Set<number>>(new Set());
   const [drag, setDrag] = useState(false);
@@ -333,22 +339,44 @@ export function ProjectPage({ proj, chats, composer, patch, onBack, onOpenChat, 
     patch(proj.id, { ctx: [...(proj.ctx ?? []), { id: Date.now() + Math.random(), name: n, kind, text, chars: text.length }] });
   };
   const addFiles = async (fs: File[]) => {
-    let ok = 0;
-    setBusyCtx(true);
-    const t0 = Date.now();
-    let acc = proj.ctx ?? [];
+    const { signal } = stopCtx.current = new AbortController();
+    const t0 = Date.now(), added: Ctx[] = [];
+    // Đọc danh sách ở thời điểm ghép, không ở lúc bắt đầu: tệp lớn mất vài phút, trong lúc đó có thể vừa xóa một mục.
+    const used = () => [...ctxNow.current, ...added].reduce((n, c) => n + (c.chars ?? 0), 0);
     for (const f of fs) {
+      if (f.size > MAX_FILE_BYTES) {
+        say(tf("\"{name}\" nặng {n} MB, mỗi tệp được tối đa {mb} MB.", { name: f.name,
+          n: Math.ceil(f.size / 1048576), mb: MAX_FILE_BYTES / 1048576 }));
+        continue;
+      }
+      const step = (text: string) => setBusyCtx({ name: f.name, step: text });
+      step("");
       let t = "";
-      try { t = await extractText(f); } catch {}
+      try {
+        t = await extractText(f, { signal, onProgress: (n, of) => step(sendText(n / of)),
+          onWait: () => step(sendText("wait")), onReading: () => step(tr("Đang đọc tệp…")) });
+      } catch (e) {
+        if (signal.aborted) break;
+        console.warn("[projects] không đọc được chữ trong tệp", e);
+      }
+      if (t.length > PROJECT_CTX_LIMIT) {
+        say(tf("\"{name}\" dài hơn sức chứa của một dự án (2 triệu ký tự). Hãy đính kèm tệp này trong đoạn chat.",
+          { name: f.name }));
+        continue;
+      }
+      if (used() + t.length > PROJECT_CTX_LIMIT) {
+        say(`"${f.name}" ${tr("không được thêm: dự án đã đầy dung lượng ngữ cảnh")}`); continue;
+      }
       saveBlob(f.name, f);
       if (!t.trim()) say(`Không trích được chữ từ "${f.name}" — AI sẽ chưa đọc được tệp này`);
-      if (acc.reduce((n, c) => n + (c.chars ?? 0), 0) + t.length > PROJECT_CTX_LIMIT) { say(`"${f.name}" ${tr("không được thêm: dự án đã đầy dung lượng ngữ cảnh")}`); continue; }
-      acc = [...acc, { id: Date.now() + Math.random(), name: f.name, kind: "file", text: t, chars: t.length, size: f.size }];
-      ok++;
+      added.push({ id: Date.now() + Math.random(), name: f.name, kind: "file", text: t, chars: t.length,
+        size: f.size });
     }
-    await new Promise((r) => setTimeout(r, Math.max(0, 900 - (Date.now() - t0))));
-    setBusyCtx(false);
-    if (ok) { patch(proj.id, { ctx: acc }); say(`Đã thêm ${ok} tệp`); }
+    if (added.length) await new Promise((r) => setTimeout(r, Math.max(0, 900 - (Date.now() - t0))));
+    setBusyCtx(null);
+    if (!added.length) return;
+    patch(proj.id, { ctx: [...ctxNow.current, ...added] });
+    say(`Đã thêm ${added.length} tệp`);
   };
   const PRESETS = ["aurora", "ember", "dusk", "glacier", "verdant"] as const;
   const tabs: [PTab, string, number | null][] = [["chats", "Đoạn chat", mine.length], ["ins", "Hướng dẫn", null], ["mem", "Bộ nhớ", mem.length], ...(canSkills ? [["skills", trc("Skill", "tên mục"), null] as [PTab, string, null]] : []), ["ctx", "Ngữ cảnh", ctx.length]];
@@ -463,7 +491,13 @@ export function ProjectPage({ proj, chats, composer, patch, onBack, onOpenChat, 
                     </div>
                   );
                 })}
-                {busyCtx && <div className="pj-file sk"><i /><i /><u /></div>}
+                {busyCtx && (busyCtx.step ? (
+                  <div className="pj-file" role="status">
+                    <button className="pj-file-x" aria-label="Hủy" onClick={() => stopCtx.current?.abort()}>
+                      <I.X size={12} /></button>
+                    <b title={busyCtx.name} data-notr>{busyCtx.name}</b><span>{busyCtx.step}</span>
+                  </div>
+                ) : <div className="pj-file sk"><i /><i /><u /></div>)}
                 {sq && shownCtx.length === 0 && <p className="muted" style={{ gridColumn: "1/-1" }}>Không tìm thấy tệp</p>}
               </div>
             )}

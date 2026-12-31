@@ -27,6 +27,18 @@ export const UPLOAD_VI2EN: Record<string, string> = {
   "Các PDF của tin này cộng lại quá nặng để gửi nguyên: model đọc phần chữ của một số tệp.":
     "The PDFs in this message are too heavy together to send whole: the model reads only the text of some of them.",
   "Đang đọc tệp…": "Reading the file…",
+  // Tiến độ trên thẻ tệp và ở các biểu mẫu nhận tệp lớn.
+  "Chờ lượt tải lên": "Waiting to upload",
+  "đang tải lên {n}%": "uploading {n}%",
+  "có tệp chưa tải lên được": "a file could not be uploaded",
+  "Mất kết nối, sẽ gửi tiếp": "Offline, will resume",
+  "Đang tải lên {n}%": "Uploading {n}%",
+  "Đang chờ tệp tải lên xong…": "Waiting for the files to finish uploading…",
+  "Nặng {n} MB, tối đa {mb} MB": "{n} MB, limit is {mb} MB",
+  "Tin này đã đủ {mb} MB": "This message already has {mb} MB",
+  "\"{name}\" nặng {n} MB, mỗi tệp được tối đa {mb} MB.": "\"{name}\" is {n} MB. Each file can be up to {mb} MB.",
+  "\"{name}\" dài hơn sức chứa của một dự án (2 triệu ký tự). Hãy đính kèm tệp này trong đoạn chat.":
+    "\"{name}\" is longer than a project can hold (2 million characters). Attach it in a chat instead.",
   // Đưa tệp vào cây tệp của phiên Levitate.
   "Tải tệp lên": "Upload files",
   "Đang lưu vào phiên…": "Saving to the session…",
