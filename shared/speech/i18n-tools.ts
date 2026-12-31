@@ -247,7 +247,7 @@ export const TOOLS_VI2EN: Record<string, string> = {
   "Giọng mất khỏi tài khoản ElevenLabs, không hoàn tác được.":
     "It is removed from the ElevenLabs account. This can't be undone.",
   "Đã xóa {n} giọng": "Deleted {n} voice|Deleted {n} voices", "Đã xóa “{name}”": "Deleted “{name}”",
-  "Đọc câu trả lời": "Read answers aloud", "Trợ lý giọng nói": "Voice assistant", "Nhúng web ‹Speech›": "Web player",
+  "Đọc câu trả lời": "Read answers aloud", "Trợ lý giọng nói": "Voice assistant", "Nhúng web ‹Speech›": "Web embed",
   "Xóa bản này?": "Delete this one?",
   "Bản này và tệp của nó sẽ bị xóa, không hoàn tác được.": "It and its file will be deleted. This can't be undone.",
   "Đang gửi ‹Speech›": "Sending", "Không lồng tiếng được.": "Could not dub it.",
