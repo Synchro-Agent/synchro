@@ -494,6 +494,11 @@ try {
     await lab.main(); await t.until(`document.querySelectorAll(".sx-deck .sx-wv[data-lane]").length > 1`, 6000);
     const tones = await t.ev(`[...document.querySelectorAll(".sx-deck .sx-wv")].map((x) => x.classList.contains("v"))`);
     ok(tones.join() === "true,false", "bản mới mang màu của giọng, bản gốc màu trung tính", tones);
+    await t.size(768, 1024); await sleep(400);
+    const card = await t.ev(`(() => { const b = (q) => document.querySelector(q).getBoundingClientRect().bottom;
+      return [b(".sx-low"), b(".sx-low .sx-act")]; })()`);
+    ok(card[0] - card[1] < 12, "máy tính bảng: tấm bàn nghe cao vừa nội dung", card);
+    await t.size(1440, 900);
     await tts([TALK()]); await openMade("Ê, cậu");
     ok(await t.ev(`document.querySelectorAll(".sx-scr .who .sx-orb").length`) === LINES.length,
       "hội thoại: mỗi câu mang quả cầu của người nói");

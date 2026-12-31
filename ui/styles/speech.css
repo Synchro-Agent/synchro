@@ -503,6 +503,8 @@ button.sx-opt:hover{background:var(--sx-hov)}
 .slim .sx-low{border-radius:26px;background:var(--sx-glass);backdrop-filter:blur(26px) saturate(1.5);
   box-shadow:var(--sx-edge)}
 .slim .sx-low .sx-deck{background:none;box-shadow:none;backdrop-filter:none}
+/* bàn nghe đứng ngay dưới tên trang: tấm kính cao vừa nội dung, không kéo trắng xuống đáy */
+.sx-work.slim.tall .sx-low{align-self:start;max-height:100%}
 .slim .sx-act{height:64px;padding:0 10px 0 10px;gap:4px}
 .slim .sx-low>.sx-deck+.sx-dock{border-top:1px solid var(--sx-line)}
 .slim .sx-act{border:0}
@@ -542,6 +544,7 @@ button.sx-opt:hover{background:var(--sx-hov)}
   .sx-top .sx-tb{padding:0 8px}
   .sx-work,.sx-work.tall{margin:0;grid-template:minmax(0,1fr) auto/minmax(0,1fr)}
   .sx-work.tall{grid-template-rows:auto minmax(0,1fr)}
+  .sx-work.slim.tall .sx-low{align-self:stretch}
   .sx-tabs{height:50px;overflow:hidden;padding-right:0}
   .sx-tabl{gap:20px;overflow-x:auto;scrollbar-width:none;padding-right:18px}
   .sx-tab{font-size:var(--sx-t4);height:44px}
