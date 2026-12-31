@@ -98,13 +98,13 @@ export const SEED_FORMATS = [BASE_FORMAT, "mp3_44100_192", "mp3_22050_32", "opus
 /** Công cụ trả âm thanh theo định dạng người dùng chọn. */
 export const FORMAT_TOOLS: ToolKey[] = ["tts", "dialogue", "changer", "sfx", "music", "videoMusic", "stems"];
 export const SEED_LIMITS: Partial<Record<ToolKey, Record<string, number>>> = {
-  dialogue: { voices: 10 }, stt: { speakers: 32, keyterms: 1000, keytermChars: 49, editChars: 2000, maxMB: 40 },
+  dialogue: { voices: 10 }, stt: { speakers: 32, keyterms: 1000, keytermChars: 49, editChars: 2000, maxMB: 100 },
   sfx: { chars: 450, minSec: 0.5, maxSec: 30 }, music: { chars: 4100, minSec: 3, maxSec: 600 },
-  videoMusic: { chars: 1000, files: 10, maxMB: 40 }, stems: { maxMB: 40 }, isolate: { maxMB: 40 }, changer: {
-    maxSec: 300, maxMB: 40 },
+  videoMusic: { chars: 1000, files: 10, maxMB: 100 }, stems: { maxMB: 100 }, isolate: { maxMB: 100 }, changer: {
+    maxSec: 300, maxMB: 100 },
   design: { minChars: 20, chars: 1000,
     "minGuide@eleven_ttv_v4": 2.5, "maxGuide@eleven_ttv_v4": 7.5 }, remix: { minChars: 5, chars: 1000 },
-  dub: { maxMB: 40 },
+  dub: { maxMB: 100 },
 };
 const V2 = ["eleven_voice_changer_v2"];
 const ctl = (c: Partial<Control> & Pick<Control, "name" | "label" | "kind">): Control => ({ required: false,

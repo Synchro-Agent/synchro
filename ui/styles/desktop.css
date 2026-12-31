@@ -19,17 +19,18 @@ html[data-desktop]:not([data-fullscreen]) .deskrow{display:block;position:fixed;
 .deskrow .dr-btn.icon-btn:disabled{opacity:.38;cursor:default;background:transparent;color:var(--ds-muted)}
 
 /* Thanh bên đóng (hay cửa sổ ≤ 860px, thanh bên là ngăn kéo): phần chính bắt đầu ở mép trái cửa sổ, nên thanh trên của
-   trang (cả thanh trên của Code, Speech, Bộ não) và đầu khung artifact / trình duyệt phóng to chừa chỗ cho đèn và Lùi /
-   Tới; nút đầu tiên của trang cách nút Tới đúng 6px như giữa các nút khác. Thanh bên mở: phần chính bắt đầu sau tấm,
-   cách xa đèn, không cần chừa. */
+   trang (cả thanh trên của Code, Speech, Bộ não, Autopilot) và đầu khung artifact / trình duyệt phóng to chừa chỗ cho
+   đèn và Lùi / Tới; nút đầu tiên của trang cách nút Tới đúng 6px như giữa các nút khác. Thanh bên mở: phần chính bắt
+   đầu sau tấm, cách xa đèn, không cần chừa. */
 @media (min-width:861px){
-  html[data-desktop]:not([data-fullscreen]) .app:has(>aside.sidebar.closed) :is(.main>.topbar,.cv-bar,.sx-top,.bw-top),
+  html[data-desktop]:not([data-fullscreen]) .app:has(>aside.sidebar.closed)
+    :is(.main>.topbar,.cv-bar,.sx-top,.bw-top,.au-top),
   html[data-desktop]:not([data-fullscreen]) .app:has(>aside.sidebar.closed) .main.art-full
     :is(.art-head,.sk-art-head,.brw-panel .bh-h){padding-left:calc(var(--nav-end) + 6px)}
 }
 @media (max-width:860px){
-  html[data-desktop]:not([data-fullscreen]) :is(.main>.topbar,.cv-bar,.sx-top,.bw-top,.art-head,.sk-art-head,
-    .brw-panel .bh-h){padding-left:calc(var(--nav-end) + 6px)}
+  html[data-desktop]:not([data-fullscreen]) :is(.main>.topbar,.cv-bar,.sx-top,.bw-top,.au-top,.art-head,
+    .sk-art-head,.brw-panel .bh-h){padding-left:calc(var(--nav-end) + 6px)}
 }
 
 /* Hộp thoại (Cài đặt, artifact phóng to, mọi lớp phủ giữa màn hình) không lên tới hàng trên cùng: cửa sổ thấp hay hẹp
@@ -66,7 +67,7 @@ html[data-desktop][data-fullscreen] .dr-inline .dr-btn.icon-btn:disabled{opacity
    cũng vậy, tự khai không kéo. Lớp nền mờ (hộp thoại, ngăn kéo) và thân khung artifact không khai gì: khai không kéo
    cho cả lớp phủ toàn cửa sổ sẽ xóa luôn dải kéo của hàng trên cùng. Hộp thoại không lên tới hàng (ở trên), menu và
    thông báo nhỏ thì tự khai không kéo. */
-html[data-desktop] :is(.main>.topbar,.cv-bar,.sx-top,.bw-top,.art-head,.sk-art-head,.brw-panel .bh-h){
+html[data-desktop] :is(.main>.topbar,.cv-bar,.sx-top,.bw-top,.au-top,.art-head,.sk-art-head,.brw-panel .bh-h){
   -webkit-app-region:drag}
 html[data-desktop] :is(button,a[href],input,textarea,select,summary,label,[role=button],[role=tab],[role=menuitem],
   [role=switch],[role=checkbox],[contenteditable=true],[tabindex]:not([tabindex="-1"]),.menu,.title-wrap,.workbar,

@@ -5,6 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { locale, tf, tr, trc } from "../i18n";
 import { PhIcon } from "../phicon";
+import { useSending } from "../sending";
 import { clockPair, saveAudioUrl } from "../audioplayer";
 import { fmtDur } from "./client";
 import { useFrameInfo } from "./frame";
@@ -79,6 +80,7 @@ function Wave({ lane, max, on, big, only, voice = lane.voice, ownTime, together,
   const lid = useRef<HTMLDivElement>(null), grip = useRef<{ x: number; y: number; id: number;
     drag: boolean } | null>(null);
   const { peaks: got, sec } = usePeaks(lane.src, lane.peaks, lane.sec ?? 0);
+  const sending = useSending("speech");
   const run = !!lane.run, live = !!lane.live, peaks = live ? lane.peaks ?? NONE : got;
   const share = ownTime || !max || !peaks ? 1 : Math.min(1, sec / max);
   useEffect(() => { if (sec && sec !== lane.sec) onLearn(lane.id, sec); }, [lane.id, lane.sec, sec, onLearn]);
@@ -166,7 +168,8 @@ function Wave({ lane, max, on, big, only, voice = lane.voice, ownTime, together,
         onKeyDown={slider.role ? key : undefined}>
       <canvas ref={dim} />
       {!live && <div className="sx-pd" ref={lid}><canvas ref={ink} /></div>}
-      {lane.run?.note && big && <p className="sx-wait">{lane.run.note}</p>}
+      {lane.run?.note && big && <p className="sx-wait">{lane.id === "run" && sending
+        ? "Tệp đang tải lên, đừng đóng trang." : lane.run.note}</p>}
     </div>
   );
 }

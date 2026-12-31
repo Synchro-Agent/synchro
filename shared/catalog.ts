@@ -123,8 +123,10 @@ export const FEATURES = [
 export type Feature = (typeof FEATURES)[number]["key"];
 
 // Mức nỗ lực (độ sâu suy nghĩ) của model, từ thấp đến cao. Quản trị viên giới hạn mức cao nhất cho từng model trong Quyền truy cập.
-// "minimal" (gần như không suy nghĩ) chỉ có ở vài model Gemini, nên không nằm trong bộ mức chung của hãng nào.
-export const EFFORTS = ["minimal", "low", "medium", "high", "extra", "max"] as const;
+// "minimal" (gần như không suy nghĩ) chỉ có ở vài model Gemini, nên không nằm trong bộ mức chung của hãng nào. "ultra"
+// cũng vậy: chỉ hiện khi danh sách model của chính tài khoản ghi mức đó, và chỉ chạy khi người dùng tự chọn (Tự động
+// không bao giờ chọn, vì tốn hạn mức hơn hẳn).
+export const EFFORTS = ["minimal", "low", "medium", "high", "extra", "max", "ultra"] as const;
 export type Effort = (typeof EFFORTS)[number];
 export const isEffort = (e: unknown): e is Effort => typeof e === "string" && (EFFORTS as readonly string[]).includes(e);
 const rank = (e: Effort) => EFFORTS.indexOf(e);
@@ -141,7 +143,9 @@ export const AUTO_EFFORTS: Effort[] = ["low", "medium", "high", "max"];
 /** Các mức của một model trong bộ chọn: mức riêng của model, không có thì bộ mức chung của hãng. */
 export const modelEfforts = (kind?: string, m?: { efforts?: Effort[] }): Effort[] => m?.efforts ?? effortsFor(kind);
 // Mức cao nhất được phép: giới hạn riêng của model, không có thì giới hạn chung ("*"), không có nữa thì không giới hạn.
-export const effortCap = (caps: Record<string, Effort> | undefined, model: string): Effort => caps?.[model] ?? caps?.[ALL] ?? "max";
+export const NO_CAP: Effort = "ultra";
+export const effortCap = (caps: Record<string, Effort> | undefined, model: string): Effort =>
+  caps?.[model] ?? caps?.[ALL] ?? NO_CAP;
 /**
  * Mức gần nhất với mức đã chọn mà giới hạn và model cho phép. of: hãng, hoặc đúng các mức của model.
  * Không có mức đó thì hạ xuống mức liền dưới. Riêng "medium" lên "high" khi model không có mức vừa: DeepSeek tự coi
@@ -175,10 +179,13 @@ export function normPerms(p: unknown, base: Perms = FULL_PERMS): Perms {
   }
   const features = { ...base.features };
   for (const f of FEATURES) if (typeof o.features?.[f.key] === "boolean") features[f.key] = o.features[f.key] as boolean;
-  // Giới hạn mức nỗ lực: chỉ giữ khóa model hợp lệ; "max" là không giới hạn nên bỏ đi cho gọn.
+  // Giới hạn mức nỗ lực: chỉ giữ khóa model hợp lệ; mức cao nhất (NO_CAP) là không giới hạn nên bỏ đi cho gọn.
   let effort = base.effort ? { ...base.effort } : undefined;
   const e = (o as { effort?: unknown }).effort;
-  if (e && typeof e === "object") effort = Object.fromEntries(Object.entries(e as Record<string, unknown>).filter(([k, v]) => (k === ALL || (k.includes("/") && k.length < 200)) && isEffort(v) && v !== "max")) as Record<string, Effort>;
+  if (e && typeof e === "object") {
+    effort = Object.fromEntries(Object.entries(e as Record<string, unknown>).filter(([k, v]) =>
+      (k === ALL || (k.includes("/") && k.length < 200)) && isEffort(v) && v !== NO_CAP)) as Record<string, Effort>;
+  }
   let connectors = base.connectors ? { ...base.connectors } : undefined;
   const c = (o as { connectors?: unknown }).connectors as Partial<ConnPolicy> | undefined;
   if (c && typeof c === "object") {

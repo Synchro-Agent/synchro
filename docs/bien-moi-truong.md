@@ -146,6 +146,7 @@ Khóa API nên nhập ở Cài đặt → Providers (được mã hóa). Các bi
 | Biến | Mặc định | Để làm gì |
 |---|---|---|
 | `SYNCHRO_UPLOAD_QUOTA_MB`, `SYNCHRO_OUTPUT_QUOTA_MB` | 2000, 5000 | Hạn mức tệp tải lên và tệp đã tạo của mỗi tài khoản. |
+| `SYNCHRO_UPLOADS_USER`, `SYNCHRO_UPLOADS_HOST` | 30, 200 | Số tệp lớn (trên 8 MB, gửi theo khúc) đang tải lên cùng lúc của mỗi người và của cả máy. |
 | `SYNCHRO_MIN_FREE_MB` | 2000 | Đĩa trống ít hơn thì không nhận tệp mới. |
 | `SYNCHRO_PARSE_MAX`, `SYNCHRO_PARSE_MS`, `SYNCHRO_PARSE_WAIT_MS`, `SYNCHRO_PARSE_HEAP_MB` | 2, 2 phút, 90 giây, 1024 | Đọc tệp: số tệp cùng lúc, hạn giờ, chờ lượt, bộ nhớ. |
 | `SYNCHRO_CONVERT_MAX`, `SYNCHRO_CONVERT_WAIT_MS`, `SYNCHRO_CONVERT_ALL_WAIT` | 2, 10 phút, 24 | Đổi tệp Office: số tệp cùng lúc, chờ lượt, hàng chờ tối đa. |

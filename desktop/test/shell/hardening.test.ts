@@ -135,16 +135,17 @@ test("cmdlineRefusal: cờ gỡ lỗi / đổi mạng của Chromium bị từ c
   assert.equal(cmdlineRefusal(["--inspect"]), null);
 });
 
-test("inlinePlan: không đọc quá 30 MB một tệp hay quá tổng của một tin", () => {
+test("inlinePlan: không đọc quá 100 MB một tệp hay quá tổng của một tin", () => {
   const MB = 1048576;
   assert.deepEqual(inlinePlan([MB, 2 * MB]), [true, true]);
   assert.deepEqual(inlinePlan([INLINE_MAX + 1, MB]), [false, true]);
-  // 20 tệp × 29 MB: chỉ tệp đầu vào bộ nhớ (29 + 29 > 34), còn lại thành tham chiếu.
-  const plan = inlinePlan(Array(20).fill(29 * MB));
-  assert.equal(plan.filter(Boolean).length, 1);
-  assert.equal(INLINE_BUDGET, 34 * MB);
+  // 20 tệp × 90 MB: năm tệp đầu vào bộ nhớ (6 × 90 > 500), còn lại thành tham chiếu.
+  const plan = inlinePlan(Array(20).fill(90 * MB));
+  assert.equal(plan.filter(Boolean).length, 5);
+  assert.equal(INLINE_BUDGET, 500 * MB);
   // Tệp nhỏ sau tệp lớn vẫn vào được nếu còn chỗ.
-  assert.deepEqual(inlinePlan([20 * MB, 20 * MB, 10 * MB]), [true, false, true]);
+  assert.deepEqual(inlinePlan([...Array(4).fill(100 * MB), 60 * MB, 60 * MB, 40 * MB]),
+    [...Array(5).fill(true), false, true]);
 });
 
 // Bảng fuse là tệp CommonJS của electron-builder (scripts/), nạp lúc chạy từ dist-test/shell như chính hook đóng gói.

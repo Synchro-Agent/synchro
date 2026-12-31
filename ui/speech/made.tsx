@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { fileDuration } from "../audioplayer";
 import { locale, tf, tr, trc } from "../i18n";
 import { PhIcon } from "../phicon";
+import { isSending } from "../sending";
 import { useApp } from "../store";
 import { userScope } from "../userscope";
 import { ago, api, del, fmtDur, itemTitle, langLabel, useItems, type Item } from "./client";
@@ -132,10 +133,12 @@ export function useJob(k: string, say: (m: string) => void) {
     put(k, { since: 0, err });
   };
   const stop = () => {
+    // Tệp còn đang tải lên thì ElevenLabs chưa nhận việc: không có bản nào sẽ xong.
+    const early = isSending("speech");
     waits.get(k)?.abort();
     waits.delete(k);
     put(k, { since: 0 });
-    say("Đã thôi chờ. Bản đang làm dở sẽ vào Đã tạo khi xong.");
+    say(early ? "Đã thôi tải tệp lên." : "Đã thôi chờ. Bản đang làm dở sẽ vào Đã tạo khi xong.");
   };
   return { on: !!s.since, busy: s.since ? { since: s.since, stop } : null, err: s.err,
     setErr: (err: string) => put(k, { err }),
@@ -149,8 +152,6 @@ export const jobLane = (job: Job, o: { name: string; title: string; voice?: stri
   if (job.on) return [{ ...l, run: { part: null, note: o.note ?? tr("Rời trang vẫn chạy.") } }];
   return job.err ? [{ ...l, err: { text: job.err, retry: o.again } }] : [];
 };
-export const sendForm = <T,>(op: string, fd: FormData, signal?: AbortSignal) =>
-  api<T>(op, { method: "POST", body: fd, signal });
 export const sendJson = <T,>(op: string, body: unknown, signal?: AbortSignal) => api<T>(op, { method: "POST", signal,
   headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 

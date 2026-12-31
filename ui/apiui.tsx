@@ -1,7 +1,7 @@
 "use client";
 // Cài đặt → Providers (chỉ quản trị viên): nhập khóa API của từng nhà cung cấp, xem model lấy được, gửi thử một câu tới model.
 // Khóa gửi lên máy chủ một lần khi lưu; máy chủ kiểm tra với API của hãng, mã hóa rồi lưu, và chỉ trả về dạng che (sk-ant…a1b2).
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import * as I from "./icons";
 import { Dropdown } from "./listbox";
 import { usd } from "./i18n";
@@ -13,6 +13,7 @@ import { LogoMark, ModelLogo } from "./brands";
 import { hostLogo, providerLogo } from "../shared/vendorlogo";
 import { SettingsSkeleton } from "./skeleton";
 import { Spinner } from "./spinner";
+import { useFitPlaceholder } from "./phfit";
 
 export type ApiProvider = {
   id: string; kind: string; name: string; vendor: string; builtin: boolean; configured: boolean; source: "db" | "env" | null;
@@ -204,6 +205,8 @@ export function TestBox({ catalog }: { catalog: ProviderInfo[] }) {
   const all = useMemo(() => catalog.flatMap((p) => p.models.map((m) => ({ ...m, pname: p.name }))), [catalog]);
   const [model, setModel] = useState(all[0]?.key ?? "");
   const [q, setQ] = useState("");
+  const box = useRef<HTMLInputElement>(null);
+  const ph = useFitPlaceholder(box, ["Message (optional)", "Message"]);
   const [busy, setBusy] = useState(false);
   const [out, setOut] = useState<{ text?: string; error?: string; ms?: number } | null>(null);
   useEffect(() => { if (!all.some((m) => m.key === model)) setModel(all[0]?.key ?? ""); }, [all, model]);
@@ -220,7 +223,9 @@ export function TestBox({ catalog }: { catalog: ProviderInfo[] }) {
     <div className="api-test">
       <div className="api-test-row">
         <Dropdown label="Model" className="api-sel" minWidth={240} notr value={model} onChange={setModel} options={catalog.flatMap((p) => p.models.map((m) => ({ value: m.key, label: m.name, group: p.name })))} />
-        <input className="field" placeholder="Message (optional)" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !busy && model) send(); }} />
+        <input ref={box} className="field" placeholder={ph} aria-label="Message (optional)" value={q}
+          onChange={(e) => setQ(e.target.value)}
+          onKeyDown={(e) => { if (e.key === "Enter" && !busy && model) send(); }} />
         <button className="btn dark" onClick={send} disabled={busy || !model}>{busy
           ? <><Spinner className="api-spin" />Sending…</> : "Send test"}</button>
       </div>

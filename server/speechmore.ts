@@ -12,10 +12,11 @@ import { LINK_PREFIXES, learnCost, moreDesc, readCapped } from "./speechfollow";
 import { gateVoices } from "./speechvoices";
 import { checkValues, human, isObj, plain, type Desc, type Job, type Json,
   type Obj } from "../shared/speech/follow/form";
+import { MAX_FILE_BYTES } from "../shared/fileproc/types";
 import { PROJECT_HOLD } from "../shared/speech/data";
 import type { MoreFact, MoreTool } from "../shared/types/speechfollow";
 
-const MB = 1048576, MAX_IN = 40 * MB, MAX_OUT = 200 * MB, MAX_JSON = 2 * MB, WAIT = 290_000, DAY = 86400_000;
+const MB = 1048576, MAX_IN = MAX_FILE_BYTES, MAX_OUT = 200 * MB, MAX_JSON = 2 * MB, WAIT = 290_000, DAY = 86400_000;
 /** ElevenLabs giữ kết quả 48 giờ; quá chừng này mà chưa xong thì không còn gì để lấy. */
 const GIVE_UP = 3 * DAY;
 export type MoreResult = { item?: Item; facts?: MoreFact[] };
@@ -212,7 +213,7 @@ function filesOf(desc: Desc, form: FormData): Record<string, File> {
     }
     if (out[name]) throw input("Trường này chỉ nhận một tệp.", name);
     if (!f.size) throw input("Tệp này trống. Chọn tệp khác.", name);
-    const max = Math.min(MAX_IN, (p.maxMB ?? 40) * MB);
+    const max = Math.min(MAX_IN, (p.maxMB ?? 100) * MB);
     if (f.size > max) throw input(`Tệp này lớn hơn ${max / MB} MB.`, name, 413);
     const kinds = (p.accept ?? "").split(",").map((x) => x.trim().split("/")[0]).filter(Boolean);
     if (kinds.length && !kinds.includes(f.type.split("/")[0])) throw input("Trường này không nhận loại tệp đó.", name);

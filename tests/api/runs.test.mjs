@@ -1,5 +1,7 @@
 // Lượt chạy bền: tạo lượt nền, theo dõi SSE, nối lại từ giữa, kết quả giữ nguyên sau khi tải lại.
 // MODE=start: chỉ tạo một lượt chậm (#slow) rồi in id (để tắt máy chủ giữa chừng). MODE=check RUN=<id>: chờ lượt đó xong.
+import { adminClient } from "../lib/tempuser.mjs";
+
 const B = process.env.SYNCHRO_URL ?? "http://localhost:3200";
 let pass = 0, fail = 0;
 const ok = (c, n, x = "") => { c ? pass++ : fail++; console.log(c ? "  ✓" : "  ✗", n, c ? "" : String(x).slice(0, 400)); };
@@ -75,5 +77,14 @@ await sse(s1.j.run);
 ok((await again("Chào bạn", { once })).j?.run === s1.j.run, "lượt đã xong rồi mới gửi lại: vẫn lượt đó");
 ok((await again("Chào bạn", { once: `${once}2` })).j?.run !== s1.j.run, "lần bấm gửi khác: lượt mới");
 ok((await again("Chào bạn", { once: "../x" })).j?.run !== s1.j.run, "mã hỏng: coi như không có");
+// Chính lượt đó làm chạm hạn mức trong lúc mất mạng: lần gửi lại vẫn nhận câu trả lời đang có, tin mới thì mới bị chặn.
+const admin = await adminClient(B), uid = (await call("GET", "/api/auth/me")).j.user.id;
+const cap = (override) => admin.api("PATCH", "/api/admin/usage", { user: uid, override });
+await cap({ weekly: 0 });
+try {
+  const r1 = await again("Chào bạn", { once }), r2 = await again("Chào bạn", { once: `${once}3` });
+  ok(r1.j?.run === s1.j.run, "hết hạn mức lúc gửi lại: vẫn đúng lượt đã nhận", JSON.stringify(r1));
+  ok(r2.s === 429 && r2.j?.usageLimit === true, "hết hạn mức, tin mới: bị chặn", JSON.stringify(r2));
+} finally { await cap(null); }
 console.log(`${pass}/${pass + fail} đạt`);
 process.exit(fail ? 1 : 0);

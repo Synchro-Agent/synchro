@@ -99,7 +99,6 @@ export const UX_VI2EN: Record<string, string> = {
   "Hãy kết nối một gói AI để gửi tin này": "Connect an AI plan to send this message",
   "Đến nội dung chính": "Skip to main content", "Ngôn ngữ": "Language",
   "Chưa tải được danh sách artifact": "Couldn't load your artifacts",
-  "Chưa tải được Autopilot": "Couldn't load Autopilot",
   "Hướng dẫn và khả năng": "Instructions and capabilities",
   // Terminal của Synchro Code, các thẻ làm việc
   "Đã ngắt kết nối": "Disconnected", "Đang nối lại…": "Reconnecting…", "mất kết nối mạng": "network connection lost", "Rê chuột": "Hover", "Kéo thả": "Drag and drop", "Tải tệp": "Upload file",
@@ -207,7 +206,8 @@ export const UX_VI2EN: Record<string, string> = {
   "{n} skill": "{n} skills",
   "{n} từ": "{n} words",
   "{n} đang dựng": "{n} building",
-  "{n} mục": "{n} items",
+  "{n} mục": "{n} item|{n} items",
+  "{n} tệp ngữ cảnh": "{n} context file|{n} context files", "{n} mục ghi nhớ": "{n} memory|{n} memories",
   "Mở {name}, {n} mục": "Open {name}, {n} item|Open {name}, {n} items",
   "Đóng {name}, {n} mục": "Close {name}, {n} item|Close {name}, {n} items",
   "{n} người": "{n} users",

@@ -1,6 +1,6 @@
-// Trên app thật (Chrome ẩn, npm run dev:mock): dòng lỗi trong Autopilot hiện "Lỗi: <lý do>" màu --ds-bad (sáng /
-// tối), nút "Chạy lại" cạnh dòng (không lồng nút, không tràn), điện thoại chỉ còn biểu tượng; dòng quá cũ không đỏ,
-// không nút; mở ra thấy "Chi tiết kỹ thuật"; bấm Chạy lại thì lần lỗi cũ không còn nút và không bị bộ hẹn giờ tự chạy
+// Trên app thật (Chrome ẩn, npm run dev:mock): lần chạy chưa xong nằm trong "Cần bạn" với lý do đọc được và nút "Chạy
+// lại" cạnh dòng (không lồng nút, không tràn), điện thoại nút vẫn có chữ và đủ cao để chạm; dòng quá cũ không phải lỗi,
+// không nút; mở ra thấy "Xem nguyên văn lỗi"; bấm Chạy lại thì lần lỗi cũ rời "Cần bạn" và không bị bộ hẹn giờ tự chạy
 // lại (retried = 2).
 // Chạy tay: node tests/ui/inbox-failrow.mjs   (ONLY=sang-chay-lai chỉ chạy một phần; BASE=http://localhost:3200, MOCK_DB=data-mock/synchro.db, CDP_PORT=9341; ảnh ở <tmp>/synchro-ui/failrow-*.png)
 import { spawn } from "node:child_process";
@@ -54,7 +54,7 @@ async function session(theme, view) {
   rmSync(PROF, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
   const chrome = spawn(process.env.CHROME_PATH ?? (process.platform === "darwin" ? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" : "google-chrome"),
     ["--headless=new", "--mute-audio", `--remote-debugging-port=${CDP}`, `--user-data-dir=${PROF}`, "--window-size=1440,900", "--no-first-run", "--no-default-browser-check", "about:blank"], { stdio: "ignore" });
-  let ver; for (let i = 0; i < 150 && !ver; i++) { await sleep(200); ver = await fetch(`http://127.0.0.1:${CDP}/json/version`).then((r) => r.json()).catch(() => null); }
+  let ver; for (let i = 0; i < 300 && !ver; i++) { await sleep(200); ver = await fetch(`http://127.0.0.1:${CDP}/json/version`).then((r) => r.json()).catch(() => null); }
   const ws = new WebSocket(ver.webSocketDebuggerUrl);
   await new Promise((r) => ws.addEventListener("open", r));
   let seq = 0; const waits = new Map(), errs = [];
@@ -91,42 +91,46 @@ async function session(theme, view) {
     await sleep(1200);
     await side();
     await click(byText(".nav-item", "Autopilot"), "inbox");
-    await until(`!!document.querySelector(".tk-top")`, 120000, "inbox open");
-    if (await ev(`!!${byText(".pl-seg button", "Kết quả")}`)) await click(byText(".pl-seg button", "Kết quả"), "results tab");
-    await until(`[...document.querySelectorAll(".tk-item")].some((e) => e.textContent.includes(${JSON.stringify(TITLE2)}))`, 60000, "seeded rows");
-    // Nút Chạy lại cần danh sách việc (/api/tasks tải song song với Autopilot): chờ tối đa 30 giây, quá thì các bước đo
-    // dưới báo thiếu nút.
-    const t0 = Date.now();
-    await until(`document.querySelectorAll(".tk-rerun").length >= 2`, 30000, "rerun buttons").catch(() => {});
-    console.log(`    nút Chạy lại hiện sau ${Date.now() - t0} ms kể từ khi có dòng`);
+    await until(`!!document.querySelector(".au-top")`, 120000, "inbox open");
+    // Nút Chạy lại nằm ở "Cần bạn": danh sách việc và kết quả tải song song, chờ cả hai.
+    await until(`document.querySelectorAll('.au-rw [data-go^="need:"]').length >= 2
+      && !!document.querySelector('[data-go="run:${R3}"]')`, 60000, "seeded rows");
     await sleep(800);
   };
   return { P, ev, until, click, byText, shot, side, open, errs, close: async () => { ws.close(); chrome.kill(); await new Promise((r) => (chrome.exitCode !== null ? r() : chrome.once("exit", r))); } };
 }
 
-// Đo dòng: lý do, màu, nút, tràn khung.
+// Đo dòng: lý do, dấu, nút, tràn khung.
 const MEASURE = `(() => {
-  const items = [...document.querySelectorAll(".tk-item")];
-  const find = (t, i = 0) => items.filter((e) => e.querySelector(".tk-t b")?.textContent === t)[i];
-  const pick = (el) => { if (!el) return null; const why = el.querySelector(".tk-why"), btn = el.querySelector(".tk-rerun"), box = el.getBoundingClientRect(), b = btn?.getBoundingClientRect(), row = el.querySelector(".tk-row");
-    const lbl = btn?.querySelector("span:not(.art-spin)");
-    return { em: el.querySelector(".tk-t em")?.textContent ?? "", why: why?.textContent ?? null, color: why ? getComputedStyle(why).color : null, btn: !!btn, nested: !!row?.querySelector("button"),
-      inside: b ? b.left >= box.left - 0.5 && b.right <= box.right + 0.5 && b.top >= box.top - 0.5 && b.bottom <= box.bottom + 0.5 : null, bw: b ? Math.round(b.width) : 0,
-      label: lbl ? getComputedStyle(lbl).display !== "none" : false, failed: el.classList.contains("failed"), rowW: Math.round(row.getBoundingClientRect().width) }; };
-  return { r1: pick(find(${JSON.stringify(TITLE1)})), r2: pick(find(${JSON.stringify(TITLE2)}, 0)), r3: pick(find(${JSON.stringify(TITLE2)}, 1)), hscroll: document.documentElement.scrollWidth > innerWidth + 1 };
+  const pick = (go) => { const row = document.querySelector('[data-go="' + go + '"]'); if (!row) return null;
+    const wrap = row.closest(".au-rw") ?? row, btn = wrap.querySelector(".btn"), box = wrap.getBoundingClientRect();
+    const b = btn?.getBoundingClientRect(), text = row.querySelector(".au-tx");
+    return { name: text.querySelector("b").textContent, line: text.querySelector("b + span")?.textContent ?? "",
+      bad: !!row.querySelector(".au-mk.error"), btn: btn?.innerText.trim() ?? "", nested: !!row.querySelector("button"),
+      open: row.classList.contains("on"), inside: b ? b.left >= box.left - 0.5 && b.right <= box.right + 0.5 && b.top >= box.top - 0.5
+        && b.bottom <= box.bottom + 0.5 : null, bh: b ? Math.round(b.height) : 0,
+      textW: Math.round(text.getBoundingClientRect().width) }; };
+  return { r1: pick("need:${R1}"), r2: pick("need:${R2}"), r3: pick("run:${R3}"),
+    hscroll: document.documentElement.scrollWidth > innerWidth + 1 };
 })()`;
-const BAD = { light: "rgb(184, 65, 47)", dark: "rgb(240, 132, 114)" };
 const DESK = { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false }, PHONE = { width: 390, height: 844, deviceScaleFactor: 2, mobile: true };
 
-function checkRows(tagName, m, theme, phone) {
-  ok(m.r1?.why === "Lỗi: Mất kết nối tới model.", `${tagName}: dòng lỗi ghi "Lỗi: <lý do>"`, JSON.stringify(m.r1));
-  ok(m.r1?.color === BAD[theme], `${tagName}: lý do màu --ds-bad của nền ${theme} (${m.r1?.color})`, m.r1?.color);
-  ok(m.r2?.why === "Lỗi: Lần chạy này không hoàn thành nhưng không ghi lại lý do.", `${tagName}: lỗi không lý do ghi câu trung tính`, m.r2?.why);
-  ok(m.r1?.btn && m.r2?.btn && !m.r1.nested && m.r1.inside && m.r2.inside, `${tagName}: nút Chạy lại cạnh dòng, không lồng, nằm trong khung dòng`, JSON.stringify(m.r1));
-  ok(m.r3 && !m.r3.btn && m.r3.why === null && !m.r3.failed && m.r3.em === "Kết quả đã quá cũ, không còn lưu", `${tagName}: dòng quá cũ không đỏ, không nút`, JSON.stringify(m.r3));
-  ok(!m.hscroll, `${tagName}: không cuộn ngang`);
-  if (phone) ok(m.r1.btn && m.r1.bw >= 44 && m.r1.bw <= 48 && !m.r1.label && m.r1.rowW >= 250, `${tagName}: điện thoại chỉ còn biểu tượng, vùng bấm 44px (${m.r1.bw}px), tên việc còn ${m.r1.rowW}px`, JSON.stringify(m.r1));
-  else ok(m.r1.btn && m.r1.label, `${tagName}: máy tính có chữ "Chạy lại"`);
+function checkRows(tag, m, phone) {
+  const { r1, r2, r3 } = m;
+  ok(r1?.name === TITLE1 && r1.line === "Chưa xong: Mất kết nối tới model." && r1.bad, `${tag}: dòng ghi lý do`,
+    JSON.stringify(r1));
+  ok(r2?.line === "Chưa xong: Lần chạy này không hoàn thành nhưng không ghi lại lý do.",
+    `${tag}: lỗi không lý do ghi câu trung tính`, r2?.line);
+  // Mục đang mở ở khung đọc thì nút nằm ở đó, trên dòng ẩn đi.
+  ok([r1, r2].every((r) => r?.btn === "Chạy lại" && !r.nested && (r.inside || (r.open && !phone)))
+    && [r1, r2].some((r) => r.inside),
+    `${tag}: nút Chạy lại cạnh dòng, không lồng, nằm trong khung dòng`, JSON.stringify([r1, r2]));
+  ok(r3 && !r3.btn && !r3.bad && r3.name === "Kết quả đã quá cũ, không còn lưu",
+    `${tag}: dòng quá cũ không phải lỗi, không nút`, JSON.stringify(r3));
+  ok(!m.hscroll, `${tag}: không cuộn ngang`);
+  if (phone) {
+    ok(r1?.bh >= 40 && r1.textW >= 170, `${tag}: nút cao ${r1?.bh}px, chữ còn ${r1?.textW}px`, JSON.stringify(r1));
+  }
 }
 
 try {
@@ -140,28 +144,34 @@ try {
         const shut = `!!document.querySelector(".sidebar.closed")
           || (document.querySelector(".sidebar")?.getBoundingClientRect().width ?? 0) < 90`;
         ok(await s.ev(shut), `${name}: thanh bên đã thu gọn`); }
-      checkRows(name, await s.ev(MEASURE), theme, view.mobile);
+      checkRows(name, await s.ev(MEASURE), view.mobile);
       await s.shot(name);
       if (name === "sang-may-tinh") {
-        await s.click(`[...document.querySelectorAll(".tk-item")].find((e) => e.textContent.includes(${JSON.stringify(TITLE1)}))?.querySelector(".tk-row")`, "open r1");
-        await s.until(`!!document.querySelector(".tk-err")`, 10000, "details");
-        const d = await s.ev(`(() => { const e = document.querySelector(".tk-err"); return { text: e.querySelector("span").textContent, sum: e.querySelector("summary")?.textContent ?? "", raw: e.querySelector("code")?.textContent ?? "" }; })()`);
-        ok(/^Mất kết nối tới model/.test(d.text) && d.sum === "Chi tiết kỹ thuật" && d.raw === "fetch failed", "mở dòng lỗi: câu đọc được, lỗi thô trong Chi tiết kỹ thuật", JSON.stringify(d));
+        await s.click(`document.querySelector('[data-go="need:${R1}"]')`, "open r1");
+        await s.until(`!!document.querySelector(".au-read .auj-raw")`, 10000, "details");
+        await s.click(`document.querySelector(".au-read .auj-raw")`, "nguyên văn lỗi");
+        await sleep(300);
+        const d = await s.ev(`({ text: document.querySelector(".au-read h2").textContent,
+          raw: document.querySelector(".au-read .auj-rawp")?.textContent ?? "" })`);
+        ok(/^Mất kết nối tới model/.test(d.text) && d.raw === "fetch failed",
+          "mở dòng lỗi: câu đọc được làm tiêu đề, lỗi thô nằm trong Xem nguyên văn lỗi", JSON.stringify(d));
         await s.shot("sang-mo-dong-loi");
-        await s.click(`[...document.querySelectorAll(".tk-item")].find((e) => e.textContent.includes(${JSON.stringify(TITLE1)}))?.querySelector(".tk-row")`, "close r1");
-        await sleep(400);
-        await s.click(`[...document.querySelectorAll(".tk-item")].find((e) => e.textContent.includes(${JSON.stringify(TITLE2)}) && !e.querySelector(".tk-rerun"))?.querySelector(".tk-row")`, "open expired");
+        await s.click(`document.querySelector('[data-go="run:${R3}"]')`, "open expired");
         await sleep(600);
-        ok(await s.ev(`(() => { const n = document.querySelector(".tk-body .tk-note"); return !!n && n.textContent.includes("quá cũ") && !document.querySelector(".tk-body .sk-err"); })()`), "mở dòng quá cũ: ghi chú xám, không khung lỗi");
+        const old = await s.ev(`document.querySelector(".au-read")?.innerText ?? ""`);
+        ok(old.includes("quá cũ") && !old.includes("nguyên văn lỗi"), "mở dòng quá cũ: nói đã quá cũ, không phải lỗi", old);
       }
       // Bước cuối (đổi dữ liệu): bấm Chạy lại trên dòng lỗi R1.
       if (name === "sang-chay-lai") {
         ok(db.prepare("SELECT retried FROM task_runs WHERE run_id = ?").get(R1).retried === 0, "trước khi bấm: lần lỗi còn chờ bộ hẹn giờ tự chạy lại");
-        await s.click(`[...document.querySelectorAll(".tk-item")].find((e) => e.querySelector(".tk-t b")?.textContent === ${JSON.stringify(TITLE1)})?.querySelector(".tk-rerun")`, "rerun");
-        await s.until(`[...document.querySelectorAll(".tk-item")].filter((e) => e.querySelector(".tk-t b")?.textContent === ${JSON.stringify(TITLE1)}).length >= 2`, 240000, "new run row");
+        await s.click(`document.querySelector('[data-go="need:${R2}"]')`, "mở dòng khác");
+        await sleep(400);
+        await s.click(`document.querySelector('[data-go="need:${R1}"]').closest(".au-rw").querySelector(".btn")`, "rerun");
+        await s.until(`!document.querySelector('[data-go="need:${R1}"]')`, 60000, "lần lỗi cũ rời Cần bạn");
         await sleep(800);
-        const after = await s.ev(`[...document.querySelectorAll(".tk-item")].filter((e) => e.querySelector(".tk-t b")?.textContent === ${JSON.stringify(TITLE1)}).map((e) => ({ failed: e.classList.contains("failed"), btn: !!e.querySelector(".tk-rerun") }))`);
-        ok(after.some((x) => x.failed) && !after.some((x) => x.failed && x.btn), "sau khi bấm: dòng lỗi cũ không còn nút Chạy lại", JSON.stringify(after));
+        const again = db.prepare("SELECT COUNT(*) n FROM task_runs WHERE task_id = ? AND kind = 'run'").get(t1).n;
+        ok(again === 2 && await s.ev(`!!document.querySelector(".au-read")`),
+          "bấm Chạy lại: có đúng một lần chạy mới, mở luôn trong khung đọc", again);
         ok(db.prepare("SELECT retried FROM task_runs WHERE run_id = ?").get(R1).retried === 2, "sau khi bấm: lần lỗi cũ đánh dấu đã xử lý, bộ hẹn giờ không chạy lại lần nữa");
         await s.shot("sang-sau-chay-lai");
       }

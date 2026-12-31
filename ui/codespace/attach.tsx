@@ -10,17 +10,18 @@ import { tf, tr } from "../i18n";
 import {
   abortFile, addKeys, attachFiles, capFiles, getStatus, ingestFile, retryFile, useFileStatus,
 } from "../filestate";
+import { sendText } from "../sending";
 import { errorAtt, pastedName, type Att, type Sent } from "./compose";
 
 type Say = (m: string) => void;
-type Entry = { path: string; file: File };
+export type Entry = { path: string; file: File };
 // Tệp chữ / code nhỏ: đọc thêm nội dung làm ngữ cảnh (tắt sẵn) để @ nhắc đến tệp, hàm và @codebase tìm được trong đó.
 const TEXT_RE = new RegExp("\\.(txt|md|mdx|js|jsx|ts|tsx|mjs|cjs|py|rb|go|rs|java|kt|swift|c|cc|cpp|h|hpp|cs|php|sh|sql"
   + "|html?|css|scss|json|ya?ml|toml|vue|svelte|lua|dart)$", "i");
 const TEXT_MAX = 400_000;
 
 // Đọc cả thư mục được kéo thả (giữ nguyên mọi tệp và cấu trúc, chỉ bỏ tệp rác của hệ điều hành).
-async function readEntry(en: FileSystemEntry, base: string, out: Entry[]) {
+export async function readEntry(en: FileSystemEntry, base: string, out: Entry[]) {
   if (en.isFile) {
     if (en.name === ".DS_Store" || en.name === "Thumbs.db") return;
     const file = await new Promise<File>((res, rej) => (en as FileSystemFileEntry).file(res, rej));
@@ -89,7 +90,7 @@ export function useAttach(say: Say, onText?: (items: { name: string; text: strin
     }
     for (const [root, list] of groups) await addFolder(root, list);
   };
-  const onDrop = async (e: DragEvent) => {
+  const onDrop = async (e: Pick<DragEvent, "preventDefault" | "dataTransfer">) => {
     e.preventDefault();
     const items = Array.from(e.dataTransfer.items ?? []);
     const entries = items.map((i) => i.webkitGetAsEntry?.()).filter(Boolean) as FileSystemEntry[];
@@ -127,7 +128,7 @@ function FileChip({ name, onRemove, say }: { name: string; onRemove: () => void;
   const st = useFileStatus(name);
   const err = st?.state === "error";
   const sub = !st ? "" : st.state === "uploading" ? st.note ? tr(st.note) : `${st.pct}%`
-    : err ? tr("Lỗi") : st.folder ? tf("{n} tệp", { n: st.count ?? 0 })
+    : err ? st.short ?? tr("Lỗi") : st.folder ? tf("{n} tệp", { n: st.count ?? 0 })
       : st.lines ? tf("{n} dòng", { n: st.lines }) : "";
   return (
     <div data-testid="input-attachment" className="cs-att" data-state={st?.state} title={err ? st?.error : name}>
@@ -135,7 +136,7 @@ function FileChip({ name, onRemove, say }: { name: string; onRemove: () => void;
         : st?.folder ? <I.Folder size={15} /> : <I.File size={15} />}
       <span className="cs-att-n" data-notr>{name}</span>
       {sub && <span className="cs-muted cs-att-s">{sub}</span>}
-      {err && (
+      {err && !st.short && (
         <button type="button" className="cs-att-x" aria-label={tr("Thử lại")} title={tr("Thử lại")}
           onClick={() => retryFile(name, say)}><I.Retry size={13} /></button>
       )}
@@ -245,19 +246,22 @@ export function ErrorBox({ onAdd, onClose }: { onAdd: (a: Att) => void; onClose:
 export function UploadDialog({ onClose, onFiles }: { onClose: () => void; onFiles: (f: File[]) => void }) {
   const pick = useRef<HTMLInputElement>(null), md = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
-  const [busy, setBusy] = useState("");
+  const [busy, setBusy] = useState(""), [step, setStep] = useState("");
   const [err, setErr] = useState("");
+  // Đóng hộp thoại là thôi, không gửi tiếp cả trăm MB ở nền.
+  const stop = useRef<AbortController | null>(null);
+  useEffect(() => () => stop.current?.abort(), []);
   const convert = async (f: File) => {
-    setErr(""); setBusy(f.name);
+    const { signal } = stop.current = new AbortController();
+    setErr(""); setBusy(f.name); setStep("");
     try {
-      const fd = new FormData(); fd.append("file", f);
-      const r = await fetch("/api/markitdown", { method: "POST", body: fd });
-      // Máy chủ trả trang lỗi không phải JSON: coi như không có nội dung, báo lỗi theo mã trạng thái ngay dưới.
-      const j = (await r.json().catch(() => ({}))) as { markdown?: string; error?: string };
-      if (!r.ok) throw new Error(j.error || tr("Không chuyển được tệp"));
+      const { toMarkdown } = await import("../chunkup");
+      const md = await toMarkdown(f, { signal, onProgress: (n, of) => setStep(sendText(n / of)),
+        onWait: () => setStep(sendText("wait")), onReading: () => setStep("") });
       const out = f.name.replace(/\.[^.]+$/, "") + ".md";
-      onFiles([new File([String(j.markdown ?? "")], out, { type: "text/markdown" })]);
+      onFiles([new File([md], out, { type: "text/markdown" })]);
     } catch (e) {
+      if (signal.aborted) return;
       console.warn("[code-space] chuyển tệp thành Markdown lỗi", e);
       setErr((e as Error).message);
     }
@@ -287,7 +291,8 @@ export function UploadDialog({ onClose, onFiles }: { onClose: () => void; onFile
             onClick={() => pick.current?.click()}>
             {tr("Chọn tệp")}</button>
           <button type="button" className="cs-chip" disabled={!!busy} onClick={() => md.current?.click()}>
-            {busy ? tf("Đang chuyển {name}…", { name: busy }) : tr("Chọn tệp và chuyển thành markdown")}</button>
+            {busy ? step || tf("Đang chuyển {name}…", { name: busy })
+              : tr("Chọn tệp và chuyển thành markdown")}</button>
         </div>
         {err && <span role="alert" className="cs-muted">{err}</span>}
       </div>

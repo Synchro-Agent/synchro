@@ -56,7 +56,7 @@ const PROVIDERS = [
   { id: "anthropic", name: "Claude", kind: "anthropic", source: "plan", plan: plan("claude"),
     models: [m("sub-claude/opus", "Claude Opus 5.6"), m("sub-claude/haiku", "Claude Haiku 4.5", [])] },
   { id: "openai", name: "ChatGPT", kind: "openai", source: "plan", plan: plan("codex"),
-    models: [m("sub-codex/gpt-6.1-sol", "GPT-6.1 Sol"), m("sub-codex/gpt-5.5", "GPT-5.5",
+    models: [m("sub-codex/gpt-6.1-sol", "GPT-6.1 Sol", ["low", "medium", "high", "extra", "max", "ultra"]), m("sub-codex/gpt-5.5", "GPT-5.5",
       ["low", "medium", "high", "extra"])] },
   { id: "google", name: "Gemini", kind: "google", source: "api",
     models: [m("google/gemini-4-carbon", "Gemini 4 Carbon"),
@@ -184,6 +184,7 @@ try {
     ["google/gemini-4-carbon", "Tự động,Thấp,Trung bình,Cao"],
     ["google/gemini-helium", "Tự động,Tối thiểu,Thấp,Trung bình,Cao,Cao hơn"],
       ["xai/grok-4.7", "Tự động,Thấp,Trung bình,Cao,Cao hơn"],
+      ["sub-codex/gpt-6.1-sol", "Tự động,Thấp,Trung bình,Cao,Cao hơn,Tối đa,Ultra"],
     ["deepseek/deepseek-flash", "Tự động,Thấp,Cao,Tối đa"], ["auto", "Tự động,Thấp,Trung bình,Cao,Tối đa"]]) {
     s = await open(k); ok(s.names?.join() === want, `${k}: ${want}`, s); await shut();
   }
@@ -196,6 +197,21 @@ try {
   ok(s.val === "Cao", "đang Tối đa, sang Gemini: dùng mức gần nhất (Cao)", s);
   await t.ev(`window.pick("sub-claude/opus")`); await sleep(300); s = await read();
   ok(s.val === "Tối đa" && s.writes.length === 0, "quay lại Claude: mức cũ trở lại", s);
+  await shut();
+
+  s = await open("sub-codex/gpt-6.1-sol", { pref: "ultra" });
+  ok(s.val === "Ultra" && /tốn hạn mức hơn hẳn/.test(s.note), "Ultra: nói rõ tốn hạn mức hơn hẳn", s);
+  await shut();
+  s = await open("sub-codex/gpt-6.1-sol", { pref: "max" });
+  ok(s.val === "Tối đa" && !/nhất/.test(s.note), "model có Ultra: Tối đa không nhận là mức tốn nhất", s);
+  await shut();
+  for (const k of ["sub-claude/opus", "auto"]) {
+    s = await open(k, { pref: "ultra" });
+    ok(s.val === "Tối đa" && await t.ev("window.active()") === "max", `đang ở Ultra, sang ${k}: chạy ở Tối đa`, s);
+    await shut();
+  }
+  s = await open("sub-codex/gpt-6.1-sol", { caps: { "*": "max" }, pref: "ultra" });
+  ok(s.val === "Tối đa" && s.locked === 1, "quản trị viên giới hạn Tối đa: Ultra bị khóa", s);
   await shut();
 
   console.log("4. Quản trị viên khóa");
@@ -230,9 +246,10 @@ try {
   console.log("6. Mọi khổ cửa sổ, hai chủ đề, hai ngôn ngữ");
   for (const lang of ["vi", "en"]) {
     await t.ev(`window.lang(${JSON.stringify(lang)})`);
-    for (const [w, h] of [[1440, 900], [1024, 768], [390, 844], [1440, 380], [844, 390]]) {
+    for (const [w, h] of [[1440, 900], [1024, 768], [390, 844], [360, 740], [1440, 380], [844, 390]]) {
       await t.size(w, h, w < 500);
-      for (const [k, o] of [["google/gemini-helium", { pref: "extra" }], ["sub-claude/opus",
+      for (const [k, o] of [["google/gemini-helium", { pref: "extra" }],
+        ["sub-codex/gpt-6.1-sol", { pref: "ultra" }], ["sub-claude/opus",
         { caps: { "*": "high" }, pref: "high" }],
         ["auto", { view: { down: true } }]]) {
         s = await open(k, o);

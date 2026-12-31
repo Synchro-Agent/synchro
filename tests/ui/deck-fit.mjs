@@ -112,7 +112,7 @@ if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 // ---------------------------------------------------------------- Chrome
 const chrome = spawn(process.env.CHROME_PATH ?? (process.platform === "darwin" ? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" : "google-chrome"),
   ["--headless=new", "--mute-audio", `--remote-debugging-port=${PORT}`, `--user-data-dir=${path.join(dir, "prof")}`, "--window-size=1280,720", "--no-first-run", "--no-default-browser-check", "--hide-scrollbars", "about:blank"], { stdio: "ignore" });
-let ver; for (let i = 0; i < 60 && !ver; i++) { await sleep(200); ver = await fetch(`http://127.0.0.1:${PORT}/json/version`).then((r) => r.json()).catch(() => null); }
+let ver; for (let i = 0; i < 300 && !ver; i++) { await sleep(200); ver = await fetch(`http://127.0.0.1:${PORT}/json/version`).then((r) => r.json()).catch(() => null); }
 if (!ver) { chrome.kill(); throw new Error("Chrome không mở được"); }
 const ws = new WebSocket(ver.webSocketDebuggerUrl);
 await new Promise((r) => ws.addEventListener("open", r));

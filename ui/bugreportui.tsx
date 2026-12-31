@@ -15,6 +15,7 @@ import { BUGS_CHANGED } from "./bugnav";
 import { catText, Gallery, sevText, StatusPill, TechList, when } from "./bugview";
 import { SettingsSkeleton } from "./skeleton";
 import { Spinner } from "./spinner";
+import { useSending } from "./sending";
 import {
   BUG_CATEGORIES, BUG_LIMITS, BUG_SEVERITIES, IMAGES_VERIFY, type BugCategory, type BugReport, type BugSeverity,
   type BugTech,
@@ -122,6 +123,7 @@ function BugForm({ Toggle, left, build, images, say, onSent }: { Toggle: ToggleT
   const [peek, setPeek] = useState(false);
   // drag: vùng phủ "Thả ảnh để đính kèm" trên cả phần thân Cài đặt (đo lúc ảnh bắt đầu được kéo vào cửa sổ).
   const [drag, setDrag] = useState<Box | null>(null), [busy, setBusy] = useState(false), [err, setErr] = useState("");
+  const sending = useSending("form");
   // lost: số ảnh của lần trước chưa đính kèm lại, còn nhắc cho tới khi có ảnh mới.
   const [lost, setLost] = useState(kept?.shots ?? 0);
   const [note, setNote] = useState(lost ? tr(LOST) : "");
@@ -151,7 +153,7 @@ function BugForm({ Toggle, left, build, images, say, onSent }: { Toggle: ToggleT
     const take = ok.slice(0, Math.max(0, room));
     const msgs = [
       bad.length ? tf("Chỉ nhận ảnh PNG, JPG, WebP hoặc HEIC: bỏ qua {names}.", { names: bad.join(", ") }) : "",
-      big.length ? tf("Ảnh lớn hơn 10 MB: bỏ qua {names}.", { names: big.join(", ") }) : "",
+      big.length ? tf("Ảnh lớn hơn 100 MB: bỏ qua {names}.", { names: big.join(", ") }) : "",
       ok.length > take.length ? tr("Tối đa 6 ảnh mỗi báo lỗi.") : "",
     ].filter(Boolean);
     setNote(msgs.join(" "));
@@ -225,7 +227,8 @@ function BugForm({ Toggle, left, build, images, say, onSent }: { Toggle: ToggleT
       tech: tech ? techNow(withChat, build) : null }));
     for (const p of picks) fd.append("images", p.file, p.file.name);
     try {
-      const r = await apiFetch("/api/bug-reports", { method: "POST", body: fd });
+      const { stageForm } = await import("./chunkup");
+      const r = await apiFetch("/api/bug-reports", { method: "POST", body: await stageForm(fd, null) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || httpText(r.status));
       picks.forEach((p) => p.url && URL.revokeObjectURL(p.url));
@@ -350,7 +353,7 @@ function BugForm({ Toggle, left, build, images, say, onSent }: { Toggle: ToggleT
       {err && <p className="br-err" role="alert">{err}</p>}
       <div className="br-foot">
         <button type="submit" className="btn dark" disabled={busy || out}>
-          {busy ? <><Spinner className="br-spin" />Đang gửi…</> : "Gửi báo lỗi"}</button>
+          {busy ? <><Spinner className="br-spin" />{sending || "Đang gửi…"}</> : "Gửi báo lỗi"}</button>
         <span className="br-left">{out ? tr("Bạn đã gửi đủ 10 báo lỗi trong 24 giờ qua. Hãy thử lại sau.")
           : tf("Còn {n} lần gửi trong 24 giờ", { n: left })}</span>
       </div>

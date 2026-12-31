@@ -5,7 +5,9 @@
    co bằng scaleX, núm trượt bằng translate nên lúc kéo trình duyệt chỉ ghép lớp, không bố cục lại. Đang kéo
    ([data-drag=on]) thì không có quá độ: núm ở đúng chỗ con trỏ. Bấm một cái ([data-drag=tap]) và lúc thả thì trượt
    nhanh tới nấc. Vùng chạm là cả khối rãnh và tên mức, cao ít nhất 44px. */
-.eff{padding:2px 12px 6px}
+/* Khối mang núm dài bằng rãnh và trượt sang phải: ở mức cuối nó thò ra ngoài, khung cuộn chứa thanh (việc Autopilot)
+   thành kéo ngang được. Cắt theo chiều ngang, vòng tiêu điểm và bóng núm vẫn nằm trong phần đệm. */
+.eff{padding:2px 12px 6px;overflow-x:clip}
 .eff-h{display:flex;align-items:center;justify-content:space-between;height:28px;font-size:var(--fs-3);
   color:var(--ds-ink)}
 .eff-v{color:var(--ds-ink-2);animation:eff-in var(--sy-dur-1) var(--sy-ease-out)}
@@ -54,4 +56,6 @@
   .et-names{top:34px}
   .et-knob{left:-11px;width:22px;height:22px;margin-top:-11px}
 }
+/* Bảy nấc (model có Ultra) trên điện thoại hẹp: thanh dài thêm một chút ra lề menu để hai tên cạnh nhau không chạm. */
+@media (max-width:389px){.eff[data-n="7"] .et{margin-inline:-8px}}
 }

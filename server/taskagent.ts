@@ -35,7 +35,7 @@ registerExec("agent", async (body, user) => {
   }
   const messages = (Array.isArray(body.messages) ? body.messages : []) as { role: string; content: unknown }[];
   // Việc tự động chạy một lượt Synchro Code: Tự động chỉ chọn trong agent / model viết code như ở Code.
-  const pick = await pickAgentModel(user, body.model ?? "auto", messages, "auto", 0, { code: true });
+  const pick = await pickAgentModel(user, body.model ?? "auto", messages, body.effort ?? "auto", 0, { code: true });
   if ("error" in pick) return { http: pick.status, json: { error: pick.error, ...(pick.usageLimit ? { usageLimit: true } : {}) } };
   // Chế độ quyền: Tự động khi người dùng cho phép (Cài đặt → Synchro Code); không thì tự sửa tệp, lệnh cần duyệt thành đề xuất.
   const prefs = getPrefs(user.id);

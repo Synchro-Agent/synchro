@@ -84,7 +84,7 @@ export const codeTurn = async (model, sid) => {
 export const runTask = async (model) => {
   const task = T.createTask(user.id, { title: "Tin sáng", prompt: "Tóm tắt tin", model,
     schedule: { kind: "daily", time: "08:00", tz: "Asia/Ho_Chi_Minh" } });
-  const run = await T.runNow(user.id, task.id);
+  const { run } = await T.runNow(user.id, task.id);
   for (let i = 0; i < 200 && L.runs.getRun(run, user.id).status === "running"; i++) await sleep(100);
   return L.runs.getRun(run, user.id);
 };

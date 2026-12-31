@@ -20,6 +20,8 @@ import { ColorField } from "./colorpick";
 import { type Chat, useApp, usePref } from "./store";
 import { keepDraft, readDraft } from "./formdraft";
 import { getLang, locale, tf, tr, trc } from "./i18n";
+import { useFitPlaceholder } from "./phfit";
+import { repelAll } from "./brainforce";
 import { brainFrameEn } from "../shared/brainframe";
 import { modelName } from "./models";
 import { maxW } from "./breakpoints";
@@ -89,6 +91,14 @@ const KIND_ICON: Partial<Record<Kind, (p: { size?: number }) => React.ReactNode>
 const KindIcon = ({ k, size = 16 }: { k: Kind; size?: number }) => { const Ic = KIND_ICON[k]; return Ic ? <span className="bw-ki" aria-hidden><Ic size={size} /></span> : <span className="bw-ki" aria-hidden>#</span>; };
 const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/gi, "d").toLowerCase().trim();
 const dateStr = (ms: number) => new Date(ms).toLocaleDateString(locale(), { day: "numeric", month: "short", year: "numeric" });
+// Chữ đi sau số đếm (chân đồ thị, Cài đặt → Bộ não): tiếng Anh cần số ít khi đúng một ("1 topic").
+const COUNT = {
+  notes: (n?: number) => (n === 1 ? trc("ghi chú", "một, số đếm bộ não") : tr("ghi chú")),
+  links: (n?: number) => (n === 1 ? trc("liên kết", "một, số đếm bộ não") : trc("liên kết", "số đếm bộ não")),
+  chats: (n?: number) => (n === 1 ? trc("đoạn chat đã học", "một, số đếm bộ não") : tr("đoạn chat đã học")),
+  topics: (n?: number) => (n === 1 ? trc("chủ đề", "một, số đếm bộ não") : trc("chủ đề", "số đếm bộ não")),
+  entities: (n?: number) => (n === 1 ? trc("tên riêng", "một, số đếm bộ não") : trc("tên riêng", "số đếm bộ não")),
+};
 const timeStr = (ms: number) => new Date(ms).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" });
 const HUB_TITLE = "Bộ não";
 const slug = (s: string) => fold(s).replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "");
@@ -235,24 +245,7 @@ export function BrainGraph({ data, gs, onOpen, focus, height = 420, active, cuto
     s.alpha += (s.target - s.alpha) * ALPHA_DECAY;
     const a = s.alpha, P0 = pos.current;
     const list = nodes.map((n) => [n, P0.get(n.id)!] as const).filter(([, p]) => p);
-    const charge = -28 * gs.repel;
-    const cell = 220, grid = new Map<string, (typeof list)[number][]>();
-    const big = list.length > 350;
-    if (big) for (const it of list) { const k = `${Math.floor(it[1].x / cell)},${Math.floor(it[1].y / cell)}`; (grid.get(k) ?? grid.set(k, []).get(k)!).push(it); }
-    const repel = (p: P, o: P, rp: number, ro: number) => {
-      let dx = o.x - p.x, dy = o.y - p.y, d2 = dx * dx + dy * dy;
-      if (d2 < 1e-6) { dx = (Math.random() - 0.5) * 1e-3; dy = (Math.random() - 0.5) * 1e-3; d2 = dx * dx + dy * dy; }
-      const d2c = Math.max(d2, 25), f = (charge * a) / d2c;
-      p.vx += dx * f; p.vy += dy * f; o.vx -= dx * f; o.vy -= dy * f;
-      const min = rp + ro + 3, d = Math.sqrt(d2);
-      if (d < min) { const push = ((min - d) / d) * 0.35; p.vx -= dx * push; p.vy -= dy * push; o.vx += dx * push; o.vy += dy * push; }
-    };
-    if (big) {
-      for (const [n, p] of list) {
-        const cx = Math.floor(p.x / cell), cy = Math.floor(p.y / cell);
-        for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const [m, o] of grid.get(`${cx + i},${cy + j}`) ?? []) if (m.id > n.id) repel(p, o, radius(n), radius(m));
-      }
-    } else for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) repel(list[i][1], list[j][1], radius(list[i][0]), radius(list[j][0]));
+    repelAll(list.map(([n, p]) => ({ p, r: radius(n) })), -28 * gs.repel * a);
     const count = new Map<string, number>();
     for (const e of edges) { count.set(e.s, (count.get(e.s) ?? 0) + 1); count.set(e.t, (count.get(e.t) ?? 0) + 1); }
     for (const e of edges) {
@@ -1012,6 +1005,7 @@ export function BrainWorkspace({ initial, onInitial, sideOpen = true, onSide, wo
   }, [q, ver]);
   // Phím tắt: ⌘/Ctrl+[ ] lùi / tiến, "/" để tìm.
   const search = useRef<HTMLInputElement>(null);
+  const findPh = useFitPlaceholder(search, ["Tìm trong bộ não", "Tìm kiếm…"]);
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key === "[") { e.preventDefault(); setHist((h) => ({ ...h, i: Math.max(0, h.i - 1) })); }
@@ -1095,7 +1089,7 @@ export function BrainWorkspace({ initial, onInitial, sideOpen = true, onSide, wo
           <div className={`bw-find ${findOpen ? "open" : ""}`} ref={findRef}>
             <I.Search size={16} />
             <input ref={search} value={q} onChange={(e) => { setQ(e.target.value); setSel(0); setFindOpen(true); }} onFocus={() => setFindOpen(true)} onKeyDown={findKey}
-              placeholder={tr("Tìm trong bộ não")} aria-label={tr("Tìm trong bộ não")} role="combobox" aria-expanded={findOpen} aria-controls="bw-find-list" />
+              placeholder={tr(findPh)} aria-label={tr("Tìm trong bộ não")} role="combobox" aria-expanded={findOpen} aria-controls="bw-find-list" />
             {!q && <kbd>/</kbd>}
             {q && <button className="bw-find-x" aria-label={tr("Xóa ô tìm")} onClick={() => { setQ(""); search.current?.focus(); }}><I.X size={12} /></button>}
             {findOpen && (
@@ -1176,7 +1170,9 @@ export function BrainWorkspace({ initial, onInitial, sideOpen = true, onSide, wo
             <BrainGraph data={g} gs={gs} cutoff={cut} active={null} height="100%" onOpen={(t) => open(t)} onBg={() => setPanel(false)} />
             <button className={`bw-gear ${panel ? "on" : ""}`} aria-expanded={panel} onClick={() => setPanel(!panel)}><I.Sliders size={16} />{tr("Tùy chỉnh")}</button>
             {panel && <GraphPanel gs={gs} set={setGs} onAnimate={animate} onClose={() => setPanel(false)} />}
-            {s && <div className="bw-count"><span><b>{s.notes}</b>{tr("ghi chú")}</span><span><b>{s.links}</b>{trc("liên kết", "số đếm bộ não")}</span><span><b>{s.topics}</b>{trc("chủ đề", "số đếm bộ não")}</span><span><b>{s.entities}</b>{trc("tên riêng", "số đếm bộ não")}</span></div>}
+            {s && <div className="bw-count"><span><b>{s.notes}</b>{COUNT.notes(s.notes)}</span>
+              <span><b>{s.links}</b>{COUNT.links(s.links)}</span><span><b>{s.topics}</b>{COUNT.topics(s.topics)}</span>
+              <span><b>{s.entities}</b>{COUNT.entities(s.entities)}</span></div>}
           </div>
           {tab === "note" && at ? <div className="bw-reader"><NoteView key={`${at.title}`} title={at.title} sub={at.sub} exists={exists} onOpen={open} onChanged={() => void load()} onLoaded={setCur} /></div>
             : tab === "bases" ? <div className="bw-pad"><Bases onOpen={open} version={ver} /></div> : tab === "activity" ? <div className="bw-pad"><Activity onOpen={open} version={ver} /></div> : null}
@@ -1208,11 +1204,11 @@ export function BrainSettings({ memory }: { memory: React.ReactNode }) {
       <h3 style={{ marginTop: 0 }}>{tr("Bộ não")}</h3>
       <p className="d" style={{ margin: "-4px 0 12px" }}>{tr("Sau mỗi đoạn chat, Synchro tự rút ra phần tinh túy và nối nó vào bộ não chung: trang chủ đề, tên riêng, chân dung của bạn, các đoạn chat liên quan. Định kỳ nó tự gộp điều trùng, tự nối liên kết, xếp chủ đề vào bản đồ và tự cập nhật Hướng dẫn cho Synchro. Claude, ChatGPT, Gemini, Grok và DeepSeek là các bán cầu dùng chung bộ não này. Bộ não lưu trên máy chủ của bạn.")}</p>
       {(s || wait) && <div className="bn-stats" aria-busy={wait}>
-        <span><b>{s?.notes ?? "–"}</b>{tr("ghi chú")}</span>
-        <span><b>{s?.links ?? "–"}</b>{trc("liên kết", "số đếm bộ não")}</span>
-        <span><b>{s?.chats ?? "–"}</b>{tr("đoạn chat đã học")}</span>
-        <span><b>{s?.topics ?? "–"}</b>{trc("chủ đề", "số đếm bộ não")}</span>
-        <span><b>{s?.entities ?? "–"}</b>{trc("tên riêng", "số đếm bộ não")}</span>
+        <span><b>{s?.notes ?? "–"}</b>{COUNT.notes(s?.notes)}</span>
+        <span><b>{s?.links ?? "–"}</b>{COUNT.links(s?.links)}</span>
+        <span><b>{s?.chats ?? "–"}</b>{COUNT.chats(s?.chats)}</span>
+        <span><b>{s?.topics ?? "–"}</b>{COUNT.topics(s?.topics)}</span>
+        <span><b>{s?.entities ?? "–"}</b>{COUNT.entities(s?.entities)}</span>
         {/* Luôn có ô này, kể cả bằng 0: thêm bớt một ô thì cả hàng đổi bề ngang, chữ xuống dòng và đẩy phần dưới. */}
         <span className={s?.pending ? "wait" : ""}><b>{s?.pending ?? "–"}</b>{trc("đang học", "số đếm bộ não")}</span>
       </div>}

@@ -34,7 +34,7 @@ const uid = (await (await fetch(B + "/api/auth/me", { headers: { cookie } })).js
 const chrome = spawn(process.env.CHROME_PATH ?? (process.platform === "darwin" ? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" : "google-chrome"),
   ["--headless=new", "--mute-audio", `--remote-debugging-port=${CDP}`, `--user-data-dir=${PROF}`, "--window-size=1440,900", "--no-first-run", "--no-default-browser-check"], { stdio: "ignore" });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-let ver; for (let i = 0; i < 50 && !ver; i++) { await sleep(200); ver = await fetch(`http://127.0.0.1:${CDP}/json/version`).then((r) => r.json()).catch(() => null); }
+let ver; for (let i = 0; i < 300 && !ver; i++) { await sleep(200); ver = await fetch(`http://127.0.0.1:${CDP}/json/version`).then((r) => r.json()).catch(() => null); }
 const ws = new WebSocket(ver.webSocketDebuggerUrl);
 await new Promise((r) => ws.addEventListener("open", r));
 let seq = 0; const waits = new Map();
@@ -241,15 +241,16 @@ try {
   await click(`document.querySelector(".modal.settings .close")`); await sleep(300);
 
   console.log("Autopilot: tab nào lỗi cũng có nút thử lại, không quay mãi");
+  const AU = '.au .au-st[role="alert"]';
   await ev(`(() => { window.__f = window.fetch; window.fetch = (u, i) => ` +
     `(/\\/api\\/(tasks|autopilot)/.test(String(u)) ? Promise.reject(new TypeError("Failed to fetch")) : ` +
     `window.__f(u, i)); })()`);
   await click(`document.querySelector("[data-nav=autopilot]")`);
-  await until(`!!document.querySelector(".err-box")`, 8000, "hộp lỗi tab Kết quả");
-  ok(!/Failed to fetch/.test(await ev(`document.querySelector(".err-box").textContent`)), "không lộ Failed to fetch", await ev(`document.querySelector(".err-box").textContent`));
+  await until(`!!document.querySelector(${JSON.stringify(AU)})`, 8000, "hộp lỗi của Autopilot");
+  ok(!/Failed to fetch/.test(await ev(`document.querySelector(${JSON.stringify(AU)}).textContent`)), "không lộ Failed to fetch", await ev(`document.querySelector(${JSON.stringify(AU)}).textContent`));
   await ev(`window.fetch = window.__f`);
-  await click(`document.querySelector(".err-box .btn")`);
-  await until(`!document.querySelector(".err-box")`, 8000, "thử lại được");
+  await click(`document.querySelector(${JSON.stringify(`${AU} .btn`)})`);
+  await until(`!document.querySelector(${JSON.stringify(AU)})`, 8000, "thử lại được");
   ok(true, "bấm Thử lại: tải lại được");
 
   console.log("Phiên hết hạn");

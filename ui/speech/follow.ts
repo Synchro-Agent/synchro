@@ -6,7 +6,7 @@ import { getLang } from "../i18n";
 import { seedCatalog } from "../../shared/speech/follow/seed";
 import type { Catalog, Cost, ModelInfo, MoreFact, MoreTool, Swap, ToolInfo,
   ToolKey } from "../../shared/types/speechfollow";
-import { api, usePlan, type Credits } from "./plan";
+import { api, postForm, usePlan, type Credits } from "./plan";
 import type { Item } from "./client";
 
 type State = { cat: Catalog; ready: boolean; failed: boolean };
@@ -83,6 +83,6 @@ export function runMore(tool: MoreTool, values: Record<string, unknown>, files: 
   const fd = new FormData();
   fd.set("tool", tool.id); fd.set("ver", tool.ver); fd.set("run", run); fd.set("values", JSON.stringify(values));
   for (const [k, f] of Object.entries(files)) fd.set(`f:${k}`, f, f.name);
-  return api<MoreAnswer>("more/run", { method: "POST", body: fd });
+  return postForm<MoreAnswer>("more/run", fd);
 }
 export const moreJob = (item: string) => api<{ item: Item }>(`more/job?id=${encodeURIComponent(item)}`);

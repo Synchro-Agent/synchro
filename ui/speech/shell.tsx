@@ -4,6 +4,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { PearlOrb } from "../pearlorb";
 import { PhIcon } from "../phicon";
+import { useSending } from "../sending";
 import type { LevelRef } from "../voicefx";
 import type { Cost } from "../../shared/types/speechfollow";
 import { FoldGroup, priceOf } from "./controls";
@@ -48,9 +49,10 @@ function Price({ of }: { of: ActProps["price"] }) {
 /** Góc phải dưới: giá và việc chính, một chỗ cho mọi công cụ. small: phần đứng trước giá khi giá nằm dưới chân trang. */
 export function Act({ label, short, icon, run, price, note, busy, disabled, tone = "main",
   small }: ActProps & { small?: React.ReactNode }) {
-  const { phone } = useFrameInfo();
+  const { phone } = useFrameInfo(), sending = useSending("speech");
   if (busy) {
-    return <div className="sx-act">{small}<Secs since={busy.since} />
+    return <div className="sx-act">{small}{sending
+      ? <span className="grow mut num cut" role="status" data-notr>{sending}</span> : <Secs since={busy.since} />}
       {busy.stop && <button type="button" className="sx-btn big" onClick={busy.stop}><PhIcon ph="stop" size={16} />
         <span>{trc("Dừng", "Speech")}</span></button>}</div>;
   }

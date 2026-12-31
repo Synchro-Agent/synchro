@@ -3,10 +3,10 @@
 import { useState } from "react";
 import { locale, tf, tr, trc } from "../i18n";
 import { VOICE_CREDIT_PER_MIN } from "../../shared/speech/data";
-import { download, on, usePlan, type Item } from "./client";
+import { download, on, usePlan, postForm, type Item } from "./client";
 import { H2, Line, Row, Slider, Toggle } from "./controls";
 import { perMin, priceFor, setFields, useModel, useVoiceBox } from "./choose";
-import { Recent, fileOfItem, itemLane, jobLane, sendForm, toClone, useFileTool } from "./made";
+import { Recent, fileOfItem, itemLane, jobLane, toClone, useFileTool } from "./made";
 import { Screen } from "./shell";
 import { MAX_MB, sourceFile } from "./source";
 import type { Swap } from "../../shared/types/speechfollow";
@@ -36,7 +36,7 @@ export function ChangerTool({ say, voice, setVoice, go }: ToolProps) {
     fd.set("file", file, file.name);
     setFields(fd, { voice: voice.id, voiceName: voice.name, stability: stab / 100, similarity: sim / 100,
       style: style / 100, boost, denoise: den, ...m.fields });
-    const j = await sendForm<Made>("changer", fd, signal);
+    const j = await postForm<Made>("changer", fd, signal);
     m.took(j.swaps); t.added(j.item);
   });
   const lanes = [
@@ -84,7 +84,7 @@ export function IsolateTool({ say, go }: ToolProps) {
     const fd = new FormData();
     fd.set("file", file, file.name);
     setFields(fd, m.fields);
-    const j = await sendForm<Made>("isolate", fd, signal);
+    const j = await postForm<Made>("isolate", fd, signal);
     m.took(j.swaps); t.added(j.item);
   });
   const done = t.items[0];

@@ -394,13 +394,13 @@ try {
     // Mức nỗ lực chọn được của từng model gói: đúng mức CLI có, model không có mức nào thì gửi danh sách rỗng.
     const lv = (cli, id) => SUBS.planEfforts(cli, AG.find((m) => m.id === id)).join(" ");
     ok(lv("agy", "gemini-3.8-flash") === "low high" && lv("agy", "gpt-oss-120b") === "" && lv("agy", "claude-sonnet-4-6") === ""
-      && SUBS.planEfforts("codex", { id: "gpt-5.5", efforts: ["low", "medium", "high", "xhigh", "ultra"] }).join(" ") === "low medium high extra"
+      && SUBS.planEfforts("codex", { id: "gpt-5.5", efforts: ["low", "medium", "high", "xhigh", "ultra"] }).join(" ") === "low medium high extra ultra"
       && SUBS.planEfforts("claude", { id: "haiku", real: "claude-haiku-4-5" }).length === 0
       && SUBS.planEfforts("claude", { id: "opus" }).length === 5,
     "mức nỗ lực của model gói: theo biến thể của agy, danh sách của Codex, model thật của tên gọi tắt Claude", AG);
     const wire = (id) => subs.flatMap((p) => p.models).find((m) => m.key === id)?.efforts;
-    ok(wire("sub-codex/gpt-5.5")?.join(" ") === "low medium high extra" && wire("sub-codex/gpt-6.1-sol") === undefined
-      && wire("sub-agy/claude-sonnet-4-6")?.length === 0, "bộ chọn nhận mức riêng của model, trùng bộ mức của hãng thì không gửi",
+    ok(wire("sub-codex/gpt-5.5")?.join(" ") === "low medium high extra" && wire("sub-codex/gpt-6.1-sol")?.at(-1) === "ultra"
+      && wire("sub-agy/claude-sonnet-4-6")?.length === 0, "bộ chọn nhận mức riêng của model (Ultra đúng model hãng ghi), trùng bộ mức của hãng thì không gửi",
     [wire("sub-codex/gpt-5.5"), wire("sub-codex/gpt-6.1-sol"), wire("sub-agy/claude-sonnet-4-6")]);
     ok(codexModels.includes("gpt-6.1-sol") && !codexModels.includes("codex-internal"), "Codex: danh sách model thật từ app-server (bỏ model ẩn)", codexModels.join());
     // Lượt chat qua gói: lượt đầu mở phiên, lượt sau nối tiếp (resume), sửa lịch sử thì mở phiên mới kèm lịch sử.
@@ -501,6 +501,8 @@ try {
     ok(/\[model gemini-4-argon-medium\]/.test(await eff("sub-agy/gemini-4-argon")), "Gemini: chưa chọn effort → biến thể Medium");
     ok(/\[effort xhigh\]/.test(await eff("sub-claude/sonnet", "extra")) && /\[effort max\]/.test(await eff("sub-codex/gpt-6.1-sol", "max")) && /\[effort high\]/.test(await eff("sub-codex/gpt-6.1-sol", "high")), "Claude --effort, Codex model_reasoning_effort theo mục Effort");
     ok(/\[effort xhigh\]/.test(await eff("sub-codex/gpt-5.5", "max")), "Codex: model không có mức max → dùng mức cao nhất model hỗ trợ (xhigh)");
+    ok(/\[effort ultra\]/.test(await eff("sub-codex/gpt-6.1-sol", "ultra")) && /\[effort xhigh\]/.test(await eff("sub-codex/gpt-5.5", "ultra"))
+      && /\[effort max\]/.test(await eff("sub-claude/sonnet", "ultra")), "Ultra: chỉ gửi tới model hãng ghi mức đó, model khác chạy ở mức cao nhất của nó");
     const clm = (await SUBS.mergedProviders(me, await P.catalog())).find((p) => p.id === "anthropic").models;
     ok(clm.map((m) => m.id).join() === "fable,opus,sonnet,haiku" && clm.find((m) => m.id === "sonnet").name === "Claude Sonnet 5.5", "Claude: Fable / Opus / Sonnet / Haiku, tên theo model thật Claude Code báo (Sonnet → Claude Sonnet 5.5)", JSON.stringify(clm));
     const ag0 = await SUBS.subUsage(me, "agy");

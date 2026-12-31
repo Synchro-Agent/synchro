@@ -13,7 +13,8 @@ export function ChunkGuard() {
     const on = (e: ErrorEvent | PromiseRejectionEvent) => {
       const r = "reason" in e ? e.reason : e.error ?? e.message;
       if (!CHUNK.test(`${r?.name ?? ""} ${r?.message ?? r ?? ""}`)) { reportError(r, "window"); return; }
-      // Mất mạng: tải lại chỉ đổi trang đang mở lấy trang báo lỗi của trình duyệt.
+      // Mất mạng: tải lại chỉ đổi trang đang mở lấy trang báo lỗi của trình duyệt, tệp lớn đang gửi
+      // cũng mất theo.
       void reachable().then((up) => {
         if (!up) return;
         try {

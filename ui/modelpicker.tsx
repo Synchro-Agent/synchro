@@ -24,6 +24,7 @@ const EDGE = 12;
 /** Tên các mức nỗ lực; thanh trượt (ui/efforttrack.tsx) dùng chung. */
 export const EFFORT_NAMES: Record<Effort, string> = {
   minimal: "Tối thiểu", low: "Thấp", medium: "Trung bình", high: "Cao", extra: "Cao hơn", max: "Tối đa",
+  ultra: "Ultra",
 };
 // Danh sách model trong menu con của từng hãng (đội hình theo bậc): chỉ cần khi mở bộ chọn model, nạp trước lúc mở.
 // Bấm hãng trước khi tệp về kịp (mạng chậm): menu con có dòng đang tải, tệp về thì danh sách thay vào chỗ đó.
@@ -215,7 +216,7 @@ export function ModelPicker({ model, setModel, prefix }: { model: string; setMod
         // CSS ẩn nhãn, chỉ còn icon.
         <span className="mp-lbl"><span className="mp-k">{prefix}</span>: {none ? "Chưa có model" : model
           ? modelName(model) : "Chọn model"}{showEff && <> <span className="muted">{eLabel}</span></>}</span>
-      ) : (<>{none ? "Chưa có model" : model ? modelName(model) : "Chọn model"}{showEff
+      ) : (<><span className="mp-t">{none ? "Chưa có model" : model ? modelName(model) : "Chọn model"}</span>{showEff
         && <> <span className="muted">{eLabel}</span></>}</>)}<I.Chevron size={14} /></button>
       <Menu open={mm} className="model-menu" style={{ position: "absolute", maxHeight: room, ...(shift
         ? { translate: `${shift}px 0` } : {}) }}>

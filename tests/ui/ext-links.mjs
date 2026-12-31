@@ -274,7 +274,11 @@ try {
   ok(["Điều khiển trình duyệt", "Ưu tiên Chrome của bạn", "Tiện ích Synchro", "Thêm trình duyệt", "Nhóm tab Synchro", "Mọi tab đang mở",
     "Giữ cookie"].every((x) => m.rows.includes(x)), "đủ công tắc, cài đặt, quyền, dữ liệu trình duyệt", m.rows);
   ok(/Bản mới nhất 1\.2\.1/.test(m.text) && /đang dùng bản cũ/.test(m.text), "bản cũ thì nhắc, kèm số bản mới", m.text);
-  ok(/Mua/.test(m.text) && /Desktop · /.test(m.text), "hoạt động gần đây ghi rõ nơi làm", m.text);
+  ok(/Bấm Mua/.test(m.text.replace(/\s+/g, " ")) && /Desktop · /.test(m.text), "hoạt động gần đây ghi rõ làm gì, ở đâu", m.text);
+  const touch = await t.ev(`[...document.querySelectorAll(".s-body > p.d")].map((p) => [p, p.nextElementSibling])
+    .filter(([p, n]) => n && !/^H/.test(n.tagName) && n.getBoundingClientRect().top - p.getBoundingClientRect().bottom < 6)
+    .map(([p]) => p.textContent)`);
+  ok(!touch.length, "lời mô tả cách thẻ ngay dưới nó", touch);
   await t.size(390, 844, true); await sleep(500);
   const tight = await t.ev(`(() => { const card = document.querySelector(".xt-links").getBoundingClientRect();
     const line = [...document.querySelectorAll(".ext-lnk-s,.ext-here,.ext-row-s")]
@@ -315,7 +319,13 @@ try {
   ok(m.text.indexOf("Tải tiện ích Synchro") < m.text.indexOf("Kết nối Web và Desktop")
     && /Lấy mã ghép nối/.test(m.text),
     "chưa ghép: các bước cài đứng trước", m.text);
-  if (process.env.SHOTS) { await t.size(390, 844, true); await sleep(300); await t.shot("tab-new"); }
+  await t.size(390, 844, true); await t.ev(`window.lang("en")`); await sleep(400);
+  const wider = await t.ev(`[...document.querySelectorAll(".xt-setup .ext-step a, .xt-setup .ext-step button")]
+    .filter((e) => e.getBoundingClientRect().right > e.closest(".ext-step").getBoundingClientRect().right + 0.5)
+    .map((e) => e.innerText)`);
+  ok(!wider.length, "điện thoại, tiếng Anh: nút của các bước cài nằm trong cột", wider);
+  if (process.env.SHOTS) await t.shot("tab-new");
+  await t.ev(`window.lang("vi")`);
   await t.size(1280, 900);
   m = await modal("Capabilities");
   const lines = await t.ev(`[...document.querySelectorAll(".s-body .row")].filter((e) => /rình duyệt|Chrome/.test(e.innerText)).length`);

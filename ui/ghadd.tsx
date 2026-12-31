@@ -19,7 +19,10 @@ const repoName = (u: string) => u.replace(/^https?:\/\/(www\.)?github\.com\//, "
 // focus: đổi số này để đưa con trỏ vào ô (mục "Thêm từ GitHub" trong menu Thêm).
 export function GithubAdd({ focus, onDone }: { focus?: number; onDone?: (r: { kind: "skill" } | { kind: "plugin"; plugin: PublicPlugin }) => void }) {
   const input = useRef<HTMLInputElement>(null);
-  const ph = useFitPlaceholder(input, ["Paste a git repository link (GitHub, GitLab, Bitbucket…): one skill or any repository", "Paste a git repository link (GitHub, GitLab…)", "Paste a git repository link"]);
+  const ph = useFitPlaceholder(input, [
+    "Paste a git repository link (GitHub, GitLab, Bitbucket…): one skill or any repository",
+    "Paste a git repository link (GitHub, GitLab…)",
+    "Paste a git repository link", "Git repository link"]);
   useEffect(() => { if (focus) { input.current?.focus(); input.current?.scrollIntoView({ block: "center", behavior: "smooth" }); } }, [focus]);
   const [url, setUrl] = useState("");
   const [busy, setBusy] = useState(false);

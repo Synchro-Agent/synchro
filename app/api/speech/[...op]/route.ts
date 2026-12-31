@@ -4,7 +4,7 @@ import {
   type UserRow,
 } from "../../../../server/authstore";
 import {
-  SpeechErr, addSpend, adjustSpend, audioOf, audioSecOf, checkBudget, deleteItem, effectsCatalog, el, elJson,
+  SpeechErr, addSpend, adjustSpend, audioOf, audioSecOf, blobSecOf, checkBudget, deleteItem, effectsCatalog, el, elJson,
     forgetVoiceOwner,
   getItem, isPrivateVoice, itemFile, jsonBody, langName, library, listItems, MAX_OWN_VOICES, mintRealtime, need,
     ownedVoices,
@@ -37,6 +37,8 @@ const mp3Sec = (bytes: number) => (bytes * 8) / 128_000;
 // Độ tăng credit của gói quanh lần gọi được nhận tới cap × ước lượng (spentMeasured): Nhạc đã đo trên bản thật (12,5 credit/giây) nên chỉ chừa 50%;
 // Tách stem mới có giá tạm nên chừa rộng hơn; Nhạc cho video chưa có giá nào đo được nên không chặn.
 const MEASURE_CAP = { music: 1.5, stems: 4, video: Infinity };
+import { stagedForm } from "../../../../server/fileproc/staged";
+import { MAX_FILE_BYTES } from "../../../../shared/fileproc/types";
 import { longJob } from "../../../../server/drain";
 import { quickCall } from "../../../../server/ai/anymodel";
 import { timed } from "../../../../server/servertiming";
@@ -46,7 +48,7 @@ export const dynamic = "force-dynamic";
 
 // Speech (ElevenLabs): một đường API cho mọi công cụ. Khóa ElevenLabs nằm ở máy chủ; trình duyệt chỉ nhận âm thanh, chữ và khóa tạm.
 type Ctx = { params: Promise<{ op: string[] }> };
-const MB = 1024 * 1024, MAX_UP = 40 * MB;
+const MB = 1024 * 1024, MAX_UP = MAX_FILE_BYTES;
 const str = (v: unknown, max = 200) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 const num = (v: unknown, lo: number, hi: number, d: number) => { if (v === null || v === undefined || v === "") return d; const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
 const bool = (v: unknown, d = false) => (v === undefined || v === null || v === "" ? d : v === true || v === "true" || v === "1" || v === 1);
@@ -415,7 +417,7 @@ async function stt(u: UserRow, form: FormData) {
   const words = (j.words ?? []).map((w) => ({ t: w.text, s: w.start ?? 0, e: w.end ?? 0, k: w.type === "spacing" ? 0 : w.type === "audio_event" ? 2 : 1, sp: w.speaker_id ?? "" }));
   const dur = words.length ? words[words.length - 1].e : 0;
   // Hãng tính theo độ dài tệp. Bản trả lời có độ dài thì dùng; không thì tới từ cuối; tệp không có lời nào thì đo từ tệp.
-  const heard = j.audio_duration_secs || dur || (f ? audioSecOf(Buffer.from(await f.arrayBuffer())) : 0);
+  const heard = j.audio_duration_secs || dur || (f ? await blobSecOf(f) : 0);
   const cost = spentOn(r, "stt", model, { sec: heard });
   const speakers = [...new Set(words.map((w) => w.sp).filter(Boolean))];
   const name = f?.name ?? url.replace(/^https?:\/\//, "").slice(0, 80);
@@ -512,7 +514,7 @@ async function stems(u: UserRow, form: FormData) {
   const ways = catalog().tools.stems?.models ?? [], word = form.get("stems") === "6" ? "six" : "two";
   const want = str(form.get("model"), 60) || ways.find((m) => m.id.startsWith(word))?.id;
   // Ước lượng theo thời lượng bài: dự phòng khi gói chưa kịp tăng, và mốc chặn độ tăng lẫn việc của người khác dùng chung khóa.
-  const sec = audioSecOf(Buffer.from(await f.arrayBuffer()));
+  const sec = await blobSecOf(f);
   const before = await usageNow();
   const { out: r, used, swaps } = await callTool(u, "stems", { ...askedOf(form), model: want, feat: "music" }, (x) => {
     const fd = new FormData();
@@ -656,7 +658,7 @@ async function ivc(form: FormData) {
   if (!name) throw new SpeechErr("Đặt tên cho giọng.");
   const files = form.getAll("files").filter((f): f is File => f instanceof File && f.size > 0).slice(0, 25);
   if (!files.length) throw new SpeechErr("Thêm ít nhất một đoạn âm thanh mẫu.");
-  for (const f of files) if (f.size > 10 * MB) throw new SpeechErr(`Mẫu "${f.name}" lớn hơn 10 MB.`);
+  for (const f of files) if (f.size > 10 * MB) throw new SpeechErr(`Mẫu "${f.name}" lớn hơn 10 MB (ElevenLabs chỉ nhận mẫu giọng tới cỡ này).`);
   const fd = new FormData();
   fd.set("name", name);
   for (const f of files) fd.append("files", f, f.name);
@@ -1060,7 +1062,14 @@ async function POSTrun(req: Request, u: UserRow, op: string[]) {
     return ok({ cost: closeHold(u.id, str(b.hold, 40), sec) });
   }
   const isForm = (req.headers.get("content-type") ?? "").includes("multipart/form-data");
-  const form = isForm ? await req.formData().catch(() => { throw new SpeechErr("Không đọc được tệp tải lên (tệp quá lớn hoặc bị ngắt giữa chừng)."); }) : null;
+  const staged = isForm ? await stagedForm(req, u.id).catch((e) => {
+    if (e instanceof AuthError) throw new SpeechErr(e.message, e.status);
+    throw new SpeechErr("Không đọc được tệp tải lên (tệp quá lớn hoặc bị ngắt giữa chừng).");
+  }) : null;
+  try { return await POSTform(req, u, op, staged?.form ?? null); } finally { await staged?.done(); }
+}
+async function POSTform(req: Request, u: UserRow, op: string[], form: FormData | null) {
+  const key = op.join("/"), isForm = !!form;
   const b = isForm ? {} : ((await bodyOf(req)) as Record<string, unknown>);
   await gateVoices(u, voiceIds(b, form));
   if (/^(ivc|voices\/save|voices\/add|pvc\/create)$/.test(key) && !isAdmin(u)) {

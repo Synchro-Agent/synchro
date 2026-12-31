@@ -256,6 +256,8 @@ export const TOOLS_VI2EN: Record<string, string> = {
   "Lời đã chép chưa lưu vào Đã tạo sẽ mất.": "Text not yet saved to Made will be lost.",
   "Nói đi, đang nghe": "Go ahead, listening", "Đã xong “{name}”": "“{name}” is ready", "Bản {n} ‹Speech›": "Take {n}",
   "Đã thôi chờ. Bản đang làm dở sẽ vào Đã tạo khi xong.": "Stopped waiting. It will appear in Made when it is done.",
+  "Tệp đang tải lên, đừng đóng trang.": "The file is uploading. Keep this page open.",
+  "Đã thôi tải tệp lên.": "Upload stopped.",
   "Rời trang vẫn chạy.": "It keeps running if you leave.",
   "Không đọc được tệp này. Thử lại.": "This file could not be read. Try again.",
   "Gói hiện tại không dùng được {from}, đã chuyển sang {to}.": "Your plan does not include {from}, so {to} is used.",

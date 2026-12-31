@@ -32,7 +32,7 @@ if (!((await api("GET", "/api/tasks")).j?.tasks ?? []).length) {
 const chrome = spawn(process.env.CHROME_PATH ?? (process.platform === "darwin" ? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" : "google-chrome"),
   ["--headless=new", "--mute-audio", `--remote-debugging-port=${CDP}`, `--user-data-dir=${PROF}`, "--window-size=1440,900", "--no-first-run", "--no-default-browser-check", "about:blank"], { stdio: "ignore" });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-let ver; for (let i = 0; i < 50 && !ver; i++) { await sleep(200); ver = await fetch(`http://127.0.0.1:${CDP}/json/version`).then((r) => r.json()).catch(() => null); }
+let ver; for (let i = 0; i < 300 && !ver; i++) { await sleep(200); ver = await fetch(`http://127.0.0.1:${CDP}/json/version`).then((r) => r.json()).catch(() => null); }
 const ws = new WebSocket(ver.webSocketDebuggerUrl);
 await new Promise((r) => ws.addEventListener("open", r));
 let seq = 0; const waits = new Map();
@@ -102,16 +102,20 @@ try {
   ok(await ev(`!document.querySelector(".overlay.cf-top") && document.querySelectorAll(".art-tile").length === ${tiles0}`), "hủy thì artifact còn nguyên");
   await click(`[...document.querySelectorAll(".nav-item")].find((e) => e.textContent.trim().startsWith("Autopilot"))`,
     "inbox");
-  // Thẻ "Việc tự động" của Autopilot: nút Sửa của việc đầu tiên.
-  await until(`!![...document.querySelectorAll("button")].find((e) => e.textContent.trim().startsWith("Việc tự động"))`, 15000, "jobs tab");
-  await ev(`[...document.querySelectorAll("button")].find((e) => e.textContent.trim().startsWith("Việc tự động")).click(), 1`);
-  await until(`!!document.querySelector(".tk-acts .btn.ghost")`, 15000, "task edit button");
-  await sleep(1200);
-  await ev(`document.querySelector(".tk-acts .btn.ghost").click(), 1`);
-  await until(`!!document.querySelector(".modal.tk-modal")`, 10000, "task modal");
+  // Hộp hỏi xóa việc, mở từ danh mục của việc trong khung đọc.
+  await until(`!!document.querySelectorAll(".au-top [role=tab]")[1]`, 15000, "Mọi việc");
+  await ev(`document.querySelectorAll(".au-top [role=tab]")[1].click(), 1`);
+  await until(`!!document.querySelector(".au-jr")`, 15000, "việc đầu tiên");
+  await click(`document.querySelector(".au-jr")`, "việc đầu tiên");
+  await until(`!!document.querySelector(".au-da [aria-haspopup=menu]")`, 10000, "danh mục của việc");
   await sleep(500);
-  const t = await onTop(".overlay", ".modal.tk-modal");
-  ok(t === "overlay" || t === "box right of sidebar", "khung sửa việc tự động nằm trên thanh bên", t);
+  await click(`document.querySelector(".au-da [aria-haspopup=menu]")`, "danh mục của việc");
+  await sleep(300);
+  await click(`[...document.querySelectorAll(".au-menu .menu-item")].at(-1)`, "Xóa việc này");
+  await until(`!!document.querySelector(".overlay.cf-top .modal")`, 10000, "hộp hỏi");
+  await sleep(500);
+  const t = await onTop(".overlay.cf-top", ".overlay.cf-top .modal");
+  ok(t === "overlay" || t === "box right of sidebar", "hộp hỏi xóa việc nằm trên thanh bên", t);
   await shot("2-task");
 } catch (e) { ok(false, "lỗi khi chạy", e.stack); await shot("fail"); }
 const fails = results.filter((r) => !r[0]).length;

@@ -302,7 +302,7 @@ function PlanPane({ v, admin, plan }: { v: PlanVendor; admin: boolean; plan: Ret
                 <span>Use the code from the page you just opened. Each time you press Sign in, a new link is created and older codes stop working.</span>
                 <form className="pv-paste" onSubmit={(e) => { e.preventDefault(); submit(); }}>
                   <input className="field" autoComplete="off" spellCheck={false}
-                    placeholder="Paste the code from the sign-in page" value={code}
+                    placeholder="Paste the code here" aria-label="Paste the code from the sign-in page" value={code}
                     onChange={(e) => setCode(e.target.value)} disabled={busy === "code"} autoFocus />
                   <button type="submit" className="btn dark" disabled={!code.trim() || busy === "code"}>{busy === "code"
                     ? <><Spinner className="api-spin" />Checking…</> : "Continue"}</button>

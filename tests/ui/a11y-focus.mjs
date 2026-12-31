@@ -12,7 +12,7 @@ const cookie = (login.headers.getSetCookie?.() ?? []).find((c) => c.startsWith("
 if (!cookie) throw new Error("login failed");
 rmSync(PROF, { recursive: true, force: true });
 const chrome = spawn(process.env.CHROME_PATH ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", ["--headless=new", "--mute-audio", `--remote-debugging-port=${PORT}`, `--user-data-dir=${PROF}`, "--no-first-run", "--no-default-browser-check", "about:blank"], { stdio: "ignore" });
-let ver; for (let i = 0; i < 50 && !ver; i++) { await sleep(200); ver = await fetch(`http://127.0.0.1:${PORT}/json/version`).then((r) => r.json()).catch(() => null); }
+let ver; for (let i = 0; i < 300 && !ver; i++) { await sleep(200); ver = await fetch(`http://127.0.0.1:${PORT}/json/version`).then((r) => r.json()).catch(() => null); }
 const ws = new WebSocket(ver.webSocketDebuggerUrl); await new Promise((r) => ws.addEventListener("open", r));
 let seq = 0; const waits = new Map();
 ws.addEventListener("message", (e) => { const m = JSON.parse(e.data); if (m.id && waits.has(m.id)) { const [y, n] = waits.get(m.id); waits.delete(m.id); m.error ? n(new Error(JSON.stringify(m.error))) : y(m.result); } });
@@ -63,9 +63,14 @@ try {
   const r = JSON.parse(await ev(`JSON.stringify({ thumbs: document.querySelectorAll(".art-thumb").length, live: [...document.querySelectorAll(".art-thumb")].filter((t) => !t.inert).length, nested: document.querySelectorAll(".art-tile[role=button] button").length })`));
   ok(r.live === 0 && r.nested === 0, "ảnh thu nhỏ đều inert, không còn nút lồng", r);
   console.log("4. Nhóm thẻ báo trạng thái");
-  await nav("autopilot"); await until(`!!document.querySelector(".tk-tabs [role=tab]")`, 8000);
-  ok(await ev(`document.querySelectorAll(".tk-tabs [role=tab][aria-selected=true]").length === 1`),
+  // Hai góc nhìn chỉ có khi tài khoản có việc; chưa có thì trang là ô giao việc đầu tiên.
+  const made = await fetch(B + "/api/tasks", { method: "POST", headers: { ...H, cookie }, body: JSON.stringify({
+    title: "Việc thử thẻ đang chọn", prompt: "Không chạy.",
+    schedule: { kind: "weekly", weekday: 1, time: "03:00", tz: "Asia/Ho_Chi_Minh" } }) }).then((r) => r.json());
+  await nav("autopilot"); await until(`!!document.querySelector(".au-top [role=tab]")`, 8000);
+  ok(await ev(`document.querySelectorAll(".au-top [role=tab][aria-selected=true]").length === 1`),
     "Autopilot có đúng một thẻ đang chọn");
+  await fetch(`${B}/api/tasks/${made.task.id}`, { method: "DELETE", headers: { ...H, cookie } });
   console.log("5. Tiếng Anh");
   await P("Page.addScriptToEvaluateOnNewDocument", { source: `try { localStorage.setItem("p:uilang", '"en"'); } catch {}` });
   await P("Page.navigate", { url: B + "/terms" });

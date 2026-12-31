@@ -94,7 +94,7 @@ ok(r.s === 400 && r.j.field === "text", "B3: chữ quá dài", r.j);
 
 // ---- B5 tệp ----
 const wrong = { "sai loại": [{ audio: file({ type: "text/html" }) }, 400], "trống": [{ audio: file({ size: 0 }) }, 400],
-  "quá lớn": [{ audio: file({ size: 41 * 1048576 }) }, 413], "không phải ô tệp": [{ audio: file(), depth: file() },
+  "quá lớn": [{ audio: file({ size: 101 * 1048576 }) }, 413], "không phải ô tệp": [{ audio: file(), depth: file() },
   400], "thiếu tệp": [{}, 400] };
 for (const [name, [files, s]] of Object.entries(wrong)) { r = await run(A, "voice-echo", {}, files);
   ok(r.s === s && r.j.code === "input", `B5: ${name}`, [r.s, r.j]); }

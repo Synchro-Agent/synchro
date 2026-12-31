@@ -3,11 +3,11 @@
 import { PROJECT_HOLD } from "../../shared/speech/data";
 import { usePref } from "../store";
 import { tf, tr, trc } from "../i18n";
-import { ago, fmtNum, itemTitle, running, type Item } from "./client";
+import { ago, fmtNum, itemTitle, running, postForm, type Item } from "./client";
 import { useVoiceBox } from "./choose";
 import { Seg } from "./controls";
 import { useFrameInfo } from "./frame";
-import { Recent, jobLane, sendForm, useJob } from "./made";
+import { Recent, jobLane, useJob } from "./made";
 import { hush } from "./player";
 import { chaptersOf, projectLane, useProjects } from "./projects";
 import { In, Screen } from "./shell";
@@ -31,7 +31,7 @@ export function BookTool({ say, go, voice, setVoice }: ToolProps) {
     if (!file || !voice) return;
     const fd = new FormData();
     fd.set("file", file, file.name); fd.set("voice", voice.id); fd.set("quality", q);
-    const j = await sendForm<{ item: Item }>("book", fd, signal);
+    const j = await postForm<{ item: Item }>("book", fd, signal);
     setFile(null); all.open(j.item);
   });
   const cur = all.cur;

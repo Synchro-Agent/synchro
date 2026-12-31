@@ -123,9 +123,10 @@ try {
     const out = await run(T.anthropicAdapter(target(), "sys", "skills", 1500, [PLAN]), "Tra cứu");
     ok(out.text === "Phần trả lời thật." && seen.length === 2, "lần hai có câu trả lời thật",
       { text: out.text, n: seen.length });
-    const prev = seen[1].body.messages[1];
-    ok(prev?.role === "assistant" && prev.content?.[0]?.type === "thinking",
-      "khối suy nghĩ của bước bị cắt gửi lại nguyên vẹn", prev);
+    // Hãng từ chối (400) tin nhắn của model kết thúc bằng khối nghĩ: bước chỉ có nghĩ thì không gửi lại.
+    const sent = seen[1].body.messages, ends = sent.filter((m) => m.role === "assistant").map((m) => m.content.at(-1));
+    ok(!ends.some((b) => /thinking$/.test(b.type)) && JSON.stringify(sent[0]).includes("Tra cứu"),
+      "gửi lại đủ câu hỏi, không tin nhắn nào của model kết thúc bằng khối nghĩ", sent);
   }
 
   console.log("3. Bộ lọc an toàn của hãng từ chối: lỗi thật (Tự động chuyển model), không \"Xong\" rỗng");

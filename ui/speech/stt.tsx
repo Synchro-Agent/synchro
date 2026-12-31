@@ -7,13 +7,13 @@ import { copySay } from "../copytext";
 import { getLang, tf, tr, trc } from "../i18n";
 import { Spinner } from "../spinner";
 import { EDIT_IDEAS, STT_CREDIT_PER_MIN } from "../../shared/speech/data";
-import { fmtDur, langLabel, post, saveText, type Item } from "./client";
+import { fmtDur, langLabel, post, saveText, postForm, type Item } from "./client";
 import { Area, Find, H2, LangRow, Line, Pick, Pill, Pills, Row, Seg, Slider, Toggle } from "./controls";
 import type { Lane } from "./deck";
 import { useFrameInfo } from "./frame";
 import { KeyTermsRow, useKeyTerms } from "./keyterms";
 import { lateSave } from "./latesave";
-import { Failed, Recent, fileUrl, itemLane, readItem, sendForm, useFileSec, useJob, useMade } from "./made";
+import { Failed, Recent, fileUrl, itemLane, readItem, useFileSec, useJob, useMade } from "./made";
 import { perMin, priceFor, setFields, useModel } from "./choose";
 import { hush, player } from "./player";
 import { useGift } from "./place";
@@ -73,7 +73,7 @@ function FileTool({ say }: ToolProps) {
       entities: s.ents, redact: s.redact, noVerbatim: s.verb, granularity: s.gran, keyterms: keys.slice(0, max),
         roles: s.diar && s.roles,
       speakerLibrary: s.diar && s.lib, edit: edit.trim(), ...m.fields });
-    const j = await sendForm<Open & { swaps?: Parameters<typeof m.took>[0] }>("stt", fd, signal);
+    const j = await postForm<Open & { swaps?: Parameters<typeof m.took>[0] }>("stt", fd, signal);
     m.took(j.swaps); show(j);
   });
 

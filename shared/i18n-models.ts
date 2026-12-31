@@ -24,6 +24,9 @@ export const MODELS_VI2EN: Record<string, string> = {
   "Suy nghĩ kỹ cho việc khó, chậm và tốn hạn mức hơn": "Thinks hard on difficult work, slower and uses more",
   "Cho việc dài nhiều bước, tốn hạn mức hơn nhiều": "For long, multi-step work, uses much more",
   "Suy nghĩ hết mức: chậm nhất, tốn hạn mức nhất": "Full depth: slowest and uses the most",
+  "Suy nghĩ rất sâu: chậm và tốn nhiều hạn mức": "Very deep thinking: slow and uses a lot",
+  "Sâu hơn Tối đa, tốn hạn mức hơn hẳn mọi mức khác": 
+    "Deeper than Max, uses far more of your limits than any other level",
   "Cho việc rất dài, trên 30 phút, tốn nhiều hạn mức": "For very long work, over 30 minutes, uses a lot",
   "Đáp nhanh, hợp trò chuyện và viết code thường ngày": "Quick replies, good for chat and everyday coding",
   "Cân bằng độ sâu và tốc độ, hợp đa số việc phức tạp": "Balances depth and speed, good for most complex work",

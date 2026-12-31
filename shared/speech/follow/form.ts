@@ -154,7 +154,7 @@ export function controlOf(name: string, raw: Obj | null, required: boolean): Mad
     }
     if (own(raw, "format") === "binary") {
       const accept = ACCEPT.find(([re]) => re.test(`${name} ${text.slice(0, 200)}`))?.[1];
-      return { ok: { ...base, kind: "file", maxMB: 40, ...(accept ? { accept } : {}), ...more } };
+      return { ok: { ...base, kind: "file", maxMB: 100, ...(accept ? { accept } : {}), ...more } };
     }
     const max = own(raw, "maxLength"), min = own(raw, "minLength");
     if (!finite(max) || max < 1 || max > 100_000) return bad("ô chữ không có giới hạn độ dài");

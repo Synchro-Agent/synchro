@@ -1,4 +1,4 @@
-// Bản dịch cho Autopilot, Dự án, Bộ não và Bộ nhớ (ui/tasksui.tsx, ui/projects.tsx, ui/brainui.tsx, server/tasks.ts,
+// Bản dịch cho Autopilot, Dự án, Bộ não và Bộ nhớ (ui/autopilot/, ui/projects.tsx, ui/brainui.tsx, server/tasks.ts,
 // server/brain.ts), bổ sung vào i18n-dict.ts.
 export const WORK_VI2EN: Record<string, string> = {
   // Lỗi khi tạo, sửa việc tự động (server/tasks.ts)

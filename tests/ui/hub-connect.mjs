@@ -4,6 +4,7 @@
 //   skill xong thì quay lại chọn tiếp.
 // - Esc trong menu chỉ đóng menu đó, không đóng Cài đặt. Tìm ra skill nằm trong thư viện; không có gì thì nói rõ.
 // - Quay lại tab thì đọc lại danh sách (skill vừa tắt ở tab khác).
+// - Chi tiết một skill: mọi nút ở chân hộp thấy trọn, cả màn 390px.
 // - Connectors: thẻ đầu không dính vào chữ phía trên; đổi mà lỗi thì thẻ về trạng thái cũ, danh sách còn nguyên;
 //   thêm connector thì cuộn tới thẻ mới, kể cả ở trang khác; nhãn quyền hiện trọn chữ ở cả hai ngôn ngữ, cả màn 390px.
 // - Lưu lời dặn thành skill: tên đề xuất giữ đủ chữ. Dự án → thêm từ GitHub: đọc trạng thái hỏng thì có nút thử lại.
@@ -106,6 +107,9 @@ const route = async (m, p, req, raw) => {
   if (p === "/api/github") return S.down ? { status: 503, error: "Đang khởi động lại." }
     : { configured: true, allowed: true, linked: false, login: null };
   if (p === "/api/skills") return { skills: S.skills };
+  if (p.startsWith("/api/skills/")) {
+    return { skill: { ...S.skills.find((x) => p.endsWith(x.name)), body: "Làm việc.", files: [], studio: null } };
+  }
   if (p === "/api/plugins") return { plugins: [lib], directory: [], admin: false, canInstall: true, studios: {} };
   if (p === "/api/connectors" && m === "GET") return S.down ? { status: 500, error: "Lỗi máy chủ." }
     : { connectors: S.conns, policy: { custom: true, allowed: [], destructive: true },
@@ -289,6 +293,25 @@ try {
         return { t: v.textContent, cut: v.scrollWidth > v.clientWidth + 1 }; })`);
       ok(cut.length >= 5 && cut.every((x) => !x.cut), `nhãn quyền hiện trọn chữ (${lang})`, cut);
       await snap(`conn-open-${w}-${lang}`);
+      // Lần kiểm tra sau hỏng nhưng connector vẫn chạy: câu báo và lý do là một đoạn liền, không tách thành hai cột.
+      S.conns = [conn(1, { lastError: "Không kết nối được tới s1.example.com." })]; await open("conn", lang);
+      const warn = await t.ev(`(() => { const a = [...document.querySelectorAll(".cn-warnt span span")]
+        .map((e) => e.getClientRects()); if (a.length !== 2) return null;
+        const end = a[0][a[0].length - 1], next = a[1][0], box = document.querySelector(".cn-warnline");
+        return { flows: Math.abs(next.top - end.top) < 4 ? next.left - end.right : next.left - a[0][0].left,
+          rows: new Set([...a[0], ...a[1]].map((r) => Math.round(r.top))).size,
+          wide: box.scrollWidth - box.clientWidth }; })()`);
+      ok(warn && warn.flows > -2 && warn.flows < 8 && warn.rows <= (w < 700 ? 4 : 2) && warn.wide <= 0,
+        `connector lỗi lần kiểm tra sau: lý do nối ngay sau câu báo (${lang})`, warn);
+      await snap(`conn-warn-${w}-${lang}`);
+      reset(); await open("hub", lang);
+      await press(".pl-row2 b button", "bao-cao-tuan");
+      const btns = await t.ev(`(() => { const m = document.querySelector(".sk-modal"), b = m.getBoundingClientRect();
+        return [...m.querySelectorAll("button")].map((e) => [e.textContent, e.getBoundingClientRect()])
+          .map(([n, r]) => [n, Math.round(r.left - b.left), Math.round(b.right - r.right)]); })()`);
+      ok(btns.length > 3 && btns.every(([, l, r]) => l >= 8 && r >= 8),
+        `chi tiết skill: mọi nút (kể cả Xóa) nằm trọn trong hộp (${lang})`, btns);
+      await snap(`hub-detail-${w}-${lang}`);
     }
   }
 } catch (e) {

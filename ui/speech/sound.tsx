@@ -7,11 +7,11 @@ import { locale, getLang, tf, tr, trc } from "../i18n";
 import { MUSIC_CHIPS, MUSIC_DEFAULT_SEC, MUSIC_EX, SFX_CATS, STEM_CREDIT_PER_SEC,
   estSfxCredits } from "../../shared/speech/data";
 import type { Swap } from "../../shared/types/speechfollow";
-import { download, type Item } from "./client";
+import { download, postForm, type Item } from "./client";
 import { Area, Field, Seg, Slider, Toggle } from "./controls";
 import { perMin, priceFor, setFields, useModel } from "./choose";
 import type { DeckProps } from "./deck";
-import { Recent, itemLane, jobLane, sendForm, sendJson, takeName, useFileTool, useJob, useMade,
+import { Recent, itemLane, jobLane, sendJson, takeName, useFileTool, useJob, useMade,
   type Made } from "./made";
 import { Paper } from "./script";
 import { In, Screen } from "./shell";
@@ -149,7 +149,7 @@ function VideoMusic({ say }: ToolProps) {
     const fd = new FormData();
     fd.set("file", file, file.name);
     setFields(fd, { prompt: text, tags, sfx, ...m.fields });
-    const j = await sendForm<Answer>("music/video", fd, signal);
+    const j = await postForm<Answer>("music/video", fd, signal);
     m.took(j.swaps); t.added(j.item);
   });
   const n = t.items.length, lanes = [
@@ -202,7 +202,7 @@ function Stems({ say }: ToolProps) {
     // Số phần quyết định model: gửi thêm tên model thì hai chỗ có thể nói khác nhau.
     const { model: _, ...rest } = m.fields;
     setFields(fd, rest);
-    const j = await sendForm<Answer>("music/stems", fd, signal);
+    const j = await postForm<Answer>("music/stems", fd, signal);
     m.took(j.swaps); t.added(j.item);
   });
   const title = file?.name ?? done?.title ?? "";

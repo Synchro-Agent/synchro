@@ -45,7 +45,9 @@
 
 
 
-.cn-warnline svg{flex:none;align-self:center}
+/* Lý do nối ngay sau câu báo thành một đoạn; tách hai cột thì mỗi cột gãy ba dòng. Icon ngang dòng đầu của đoạn. */
+.cn-warnt{display:flex;gap:6px;align-items:flex-start}
+.cn-warnt>svg{flex:none;margin-top:2px}
 .pk-main{flex:1;min-width:0}
 .pk-name>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .pk-meta{font-size:var(--fs-1);color:var(--text-3);margin-top:1px}
@@ -157,7 +159,8 @@
 .pv-hint{font-size:var(--fs-1)}
 .pv-mode{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px;padding:8px 10px;border-radius:var(--r-plate);background:var(--hover);font-size:var(--fs-label);color:var(--text-2)}
 @media (max-width:640px){.pv-note{margin-left:0}}
-@media (max-width:640px){.pv-paste{flex-wrap:wrap}}
+@media (max-width:640px){.pv-paste,.pv-pane-h{flex-wrap:wrap}.pv-pane-h .api-meta{flex-basis:100%}
+  .pv-pane-h .api-sub{white-space:normal}.pv-pane-h .api-badge{margin-left:0}}
 .adm-perm-pname{display:flex;flex-direction:column;gap:4px;width:96px}
 .adm-provall{font-size:var(--fs-1);color:var(--link);text-align:left;padding:0}
 .adm-provall:hover{text-decoration:underline}
@@ -284,6 +287,10 @@
 @media (max-width:640px){
   /* Điện thoại: hộp chọn model cao nhất xuống dòng dưới phần mô tả, chiếm trọn bề ngang (đứng cạnh nhau thì mô tả bị ép còn một chữ mỗi dòng). */
   .adm-perm-row.us-top{flex-wrap:wrap}
+  /* Nhãn trạng thái không co được: đứng cạnh thì câu giải thích còn vài chữ mỗi dòng và nhãn lòi khỏi thẻ. */
+  .adm-perm-row:has(>.s-badge){flex-wrap:wrap;row-gap:6px}
+  .adm-perm-row:has(>.s-badge)>:first-child{flex:1 1 200px;min-width:0}
+  .adm-perm-row>.s-badge{margin-left:auto}
   .adm-perm-row.us-top .us-sel{width:100%}
   /* Dòng của từng người: phiên và tuần chia đôi bề ngang (cột thứ hai 64px từng cắt ô tuần), hai hộp chọn khóa chung mỗi hộp một dòng. */
   .us-p-m{grid-column:2}
@@ -379,7 +386,7 @@ html body .sy-settings :is(.api-card:not(.bare),.inset,.promo,.dcard,.adm-stat,.
 /* Phiên đăng nhập ở điện thoại: bỏ cột Tạo lúc (còn Cập nhật) để bảng vừa khung cài đặt; nhãn Đang dùng giữ một dòng (.new-tag nowrap) đẩy bảng
    rộng hơn khung và hiện thanh cuộn ngang (polish.mjs bước 3). Địa chỉ IP (IPv6 rất dài) và ngày tiếng Anh được ngắt ở bất kỳ đâu để bảng
    không bao giờ rộng hơn khung. */
-@media (max-width:640px){.tbl-ses :is(th,td):nth-child(3){display:none}.tbl-ses td{overflow-wrap:anywhere}.tbl-ses td:last-child{padding-right:0}.tbl-ses .btn{padding-inline:10px}}
+@media (max-width:640px){.tbl-ses :is(th,td):nth-child(3){display:none}.tbl-ses td{overflow-wrap:anywhere}.tbl-ses th{white-space:nowrap}.tbl-ses td:last-child{padding-right:0}.tbl-ses .btn{padding-inline:10px}}
 @keyframes adm-in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
 @keyframes twirl{to{transform:rotate(360deg)}}
 /* Mục bộ nhớ: chữ chiếm phần còn lại, ô sửa cao vừa hai dòng. */

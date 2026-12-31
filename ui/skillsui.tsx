@@ -9,9 +9,11 @@ import { useApp } from "./store";
 import { BulkBar, BulkButton, BulkCheck, bulkRow, each, useBulk, type BulkAct } from "./bulk";
 import { getLang, locale, tf, tr } from "./i18n";
 import { diffLines } from "./md";
+import { MAX_FILE_BYTES } from "../shared/fileproc/types";
 import { slimSkillZip, tooLarge } from "./skillzip";
 import { PageBar, usePage } from "./pager";
 import { Spinner } from "./spinner";
+import { useSending } from "./sending";
 import { useBack } from "./useback";
 
 // studio: mục ở trang Artifacts (Tài liệu / Trình bày / Thiết kế) mà Synchro tự xếp skill vào (src: bộ luật / model / người dùng tự chọn).
@@ -45,7 +47,7 @@ const api = async (url: string, init?: RequestInit) => {
   return j;
 };
 // Dung lượng tối đa một gói skill tải lên (LIMITS.zip trong skillstore.ts): gói lớn hơn được lọc trong trình duyệt, chỉ giữ thư mục các skill.
-const SKILL_ZIP_MAX = 20 * 1024 * 1024;
+const SKILL_ZIP_MAX = MAX_FILE_BYTES;
 const fmt = (n: number) => (n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1048576).toFixed(1)} MB`);
 const ago = (iso: string) => new Date(iso).toLocaleDateString(locale(), { day: "numeric", month: "short" });
 // Dòng thông tin phụ của skill, theo ngôn ngữ giao diện (nằm trong data-notr nên tự dịch ở đây).
@@ -63,16 +65,18 @@ async function send(src: Src, dry: boolean, onWait?: () => void): Promise<{ prev
       await new Promise((ok) => setTimeout(ok, 2500));
     }
   }
-  const fd = new FormData(); fd.append("file", await slimSkillZip(src.file, SKILL_ZIP_MAX));
+  const fd = new FormData(); fd.append("file", await slimSkillZip(src.file, SKILL_ZIP_MAX, "skill", src.pick));
   if (dry) fd.append("dry", "1");
   if (src.pick !== undefined) fd.append("pick", src.pick);
-  return api("/api/skills", { method: "POST", body: fd });
+  const { stageForm } = await import("./chunkup");
+  return api("/api/skills", { method: "POST", body: await stageForm(fd, "skills") });
 }
 /** Thêm nhiều skill của một gói trong một yêu cầu (tính là một lượt tải lên). */
 async function sendAll(file: File, dirs: string[]) {
   const fd = new FormData(); fd.append("file", await slimSkillZip(file, SKILL_ZIP_MAX));
   for (const d of dirs) fd.append("all", d);
-  return await api("/api/skills", { method: "POST", body: fd }) as {
+  const { stageForm } = await import("./chunkup");
+  return await api("/api/skills", { method: "POST", body: await stageForm(fd, "skills") }) as {
     saved: { name: string }[]; failed: { name: string; error: string }[];
   };
 }
@@ -142,7 +146,7 @@ export async function shareSkill(name: string, source?: string) {
 // (kiểm tra giấy phép, cập nhật theo commit); còn lại (tải lên, skill Synchro viết từ repo, link git khác) thì lưu rồi đưa vào thư viện.
 export function SkillAddModal({ src, pv, onClose, onDone, onOrg }: { src: Src; pv: Preview; onClose: () => void; onDone: () => void; onOrg?: () => void }) {
   const app = useApp();
-  const [saving, setSaving] = useState(false);
+  const [saving, setSaving] = useState(false), sending = useSending("skills");
   const [err, setErr] = useState("");
   const admin = useIsAdmin();
   const [scope, setScope] = useState<Scope>("me");
@@ -177,7 +181,8 @@ export function SkillAddModal({ src, pv, onClose, onDone, onOrg }: { src: Src; p
         <div className="sk-actions">
           <span style={{ flex: 1 }} />
           <button className="btn" disabled={saving} onClick={onClose}>Cancel</button>
-          <button className="btn dark" disabled={saving} onClick={confirm}>{saving ? "Saving…" : scope === "org" ? "Add for everyone" : pv.exists ? "Update and keep state" : "Add and enable"}</button>
+          <button className="btn dark" disabled={saving} onClick={confirm}>{saving ? sending || "Saving…"
+            : scope === "org" ? "Add for everyone" : pv.exists ? "Update and keep state" : "Add and enable"}</button>
         </div>
       </div>
     </div>
@@ -217,7 +222,7 @@ export function SkillsPanel({ q, Toggle, libs, onDiscover }: {
   const [pending, setPending] = useState<{ src: Src; pv: Preview } | null>(null);
   const [choose, setChoose] = useState<{ file: File; choices: Choice[] } | null>(null);
   const [bulk, setBulk] = useState(false);
-  const [checking, setChecking] = useState(false);
+  const [checking, setChecking] = useState(false), sending = useSending("skills");
   const [err, setErr] = useState("");
   const [detail, setDetail] = useState<Detail | null>(null);
   const [fileView, setFileView] = useState<{ path: string; text: string } | null>(null);
@@ -313,7 +318,8 @@ export function SkillsPanel({ q, Toggle, libs, onDiscover }: {
     <>
       {(list === null || shown.length > 0 || !q.trim()) && <div className="pl-sec">Your skills <i>{list?.length ?? 0}</i>{list
         && list.length > 0 && <span className="pl-sec-d">{`${on} enabled`}</span>}{checking
-        && <Spinner className="art-spin sm" />}<span className="pl-sec-r"><BulkButton b={bs} compact /></span></div>}
+        && <><Spinner className="art-spin sm" /><span className="pl-sec-d" role="status">{sending}</span></>}<span
+        className="pl-sec-r"><BulkButton b={bs} compact /></span></div>}
       {err && <div className="sk-err" role="alert"><span>{err}</span><button className="icon-btn" aria-label={tr("Đóng")} style={{ width: 22, height: 22 }} onClick={() => setErr("")}><I.X size={14} /></button></div>}
       {loadErr && <div className="sk-err" role="alert"><span>{loadErr}</span>
         <button className="btn sm" onClick={load}>{tr("Thử lại")}</button></div>}
@@ -361,7 +367,7 @@ export function SkillsPanel({ q, Toggle, libs, onDiscover }: {
             {err && <div className="sk-err" role="alert"><span>{err}</span></div>}
             <div className="sk-actions"><button className="btn" disabled={bulk} onClick={() => setChoose(null)}>Cancel</button>
               <button className="btn dark" disabled={bulk || checking || !left.length} onClick={addAll}>
-                {bulk ? <><Spinner className="art-spin sm" />{tf("Đang thêm {n} skill…", { n: left.length })}</>
+                {bulk ? <><Spinner className="art-spin sm" />{sending || tf("Đang thêm {n} skill…", { n: left.length })}</>
                   : `Add all (${left.length})`}</button></div>
           </div>
         </div>

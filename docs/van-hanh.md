@@ -374,6 +374,8 @@ nhật).
 - Khi dừng vì vượt hạn mức hoặc đĩa sắp đầy, dịch vụ xóa thêm bộ nhớ đệm của workspace đó (`.cache`, `.npm/_cacache`, thư mục giữ lại giữa các lần chạy). Không đụng tệp của người dùng.
 - Đây là kiểm tra định kỳ, không phải hạn mức của hệ thống tệp: một lệnh `dd` nhanh vẫn ghi được vài GB trong một phút. Muốn chặn cứng cần đặt `/srv/synchro-ws` trên phân vùng riêng có project quota (XFS / ext4).
 - Tệp tải lên: 2 GB mỗi tài khoản (`SYNCHRO_UPLOAD_QUOTA_MB`), 300 tệp mỗi giờ; đĩa dưới 2 GB trống (`SYNCHRO_MIN_FREE_MB`) thì từ chối tệp mới. Người dùng tự xóa tệp ở Cài đặt → Quyền riêng tư.
+- Tệp trên 8 MB (tối đa 100 MB) gửi theo khúc vào `.cache/uploads/<mã phiên>/`, ghép xong thì chuyển sang `.cache/files`. Phiên bỏ dở
+  tự xóa sau 2 giờ (10 phút nếu chưa có khúc nào), không nằm trong bản sao lưu. Mỗi yêu cầu không quá 8 MB nên giữ nguyên trần 40 MB của nginx.
 - Tệp do code tạo: 5 GB mỗi tài khoản (`SYNCHRO_OUTPUT_QUOTA_MB`), vượt thì từ chối tệp mới và báo trong tin nhắn, không xóa tệp cũ; đĩa dưới mức trên thì không lưu tệp mới và báo cho model. Tệp quá 30 ngày được dọn mỗi ngày.
 
 ## Đọc tệp đặc biệt (HEIC, Office cũ, OCR)

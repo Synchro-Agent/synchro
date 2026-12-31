@@ -1,16 +1,15 @@
 // Autopilot trên npm run dev:mock (Chrome ẩn; BASE=… đổi máy, SHOTS=<thư mục> chụp ảnh), máy tính 1440 px và điện thoại
 // 375 px, sáng và tối:
-// - Địa chỉ cũ #v=inbox mở trang Autopilot và đổi sang #v=autopilot; tiêu đề "Autopilot" và dòng giới thiệu.
-// - Form "Tự đặt": loại lịch cron hiện ô biểu thức và lời giải thích, ô múi giờ mặc định Asia/Ho_Chi_Minh, nút "Gửi
-//   email khi xong"; form nằm trọn trong màn hình, không cuộn ngang. Cron chạy mỗi phút bị từ chối kèm lý do.
-// - Lưu cron hợp lệ: thẻ việc hiện lịch "Cron …" và lần tới; Tạm dừng / Chạy tiếp đổi trạng thái trên thẻ.
-// - Sửa việc, chọn "Một lần, vào lúc đã hẹn": hiện ô ngày và giờ. Sửa hướng dẫn rồi Lưu (lịch giữ nguyên) thì lưu được.
-// - Trình duyệt ở múi giờ khác (New York): thẻ việc ghi lần tới theo múi giờ của việc, kèm tên múi giờ; bộ lên kế hoạch
-//   nhận đúng múi giờ form sẽ lưu (Asia/Ho_Chi_Minh), không phải múi giờ của trình duyệt.
+// - Địa chỉ cũ #v=inbox mở trang Autopilot và đổi sang #v=autopilot; đầu trang có hai góc nhìn và thanh công cụ.
+// - Việc mới, tự điền từng mục: lịch cron có ô biểu thức và lời giải thích, múi giờ mặc định Việt Nam, công tắc gửi
+//   email; tờ việc nằm trọn trong màn hình, không cuộn ngang. Cron chạy mỗi phút bị từ chối kèm lý do.
+// - Lưu cron hợp lệ: bảng "Mọi việc" ghi lịch và lần tới theo múi giờ của việc dù máy ở New York; tắt rồi bật được.
+// - Đổi việc sang một lần: hiện ô ngày và giờ. Sửa yêu cầu rồi lưu (lịch giữ nguyên) thì lưu được. Bộ lên kế hoạch nhận
+//   đúng múi giờ tờ việc sẽ lưu, không phải múi giờ của trình duyệt.
 // - Việc chạy xong trên máy chủ khi người dùng đang ở chỗ khác: dòng thông báo "Autopilot đã xong" có nút "Mở đoạn
 //   chat", bấm vào mở đúng đoạn chat kết quả và hỏi tiếp được (model giả lập trả lời); trên điện thoại tối, dòng thông
 //   báo nằm trọn trong màn hình.
-// Ảnh chỉ chụp khi mọi hiệu ứng (hộp hiện dần .3s, thẻ mờ dần) đã chạy xong. Việc của bài này bị xóa khi xong.
+// Ảnh chỉ chụp khi mọi hiệu ứng đã chạy xong. Việc của bài này bị xóa khi xong.
 import os from "node:os";
 import path from "node:path";
 import { login, openChrome, sleep } from "../lib/cdp.mjs";
@@ -59,55 +58,67 @@ const click = async (expr, what) => {
 };
 const byText = (sel, text) => `[...document.querySelectorAll(${JSON.stringify(sel)})]`
   + `.find((e) => e.textContent.trim().startsWith(${JSON.stringify(text)}) && e.getBoundingClientRect().width > 0)`;
-const MODAL = `document.querySelector(".tk-modal")`;
-// Ô chọn của app (ui/listbox.tsx): bấm nút, chờ danh sách, bấm mục có data-value cần chọn.
-const pick = async (btn, v) => {
-  await click(btn, "ô chọn " + v);
-  const opt = `document.querySelector('.dd-pop [role=option][data-value=${JSON.stringify(String(v))}]')`;
-  if (!(await until(`!!${opt}`, 5000))) throw new Error("không thấy mục " + v);
-  await click(opt, "mục " + v);
-  await sleep(250);
-};
+// Tài khoản chưa có việc nào thì tờ việc mới đứng giữa trang, có rồi thì ở khung đọc.
+const READ = `document.querySelector(".au-read,.auj-plan")`;
+const inRead = (sel, text) => `[...(${READ}?.querySelectorAll(${JSON.stringify(sel)}) ?? [])]`
+  + `.find((e) => e.textContent.trim().startsWith(${JSON.stringify(text)}))`;
 // Gõ vào ô (React): đặt giá trị qua setter gốc rồi phát sự kiện input.
 const fill = (sel, value) => ev(`(() => { const i = ${sel};
   const proto = i.tagName === "TEXTAREA" ? HTMLTextAreaElement : HTMLInputElement;
   Object.getOwnPropertyDescriptor(proto.prototype, "value").set.call(i, ${JSON.stringify(value)});
   i.dispatchEvent(new Event("input", { bubbles: true })); return 1; })()`);
-// Hộp nằm trọn trong màn hình, trang không cuộn ngang, không ô nào tràn khỏi hộp.
-const GEOM = `(() => { const m = ${MODAL}; if (!m) return null; const q = m.getBoundingClientRect();
-  const wide = [...m.querySelectorAll(".tk-l, .field, .dd")]
+// Tờ việc nằm trọn trong màn hình, trang không cuộn ngang, không ô nào tràn khỏi tờ.
+const GEOM = `(() => { const m = ${READ}; if (!m) return null; const q = m.getBoundingClientRect();
+  const wide = [...m.querySelectorAll(".auj-row, .field, .dd, .auj-chs button")]
     .filter((e) => e.getBoundingClientRect().right > q.right + 1).length;
   return { l: Math.round(q.left), r: Math.round(q.right), w: innerWidth,
     page: document.documentElement.scrollWidth <= innerWidth + 1, wide }; })()`;
+const fits = (g) => g && g.l >= 0 && g.r <= g.w && g.page && g.wide === 0;
 const toast = `document.querySelector(".toast")?.textContent ?? ""`;
-const job = `${byText(".tk-job", TITLE)}`;
-const jobLine = `(${job})?.querySelector(".tk-t em")?.textContent ?? ""`;
+const job = byText(".au-jr", TITLE), jobText = `(${job})?.innerText.replace(/\\s+/g, " ") ?? ""`;
+const tab = (i) => click(`document.querySelectorAll(".au-top [role=tab]")[${i}]`, "góc nhìn " + i);
+const part = async (i) => { await click(`${READ}.querySelectorAll(".auj-row>button")[${i}]`, "mục " + i); await sleep(250); };
+const kind = async (name) => {
+  await click(`[...${READ}.querySelectorAll(".auj-chs button")].find((b) => b.textContent.trim() === "${name}")`, name);
+  await sleep(250);
+};
+const mail = `${READ}.querySelector('[role=switch][aria-label="Gửi thêm email"]')`;
+/** Màn hẹp: khung đọc phủ lên danh sách, bấm quay lại để thấy bảng. */
+const back = async () => {
+  if (await ev(`!!document.querySelector(".au-back")`)) await click(`document.querySelector(".au-back")`, "quay lại");
+  await until(`!!document.querySelector(".au-top [role=tab]") && !!document.querySelector(".au-list")`, 4000);
+  await sleep(300);
+};
+const manual = async () => {
+  if (await ev(`!!document.querySelector(".au-top>.btn.dark")`)) {
+    await click(`document.querySelector(".au-top>.btn.dark")`, "Việc mới");
+  }
+  if (!(await until(`!!document.querySelector(".auj-wr-b .btn.ghost")`, 8000))) throw new Error("không thấy ô giao việc");
+};
 
-// Sửa hướng dẫn rồi Lưu: form gửi lại đúng lịch cũ, máy chủ lưu được. Rồi giao việc bằng câu thường: bộ lên kế
-// hoạch nhận múi giờ form sẽ lưu, không phải múi giờ của trình duyệt (đang giả là New York).
+// Sửa yêu cầu rồi lưu: tờ việc gửi lại đúng lịch cũ, máy chủ lưu được. Rồi giao việc bằng câu thường: bộ lên kế hoạch
+// nhận múi giờ tờ việc sẽ lưu, không phải múi giờ của trình duyệt (đang giả là New York).
 async function editAndPlan() {
-  await click(`[...(${job}).querySelectorAll(".tk-acts .btn")].find((b) => b.textContent.includes("Sửa"))`, "Sửa");
-  ok(await until(`!!${MODAL}`, 5000), "mở lại form sửa");
-  await fill(`${MODAL}.querySelector("textarea")`, "Tóm tắt tin công nghệ nổi bật của tháng trước, kèm nguồn.");
-  await click(`${MODAL}.querySelector(".modal-foot .btn.dark")`, "Lưu");
-  ok(await until(`!${MODAL} && /Đã lưu việc/.test(${toast})`, 8000), "sửa hướng dẫn, lịch giữ nguyên: lưu được",
+  await part(0);
+  await fill(`${READ}.querySelector(".auj-ed textarea")`, "Tóm tắt tin công nghệ nổi bật của tháng trước, kèm nguồn.");
+  await click(inRead(".au-df .btn", "Lưu thay đổi"), "Lưu thay đổi");
+  ok(await until(`/Đã lưu, dùng từ lần chạy tới/.test(${toast})`, 8000), "sửa yêu cầu, lịch giữ nguyên: lưu được",
     await ev(toast));
   const saved = ((await api("/api/tasks")).tasks ?? []).find((x) => x.title === TITLE);
-  ok(/kèm nguồn/.test(saved?.prompt ?? "") && saved?.schedule.cron === "0 9 1 * *", "máy chủ có hướng dẫn mới", saved);
+  ok(/kèm nguồn/.test(saved?.prompt ?? "") && saved?.schedule.cron === "0 9 1 * *", "máy chủ có yêu cầu mới", saved);
 
   await ev(`(() => { window.__plan = null; const f = window.fetch;
-    window.fetch = (u, o) => { if (String(u).includes("/api/tasks/plan")) window.__plan = o?.body ?? null; return f(u, \
-o); };
+    window.fetch = (u, o) => { if (String(u).includes("/api/tasks/plan")) window.__plan = o?.body ?? null;
+      return f(u, o); };
     return 1; })()`);
-  await fill(`document.querySelector(".tk-comp textarea")`, "9h sáng mai tóm tắt tin công nghệ");
-  await click(byText(".tk-comp .btn", "Lên kế hoạch"), "Lên kế hoạch");
-  ok(await until(`!!${MODAL}`, 30000), "lên kế hoạch: mở thẻ kế hoạch");
+  await manual();
+  await fill(`document.querySelector(".auj-wr textarea")`, "9h sáng mai tóm tắt tin công nghệ");
+  await click(byText(".auj-wr-b .btn", "Lên kế hoạch"), "Lên kế hoạch");
+  ok(await until(`!!document.querySelector(".auj-sheet")`, 30000), "lên kế hoạch: mở tờ việc để xem lại");
   const sent = JSON.parse((await ev("window.__plan")) ?? "{}");
-  const zone = await ev(`${MODAL}.querySelector(".tk-zone .dd-v")?.textContent ?? ""`);
-  ok(sent.tz === HCM && zone.startsWith(HCM), "bộ lên kế hoạch và form cùng múi giờ Asia/Ho_Chi_Minh (máy ở New York)",
-    { sent: sent.tz, zone });
-  await click(`${MODAL}.querySelector(".modal-foot .btn:not(.dark)")`, "Hủy");
-  await until(`!${MODAL}`, 4000);
+  ok(sent.tz === HCM, "bộ lên kế hoạch nhận múi giờ của việc (máy ở New York)", sent.tz);
+  await click(inRead(".au-df .btn", "Viết lại"), "Viết lại");
+  await fill(`document.querySelector(".auj-wr textarea")`, "");
 }
 
 // Việc "Một lần, chạy ngay" chạy trên máy chủ khi người dùng đang ở đoạn chat mới; xong thì dòng thông báo có nút mở
@@ -190,83 +201,88 @@ try {
       await t.theme(theme);
       // Mỗi lượt tải lại hẳn trang (khác ?lan=): đổi mỗi phần # thì trình duyệt giữ nguyên trang của lượt trước.
       await P("Page.navigate", { url: `${B}/?lan=${tag}#v=inbox` });
-      ok(await until(`!!document.querySelector(".tk-top h1") && location.hash === "#v=autopilot"`, 90000),
-        `${tag}: địa chỉ cũ #v=inbox mở Autopilot, đổi sang #v=autopilot`, await ev("location.hash").catch(() => ""));
+      const here = `!!document.querySelector(".au-top h1") && location.hash === "#v=autopilot"`;
+      ok(await until(here, 90000), `${tag}: địa chỉ cũ #v=inbox mở Autopilot, đổi sang #v=autopilot`,
+        await ev("location.hash").catch(() => ""));
       if (first) {
         // Bấm địa chỉ cũ khi đang ở Autopilot (không tải lại trang): địa chỉ vẫn đổi sang #v=autopilot.
         await ev(`location.hash = "#v=inbox"`);
-        ok(await until(`location.hash === "#v=autopilot" && !!document.querySelector(".tk-top h1")`, 5000),
-          "đang ở Autopilot, bấm #v=inbox: vẫn ở Autopilot, địa chỉ đổi sang #v=autopilot", await ev("location.hash"));
+        ok(await until(here, 5000), "đang ở Autopilot, bấm #v=inbox: vẫn ở Autopilot, địa chỉ đổi sang #v=autopilot",
+          await ev("location.hash"));
       }
-      const head = await ev(`[".tk-top h1", ".tk-top p"].map((s) => document.querySelector(s)?.textContent)`);
-      ok(head[0] === "Autopilot" && /tắt tab hay gập máy/.test(head[1] ?? ""), `${tag}: tiêu đề và dòng giới thiệu`,
-        head);
+      const head = await ev(`({ h: document.querySelectorAll("h1").length, bar: !!document.querySelector(".au-top .workbar"),
+        tops: document.querySelectorAll(".main>.topbar").length })`);
+      ok(head.h === 1 && head.bar && !head.tops, `${tag}: một đầu trang duy nhất, có thanh công cụ chung`, head);
       if (!v.mobile) {
         ok(await ev(`!!${byText(".sidebar .nav .nav-item", "Autopilot")}`), `${tag}: thanh bên có mục Autopilot`);
       }
       await sleep(600);
       await shot(`${tag}-1-trang`);
 
-      await click(byText(".tk-comp .btn", "Tự đặt"), "Tự đặt");
-      ok(await until(`!!${MODAL}`, 5000), `${tag}: mở form việc mới`);
-      await pick(`${MODAL}.querySelector(".tk-kind")`, "cron");
-      const f = await ev(`(() => { const m = ${MODAL}; return {
-        cron: !!m.querySelector(".tk-cron input"), help: m.textContent.includes("Năm trường"),
-        zone: m.querySelector(".tk-zone .dd-v")?.textContent ?? "",
-        email: !!m.querySelector('[aria-label="Gửi email khi xong"]'),
-      }; })()`);
-      ok(f.cron && f.help && f.zone.startsWith("Asia/Ho_Chi_Minh") && f.email,
-        `${tag}: cron có ô biểu thức và lời giải thích, múi giờ mặc định Asia/Ho_Chi_Minh, có nút gửi email`, f);
+      await manual();
+      await click(`document.querySelector(".auj-wr-b .btn.ghost")`, "Tự điền từng mục");
+      ok(await until(`!!document.querySelector(".auj-sheet")`, 5000), `${tag}: mở tờ việc mới`);
+      await part(1);
+      await kind("Cron");
+      const f = await ev(`(() => { const m = ${READ}; return { cron: !!m.querySelector(".auj-flds input.mono"),
+        help: m.textContent.includes("Phút, giờ, ngày, tháng, thứ"), email: !!${mail},
+        zone: m.querySelector(".auj-flds .dd-v")?.textContent ?? "" }; })()`);
+      ok(f.cron && f.help && f.zone.startsWith("Việt Nam") && f.email,
+        `${tag}: cron có ô biểu thức và lời giải thích, múi giờ mặc định Việt Nam, có công tắc gửi email`, f);
       const g = await ev(GEOM);
-      ok(g && g.l >= 0 && g.r <= g.w && g.page && g.wide === 0,
-        `${tag}: form nằm trọn trong màn hình, không ô nào tràn`, g);
-      await shot(`${tag}-2-form-cron`);
-      ok(await ev(`getComputedStyle(${MODAL}).opacity === "1"`),
-        `${tag}: lúc chụp form đã hiện hẳn (không trong suốt)`);
+      ok(fits(g), `${tag}: tờ việc nằm trọn trong màn hình, không ô nào tràn`, g);
+      await shot(`${tag}-2-cron`);
       if (first) {
-        await fill(`${MODAL}.querySelector("input.field")`, TITLE);
-        await fill(`${MODAL}.querySelector("textarea")`, "Tóm tắt tin công nghệ nổi bật của tháng trước.");
-        await fill(`${MODAL}.querySelector(".tk-cron input")`, "* * * * *");
-        await click(`${MODAL}.querySelector(".modal-foot .btn.dark")`, "Lên lịch");
-        ok(await until(`/mỗi giờ một lần/.test(${toast})`, 8000) && (await ev(`!!${MODAL}`)),
-          "cron chạy mỗi phút bị từ chối, form vẫn mở", await ev(toast));
-        await fill(`${MODAL}.querySelector(".tk-cron input")`, "0 9 1 * *");
-        await click(`${MODAL}.querySelector('[aria-label="Gửi email khi xong"]')`, "Gửi email khi xong");
-        await click(`${MODAL}.querySelector(".modal-foot .btn.dark")`, "Lên lịch");
-        ok(await until(`!${MODAL}`, 8000), "lưu cron hợp lệ: form đóng");
+        const cron = `${READ}.querySelector(".auj-flds input.mono")`;
+        await fill(`${READ}.querySelector("textarea.auj-ttl")`, TITLE);
+        await fill(cron, "* * * * *");
+        await part(0);
+        await fill(`${READ}.querySelector(".auj-ed textarea")`, "Tóm tắt tin công nghệ nổi bật của tháng trước.");
+        await click(inRead(".au-df .btn", "Lên lịch"), "Lên lịch");
+        ok(await until(`/mỗi giờ một lần/.test(${toast})`, 8000) && (await ev(`!!document.querySelector(".auj-sheet")`)),
+          "cron chạy mỗi phút bị từ chối, tờ việc vẫn mở", await ev(toast));
+        await part(1);
+        await fill(cron, "0 9 1 * *");
+        await click(mail, "Gửi thêm email");
+        await click(inRead(".au-df .btn", "Lên lịch"), "Lên lịch");
+        ok(await until(`!!document.querySelector(".auj-hist")`, 8000), "lưu cron hợp lệ: mở luôn việc vừa tạo");
         const saved = ((await api("/api/tasks")).tasks ?? []).find((x) => x.title === TITLE);
         const s = saved?.schedule;
-        ok(s?.kind === "cron" && s.cron === "0 9 1 * *" && s.tz === "Asia/Ho_Chi_Minh" && saved.email === true,
+        ok(s?.kind === "cron" && s.cron === "0 9 1 * *" && s.tz === HCM && saved.email === true,
           "máy chủ lưu đúng lịch, múi giờ và email", saved);
         first = false;
       } else {
-        await click(`${MODAL}.querySelector(".modal-foot .btn:not(.dark)")`, "Hủy");
-        await until(`!${MODAL}`, 4000);
+        await click(inRead(".au-df .btn", "Viết lại"), "Viết lại");
       }
+      await back();
 
-      await click(byText(".tk-tabs [role=tab]", "Việc tự động"), "thẻ Việc tự động");
-      ok(await until(`!!${job}`, 8000), `${tag}: việc có trong thẻ Việc tự động`);
-      const line = await ev(jobLine);
-      ok(/Cron 0 9 1 \* \*/.test(line) && /lần tới 09:00 · 01\/\d\d \(Asia\/Ho_Chi_Minh\)/.test(line),
-        `${tag}: thẻ việc hiện lịch cron, lần tới 09:00 theo múi giờ của việc kèm tên múi giờ (máy ở New York)`, line);
+      await tab(1);
+      ok(await until(`!!${job}`, 8000), `${tag}: việc có trong Mọi việc`);
+      // Dòng dùng content-visibility: chữ chỉ đọc được sau lần vẽ đầu tiên của nó.
+      await until(`(${jobText}) !== ""`, 5000);
+      const line = await ev(jobText);
+      ok(/Ngày 1 hằng tháng lúc 09:00/.test(line) && /09:00 (01\/\d\d|ngày mai|còn )/.test(line),
+        `${tag}: dòng việc ghi lịch và lần tới 09:00 theo múi giờ của việc (máy ở New York)`, line);
       await shot(`${tag}-3-viec`);
-      await click(`(${job}).querySelector('.toggle[role=switch]')`, "Tạm dừng");
-      ok(await until(`/tạm dừng/.test(${jobLine})`, 6000), `${tag}: Tạm dừng → thẻ ghi đang tạm dừng`,
-        await ev(jobLine));
-      await click(`(${job}).querySelector('.toggle[role=switch]')`, "Chạy tiếp");
-      ok(await until(`/lần tới/.test(${jobLine})`, 6000), `${tag}: Chạy tiếp → có lần tới`, await ev(jobLine));
+      await click(job, "mở việc");
+      const on = `${READ}?.querySelector(".au-da [role=switch]")`;
+      ok(await until(`${on}?.getAttribute("aria-checked") === "true"`, 5000), `${tag}: mở việc, lịch đang bật`);
+      await click(on, "tạm dừng");
+      ok(await until(`${on}?.getAttribute("aria-checked") === "false" && /Đã tạm dừng/.test(${toast})`, 6000),
+        `${tag}: tạm dừng được`, await ev(toast));
+      await click(on, "bật lại");
+      ok(await until(`${on}?.getAttribute("aria-checked") === "true" && /Đã bật, lần tới/.test(${toast})`, 6000),
+        `${tag}: bật lại, nói lần chạy tới`, await ev(toast));
 
-      await click(`[...(${job}).querySelectorAll(".tk-acts .btn")].find((b) => b.textContent.includes("Sửa"))`, "Sửa");
-      ok(await until(`!!${MODAL}`, 5000), `${tag}: mở form sửa`);
-      await pick(`${MODAL}.querySelector(".tk-kind")`, "at");
-      const at = await ev(`(() => { const m = ${MODAL};
-        return { date: !!m.querySelector("input.tk-date"), cron: !!m.querySelector(".tk-cron") }; })()`);
-      ok(at.date && !at.cron, `${tag}: một lần vào lúc hẹn có ô ngày, không còn ô cron`, at);
+      await part(1);
+      await kind("Một lần");
+      const at = await ev(`({ date: !!${READ}.querySelector("input.auj-date"),
+        cron: !!${READ}.querySelector(".auj-flds input.mono") })`);
+      ok(at.date && !at.cron, `${tag}: việc một lần có ô ngày, không còn ô cron`, at);
       const g2 = await ev(GEOM);
-      ok(g2 && g2.page && g2.wide === 0, `${tag}: form sửa nằm trọn, không ô nào tràn`, g2);
+      ok(fits(g2), `${tag}: tờ việc nằm trọn, không ô nào tràn`, g2);
       await shot(`${tag}-4-hen-gio`);
-      await click(`${MODAL}.querySelector(".modal-foot .btn:not(.dark)")`, "Hủy");
-      await until(`!${MODAL}`, 4000);
+      await click(`[...${READ}.querySelectorAll(".au-df .btn")].find((b) => b.textContent.trim() === "Bỏ")`, "Bỏ");
       if (tag === "may-tinh-light") await editAndPlan();
     }
   }

@@ -1,10 +1,10 @@
 // Phiên âm tệp âm thanh / video đính kèm bằng Scribe (ElevenLabs) — tái dùng đúng đường STT của máy chủ (server/speechapi.ts).
 // - Chưa bật ElevenLabs (không có khóa): báo rõ, KHÔNG bịa nội dung.
-// - Trên trần tải lên (MAX_FILE_BYTES, 30MB): từ chối — cùng một con số với giới hạn tải lên, không hứa một trần không bao giờ tới được.
+// - Hãng nhận tới 5 GB mỗi tệp nên trần ở đây là trần tải lên (MAX_FILE_BYTES).
 // - Tính vào hạn mức giọng nói trong ngày của người dùng; hết hạn mức thì từ chối kèm lý do (giống đọc to / trò chuyện giọng nói).
 import "server-only";
 import { FileError, MAX_FILE_BYTES } from "../../shared/fileproc/types";
-import { audioSecOf, el, hasKey, checkBudget, spentOn, spender, need, SpeechErr } from "../speechapi";
+import { blobSecOf, el, hasKey, checkBudget, spentOn, spender, need, SpeechErr } from "../speechapi";
 import { callTool } from "../speechcall";
 import { getUser } from "../authstore";
 
@@ -37,9 +37,12 @@ export function audioPrecheck(uid?: string) {
   try { checkBudget(user, "stt"); } catch (e) { if (e instanceof SpeechErr) throw new FileError(e.message); throw e; }
 }
 
-export async function transcribeAudio(buf: Buffer, name: string, uid?: string, signal?: AbortSignal): Promise<string> {
+/** src: nội dung, hay tệp trên đĩa (openAsBlob: gửi đi dần dần, không đọc cả tệp vào bộ nhớ). */
+export async function transcribeAudio(src: Buffer | Blob, name: string, uid?: string,
+  signal?: AbortSignal): Promise<string> {
   if (!hasKey()) throw new FileError(`Chưa bật phiên âm giọng nói nên Synchro chưa đọc được tệp âm thanh / video "${name}". Hãy kết nối ElevenLabs trong Cài đặt rồi tải lại.`);
-  if (buf.length > AUDIO_MAX) throw new FileError(`Tệp âm thanh / video "${name}" lớn hơn ${AUDIO_MAX / 1048576}MB nên chưa phiên âm được. Hãy cắt ngắn rồi tải lên lại.`);
+  const audio = src instanceof Blob ? src : new Blob([new Uint8Array(src)]);
+  if (audio.size > AUDIO_MAX) throw new FileError(`Tệp âm thanh / video "${name}" lớn hơn ${AUDIO_MAX / 1048576}MB nên chưa phiên âm được. Hãy cắt ngắn rồi tải lên lại.`);
   const user = uid ? getUser(uid) : undefined;
   try {
     await need("stt");
@@ -52,13 +55,13 @@ export async function transcribeAudio(buf: Buffer, name: string, uid?: string, s
       const { out: r, used } = await callTool(null, "stt", { feat: "stt" }, ({ model, odd }) => {
         const fd = new FormData();
         if (model) fd.set("model_id", model.id);
-        fd.set("file", new Blob([new Uint8Array(buf)]), name.slice(0, 200) || "audio");
+        fd.set("file", audio, name.slice(0, 200) || "audio");
         fd.set("timestamps_granularity", "word");
         fd.set("tag_audio_events", "true");
         return el("/v1/speech-to-text", { method: "POST", body: fd, feat: "stt", timeout: 290_000, odd });
       });
       const j = (await r.json()) as Sttt;
-      const heard = j.audio_duration_secs || j.words?.at(-1)?.end || audioSecOf(buf);
+      const heard = j.audio_duration_secs || j.words?.at(-1)?.end || await blobSecOf(audio);
       spentOn(r, "stt", used.model, { sec: heard });
       return formatTranscript(name, j);
     });

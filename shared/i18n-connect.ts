@@ -11,6 +11,9 @@ export const CONN_VI2EN: Record<string, string> = {
     "Add an OpenAI or Gemini key in Settings → Providers to pick by meaning.",
   "Synchro so nghĩa của yêu cầu với {n} skill đã lập chỉ mục.":
     "Synchro compares the meaning of a request with {n} indexed skills.",
+  "Có khóa embedding nhưng chưa skill nào được lập chỉ mục, nên đang chọn theo bảng từ khóa.":
+    "There is an embedding key but no skill is indexed yet, so skills are chosen by keyword.",
+  "{n} ô ảnh": "{n} thumbnails",
   // Kho kỹ năng
   "Đang thêm {n} skill…": "Adding {n} skills…",
   "Không có skill hay thư viện nào của bạn khớp “{q}”.": "None of your skills or libraries match “{q}”.",

@@ -20,6 +20,7 @@ import { purgeUserDicts } from "./speechdict";
 import { destroyWorkspace } from "./workspace";
 import { keepDaySpend } from "./usage";
 import { releaseUserFiles } from "./fileproc/owners";
+import { dropUserUploads } from "./fileproc/staged";
 import { logout, safeScope } from "./ai/cli_auth";
 import { purgeSpace } from "./spacehooks";
 import { CLIS, engineHome, listEngineDir, removeDir } from "./ai/cli_runtime";
@@ -91,6 +92,8 @@ export async function purgeUser(uid: string) {
   await step("dictionaries", () => purgeUserDicts(uid));
   // Tiến trình nền và thư mục của Levitate: có khóa nhà cung cấp AI của người này.
   await step("code space", () => purgeSpace(uid));
+  // Trước kho tệp: tệp lớn đang đọc dở phải dừng đã, kẻo nó cất tệp vào kho sau khi kho đã được dọn.
+  await step("staged uploads", () => dropUserUploads(uid));
   await step("uploads", () => releaseUserFiles(uid));
   await step("engine", () => purgeEngine(uid));
   await step("workspace", () => destroyWorkspace(uid));

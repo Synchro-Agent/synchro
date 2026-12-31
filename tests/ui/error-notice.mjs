@@ -20,7 +20,7 @@ const say = (ok, msg) => { if (!ok) fails++; console.log(`  ${ok ? "✓" : "✗"
 const chrome = spawn(process.env.CHROME_PATH ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
   ["--headless=new", "--mute-audio", `--remote-debugging-port=${CDP}`, `--user-data-dir=${PROF}`, "--window-size=1440,900", "--no-first-run", "--no-default-browser-check", "about:blank"], { stdio: "ignore" });
 try {
-  let ver; for (let i = 0; i < 50 && !ver; i++) { await sleep(200); ver = await fetch(`http://127.0.0.1:${CDP}/json/version`).then((r) => r.json()).catch(() => null); }
+  let ver; for (let i = 0; i < 300 && !ver; i++) { await sleep(200); ver = await fetch(`http://127.0.0.1:${CDP}/json/version`).then((r) => r.json()).catch(() => null); }
   const ws = new WebSocket(ver.webSocketDebuggerUrl);
   await new Promise((r) => ws.addEventListener("open", r));
   let seq = 0, calls = 0; const waits = new Map(), bodies = [];
@@ -73,7 +73,8 @@ try {
     "thẻ lỗi có nút đổi model, không lặp ở dưới");
   await click(`document.querySelector(".msg-err .btn")`);
   say(await until(`[...document.querySelectorAll(".ai-msg")].at(-1)?.textContent.includes("Đã làm tiếp xong")`, 15000), "bấm nút: gửi tiếp và có câu trả lời");
-  const b2 = bodies.at(-1) ?? {};
+  // Lời hỏi cỡ ngữ cảnh của vòng đo mức dùng (tin "…") có thể tới sau: chỉ xét lượt chat thật.
+  const b2 = bodies.filter((b) => b.messages?.at(-1)?.content !== "…").at(-1) ?? {};
   say(b2.messages?.at(-1)?.role === "user" && /Tiếp tục|Continue/.test(String(b2.messages.at(-1).content)), `lượt sau là lời làm tiếp, không gửi lại từ đầu: ${JSON.stringify(b2.messages?.at(-1)).slice(0, 100)}`);
   say(b2.messages?.some((m) => m.role === "assistant" && /Phần đã viết/.test(String(m.content)) && m.trace?.some((t) => /ngắt giữa chừng/.test(t.summary))), "lịch sử có phần đã viết, đánh dấu chưa xong");
   say(typeof b2.histTotal === "number" && typeof b2.tz === "string", "gửi kèm số tin thật và múi giờ");

@@ -110,18 +110,32 @@ export const Sidebar = memo(function Sidebar({ view, cur, curProj, approvalChat,
   // Menu ⋮ (và khung Gắn thẻ thay vào chỗ nó) của hàng gần đáy danh sách mở lên trên: mở xuống thì bị đáy vùng cuộn cắt
   // và nằm dưới hàng tài khoản. Đo lúc bấm, khung Gắn thẻ cao nhất khoảng 300px.
   const [menuUp, setMenuUp] = useState(false);
-  // Lật lên chỉ khi phía trên rộng hơn: ở hàng đầu danh sách, menu lật lên bị vùng cuộn cắt, chạm nhầm mục điều hướng.
+  // Lật lên chỉ khi phía trên đủ chỗ: thiếu chỗ thì menu lật lên bị vùng cuộn cắt, chạm nhầm mục điều hướng. Mở xuống mà
+  // thiếu chỗ thì còn cuộn tới được (hiệu ứng bên dưới).
   const opensUp = (b: HTMLElement) => {
     const box = b.closest(".chat-scroll")?.getBoundingClientRect(), r = b.getBoundingClientRect();
     if (!box) return false;
     const below = box.bottom - r.bottom;
-    return below < 300 && r.top - box.top > below;
+    return below < 300 && r.top - box.top >= 330;
   };
   const [pinOpen, setPinOpen] = usePref("pinOpen", true);
   const [recentOpen, setRecentOpen] = usePref("recentOpen", true);
   const [archOpen, setArchOpen] = usePref("archOpen", false);
   const [sideProj, setSideProj] = useState<number | null>(null);
   const sideRef = useClickAway(() => setSideProj(null));
+  // Điện thoại: mỗi mục 44px nên menu cao hơn chỗ còn lại ở cả hai phía, mục Xóa nằm khuất dưới hàng tài khoản. Cuộn
+  // danh sách lên vừa đủ để thấy trọn menu (không quá mép trên của nó).
+  useEffect(() => {
+    if (chatMenu === null && sideProj === null) return;
+    const id = requestAnimationFrame(() => {
+      const menu = document.querySelector(".chat-scroll .menu:not(.out)"), box = menu?.closest(".chat-scroll");
+      if (!menu || !box) return;
+      const m = menu.getBoundingClientRect(), b = box.getBoundingClientRect();
+      const by = Math.min(m.bottom + 24 - b.bottom, m.top - b.top);
+      if (by > 0) box.scrollBy({ top: by });
+    });
+    return () => cancelAnimationFrame(id);
+  }, [chatMenu, sideProj, pickTag, pickProj]);
   const x = () => hx.current!;
   const pickView = (v: View) => x().setView(v);
   const archive = (ids: number[], on: boolean) => {

@@ -65,7 +65,7 @@ export const EN2VI: Record<string, string> = {
   "Mentions and replies": "Lượt nhắc và phản hồi", "Get an email when someone @mentions you on an artifact, or replies in a comment thread you're part of.": "Nhận email khi ai đó @nhắc đến bạn trong một artifact, hoặc trả lời trong chuỗi bình luận bạn tham gia.",
   "Comments on your artifacts": "Bình luận trên artifact của bạn", "Get an email when someone comments on an artifact you own, even when you're not mentioned. Follows “Mentions and replies” until you change it.": "Nhận email khi ai đó bình luận trên artifact của bạn, kể cả khi không nhắc đến bạn. Theo “Lượt nhắc và phản hồi” cho đến khi bạn thay đổi.",
   "Artifacts shared with you": "Artifact được chia sẻ với bạn", "Get an email when someone shares an artifact with you.": "Nhận email khi ai đó chia sẻ một artifact với bạn.",
-  "Profile": "Hồ sơ", "Profile photo": "Ảnh đại diện", "PNG or JPG up to 10MB.": "PNG hoặc JPG, tối đa 10MB.", "Full name": "Họ và tên", "What should Synchro call you?": "Synchro nên gọi bạn là gì?", "What best describes your work?": "Điều gì mô tả đúng nhất công việc của bạn?",
+  "Profile": "Hồ sơ", "Profile photo": "Ảnh đại diện", "PNG or JPG up to 100MB.": "PNG hoặc JPG, tối đa 100MB.", "Full name": "Họ và tên", "What should Synchro call you?": "Synchro nên gọi bạn là gì?", "What best describes your work?": "Điều gì mô tả đúng nhất công việc của bạn?",
   "Product management": "Quản lý sản phẩm", "Engineering": "Kỹ thuật", "Human resources": "Nhân sự", "Finance": "Tài chính", "Marketing": "Marketing", "Sales": "Bán hàng", "Operations": "Vận hành", "Data science": "Khoa học dữ liệu", "Design": "Thiết kế", "Legal": "Pháp lý", "Other": "Khác",
   "Instructions for Synchro": "Hướng dẫn cho Synchro", "Synchro will keep these in mind for this and any of your associated accounts across chats and Cowork within": "Synchro sẽ ghi nhớ những điều này cho tài khoản này và mọi tài khoản liên quan của bạn trong các đoạn chat và Cowork, trong phạm vi",
   "Anthropic's guidelines": "nguyên tắc của Anthropic", "Learn more": "Tìm hiểu thêm", "e.g. I primarily code in Python (not a coding beginner)": "VD: Tôi chủ yếu viết code bằng Python (không phải người mới học)",
@@ -492,7 +492,7 @@ Object.assign(EN2VI, {
   "· optional, for proxies or compatible gateways": "· không bắt buộc, dùng cho proxy hoặc cổng tương thích",
   "Verify and save": "Kiểm tra và lưu", "Removed sign-in method": "Gỡ cách đăng nhập", "Requested email change": "Yêu cầu đổi email", "Changed email": "Đổi email", "Changed user email": "Đổi email người dùng", "Turned on two-step verification": "Bật xác minh hai bước", "Turned off two-step verification": "Tắt xác minh hai bước", "Assigned voice owner": "Gán chủ giọng", "· only for keys not tied to one workspace": "· chỉ dùng cho khóa không gắn với một workspace", "Choose a workspace": "Chọn workspace", "Find the ID in Claude Console": "Tìm ID trong Claude Console",
   "Add a key above, then send a test message to any model here.": "Thêm khóa ở trên, rồi gửi thử tin nhắn tới bất kỳ model nào tại đây.",
-  "Model": "Model", "Message (optional)": "Tin nhắn (không bắt buộc)", "Sending…": "Đang gửi…", "Send test": "Gửi thử", "Works": "Hoạt động tốt",
+  "Model": "Model", "Message (optional)": "Tin nhắn (không bắt buộc)", "Message": "Tin nhắn", "Sending…": "Đang gửi…", "Send test": "Gửi thử", "Works": "Hoạt động tốt",
   "Create a key": "Tạo khóa", "Sign in to the provider's console, add billing, and create an API key.": "Đăng nhập trang quản lý của nhà cung cấp, thêm phương thức thanh toán rồi tạo khóa API.",
   "Paste it here": "Dán khóa vào đây", "Synchro checks the key and loads every model it can use.": "Synchro kiểm tra khóa và tải mọi model mà khóa đó dùng được.",
   "Choose what people see": "Chọn model mọi người thấy", "In Administrator, pick which models appear in the model picker and who may use them.": "Ở mục Quản trị viên, chọn model nào hiện trong bộ chọn model và ai được dùng.",
@@ -518,7 +518,7 @@ RULES_VI.push(
 );
 // Giới hạn mức nỗ lực trong Quyền truy cập (giao diện tiếng Việt).
 Object.assign(EN2VI, {
-  "Effort limit": "Giới hạn mức nỗ lực", "Max (no limit)": "Tối đa (không giới hạn)", "Extra high": "Cao hơn", "High": "Cao", "Medium": "Trung bình", "Low": "Thấp", "Minimal": "Tối thiểu",
+  "Effort limit": "Giới hạn mức nỗ lực", "Maximum": "Tối đa", "Extra high": "Cao hơn", "High": "Cao", "Medium": "Trung bình", "Low": "Thấp", "Minimal": "Tối thiểu",
   "Highest level this person can pick. Higher effort gives more thorough answers but uses more tokens.": "Mức cao nhất người này được chọn. Mức nỗ lực cao cho câu trả lời kỹ hơn nhưng tốn nhiều token hơn.",
   "Effort limit for all models": "Giới hạn mức nỗ lực cho mọi model",
 });
@@ -997,7 +997,6 @@ Object.assign(EN2VI, {
   "Your administrator has not allowed your account to use your own Chrome with Synchro.": "Quản trị viên chưa cho phép tài khoản của bạn dùng Chrome của bạn với Synchro.",
   "Your administrator has not enabled a browser for your account: Synchro's own browser needs Levitate and Cloud sandbox, and your own Chrome needs Your Chrome.": "Quản trị viên chưa bật trình duyệt nào cho tài khoản của bạn: trình duyệt của Synchro cần Levitate và Sandbox đám mây, còn Chrome của bạn cần quyền Chrome của người dùng.",
 });
-Object.assign(EN2VI, { "Paste a git repository link (GitHub, GitLab…)": "Dán link repo git (GitHub, GitLab…)", "Paste a git repository link": "Dán link repo git" });
 
 // Chạy code ra mọi trang web công khai (Cài đặt → Khả năng).
 Object.assign(EN2VI, {
@@ -1038,7 +1037,8 @@ Object.assign(EN2VI, {
 });
 
 // Dồn từ i18n-dict.ts khi gộp nhánh.
-Object.assign(EN2VI, { "Paste a git repository link (GitHub, GitLab…)": "Dán link repo git (GitHub, GitLab…)", "Paste a git repository link": "Dán link repo git" });
+Object.assign(EN2VI, { "Paste a git repository link (GitHub, GitLab…)": "Dán link repo git (GitHub, GitLab…)",
+  "Paste a git repository link": "Dán link repo git", "Git repository link": "Link repo git" });
 Object.assign(EN2VI, {
   "Reach the whole public web": "Truy cập mọi trang web công khai",
   "Code can also download images, fonts and data from any public website and call public APIs, not just package registries. Addresses inside the server and private networks stay blocked.": "Code tải được cả ảnh, phông chữ, dữ liệu từ mọi trang web công khai và gọi API công khai, không chỉ kho thư viện. Địa chỉ bên trong máy chủ và mạng riêng vẫn bị chặn.",

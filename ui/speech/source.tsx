@@ -10,7 +10,7 @@ import { Find } from "./controls";
 import { useFrameInfo } from "./frame";
 import { dropRec, keepRec, useKeptRec } from "./keep";
 
-export const MAX_MB = 40;
+export const MAX_MB = 100;
 export type SourceProps = {
   accept?: string; maxMB?: number; onFile: (f: File) => void;
   /** Ghi âm: khóa riêng của công cụ để giữ bản ghi dở, và số giây tối đa. */

@@ -5,12 +5,12 @@ import { useEffect, useMemo, useState } from "react";
 import { useApp, usePref } from "../store";
 import { locale, tf, tr, trc } from "../i18n";
 import { DUB_CREDIT_PER_MIN, DUB_LANGS, estMinCredits } from "../../shared/speech/data";
-import { ago, del, fmtDur, on, running, useItems, usePlan, usePoll, type Item } from "./client";
+import { ago, del, fmtDur, on, running, useItems, usePlan, usePoll, postForm, type Item } from "./client";
 import { Field, H2, LangRow, Option, Row, Slider, Toggle } from "./controls";
 import { perMin } from "./choose";
 import type { Lane } from "./deck";
 import { useFrameInfo } from "./frame";
-import { Recent, fileUrl, itemLane, jobLane, sendForm, useFileSec, useJob } from "./made";
+import { Recent, fileUrl, itemLane, jobLane, useFileSec, useJob } from "./made";
 import { Picture, VideoButton } from "./picture";
 import { hush, player } from "./player";
 import { Screen } from "./shell";
@@ -83,7 +83,7 @@ export function DubTool({ say }: ToolProps) {
         start: s0, end: s1 };
       for (const [k, v] of Object.entries(o)) fd.set(k, String(v));
       try {
-        const j = await sendForm<{ item: Item }>("dub", fd, signal);
+        const j = await postForm<{ item: Item }>("dub", fd, signal);
         setItems((l) => [j.item, ...(l ?? [])]);
         sent++;
       } catch (e) {
