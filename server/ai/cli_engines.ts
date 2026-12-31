@@ -549,7 +549,9 @@ async function rmCodexHome(req: TurnRequest, dir: string) {
 // Loại mục trong luồng sự kiện của codex exec là công cụ chạy trên máy chủ (không qua Synchro): lệnh shell, sửa / đọc tệp.
 export const CODEX_LOCAL = /command|shell|exec|file_change|patch|read_file|list_dir|grep_files|view_image/i;
 /** Cờ tắt shell và xem tệp của Codex (lý do ở runTurn bên dưới); lượt tạo ảnh dùng đúng các cờ này. */
-export const CODEX_SAFE = ["--json", "--skip-git-repo-check", "-c", 'sandbox_mode="read-only"', "-c", "features.shell_tool=false", "-c", "features.unified_exec=false", "-c", "tools.view_image=false"];
+export const CODEX_SAFE = ["--json", "--skip-git-repo-check", "-c", 'sandbox_mode="read-only"', "-c", "features.shell_tool=false", "-c", "features.unified_exec=false", "-c", "tools.view_image=false",
+  // Ứng dụng người dùng nối ở tài khoản ChatGPT (thư, lịch…) chạy thẳng từ hãng, không qua quyền và khóa gửi của Synchro.
+  "-c", "features.apps=false"];
 export class CodexEngine implements Engine {
   readonly id = "codex";
   async *runTurn(req: TurnRequest): AsyncIterable<Event> {

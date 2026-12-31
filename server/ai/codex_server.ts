@@ -41,7 +41,8 @@ export const codexServerOn = () => process.env.SYNCHRO_CODEX_SERVER !== "0" && m
 
 /** Cấu hình của thread: như CODEX_SAFE + tắt image_gen dựng sẵn (lý do ở CodexEngine.runTurn), thêm tìm web và cầu nối MCP khi có. */
 export function threadConfig(o: { web?: boolean; mcpUrl?: string; effort?: string }): J {
-  const c: J = { "features.shell_tool": false, "features.unified_exec": false, "tools.view_image": false, "features.image_generation": false };
+  const c: J = { "features.shell_tool": false, "features.unified_exec": false, "tools.view_image": false,
+    "features.image_generation": false, "features.apps": false };
   if (o.web) c["tools.web_search"] = true;
   if (o.effort) c.model_reasoning_effort = o.effort;
   if (o.mcpUrl) Object.assign(c, { "mcp_servers.synchro.url": o.mcpUrl, "mcp_servers.synchro.startup_timeout_sec": 20, "mcp_servers.synchro.tool_timeout_sec": 1800, "mcp_servers.synchro.default_tools_approval_mode": "approve" });
