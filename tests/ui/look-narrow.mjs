@@ -43,6 +43,29 @@ try {
   await t.until(`!!document.querySelector(".composer textarea")`, 60000);
   await sleep(1500);
 
+  console.log("Hàng nút của ô soạn tin và nút Ẩn danh ở trang chính");
+  for (const w of [430, 390, 360]) {
+    await size(w);
+    const c = (await boxes(".hero .composer"))[0], btn = await boxes(".hero .comp-row button");
+    const first = btn[0], last = btn.at(-1);
+    ok(btn.length >= 4 && btn.every((b) => b.l >= c.l + 4 && b.r <= c.r - 4), `${w}px: mọi nút nằm trong ô soạn tin`,
+      [c, btn]);
+    ok(Math.abs(first.l - c.l - (c.r - last.r)) <= 2, `${w}px: hai đầu hàng cách mép ô bằng nhau`, [c, first, last]);
+    ok(btn.every((b, i) => !i || b.l >= btn[i - 1].r - 0.5), `${w}px: không nút nào đè nút khác`, btn);
+    await t.shot(`home-${w}`);
+  }
+  await size(390);
+  // Đĩa nhìn thấy của nút đang bật: phần nền trong viền trong suốt, bằng viên Levitate 34px cạnh nó, không phải cả 44px.
+  await t.ev(`document.querySelector(".topbar .wb-btn.ghost-btn").click()`);
+  ok(await t.until(`!!document.querySelector(".topbar .wb-btn.ghost-btn.on")`, 5000), "bật Ẩn danh");
+  await sleep(400);
+  const disc = await t.ev(`(() => { const e = document.querySelector(".topbar .wb-btn.ghost-btn.on"),
+    m = getComputedStyle(e); return { clip: m.backgroundClip, see: e.clientHeight, hit: e.offsetHeight,
+    pill: document.querySelector(".topbar .code-btn")?.offsetHeight }; })()`);
+  ok(disc.clip === "padding-box" && disc.see === 34 && disc.hit === 44, "nút Ẩn danh đang bật vẫn là đĩa 34px", disc);
+  await t.shot("incog-390");
+  await t.ev(`document.querySelector(".topbar .wb-btn.ghost-btn").click()`); await sleep(500);
+
   console.log("Thanh trên artifact");
   await t.ev(`document.querySelector(".composer textarea").focus()`);
   await t.type("Làm trang web cho quán cà phê"); await t.key("Enter", "Enter", 13);

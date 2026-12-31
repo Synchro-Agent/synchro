@@ -464,6 +464,7 @@ input,textarea{font:inherit;color:inherit;outline:0}
 .model-btn{white-space:nowrap}
 /* Điện thoại: bỏ nhãn mức nỗ lực cạnh tên model (vẫn chọn được trong menu) để hàng nút của ô nhập không tràn ra ngoài. */
 @media (max-width:480px){.composer .model-btn>.muted{display:none}}
+.mp-t{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .user-wrap,.sk-uwrap{align-self:flex-end;max-width:80%;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
 .user-wrap .user-msg,.sk-uwrap .sk-user{max-width:100%}
 .ai-msg ul{list-style:disc}.ai-msg ol{list-style:decimal}.ai-msg li{margin:.2em 0}
@@ -3372,7 +3373,7 @@ button.bn-box{display:grid;place-items:center;padding:0;cursor:pointer;color:#ff
 .bw .bn-table td .bn-link:hover{text-decoration:underline}
 .bw-activity h3{margin:0;padding-bottom:8px;border-bottom:.5px solid var(--border);font-size:var(--fs-1);font-weight:var(--fw-title);letter-spacing:.06em;text-transform:uppercase;color:var(--text-3)}
 .bw-activity ol{margin:0;padding:0;list-style:none}
-.bw-act time{padding-top:4px;font-size:var(--fs-1);color:var(--text-3);font-variant-numeric:tabular-nums}
+.bw-act time{padding-top:4px;white-space:nowrap;font-size:var(--fs-1);color:var(--text-3);font-variant-numeric:tabular-nums}
 
 /* bảng cài đặt đồ thị (Lọc · Nhóm · Hiển thị · Lực) */
 .bg-panel{position:absolute;right:10px;top:48px;width:268px;max-height:calc(100% - 62px);overflow:auto;z-index:5;background:var(--card);border-radius:var(--r-card);box-shadow:0 0 0 .5px var(--border-strong),0 14px 36px rgba(0,0,0,.14);padding:6px 8px 10px;font-size:var(--fs-label);animation:bnPeek .12s ease-out}

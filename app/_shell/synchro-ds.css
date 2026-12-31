@@ -528,6 +528,15 @@ html body .comp-row>.icon-btn:first-child,html body .composer>.icon-btn:first-ch
 html body .model-btn{height:32px;padding:0 10px;border-radius:var(--r-pill);font-size:var(--fs-label);font-weight:var(--fw-ui);color:var(--ds-ink-2);gap:6px}
 html body .model-btn:hover{background:var(--ds-hover);color:var(--ds-ink)}
 html body .composer .model{display:flex;align-items:center;gap:4px}
+/* Điện thoại: hai đầu hàng nút cách mép ô soạn tin bằng nhau, chữ thụt vào thẳng với icon của nút Thêm. Tên model dài
+   thì chính nó rút gọn: trước đây cả hàng tràn, ở 360px nút thoại nằm ngoài ô soạn tin. */
+.comp-row :is(.model,.model>:has(>.model-btn)){min-width:0}
+.comp-row .model-btn{max-width:100%}
+.comp-row .model>:not(:has(>.model-btn)){flex:none}
+@media (max-width:480px){
+  html body .hero .composer{padding:14px 8px 8px}
+  .hero .composer textarea{padding-inline:10px}
+}
 html body .composer .vm-open{width:32px;height:32px;border-radius:var(--r-pill)}
 html body button.send.send:not(.auth-root *){width:32px;height:32px;border-radius:var(--r-pill);background:var(--ds-inv);color:var(--ds-inv-fg)}
 /* Vừa đổi model ([data-fiber], ui/home.tsx): icon model nảy nhẹ. Ô soạn tin được chọn giữ cách của glass.css (viền

@@ -216,7 +216,7 @@ export function ModelPicker({ model, setModel, prefix }: { model: string; setMod
         // CSS ẩn nhãn, chỉ còn icon.
         <span className="mp-lbl"><span className="mp-k">{prefix}</span>: {none ? "Chưa có model" : model
           ? modelName(model) : "Chọn model"}{showEff && <> <span className="muted">{eLabel}</span></>}</span>
-      ) : (<>{none ? "Chưa có model" : model ? modelName(model) : "Chọn model"}{showEff
+      ) : (<><span className="mp-t">{none ? "Chưa có model" : model ? modelName(model) : "Chọn model"}</span>{showEff
         && <> <span className="muted">{eLabel}</span></>}</>)}<I.Chevron size={14} /></button>
       <Menu open={mm} className="model-menu" style={{ position: "absolute", maxHeight: room, ...(shift
         ? { translate: `${shift}px 0` } : {}) }}>
