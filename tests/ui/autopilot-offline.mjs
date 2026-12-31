@@ -4,6 +4,7 @@
 // - Dừng việc đang chạy từ khung đọc: đúng lượt đó dừng, ghi "bạn đã dừng", không phải lỗi. Xóa việc đang chạy thì hộp
 //   hỏi nói lượt đang chạy dừng lại.
 // - Việc một lần đang chờ Chrome: công tắc đang bật, gạt là thôi chờ.
+// - Bấm Chạy lại rồi sang chỗ khác khi máy chủ chưa trả lời: việc vẫn chạy, không kéo người dùng về.
 // - Kết quả của hành động đã duyệt không có nút "Chạy lại" (nút đó chạy cả việc mẹ); kết quả thường thì có.
 // - Đăng nhập Composio bị từ chối: thẻ Composio ghi lý do khi mở lại trang.
 // - Việc chạy lỗi: dòng "Cần bạn" ghi đúng lý do kèm nút "Chạy lại"; mở ra lý do là tiêu đề, không lặp lại. Kết quả quá
@@ -72,12 +73,14 @@ const items = [
 ];
 const DENIED = "Bạn đã từ chối cấp quyền cho Synchro.";
 const sent = [];
+let slowRun = 0;
 const route = (m, u, body) => {
   const p = u.pathname, j = body && /^[[{]/.test(body) ? JSON.parse(body) : {};
   if (m !== "GET") sent.push({ m, p, j });
   if (p === "/api/autopilot") return m === "GET" ? { items, more: false, unread: 0, stuck } : {};
   if (p === "/api/tasks" && m === "GET") return { tasks };
   if (p === "/api/tasks" && m === "POST") return { task: task("t-new", j.title, { schedule: j.schedule }) };
+  if (/^\/api\/tasks\/[^/]+\/run$/.test(p)) return { run: "r-act" };
   if (p.startsWith("/api/tasks/")) {
     const t = tasks.find((x) => p.split("/")[3] === x.id);
     return t ? { task: t, ok: true } : { status: 404, error: "không có" };
@@ -114,6 +117,7 @@ const server = http.createServer(async (q, r) => {
     return fs.existsSync(f) ? send(200, "text/javascript", fs.readFileSync(f)) : send(404, "text/plain", "");
   }
   if (!u.pathname.startsWith("/api/")) return send(404, "text/plain", "");
+  if (/\/run$/.test(u.pathname)) await sleep(slowRun);
   const { status = 200, ...j } = route(q.method, u, body);
   send(status, "application/json", JSON.stringify(j));
 });
@@ -202,6 +206,23 @@ part("2. Dừng việc đang chạy, xem kết quả của hành động đã du
   ok(await t.until(`/Bạn đã dừng việc này/.test(${READ}?.textContent ?? "")`, 5000),
     "kết quả ghi bạn đã dừng việc này, không phải lỗi", await t.ev(`${READ}?.innerText ?? ""`));
   await t.shot("3-da-dung");
+});
+
+part("2b. Máy chủ trả lời chậm: không kéo người dùng về", async () => {
+  slowRun = 900;
+  await load("ap");
+  const shows = (x) => `(${READ}?.innerText ?? "").includes(${s(x)})`;
+  await click(row("run:r-done"), "kết quả thường");
+  await click(foot("Chạy lại"), "Chạy lại");
+  ok(await t.until(shows("anh Minh"), 5000), "chờ tại chỗ: mở lượt vừa chạy", await t.ev(`${READ}?.innerText ?? ""`));
+  await click(row("run:r-done"), "kết quả thường");
+  await click(foot("Chạy lại"), "Chạy lại");
+  await click(row("run:r-live"), "kết quả khác");
+  ok(await said(/xong sẽ có thông báo/), "đi chỗ khác trong lúc chờ: báo việc đang chạy", await lastSay());
+  await sleep(300);
+  ok(await t.ev(shows(LIVE.title)) && !(await t.ev(shows("anh Minh"))), "vẫn ở chỗ người dùng vừa mở",
+    await t.ev(`${READ}?.innerText ?? ""`));
+  slowRun = 0;
 });
 
 part("3. Bảng việc: đang chạy, đang chờ Chrome, xóa", async () => {

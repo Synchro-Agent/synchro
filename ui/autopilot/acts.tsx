@@ -22,6 +22,7 @@ type Opts = {
   go: (s: Sel, key?: boolean, swap?: boolean) => void;
   show: (v: "today" | "jobs", s?: Sel) => void; setFilter: (f: string) => void;
 };
+const placeOf = (view: string, s: Sel) => `${view} ${s?.k ?? ""} ${s && "id" in s ? s.id : ""}`;
 const KEPT = "Kết quả cũ trong Autopilot cũng bị xóa. Đoạn chat kết quả vẫn giữ.";
 
 export function useActs(o: Opts) {
@@ -33,6 +34,11 @@ export function useActs(o: Opts) {
     setSending(new Set(sent.current));
   };
   const stuck = () => needs.filter((n) => n.kind === "error").map((n) => n.id);
+
+  // Máy chủ trả lời chậm thì người dùng có thể đã sang chỗ khác: việc họ bấm vẫn chạy, nhưng không kéo họ về.
+  const was = placeOf(o.view, o.opened), place = useRef(was);
+  place.current = was;
+  const stayed = () => place.current === was;
 
   /** quiet: trang tự đánh dấu khi mở ra xem; chưa ghi được thì không làm phiền vì một chấm chưa đọc. */
   const read = async (runs: string[] | "all", on = true, quiet = false) => {
@@ -67,7 +73,7 @@ export function useActs(o: Opts) {
       if (r.already) say(tr("Việc này đang chạy rồi"));
       o.moved(); changed();
       await ap.load();
-      o.go({ k: "run", id: r.run });
+      if (stayed()) o.go({ k: "run", id: r.run }); else say(tr("Đang chạy, xong sẽ có thông báo"));
     } catch (e) { fail(e); } finally { mark(t.id, false); }
   };
   const stop = async (id: string) => {
@@ -120,9 +126,11 @@ export function useActs(o: Opts) {
       const next = rest.find((n) => needs.indexOf(n) > i) ?? rest.at(-1), task = needs[i]?.task;
       o.moved(); changed();
       o.setGone((s) => new Set(s).add(id));
-      if (ran) o.go({ k: "run", id: ran }, false, true);
-      else if (o.view === "jobs") o.go(task ? { k: "job", id: task.id } : null, false, true);
-      else o.go(o.split && next ? { k: "need", id: next.id } : null);
+      if (stayed()) {
+        if (ran) o.go({ k: "run", id: ran }, false, true);
+        else if (o.view === "jobs") o.go(task ? { k: "job", id: task.id } : null, false, true);
+        else o.go(o.split && next ? { k: "need", id: next.id } : null);
+      }
       // Danh sách mới về rồi mới bỏ dấu "đã quyết": mục lỗi còn phải xử lý thì hiện lại.
       void ap.load().finally(() => o.setGone((s) => new Set([...s].filter((x) => x !== id))));
     },
