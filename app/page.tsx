@@ -5,6 +5,7 @@
 import { cookies, headers } from "next/headers";
 import { COOKIE } from "../server/authstore";
 import { bootFor, type BootData } from "../server/bootdata";
+import { paintScript } from "../shared/accountprefs";
 import Home from "../ui/home";
 
 export const dynamic = "force-dynamic";
@@ -22,5 +23,9 @@ export default async function Page() {
     const req = new Request("http://synchro.local/", { headers: { cookie: `${COOKIE}=${sid}`, "user-agent": ua } });
     try { boot = await bootFor(req, { fast: true }); } catch (e) { console.error("[page boot]", e); }
   }
-  return <Home boot={boot} />;
+  // Màu và ngôn ngữ của tài khoản đặt trước lần vẽ đầu (shared/accountprefs.ts).
+  return <>
+    <script dangerouslySetInnerHTML={{ __html: paintScript(boot?.prefs) }} />
+    <Home boot={boot} />
+  </>;
 }

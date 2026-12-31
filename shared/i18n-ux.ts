@@ -12,7 +12,10 @@ export const UX_VI2EN: Record<string, string> = {
   "Đang mất mạng. Phần này tự mở khi có mạng lại.":
     "You are offline. This part opens by itself when you are back online.",
   "Mất mạng, chờ có mạng để gửi": "Offline, waiting for a connection to send",
-  "Giao diện và giọng đọc bạn đã chọn được giữ lại.": "Your look and voice choices are kept.",
+  "Giao diện và giọng đọc bạn đã chọn đi theo tài khoản, đăng nhập lại là có.":
+    "Your look and voice choices stay with your account and come back when you sign in.",
+  "Trình duyệt này đã chuyển sang tài khoản khác. Tải lại trang.":
+    "This browser has switched to another account. Reload the page.",
   "Sửa tin chờ gửi": "Edit the waiting message",
   "Mã QR cho ứng dụng tạo mã": "QR code for your authenticator app",
   "Quét bằng Google Authenticator, Authy hay ứng dụng tạo mã khác, rồi nhập mã nó hiện ra.":
