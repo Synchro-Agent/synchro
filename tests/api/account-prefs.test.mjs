@@ -114,6 +114,15 @@ try {
       "máy đoán tiếng Anh: không ghi vào tài khoản", saved(u));
     t.set("uilang", "en"); await settle();
     ok(saved(u).uilang === "en", "bấm chọn thì ghi, dù trùng ngôn ngữ đã đoán");
+    // Một tab còn chạy bản cũ ghi thẳng khóa, không đi qua sổ: đổi sang tiếng Việt rồi đổi lại đúng ngôn ngữ máy đoán.
+    const w = person(), old = browser(server, { lang: "en" });
+    old.store.set("p:uilang", '"en"'); old.store.set("uilangAuto", '"en"');
+    const o = await old.tab(); sign(old, o, w); await settle();
+    old.store.set("p:uilang", '"vi"'); await o.flush(); await settle();
+    const first = saved(w).uilang;
+    old.store.set("p:uilang", '"en"'); await o.flush(); await settle();
+    ok(first === "vi" && saved(w).uilang === "en" && o.get("uilang") === "en",
+      "bản cũ đổi rồi đổi lại đúng ngôn ngữ đã đoán: vẫn là lựa chọn", { first, now: saved(w) });
   }
 
   console.log("4. Hai máy cùng mở");

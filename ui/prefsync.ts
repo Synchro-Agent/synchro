@@ -54,8 +54,11 @@ export function saveTheme(t: string) {
 // ---- khóa chung của trình duyệt (dạng JSON; null: chưa ai chọn)
 function sharedGet(k: string): string | null {
   if (k === "theme") { const t = get("theme"); return t === null ? null : JSON.stringify(t); }
-  const v = get("p:uilang");
-  return v === get(AUTO) ? null : v;
+  const v = get("p:uilang"), auto = get(AUTO);
+  if (v !== null && v === auto) return null;
+  // Đã có ngôn ngữ khác với bản máy đoán thì có người chọn rồi: bỏ dấu, kẻo lần chọn lại đúng ngôn ngữ kia bị coi là đoán.
+  if (v !== null && auto !== null) put(AUTO, null);
+  return v;
 }
 function sharedSet(k: string, v: string | null) {
   if (k === "theme") put("theme", v === null ? null : JSON.parse(v) as string);
