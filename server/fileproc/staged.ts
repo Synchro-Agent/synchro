@@ -1,6 +1,7 @@
-// Tệp gửi lên theo khúc: mở phiên, nhận từng khúc, ghép trên đĩa, rồi đọc nội dung ở nền trong lúc trình duyệt hỏi thăm.
-// Mọi trạng thái nằm trên đĩa (.cache/uploads/<mã phiên>/), không giữ trong bộ nhớ: hai màu của bản triển khai dùng chung
-// thư mục ứng dụng, nên đổi màu giữa chừng thì khúc sau tới tiến trình mới vẫn ghép tiếp được.
+// Tệp gửi lên theo khúc: mở phiên, nhận từng khúc, ghép trên đĩa, rồi đọc nội dung ở nền trong lúc trình duyệt
+// hỏi thăm.
+// Mọi trạng thái nằm trên đĩa (.cache/uploads/<mã phiên>/), không giữ trong bộ nhớ: hai màu của bản triển khai dùng
+// chung thư mục ứng dụng, nên đổi màu giữa chừng thì khúc sau tới tiến trình mới vẫn ghép tiếp được.
 //   meta.json       chủ phiên, tên, cỡ, lúc mở
 //   <n>-<sha256>    khúc n, ghi ra tệp tạm rồi mới đổi tên nên khúc dở không bao giờ được tính
 //   whole           bản đã ghép
@@ -11,21 +12,28 @@ import { createReadStream, existsSync, openAsBlob, readdirSync, readFileSync, st
 import { mkdir, open, readdir, rename, rm, utimes, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { AuthError } from "../authstore";
-import { freeMB, MIN_FREE_MB } from "../diskfloor";
+import { diskLow, freeMB, MIN_FREE_MB } from "../diskfloor";
 import { isDraining, longJob } from "../drain";
 import { onTick } from "../tasks";
-import { PART_BYTES, partCount, partSize, STAGED_FIELD, type JobState, type StagedRef } from "../../shared/fileproc/chunks";
+import { PART_BYTES, partCount, partSize, STAGED_FIELD, type JobState,
+  type StagedRef } from "../../shared/fileproc/chunks";
 import { FileError, MAX_FILE_BYTES } from "../../shared/fileproc/types";
 import { checkQuota } from "./owners";
 
 const ROOT = () => path.join(process.cwd(), ".cache", "uploads");
-/** Đủ cho một tin 20 tệp, hay 25 đoạn mẫu của một giọng; nhiều hơn là script. Cả máy: 200 phiên là hàng chục người cùng gửi tệp lớn một lúc. */
+/** Đủ cho một tin 20 tệp, hay 25 đoạn mẫu của một giọng; nhiều hơn là script. Cả máy: 200 phiên là hàng chục người
+ * cùng gửi tệp lớn một lúc. */
 const PER_USER = Number(process.env.SYNCHRO_UPLOADS_USER) || 30;
 const PER_HOST = Number(process.env.SYNCHRO_UPLOADS_HOST) || 200;
 /** Tệp của biểu mẫu đang gửi cùng lúc của một người: báo lỗi kèm 6 ảnh lớn nhất. */
 const FORM_BYTES = 6 * MAX_FILE_BYTES;
 /** Phiên không ai đụng tới chừng này thì dọn: đủ để máy ngủ hay mất mạng một lúc rồi gửi tiếp. */
 const IDLE_MS = 2 * 3_600_000;
+/** Phiên chưa có khúc nào thì không có gì để gửi tiếp: dọn sớm. */
+const EMPTY_MS = 10 * 60_000;
+/** Chỉ phiên vừa có byte tới mới được giữ chỗ trên đĩa và tính vào số phiên của cả máy: mở vài trăm phiên rồi bỏ đó
+ * không được khóa đường tải tệp của mọi người. */
+const LIVE_MS = 5 * 60_000;
 const BEAT_MS = 5_000;
 /** Quá ba nhịp không thấy gì: tiến trình đang đọc tệp đã dừng. */
 const LOST_MS = 20_000;
@@ -55,7 +63,8 @@ export function stagedOf(uid: string, id: string): Meta {
   if (!m || m.uid !== uid) throw new AuthError(GONE, 404);
   return m;
 }
-/** Xóa cả phiên. Đổi tên trước: khúc hay kết quả đang ghi dở lúc đó không làm thư mục sống lại hoặc xóa lỗi giữa chừng. */
+/** Xóa cả phiên. Đổi tên trước: khúc hay kết quả đang ghi dở lúc đó không làm thư mục sống lại hoặc xóa lỗi giữa
+ * chừng. */
 async function removeDir(id: string) {
   const old = `${dirOf(id)}.bo`;
   await rename(dirOf(id), old).catch((e: NodeJS.ErrnoException) => { if (e.code !== "ENOENT") throw e; });
@@ -69,6 +78,7 @@ function partsOf(id: string): Map<number, string> {
   for (const f of names) { const m = /^(\d{1,4})-([a-f0-9]{64})$/.exec(f); if (m) out.set(Number(m[1]), m[2]); }
   return out;
 }
+const DISK_LOW = "Máy chủ sắp hết dung lượng nên tạm thời chưa nhận tệp mới. Hãy thử lại sau.";
 const isDone = (id: string) => existsSync(path.join(dirOf(id), "job.json"));
 type Open = { id: string; meta: Meta; got: number };
 /** Các phiên chưa xong. got: số byte đã nằm trên đĩa. */
@@ -106,7 +116,8 @@ export async function openUpload(uid: string, o: NewUpload): Promise<Opened> {
   if (mine.length >= PER_USER) {
     throw new AuthError("Bạn đang tải lên quá nhiều tệp lớn cùng lúc. Hãy chờ các tệp trước xong rồi thử lại.", 429);
   }
-  if (all.length >= PER_HOST) throw new AuthError("Máy chủ đang nhận nhiều tệp lớn. Hãy thử lại sau ít phút.", 503);
+  const live = all.filter((x) => Date.now() - seenAt(x.id) < LIVE_MS);
+  if (live.length >= PER_HOST) throw new AuthError("Máy chủ đang nhận nhiều tệp lớn. Hãy thử lại sau ít phút.", 503);
   const waiting = mine.reduce((n, x) => n + x.meta.size, 0);
   // Tệp đính kèm nằm lại nên tính cả phần các phiên đang mở; tệp của biểu mẫu chỉ đi qua, chặn theo số đang gửi.
   if (o.use === "file") checkQuota(uid, o.size + waiting);
@@ -115,9 +126,9 @@ export async function openUpload(uid: string, o: NewUpload): Promise<Opened> {
   }
   // Mỗi phiên cần chỗ cho các khúc và bản ghép. Tính cả phần đã hứa cho người khác, kẻo nhiều phiên cùng mở lúc đĩa còn
   // vừa đủ một tệp rồi cùng lấp đầy.
-  const owed = all.reduce((n, x) => n + 2 * x.meta.size - x.got, 2 * o.size) / 1048576, free = freeMB(process.cwd());
+  const owed = live.reduce((n, x) => n + 2 * x.meta.size - x.got, 2 * o.size) / 1048576, free = freeMB(process.cwd());
   if (free !== null && free - owed < MIN_FREE_MB()) {
-    throw new AuthError("Máy chủ sắp hết dung lượng nên tạm thời chưa nhận tệp mới. Hãy thử lại sau.", 507);
+    throw new AuthError(DISK_LOW, 507);
   }
   const id = randomBytes(16).toString("hex");
   const meta: Meta = { uid, name: o.name, type: o.type ?? "", size: o.size, mtime: o.mtime ?? 0, raw: !!o.raw,
@@ -144,10 +155,14 @@ const seenAt = (id: string) => {
 };
 
 /** Nhận khúc n, ghi thẳng xuống đĩa. Thừa, thiếu byte hay sai mã băm thì bỏ khúc đó, trình duyệt gửi lại riêng nó. */
-export async function putPart(uid: string, id: string, n: number, body: ReadableStream<Uint8Array> | null, sha?: string) {
+export async function putPart(uid: string, id: string, n: number, body: ReadableStream<Uint8Array> | null,
+  sha?: string) {
   const meta = stagedOf(uid, id), dir = dirOf(id);
-  if (!Number.isInteger(n) || n < 0 || n >= partCount(meta.size) || !body) throw new AuthError("Khúc không hợp lệ.", 400);
+  if (!Number.isInteger(n) || n < 0 || n >= partCount(meta.size) ||
+    !body) throw new AuthError("Khúc không hợp lệ.", 400);
   if (existsSync(path.join(dir, "beat")) || isDone(id)) throw new AuthError("Tệp này đã tải lên xong.", 409);
+  // Phiên nằm im lâu không còn giữ chỗ, nên đĩa có thể đã đầy từ lúc mở.
+  if (diskLow(process.cwd())) throw new AuthError(DISK_LOW, 507);
   const want = partSize(meta.size, n), tmp = path.join(dir, `t${n}-${randomBytes(6).toString("hex")}`);
   const h = createHash("sha256");
   let got = 0;
@@ -215,8 +230,9 @@ const beatAge = (id: string) => {
   try { return Date.now() - statSync(path.join(dirOf(id), "beat")).mtimeMs; } catch { return null; /* chưa bắt đầu */ }
 };
 /**
- * Nhận đủ khúc: ghép rồi chạy work ở nền. Trả về ngay, vì Cloudflare cắt yêu cầu im lặng quá khoảng 100 giây mà chép lời
- * một video dài hơn thế. Gọi lần nữa khi đang chạy thì không làm gì; khi tiến trình trước đã dừng thì làm lại từ bản ghép.
+ * Nhận đủ khúc: ghép rồi chạy work ở nền. Trả về ngay, vì Cloudflare cắt yêu cầu im lặng quá khoảng 100 giây mà chép
+ * lời một video dài hơn thế. Gọi lần nữa khi đang chạy thì không làm gì; khi tiến trình trước đã dừng thì làm lại từ
+ * bản ghép.
  */
 export async function finishUpload(uid: string, id: string, work: (w: Whole) => Promise<unknown>): Promise<JobState> {
   const meta = stagedOf(uid, id), dir = dirOf(id), age = beatAge(id);
@@ -289,11 +305,17 @@ export async function sweepUploads(now = Date.now()) {
     if (running.has(id)) continue;
     let at = seenAt(id);
     if (!at) try { at = statSync(dirOf(id)).mtimeMs; } catch { continue; /* vừa bị hủy */ }
-    if (now - at < IDLE_MS) continue;
+    if (now - at < (partsOf(id).size || beatAge(id) !== null ? IDLE_MS : EMPTY_MS)) continue;
     await rm(dirOf(id), { recursive: true, force: true });
     n++;
   }
   return n;
+}
+/** Xóa tài khoản: các tệp đang gửi dở của người này cũng đi theo. */
+export async function dropUserUploads(uid: string) {
+  let ids: string[] = [];
+  try { ids = await readdir(ROOT()); } catch { return; /* chưa ai tải tệp lớn */ }
+  for (const id of ids) if (readMeta(id)?.uid === uid) await dropUpload(uid, id);
 }
 let sweptAt = 0;
 onTick("upload-sweep", (now) => {
@@ -312,7 +334,8 @@ export async function stagedForm(from: Request | FormData, uid: string) {
   try {
     for (const v of form.getAll(STAGED_FIELD)) {
       let ref: StagedRef;
-      try { ref = JSON.parse(String(v)) as StagedRef; } catch { throw new AuthError(GONE, 400); /* không phải của ta */ }
+      try { ref = JSON.parse(String(v)) as StagedRef;
+      } catch { throw new AuthError(GONE, 400); /* không phải của ta */ }
       const meta = stagedOf(uid, String(ref.id));
       if (meta.use !== "form" || running.has(ref.id)) throw new AuthError(GONE, 404);
       ids.push(ref.id);

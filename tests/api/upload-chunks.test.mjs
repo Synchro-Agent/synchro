@@ -1,5 +1,5 @@
-// Tệp gửi theo khúc (server/fileproc/staged.ts): tệp 100 MB thật, khúc hỏng, gửi tiếp, hủy, mã của người khác, khai sai cỡ,
-// hết hạn mức, đĩa đầy, dọn phiên bỏ dở. Không cần máy chủ.
+// Tệp gửi theo khúc (server/fileproc/staged.ts): tệp 100 MB thật, khúc hỏng, gửi tiếp, hủy, mã của người khác, khai
+// sai cỡ, hết hạn mức, đĩa đầy, dọn phiên bỏ dở. Không cần máy chủ.
 import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
@@ -37,7 +37,8 @@ const wait = async (id) => {
 
 try {
   console.log("1. Tệp 100 MB: khúc hỏng, khúc đứt giữa chừng, gửi tiếp sau khi mở lại trang");
-  const big = crypto.randomBytes(100 * MB), file = { name: "du-lieu.bin", size: big.length, mtime: 7, use: "file", raw: true };
+  const big = crypto.randomBytes(100 * MB), file = { name: "du-lieu.bin", size: big.length, mtime: 7, use: "file",
+    raw: true };
   const { id } = await open(uid, file);
   const total = C.partCount(big.length);
   ok(total === 13 && C.partSize(big.length, 12) === 4 * MB, "13 khúc, khúc cuối 4 MB", total);
@@ -47,14 +48,16 @@ try {
   ok(e?.status === 422, "khúc sai một bit: 422", e);
   e = await err(() => S.putPart(uid, id, 1, body(part(big, 1).subarray(0, 5 * MB))));
   ok(e?.status === 422, "khúc đứt giữa chừng: 422", e);
-  const cut = new ReadableStream({ start(c) { c.enqueue(part(big, 1).subarray(0, MB)); }, pull() { throw new Error("aborted"); } });
+  const cut = new ReadableStream({ start(c) { c.enqueue(part(big, 1).subarray(0, MB)); },
+    pull() { throw new Error("aborted"); } });
   e = await err(() => S.putPart(uid, id, 1, cut));
   ok(e?.status === 422, "mạng rớt giữa khúc: 422 để trình duyệt gửi lại", e);
   ok(fs.readdirSync(dir(id)).filter((f) => f.startsWith("t")).length === 0, "không để lại tệp tạm");
   e = await err(() => S.finishUpload(uid, id, async () => null));
   ok(e?.status === 409, "chưa đủ khúc thì không ghép", e);
   const back = await open(uid, file);
-  ok(back.id === id && back.have.map(([n]) => n).sort((a, b) => a - b).join() === "0,3,12", "mở lại đúng tệp: cùng phiên, biết khúc đã có", back);
+  ok(back.id === id && back.have.map(([n]) => n).sort((a, b) => a - b).join() === "0,3,12",
+    "mở lại đúng tệp: cùng phiên, biết khúc đã có", back);
   ok(back.have.every(([n, h]) => h === sha(part(big, n))), "mã băm của khúc đã có đúng");
   const again = await open(uid, { ...file, mtime: 8 });
   ok(again.id !== id, "tệp đã sửa: phiên mới");
@@ -73,14 +76,16 @@ try {
   ok(end?.state === "done" && end.result.id === want, "mã tệp là sha1 của đúng tệp gốc", end);
   ok(seen?.sha1 === want && seen.disk === want, "bản ghép trên đĩa giống từng byte", seen);
   const got = await F.storedPath(want, uid);
-  ok(got?.size === big.length && sha(fs.readFileSync(got.file), "sha1") === want, "bản gốc nằm trong kho tệp, không đổi", got);
+  ok(got?.size === big.length && sha(fs.readFileSync(got.file), "sha1") === want,
+    "bản gốc nằm trong kho tệp, không đổi", got);
   ok(!fs.existsSync(path.join(dir(id), "whole")), "xóa bản ghép tạm");
   ok(!(await F.storedPath(want, other)), "tài khoản khác không lấy được tệp qua mã");
 
   console.log("2. Mã phiên của người khác");
   const mine = await open(uid, { name: "x.bin", size: 9 * MB, use: "file", raw: true });
   const x = part(big, 0);
-  for (const [n, f] of [["gửi khúc", () => put(other, mine.id, 0, x)], ["ghép", () => S.finishUpload(other, mine.id, async () => 1)],
+  for (const [n, f] of [["gửi khúc", () => put(other, mine.id, 0, x)],
+    ["ghép", () => S.finishUpload(other, mine.id, async () => 1)],
     ["hỏi kết quả", () => S.uploadState(other, mine.id)], ["hủy", () => S.dropUpload(other, mine.id)]]) {
     e = await err(f);
     ok(e?.status === 404, `${n}: 404 như mã không có`, e);
@@ -134,18 +139,42 @@ try {
   ok(e?.status === 507, "đĩa sắp đầy: 507", e);
   process.env.SYNCHRO_MIN_FREE_MB = "1";
   const many = [];
-  for (let i = 0; i < 30; i++) many.push(await open(uid, { name: `m${i}.bin`, size: 9 * MB, use: "file" }));
+  for (let i = 0; i < 30; i++) many.push(await open(uid, { name: `m${i}.bin`, size: 50 * MB, use: "file" }));
   e = await err(() => open(uid, { name: "m30.bin", size: 9 * MB, use: "file" }));
   ok(e?.status === 429, "quá 30 phiên một người: 429", e);
   const o1 = await open(other, { name: "o.bin", size: 9 * MB, use: "file" });
   ok(!!o1.id, "người khác vẫn mở được");
 
+  // 30 phiên trống giữ 3 GB: còn hoạt động thì phiên mới phải chờ, nằm im quá năm phút thì không giữ chỗ nữa.
+  const fsys = fs.statfsSync(process.cwd());
+  process.env.SYNCHRO_MIN_FREE_MB = String(Math.floor(fsys.bavail * fsys.bsize / MB) - 1500);
+  const more = { name: "cho.bin", size: 9 * MB, use: "file" };
+  e = await err(() => open(other, more));
+  ok(e?.status === 507, "chỗ đã hứa cho các phiên đang gửi được tính", e);
+  const idle = new Date(Date.now() - 6 * 60_000);
+  for (const m of many) fs.utimesSync(path.join(dir(m.id), "meta.json"), idle, idle);
+  const o2 = await open(other, more).catch((x) => x);
+  ok(o2.id, "phiên mở rồi bỏ đó không khóa đường tải tệp của người khác", o2);
+  process.env.SYNCHRO_MIN_FREE_MB = "99999999";
+  e = await err(() => put(other, o2.id, 0, crypto.randomBytes(8 * MB)));
+  ok(e?.status === 507, "đĩa đầy giữa chừng: 507 trước khi ghi khúc", e);
+  process.env.SYNCHRO_MIN_FREE_MB = "1";
+  await S.dropUpload(other, o2.id);
+
   console.log("6. Phiên bỏ dở tự dọn");
-  const old = new Date(Date.now() - 3 * 3_600_000);
-  for (const m of many.slice(1)) fs.utimesSync(path.join(dir(m.id), "meta.json"), old, old);
+  const old = new Date(Date.now() - 3 * 3_600_000), bit = new Date(Date.now() - 11 * 60_000);
+  await put(other, o1.id, 0, crypto.randomBytes(8 * MB));
+  for (const m of [o1, many[1]]) fs.utimesSync(path.join(dir(m.id), "meta.json"), bit, bit);
   await S.sweepUploads();
-  ok(many.slice(1).every((m) => !fs.existsSync(dir(m.id))) && fs.existsSync(dir(many[0].id)), "xóa phiên quá hai giờ, giữ phiên mới");
-  await S.dropUpload(uid, many[0].id); await S.dropUpload(other, o1.id);
+  ok(fs.existsSync(dir(o1.id)) && !fs.existsSync(dir(many[1].id)),
+    "phiên trống dọn sau 10 phút, phiên đã có khúc thì giữ");
+  for (const m of many.slice(2)) fs.utimesSync(path.join(dir(m.id), "meta.json"), old, old);
+  await S.sweepUploads();
+  ok(many.slice(1).every((m) => !fs.existsSync(dir(m.id))) && fs.existsSync(dir(many[0].id)),
+    "xóa phiên quá hai giờ, giữ phiên mới");
+  await S.dropUserUploads(other);
+  ok(!fs.existsSync(dir(o1.id)) && fs.existsSync(dir(many[0].id)), "xóa tài khoản: chỉ tệp dở của người đó bị xóa");
+  await S.dropUpload(uid, many[0].id);
 
   console.log("7. Tiến trình đang đọc bị thay (đổi phiên bản): đọc lại từ bản ghép, không gửi lại");
   const lost = await open(uid, { name: "lost.bin", size: 9 * MB, use: "file", raw: true });
@@ -155,7 +184,8 @@ try {
   const past = new Date(Date.now() - 60_000);
   fs.utimesSync(path.join(dir(lost.id), "beat"), past, past);
   ok((await S.uploadState(uid, lost.id)).state === "lost", "báo lost để trình duyệt gọi ghép lại");
-  ok((await open(uid, { name: "lost.bin", size: 9 * MB, use: "file", raw: true })).full, "kéo lại tệp: không phải gửi khúc nào");
+  ok((await open(uid, { name: "lost.bin", size: 9 * MB, use: "file", raw: true })).full,
+    "kéo lại tệp: không phải gửi khúc nào");
   await S.finishUpload(uid, lost.id, async (w) => w.sha1);
   ok((await wait(lost.id))?.result === sha(nine, "sha1"), "làm lại từ bản ghép trên đĩa");
   await S.dropUpload(uid, lost.id);
@@ -171,7 +201,8 @@ try {
   const g = form.get("file");
   ok(g instanceof File && g.name === "goi.zip" && g.type === "application/zip" && form.get("dry") === "1"
     && !form.has("__staged"), "biểu mẫu như khi gửi một lần", g);
-  ok(sha(Buffer.from(await g.arrayBuffer())) === sha(Buffer.concat([x, part(big, 1).subarray(0, MB)])), "nội dung giống từng byte");
+  ok(sha(Buffer.from(await g.arrayBuffer())) === sha(Buffer.concat([x, part(big, 1).subarray(0, MB)])),
+    "nội dung giống từng byte");
   await done();
   ok(!fs.existsSync(dir(f.id)), "dùng xong thì xóa");
 
@@ -181,18 +212,22 @@ try {
   // Hai PDF mà cộng lại vượt phần gửi nguyên của một tin (34 MB): ghi thẳng bản đã đọc, không dựng PDF 30 MB thật.
   const pdfs = [1, 2].map((n) => {
     const pid = crypto.randomBytes(20).toString("hex");
-    const blocks = [{ type: "document", mediaType: "application/pdf", data: "A".repeat(20 * MB), fallbackText: `chữ của tệp ${n}` }];
+    const blocks = [{ type: "document", mediaType: "application/pdf", data: "A".repeat(20 * MB),
+      fallbackText: `chữ của tệp ${n}` }];
     fs.writeFileSync(path.join(process.cwd(), ".cache", "files", `${pid}.json`),
       JSON.stringify({ id: pid, name: `${n}.pdf`, kind: "application/pdf", tokens: 9, large: false, blocks, v: 99 }));
     O.claimFile(uid, pid, 20 * MB, `${n}.pdf`); kept.push(pid);
     return { type: "file_ref", id: pid, name: `${n}.pdf` };
   });
-  const ask = [{ role: "user", content: [...pdfs, { type: "file_ref", id: note.id, name: "ghi-chu.txt" }, { type: "text", text: "Xem" }] }];
+  const ask = [{ role: "user", content: [...pdfs, { type: "file_ref", id: note.id, name: "ghi-chu.txt" },
+    { type: "text", text: "Xem" }] }];
   const sees = (await F.expandFileRefs(ask, "Xem", uid))[0].content;
   const words = sees.filter((b) => b.type === "text").map((b) => b.text).join("\n");
-  ok(sees.filter((b) => b.type === "document").length === 1 && words.includes("chữ của tệp 2") && !words.includes("chữ của tệp 1"),
+  ok(sees.filter((b) => b.type === "document").length === 1 && words.includes("chữ của tệp 2") &&
+    !words.includes("chữ của tệp 1"),
     "PDF đầu gửi nguyên, PDF sau thành chữ", words.slice(0, 400));
-  ok((words.match(/cộng lại quá nặng/g) ?? []).length === 1 && words.includes("[2.pdf: "), "nói thật cho đúng tệp đó, một lần", words);
+  ok((words.match(/cộng lại quá nặng/g) ?? []).length === 1 && words.includes("[2.pdf: "),
+    "nói thật cho đúng tệp đó, một lần", words);
   ok(words.includes("mật khẩu là hoa-hồng"), "tệp chữ nhỏ trong cùng tin không mất chữ", words);
 } finally {
   for (const id of made) fs.rmSync(dir(id), { recursive: true, force: true });
