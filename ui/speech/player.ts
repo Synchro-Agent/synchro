@@ -61,7 +61,7 @@ function audio() {
 }
 
 /**
- * Mỗi lúc một máy phát. Công cụ k vừa bày bàn nghe có sẵn các bản srcs: tiếng đang chạy là một trong số đó (cùng tệp
+ * Mỗi lúc một máy phát. Công cụ k vừa bày bàn nghe với các bản srcs (rỗng: đang tạo): tiếng đang chạy là một trong số đó (cùng tệp
  * gốc) thì bàn này giữ luôn, tiếng khác của công cụ trước thì dừng.
  */
 export function takeOver(k: string, srcs: string[]) {
@@ -97,7 +97,8 @@ export const player = {
   pause() { au?.pause(); },
   toggle(src: string, o: { title?: string; home?: string; sec?: number } = {}) {
     if (now.src === src && now.playing) { player.pause(); return; }
-    if (now.src !== src) player.load(src, o);
+    // Tua trước rồi mới phát thì bản đã nạp mà chưa có công cụ nào đứng tên: ghi lại, để sang trang khác còn chỗ dừng.
+    if (now.src !== src) player.load(src, o); else if (o.home) set({ home: o.home, title: o.title ?? now.title });
     player.play();
   },
   seek(to: number) {

@@ -84,8 +84,14 @@ try {
   });
 
   await step("3. Mức 100 MB cho tệp, 10 MB cho mẫu giọng", async () => {
-    await lab.open("changer");
-    ok(!/40 MB/.test(await text(".sx-work")), "không còn chỗ nào ghi 40 MB", await text(".sx-work"));
+    // Mọi công cụ nhận tệp: chữ trên trang phải đúng mức thật, không chỗ nào còn mức cũ.
+    for (const [tool, sub] of [["studio", "book"], ["stt", "file"], ["isolate", ""], ["dub", ""], ["music", "stems"],
+      ["music", "video"], ["changer", ""]]) {
+      await lab.open(tool, sub);
+      const says = (await text(".sx-work")).match(/\d+ MB/g) ?? [];
+      ok(says.every((x) => x === "100 MB"), `${tool} ${sub}: mức ghi trên trang là 100 MB`, says);
+      if (sub === "book") ok(says.length === 1, "Sách nói: có ghi mức", says);
+    }
     const give = async (size) => {
       await t.ev(`(() => { const i = document.querySelector(".sx-work input[type=file]"), d = new DataTransfer();
         d.items.add(new File([new Uint8Array(${size})], "to.wav", { type: "audio/wav" }));
@@ -131,6 +137,30 @@ try {
     await lab.open("changer", "", { keep: true });
     ok((await bars()).join() === "0,1" && !(await now()).playing, "tiếng khác của công cụ trước: dừng, còn một bàn nghe",
       [await bars(), await now()]);
+    // Tua trên sóng trước rồi mới bấm phát: sang công cụ khác vẫn phải có chỗ để dừng.
+    await lab.open("changer"); await lab.file("goc.wav", 15);
+    const wave = await t.ev(`(() => { const r = document.querySelector(".sx-deck .sx-wv").getBoundingClientRect();
+      return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
+    await t.click(...wave); await sleep(200); await t.ev("document.activeElement?.blur()"); await t.key(" ");
+    await t.until("__player.now().playing", 5000);
+    await lab.open("sfx", "", { keep: true });
+    ok((await now()).playing && (await bars()).join() === "1,0", "tua rồi phát, sang công cụ khác: có hàng để dừng",
+      [await bars(), await now()]);
+    // Bản đầu còn đang tạo thì bàn nghe đã có nút phát của nó: hàng của công cụ trước không được đứng cạnh.
+    over["POST podcast"] = () => { const it = item("p1", "podcast", "Podcast mới", 0, { ago: 0,
+      top: { url: null, mime: null }, meta: { status: "converting", voice: "maianh" } });
+      state.items = [it]; return { item: it }; };
+    over["GET project"] = () => ({ item: state.items[0] });
+    for (const [w, h] of [[1440, 900], [390, 844]]) {
+      await t.size(w, h, w < 500); state.items = [];
+      await lab.open("changer"); await lab.file("goc.wav", 15);
+      await t.ev("document.activeElement?.blur()"); await t.key(" "); await t.until("__player.now().playing", 5000);
+      await lab.open("studio", "podcast", { keep: true }); await lab.type(".sx-paper", "Cà phê sáng ở Sài Gòn.");
+      await lab.main();
+      const made = await t.until(`document.querySelectorAll(".sx-deck").length === 1`, 5000);
+      ok(made && (await bars()).join() === "0,1" && !(await now()).playing, `${w}px: podcast đang tạo: một bàn nghe`,
+        [await bars(), await now()]);
+    }
   });
 
   await step("5. Khớp môi: video xong hiện hình, mở đúng bản đã chọn trong Đã tạo", async () => {

@@ -11,10 +11,10 @@ import { Recent, jobLane, useJob } from "./made";
 import { hush } from "./player";
 import { chaptersOf, projectLane, useProjects } from "./projects";
 import { In, Screen } from "./shell";
-import { SourceRow, fits, sizeText, useSourceFile } from "./source";
+import { MAX_MB, SourceRow, fits, sizeText, useSourceFile } from "./source";
 import type { ToolProps } from "./view";
 
-const ACCEPT = ".epub,.pdf,.docx,.txt,.html", MB = 40;
+const ACCEPT = ".epub,.pdf,.docx,.txt,.html";
 type Quality = "standard" | "high" | "ultra" | "ultra_lossless";
 const DONE = /convert|done|ready|default/i;
 
@@ -64,7 +64,7 @@ export function BookTool({ say, go, voice, setVoice }: ToolProps) {
       price: file ? tf("Giữ trước {n} credit", { n: fmtNum(PROJECT_HOLD) }) : undefined }}
     deck={box.page ? null : lanes.length ? { lanes, onActive: () => {} } : file ? null
       : { lanes: [], onActive: () => {},
-      drop: { title: tr("Sách nào thành sách nói?"), note: tf("EPUB, PDF, DOCX, TXT, HTML, tối đa {n} MB.", { n: MB }),
+      drop: { title: tr("Sách nào thành sách nói?"), note: tf("EPUB, PDF, DOCX, TXT, HTML, tối đa {n} MB.", { n: MAX_MB }),
         source,
         recent: <Recent kinds={["book"]} icon="book-open" onOpen={all.open} /> } }} />;
 }

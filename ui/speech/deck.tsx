@@ -245,9 +245,9 @@ export function Deck(p: Full) {
   const learn = useRef((id: string, sec: number) => setSecs((s) => (s[id] === sec ? s : { ...s, [id]: sec }))).current;
   const rows = lanes.map((l) => (l.sec || !secs[l.id] ? l : { ...l, sec: secs[l.id] }));
   const act = rows.find((l) => l.id === p.active) ?? rows.find((l) => l.run) ?? rows[0];
-  const nums = rows.filter(ready), mine = nums.map((l) => l.src).join("\n");
-  // Trước khi vẽ, để hàng "đang phát ở công cụ khác" không kịp hiện cạnh bàn này.
-  useLayoutEffect(() => { if (mine) takeOver(tab.k, mine.split("\n")); }, [mine, tab.k]);
+  const nums = rows.filter(ready), mine = nums.map((l) => l.src).join("\n"), any = rows.length > 0;
+  // Trước khi vẽ, để hàng "đang phát ở công cụ khác" không kịp hiện cạnh bàn này, kể cả khi bản đầu còn đang tạo.
+  useLayoutEffect(() => { if (any) takeOver(tab.k, mine.split("\n")); }, [any, mine, tab.k]);
   const pick = (id: string) => {
     const b = rows.find((l) => l.id === id);
     if (!b || b.id === act?.id) return;
