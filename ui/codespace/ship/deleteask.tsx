@@ -43,7 +43,7 @@ export function DeleteAsk({ sid, title, say, onCancel, onOk }: {
         )}
         <div className="cs-row-btns">
           <button type="button" className="cs-chip" onClick={onCancel}>{tr("Hủy")}</button>
-          <button type="button" className="cs-chip" data-primary data-testid="cs-row-delete-ok"
+          <button type="button" className="cs-chip" data-primary data-danger data-testid="cs-row-delete-ok"
             disabled={busy || !known} onClick={() => void ok()}>{tr("Xóa")}</button>
         </div>
       </div>

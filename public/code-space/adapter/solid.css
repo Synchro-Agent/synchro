@@ -21,6 +21,8 @@
 .cs-files-desk>a{color:var(--foreground);text-decoration:underline;text-underline-offset:2px;white-space:nowrap}
 .cs-menu-hr{height:1px;margin:4px 8px;border:0;background:var(--border)}
 .cs-mi[data-danger],.cs-chip[data-danger]{color:var(--error,#d9372c)}
+/* Nút xóa hẳn của hộp hỏi: đỏ đặc, không lẫn với nút chính của các hộp khác. */
+.cs-chip[data-primary][data-danger]:not(#_){background:#c9372c!important;color:#fff!important}
 .cs-ask-t{margin:0 0 14px;font-size:13px;font-weight:400;line-height:19px}
 
 /* Dòng báo trên đầu một tệp: tệp trên đĩa đã khác, tệp bị cắt bớt. */
