@@ -80,11 +80,17 @@ console.log("3. Model bỏ lửng, kết thúc lượt khi job chưa xong");
 console.log("4. Bấm Dừng khi đang chờ");
 {
   const stop = new AbortController();
-  let seen = false;
-  const held = M.openBridge({ uid: U, tools, hold: 100, call: (_n, _i, cancel) => new Promise((res) => { cancel.addEventListener("abort", () => { seen = true; res({ content: "đã hủy", is_error: true }); }, { once: true }); }) });
-  const t0 = Date.now();
+  let seen = false, begun = () => {};
+  const called = new Promise((r) => { begun = r; });
+  const held = M.openBridge({ uid: U, tools, hold: 100, call: (_n, _i, cancel) => new Promise((res) => {
+    cancel.addEventListener("abort", () => { seen = true; res({ content: "đã hủy", is_error: true }); });
+    begun();
+  }) });
   const p = runTurn("#tool=chay_lau", held, stop.signal);
-  await sleep(500);
+  // Máy bận thì CLI mở chậm: Dừng trước khi công cụ được gọi thì không có gì để hủy.
+  await Promise.race([called, sleep(20_000)]);
+  await sleep(200);
+  const t0 = Date.now();
   stop.abort();
   const r = await p;
   ok(Date.now() - t0 < 5000 && (r.err !== null || !r.final), "Dừng: CLI dừng ngay, không chờ công cụ", r);
