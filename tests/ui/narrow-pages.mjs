@@ -124,6 +124,16 @@ try {
         out.push([l.textContent, getComputedStyle(svg).color, getComputedStyle(l).color]);
     } return out; })()`);
   ok(!icons.length, "mục đang chọn: icon cùng màu với chữ", icons);
+  // Danh mục thu lại còn icon thì chỉ ô tìm của danh mục ẩn đi; ô tìm trong từng mục (người dùng, Kho kỹ năng) còn đó.
+  for (const w of [768, 390]) for (const [tab, sel] of [["Administrator", ".adm-bar"], ["Skill Hub", ".pl-top"]]) {
+    await t.size(w, 900, w < 500);
+    await go("/#s=" + encodeURIComponent(tab));
+    await must(`!!document.querySelector(".sy-settings ${sel} .s-search")`, 60000, tab);
+    await sleep(500);
+    const box = await t.ev(`(() => { const e = document.querySelector(".sy-settings ${sel} .s-search"),
+      r = e.getBoundingClientRect(); return { w: r.width, r: r.right, see: e.checkVisibility() }; })()`);
+    ok(box.see && box.w >= 120 && box.r <= w, `${w}px: ${tab} còn ô tìm`, box);
+  }
 
   console.log("4. Trang công khai trên điện thoại");
   await t.size(390, 844, true);
