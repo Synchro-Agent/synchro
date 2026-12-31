@@ -9,6 +9,8 @@ export const UPLOAD_VI2EN: Record<string, string> = {
   "Tệp này đã tải lên xong.": "This file has already finished uploading.",
   "Có tệp khác cùng tên và cỡ đang tải lên. Hãy tải tệp này lên lại.":
     "Another file with the same name and size is uploading. Upload this file again.",
+  "Gói có quá nhiều tệp. Hãy bỏ bớt rồi tải lên lại.":
+    "The package has too many files. Remove some and upload it again.",
   "Tệp chưa tải lên đủ. Hãy thử lại.": "The file hasn't fully uploaded. Try again.",
   "Tệp tải lên không đúng cỡ đã báo. Hãy tải lên lại.":
     "The uploaded file doesn't match its declared size. Upload it again.",

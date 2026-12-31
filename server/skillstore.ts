@@ -6,7 +6,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import crypto from "node:crypto";
 import JSZip from "jszip";
-import { measureZip, SKILL_ZIP_MAX } from "../scripts/zipguard.mjs";
+import { checkEntries, measureZip, SKILL_ZIP_MAX } from "../scripts/zipguard.mjs";
 import { parse as parseYaml } from "yaml";
 import { MAX_FILE_BYTES } from "../shared/fileproc/types";
 import { db, DATA_DIR } from "./authstore";
@@ -248,6 +248,7 @@ export async function parseUpload(filename: string, buf: Buffer, opts: { pick?: 
     return parseEntries([{ path: "SKILL.md", data: buf }], warnings);
   }
   if (buf.length > maxZip) fail(`File zip quá lớn (${(buf.length / 1048576).toFixed(1)}MB, tối đa ${maxZip / 1048576}MB)`);
+  try { checkEntries(buf); } catch { fail("Gói có quá nhiều tệp. Hãy bỏ bớt rồi tải lên lại."); }
   let zip: JSZip;
   // JSZip tự chuẩn hóa ".." nên phải kiểm tra tên gốc ngay lúc đọc.
   let unsafe = "";

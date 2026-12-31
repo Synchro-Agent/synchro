@@ -16,9 +16,9 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "synchro-races-"));
 Object.assign(process.env, { DATA_DIR: path.join(tmp, "data"), DATA_KEY: "k", SYNCHRO_MIN_FREE_MB: "1",
   SYNCHRO_PARSE_WAIT_MS: "300" });
 fs.mkdirSync(process.env.DATA_DIR, { recursive: true });
-const { "fileproc/staged": S, fileproc: F, "fileproc/owners": O, "fileproc/sandbox": X, purge: P, authstore: A,
-  "shared/fileproc/chunks": C } = await loadTs(["fileproc/staged", "fileproc", "fileproc/owners", "fileproc/sandbox",
-  "purge", "authstore", "shared/fileproc/chunks"]);
+const { "fileproc/staged": S, fileproc: F, "fileproc/owners": O, "fileproc/sandbox": X, purge: P, skillstore: K,
+  authstore: A, "shared/fileproc/chunks": C } = await loadTs(["fileproc/staged", "fileproc", "fileproc/owners", "fileproc/sandbox",
+  "purge", "skillstore", "authstore", "shared/fileproc/chunks"]);
 const user = (n) => A.createUser({ email: `${n}@races.test`, name: n, verified: true }).id;
 const uid = user("a"), other = user("b"), gone = user("c");
 const ROOT = path.join(process.cwd(), ".cache", "uploads"), FILES = path.join(process.cwd(), ".cache", "files");
@@ -182,7 +182,40 @@ try {
   await Promise.all(busy);
   ok(typeof words === "string" && words.includes("Một dòng chữ."), "đọc được khi tới lượt", String(words));
 
-  console.log("9. Lỗi đĩa không lộ đường dẫn của máy chủ");
+  console.log("9. Gói skill lớn: lần lượt, không cùng nằm hết trong bộ nhớ");
+  let inside = 0, most = 0;
+  const pack = (who, size) => S.withPack(who, { size, arrayBuffer: async () => new ArrayBuffer(8) }, async () => {
+    inside++; most = Math.max(most, inside);
+    await sleep(30);
+    inside--;
+  });
+  await Promise.all([uid, uid, other, other, "u3", "u4"].map((who) => pack(who, 90 * MB)));
+  ok(most === 2, "cả máy hai gói cùng lúc", most);
+  const hold = pack(uid, 90 * MB);
+  const full7 = await Promise.allSettled(Array.from({ length: 8 }, () => pack(uid, 90 * MB)));
+  await hold;
+  ok(full7.some((x) => x.reason?.status === 429) && full7.every((x) => !x.reason || x.reason.status === 429),
+    "gửi dồn dập: báo thử lại, không phải lỗi máy chủ", full7.map((x) => String(x.reason)));
+
+  // Hơn một triệu mục rỗng trong 96 MB (zip64): mở bằng thư viện là 1,5 GB bộ nhớ và ba giây máy chủ đứng hình.
+  const n = 1_100_000, L = 38, D = 54, at = n * (L + D), bomb = Buffer.alloc(at + 98);
+  for (let i = 0; i < n; i++) {
+    const name = i.toString(36).padStart(8, "0"), l = i * L, c2 = n * L + i * D;
+    bomb.writeUInt32LE(0x04034b50, l); bomb.writeUInt16LE(8, l + 26); bomb.write(name, l + 30);
+    bomb.writeUInt32LE(0x02014b50, c2); bomb.writeUInt16LE(8, c2 + 28); bomb.writeUInt32LE(l, c2 + 42);
+    bomb.write(name, c2 + 46);
+  }
+  bomb.writeUInt32LE(0x06064b50, at); bomb.writeBigUInt64LE(44n, at + 4);
+  [n, n, n * D, n * L].forEach((v, i) => bomb.writeBigUInt64LE(BigInt(v), at + 24 + i * 8));
+  bomb.writeUInt32LE(0x07064b50, at + 56); bomb.writeBigUInt64LE(BigInt(at), at + 64); bomb.writeUInt32LE(1, at + 72);
+  bomb.writeUInt32LE(0x06054b50, at + 76); bomb.fill(0xff, at + 84, at + 96);
+  const m0 = process.memoryUsage().rss, t0 = Date.now();
+  e = await err(() => K.parseUpload("bom.zip", bomb, {}));
+  const spent = Date.now() - t0, grew = (process.memoryUsage().rss - m0) / MB;
+  ok(/quá nhiều tệp/.test(e?.message) && spent < 1500 && grew < 300, "zip hơn một triệu mục: từ chối trước khi mở",
+    { e: String(e), spent, grew });
+
+  console.log("10. Lỗi đĩa không lộ đường dẫn của máy chủ");
   const odd = await full(uid, "loi.bin", crypto.randomBytes(9 * MB));
   await S.finishUpload(uid, odd, async () => fs.readFileSync(path.join(process.cwd(), "khong-co-tep")));
   const bad = await wait(uid, odd);

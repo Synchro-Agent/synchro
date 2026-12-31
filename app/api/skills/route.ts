@@ -1,6 +1,6 @@
 import { ensureStudioTags, listSkills, previewSkill, publicSkill, saveSkill, skillErr, SkillError } from "../../../server/skillstore";
-import { current, featureGate } from "../../../server/authstore";
-import { stagedForm } from "../../../server/fileproc/staged";
+import { AuthError, current, featureGate } from "../../../server/authstore";
+import { stagedForm, withPack } from "../../../server/fileproc/staged";
 import { route } from "../../../server/route";
 import { refining } from "../../../server/skillstudio";
 import { timed } from "../../../server/servertiming";
@@ -26,10 +26,15 @@ export const POST = route({ feature: "skills", limit: { key: "skills-post", max:
     done = staged.done;
     const f = fd.get("file");
     if (!(f instanceof File)) throw new SkillError("Chưa chọn file");
-    const buf = Buffer.from(await f.arrayBuffer());
     const pick = typeof fd.get("pick") === "string" ? String(fd.get("pick")) : undefined;
-    if (fd.get("dry")) return Response.json({ preview: await previewSkill(uid, f.name, buf, { pick }) });
-    const { skill, created } = await saveSkill(uid, f.name, buf, { pick });
-    return Response.json({ skill: publicSkill(skill), created, warnings: skill.warnings });
-  } catch (e) { return skillErr(e); } finally { await done(); }
+    return await withPack(uid, f, async (buf) => {
+      if (fd.get("dry")) return Response.json({ preview: await previewSkill(uid, f.name, buf, { pick }) });
+      const { skill, created } = await saveSkill(uid, f.name, buf, { pick });
+      return Response.json({ skill: publicSkill(skill), created, warnings: skill.warnings });
+    });
+  } catch (e) {
+    // Phiên tải lên đã bị dọn, máy chủ đang bận: lời báo dành cho người dùng, không phải lỗi máy chủ.
+    if (e instanceof AuthError) throw e;
+    return skillErr(e);
+  } finally { await done(); }
 });

@@ -15,10 +15,11 @@ import { AuthError } from "../authstore";
 import { diskLow, freeMB, MIN_FREE_MB } from "../diskfloor";
 import { isDraining, longJob } from "../drain";
 import { onTick } from "../tasks";
-import { PART_BYTES, partCount, partSize, STAGED_FIELD, type JobState,
+import { partCount, partSize, STAGED_FIELD, type JobState,
   type StagedRef } from "../../shared/fileproc/chunks";
-import { FileError, MAX_FILE_BYTES } from "../../shared/fileproc/types";
+import { FileError, IN_MEMORY_BYTES, MAX_FILE_BYTES } from "../../shared/fileproc/types";
 import { checkQuota } from "./owners";
+import { withPackSlot } from "./sandbox";
 
 const ROOT = () => path.join(process.cwd(), ".cache", "uploads");
 /** Đủ cho một tin 20 tệp, hay 25 đoạn mẫu của một giọng; nhiều hơn là script. Cả máy: 200 phiên là hàng chục người
@@ -113,8 +114,8 @@ export async function openUpload(uid: string, o: NewUpload): Promise<Opened> {
     throw new AuthError(`"${o.name}" vượt quá giới hạn ${MAX_FILE_BYTES / 1048576}MB.`, 413);
   }
   const all = active(), mine = all.filter((x) => x.meta.uid === uid);
-  const again = o.fresh ? undefined : mine.find(({ meta: m }) => m.name === o.name && m.size === o.size && m.mtime === (o.mtime ?? 0)
-    && m.use === o.use && m.raw === !!o.raw);
+  const again = o.fresh ? undefined : mine.find(({ meta: m }) => m.name === o.name && m.size === o.size
+    && m.mtime === (o.mtime ?? 0) && m.use === o.use && m.raw === !!o.raw);
   // full: đã ghép (đang đọc, hay tiến trình đọc dở đã dừng), không còn khúc nào để gửi, chỉ cần gọi ghép lại.
   if (again) {
     await touch(again.id);
@@ -203,8 +204,8 @@ async function takePart(uid: string, id: string, n: number, body: ReadableStream
     // Khúc cũ tới muộn sau khi đã ghép: để lại thì lần đọc lại sau này ghép nhầm nó.
     if (joined()) throw new AuthError(DONE, 409);
     // Khúc đã nhận không bao giờ đổi. Nội dung khác nghĩa là một tệp khác cùng tên, cỡ và giờ sửa (hai thư mục cùng có
-    // "ban-ghi.wav"): nhận vào thì hai tệp trộn làm một mà không ai biết. Xét lại sau khi đặt tên, cho hai khúc khác nhau
-    // tới cùng lúc.
+    // "ban-ghi.wav"): nhận vào thì hai tệp trộn làm một mà không ai biết. Xét lại sau khi đặt tên, cho hai khúc
+    // khác nhau tới cùng lúc.
     const mine = `${n}-${sum}`;
     const twin = async () => (await readdir(dir)).some((f) => f.startsWith(`${n}-`) && f !== mine);
     if (await twin()) throw new AuthError(TWIN, 412);
@@ -236,7 +237,8 @@ async function join(id: string, meta: Meta): Promise<{ file: string; sha1: strin
   // Tiến trình trước ghép xong (chỉ khi đó các khúc mới bị xóa) rồi dừng giữa lúc đọc: dùng lại bản ghép.
   if (parts.size < total && existsSync(file) && statSync(file).size === meta.size) return hashed(file);
   for (let n = 0; n < total; n++) if (!parts.has(n)) throw new AuthError("Tệp chưa tải lên đủ. Hãy thử lại.", 409);
-  const tmp = path.join(dir, `j-${randomBytes(6).toString("hex")}`), h = createHash("sha1"), out = await open(tmp, "wx");
+  const tmp = path.join(dir, `j-${randomBytes(6).toString("hex")}`), h = createHash("sha1");
+  const out = await open(tmp, "wx");
   let size = 0;
   try {
     for (let n = 0; n < total; n++) {
@@ -360,6 +362,16 @@ onTick("upload-sweep", (now) => {
   sweptAt = now;
   void sweepUploads(now).catch((e) => console.error("[upload] không dọn được phiên cũ", e));
 });
+
+/** Đọc cả gói zip vào bộ nhớ rồi chạy work; gói lớn thì lần lượt, kẻo vài gói 100 MB cùng lúc ăn hết RAM máy chủ. */
+export async function withPack<T>(uid: string, f: File, work: (buf: Buffer) => Promise<T>): Promise<T> {
+  const run = async () => work(Buffer.from(await f.arrayBuffer()));
+  if (f.size <= IN_MEMORY_BYTES) return run();
+  return withPackSlot(uid, run).catch((e) => {
+    if (e instanceof FileError) throw new AuthError(e.message, 429);
+    throw e;
+  });
+}
 
 /**
  * Biểu mẫu có thể kèm tệp đã gửi trước theo khúc (ui/chunkup.ts stageForm): trả lại đúng biểu mẫu như khi gửi một

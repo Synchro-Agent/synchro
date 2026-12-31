@@ -8,7 +8,8 @@ export const runtime = "nodejs";
 
 /**
  * Mở phiên gửi tệp theo khúc: { name, type, size, mtime, raw, use, feature, fresh } → { id, have, full }. have: các
- * khúc máy chủ đã có và mã băm. fresh: không dùng lại phiên dở. use "form": tệp của một biểu mẫu khác (skill, Speech…), feature là tính năng của biểu mẫu đó.
+ * khúc máy chủ đã có và mã băm. fresh: không dùng lại phiên dở. use "form": tệp của một biểu mẫu khác (skill,
+ * Speech…), feature là tính năng của biểu mẫu đó.
  */
 export const POST = route({ json: true }, async ({ req, user }) => {
   const b = await bodyOf(req);

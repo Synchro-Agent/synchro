@@ -59,8 +59,8 @@ const NEEDS_TOOL_EXT = /\.(heic|heif|doc|xls|ppt|rtf)$/i;
 const inflight = ((globalThis as unknown as { __synchroFileInflight?: Map<string, Promise<void>> }).__synchroFileInflight ??= new Map());
 
 // signal: yêu cầu tải lên của người gửi; người gửi bỏ đi thì các việc còn đang chờ lượt (chép lời, OCR, Office cũ) rời hàng và không chạy.
-// live: tệp gửi theo khúc đã bị hủy hoặc chủ của nó vừa bị xóa thì trả false, không cất gì vào kho. Khác với signal: đóng tab
-// giữa lúc chép lời thì kết quả vẫn được cất, lần gửi lại không tốn credit nữa.
+// live: tệp gửi theo khúc đã bị hủy hoặc chủ của nó vừa bị xóa thì trả false, không cất gì vào kho. Khác với signal:
+// đóng tab giữa lúc chép lời thì kết quả vẫn được cất, lần gửi lại không tốn credit nữa.
 type Opts = { raw?: boolean; signal?: AbortSignal; live?: () => boolean };
 const stillWanted = (o: Opts, name: string) => {
   if (o.live && !o.live()) throw new FileError(`Đã hủy tải lên "${name}".`);

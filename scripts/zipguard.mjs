@@ -7,6 +7,19 @@ export const ZIP_MAX_ENTRIES = 20_000;
 // Gói skill / repo tải lên: nhiều tệp hơn tài liệu văn phòng, nhưng vẫn có trần để một tệp 100 MB không giải nén thành vài GB.
 export const SKILL_ZIP_MAX = 400 * 1048576;
 
+/** Số mục của một gói skill / repo. */
+export const SKILL_ZIP_ENTRIES = 100_000;
+const CENTRAL = Buffer.from([0x50, 0x4b, 1, 2]);
+/** Gọi TRƯỚC JSZip.loadAsync ở máy chủ web: thư viện tạo một đối tượng cho mỗi mục ngay khi mở, nên một zip 100 MB toàn
+ * mục rỗng (hơn một triệu mục) ngốn 1,5 GB bộ nhớ và chặn máy chủ vài giây trước khi measureZip kịp đếm. Mỗi mục phải
+ * có một chữ ký trong danh mục, nên đếm chữ ký không bao giờ ra ít hơn số mục thật. */
+export function checkEntries(buf, max = SKILL_ZIP_ENTRIES) {
+  let n = 0;
+  for (let at = buf.indexOf(CENTRAL); at >= 0; at = buf.indexOf(CENTRAL, at + 4)) {
+    if (++n > max) throw new ZipTooBig("zip");
+  }
+}
+
 const files = (zip) => Object.values(zip.files).filter((f) => !f.dir);
 
 /** Đọc một tệp trong zip, dừng khi đủ cap byte (trả phần đã đọc, cut = true) hoặc khi vượt budget.left (ném ZipTooBig). cap âm: chỉ đếm. */
