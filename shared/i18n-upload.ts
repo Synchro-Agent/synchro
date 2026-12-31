@@ -23,6 +23,19 @@ export const UPLOAD_VI2EN: Record<string, string> = {
   "Các PDF của tin này cộng lại quá nặng để gửi nguyên: model đọc phần chữ của một số tệp.":
     "The PDFs in this message are too heavy together to send whole: the model reads only the text of some of them.",
   "Đang đọc tệp…": "Reading the file…",
+  // Đưa tệp vào cây tệp của phiên Levitate.
+  "Tải tệp lên": "Upload files",
+  "Đang lưu vào phiên…": "Saving to the session…",
+  "Đã đưa lên {n} tệp": "{n} files uploaded",
+  "Chưa đưa lên được {names}: {why}": "Could not upload {names}: {why}",
+  "Tệp quá lớn (tối đa 100 MB).": "The file is too large (100 MB at most).",
+  "Không đọc được tệp vừa thả.": "Couldn't read the dropped files.",
+  "Tên tệp không hợp lệ.": "Invalid file name.",
+  "Đã có quá nhiều tệp trùng tên này.": "Too many files already have this name.",
+  "Không có thư mục này trong phiên.": "This folder doesn't exist in the session.",
+  "Workspace không nhận được tệp này. Hãy thử lại.": "The workspace couldn't take this file. Try again.",
+  "Tệp dài {mb} MB: ở đây chỉ hiện 2 MB đầu và không sửa được. Tệp trong phiên vẫn nguyên vẹn.":
+    "This file is {mb} MB: only its first 2 MB are shown here, read-only. The file in the session is complete.",
 };
 
 export const UPLOAD_RULES_EN: [RegExp, (m: RegExpMatchArray) => string][] = [

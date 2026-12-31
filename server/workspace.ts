@@ -2,9 +2,9 @@
 // Mỗi người dùng một container; mỗi phiên Synchro Code một thư mục /home/user/work/s<id>.
 import "server-only";
 import crypto from "node:crypto";
+import { openAsBlob } from "node:fs";
 import http from "node:http";
 import https from "node:https";
-import { open } from "node:fs/promises";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { appUrl, AuthError, can, deniedMsg, type UserRow } from "./authstore";
@@ -109,20 +109,16 @@ export async function fsop<T = Record<string, unknown>>(u: string, d: string, op
 
 // Ghi tệp nhị phân vào thư mục phiên: từng khúc 12 MB (base64 qua stdin), dưới giới hạn 30 MB mỗi yêu cầu của dịch vụ workspace.
 const PUT_JS = 'const fs=require("fs"),p=require("path");const[f,m]=process.argv.slice(1);let b="";process.stdin.setEncoding("utf8");process.stdin.on("data",c=>b+=c).on("end",()=>{fs.mkdirSync(p.dirname(f),{recursive:true});(m==="a"?fs.appendFileSync:fs.writeFileSync)(f,Buffer.from(b,"base64"))})';
-/** file: đường dẫn tệp trên đĩa, mỗi lần chỉ đọc một khúc. */
-export async function putFile(u: string, d: string, rel: string, file: string) {
-  const p = cleanPath(rel), CH = 12 * 1048576, fh = await open(file, "r");
-  try {
-    const { size } = await fh.stat(), part = Buffer.alloc(Math.min(CH, size));
-    for (let i = 0; i === 0 || i < size; i += CH) {
-      const { bytesRead } = await fh.read(part, 0, part.length, i);
-      const stdin = part.subarray(0, bytesRead).toString("base64");
-      const r = await exec(u, d, { argv: ["node", "-e", PUT_JS, p, i ? "a" : "w"], stdin, timeout: 120 });
-      if (r.code) {
-        throw new AuthError(`Không chép được ${p} vào workspace: ${(r.err || r.out).trim().slice(0, 200)}`, 500);
-      }
+/** file: đường dẫn tệp trên đĩa, hay tệp của một biểu mẫu (stagedForm). Mỗi lần chỉ đọc một khúc vào bộ nhớ. */
+export async function putFile(u: string, d: string, rel: string, file: string | Blob) {
+  const p = cleanPath(rel), CH = 12 * 1048576, src = typeof file === "string" ? await openAsBlob(file) : file;
+  for (let i = 0; i === 0 || i < src.size; i += CH) {
+    const stdin = Buffer.from(await src.slice(i, i + CH).arrayBuffer()).toString("base64");
+    const r = await exec(u, d, { argv: ["node", "-e", PUT_JS, p, i ? "a" : "w"], stdin, timeout: 120 });
+    if (r.code) {
+      throw new AuthError(`Không chép được ${p} vào workspace: ${(r.err || r.out).trim().slice(0, 200)}`, 500);
     }
-  } finally { await fh.close(); }
+  }
 }
 
 // Đường dẫn tương đối, không thoát ra ngoài thư mục phiên. Chấp nhận cả đường dẫn tuyệt đối trong thư mục phiên.
