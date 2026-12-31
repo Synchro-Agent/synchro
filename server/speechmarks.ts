@@ -2,7 +2,7 @@
 // bản nghe thử của một giọng, đưa qua máy chủ này để trình duyệt đo được nét giọng (CSP không cho nối thẳng ra ngoài).
 import "server-only";
 import { SpeechErr, audioOf, fmtOf, speechProviderList } from "./speechapi";
-import { allowPrivate } from "./safefetch";
+import { safeFetch } from "./safefetch";
 import { previewUrl } from "./speechvoices";
 import type { UserRow } from "./authstore";
 import type { Align, Segment } from "../shared/speech/marks";
@@ -50,8 +50,8 @@ const MAX_PREVIEW = 4 * 1048576;
 export async function sendPreview(u: UserRow, id: string): Promise<Response> {
   const url = await previewUrl(u, id);
   if (!url) throw new SpeechErr("Giọng này chưa có bản nghe thử.", 404);
-  if (!url.startsWith("https://") && !allowPrivate()) throw new SpeechErr("Giọng này chưa có bản nghe thử.", 404);
-  const r = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(20_000) }).catch((e: Error) => {
+  // Địa chỉ do hãng ghi, giọng Thư viện thì do người lạ góp: đi qua lớp chặn địa chỉ nội bộ, không theo chuyển hướng.
+  const r = await safeFetch(url, { noFollow: true, maxBytes: MAX_PREVIEW }).catch((e: Error) => {
     console.warn("[speech] bản nghe thử:", id, e.message);
     throw new SpeechErr("Chưa tải được bản nghe thử.", 502, "net");
   });
@@ -61,11 +61,6 @@ export async function sendPreview(u: UserRow, id: string): Promise<Response> {
     void r.body?.cancel().catch((e: Error) => console.debug("[speech] bỏ bản nghe thử:", e.message));
     throw new SpeechErr("Chưa tải được bản nghe thử.", 502);
   }
-  let size = 0;
-  const cap = new TransformStream<Uint8Array, Uint8Array>({ transform(b, c) {
-    size += b.length;
-    if (size > MAX_PREVIEW) c.error(new Error("preview > 4 MB")); else c.enqueue(b);
-  } });
-  return new Response(r.body.pipeThrough(cap), { headers: { "content-type": /^audio\//.test(type) ? type : "audio/mpeg",
+  return new Response(r.body, { headers: { "content-type": /^audio\//.test(type) ? type : "audio/mpeg",
     "cache-control": "private, max-age=604800", "x-content-type-options": "nosniff" } });
 }

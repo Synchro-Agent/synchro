@@ -189,8 +189,13 @@ net.hook = (q) => (q.url.includes("/_preview/")
   ? new Response(new Uint8Array(9), { headers: { "content-type": "audio/wav" } })
   : null);
 r = await call(A, "GET", `preview?voice=${RACHEL}`);
-ok(r.s === 200 && sent.some((q) => q.url.includes(`/_preview/${RACHEL}`) && q.redirect === "error"),
-  "bản nghe thử qua máy chủ, không theo chuyển hướng", r.s);
+ok(r.s === 200 && sent.some((q) => q.url.includes(`/_preview/${RACHEL}`)), "bản nghe thử qua máy chủ", r.s);
+net.hook = (q) => (q.url.includes("/_preview/")
+  ? new Response(null, { status: 302, headers: { location: "http://169.254.169.254/latest/meta-data" } })
+  : null);
+clear();
+r = await call(A, "GET", `preview?voice=${RACHEL}`);
+ok(r.s === 502 && !sent.some((q) => q.url.includes("169.254")), "bản nghe thử không theo chuyển hướng", r.s);
 net.hook = null;
 ok((await call(A, "GET", "preview?voice=https%3A%2F%2Fexample.com%2Fa.mp3")).s === 404,
   "không nhận địa chỉ từ người gọi");
