@@ -43,7 +43,7 @@ ok(/x\.timeout\s*=\s*(?:av \? AV_TIMEOUT_MS : )?120_?000/.test(fsrc), "XHR có t
 ok(/AV_TIMEOUT_MS = 16 \* 60_000/.test(fsrc), "tệp ghi âm / video chờ tối đa 16 phút (lâu hơn hàng chờ chép lời 10 phút + một lần chép lời)");
 ok(/x\.ontimeout\s*=/.test(fsrc), "có xử lý ontimeout");
 ok(/export const fileKey\s*=\s*\(f: File\)\s*=>\s*`\$\{f\.name\}\|\$\{f\.size\}\|\$\{f\.lastModified\}`/.test(fsrc), "fileKey = tên|cỡ|lần sửa cuối");
-ok(fsrc.indexOf("f.size > MAX_FILE_BYTES") >= 0 && fsrc.indexOf("f.size > MAX_FILE_BYTES") < fsrc.indexOf("pdfThumb(f).then"), "kiểm tra 30MB đứng TRƯỚC khi dựng ảnh thu nhỏ PDF");
+ok(fsrc.indexOf("f.size > MAX_FILE_BYTES") >= 0 && fsrc.indexOf("f.size > MAX_FILE_BYTES") < fsrc.indexOf("pdfThumb(f).then"), "kiểm tra cỡ tệp đứng TRƯỚC khi dựng ảnh thu nhỏ PDF");
 
 console.log(`\n${pass}/${pass + fail} đạt`);
 process.exit(fail ? 1 : 0);
