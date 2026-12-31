@@ -95,6 +95,9 @@ html[data-code-space]:not(#_) .cs-q-l>.cs-q-o{padding-inline:8px!important;borde
 .cs-q-done{align-self:flex-start;max-width:100%;font-size:13px;color:var(--muted-foreground)}
 .cs-q-done>button{display:flex;align-items:center;gap:6px;max-width:100%;padding:4px 0;border:0;background:none;
   color:inherit;font:inherit;text-align:left;cursor:pointer}
+/* Lượt xong thì Prism thêm lề cho nút này: giữ sẵn một lề ở mọi lúc và lùi ra đúng bằng lề, chữ không xê khỏi cột. */
+html[data-code-space]:not(#_) .cs-q-done>button{padding:4px 6px!important;margin:0 -6px!important;
+  max-width:calc(100% + 12px)}
 .cs-q-done>button span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cs-q-done b{font-weight:400;color:var(--foreground)}
 .cs-q-done>button svg{flex:none;transition:transform .15s}
