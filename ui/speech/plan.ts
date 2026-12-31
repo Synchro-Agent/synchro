@@ -18,13 +18,16 @@ export async function api<T = Record<string, unknown>>(path: string, init: Reque
   if (!r.ok) {
     // budget: vừa chạm hạn mức (của riêng mình hoặc chung của máy chủ): đọc lại để số credit ở đầu trang về đúng, không còn hiện số cũ.
     if (j.code === "plan" || j.code === "budget") void refreshPlan(false);
-    throw new SpeechError(j.error ?? (r.status === 413 ? "Tệp quá lớn để tải lên (tối đa 40 MB). Dán liên kết thay vì tải lên." : `Lỗi ${r.status}`), j.code, r.status);
+    throw new SpeechError(j.error ?? (r.status === 413 ? "Tệp quá lớn để tải lên (tối đa 100 MB). Dán liên kết thay vì tải lên." : `Lỗi ${r.status}`), j.code, r.status);
   }
   if (j.credits) setCredits(j.credits);
   return j;
 }
 export const post = <T = Record<string, unknown>>(op: string, body: unknown) => api<T>(op, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-export const postForm = <T = Record<string, unknown>>(op: string, fd: FormData) => api<T>(op, { method: "POST", body: fd });
+export async function postForm<T = Record<string, unknown>>(op: string, fd: FormData): Promise<T> {
+  const { stageForm } = await import("../chunkup");
+  return api<T>(op, { method: "POST", body: await stageForm(fd, "speech") });
+}
 export const del = (op: string, id: string) => api(`${op}?id=${encodeURIComponent(id)}`, { method: "DELETE" });
 
 // ---- gói dùng chung (một lần quét cho cả trang) ----

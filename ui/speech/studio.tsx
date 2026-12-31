@@ -105,7 +105,7 @@ function Dub({ say }: { say: (m: string) => void }) {
   return (
     <div className="sp-two">
       <div className="sp-card">
-        <Drop title="Thả video hoặc âm thanh cần lồng tiếng" sub="MP4, MOV, MP3, WAV… tối đa 40 MB khi tải lên" accept="audio/*,video/*" file={file} onFile={(f) => { setFile(f[0]); setUrl(""); }} say={say} />
+        <Drop title="Thả video hoặc âm thanh cần lồng tiếng" sub="MP4, MOV, MP3, WAV… tối đa 100 MB khi tải lên" accept="audio/*,video/*" file={file} onFile={(f) => { setFile(f[0]); setUrl(""); }} say={say} />
         <div className="sp-or"><span>hoặc dán liên kết</span></div>
         <input className="sp-input" value={url} onChange={(e) => { setUrl(e.target.value); if (e.target.value) setFile(null); }} placeholder="YouTube, TikTok, X, Vimeo, liên kết tệp…" aria-label="Liên kết video" />
         <Select id="db-src" label="Ngôn ngữ gốc" value={src} options={LANGS} onChange={setSrc} />
@@ -202,7 +202,7 @@ function Book({ say }: { say: (m: string) => void }) {
   return (
     <div className="sp-two">
       <div className="sp-card">
-        <Drop title="Thả sách hoặc tài liệu" sub="EPUB, PDF, DOCX, TXT, HTML · tối đa 40 MB" accept=".epub,.pdf,.docx,.txt,.html" file={file} onFile={(f) => setFile(f[0])} compact say={say} />
+        <Drop title="Thả sách hoặc tài liệu" sub="EPUB, PDF, DOCX, TXT, HTML · tối đa 100 MB" accept=".epub,.pdf,.docx,.txt,.html" file={file} onFile={(f) => setFile(f[0])} compact say={say} />
         <Field label="Người đọc"><VoiceChip v={v} onClick={() => setPick(true)} /></Field>
         <Select id="bk-q" label="Chất lượng" value={q} options={[["standard", "Chuẩn"], ["high", "Cao"], ["ultra", "Siêu cao"], ["ultra_lossless", "Không nén"]]} onChange={setQ} inline />
         <div className="sp-gen"><button className="btn dark sp-go" style={{ marginLeft: "auto" }} disabled={!file || !v || busy} onClick={go}>{busy ? <Spin /> : <I.Book size={16} />}Chuyển cả sách</button></div>

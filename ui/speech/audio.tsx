@@ -233,7 +233,7 @@ function VideoMusic({ say, onDone }: { say: (m: string) => void; onDone: (it: It
   };
   return (
     <div className="sp-card">
-      <Drop title="Thả video cần làm nhạc nền" sub="MP4, MOV, WEBM · tối đa 40 MB" accept="video/*" file={file} onFile={(f) => setFile(f[0])} say={say} />
+      <Drop title="Thả video cần làm nhạc nền" sub="MP4, MOV, WEBM · tối đa 100 MB" accept="video/*" file={file} onFile={(f) => setFile(f[0])} say={say} />
       <Field label="Mô tả thêm" hint="Không bắt buộc" htmlFor="vm-p"><textarea id="vm-p" className="sp-input ta" rows={3} value={p} onChange={(e) => setP(e.target.value)} placeholder="Ví dụ: nhạc tươi vui, cao trào ở cuối video" /></Field>
       <Field label="Phong cách" hint="Cách nhau bằng dấu phẩy" htmlFor="vm-t"><input id="vm-t" className="sp-input" value={tags} onChange={(e) => setTags(e.target.value)} placeholder="cinematic, piano, upbeat" /></Field>
       <Toggle checked={sfx} onChange={setSfx} label="Thêm tiếng động theo cảnh" hint="AI thêm hiệu ứng âm thanh khớp hành động trong video" />
@@ -257,7 +257,7 @@ function Stems({ say, onDone }: { say: (m: string) => void; onDone: (it: Item) =
   };
   return (
     <div className="sp-card">
-      <Drop title="Thả bài hát cần tách" sub="MP3, WAV, M4A · tối đa 40 MB" accept="audio/*" file={file} onFile={(f) => setFile(f[0])} say={say} />
+      <Drop title="Thả bài hát cần tách" sub="MP3, WAV, M4A · tối đa 100 MB" accept="audio/*" file={file} onFile={(f) => setFile(f[0])} say={say} />
       <Field label="Tách thành"><Seg label="Số stem" value={n} onChange={setN} items={[{ k: "2", label: "2 phần: giọng hát + nhạc" }, { k: "6", label: "6 phần: giọng, trống, bass, guitar, piano, khác" }]} /></Field>
       <div className="sp-gen"><span className="sp-muted">Kết quả là tệp ZIP gồm từng phần riêng</span><button className="btn dark sp-go" style={{ marginLeft: "auto" }} disabled={!file || busy} onClick={go}>{busy ? <Spin /> : <I.Layers size={16} />}{busy ? "Đang tách…" : "Tách stem"}</button></div>
       <ErrBox msg={err} />
@@ -287,7 +287,7 @@ export function IsolateTool({ say }: ToolProps) {
     <Wide>
       <Head tool="isolate" />
       <div className="sp-card sp-isolate">
-        <Drop title="Thả tệp âm thanh hoặc video vào đây" sub="Tối đa 40 MB · giữ lại giọng nói, bỏ nhạc nền và tiếng ồn" accept="audio/*,video/*" file={file} onFile={(f) => pick(f[0])} say={say} />
+        <Drop title="Thả tệp âm thanh hoặc video vào đây" sub="Tối đa 100 MB · giữ lại giọng nói, bỏ nhạc nền và tiếng ồn" accept="audio/*,video/*" file={file} onFile={(f) => pick(f[0])} say={say} />
         <div className="sp-gen"><Recorder say={say} label="Ghi âm" onDone={pick} />{on(plan, "music") && <span className="sp-muted">Muốn tách nhạc thành từng nhạc cụ? Dùng Nhạc → Tách stem.</span>}<button className="btn dark sp-go" style={{ marginLeft: "auto" }} disabled={!file || busy} onClick={go}>{busy ? <Spin /> : <I.ShieldCheck size={16} />}{busy ? "Đang lọc…" : "Lọc tạp âm"}</button></div>
         <ErrBox msg={err} />
         {res && (

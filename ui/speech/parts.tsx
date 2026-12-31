@@ -15,6 +15,7 @@ import { useApp, usePref, VOICE_RATE } from "../store";
 import { toSpeech, VI } from "../voiceflow";
 import { CAT_LABEL, LANGS, api, fmtDur, fmtNum, hueOf, micError, on, post, refreshPlan, reloadVoices, useMyVoices, usePlan, usePlanFailed, type Voice } from "./client";
 import { AGES, CATEGORIES, GENDERS } from "../../shared/speech/data";
+import { MAX_FILE_BYTES } from "../../shared/fileproc/types";
 import { Spinner } from "../spinner";
 import {
   AudioPlayer, clockPair, DURATION_EVENT, mediaDuration, saveAudioUrl, type AudioPlayerProps,
@@ -22,7 +23,7 @@ import {
 
 // Mức hoạt động khi đang phát (âm tiết và quãng nghỉ), dùng chung cho các quả cầu.
 const talking = () => { const t = performance.now() / 1000; return Math.max(0, Math.sin(t * 0.85) + 0.35) * (0.12 + Math.max(0, Math.sin(t * 9.3 + Math.sin(t * 2.1))) ** 2 * 0.6); };
-export const MAX_UPLOAD = 40 * 1024 * 1024;
+export const MAX_UPLOAD = MAX_FILE_BYTES;
 
 export function Seg<T extends string>({ items, value, onChange, label, small }: { items: { k: T; label: string }[]; value: T; onChange: (v: T) => void; label: string; small?: boolean }) {
   const ref = useStripActive<HTMLDivElement>(value);

@@ -453,7 +453,7 @@ function Pvc({ say, done }: { say: (m: string) => void; done: () => void }) {
     <>
       <div className="sp-clone">
         <div className="sp-card sp-clone-l">
-          <Drop title="Tải tệp âm thanh mẫu lên" sub="Một người nói, ít tạp âm · tối đa 40 MB mỗi lần tải" accept="audio/*,video/*" multiple say={say} onFile={add} />
+          <Drop title="Tải tệp âm thanh mẫu lên" sub="Một người nói, ít tạp âm · tối đa 100 MB mỗi lần tải" accept="audio/*,video/*" multiple say={say} onFile={add} />
           {step === 0 && <><div className="sp-or"><span>hoặc ghi âm trực tiếp</span></div><ScriptRecorder say={say} max={600} onDone={(f) => void add([f])} /></>}
           <SampleList samples={samples} setSamples={setSamples} />
         </div>

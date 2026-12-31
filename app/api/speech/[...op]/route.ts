@@ -15,6 +15,8 @@ const mp3Sec = (bytes: number) => (bytes * 8) / 128_000;
 // Độ tăng credit của gói quanh lần gọi được nhận tới cap × ước lượng (spentMeasured): Nhạc đã đo trên bản thật (12,5 credit/giây) nên chỉ chừa 50%;
 // Tách stem mới có giá tạm nên chừa rộng hơn; Nhạc cho video chưa có giá nào đo được nên không chặn.
 const MEASURE_CAP = { music: 1.5, stems: 4, video: Infinity };
+import { stagedForm } from "../../../../server/fileproc/staged";
+import { MAX_FILE_BYTES } from "../../../../shared/fileproc/types";
 import { longJob } from "../../../../server/drain";
 import { quickCall } from "../../../../server/ai/anymodel";
 import { timed } from "../../../../server/servertiming";
@@ -24,7 +26,7 @@ export const dynamic = "force-dynamic";
 
 // Speech (ElevenLabs): một đường API cho mọi công cụ. Khóa ElevenLabs nằm ở máy chủ; trình duyệt chỉ nhận âm thanh, chữ và khóa tạm.
 type Ctx = { params: Promise<{ op: string[] }> };
-const MB = 1024 * 1024, MAX_UP = 40 * MB;
+const MB = 1024 * 1024, MAX_UP = MAX_FILE_BYTES;
 const str = (v: unknown, max = 200) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 const num = (v: unknown, lo: number, hi: number, d: number) => { if (v === null || v === undefined || v === "") return d; const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
 const bool = (v: unknown, d = false) => (v === undefined || v === null || v === "" ? d : v === true || v === "true" || v === "1" || v === 1);
@@ -481,7 +483,7 @@ async function ivc(form: FormData) {
   if (!name) throw new SpeechErr("Đặt tên cho giọng.");
   const files = form.getAll("files").filter((f): f is File => f instanceof File && f.size > 0).slice(0, 25);
   if (!files.length) throw new SpeechErr("Thêm ít nhất một đoạn âm thanh mẫu.");
-  for (const f of files) if (f.size > 10 * MB) throw new SpeechErr(`Mẫu "${f.name}" lớn hơn 10 MB.`);
+  for (const f of files) if (f.size > 10 * MB) throw new SpeechErr(`Mẫu "${f.name}" lớn hơn 10 MB (ElevenLabs chỉ nhận mẫu giọng tới cỡ này).`);
   const fd = new FormData();
   fd.set("name", name);
   for (const f of files) fd.append("files", f, f.name);
@@ -781,7 +783,14 @@ async function POSTrun(req: Request, u: UserRow, op: string[]) {
     return saveNames(u, (await bodyOf(req)) as Record<string, unknown>);
   }
   const isForm = (req.headers.get("content-type") ?? "").includes("multipart/form-data");
-  const form = isForm ? await req.formData().catch(() => { throw new SpeechErr("Không đọc được tệp tải lên (tệp quá lớn hoặc bị ngắt giữa chừng)."); }) : null;
+  const staged = isForm ? await stagedForm(req, u.id).catch((e) => {
+    if (e instanceof AuthError) throw new SpeechErr(e.message, e.status);
+    throw new SpeechErr("Không đọc được tệp tải lên (tệp quá lớn hoặc bị ngắt giữa chừng).");
+  }) : null;
+  try { return await POSTform(req, u, op, staged?.form ?? null); } finally { await staged?.done(); }
+}
+async function POSTform(req: Request, u: UserRow, op: string[], form: FormData | null) {
+  const key = op.join("/"), isForm = !!form;
   const b = isForm ? {} : ((await bodyOf(req)) as Record<string, unknown>);
   await gateVoices(u, voiceIds(b, form));
   if (/^(ivc|voices\/save|pvc\/create)$/.test(key) && !isAdmin(u) && ownedVoices(u.id) >= MAX_OWN_VOICES) throw new SpeechErr(`Mỗi tài khoản giữ tối đa ${MAX_OWN_VOICES} giọng riêng. Hãy xóa bớt một giọng rồi tạo lại.`, 403);
