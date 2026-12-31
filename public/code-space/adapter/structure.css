@@ -107,7 +107,8 @@ html[data-code-space],html[data-code-space] body{height:100%;overflow:hidden;bac
 .cs-row>.cs-dot{left:7px}
 /* Prism đặt vòng quay ở position:relative cho mọi nơi; trong hàng phiên nó phải rời dòng chữ để tên không thụt vào. */
 html[data-code-space] .cs-row>.cs-spin{left:3px;position:absolute!important}
-html[data-code-space]:not(#_) .cs-row:has(>:is(.cs-spin,.cs-dot))::before{display:none!important}
+html[data-code-space]:not(#_) .cs-row:has(>:is(.cs-spin,.cs-dot))::before,
+html[data-code-space]:not(#_) .cs-row:has(>:is(.cs-spin,.cs-dot))::after{display:none!important}
 /* Prism tự vẽ vòng quay của hàng phiên: bỏ viền của chủ nhà để không thành hai vòng lồng nhau lệch cỡ. */
 html[data-ag-cs-style] .cs-row>.cs-spin{border:0}
 .cs-row-acts{display:none;gap:2px;margin:-2px 0}
@@ -401,6 +402,10 @@ html:is([data-ag-cs-theme="light"],[data-theme="light"]:not([data-ag-cs-theme]))
   .cs-chip[data-testid="cs-mode-trigger"]>:is(.cs-chip-t,.cs-chip-t+svg){display:none}
 :is(.cs-foot-r:is([data-yield="3"],[data-yield="4"]),.agy-composer-footer[data-t~="2"])
   .cs-chip[data-testid="permissions-selector-trigger"]>:is(.cs-chip-t,.cs-chip-t+svg){display:none}
+/* Chế độ mặc định không cần nói: cạnh nó, mức của model và quyền cũng ghi Tự động, ba chữ giống nhau trên một hàng.
+   Biểu tượng vẫn mở menu; đổi sang chế độ khác thì tên chế độ hiện ra. */
+.cs-chip[data-testid="cs-mode-trigger"][data-mode="auto"]{padding:0 8px}
+.cs-chip[data-testid="cs-mode-trigger"][data-mode="auto"]>:is(.cs-chip-t,.cs-chip-t+svg){display:none}
 /* Có cụm số đo thì ngữ cảnh và mức dùng đã nằm trong cụm đó: hai vòng nhường chỗ cho tên model và chuyển vào menu ⋮. */
 .agy-composer-footer>#ag-prism-pulse-bar~.cs-foot-r>
   .cs-pop-anchor:has(>[data-testid="cs-ctx-button"],>[data-testid="cs-usage-button"]){display:none!important}
