@@ -24,7 +24,7 @@ for (const c of login.headers.getSetCookie?.() ?? []) if (c.startsWith("synchro_
 if (!cookie) throw new Error("login failed");
 const MAC_CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const chromeBin = process.env.CHROME_PATH ?? (process.platform === "darwin" ? MAC_CHROME : "google-chrome");
-const chrome = spawn(chromeBin, ["--headless=new", `--remote-debugging-port=${CDP}`, `--user-data-dir=${PROF}`,
+const chrome = spawn(chromeBin, ["--headless=new", "--mute-audio", `--remote-debugging-port=${CDP}`, `--user-data-dir=${PROF}`,
   "--window-size=1440,900", "--no-first-run", "--no-default-browser-check", "about:blank"], { stdio: "ignore" });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let ver;

@@ -41,7 +41,7 @@ export async function ownChrome(name, args = []) {
   const wipe = () => rmSync(prof, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   wipe();
   const chrome = spawn(process.env.CHROME_PATH ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-    ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${prof}`, "--window-size=1440,900",
+    ["--headless=new", "--mute-audio", "--remote-debugging-port=0", `--user-data-dir=${prof}`, "--window-size=1440,900",
       "--no-first-run", "--no-default-browser-check", ...args, "about:blank"], { stdio: "ignore" });
   const kill = () => chrome.kill("SIGKILL");
   process.once("exit", kill);
@@ -77,7 +77,7 @@ export async function openChrome({ base, port = 9360, name = "r9", shots, args =
     writeFileSync(`${PROF}/Default/Preferences`, JSON.stringify(prefs));
   }
   const chrome = spawn(process.env.CHROME_PATH ?? (process.platform === "darwin" ? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" : "google-chrome"),
-    ["--headless=new", `--remote-debugging-port=${port}`, `--user-data-dir=${PROF}`, "--window-size=1440,900", "--no-first-run", "--no-default-browser-check", "--hide-scrollbars",
+    ["--headless=new", "--mute-audio", `--remote-debugging-port=${port}`, `--user-data-dir=${PROF}`, "--window-size=1440,900", "--no-first-run", "--no-default-browser-check", "--hide-scrollbars",
       ...args], { stdio: "ignore" });
   let ver; for (let i = 0; i < 60 && !ver; i++) { await sleep(200); ver = await fetch(`http://127.0.0.1:${port}/json/version`).then((r) => r.json()).catch(() => null); }
   if (!ver) { chrome.kill(); throw new Error("Chrome không mở được"); }

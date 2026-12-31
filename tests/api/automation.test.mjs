@@ -202,7 +202,7 @@ else {
   const code = (await a("POST", "/api/browser/ext", { op: "code" })).j;
   const PROFILE = path.resolve("data-mock/ext-auto");
   fs.rmSync(PROFILE, { recursive: true, force: true });
-  const proc = spawn(process.execPath, ["tools/mock-extension.mjs", "--server", B, "--code", code.code, "--headless", "--quiet", "--profile", PROFILE], { stdio: ["ignore", "pipe", "inherit"] });
+  const proc = spawn(process.execPath, ["tools/mock-extension.mjs", "--server", B, "--code", code.code, "--headless", "--mute-audio", "--quiet", "--profile", PROFILE], { stdio: ["ignore", "pipe", "inherit"] });
   try {
     it = await until(async () => (await itemsOf(cj.id)).find((x) => x.status === "done" || x.status === "error"), 60_000);
     const ev = it ? (await a("GET", `/api/runs/${it.run}?json=1`)).j?.run?.events ?? [] : [];
