@@ -17,8 +17,8 @@ import { authorizeRejected, authorizeUrl, checkIssuer, discover, exchangeCode, m
 import { checkUrl, FetchBlocked, TempFail } from "./safefetch";
 import {
   annotate, appName, askOnlyTool, COMPOSIO, COMPOSIO_COLOR, cxLinkedKits, COMPOSIO_LINK_PROMPT, COMPOSIO_NAME,
-  COMPOSIO_PROMPT, CONNECT_URL, EXEC_TOOL, cxKnownPrompt, cxLearn, execKind, execPlan, invalidateSchemaCache, isMetaRead,
-  isSchemaRead, KEY_HEADER, keyOk, MANAGE_URL, maskKey, PROXY_TOOL, schemaCacheLookup, schemaCachePut, strictCall,
+  COMPOSIO_PROMPT, CONNECT_URL, EXEC_TOOL, cxKnownPrompt, cxLearn, execKind, execPlan, invalidateSchemaCache,
+  isMetaRead, isSchemaRead, KEY_HEADER, keyOk, MANAGE_URL, maskKey, PROXY_TOOL, schemaCacheLookup, schemaCachePut, strictCall,
 } from "./composio";
 import { actWords, isDraftAct, startsWrite } from "../shared/outact";
 import { ZAPIER, ZAPIER_PROMPT, ZAPIER_URL, zapAnnotate, zapAskOnly } from "./zapier";
@@ -929,7 +929,8 @@ export class ConnectorSession {
     return !readLike(ct.tool);
   }
   /** Lời gọi này đọc, soạn nháp, hay gửi / ghi ra ngoài (khóa gửi của Autopilot). Không chắc thì là gửi. Chặt hơn
-   *  mutating: tên bắt đầu bằng động từ gửi thì không tin máy chủ khai là chỉ đọc, connector tự thêm không có "nháp". */
+   *  mutating: tên bắt đầu bằng động từ gửi thì không tin máy chủ khai là chỉ đọc, connector tự thêm không có
+   *  "nháp". */
   outKind(name: string, input: unknown): "read" | "draft" | "send" {
     const ct = this.by.get(name);
     if (!ct) return "send";

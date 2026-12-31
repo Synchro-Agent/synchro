@@ -37,6 +37,14 @@ const parsed = (v: unknown): Rec | null => {
   try { return obj(JSON.parse(v)); } catch { return null; }
 };
 
+// Tệp kèm dạng đối tượng: tên, đường dẫn và địa chỉ là thứ người duyệt cần đọc; không có thì để nguyên tham số.
+function fileText(v: unknown): string | null {
+  const one = (x: unknown) => (typeof x === "string" ? x : Object.entries(obj(x) ?? {})
+    .filter(([k, y]) => /name|url|path|key/i.test(k) && typeof y === "string" && y).map(([, y]) => y).join(" · "));
+  const all = (Array.isArray(v) ? v : [v]).map(one);
+  return all.every(Boolean) ? all.join(", ") : null;
+}
+
 function fieldsOf(args: Rec, at: (string | number)[]): SendField[] {
   const out: SendField[] = [];
   for (const [k, v] of Object.entries(args)) {
@@ -46,7 +54,8 @@ function fieldsOf(args: Rec, at: (string | number)[]): SendField[] {
     const list = Array.isArray(v) && v.length > 0 && v.every((x) => typeof x === "string");
     const plain = typeof v === "string" || list;
     out.push({ key, name: k, path, value: list ? (v as string[]).join(", ") : typeof v === "string" ? v
-      : JSON.stringify(v), ...(list ? { list } : {}), ...(!plain || key === "files" ? { fixed: true } : {}) });
+      : (key === "files" && fileText(v)) || JSON.stringify(v),
+      ...(list ? { list } : {}), ...(!plain || key === "files" ? { fixed: true } : {}) });
   }
   return out.sort((a, b) => ORDER.indexOf(a.key) - ORDER.indexOf(b.key));
 }

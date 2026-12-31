@@ -12,7 +12,7 @@ const names = (): Record<string, string> => ({
   to: trc("Gửi tới", "autopilot"), cc: trc("Đồng gửi Cc", "autopilot"), bcc: trc("Gửi ẩn Bcc", "autopilot"),
   subject: trc("Tiêu đề", "autopilot"), body: trc("Nội dung", "autopilot"), files: trc("Tệp kèm", "autopilot"),
   when: trc("Thời gian", "autopilot"), command: trc("Lệnh", "autopilot"), code: trc("Code", "autopilot"),
-  language: trc("Ngôn ngữ", "autopilot"),
+  language: trc("Ngôn ngữ", "autopilot"), network: trc("Mạng", "autopilot"),
 });
 const label = (f: SendField) => names()[f.key || f.name] ?? f.name;
 
@@ -27,6 +27,9 @@ export const heldWords = (c: HeldCall) => (c.via === "git" ? {
   yes: tr("Gửi"), again: tr("Gửi lại"), done: tr("Đã gửi"), running: tr("Synchro đang gửi"),
   failed: tr("Chưa gửi được"), unsure: tr("Không rõ đã gửi chưa"),
 });
+/** Tên của một mục chờ duyệt: xin bấm trên trang thì nói rõ là bấm, khác với xin mở trang. */
+export const askTitle = (p: Proposal) => (p.kind === "site" && (p.payload as { act?: boolean }).act
+  ? tf("Bấm trên {host}", { host: p.title }) : p.title);
 export const heldState = (p: Proposal) => (p.status === "pending" ? "" : p.status === "rejected"
   ? trc("Đã bỏ", "autopilot") : heldWords(p.payload as HeldCall)[p.status]);
 
@@ -35,7 +38,8 @@ export function HeldBody({ call, input, onEdit }: {
 }) {
   const parts = sendParts({ ...call, input });
   const field = (f: SendField, k: string): ReactNode => {
-    if (!onEdit || f.fixed) return <span key={k} className="auj-pre" data-notr>{f.value}</span>;
+    if (!onEdit || f.fixed) return <span key={k} className="auj-pre" data-notr>
+      {f.name === "network" && f.value === "true" ? trc("Có", "autopilot") : f.value}</span>;
     const p = { className: "field", value: f.value, "aria-label": label(f), "data-notr": true,
       onChange: (e: { target: { value: string } }) => onEdit(withField(input, f, e.target.value)) };
     return f.key === "body" || f.name === "command" || f.name === "code" || f.value.length > 80

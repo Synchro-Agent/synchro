@@ -1246,7 +1246,8 @@ async function runCall(x: Exec, c: Call, d?: Decision): Promise<Run> {
   if (!ct) {
     const r = await runSkillTool(x.list, c.name, c.input, x.scripts, { uid: x.uid,
       // Script của skill trong việc chưa được tự gửi chạy không có mạng, như run_code.
-      net: x.net && !(x.task && locked(x.uid, x.task)), libs: x.libs, heal: x.heal ? (input) => healScript(x.heal!, input) : undefined });
+      net: x.net && !(x.task && locked(x.uid, x.task)), libs: x.libs,
+      heal: x.heal ? (input) => healScript(x.heal!, input) : undefined });
     // D6: vừa đọc một skill của danh mục (chưa kiểm chứng) → hạ quyền ghi connector và dùng Chrome của người dùng cho phần còn lại của lượt,
     // và ghi dấu cho cả cuộc trò chuyện: hướng dẫn của skill nằm lại trong lịch sử, các lượt sau (convUntrusted lúc dựng Exec) vẫn hạ quyền.
     if (r.used.untrusted) { x.untrusted = true; markConvUntrusted(x.uid, x.conv); }

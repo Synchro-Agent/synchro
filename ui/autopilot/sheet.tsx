@@ -110,7 +110,7 @@ export function Sheet({ d, set, open, onOpen, init, plan, say }: Props) {
     {d.send !== true && acts.length > 0 && <Still name={trc("Được bấm", "autopilot")}>
       {acts.map((h) => <span key={h} className="auj-act"><span data-notr>{h}</span>
         <button type="button" className="auj-lk" aria-label={tf("Bỏ quyền bấm trên {host}", { host: h })}
-          onClick={() => set({ acts: acts.filter((x) => x !== h) })}>{trc("Bỏ", "autopilot")}</button></span>)}
+          onClick={() => set({ acts: acts.filter((x) => x !== h) })}>{trc("Gỡ", "autopilot")}</button></span>)}
       <small>{tr("Việc này bấm và gõ được trên các trang trên, kể cả nút gửi.")}</small></Still>}
     <Switch name={trc("Trí nhớ", "autopilot")} text="Nhớ các lần trước"
       note={tr("So với lần trước, không báo lại điều đã có")} on={d.memory} onFlip={() => set({ memory: !d.memory })} />

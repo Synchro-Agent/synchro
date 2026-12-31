@@ -10,7 +10,7 @@ import { Spinner } from "../spinner";
 import { useApp } from "../store";
 import { api } from "./api";
 import { dur, hm, whenAt } from "./clock";
-import { HeldBody, heldState, heldWords } from "./held";
+import { askTitle, HeldBody, heldState, heldWords } from "./held";
 import { Pane } from "./pane";
 import { Facts, JobLink, Send, type Go } from "./parts";
 import { SignIn } from "./state";
@@ -124,7 +124,7 @@ export function ProposalPane({ p, task, say, go, pos, onClose, onDone, onFail }:
           disabled={!!busy} onClick={() => setScope(k)}>{l}</button>))}</div>] as [string, ReactNode]] : []),
   ] : p.kind === "site" ? [[trc("Trang web", "autopilot"), <span key="u" data-notr>{bare(pl.url || pl.host)}</span>]]
     : [];
-  return <Pane onClose={onClose} acts={pos} title={p.title}
+  return <Pane onClose={onClose} acts={pos} title={askTitle(p)}
     over={p.taskTitle ? <><JobLink task={task} title={p.taskTitle} go={go} />
       <span className="when">, {asked}</span></> : asked}
     foot={open ? <>

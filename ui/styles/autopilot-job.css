@@ -82,10 +82,12 @@
 .auj-kv small{display:block;color:var(--ds-muted);font-size:var(--fs-label);line-height:19px}
 .auj-pre{white-space:pre-wrap}
 .auj-kv dd:has(>.field){padding:6px 0}
-.auj-kv dd>.field{display:block;width:100%}
+.auj-kv dd>.field{display:block;width:100%;margin:0}
 .auj-kv dd>textarea.field{line-height:22px;resize:vertical}
 .auj-kv+.auj-cons{margin-top:18px}
 .auj-act{display:flex;align-items:baseline;gap:12px}
+.auj-act>span{min-width:0;overflow-wrap:anywhere}
+.auj-act>button{flex:none}
 .auj-raw{margin:14px 0 0;color:var(--ds-muted);font-size:var(--fs-label)}
 .auj-rawp{margin:10px 0 0;padding:12px 14px;border-radius:var(--r-plate);background:var(--ds-hover);
   color:var(--ds-ink-2);font-family:ui-monospace,Menlo,monospace;font-size:var(--fs-1);line-height:18px;

@@ -123,7 +123,8 @@ async function sendHeld(user: UserRow, p: Proposal, edit: unknown, seen: number 
 }
 /** seen: decidedAt của bản mà màn hình người bấm đang hiện. Lời gọi bị giữ đã từng được quyết thì bắt buộc phải có, để
  *  một cú bấm muộn trên bản cũ không gửi thêm lần nữa.
- *  Người dùng duyệt / bỏ qua một đề xuất. Duyệt thì làm ngay; lỗi (vd. SKILL.md đã sửa sai) thì đề xuất trở lại "chờ duyệt" để sửa và thử lại. */
+ *  Người dùng duyệt / bỏ qua một đề xuất. Duyệt thì làm ngay; lỗi (vd. SKILL.md đã sửa sai) thì đề xuất trở lại
+ *  "chờ duyệt" để sửa và thử lại. */
 export async function decideProposal(user: UserRow, id: string, decision: "approve" | "reject", edits: Edits = {},
   seen?: number | null): Promise<{ proposal: Proposal; run?: string }> {
   const p = getProposal(user.id, id);

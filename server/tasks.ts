@@ -295,10 +295,10 @@ không in đậm; rồi chi tiết (tiêu đề, gạch đầu dòng, bảng), c
 bản trình bày, ảnh, tệp) thì làm thành artifact, ảnh hay tệp như trong chat thường.`;
 // Gửi ra ngoài: máy chủ tự giữ lời gọi (sendlock.ts), lời dặn chỉ để model đưa đúng nội dung cuối cùng.
 const SENDING = {
-  free: `- Gửi ra ngoài (email, tin nhắn, bình luận, đăng bài, lịch mời, webhook): người dùng đã cho việc này tự gửi. Chỉ \
-gửi đúng thứ yêu cầu nêu, đúng người nhận; thứ không có trong yêu cầu thì gọi autopilot_propose.`,
-  lock: `- Gửi ra ngoài (email, tin nhắn, bình luận, đăng bài, lịch mời, webhook, sửa dữ liệu ở ứng dụng khác): việc này \
-chưa được tự gửi. Cứ gọi đúng công cụ gửi với người nhận và nội dung cuối cùng: Synchro giữ lời gọi đó lại, đưa nguyên \
+  free: `- Gửi ra ngoài (email, tin nhắn, bình luận, đăng bài, lịch mời, webhook): người dùng đã cho việc này tự gửi. \
+Chỉ gửi đúng thứ yêu cầu nêu, đúng người nhận; thứ không có trong yêu cầu thì gọi autopilot_propose.`,
+  lock: `- Gửi ra ngoài (email, tin nhắn, bình luận, đăng bài, lịch mời, webhook, sửa dữ liệu ở ứng dụng khác): việc \
+này chưa được tự gửi. Cứ gọi đúng công cụ gửi với người nhận và nội dung cuối cùng: Synchro giữ lời gọi đó lại, đưa nguyên \
 văn vào mục Cần duyệt, người dùng bấm Gửi thì Synchro gửi đúng như vậy. Mỗi thứ gọi một lần, không tìm đường khác, \
 không dùng autopilot_propose cho việc gửi. Kết quả ghi là đang chờ duyệt, không nói là đã gửi. Đọc, tìm và soạn thư \
 nháp thì làm luôn.`,
@@ -688,7 +688,8 @@ export function actSites(uid: string, taskId: string): string[] {
 function keepActSites(uid: string, taskId: string, keep: unknown[]) {
   for (const h of actSites(uid, taskId)) {
     if (!keep.includes(h)) {
-      init().prepare("DELETE FROM proposals WHERE owner = ? AND kind = 'site' AND key = ?").run(uid, actSiteKey(taskId, h));
+      init().prepare("DELETE FROM proposals WHERE owner = ? AND kind = 'site' AND key = ?")
+        .run(uid, actSiteKey(taskId, h));
     }
   }
 }
@@ -757,7 +758,7 @@ const PROPOSAL_STUCK_MS = 15 * 60_000;
 export const ACTION_SENT = "Synchro đang làm việc đã duyệt, kết quả vào Autopilot.";
 export const PROPOSAL_CUT =
   "Lỗi: Lần duyệt trước bị ngắt giữa chừng nên có thể chưa làm xong. Hãy kiểm tra rồi duyệt lại.";
-export const SEND_CUT = "Lần gửi bị ngắt giữa chừng nên không rõ đã gửi chưa. Hãy xem ở nơi nhận trước khi gửi lại.";
+export const SEND_CUT = "Lần gửi bị ngắt giữa chừng.";
 /** Trả các đề xuất bị ngắt giữa lúc làm về "chờ duyệt" (mỗi nhịp hẹn giờ, kể cả nhịp đầu sau khi khởi động). Lời gọi
  *  công cụ thì không: nó có thể đã tới nơi nhận, trả về chờ duyệt là mời gửi lần hai. */
 export function recoverProposals(now = Date.now()) {

@@ -125,6 +125,7 @@ export const AUTOJOB_VI2EN: Record<string, string> = {
   "Gửi tới ‹autopilot›": "To", "Đồng gửi Cc ‹autopilot›": "Cc", "Gửi ẩn Bcc ‹autopilot›": "Bcc",
   "Tiêu đề ‹autopilot›": "Subject", "Nội dung ‹autopilot›": "Message", "Tệp kèm ‹autopilot›": "Attachments",
   "Thời gian ‹autopilot›": "Time", "Lệnh ‹autopilot›": "Command", "Code ‹autopilot›": "Code",
+  "Bấm trên {host}": "Click on {host}", "Mạng ‹autopilot›": "Network", "Có ‹autopilot›": "Yes",
   "Ngôn ngữ ‹autopilot›": "Language", "Repo ‹autopilot›": "Repo", "Nhánh ‹autopilot›": "Branch",
   "Commit ‹autopilot›": "Commits", "Qua ‹autopilot›": "Via", "Chưa rõ ‹autopilot›": "Unknown",
   "Phần {a} trên {b}": "Part {a} of {b}", "Synchro đang gửi": "Synchro is sending", "Chưa gửi được": "Not sent",
@@ -175,11 +176,10 @@ export const AUTOJOB_VI2EN: Record<string, string> = {
 /** Câu có phần thay đổi: kết quả của lời gọi bị giữ. */
 export const AUTOJOB_RULES_EN: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^Chưa gửi được: (.+)$/, (m) => `Not sent: ${m[1]}`],
-  [/^Lần gửi bị ngắt giữa chừng nên không rõ đã gửi chưa\. Hãy xem ở nơi nhận trước khi gửi lại\.(?: \((.+)\))?$/,
-    (m) => `Sending was cut off, so it is unclear whether it went out. Check at the other end before sending again.${
-      m[1] ? ` (${m[1]})` : ""}`],
+  [/^Lần gửi bị ngắt giữa chừng\.(?: \((.+)\))?$/, (m) => `Sending was cut off.${m[1] ? ` (${m[1]})` : ""}`],
   [/^Đã chạy nhưng báo lỗi, một phần có thể đã được gửi\. Xem kết quả dưới đây trước khi gửi lại\.([\s\S]*)$/,
-    (m) => `It ran but reported an error, and part of it may have been sent. Read the result before sending again.${m[1]}`],
+    (m) => "It ran but reported an error, and part of it may have been sent. Read the result before sending again."
+      + m[1]],
   [/^Việc này bấm và gõ được trên (.+) từ lần chạy tới\.$/,
     (m) => `This job can click and type on ${m[1]} from its next run.`],
 ];
