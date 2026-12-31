@@ -60,6 +60,14 @@ function audio() {
   return (au = a);
 }
 
+/**
+ * Mỗi lúc một máy phát. Công cụ k vừa bày bàn nghe có sẵn các bản srcs: tiếng đang chạy là một trong số đó (cùng tệp
+ * gốc) thì bàn này giữ luôn, tiếng khác của công cụ trước thì dừng.
+ */
+export function takeOver(k: string, srcs: string[]) {
+  if (!now.src || !now.home || now.home === k || now.home === "hear") return;
+  if (srcs.includes(now.src)) set({ home: k }); else player.close();
+}
 /** Đổi sang tệp khác ở công cụ k: tiếng của tệp cũ dừng lại, vì nút dừng của nó không còn trên trang. */
 export const hush = (k: string) => { if (now.home === k) player.close(); };
 export const player = {

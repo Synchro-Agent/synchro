@@ -11,7 +11,7 @@ import { fmtDur } from "./client";
 import { useFrameInfo } from "./frame";
 import { MenuButton, layersOpen, useLayer } from "./layers";
 import { LaneOrb, toneOf } from "./orb";
-import { player, useFrame, useNow } from "./player";
+import { player, takeOver, useFrame, useNow } from "./player";
 import { SourceButtons, type SourceProps } from "./source";
 import { GHOST, drawWave, onTheme, ticks, usePeaks, type Peaks } from "./wave";
 import { sameWord, wordAt, type Words } from "./words";
@@ -245,7 +245,9 @@ export function Deck(p: Full) {
   const learn = useRef((id: string, sec: number) => setSecs((s) => (s[id] === sec ? s : { ...s, [id]: sec }))).current;
   const rows = lanes.map((l) => (l.sec || !secs[l.id] ? l : { ...l, sec: secs[l.id] }));
   const act = rows.find((l) => l.id === p.active) ?? rows.find((l) => l.run) ?? rows[0];
-  const nums = rows.filter(ready);
+  const nums = rows.filter(ready), mine = nums.map((l) => l.src).join("\n");
+  // Trước khi vẽ, để hàng "đang phát ở công cụ khác" không kịp hiện cạnh bàn này.
+  useLayoutEffect(() => { if (mine) takeOver(tab.k, mine.split("\n")); }, [mine, tab.k]);
   const pick = (id: string) => {
     const b = rows.find((l) => l.id === id);
     if (!b || b.id === act?.id) return;
