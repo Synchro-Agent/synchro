@@ -354,7 +354,8 @@ const CHECK = `(() => {
   for (const e of document.querySelectorAll(".au-panel *")) {
     if (!seen(e)) continue;
     const b = e.getBoundingClientRect();
-    if ((b.right > Math.min(box.right, W) + 1 || b.left < box.left - 1) && !inScroll(e) && !e.closest("svg")) {
+    // .et-run: khối trong suốt mang núm của thanh nỗ lực, phần thò ra đã bị cắt (effort() đo khung không trượt ngang).
+    if ((b.right > Math.min(box.right, W) + 1 || b.left < box.left - 1) && !inScroll(e) && !e.closest("svg,.et-run")) {
       out.push(e.className?.toString?.() || e.tagName);
     }
     // Đầu cột của bảng dùng chung với đoạn chat (cả ô là vùng chạm của nó), không phải của trang này.
@@ -537,6 +538,9 @@ async function effort() {
       const b = e.getBoundingClientRect(); return [e.textContent, Math.round(b.left), Math.round(b.right)]; })`);
     ok(n.length === 7 && n[6][0] === "Ultra" && n.every((x, i) => !i || x[1] >= n[i - 1][2] + 2)
       && n[0][1] >= 0 && n[6][2] <= w, `${w}px: bảy mức hiện trọn, tên không đè nhau`, n);
+    const drift = await t.ev(`(() => { const d = document.querySelector(".au-db"); d.scrollLeft = 99;
+      return [d.scrollLeft, d.scrollWidth - d.clientWidth]; })()`);
+    ok(drift.every((x) => x === 0), `${w}px: núm ở mức cuối không làm khung trượt ngang`, drift);
   }
   await t.size(1440, 900);
 }
