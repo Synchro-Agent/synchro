@@ -63,10 +63,12 @@ html[data-code-space]:not(#_) .cs-split:is([data-collapsed],[data-narrow])>.cs-s
 
 /* Thanh ngữ cảnh dưới ô soạn: phiên đang làm ở đâu. Chữ lặng, một nền thẻ mỏng ôm vừa các chip (hình nền của Prism ở
    ngay dưới, chữ xám đứng thẳng trên đó thì không đọc được); chip chữ dài thì cắt, không xuống dòng. */
-.cs-cxbar{display:flex;align-items:center;gap:2px;width:fit-content;max-width:100%;min-width:0;height:30px;margin-top:6px;
+.cs-cxbar{display:flex;align-items:center;gap:2px;width:fit-content;max-width:100%;min-width:0;height:30px;margin-top:10px;
   padding:0 1px;font-size:12.5px;color:var(--secondary-foreground);
   border-radius:calc(var(--ag-cs-r-sm,8px) + 1px);
   background:color-mix(in srgb,var(--card) 84%,transparent)}
+/* Prism tô đậm tên dự án: ở đây nó đứng cạnh các chip khác, cùng một nét. */
+html[data-code-space]:not(#_) .cs-cxbar .cs-cx{font-weight:inherit!important}
 .cs-cx-w{display:flex;min-width:0;flex:0 1 auto}
 .cs-cx-w[data-k="place"],.cs-cx-w[data-k="pending"]{flex:none}
 .cs-cx,.cs-cxbar>.cs-ship-chip{display:flex;align-items:center;gap:6px;min-width:0;height:28px;padding:0 9px;border:0;
@@ -140,6 +142,7 @@ html[data-desktop][data-ag-cs-sidebar="on"][data-ag-cs-sidebar-collapsed="1"]:no
 .cs-fold-t{flex:0 1 auto;display:flex;align-items:center;gap:6px;min-width:0;height:28px;padding:0 8px;border:0;
   border-radius:8px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .cs-fold-l{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cs-fold-l::first-letter{text-transform:uppercase}
 .cs-fold-t>svg{flex:none;opacity:.7;transition:transform .12s}
 .cs-fold-t[aria-expanded="true"]>svg{transform:rotate(90deg)}
 .cs-fold[data-bad] .cs-fold-l>span:first-child{color:var(--foreground)}
@@ -153,18 +156,20 @@ html[data-code-space]:not(#_) .cs-fold-h>.cs-fold-a:hover{color:var(--foreground
   color:var(--foreground)}
 .cs-fold-rest{display:flex;flex-direction:column;align-items:stretch;gap:6px;min-width:0;padding:2px 0 4px}
 .cs-fold-b{display:flex;flex-direction:column;gap:8px;min-width:0}
-.cs-fold-b .cs-plan{margin:0!important}
+html[data-code-space]:not(#_) .cs-fold-b .cs-plan{margin:0!important}
 .cs-plan-h{display:flex;align-items:center;gap:6px;align-self:flex-start;min-height:20px;padding:0;border:0;
   background:none;color:var(--muted-foreground);font:inherit;font-size:12.5px;cursor:pointer}
 .cs-plan-h:disabled{cursor:default}
 .cs-plan-h>svg{transition:transform .12s}
 .cs-plan-h[aria-expanded="true"]>svg{transform:rotate(90deg)}
 /* Danh sách tệp khi mở: một khung mảnh, đường dẫn dài thì cắt ở giữa thư mục, số dòng thẳng cột bên phải. */
+/* Prism thụt thẻ này và đầu thẻ thêm 2px mỗi bên: bỏ đi để chữ và khung thẳng cột với câu trả lời. */
+html[data-code-space]:not(#_) .cs-turn :is(.cs-changed,.cs-changed-h){padding-inline:0!important}
 .cs-changed{min-width:0;font-size:13px;color:var(--secondary-foreground)}
 .cs-turn .cs-changed-h{display:flex;align-items:center;gap:6px;min-height:28px;padding:0!important;font-weight:400!important;
   font-size:12.5px;color:var(--muted-foreground)}
 .cs-turn .cs-changed-h>span{font-weight:400!important}
-.cs-changed-l{display:flex;flex-direction:column;overflow:hidden;border-radius:10px;border:1px solid var(--border)}
+.cs-changed-l{display:flex;flex-direction:column;overflow:hidden;border-radius:13px;border:1px solid var(--border)}
 .cs-changed-row,.cs-changed-more{display:flex;align-items:center;gap:8px;width:100%;min-height:30px;padding:4px 12px;
   border:0;background:none;color:inherit;font:inherit;font-size:12.5px;text-align:left;cursor:pointer}
 .cs-changed-row{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
@@ -173,7 +178,9 @@ html[data-code-space]:not(#_) .cs-fold-h>.cs-fold-a:hover{color:var(--foreground
 .cs-changed-more{color:var(--muted-foreground)}
 .cs-fold-rest>.cs-changed-more{width:auto;align-self:flex-start;margin-left:-8px;padding:4px 8px;border-radius:8px}
 @media (max-width:600px),(pointer:coarse){
-  .cs-fold-h,.cs-fold-t,.cs-fold-a{height:40px}
+  /* Không đủ chỗ cho cả câu và các nút thì nút xuống hàng dưới, câu tóm tắt luôn đọc trọn. */
+  .cs-fold-h{flex-wrap:wrap;height:auto}
+  .cs-fold-t,.cs-fold-a{height:40px}
   .cs-fold-a{min-width:44px}
   /* Prism ấn định nút Xem lại cao 26px. */
   html[data-code-space]:not(#_) .cs-fold-h>.cs-fold-a{height:40px!important;min-height:40px!important}
@@ -190,7 +197,10 @@ html[data-code-space]:not(#_) .cs-fold-h>.cs-fold-a:hover{color:var(--foreground
   .cs-aux>.cs-tab-x{opacity:1;z-index:1;margin-right:2px}
   .cs-aux:not([aria-selected="true"])>.cs-tab-x{display:none}
   .cs-crumb-w{margin-left:-12px}
-  .cs-cxbar{height:40px;margin-top:0}
-  .cs-cx{height:40px}
+  /* Vùng chạm vẫn 40px, nền chỉ vẽ 30px ở giữa để không dính vào quầng sáng quanh ô soạn. */
+  .cs-cxbar{height:44px;margin-top:0;border-block:7px solid transparent;background-clip:padding-box;
+    border-radius:calc(var(--ag-cs-r-sm,8px) + 1px)/calc(var(--ag-cs-r-sm,8px) + 8px)}
+  .cs-cx,.cs-cxbar>.cs-ship-chip{height:40px;margin-block:-5px;border-block:6px solid transparent;
+    background-clip:padding-box;border-radius:var(--ag-cs-r-sm,8px)/calc(var(--ag-cs-r-sm,8px) + 6px)}
   .cs-term-t>button{height:40px}
 }
