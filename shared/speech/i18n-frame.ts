@@ -57,6 +57,7 @@ export const FRAME_VI2EN: Record<string, string> = {
   // Khung
   "Cách dùng công cụ này": "How this tool works", "{n} việc đang chạy": "{n} job running|{n} jobs running",
   "khoảng {n} phút": "about {n} min", "Không làm xong “{name}”": "Could not finish “{name}”",
+  "Công cụ mới đang chạy": "New tool running",
   "Đang làm podcast": "Making a podcast", "Đang đọc sách": "Reading a book",
   "Đang chuẩn bị bài đọc": "Preparing the article", "Thả vào đây": "Drop it here",
   "Âm thanh, video hoặc văn bản": "Audio, video or text",

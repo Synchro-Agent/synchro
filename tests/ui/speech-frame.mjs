@@ -341,6 +341,20 @@ try {
     ok(await t.ev("window.tool") === "more" && await text(".sx-tabl .on") === "Khớp môi",
       "sản phẩm của công cụ mới: mở đúng nó",
       await text(".sx-tabl"));
+    // Việc dài của công cụ mới: sang chỗ khác vẫn thấy nó đang chạy, và hỏng thì không nói là đã xong.
+    const job = item("mj", "more", "Khớp môi", 0, { top: PENDING, meta: { tool: "lipsync", status: "converting",
+      part: .35 } });
+    let failed = false;
+    state.items = [job];
+    over["GET more/job"] = () => ({ item: failed ? { ...job, meta: { ...job.meta, status: "failed" } } : job });
+    await tts(); await sleep(400);
+    const spin = ".sx-top .sx-tb:has(.sx-spin)";
+    ok(/1/.test(await text(spin)), "công cụ mới đang chạy: hàng trên có đếm", await text(".sx-top"));
+    await t.ev(`document.querySelector(${JSON.stringify(spin)}).click()`); await sleep(300);
+    ok(/35%/.test(await text(".sx-job")), "có phần đã xong", await text(".sx-job"));
+    failed = true;
+    ok(await t.until(`window.__say.some((x) => x.includes("Không làm xong “Khớp môi”"))`, 40_000),
+      "hỏng thì nói là hỏng", await t.ev("window.__say"));
   });
 
   await step("12. Đổi giọng, bản nháp còn khi quay lại", async () => {

@@ -1,10 +1,11 @@
 "use client";
-// Việc dài đang chạy ở ElevenLabs (lồng tiếng, podcast, sách nói, nhúng web): con số ở hàng trên, và lời báo khi xong dù
-// đang ở công cụ khác.
+// Việc dài đang chạy ở ElevenLabs (lồng tiếng, podcast, sách nói, nhúng web, công cụ mới): con số ở hàng trên, và lời
+// báo khi xong dù đang ở công cụ khác.
 import { useEffect, useRef, useState } from "react";
 import { api, running, usePlan, type Item } from "./client";
 
-const OP: Record<string, string> = { dub: "dub", podcast: "project", book: "project", native: "native" };
+const OP: Record<string, string> = { dub: "dub", podcast: "project", book: "project", native: "native",
+  more: "more/job" };
 const EVERY = 10_000;
 /** tab: đổi công cụ thì đọc lại danh sách, vì việc vừa gửi nằm ở công cụ vừa rời. */
 export function useLongJobs(tab: string, onDone: (it: Item) => void): Item[] {

@@ -74,7 +74,8 @@ function Form({ tool, off, go, admin }: { tool: Tool; off: boolean } & Pick<Tool
         void moreJob(id).then((j) => {
           if (!live) return;
           setItems((l) => l?.map((x) => (x.id === id ? j.item : x)) ?? null);
-          if (!isUp(j.item)) announce(tf("Đã xong “{name}”", { name: tool.name }));
+          if (!isUp(j.item)) announce(tf(j.item.meta.status === "failed"
+            ? "Không làm xong “{name}”" : "Đã xong “{name}”", { name: tool.name }));
         }).catch((e: Error) => console.warn("[speech] chưa hỏi được việc đang chạy:", e.message));
       }
     }, 5000);
