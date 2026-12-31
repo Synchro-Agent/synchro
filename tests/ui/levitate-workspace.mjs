@@ -6,12 +6,14 @@
 // Chạy tay: SYNCHRO_URL=http://localhost:3300 node tests/ui/levitate-workspace.mjs (mặc định cổng 3200).
 import { mkdirSync } from "node:fs";
 import os from "node:os";
-import { login, openChrome, sleep } from "../lib/cdp.mjs";
+import { openChrome, sleep } from "../lib/cdp.mjs";
+import { tempUser } from "../lib/tempuser.mjs";
 
 const B = process.env.SYNCHRO_URL ?? "http://localhost:3200", GH = process.env.GH_URL ?? "http://127.0.0.1:4013";
 const SHOTS = process.env.LEVITATE_SHOTS ?? `${os.tmpdir()}/synchro-ui/levitate-workspace`;
 mkdirSync(SHOTS, { recursive: true });
-const { cookie, uid } = await login(B);
+// Tài khoản riêng: hạn mức 5 giờ của tài khoản quản trị dùng chung hay hết sau vài bộ kiểm.
+const user = await tempUser(B, "lvworkspace", { verified: true }), { cookie, uid } = user;
 const api = (method, p, body) => fetch(B + p, { method,
   headers: { "content-type": "application/json", origin: B, cookie },
   body: body === undefined ? undefined : JSON.stringify(body),
@@ -24,8 +26,7 @@ const connectGh = async () => {
   const back = /id="allow" href="([^"]+)"/.exec(page)?.[1]?.replace(/&amp;/g, "&");
   if (back) await fetch(back, { redirect: "manual", headers: { cookie: [cookie, state].join("; ") } });
 };
-// Gợi ý câu nhắn tiếp tắt để bài thử bật nó lên; cuối bài trả lại giá trị cũ.
-const prefs0 = await (await api("GET", "/api/code/prefs")).json().catch(() => ({}));
+// Gợi ý câu nhắn tiếp tắt để bài thử bật nó lên.
 await api("PATCH", "/api/code/prefs", { allowBypass: true, permMode: "auto", suggest: false });
 const t = await openChrome({
   base: B, port: Number(process.env.CDP_PORT ?? 9372), name: "levitate-workspace", shots: SHOTS,
@@ -430,9 +431,8 @@ try {
   ok(false, "lỗi khi chạy " + e.message);
   await shot("loi").catch((x) => console.log("không chụp được ảnh lỗi:", x.message));
 } finally {
-  await api("PATCH", "/api/code/prefs", { suggest: prefs0?.prefs?.suggest ?? prefs0?.suggest ?? true })
-    .catch((e) => console.log("không trả lại cài đặt:", e.message));
   t.close();
+  await user.remove();
 }
 console.log(`\n${pass} đạt, ${fail} lỗi · ảnh ở ${SHOTS}`);
 process.exit(fail ? 1 : 0);

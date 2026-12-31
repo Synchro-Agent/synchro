@@ -5,21 +5,22 @@
 // Chạy tay: SYNCHRO_URL=http://localhost:3300 CDP_PORT=9476 node tests/ui/levitate-cover.mjs (mặc định cổng 3200).
 import os from "node:os";
 import path from "node:path";
-import { login, openChrome, sleep } from "../lib/cdp.mjs";
+import { openChrome, sleep } from "../lib/cdp.mjs";
+import { tempUser } from "../lib/tempuser.mjs";
 
 const B = process.env.SYNCHRO_URL ?? "http://localhost:3200";
 const SHOTS = path.resolve(process.env.LEVITATE_SHOTS ?? `${os.tmpdir()}/synchro-ui/levitate-cover`);
 const SIZES = [[1440, 900], [1024, 768], [768, 1024], [390, 844]];
-const { cookie, uid } = await login(B);
+// Tài khoản riêng: hạn mức 5 giờ của tài khoản quản trị dùng chung hay hết sau vài bộ kiểm.
+const user = await tempUser(B, "lvcover", { verified: true }), { cookie, uid } = user;
 const api = (method, p, body) => fetch(B + p, { method,
   headers: { "content-type": "application/json", origin: B, cookie },
   body: body === undefined ? undefined : JSON.stringify(body) });
-const { prefs } = await (await api("GET", "/api/code/prefs")).json();
 await api("PATCH", "/api/code/prefs", { allowBypass: true, permMode: "auto" });
 const t = await openChrome({ base: B, port: Number(process.env.CDP_PORT ?? 9376), name: "levitate-cover",
   shots: SHOTS });
 const { P, ev } = t;
-// Tài khoản thử dùng chung với các bài khác: linh vật phải nói rõ là bật, không trông vào bài chạy trước để lại gì.
+// Bài này cần linh vật: nói rõ là bật, không trông vào mặc định của Prism.
 const WORLD = JSON.stringify({ mascot: "quad-minis", features: { mascot: true } });
 await P("Page.addScriptToEvaluateOnNewDocument", { source: `if (location.origin === ${JSON.stringify(new URL(B).origin)})
   localStorage.setItem("u:${uid}:codePrism", ${JSON.stringify(WORLD)});` });
@@ -185,10 +186,8 @@ try {
   fail++; console.log("  ✗ dừng giữa chừng:", e.message);
   await t.shot("err").catch((x) => console.log("không chụp được:", x.message));
 } finally {
-  await ev(`localStorage.removeItem("u:${uid}:codePrism")`).catch((e) => console.log("không dọn cấu hình:", e.message));
-  await api("PATCH", "/api/code/prefs",
-    { allowBypass: prefs?.allowBypass ?? false, permMode: prefs?.permMode ?? "auto" });
   t.close();
+  await user.remove();
 }
 console.log(`\n${pass} đạt, ${fail} hỏng. Ảnh: ${SHOTS}`);
 process.exit(fail ? 1 : 0);
