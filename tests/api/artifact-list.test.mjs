@@ -76,6 +76,15 @@ console.log("Lưu ở máy chủ khi câu trả lời xong, và thêm artifact c
   ok(of("20").length === 2, "model viết lại artifact đã xóa: có lại");
   chat(me, 21, [web("the", "Thẻ")]);
   ok(S.fillChatArts(me, "21") === 0, "đoạn chat tách ra với cùng artifact: không thêm bản trùng", of("21"));
+
+  const many = U.createUser({ email: "many@synchro.test", name: "many", verified: true });
+  for (let i = 0; i < A.ART_LIMITS.perUser; i++) {
+    A.saveArtifact(many.id, "30", { ident: `m${i}`, title: `Trang ${i}`, type: "html", content: page(i) });
+  }
+  const before = mine(many).map((x) => x.ident).sort().join();
+  chat(many, 31, [web("cu", "Cũ")]);
+  ok(S.fillChatArts(many, "31") === 0 && mine(many).map((x) => x.ident).sort().join() === before,
+    "trang Artifacts đã đầy: mở đoạn chat cũ không đẩy artifact đang có ra", of("31", many));
   C.pushItems(me.id, [{ kind: "chat", id: "20", upd: Date.now() + 5, deleted: true }]);
   S.saveReplyArts(me, "20", web("moi", "Mới"));
   ok(!of("20").some((x) => x.ident === "moi"), "đoạn chat đã xóa giữa lúc chạy: không lưu");
