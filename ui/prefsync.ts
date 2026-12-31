@@ -56,7 +56,7 @@ function sharedGet(k: string): string | null {
   if (k === "theme") { const t = get("theme"); return t === null ? null : JSON.stringify(t); }
   const v = get("p:uilang"), auto = get(AUTO);
   if (v !== null && v === auto) return null;
-  // Đã có ngôn ngữ khác với bản máy đoán thì có người chọn rồi: bỏ dấu, kẻo lần chọn lại đúng ngôn ngữ kia bị coi là đoán.
+  // Khác bản máy đoán là đã có người chọn: bỏ dấu, kẻo lần chọn lại đúng ngôn ngữ kia bị coi là đoán.
   if (v !== null && auto !== null) put(AUTO, null);
   return v;
 }
