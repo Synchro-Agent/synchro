@@ -288,6 +288,8 @@ function Tool({ tab, p }: { tab: Tab; p: ToolProps }) {
 function Other({ tab }: { tab: string }) {
   const n = useNow();
   if (!n.src || !n.home || n.home === tab || n.home === "hear") return null;
+  // Đã nghe hết thì không giữ chỗ trên trang của công cụ khác.
+  if (!n.playing && n.dur && player.at(n.src) >= n.dur - 0.1) return null;
   return (
     <div className="sx-other">
       <button type="button" className="sx-play sm" aria-label={n.playing ? tr("Tạm dừng") : tr("Phát")}

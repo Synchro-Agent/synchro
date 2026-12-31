@@ -31,7 +31,7 @@ const plain = { text: "Xin chào", voice: RACHEL, voiceName: "Rachel", settings:
 clear();
 r = await call(A, "POST", "tts", { ...plain, model: "eleven_multilingual_v2" });
 let x = posts(/text-to-speech/)[0];
-ok(r.s === 200 && !r.j.swaps && x.url.endsWith(`/v1/text-to-speech/${RACHEL}?output_format=mp3_44100_128`),
+ok(r.s === 200 && !r.j.swaps && x.url.endsWith(`/v1/text-to-speech/${RACHEL}/with-timestamps?output_format=mp3_44100_128`),
   "đọc: địa chỉ như cũ", [r.j, x?.url]);
 ok(JSON.stringify(Object.keys(bodyOf(x))) === JSON.stringify(["text", "model_id", "voice_settings",
   "apply_text_normalization"]), "đọc: đúng các trường cũ", bodyOf(x));
@@ -74,8 +74,9 @@ r = await call(A, "POST", "tts", { ...plain, model: "eleven_v4" });
 ok(r.s === 200 && r.j.swaps?.length === 1 && r.j.swaps[0].kind === "model" && r.j.swaps[0].from === "Eleven v4"
   && r.j.swaps[0].toId === r.j.item.meta.model,
   "model bị từ chối: model khác đọc thay, một dòng", r.j);
-ok(posts(/text-to-speech/).length === 2 && S.spentToday(A.id) - before === r.j.item.meta.cost,
-  "gọi lại đúng một lần, trả tiền một lần", [posts(/text-to-speech/).length, S.spentToday(A.id) - before,
+// Đường có mốc, đường thường của cùng model (có thể chỉ thiếu mốc), rồi model thay.
+ok(posts(/text-to-speech/).length === 3 && S.spentToday(A.id) - before === r.j.item.meta.cost,
+  "đổi model đúng một lần, trả tiền một lần", [posts(/text-to-speech/).length, S.spentToday(A.id) - before,
   r.j.item?.meta.cost]);
 clear();
 r = await call(B, "POST", "tts", { ...plain, model: "eleven_v4" });
@@ -167,6 +168,32 @@ r = await call(A, "POST", "tts", { ...say, voice: "gionghoamoi002" });
 ok(r.s === 200 && r.j.swaps?.[0].kind === "voice" && r.j.item.meta.voice !== "gionghoamoi002",
   "404 giữa lời gọi: đổi giọng, gọi lại một lần", r.j);
 net.hook = null;
+// ---- mốc từng từ và bản nghe thử ----
+r = await call(A, "POST", "tts", { ...say, text: "[laughs] Chào bà Tư", voice: RACHEL });
+ok(r.s === 200 && r.j.item.meta.words?.map(([a, b]) => r.j.item.meta.text.slice(a, b)).join("|") === "Chào|bà|Tư",
+  "bản đọc mang mốc từng từ, bỏ thẻ cảm xúc", r.j.item?.meta.words);
+const said = r.j.item, seen = (await call(A, "GET", "items?kinds=tts")).j.items.find((i) => i.id === said.id);
+ok(seen.meta.timed && !seen.meta.words && (await call(A, "GET", `items?id=${said.id}`)).j.data.words.length === 3,
+  "danh sách không mang mốc từ, mở một bản thì có", seen.meta);
+net.hook = (q) => (q.url.includes("/with-timestamps")
+  ? Response.json({ detail: { status: "not_found", message: "Not Found" } }, { status: 404 }) : null);
+clear();
+r = await call(A, "POST", "tts", { ...say, voice: RACHEL });
+ok(r.s === 200 && !r.j.item.meta.words && !r.j.swaps && posts(/text-to-speech/).length === 2,
+  "không có mốc: vẫn đọc được, không báo gì", [r.j, posts(/text-to-speech/).length]);
+clear();
+await call(A, "POST", "tts", { ...say, voice: RACHEL });
+ok(posts(/text-to-speech/).length === 1, "lần sau không hỏi mốc nữa", posts(/text-to-speech/).length);
+net.hook = null;
+net.hook = (q) => (q.url.includes("/_preview/")
+  ? new Response(new Uint8Array(9), { headers: { "content-type": "audio/wav" } })
+  : null);
+r = await call(A, "GET", `preview?voice=${RACHEL}`);
+ok(r.s === 200 && sent.some((q) => q.url.includes(`/_preview/${RACHEL}`) && q.redirect === "error"),
+  "bản nghe thử qua máy chủ, không theo chuyển hướng", r.s);
+net.hook = null;
+ok((await call(A, "GET", "preview?voice=https%3A%2F%2Fexample.com%2Fa.mp3")).s === 404,
+  "không nhận địa chỉ từ người gọi");
 // Mất mạng lúc hỏi giọng: không phải là mất giọng.
 later(1);
 net.hook = (q) => { if (/\/v2\/voices|\/v1\/voices\//.test(q.url)) throw new TypeError("fetch failed"); return null; };

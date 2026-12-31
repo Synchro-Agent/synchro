@@ -97,6 +97,8 @@ export type WordTime = [from: number, to: number, start: number, end: number];
 export type ItemExtra = {
   /** Mốc từ của bài đọc; hội thoại: một mảng cho mỗi lượt lời (meta.lines). */
   words?: WordTime[] | WordTime[][];
+  /** Danh sách không mang words cho nhẹ; true là có, đọc bằng GET items?id= (data.words). */
+  timed?: boolean;
   /** Độ cao sóng âm 0 đến 99, cách đều nhau trên cả bài. */
   peaks?: number[];
   /** Cài đặt đã dùng để tạo, để mở lại đúng như cũ. */

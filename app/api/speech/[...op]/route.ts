@@ -17,7 +17,9 @@ import {
 import { callTool, withQuery, type Picked } from "../../../../server/speechcall";
 import { catalog, followRev, speechOpened } from "../../../../server/speechfollow";
 import { moreJob, runMore } from "../../../../server/speechmore";
-import { findVoice, forgetVoices, gateVoices, voiceFor, voiceDeleted, voices } from "../../../../server/speechvoices";
+import { markedAudio, sendPreview, withMarks } from "../../../../server/speechmarks";
+import { findVoice, forgetVoices, gateVoices, noteLibrary, voiceFor, voiceDeleted, voices,
+} from "../../../../server/speechvoices";
 import type { SpeechUse } from "../../../../server/limitmsg";
 import { fileStream } from "../../../../server/filestream";
 import { claimDict, archiveDict, dictOpenTo } from "../../../../server/speechdict";
@@ -25,6 +27,7 @@ import { closeHold, openHold } from "../../../../server/speechhold";
 import {
   DUB_CREDIT_PER_MIN, PROJECT_HOLD, STT_CREDIT_PER_MIN, VOICE_CREDIT_PER_MIN, estMinCredits, estSfxCredits,
 } from "../../../../shared/speech/data";
+import { lineTimes, wordTimes } from "../../../../shared/speech/marks";
 import { abilities } from "../../../../shared/speech/follow/rules";
 import { BASE_FORMAT } from "../../../../shared/speech/follow/tools";
 import type { ItemExtra, Swap, ToolKey } from "../../../../shared/types/speechfollow";
@@ -181,6 +184,7 @@ async function GETop(req: Request, u: UserRow, op: string) {
       if (!p.library) throw new SpeechErr("Gói ElevenLabs Free không dùng được giọng Thư viện qua API.", 403, "plan");
       const r = await library({ search: str(q.get("q"), 80), language: str(q.get("lang"), 10), gender: str(q.get("gender"), 20), age: str(q.get("age"), 20), use: str(q.get("use"), 40),
         sort: str(q.get("sort"), 30) || "trending", page: num(q.get("page"), 0, 50, 0), free: p.tier === "free" });
+      noteLibrary(r.voices);
       return Response.json(r);
     }
     if (q.get("id")) return Response.json({ voice: await findVoice(u, q.get("id")!.trim()) });
@@ -198,6 +202,7 @@ async function GETop(req: Request, u: UserRow, op: string) {
     const kinds = str(q.get("kinds"), 200).split(",").filter(Boolean);
     return Response.json({ items: listItems(u, kinds, num(q.get("limit"), 1, 100, 40), num(q.get("before"), 0, Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER)) });
   }
+  if (op === "preview") return sendPreview(u, str(q.get("voice"), 60));
   if (op === "file") return sendFile(req, u, q.get("id") ?? "", q.get("dl") === "1");
   if (op === "effects") { await need("tts"); return Response.json(await effectsCatalog()); }
   if (op === "dicts") {
@@ -282,26 +287,31 @@ async function tts(u: UserRow, b: Record<string, unknown>) {
       && Number.isFinite(Number(b.seed))) body.seed = Math.floor(Number(b.seed)) % 4294967295;
     if (fx) body.audio_effects = fx;
     if (dicts) body.pronunciation_dictionary_locators = dicts;
-    return el(withQuery(`/v1/text-to-speech/${encodeURIComponent(x.voice(want))}`,
-      { output_format: x.format, ...x.query }), { ...jsonBody({ ...body, ...x.extra }), feat: "tts", odd: x.odd });
+    return withMarks(x.model.id, text.length, (tail) => el(withQuery(
+      `/v1/text-to-speech/${encodeURIComponent(x.voice(want))}${tail}`, { output_format: x.format, ...x.query }),
+      { ...jsonBody({ ...body, ...x.extra }), feat: "tts", odd: x.odd }));
   });
   const model = used.model!, voice = used.voice(want), to = swaps.find((s) => s.kind === "voice");
   const cost = spentOn(r, "tts", model, { chars: text.length });
-  const a = await audioOf(r, used.format);
+  const { align, ...a } = await markedAudio(r, used.format), words = wordTimes(text.slice(0, LIST_TEXT), align);
   // Danh sách lịch sử chỉ mang phần đầu của văn bản dài (nhẹ); bản đủ nằm ở tệp đi kèm để "Dùng lại" không mất
   // đoạn sau.
   const more = text.length > LIST_TEXT;
   const item = saveItem(u, "tts", titleOf(text), {
-    text: text.slice(0, LIST_TEXT), ...(more ? { more } : {}), voice, voiceName: to?.to ?? str(b.voiceName, 80),
+    text: text.slice(0, LIST_TEXT), ...(more ? { more } : {}), ...(words.length ? { timed: true } : {}),
+    voice, voiceName: to?.to ?? str(b.voiceName, 80),
       model: model.id,
     modelName: model.name, format: used.format, chars: text.length, cost, settings: steady(vs, used), lang,
     effects: fx ?? null, dicts: dicts?.length ?? 0, provider: servedBy(r),
     set: setOf(used, { lang, settings: { stability: vs.stability, similarity: vs.similarity_boost, style: vs.style,
       speed: vs.speed, boost: vs.use_speaker_boost } }), ...swapsOf(swaps),
   }, a);
-  if (more) sideWrite(u, item.id, { text });
-  return ok({ item, ...swapsOf(swaps) });
+  if (more || words.length) sideWrite(u, item.id, { ...(more ? { text } : {}), ...(words.length ? { words } : {}) });
+  return ok({ item: withWords(item, words), ...swapsOf(swaps) });
 }
+/** Mốc từng từ nằm ở tệp đi kèm (danh sách chỉ ghi là có); bản vừa tạo mang luôn theo câu trả lời. */
+const withWords = (item: Item, words: unknown[]): Item =>
+  (words.length ? { ...item, meta: { ...item.meta, words } } : item);
 async function dialogue(u: UserRow, b: Record<string, unknown>) {
   await need("dialogue");
   const lines = (Array.isArray(b.lines) ? b.lines : []).map((l: { text?: unknown; voice?: unknown; name?: unknown }) => ({ text: str(l.text, 5000), voice_id: str(l.voice, 40), name: str(l.name, 60) })).filter((l) => l.text && l.voice_id).slice(0, 200);
@@ -316,19 +326,22 @@ async function dialogue(u: UserRow, b: Record<string, unknown>) {
     const body = { inputs: lines.map(({ text, voice_id }) => ({ text, voice_id: x.voice(voice_id) })),
       model_id: x.model.id, ...(lang ? { language_code: lang } : {}), ...(fx ? { audio_effects: fx } : {}),
       ...(dicts ? { pronunciation_dictionary_locators: dicts } : {}), ...x.extra };
-    return el(withQuery("/v1/text-to-dialogue", { output_format: x.format, ...x.query }),
-      { ...jsonBody(body), feat: "dialogue", timeout: 240_000, odd: x.odd });
+    return withMarks(`dialogue:${x.model.id}`, chars, (tail) => el(withQuery(`/v1/text-to-dialogue${tail}`,
+      { output_format: x.format, ...x.query }), { ...jsonBody(body), feat: "dialogue", timeout: 240_000, odd: x.odd }));
   });
   const model = used.model!, cost = spentOn(r, "dialogue", model, { chars });
-  const a = await audioOf(r, used.format);
+  const { align, segments, ...a } = await markedAudio(r, used.format),
+    words = lineTimes(lines.map((l) => l.text), align, segments);
   const said = lines.map((l) => { const id = used.voice(l.voice_id);
     return id === l.voice_id ? l : { ...l, voice_id: id,
       name: swaps.find((s) => s.kind === "voice" && s.toId === id)?.to ?? l.name }; });
   const item = saveItem(u, "dialogue", titleOf(lines.map((l) => l.text).join(" ")),
-    { lines: said, model: model.id, modelName: model.name, format: used.format, chars, cost,
+    { lines: said, ...(words.length ? { timed: true } : {}), model: model.id,
+    modelName: model.name, format: used.format, chars, cost,
     speakers: [...new Set(said.map((l) => l.name || l.voice_id))],
     set: setOf(used, { lang }), ...swapsOf(swaps) }, a);
-  return ok({ item, ...swapsOf(swaps) });
+  if (words.length) sideWrite(u, item.id, { words });
+  return ok({ item: withWords(item, words), ...swapsOf(swaps) });
 }
 // Đọc to trong khung chat và chế độ giọng nói: model nhanh nhất, phát dần khi âm thanh còn đang tạo, không lưu vào lịch sử.
 async function speak(u: UserRow, b: Record<string, unknown>) {

@@ -85,12 +85,42 @@ export function wav(sec, seed = 1) {
   return buf;
 }
 const audio = (res, sec, seed, cost = 0) => { const b = wav(sec, seed); res.writeHead(200, { "content-type": "audio/wav", "content-length": b.length, ...(cost ? { "character-cost": String(cost) } : {}), "request-id": `req_${Math.random().toString(36).slice(2, 10)}` }); res.end(b); return true; };
+const seedOf = (t) => [...String(t)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+/** Giọng nói giả: cao độ lên xuống theo câu và nhịp từng tiếng, mỗi seed một giọng. Đủ để vẽ nét giọng và sóng thật. */
+export function talk(sec, seed = 1) {
+  const rate = 16000, buf = wav(sec, seed), n = (buf.length - 44) / 2, a = (seed % 97) / 97, b = (seed % 53) / 53;
+  const base = 105 + a * 130, beat = 3.4 + b * 1.6;
+  let turn = 0;
+  for (let i = 0; i < n; i++) {
+    const x = i / rate, line = Math.sin(x * (1.1 + b) + a * 6) + 0.5 * Math.sin(x * (2.7 + a) + b * 6);
+    turn += (2 * Math.PI * base * 2 ** (line * 0.22 - x * 0.012)) / rate;
+    const k = x * beat + a, rest = Math.sin(k * 0.62 + b * 5) > 0.94 ? 0.04 : 1;
+    const loud = rest * (0.12 + 0.88 * Math.sin((k % 1) * Math.PI) ** 0.8)
+      * (0.55 + 0.45 * Math.sin(Math.floor(k) * 2.4 + a * 9));
+    let v = 0;
+    for (let h = 1; h < 7; h++) v += Math.sin(turn * h) / h ** 1.3;
+    buf.writeInt16LE(Math.round(v * loud * 9000 * Math.min(1, x * 20, (n / rate - x) * 12)), 44 + i * 2);
+  }
+  return buf;
+}
+/** Câu trả lời của các đường đọc: thẳng âm thanh, hoặc JSON kèm mốc từng chữ như …/with-timestamps thật. */
+const spoken = (res, buf, cost, marks) => {
+  const h = { ...(cost ? { "character-cost": String(cost) } : {}), "request-id": rid("req_") };
+  const body = marks ? JSON.stringify({ audio_base64: buf.toString("base64"), ...marks }) : buf;
+  res.writeHead(200, { "content-type": marks ? "application/json" : "audio/wav", ...h });
+  res.end(body);
+  return true;
+};
+const timesOf = (text, sec) => { const c = [...text], d = sec / Math.max(1, c.length);
+  const a = { characters: c, character_start_times_seconds: c.map((_, i) => +(i * d).toFixed(3)),
+    character_end_times_seconds: c.map((_, i) => +((i + 1) * d).toFixed(3)) };
+  return { alignment: a, normalized_alignment: a }; };
 const json = (res, code, obj) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(obj)); return true; };
 const err = (res, code, status, message) => json(res, code, { detail: { status, message } });
 const rid = (p) => `${p}${Math.random().toString(36).slice(2, 12)}${Math.random().toString(36).slice(2, 8)}`;
 const voiceRaw = ([id, name, gender, age, accent, use, lang], cat = "premade") => ({
   voice_id: id, name, category: cat, labels: { gender, age, accent, use_case: use, language: lang, descriptive: name.split(" - ")[1] ?? "" }, description: name.split(" - ")[1] ?? null,
-  preview_url: `http://127.0.0.1:4010/elevenlabs/_preview/${id}.wav`, available_for_tiers: [], settings: null, sharing: null, high_quality_base_model_ids: [], verified_languages: [{ language: lang, model_id: "eleven_v4", accent }],
+  preview_url: `http://127.0.0.1:${process.env.MOCK_PORT ?? 4010}/elevenlabs/_preview/${id}.wav`, available_for_tiers: [], settings: null, sharing: null, high_quality_base_model_ids: [], verified_languages: [{ language: lang, model_id: "eleven_v4", accent }],
   is_owner: cat !== "premade", is_legacy: false, is_mixed: false, created_at_unix: 1_700_000_000,
 });
 const allVoices = () => [...EL.custom, ...PREMADE.map((v) => voiceRaw(v))].filter((v) => !EL.hidden.has(v.voice_id))
@@ -109,7 +139,7 @@ const unknownModel = (res, id) => json(res, 422, { detail: [{ type: "enum", loc:
 const findVoice = (id) => allVoices().find((v) => v.voice_id === id);
 const libRaw = ([id, owner, name, gender, age, accent, use, lang, desc, free, uses]) => ({
   public_owner_id: owner, voice_id: id, date_unix: 1_700_000_000, name, accent, gender, age, descriptive: desc, use_case: use, category: "professional", language: lang, locale: null, description: desc,
-  preview_url: `http://127.0.0.1:4010/elevenlabs/_preview/${id}.wav`, usage_character_count_1y: uses * 40, usage_character_count_7d: uses, cloned_by_count: uses, rate: 1, free_users_allowed: free,
+  preview_url: `http://127.0.0.1:${process.env.MOCK_PORT ?? 4010}/elevenlabs/_preview/${id}.wav`, usage_character_count_1y: uses * 40, usage_character_count_7d: uses, cloned_by_count: uses, rate: 1, free_users_allowed: free,
   live_moderation_enabled: false, featured: uses > 20_000, notice_period: 30, is_added_by_user: EL.custom.some((v) => v.sharing?.original_voice_id === id),
 });
 // Như bản thật: /v1/models báo hệ số 1 cho Eleven v4 nhưng gói chỉ bị trừ 0,4 credit mỗi ký tự (đo: 71 ký tự → 28).
@@ -141,7 +171,12 @@ export async function elevenHandler(req, res, p, b, raw, valid, elevenNo) {
   }
   if (p.startsWith("/elevenlabs-web/")) return sourcePage(EL, res, p);
   if (!p.startsWith("/elevenlabs/")) return false;
-  if (p.startsWith("/elevenlabs/_preview/")) return audio(res, 2, p.length);
+  if (p.startsWith("/elevenlabs/_preview/")) {
+    const b = talk(4, seedOf(p.split("/").pop()));
+    res.writeHead(200, { "content-type": "audio/wav", "content-length": b.length });
+    res.end(b);
+    return true;
+  }
   if (p.startsWith("/elevenlabs/v1/convai/realtime")) return false;
   const key = req.headers["xi-api-key"];
   if (!valid(key)) return err(res, 401, "invalid_api_key", "Invalid API key");
@@ -254,7 +289,7 @@ export async function elevenHandler(req, res, p, b, raw, valid, elevenNo) {
   }
 
   // ---- tạo âm thanh ----
-  mm = /^\/v1\/text-to-speech\/([\w-]+)(\/stream)?$/.exec(ep);
+  mm = /^\/v1\/text-to-speech\/([\w-]+)(\/stream|\/with-timestamps)?$/.exec(ep);
   if (mm && m === "POST") {
     if (!findVoice(mm[1]) && !LIB.some((x) => x[0] === mm[1])) return err(res, 404, "voice_not_found", "A voice with the voice_id was not found.");
     const fv = findVoice(mm[1]);
@@ -275,9 +310,10 @@ export async function elevenHandler(req, res, p, b, raw, valid, elevenNo) {
       dicts: b.pronunciation_dictionary_locators ?? null };
     const cost = charge(res, text.length, realRate(model.model_id));
     if (cost < 0) return true;
-    return audio(res, text.length / 14, text.length, cost);
+    const sec = Math.min(60, Math.max(0.3, text.length / 14));
+    return spoken(res, talk(sec, seedOf(mm[1])), cost, mm[2] === "/with-timestamps" && timesOf(text, sec));
   }
-  if (ep === "/v1/text-to-dialogue" && m === "POST") {
+  if (/^\/v1\/text-to-dialogue(\/with-timestamps)?$/.test(ep) && m === "POST") {
     if (badEffects(res, b.audio_effects, new URL(req.url, "http://x").searchParams.get("output_format") ?? "mp3_44100_128")) return true;
     EL.last.dialogue = { body: b, audio_effects: b.audio_effects ?? null };
     const inputs = Array.isArray(b.inputs) ? b.inputs : [];
@@ -285,7 +321,13 @@ export async function elevenHandler(req, res, p, b, raw, valid, elevenNo) {
     for (const x of inputs) if (!findVoice(x.voice_id)) return err(res, 404, "voice_not_found", `Voice ${x.voice_id} not found.`);
     const chars = inputs.reduce((n, x) => n + String(x.text ?? "").length, 0), cost = charge(res, chars, realRate(b.model_id));
     if (cost < 0) return true;
-    return audio(res, chars / 14, chars, cost);
+    const sec = Math.min(60, Math.max(0.3, chars / 14)), all = inputs.map((x) => String(x.text ?? ""));
+    let at = 0;
+    const voice_segments = all.map((t, i) => { const a = at, n = [...t].length; at += n;
+      return { voice_id: inputs[i].voice_id, dialogue_input_index: i, character_start_index: a, character_end_index: at,
+        start_time_seconds: (a / chars) * sec, end_time_seconds: (at / chars) * sec }; });
+    return spoken(res, talk(sec, chars), cost, ep.endsWith("/with-timestamps")
+      && { ...timesOf(all.join(""), sec), voice_segments });
   }
   if (ep === "/v1/speech-to-text" && m === "POST") {
     const f = await formOf(req, raw);

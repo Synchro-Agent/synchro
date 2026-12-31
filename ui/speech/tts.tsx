@@ -39,6 +39,24 @@ const SET: Set = { speed: 1, stab: 50, sim: 75, style: 0, boost: true, lang: "",
 type Kept = { text: string; sub: string; lines?: Line[]; speakers?: Speaker[]; split?: string };
 type Said = ItemExtra & { text?: string; more?: boolean; chars?: number; voice?: string; voiceName?: string;
   model?: string; format?: string; lang?: string; lines?: SaidLine[]; settings?: Record<string, unknown> };
+type Marks = NonNullable<ItemExtra["words"]>;
+const marks = new Map<string, Marks>();
+/** Mốc từ của các bản trên bàn nghe: danh sách chỉ ghi là có, mốc đọc về một lần rồi giữ. */
+function useMarks(items: Item[]) {
+  const [, again] = useState(0), need = items.filter((x) => { const m = saidOf(x);
+    return m.timed && !m.words && !marks.has(x.id); }).map((x) => x.id).join(" ");
+  useEffect(() => {
+    if (!need) return;
+    let live = true;
+    for (const id of need.split(" ")) {
+      marks.set(id, []);
+      readItem<{ words?: Marks }>(id).then((j) => { marks.set(id, j.data?.words ?? []); if (live) again((n) => n + 1); },
+        (e: Error) => { marks.delete(id); console.debug("[speech] chưa đọc được mốc từ:", e.message); });
+    }
+    return () => { live = false; };
+  }, [need]);
+  return (it: Item) => saidOf(it).words ?? marks.get(it.id);
+}
 const KEEP = "tts", MOST_CHARS = 5000, MOST_SPEAKERS = 10;
 const saidOf = (it: Item) => it.meta as Said;
 /** Cài đặt của một bản cũ, theo tên của Synchro hay theo tên ElevenLabs. */
@@ -201,14 +219,15 @@ export function TTS({ say, sub, setSub, go, voice, setVoice }: ToolProps) {
   };
 
   // ---- bàn nghe ----
+  const timesOf = useMarks(made.items.slice(0, 8));
   const laneOf = (it: Item): Lane => {
     const d = saidOf(it), l = itemLane(it, { name: d.voiceName || tr("Giọng AI") });
-    const words = (l.words ?? extra.found[it.id]) as Words | undefined;
+    const got = timesOf(it), words = (got?.length ? got : extra.found[it.id]) as Words | undefined;
     const base = { ...l, words, fresh: it.id === made.fresh, onDelete: () => made.remove(it),
       sub: [(it.kind === "dialogue" ? many : one).info.models.find((x) => x.id === d.model)?.name ?? "",
         l.sec ? fmtDur(l.sec) : ""].filter(Boolean).join(" · ") };
     if (it.kind !== "dialogue" || !d.lines) return { ...base, menu: extra.menu(it, words, d.text) };
-    const who = whoOf(d.lines, d.words as WordTime[][] | undefined);
+    const who = whoOf(d.lines, (got?.length ? got : undefined) as WordTime[][] | undefined);
     return { ...base, name: trc("Hội thoại", "Speech"), words: undefined, menu: extra.menu(it),
       // Chưa có mốc từ thì không biết ai nói lúc nào: một sóng chung, đúng hơn là chia bừa.
       ...(who.length > 1 && who.every((w) => w.segs.length)
@@ -314,7 +333,7 @@ export function TTS({ say, sub, setSub, go, voice, setVoice }: ToolProps) {
 
   // ---- trang ----
   const match = talk && sameTalk(said?.lines, lines, speakers);
-  const times = match ? said?.words as WordTime[][] | undefined : undefined;
+  const times = match && cur ? timesOf(cur) as WordTime[][] | undefined : undefined;
   let nth = 0;
   const rows = lines.map((l) => {
     const w = l.text.trim() ? times?.[nth++] : undefined;

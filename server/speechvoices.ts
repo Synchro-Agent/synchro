@@ -13,8 +13,9 @@ const BEHIND = 2 * MIN, STALE = 10 * MIN, ASK_GAP = MIN;
 // Trên globalThis: mỗi route có thể có bản mô-đun riêng mà danh sách phải là một.
 const g = globalThis as unknown as { __speechVoices?: { at: number; gen: number; list: VoiceOut[];
   busy: Promise<VoiceOut[]> | null;
-  missed: number; asked: Map<string, { at: number; v: VoiceOut | null }> } };
-const G = () => (g.__speechVoices ??= { at: 0, gen: 0, list: [], busy: null, missed: 0, asked: new Map() });
+  missed: number; asked: Map<string, { at: number; v: VoiceOut | null }>; shelf?: Map<string, string> } };
+const G = (): NonNullable<typeof g.__speechVoices> =>
+  (g.__speechVoices ??= { at: 0, gen: 0, list: [], busy: null, missed: 0, asked: new Map() });
 
 /** Danh sách giọng. fresh: đọc lại ngay; behind: đưa bản đang có, bản mới về sau. */
 export async function voices(o: { fresh?: boolean; behind?: boolean } = {}): Promise<VoiceOut[]> {
@@ -111,6 +112,18 @@ export async function findVoice(u: UserRow, id: string): Promise<VoiceOut> {
     throw new SpeechErr(`Giọng "${v.name}" lấy từ Thư viện, cần gói ElevenLabs Starter trở lên.`, 403, "plan");
   }
   return v;
+}
+
+/** Giọng thư viện vừa đưa ra trang: chỉ những giọng này (và giọng của tài khoản) có bản nghe thử qua máy chủ. */
+export function noteLibrary(list: VoiceOut[]) {
+  const m = (G().shelf ??= new Map());
+  for (const v of list) if (v.preview) { m.delete(v.id); m.set(v.id, v.preview); }
+  for (const k of m.keys()) { if (m.size <= MOST) break; m.delete(k); }
+}
+export async function previewUrl(u: UserRow, id: string): Promise<string | null> {
+  const v = (await voices()).find((x) => x.id === id);
+  if (v) return !isAdmin(u) && voiceHidden(v, u.id) ? null : v.preview;
+  return G().shelf?.get(id) ?? null;
 }
 
 // ---- quyền ----

@@ -1,5 +1,8 @@
 // Bản dịch tiếng Anh cho phần tự theo ElevenLabs: danh mục, thứ được thay, công cụ mới, trang quản trị.
 export const FOLLOW_VI2EN: Record<string, string> = {
+  "ElevenLabs không trả về âm thanh. Thử lại sau.": "ElevenLabs returned no audio. Try again later.",
+  "Giọng này chưa có bản nghe thử.": "This voice has no preview yet.",
+  "Chưa tải được bản nghe thử.": "The preview could not be loaded.",
   "Công cụ mới": "New tools",
   "Công cụ ElevenLabs vừa thêm, Synchro tự dựng biểu mẫu":
     "Tools ElevenLabs just added; Synchro builds the form itself",

@@ -1,11 +1,12 @@
 "use client";
 // Nét giọng: mỗi giọng một nét mực. Cao thấp là cao độ, dày mỏng là độ to, đo từ bản nghe thử, nên cùng một giọng luôn
 // cùng một nét và nhận ra được mà không cần màu. Chưa đo thì là một vạch thẳng.
-import { useRef } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { tf } from "../i18n";
 import { PhIcon } from "../phicon";
 import type { VoiceStroke } from "../../shared/types/speechfollow";
 import { player, useFrame, usePlaying } from "./player";
+import { knownStroke, onStroke, wantStroke } from "./strokekeep";
 
 export type StrokeSize = "s" | "m" | "l";
 /** Phần của Voice mà nét giọng cần. */
@@ -43,12 +44,30 @@ export function strokePath(d: VoiceStroke | null | undefined, size: StrokeSize):
   return `M${up[0].map(n1).join(" ")}${curve(up)}L${down[0].map(n1).join(" ")}${curve(down)}Z`;
 }
 
+/** Nét của một giọng; chưa có thì đo từ bản nghe thử khi el hiện trên màn hình (không đưa el: đo ngay). */
+export function useStroke(v: Partial<StrokeVoice> | null, el?: React.RefObject<Element | null>): VoiceStroke | null {
+  const id = v?.id ?? "", src = v?.preview ?? "", given = v?.stroke;
+  const got = useSyncExternalStore(onStroke, () => (given ? null : knownStroke(id, src)), () => null);
+  useEffect(() => {
+    if (given || got || !id || !src) return;
+    if (!el?.current) return el ? undefined : wantStroke(id, src);
+    let stop: (() => void) | undefined;
+    const o = new IntersectionObserver((l) => {
+      const seen = l.some((x) => x.isIntersecting);
+      if (seen && !stop) stop = wantStroke(id, src);
+      else if (!seen && stop) { stop(); stop = undefined; }
+    });
+    o.observe(el.current);
+    return () => { o.disconnect(); stop?.(); };
+  }, [id, src, given, got, el]);
+  return given ?? got;
+}
 export function Stroke({ voice, size = "s" }: { voice: Partial<StrokeVoice> | null; size?: StrokeSize }) {
-  const [w, h] = SIZE[size], wide = size === "l";
+  const [w, h] = SIZE[size], wide = size === "l", me = useRef<SVGSVGElement>(null), d = useStroke(voice, me);
   return (
-    <svg className={`sx-st ${size}`} viewBox={`0 0 ${w} ${h}`} width={wide ? undefined : w} height={wide ? undefined : h}
+    <svg ref={me} className={`sx-st ${size}`} viewBox={`0 0 ${w} ${h}`} width={wide ? undefined : w} height={wide ? undefined : h}
       preserveAspectRatio={wide ? "none" : undefined} aria-hidden="true">
-      <path d={strokePath(voice?.stroke, size)} />
+      <path d={strokePath(d, size)} />
     </svg>
   );
 }

@@ -11,7 +11,7 @@ import { Field, Line, Option, Row } from "./controls";
 import { CreateTool } from "./create";
 import { useFrameInfo } from "./frame";
 import { Screen, type ActProps } from "./shell";
-import { Hear, type StrokeVoice } from "./stroke";
+import { Hear, useStroke, type StrokeVoice } from "./stroke";
 import { VoiceList, kindName } from "./voicelist";
 import { placeOf, useVoiceFind } from "./voicefind";
 import type { ToolProps } from "./view";
@@ -115,7 +115,7 @@ function Facts({ v, lib, say, admin, canDel, onDelete, onRemix }: {
       <section>
         {v.accent && <Line label={trc("Vùng", "Speech")} value={<span data-notr>{placeOf(v)}</span>} />}
         <Line label={trc("Tiếng", "Speech")} value={v.lang || trc("chưa đo", "Speech")} />
-        <Line label={trc("Cao độ", "Speech")} value={pitchOf((v as StrokeVoice).stroke)} />
+        <Line label={trc("Cao độ", "Speech")} value={pitchOf(useStroke(v as StrokeVoice))} />
         {lib ? <Line label={trc("Đang dùng", "Speech")} value={tf("{n} người", { n: fmtNum(v.uses ?? 0) })} />
           : <Line label={trc("Nguồn", "Speech")} value={kindName(v)} />}
         <Line label="Voice ID" icon="copy" onClick={() => void copySay(v.id, say, "Đã chép Voice ID")} />

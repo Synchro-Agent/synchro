@@ -32,7 +32,7 @@ export class SpeechErr extends Error {
 // — chỉ bật khi chủ máy chủ đặt sẵn địa chỉ + khóa; KHÔNG bịa khóa. Không đặt gì thì hành vi y hệt trước đây (chỉ ElevenLabs).
 // Chuyển sang dự phòng: xem el() — chỉ đọc văn bản và chép lời, gửi lại đúng một lần, ghi nhận nhà cung cấp đã phục vụ (servedBy).
 export type SpeechProvider = { id: string; label: string; base: string; key: string; header: string };
-function speechProviderList(): SpeechProvider[] {
+export function speechProviderList(): SpeechProvider[] {
   const out: SpeechProvider[] = [];
   const k = serviceKey("elevenlabs");
   if (k) out.push({ id: "elevenlabs", label: "ElevenLabs", base: k.base, key: k.key, header: "xi-api-key" });

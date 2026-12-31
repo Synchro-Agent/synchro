@@ -258,10 +258,12 @@ export type Values = Record<string, string | number | boolean | File | undefined
 type ControlProps = { control: Control; value: Values[string]; onChange: (v: Values[string]) => void };
 export function ControlView({ control: c, value, onChange }: ControlProps) {
   const own = getLang() === "en" && c.en ? c.en : c, label = own.label, v = value ?? c.def;
+  // Tên đã có tiếng Việt mà lời giải thích còn nguyên tiếng Anh của hãng: chưa dịch thì để trống, không trộn hai thứ tiếng.
+  const raw = own === c && !!c.en && c.help === c.en.help && c.label !== c.en.label;
   const text = String(v ?? "");
   switch (c.kind) {
     case "toggle":
-      return <Toggle label={label} hint={own.help} checked={v === true} isNew={c.isNew} onChange={onChange} />;
+      return <Toggle label={label} hint={raw ? undefined : own.help} checked={v === true} isNew={c.isNew} onChange={onChange} />;
     case "range": case "number": {
       const min = c.min ?? 0, max = c.max ?? 100, n = Number(v ?? min);
       const text = max === 100 && min === 0 ? `${n}%` : dec(n), free = c.def === undefined;
