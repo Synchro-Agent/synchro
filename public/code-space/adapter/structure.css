@@ -645,7 +645,7 @@ button.cs-mi,a.cs-mi{width:100%;border:0;background:none;color:inherit;font:inhe
   color:var(--foreground);box-shadow:0 24px 64px -16px #000a}
 .cs-setdlg-nav{width:200px;flex:none;display:flex;flex-direction:column;gap:4px;padding:12px;
   background:var(--sidebar);border-right:1px solid var(--border)}
-.cs-setdlg-title{padding:0 8px 8px;font-size:12px;line-height:16px;font-weight:400}
+.cs-setdlg-title{padding:0 10px 8px;font-size:12px;line-height:16px;font-weight:400}
 .cs-setdlg-tab{display:flex;align-items:center;width:100%;padding:6px 10px;border:0;border-radius:8px;background:none;
   color:var(--secondary-foreground);font:inherit;font-size:12px;line-height:16px;text-align:left;cursor:pointer}
 .cs-setdlg-tab:hover,.cs-setdlg-tab[data-active="true"]{background:var(--secondary);color:var(--foreground)}
@@ -706,6 +706,10 @@ button.cs-mi,a.cs-mi{width:100%;border:0;background:none;color:inherit;font:inhe
 .cs-setdlg-row[data-stacked] .cs-setdlg-row-t{flex-basis:100%}
 .cs-setdlg-ctl{display:flex;align-items:center;gap:6px;max-width:100%}
 .cs-setdlg-warn{display:block;margin-top:4px;color:var(--warning)}
+/* Lòng của ô chọn, nút gạt và ô nhập lấy màu giếng của Prism, màu đó ngả xanh: ở thế giới ấm nó lạc khỏi mọi mặt
+   quanh nó, nên lấy đúng bậc của bảng màu ấm. */
+html[data-ag-cs-theme="dark"][data-ag-cs-palette="warm"] :is(.cs-setdlg-seg,.cs-setdlg-switch,.cs-field){
+  --_k1:#0f0f0e;--_k2:#2b2824}
 .cs-setdlg-seg{position:relative;display:inline-flex;flex-wrap:wrap;align-items:center;gap:2px;min-height:31px;
   max-width:100%;padding:2.5px;border-radius:8px;border:1px solid var(--border);background:var(--_k1,var(--secondary))}
 .cs-setdlg-seg>button{z-index:1;display:inline-flex;align-items:center;gap:6px;height:26px;min-height:26px;

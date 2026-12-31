@@ -237,6 +237,7 @@ html[data-code-space]:not(#_) .cs-q-l>.cs-q-o{padding-inline:8px!important;borde
 /* Đầu mục đã mang tên trang: tên lớn trong trang thành thừa. Lề và cỡ theo khung của Levitate. */
 .cs-place-b .ds-page:not(.sy-projpage) .ds-head h1{display:none}
 .cs-place-b .page{padding:8px 0 40px}
+.cs-place-b .cpo-manage{color:var(--link)}
 .cs-place-b .ds-head-t>p{margin:0;font-size:13.5px;color:var(--muted-foreground)}
 .cs-place-arts>.ds-search{margin:0 0 14px;max-width:320px}
 
