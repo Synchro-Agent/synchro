@@ -1,0 +1,41 @@
+// Bản dịch của tải tệp lớn theo khúc (server/fileproc/staged.ts, bigfile.ts, ui/chunkup.ts). Bổ sung vào i18n-dict.ts.
+export const UPLOAD_VI2EN: Record<string, string> = {
+  "Cỡ tệp không hợp lệ.": "Invalid file size.",
+  "Bạn đang tải lên quá nhiều tệp lớn cùng lúc. Hãy chờ các tệp trước xong rồi thử lại.":
+    "You're uploading too many large files at once. Wait for the earlier ones to finish, then try again.",
+  "Máy chủ đang nhận nhiều tệp lớn. Hãy thử lại sau ít phút.":
+    "The server is receiving many large files. Try again in a few minutes.",
+  "Khúc không hợp lệ.": "Invalid part.",
+  "Tệp này đã tải lên xong.": "This file has already finished uploading.",
+  "Tệp chưa tải lên đủ. Hãy thử lại.": "The file hasn't fully uploaded. Try again.",
+  "Tệp tải lên không đúng cỡ đã báo. Hãy tải lên lại.":
+    "The uploaded file doesn't match its declared size. Upload it again.",
+  "Phiên tải lên không còn. Hãy tải tệp lên lại.": "This upload is no longer available. Upload the file again.",
+  "Phiên này không phải tệp đính kèm.": "This upload isn't an attachment.",
+  "Một phần của tệp tới nơi không nguyên vẹn, đang gửi lại phần đó.":
+    "Part of the file arrived damaged and is being sent again.",
+  "Không đọc được \"{name}\" trên máy của bạn. Tệp có thể vừa bị sửa hoặc xóa.":
+    "Couldn't read \"{name}\" on your computer. The file may have just been changed or deleted.",
+  "Máy chủ đọc tệp quá lâu (quá {n} phút). Hãy thử lại.":
+    "The server took too long to read the file (over {n} minutes). Try again.",
+  "Các tệp của một tin nhắn được tối đa {mb} MB. Hãy gửi \"{name}\" ở tin nhắn sau.":
+    "Files in one message can total up to {mb} MB. Send \"{name}\" in your next message.",
+  "Các PDF của tin này cộng lại quá nặng để gửi nguyên: model đọc phần chữ của một số tệp.":
+    "The PDFs in this message are too heavy together to send whole: the model reads only the text of some of them.",
+  "Đang đọc tệp…": "Reading the file…",
+};
+
+export const UPLOAD_RULES_EN: [RegExp, (m: RegExpMatchArray) => string][] = [
+  [/^"(.+)" quá lớn để đọc nội dung ngay\. Tệp gốc vẫn được giữ, Synchro mở bằng code khi cần\.$/,
+    (m) => `"${m[1]}" is too large to read right away. The original is kept, and Synchro opens it with code when needed.`],
+  [/^"(.+)" quá nặng để gửi nguyên tệp: model đọc phần chữ và xem ảnh (\d+) trang đầu\.$/,
+    (m) => `"${m[1]}" is too heavy to send whole: the model reads its text and sees the first ${m[2]} pages as images.`],
+  [/^"(.+)" rất dài: model đọc phần đầu, mục lục và phần cuối, cần thêm thì mở bản gốc bằng code\.$/,
+    (m) => `"${m[1]}" is very long: the model reads the beginning, an outline and the end, and opens the original with `
+      + "code when it needs more."],
+  [/^Không chép được tệp vào thư mục chạy code: (.*)$/, (m) => `Couldn't copy the files into the code folder: ${m[1]}`],
+  [/^\[Tệp đính kèm: (.+) \(không còn trên máy chủ\)\]$/, (m) => `[Attached file: ${m[1]} (no longer on the server)]`],
+  [/^\[(.+): tệp của tin này cộng lại quá nặng nên hình không gửi được, chỉ có phần chữ\. Nói rõ với người dùng\.\]$/,
+    (m) => `[${m[1]}: the files in this message are too heavy together, so this one was sent without images, text only. `
+      + "Say so to the user.]"],
+];

@@ -3,7 +3,8 @@ import { FileError } from "../../shared/fileproc/types";
 
 // Tên các tệp trong zip, đọc thẳng từ danh mục trung tâm: không giải nén, không tạo đối tượng cho từng mục (zip độc hại có thể khai hàng trăm nghìn mục).
 // Trả về null nếu tệp không phải zip đọc được.
-export function zipNames(buf: Buffer, want: Set<string>): Set<string> | null {
+// base: buf là đoạn cuối của tệp, bắt đầu từ byte này (tệp lớn không đọc cả vào bộ nhớ).
+export function zipNames(buf: Buffer, want: Set<string>, base = 0): Set<string> | null {
   const min = Math.max(0, buf.length - 65_557);
   let end = -1;
   for (let i = buf.length - 22; i >= min; i--) if (buf.readUInt32LE(i) === 0x06054b50) { end = i; break; }
@@ -13,7 +14,9 @@ export function zipNames(buf: Buffer, want: Set<string>): Set<string> | null {
   if (off === 0xffffffff || size === 0xffffffff) return found;
   // Tệp có phần đầu thêm vào (tự giải nén): vị trí khai lệch so với thực tế.
   let p = end - size;
-  if (p < 0 || off > p) return null;
+  // Danh mục dài hơn đoạn đang có: vẫn là zip, chỉ không biết được là loại nào.
+  if (p < 0 && base) return found;
+  if (p < 0 || off > p + base) return null;
   while (p + 46 <= end && buf.readUInt32LE(p) === 0x02014b50) {
     const n = buf.readUInt16LE(p + 28), x = buf.readUInt16LE(p + 30), c = buf.readUInt16LE(p + 32);
     if (n <= 64) { const name = buf.toString("utf8", p + 46, p + 46 + n); if (want.has(name)) found.add(name); }
@@ -52,7 +55,8 @@ export function utf16LooksText(buf: Buffer, enc: "utf-16le" | "utf-16be"): boole
 export const isRtf = (buf: Buffer) => buf.subarray(0, 5).toString("latin1") === "{\\rtf";
 
 // Nhận diện loại thật bằng magic bytes. Đuôi file chỉ dùng làm gợi ý cho loại văn bản.
-export async function detectKind(buf: Buffer, name: string): Promise<string> {
+// tail: đoạn cuối của tệp lớn (buf khi đó chỉ là đoạn đầu) và vị trí bắt đầu của nó.
+export async function detectKind(buf: Buffer, name: string, tail?: { buf: Buffer; at: number }): Promise<string> {
   const h = buf.subarray(0, 16);
   const startsWith = (...b: number[]) => b.every((x, i) => h[i] === x);
   if (startsWith(0x89, 0x50, 0x4e, 0x47)) return "image/png";
@@ -67,7 +71,7 @@ export async function detectKind(buf: Buffer, name: string): Promise<string> {
   }
   if (buf.subarray(0, 5).toString() === "%PDF-") return "application/pdf";
   if (startsWith(0x50, 0x4b, 0x03, 0x04)) {
-    const z = zipNames(buf, OOXML);
+    const z = tail ? zipNames(tail.buf, OOXML, tail.at) : zipNames(buf, OOXML);
     if (!z) throw new FileError(`"${name}" là tệp nén bị hỏng, không mở được.`);
     return z.has("word/document.xml") ? "docx" : z.has("xl/workbook.xml") ? "xlsx" : z.has("ppt/presentation.xml") ? "pptx" : "zip";
   }

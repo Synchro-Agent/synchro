@@ -4,7 +4,7 @@ export class ZipTooBig extends Error {}
 
 export const ZIP_MAX_BYTES = 200 * 1048576;
 export const ZIP_MAX_ENTRIES = 20_000;
-// Gói skill / repo tải lên: nhiều tệp hơn tài liệu văn phòng, nhưng vẫn có trần để một tệp 40 MB không giải nén thành vài GB.
+// Gói skill / repo tải lên: nhiều tệp hơn tài liệu văn phòng, nhưng vẫn có trần để một tệp 100 MB không giải nén thành vài GB.
 export const SKILL_ZIP_MAX = 400 * 1048576;
 
 const files = (zip) => Object.values(zip.files).filter((f) => !f.dir);

@@ -2,7 +2,7 @@ import "server-only";
 import path from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { mkdtemp, mkdir, writeFile, readFile, rm } from "node:fs/promises";
+import { copyFile, mkdtemp, mkdir, open, writeFile, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import sharp, { type Metadata } from "sharp";
 import jschardet from "jschardet";
@@ -10,17 +10,24 @@ import { parseInWorker, withParseSlot, withConvertSlot, lowPriority, parserEnv, 
 import { heicToPng, heifTools, which } from "./heic";
 import { isRtf, sniffUtf16, utf16LooksText } from "./detect";
 import { audioPrecheck, transcribeAudio } from "./transcribe";
-import { type ContentBlock, type Extractor, FileError, IMAGE_MAX_BYTES, IMAGE_MAX_EDGE } from "../../shared/fileproc/types";
+import { type ContentBlock, type Extractor, FileError, IMAGE_MAX_BYTES, IMAGE_MAX_EDGE, PDF_NATIVE_BYTES } from "../../shared/fileproc/types";
 
 const run = promisify(execFile);
 // Trần số điểm ảnh của một tấm ảnh: chặn "bom giải nén ảnh" (ảnh 20000×20000 = 400 triệu điểm ngốn hàng GB bộ nhớ khi giải nén).
-const IMAGE_MAX_PIXELS = 40_000_000;
+export const IMAGE_MAX_PIXELS = 40_000_000;
 const PDF_NATIVE = process.env.LLM_PDF_NATIVE ? process.env.LLM_PDF_NATIVE === "1" : (process.env.LLM_PROVIDER ?? "anthropic") === "anthropic";
-const PDF_MAX_PAGES = Number(process.env.PDF_MAX_PAGES ?? 20);
+export const PDF_MAX_PAGES = Number(process.env.PDF_MAX_PAGES ?? 20);
 // Chữ lấy nhiều trang hơn ảnh rất nhiều: rẻ, và tệp dài thì tìm đoạn liên quan (RAG). Từng chỉ lấy 20 trang đầu của mọi tệp.
 const PDF_TEXT_PAGES = Math.max(PDF_MAX_PAGES, Number(process.env.PDF_TEXT_PAGES ?? 600));
 // Giới hạn số trang một tệp PDF gửi thẳng cho Claude (theo tài liệu API của hãng); chưa thử được trên CLI thật.
 const PDF_NATIVE_PAGES = Number(process.env.PDF_NATIVE_PAGES ?? 100);
+
+/** Đoạn đầu của một tệp trên đĩa: đủ để nhận loại và bảng mã mà không đọc cả tệp. */
+export async function readHead(file: string, n = 65_536): Promise<Buffer> {
+  const fh = await open(file, "r");
+  try { return (await fh.read({ buffer: Buffer.alloc(n), position: 0 })).buffer.subarray(0, (await fh.stat()).size); }
+  finally { await fh.close(); }
+}
 
 // Giải mã văn bản, tự phát hiện encoding (mặc định UTF-8).
 // Nguyên tắc: KHÔNG làm hỏng văn bản mà bản gốc (tin thẳng jschardet) đã đọc đúng. Mỗi bước mới chỉ chen vào khi có bằng chứng mạnh.
@@ -249,7 +256,8 @@ const audioExtractor: Extractor = {
 };
 
 // ---- 1c. Office cũ (.doc/.xls/.ppt): chuyển bằng LibreOffice headless (chỉ khi máy chủ có cài, SYNCHRO_SOFFICE_BIN) rồi đi tiếp đường docx/xlsx/pptx ----
-async function convertLegacyOffice(buf: Buffer, name: string): Promise<{ buf: Buffer; kind: string }> {
+export async function convertLegacyOffice(from: Buffer | string, name: string): Promise<{ buf: Buffer; kind: string }> {
+  const buf = typeof from === "string" ? await readHead(from) : from;
   const want = process.env.SYNCHRO_SOFFICE_BIN, rtf = isRtf(buf);
   const bin = want ? which(want) : null;
   if (!bin) {
@@ -267,7 +275,7 @@ async function convertLegacyOffice(buf: Buffer, name: string): Promise<{ buf: Bu
   const dir = await mkdtemp(path.join(tmpdir(), "soffice-"));
   try {
     const src = path.join(dir, `in.${srcExt}`), profile = path.join(dir, "profile");
-    await writeFile(src, buf);
+    await (typeof from === "string" ? copyFile(from, src) : writeFile(src, from));
     // Hồ sơ người dùng riêng theo lần chạy + môi trường tối thiểu (không khóa bí mật): nhiều lần chạy không giẫm lên nhau, soffice không ra mạng.
     const job = run(bin, ["--headless", "--norestore", "--nologo", `-env:UserInstallation=file://${profile}`, "--convert-to", target, "--outdir", dir, src],
       { timeout: 180_000, killSignal: "SIGKILL", maxBuffer: 8 * 1024 * 1024, env: { ...parserEnv(), HOME: dir } });
@@ -294,7 +302,7 @@ const legacyOfficeExtractor: Extractor = {
 };
 
 // ---- 2. PDF ----
-const badPdf = (name: string) => new FileError(`Không đọc được "${name}": tệp PDF bị hỏng hoặc đang đặt mật khẩu.`);
+export const badPdf = (name: string) => new FileError(`Không đọc được "${name}": tệp PDF bị hỏng hoặc đang đặt mật khẩu.`);
 const pdfExtractor: Extractor = {
   name: "pdf",
   match: (k) => k === "application/pdf",
@@ -308,7 +316,8 @@ const pdfExtractor: Extractor = {
         return null;
       });
       // Dài quá giới hạn số trang của API (lỗi cả lượt, có thể cả các lượt sau của phiên): gửi phần chữ, các lượt hỏi về tệp vẫn tìm được đoạn liên quan.
-      if (!fb || fb.total <= PDF_NATIVE_PAGES) return [{ type: "document", media_type: "application/pdf", data: buf.toString("base64"), name, fallbackText: fb?.text, fallbackImages: fb?.images }];
+      // Nặng quá phần gửi nguyên dạng của một tin cũng vậy: đi bằng chữ và ảnh trang.
+      if (!fb || (fb.total <= PDF_NATIVE_PAGES && buf.length <= PDF_NATIVE_BYTES)) return [{ type: "document", media_type: "application/pdf", data: buf.toString("base64"), name, fallbackText: fb?.text, fallbackImages: fb?.images }];
       return textBlocks(fb);
     }
     const fb = await pdfFallback(buf, uid, signal).catch((e) => {
@@ -317,14 +326,14 @@ const pdfExtractor: Extractor = {
     return textBlocks(fb);
   },
 };
-const textBlocks = (fb: { text: string; images: string[] }) => {
+export const textBlocks = (fb: { text: string; images: string[] }) => {
   const out: ContentBlock[] = [];
   if (fb.text) out.push({ type: "text", text: fb.text });
   out.push(...fb.images.map((data) => ({ type: "image" as const, media_type: "image/jpeg", data })));
   return out;
 };
 
-class BadPdf extends Error {}
+export class BadPdf extends Error {}
 // OCR chỉ là phần thêm cho PDF scan (thiếu thì model vẫn có ảnh trang): chờ hàng convert không quá OCR_WAIT_MS, chạy
 // không quá OCR_BUDGET_MS cho cả tệp, nên một tệp scan chỉ đọc lâu thêm tối đa 1 phút, bao nhiêu trang cũng vậy.
 const OCR_WAIT_MS = 15_000;
@@ -374,15 +383,15 @@ async function ocrPages(imgs: string[], uid?: string, signal?: AbortSignal): Pro
  * Đọc PDF bằng scripts/pdf_extract.py: chữ từng trang và ảnh của PDF_MAX_PAGES trang đầu. Chỉ phần này giữ chỗ trong
  * hàng đọc tệp; OCR chạy sau khi đã trả chỗ, để PDF scan nhiều trang không làm docx / xlsx của người khác phải chờ.
  */
-type PdfRead = { total: number; text: string; images: string[] };
-async function pdfFallback(buf: Buffer, uid?: string, signal?: AbortSignal): Promise<PdfRead> {
+export type PdfRead = { total: number; text: string; images: string[] };
+export async function pdfFallback(from: Buffer | string, uid?: string, signal?: AbortSignal): Promise<PdfRead> {
   const dir = await mkdtemp(path.join(tmpdir(), "pdf-"));
   const imgDir = path.join(dir, "img");
   try {
     const j = await withParseSlot(uid, async () => {
-      const src = path.join(dir, "in.pdf");
+      const src = typeof from === "string" ? from : path.join(dir, "in.pdf");
       await mkdir(imgDir, { recursive: true });
-      await writeFile(src, buf);
+      if (typeof from !== "string") await writeFile(src, from);
       // Môi trường tối thiểu (không khóa bí mật) + SIGKILL khi quá giờ: PDF độc hại không giữ được tiến trình hay đọc
       // trộm biến môi trường.
       const script = path.join(process.cwd(), "scripts", "pdf_extract.py");
