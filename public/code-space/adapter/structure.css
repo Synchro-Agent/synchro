@@ -184,9 +184,9 @@ html[data-ag-cs-style] .cs-row>.cs-spin{border:0}
 .cs-turn .markdown-alert>p{margin:0}
 .cs-turn .markdown-alert>.markdown-alert-title{margin-bottom:4px;font-size:.92em;letter-spacing:.01em}
 .cs-scroll{flex:1;min-height:0;overflow-y:auto}
-/* Linh vật của Prism đứng trên mép ô soạn, dấu "z" và biểu cảm của chúng bay tới 49px trên mép đó: cuộn hết cỡ thì dòng
-   cuối đứng trên khoảng này. */
-html[data-ag-cs-has-crab="1"] .cs-col{padding-bottom:48px}
+/* Linh vật của Prism đứng trên mép ô soạn, dấu "z" và biểu cảm của chúng bay tới 49px trên mép đó. Ô vẽ của chúng còn
+   cao hơn hình 19px và bắt chuột cả phần trống: cuộn hết cỡ thì dòng cuối đứng trên trọn ô đó, nút vẫn bấm được. */
+html[data-ag-cs-has-crab="1"] .cs-col{padding-bottom:68px}
 /* Lề 28px: nút mục lục Prism đặt ở mép trái khung rộng tới 24px, chữ phải đứng ngoài nó. */
 .cs-col{max-width:784px;margin:0 auto;padding:8px 28px 32px;display:flex;flex-direction:column;gap:14px}
 .cs-turn{display:flex;flex-direction:column;gap:14px}

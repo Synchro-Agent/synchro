@@ -58,6 +58,15 @@ test("máy yếu: xuống lần lượt từng bậc tới đứng yên, mỗi b
   assert.equal(r.pace.gpuSlow(), false);
 });
 
+test("chế độ tiết kiệm pin khóa 30 khung mỗi giây: dừng ở bậc nửa nhịp, phông không đứng yên", () => {
+  const r = rig();
+  r.run((i) => 33.3 + (i % 3 - 1), 120_000);
+  assert.deepEqual(r.pace.now, { px: 0.5, fps: 30 });
+  // Cùng trung bình đó nhưng lúc nhanh lúc chậm là máy hụt hơi: vẫn xuống tới đứng yên.
+  r.run((i) => (i % 2 ? 17 : 50), 6000);
+  assert.equal(r.pace.now.fps, 0);
+});
+
 test("bậc nhớ theo máy, mở lại vẫn ở bậc đó; dữ liệu hỏng thì về bậc đầy đủ", () => {
   const r = rig();
   r.run(50, 4000);

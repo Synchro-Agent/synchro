@@ -25,7 +25,8 @@
 .et-run{position:absolute;inset:0;pointer-events:none;transform:translateX(calc(var(--k) * 100%));
   transition:transform var(--sy-dur-2) var(--sy-ease-out)}
 .et-knob{position:absolute;left:-9px;top:50%;width:18px;height:18px;margin-top:-9px;border-radius:50%;
-  background:var(--sy-knob);box-shadow:0 0 0 .5px var(--ds-line-2),0 1px 4px rgba(0,0,0,.2);
+  background:var(--sy-knob);
+  box-shadow:0 0 0 1px color-mix(in oklab,var(--ds-ink) 22%,transparent),0 1px 4px rgba(0,0,0,.2);
   transition:scale var(--sy-dur-1) var(--sy-ease-out)}
 .et:hover .et-knob{scale:1.06}
 .eff[data-drag] .et{cursor:grabbing}

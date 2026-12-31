@@ -84,6 +84,9 @@ export function start(E: Ev): () => void {
   // của máy (pace.ts), tối đa 30 khung mỗi giây: bốn mảng màu trôi rất chậm nên nhịp đó đã mượt.
   const pace = devicePace();
   pace.skip(performance.now(), 4000);
+  // Từ bậc nửa nhịp trở xuống, lớp che của hộp thoại cũng thôi làm mờ (glass.css), như ở các phông WebGL.
+  const slowMark = () => H.toggleAttribute("data-slow", pace.now.fps < 60);
+  slowMark();
   const mode = () => (E.reduced() || H.dataset.perf === "lite" || !pace.now.fps ? "still" : E.off() ? "off" : "on");
   let raf = 0, last = 0;
   const step = (t: number) => {
@@ -92,15 +95,21 @@ export function start(E: Ev): () => void {
     const m = mode();
     stats.state = m; stats.fps = m === "on" ? 30 : 0;
     if (m === "off") return;
-    if (m === "still") { pose(37); stats.frames++; return; }
-    pace.frame(t);
+    if (m === "still") {
+      // Máy vừa xuống bậc cuối khi đang trôi: đứng yên đúng dáng đang có, không nhảy hình.
+      const paced = !E.reduced() && H.dataset.perf !== "lite";
+      if (!paced || !stats.frames) { pose(37); stats.frames++; }
+      return;
+    }
+    if (pace.frame(t)) slowMark();
     if (t - last >= 1000 / 30 - 4) { last = t; pose((performance.now() - t0) / 1000 + 40); stats.frames++; }
     raf = requestAnimationFrame(step);
   };
   // Một chuỗi duy nhất: đang có khung hình chờ thì cú đánh thức không làm gì.
   const kick = () => {
     if (raf) return;
-    pace.skip(performance.now(), 0); pace.retry();
+    pace.skip(performance.now(), 0);
+    if (pace.retry()) slowMark();
     raf = requestAnimationFrame(step);
   };
   E.listeners.add(onEv); onEv("state");
@@ -110,7 +119,7 @@ export function start(E: Ev): () => void {
     gone = true;
     cancelAnimationFrame(raf); clearTimeout(slide); clearTimeout(sceneT);
     Object.values(timers).forEach(clearTimeout);
-    E.dispose(); removeEventListener("resize", layout);
+    E.dispose(); removeEventListener("resize", layout); H.removeAttribute("data-slow");
     box.classList.add("out"); plate.classList.add("out");
     setTimeout(() => { box.remove(); plate.remove(); clearLeft(box); if (url) URL.revokeObjectURL(url); }, 420);
     delete H.dataset.bdEv; delete H.dataset.bdStream;

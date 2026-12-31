@@ -49,6 +49,9 @@ export type TurnRequest = {
   /** Kết thúc lượt ngay khi CLI báo kết quả, không đợi nó thoát. Chỉ cho lượt giữ phiên lại: lượt xóa phiên ngay sau đó
    *  (ẩn danh, việc phụ) phải đợi CLI ghi xong rồi thoát thì mới xóa sạch được. */
   early?: boolean;
+  /** Không có câu kế tiếp (ẩn danh, việc phụ): xong là tắt tiến trình trong hồ và đợi nó thoát. Giữ lại thì cả đoạn chat
+   *  nằm trong bộ nhớ của nó thêm mười phút, và nó có thể ghi lại phiên vừa bị xóa. */
+  once?: boolean;
   /** Việc nền không ai đứng chờ: CLI chạy ở mức ưu tiên CPU thấp. */
   low?: boolean;
   /** Bật công cụ tìm web dựng sẵn của CLI: luôn bật trừ đường nhanh hoặc khi quản trị viên tắt quyền web. */
