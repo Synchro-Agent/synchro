@@ -167,7 +167,12 @@ const openPicker = async () => {
   await sleep(250);
 };
 const showProv = async (name) => { await hover(provRow(name), name); await sleep(450); return ev(rows); };
-const expand = async () => { await click(`${openSub}.querySelector(".mall")`, "Xem tất cả model"); await sleep(400); };
+const expand = async () => {
+  // Chụp ảnh ở cỡ điện thoại làm con trỏ giả rời trang trong chớp mắt: menu con khép rồi mở lại, đợi nó mở hẳn.
+  await until(`!!${openSub}`, 5000, "menu con");
+  await click(`${openSub}.querySelector(".mall")`, "Xem tất cả model");
+  await sleep(400);
+};
 const app = `!!document.querySelector("textarea") && !!document.querySelector(".model-btn")`;
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
