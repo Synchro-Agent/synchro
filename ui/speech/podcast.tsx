@@ -11,9 +11,9 @@ import { useFrameInfo } from "./frame";
 import { Recent, jobLane, sendJson, useJob } from "./made";
 import { useGift } from "./place";
 import { chaptersOf, projectLane, useProjects } from "./projects";
+import { Hear } from "./orb";
 import { Paper } from "./script";
 import { In, Screen } from "./shell";
-import { Hear } from "./stroke";
 import type { ToolProps } from "./view";
 import { useVoiceFind } from "./voicefind";
 import { VoiceList } from "./voicelist";
@@ -79,7 +79,7 @@ export function PodcastTool({ say, go }: ToolProps) {
         onClick={() => setText("")}>{trc("Xóa hết", "Speech")}</button>}</>}
     rack={bare ? null : <>
       <section className="sx-vb"><H2>{trc("Người dẫn", "Speech")}</H2>
-        {used.map((v, i) => <div key={i} className="sx-sp">{v && <Hear voice={v} />}
+        {used.map((v, i) => <div key={i} className="sx-sp">{v && <Hear voice={v} size={28} />}
           <button type="button" className="grow" onClick={() => setWho(i)}><b className="cut"
             data-notr={v ? true : undefined}>{v?.name ?? "Chọn giọng"}</b>
             <small>{i ? trc("Khách mời", "Speech") : trc("Dẫn chính", "Speech")}</small></button>

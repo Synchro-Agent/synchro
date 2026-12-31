@@ -15,7 +15,7 @@ import { perMin, priceFor, useModel } from "./choose";
 import { liveDraft, useLiveDraft } from "./keep";
 import { KeyTermsRow, useKeyTerms } from "./keyterms";
 import { useLevels } from "./levels";
-import { In, Screen } from "./shell";
+import { In, Pearl, Screen } from "./shell";
 import { Failed, openMade } from "./made";
 import { useGift } from "./place";
 import type { ToolProps } from "./view";
@@ -103,11 +103,11 @@ export function LiveTool({ say, go }: ToolProps) {
       ? { label: "Dừng và lưu", icon: "stop", tone: "plain", run: finish, price: sec ? priceFor(cost, { sec }) : cost }
       : { label: blocked ? "Thử lại" : "Bắt đầu", icon: "microphone", run: () => void start(), price: cost }}
     deck={live ? { lanes: [{ id: "mic", name: "Micro", sub: "", title: tr("Đang nghe"), peaks: wave,
-      sec: Math.max(1, sec) }],
+      live: true }],
       onActive: () => {}, title: tr(st === "on" ? "Đang nghe" : "Đang mở micro"), actions: !!lines.length && copy,
       rec: { on: true, label: trc("Dừng", "Speech"), icon: "stop", onClick: finish, time: fmtDur(sec),
         twin: true } } : null}
-    page={<In>
+    page={<>{(live || !text) && <Pearl level={level} on={st === "on"} />}<In>
       {!text && <><h1>{blocked ? "Micro đang bị chặn" : live ? "Nói đi, đang nghe" : "Nói, chữ hiện ngay"}</h1>
         <p className="sx-lead" role={blocked ? "alert" : undefined}>{blocked
           || "Hợp để ghi biên bản họp hay đọc nháp. Chữ được giữ lại khi bạn rời trang."}</p></>}
@@ -121,5 +121,5 @@ export function LiveTool({ say, go }: ToolProps) {
           <PhIcon ph="check" size={16} />Lưu vào Đã tạo</button>}
         <button type="button" className="sx-btn" onClick={clear}><PhIcon ph="trash" size={16} />
           Xóa chữ này</button></div>}
-    </In>} />;
+    </In></>} />;
 }

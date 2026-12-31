@@ -169,7 +169,7 @@ try {
   const u0 = await used(), c0 = num(await credit());
   await run("create music");
   await until(`!!document.querySelector(".sx-deck .sx-lane")`, 30000, "music lane");
-  await until(`!document.querySelector(".sx-deck .sx-prog")`, 30000, "music done");
+  await until(`!document.querySelector(".sx-deck .sx-wv.run")`, 30000, "music done");
   const u1 = await used();
   await until(`Number(document.querySelector(".sx-top .sx-tb:has(.sx-cr)").innerText.replace(/\\D/g, "")) === ${c0 - 375}`, 8000,
     "số credit mới").catch(() => {});
@@ -198,7 +198,8 @@ try {
   await openTool("Compose", "Music for video");
   await upload(".sx-deck input[type=file]", VIDEO); await sleep(500);
   await run("video music");
-  await until(`!!document.querySelector(".sx-deck .sx-lane") && !document.querySelector(".sx-deck .sx-prog")`, 30000, "video music");
+  await until(`!!document.querySelector(".sx-deck .sx-lane") && !document.querySelector(".sx-deck .sx-wv.run")`,
+    30000, "video music");
   // Giá Nhạc cho video chưa đo trên bản thật: ghi đúng độ tăng của gói (mock 600), không thay bằng ước lượng theo giá Nhạc.
   const u4 = await used(), vm = (await items("music"))[0];
   ok(u4 - u2 === 600 && vm?.meta.cost === 600, `Nhạc cho video lưu đúng độ tăng gói (${u4 - u2})`, [vm?.meta, u2, u4]);
@@ -254,15 +255,15 @@ try {
   await openTool("Edit", "Dub");
   await upload(".sx-deck input[type=file]", CLIP); await sleep(500);
   await run("dub");
-  await until(`!!document.querySelector(".sx-deck .sx-prog")`, 20000, "progress");
+  await until(`!!document.querySelector(".sx-deck .sx-wv.run")`, 20000, "progress");
   await until(`/English/.test(document.querySelector(".sx-deck").innerText)`, 15000, "dub language").catch(() => {});
   const pg = await text(".sx-deck");
   ok(/English/.test(pg) && /leave/.test(pg), "đang lồng: tên thứ tiếng và còn bao lâu", pg);
   await shot("4-dub-progress");
-  await phone(".sx-deck .sx-prog", "tiến độ lồng tiếng");
+  await phone(".sx-deck .sx-wv.run", "tiến độ lồng tiếng");
   await shot("5-dub-phone");
   await desk();
-  await until(`!document.querySelector(".sx-deck .sx-prog")`, 60000, "dub done");
+  await until(`!document.querySelector(".sx-deck .sx-wv.run")`, 60000, "dub done");
   ok(dubPolls >= 3, `tự chuyển sang xong dù lần hỏi đầu lỗi 504 (${dubPolls} lần hỏi), không phải mở lại trang`, dubPolls);
   ok(!(await viLeft()).length, "không còn chữ Việt ở Lồng tiếng", await viLeft());
   await shot("6-dub-done");

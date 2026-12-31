@@ -108,5 +108,3 @@ export type ItemExtra = {
   expectedSec?: number;
   swaps?: Swap[];
 };
-/** Nét giọng: 48 điểm [cao độ 0 đến 99, độ lớn 0 đến 99], đo từ bản nghe thử. */
-export type VoiceStroke = [number, number][];

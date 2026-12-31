@@ -819,7 +819,7 @@ async function podcast(u: UserRow, b: Record<string, unknown>) {
   });
   const item = saveItem(u, "podcast", j.project.name || titleOf("url" in source ? String(source.url)
     : String(source.text)), { projectId: j.project.project_id, status: "converting", model: used.model?.id,
-    cost: PROJECT_HOLD, ...swapsOf(swaps) });
+    voice: used.voice(host), cost: PROJECT_HOLD, ...swapsOf(swaps) });
   addSpend(u.id, PROJECT_HOLD);
   return ok({ item, ...swapsOf(swaps) });
 }

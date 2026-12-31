@@ -22,9 +22,9 @@ import { useGift } from "./place";
 import { player } from "./player";
 import { Paper, Script, type EditorHandle } from "./script";
 import { SelBar } from "./selbar";
+import { Hear } from "./orb";
 import { In, Menu, MenuButton, MenuItem, Screen, type ActProps } from "./shell";
 import { Hint, Start, spoken } from "./start";
-import { Hear } from "./stroke";
 import { blankTalk, dropSpeaker, newId, sameTalk, talkOf, voiceNamed, whoOf, type Line, type SaidLine,
   type Speaker } from "./talk";
 import { DictRow, EffectsRow, NumberRow, Tags, fxOut, useChosenDicts, type Fx } from "./ttsrack";
@@ -231,12 +231,14 @@ export function TTS({ say, sub, setSub, go, voice, setVoice }: ToolProps) {
     return { ...base, name: trc("Hội thoại", "Speech"), words: undefined, menu: extra.menu(it),
       // Chưa có mốc từ thì không biết ai nói lúc nào: một sóng chung, đúng hơn là chia bừa.
       ...(who.length > 1 && who.every((w) => w.segs.length)
-        ? { who: who.map((w) => ({ id: w.id, name: w.name, sub: tf("{n} lượt nói", { n: w.turns }), segs: w.segs })) }
+        ? { who: who.map((w) => ({ id: w.id, name: w.name, voice: w.id,
+          sub: tf("{n} lượt nói", { n: w.turns }), segs: w.segs })) }
         : {}) };
   };
   const title = stripTags(talk ? lines.find((l) => l.text.trim())?.text ?? "" : text).trim().split("\n")[0].slice(0,
     80);
   const busyLane = jobLane(job, { name: talk ? trc("Hội thoại", "Speech") : voice?.name ?? "", title,
+    voice: talk ? undefined : voice?.id,
     again: () => run() }).map((l) => ({ ...l, sub: m.model?.name }));
   const lanes = [...busyLane, ...made.items.map(laneOf)];
   const active = at === "run" && busyLane.length ? "run" : made.active || lanes.find((l) => l.src)?.id;
@@ -290,7 +292,7 @@ export function TTS({ say, sub, setSub, go, voice, setVoice }: ToolProps) {
     {talk ? <section className="sx-vb">
       <H2 right={speakers.length < limit && <button type="button" className="sx-lk"
         onClick={addSpeaker}>{trc("Thêm", "Speech")}</button>}>{trc("Người nói", "Speech")}</H2>
-      {speakers.map((v, i) => <div key={i} className="sx-sp">{v && <Hear voice={v} size="s" />}
+      {speakers.map((v, i) => <div key={i} className="sx-sp">{v && <Hear voice={v} size={28} />}
         <button type="button" className="grow" onClick={() => setWho(i)}>
           <b className="cut" data-notr>{nameAt(i)}</b><small className="cut" data-notr>{v?.desc}</small></button>
         <PhIcon ph="caret-right" size={16} />

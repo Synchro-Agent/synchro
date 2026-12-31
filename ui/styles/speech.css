@@ -32,16 +32,18 @@
    --sx-t1…t5: cỡ chữ để đọc lâu, trang viết thu dần theo độ dài của bài; chữ giao diện dùng thang --fs chung. */
 :where(.sx){--sx-glass:color-mix(in srgb,#fff 66%,transparent);--sx-pop:color-mix(in srgb,#fff 94%,transparent);
   --sx-edge:0 0 0 .5px rgba(0,0,0,.08),0 1px 2px rgba(0,0,0,.04),0 18px 40px -22px rgba(30,34,60,.28);
-  --sx-wave:color-mix(in srgb,var(--ds-ink) 26%,transparent);--sx-dim:color-mix(in srgb,var(--ds-ink) 54%,transparent);
+  --sx-wave:color-mix(in srgb,var(--ds-ink) 15%,transparent);--sx-tone:oklch(.66 .014 260);
+  --sx-dim:color-mix(in srgb,var(--ds-ink) 54%,transparent);
   --sx-now:color-mix(in srgb,var(--ds-ink) 10%,transparent);--sx-on:color-mix(in srgb,var(--ds-ink) 7%,transparent);
   --sx-hov:color-mix(in srgb,var(--ds-ink) 4.5%,transparent);--sx-line:color-mix(in srgb,var(--ds-ink) 9%,transparent);
-  --sx-well:color-mix(in srgb,var(--ds-ink) 5%,transparent);--sx-rack:316px;--sx-lab:148px;--sx-x:28px;
+  --sx-well:color-mix(in srgb,var(--ds-ink) 5%,transparent);--sx-rack:316px;--sx-lab:190px;--sx-x:28px;
   --sx-t1:26px;--sx-t2:22px;--sx-t3:19px;--sx-t4:17px;--sx-t5:15px;
   color:var(--ds-ink);font:var(--fw-body) var(--fs-3)/1.45 var(--font-sans)}
 :where([data-theme="dark"] .sx){--sx-glass:color-mix(in srgb,#1c1c1e 72%,transparent);
   --sx-pop:color-mix(in srgb,#202022 96%,transparent);
   --sx-edge:inset 0 0 0 .5px rgba(255,255,255,.11),0 18px 40px -18px rgba(0,0,0,.7);
-  --sx-wave:color-mix(in srgb,var(--ds-ink) 32%,transparent);--sx-dim:color-mix(in srgb,var(--ds-ink) 52%,transparent);
+  --sx-wave:color-mix(in srgb,var(--ds-ink) 20%,transparent);--sx-tone:oklch(.72 .014 260);
+  --sx-dim:color-mix(in srgb,var(--ds-ink) 52%,transparent);
   --sx-now:color-mix(in srgb,var(--ds-ink) 17%,transparent);--sx-on:color-mix(in srgb,var(--ds-ink) 11%,transparent);
   --sx-hov:color-mix(in srgb,var(--ds-ink) 6%,transparent);--sx-line:color-mix(in srgb,var(--ds-ink) 11%,transparent);
   --sx-well:color-mix(in srgb,var(--ds-ink) 8%,transparent)}
@@ -54,6 +56,8 @@
 :where(.sx) :is(em,i){font-style:normal}
 :where(.sx) :focus{outline:0}
 :where(.sx) :focus-visible{box-shadow:0 0 0 2px color-mix(in srgb,var(--ds-ink) 62%,transparent)}
+.sx-wv.v{--sx-tone:oklch(from hsl(var(--vh) 58% 54%) .69 .1 h)}
+[data-theme="dark"] .sx-wv.v{--sx-tone:oklch(from hsl(var(--vh) 58% 54%) .76 .088 h)}
 .sx .num{font-variant-numeric:tabular-nums}
 .sx .mut{color:var(--ds-muted)}
 .sx .grow{flex:1;min-width:0}
@@ -128,7 +132,7 @@
 .sx-do{flex:none;margin-top:auto}
 .sx-do:not(:has(.sx-note)):has(.sx-price:empty){background:none;box-shadow:none;backdrop-filter:none}
 /* tên công cụ vừa là tiêu đề vừa là hàng chọn */
-.sx-tabs{flex:none;height:64px;display:flex;align-items:center;gap:22px;padding:0 6px 0 var(--sx-x)}
+.sx-tabs{container:sxtabs/inline-size;flex:none;height:64px;display:flex;align-items:center;gap:22px;padding:0 6px 0 var(--sx-x)}
 .sx-tab{font-size:var(--fs-5);line-height:28px;letter-spacing:-.012em;font-weight:360;
   color:color-mix(in srgb,var(--ds-ink) 60%,transparent);white-space:nowrap;border-radius:8px}
 .sx-tab:hover{color:var(--ds-ink-2)}
@@ -173,7 +177,7 @@
 .sx-hr:hover{background:var(--sx-on);color:var(--ds-ink)}
 .sx-hr small:nth-last-child(-n+2){text-align:right}
 .sx-mini{display:block;height:20px;min-width:0}
-.sx-mini canvas{display:block;width:100%;height:100%}
+.sx-mini canvas{display:block;width:100%;height:100%;color:var(--sx-wave)}
 .sx-foot{flex:none;height:50px;display:flex;align-items:center;gap:4px;padding:0 10px 0 calc(var(--sx-x) - 12px)}
 .sx-foot>.mut{padding:0 12px;white-space:nowrap}
 .sx-scr{max-width:740px;display:grid;grid-template-columns:104px minmax(0,1fr) auto;column-gap:18px;
@@ -227,23 +231,23 @@
 .sx-fold .sx-pill,.sx-menu .sx-pill,.sx-sheet .sx-pill{background:var(--sx-well);height:30px;font-size:var(--fs-label)}
 .sx-fold .sx-pill.on{background:var(--ds-inv);color:var(--ds-inv-fg)}
 .sx-err.pad{padding:18px 12px}
-.sx-st{display:block;fill:currentColor;overflow:visible}
-.sx-hear{position:relative;display:flex;align-items:center;gap:10px;border-radius:14px;cursor:pointer;flex:none}
-.sx-ln{position:relative;display:block;overflow:hidden}
-.sx-ov{position:absolute;inset:0;overflow:hidden;transform:translateX(-100%);will-change:transform}
-.sx-ov>span{display:block;transform:translateX(100%);will-change:transform}
-.sx-hear.on .sx-ln>.sx-st{opacity:.2}
-.sx-hear i{flex:none;display:grid;place-items:center;color:var(--ds-muted)}
-.sx-hear:hover i,.sx-hear.on i{color:var(--ds-ink)}
-.sx-hear.m{flex-direction:row-reverse}
-.sx-hear.s i{position:absolute;inset:0;margin:auto;width:28px;height:28px;border-radius:50%;background:var(--ds-inv);
-  color:var(--ds-inv-fg);opacity:0}
-.sx-hear.s:hover i,.sx-hear.s.on i,.sx-hear.s:focus-visible i{opacity:1}
-.sx-hear.l{display:block;width:100%;height:108px;border-radius:18px;background:var(--sx-well);padding:8px 14px 0}
-.sx-hear.l .sx-st{width:100%;height:74px}
-.sx-hear.l i{position:absolute;right:8px;bottom:8px;width:32px;height:32px;border-radius:50%;
-  background:var(--ds-plate);box-shadow:0 0 0 .5px var(--sx-line),0 1px 3px rgba(0,0,0,.1);color:var(--ds-ink)}
-.sx-hear.l:hover i{background:var(--ds-inv);color:var(--ds-inv-fg)}
+/* Quả cầu của giọng: 20 trong hàng, 28 cạnh tên, 40 trong danh sách, 88 ở thẻ giọng. */
+.sx-orb{display:block;flex:none;border-radius:50%;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.sx-duo{position:relative;display:block;width:20px;height:20px}
+.sx-duo .sx-orb{position:absolute;left:0;top:0}
+.sx-duo .sx-orb+.sx-orb{left:auto;top:auto;right:0;bottom:0;box-shadow:0 0 0 1.5px var(--bg)}
+.sx-hear{position:relative;display:block;flex:none;border-radius:50%}
+.sx-hear i{position:absolute;inset:0;display:grid;place-items:center;border-radius:50%;color:#fff;
+  background:rgba(16,16,22,.32);opacity:0;transition:opacity .16s}
+.sx-hear:is(:hover,:focus-visible,.on) i{opacity:1}
+@media (hover:none){.sx-hear:not(.on) i{opacity:1;background:rgba(16,16,22,.12)}}
+.sx-hear.big i{inset:auto -3px -3px auto;width:34px;height:34px;opacity:1;background:var(--ds-plate);
+  color:var(--ds-ink);  box-shadow:0 0 0 .5px var(--sx-line),0 2px 8px rgba(0,0,0,.16)}
+[data-theme="dark"] .sx-hear.big i{background:#323236}
+.sx-hear.big:hover i{background:var(--ds-inv);color:var(--ds-inv-fg)}
+.sx-pearl{flex:none;width:104px;height:104px;margin:14px 0 18px calc(var(--sx-x) + 2px);
+  transition:width .5s var(--ds-ease),height .5s var(--ds-ease)}
+.sx-pearl.on{width:128px;height:128px}
 /* ---- giá ---- */
 .sx-ri{flex:0 1 auto;min-height:0;overflow:auto;padding:16px 18px 18px;scrollbar-width:none;
   -webkit-mask-image:linear-gradient(#000 calc(100% - 22px),transparent);
@@ -252,13 +256,16 @@
 .sx-ri h2,.sx-menu h2{font-size:var(--fs-label);font-weight:var(--fw-ui);color:var(--ds-muted);display:flex;
   align-items:center;
   justify-content:space-between;min-height:26px;margin-bottom:6px}
-.sx-vn{display:flex;align-items:center;width:calc(100% + 16px);margin:6px -8px 0;padding:5px 8px;border-radius:14px}
+.sx-vc{display:flex;align-items:center;gap:8px;margin:4px 0 10px}
+.sx-vn{display:flex;align-items:center;flex:1;min-width:0;margin-right:-8px;padding:10px 8px;border-radius:14px}
 button.sx-vn:hover,.sx-vr:hover{background:var(--sx-hov)}
 .sx-vn b{display:block;font-size:var(--sx-t4);font-weight:400;line-height:1.35}
-.sx-vn small{display:block}
+.sx-vc>.sx-vn:first-child{margin-left:-8px}
+.sx-vn small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;line-height:1.4;
+  margin-top:2px}
 .sx-vq{margin-top:4px}
-.sx-vr{display:grid;grid-template-columns:44px auto minmax(0,1fr);align-items:center;gap:12px;
-  width:calc(100% + 16px);margin:0 -8px;padding:0 8px;height:36px;border-radius:12px;color:var(--ds-ink-2)}
+.sx-vr{display:grid;grid-template-columns:28px auto minmax(0,1fr);align-items:center;gap:12px;
+  width:calc(100% + 16px);margin:0 -8px;padding:0 8px;height:40px;border-radius:14px;color:var(--ds-ink-2)}
 .sx-vr b{font-weight:var(--fw-ui);color:var(--ds-ink)}
 .sx-vr small{text-align:right}
 .sx-sp{display:flex;align-items:center;gap:12px;height:52px;margin:0 -8px;padding:0 8px;border-radius:14px}
@@ -364,52 +371,52 @@ button.sx-opt:hover{background:var(--sx-hov)}
 .sx-play.rec{background:var(--ds-bad);color:#fff}
 .sx-play.sm{width:38px;height:38px}
 .sx-big{position:relative;display:flex;flex-direction:column;margin-top:10px;min-height:0}
-.sx-lane{display:grid;grid-template-columns:var(--sx-lab) minmax(0,1fr);align-items:center;height:112px}
-.sx-lane.multi{grid-auto-rows:1fr;height:max(112px,calc(var(--n)*42px))}
-.tall .sx-deck{flex:1}
+.sx-lane{display:grid;grid-template-columns:var(--sx-lab) minmax(0,1fr);align-items:center;height:84px}
+.sx-lane.multi{grid-auto-rows:1fr;height:max(84px,calc(var(--n)*46px))}
+.sx-lane:has(.sx-wait){height:92px;padding-bottom:22px}
 .quiet .sx-low:has(.sx-drop){min-height:0}
-.sx-deck.tall .sx-big{flex:1;gap:8px;justify-content:center}
-.sx-deck.tall .sx-lane.off .sx-pd{opacity:.32}
-.sx-deck.tall .sx-lane{flex:1;max-height:220px;min-height:52px}
-.sx-deck.tall .sx-lane.thin{flex:0 0 76px}
+.sx-deck.tall .sx-lane.off .sx-pd{opacity:.62}
+.sx-deck.tall .sx-lane{min-height:60px}
+.sx-deck.tall .sx-big{overflow:auto;scrollbar-width:none}
+.sx-deck.tall .sx-hd b{top:0}
+/* Vài làn thì cho sóng rộng chỗ hơn; nhiều làn (tách nhạc) thì giữ thấp để thấy hết một lượt. */
+.sx-deck.tall .sx-big:not(:has(>:nth-child(5))) .sx-lane:not(:has(.sx-wait,.sx-err)){height:108px}
+.sx-deck.tall .sx-big:not(:has(>:nth-child(5))) .sx-wv:not(.run){height:72px}
 .sx-lab{display:flex;align-items:center;gap:10px;min-width:0;padding:0 12px 0 6px;border-radius:12px;height:100%;
   max-height:64px}
+.sx-lab>svg{flex:none;color:var(--ds-muted)}
 .sx-lab>i{width:14px;color:var(--ds-muted);font-size:var(--fs-1);flex:none}
-.sx-lab>span{min-width:0;flex:1}
+.sx-lab>span:not(.sx-orb){min-width:0;flex:1}
 .sx-lab b,.sx-lab small{display:block}
 .sx-lab b{font-weight:var(--fw-ui)}
 .sx-lab small{font-size:var(--fs-1)}
 .sx-lane.off .sx-lab b{color:var(--ds-ink-2)}
-.sx-wv{position:relative;height:100%;min-width:0;cursor:pointer;touch-action:pan-y}
-.sx-wv canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.sx-wv{position:relative;height:56px;min-width:0;cursor:pointer;touch-action:pan-y}
+.sx-lane.multi .sx-wv{height:34px}
+.sx-wv canvas{position:absolute;inset:0;width:100%;height:100%;display:block;color:var(--sx-wave)}
+.sx-wv .sx-pd canvas,.sx-wv.live canvas{color:var(--sx-tone)}
+.sx-wv.wait>canvas{opacity:.7}
 .sx-pd{position:absolute;inset:0;overflow:hidden;transform:translateX(-100%);will-change:transform}
 .sx-pd canvas{transform:translateX(100%);will-change:transform}
 .sx-lane.fresh .sx-wv{animation:sxw .46s var(--ds-ease) both}
 @keyframes sxw{from{transform:scaleY(.06);opacity:.4}}
 .sx-wv.still,.sx-wv.run{cursor:default}
-.sx-wv hr,.sx-hush hr{position:absolute;left:0;right:0;top:50%;margin:0;border:0;height:1.5px;
-  background:radial-gradient(circle,var(--sx-wave) .75px,transparent 1px) 0 50%/3px 1.5px}
-.sx-prog{position:absolute;left:0;right:0;bottom:0;height:2px;border-radius:1px;background:var(--sx-line);
-  overflow:hidden}
-.sx-prog::after{content:"";position:absolute;inset:0;background:var(--ds-ink);transform-origin:0;
-  transform:scaleX(var(--p))}
-.sx-prog.ind::after{animation:sxd 1.6s ease-in-out infinite}
-@keyframes sxd{from{transform:translateX(-30%) scaleX(.3)}to{transform:translateX(100%) scaleX(.3)}}
-.sx-lane .sx-wv.run:has(hr) .sx-prog{top:50%;bottom:auto}
-.sx-lane .sx-wv.run hr{display:none}
-.sx-wait{position:absolute;z-index:2;left:-6px;top:calc(50% + 9px);padding:3px 6px;border-radius:8px;
-  background:var(--ds-plate);font-size:var(--fs-label);color:var(--ds-muted)}
+/* Đang làm: màu của giọng lan dần trên sóng chờ theo phần đã xong; chưa biết bao lâu thì một dải màu đi qua. */
+.sx-wv.run .sx-pd,.sx-wv.run .sx-pd canvas{transition:transform .8s var(--ds-ease)}
+.sx-wv.ind .sx-pd{animation:sxg 2.6s ease-in-out infinite}
+.sx-wv.ind .sx-pd canvas{animation:sxh 2.6s ease-in-out infinite}
+@keyframes sxg{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+@keyframes sxh{from{transform:translateX(100%)}to{transform:translateX(-100%)}}
+.sx-wait{position:absolute;left:0;top:calc(100% + 4px);font-size:var(--fs-label);color:var(--ds-muted);
+  white-space:nowrap}
 .sx-err{display:flex;align-items:center;gap:10px;color:var(--ds-bad)}
 .sx-err span{color:var(--ds-ink)}
 .sx-wv .sx-err{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);background:none}
-.sx-wv:has(.sx-err) hr{display:none}
 .sx-err .sx-btn{margin-left:auto}
 .sx-hd{position:absolute;left:var(--sx-lab);right:0;top:0;bottom:0;pointer-events:none}
-.sx-hd i{position:absolute;left:0;top:-2px;bottom:-4px;width:1.5px;background:var(--ds-ink);opacity:0;
-  will-change:transform}
-.sx-hd.on i{opacity:1}
-.sx-hd b{position:absolute;left:0;top:-26px;padding:3px 9px;border-radius:9px;background:var(--ds-inv);
-  color:var(--ds-inv-fg);font-size:var(--fs-1);font-weight:var(--fw-ui);white-space:nowrap;opacity:0;margin-left:-14px}
+.sx-hd b{position:absolute;left:0;top:-22px;padding:3px 9px;border-radius:9px;background:var(--ds-plate);
+  color:var(--ds-ink);box-shadow:var(--sx-edge);font-size:var(--fs-1);font-weight:var(--fw-ui);white-space:nowrap;
+  opacity:0;margin-left:-14px}
 .sx-hd b.on{opacity:1}
 .sx-rule{height:22px;flex:none;padding-left:var(--sx-lab);margin-top:5px}
 .sx-rule div{position:relative;font-size:var(--fs-1);color:var(--ds-faint)}
@@ -425,15 +432,13 @@ button.sx-opt:hover{background:var(--sx-hov)}
 .sx-row:hover{background:var(--sx-hov)}
 .sx-row.on{background:var(--sx-on)}
 .sx-row .sx-wv{height:22px}
-.sx-row .sx-prog{bottom:0}
 .sx-row .sx-err .sx-btn{display:none}
 .sx-row .sx-err{font-size:var(--fs-label)}
 .sx-xa{position:absolute;right:4px;display:flex;opacity:0;border-radius:999px;background:var(--ds-plate);
   box-shadow:var(--sx-edge)}
 .sx-row:hover .sx-xa:has(button),.sx-xa:focus-within{opacity:1}
 /* chỗ thả tệp: bàn nghe đang im */
-.sx-deck.sx-drop{padding:0 var(--sx-x) 22px;overflow:hidden}
-.sx-hush{position:relative;height:clamp(60px,15vh,132px);flex:none}
+.sx-deck.sx-drop{padding:40px var(--sx-x) 26px;overflow:hidden}
 .sx .sx-dz h1{margin:0 0 8px}
 .sx-deck.flat{background:none;box-shadow:none;backdrop-filter:none;padding:0;overflow:visible;border-radius:0}
 .sx-dz p{color:var(--ds-muted);font-size:var(--sx-t5);max-width:560px}
@@ -490,7 +495,6 @@ button.sx-opt:hover{background:var(--sx-hov)}
 /* ---- hẹp: giá thành tấm mở từ phải, việc chính xuống chân bàn nghe ---- */
 .slim .sx-in>.sx-deck.sx-drop{background:none;box-shadow:none;backdrop-filter:none;padding:0;overflow:visible;
   border-radius:0}
-.slim .sx-in .sx-hush{height:72px}
 .slim .sx-low{border-radius:26px;background:var(--sx-glass);backdrop-filter:blur(26px) saturate(1.5);
   box-shadow:var(--sx-edge)}
 .slim .sx-low .sx-deck{background:none;box-shadow:none;backdrop-filter:none}
@@ -511,6 +515,12 @@ button.sx-opt:hover{background:var(--sx-hov)}
   .sx-verbs svg{display:none}
 }
 @container sxtop (max-width:960px){.lg{display:none}}
+/* cột giữa hẹp (máy tính bảng): tên công cụ gọn lại, không đè lên nút bên phải */
+@container sxtabs (min-width:480px) and (max-width:620px){
+  .sx-tabl{gap:14px}
+  .sx-tab{font-size:var(--fs-4)}
+  .sx-slot{display:none}
+}
 @container sxtop (max-width:850px){
   .sx-verbs{min-width:0;overflow-x:auto;scrollbar-width:none;padding:2px}
   .sx-verbs button.on{box-shadow:0 0 0 .5px var(--ds-line-2)}
@@ -555,7 +565,6 @@ button.sx-opt:hover{background:var(--sx-hov)}
   .slim .sx-price{flex:1 0 auto}
   .sx-price:has(b){white-space:nowrap}
   .sx-low:empty,.bare .sx-low{display:none}
-  .sx-dv .sx-st{width:36px}
   .slim .sx-act{padding:0 12px 0 8px}
   .slim .sx-act .sx-btn.ink svg{display:none}
   .slim .sx-act .sx-btn.ink{padding:0 20px}
@@ -578,16 +587,21 @@ button.sx-opt:hover{background:var(--sx-hov)}
   .sx-src{padding:4px var(--sx-x) 12px}
   .sx-low .sx-deck.tall{flex:1;padding:6px var(--sx-x) 0}
   .sx-lane,.sx-lane.multi,.sx-row{grid-template-columns:minmax(0,1fr)}
-  .sx-deck.tall .sx-lane{grid-template-rows:auto minmax(0,1fr);max-height:170px}
-  .sx-lab{padding:0;height:auto}
-  .sx-lab>span{display:flex;gap:10px;align-items:baseline}
+  .sx-lab{padding:0;height:auto;gap:8px}
+  .sx-lab>span:not(.sx-orb){display:flex;gap:10px;align-items:baseline}
   .sx-lab .cut{overflow:visible}
-  .sx-lane{grid-template-rows:24px minmax(0,1fr);height:128px}
-  .sx-lane.multi{height:calc(var(--n)*62px);grid-auto-rows:auto;
-    grid-template-rows:repeat(var(--n),22px minmax(0,1fr))}
+  .sx-lane{grid-template-rows:24px 56px;gap:8px;height:auto;padding:8px 0}
+  .sx-lane:has(.sx-wait){height:auto;padding-bottom:26px}
+  .sx-deck.tall .sx-lane,.sx-deck.tall .sx-big:not(:has(>:nth-child(5))) .sx-lane:not(:has(.sx-wait,.sx-err)){
+    flex:none;height:auto}
+  .sx-deck.tall .sx-big:not(:has(>:nth-child(5))) .sx-wv:not(.run){height:56px}
+  .sx-pearl{width:88px;height:88px;margin:8px 0 14px var(--sx-x)}
+  .sx-pearl.on{width:112px;height:112px}
+  .sx-lane.multi{height:auto;grid-auto-rows:auto;gap:4px;
+    grid-template-rows:repeat(var(--n),24px 34px)}
   .sx-row{height:56px;padding:6px 10px;grid-template-rows:20px 22px}
   .sx-row .sx-lab{padding:0}
-  .sx-row .sx-lab>span{display:block;flex:none}
+  .sx-row .sx-lab>span:not(.sx-orb){display:block;flex:none}
   .sx-rows{margin:6px -10px 0;max-height:none}
   .sx-xa{display:none}
   .sx-dh .sx-ib{width:40px;height:44px}
@@ -619,11 +633,9 @@ button.sx-opt:hover{background:var(--sx-hov)}
   .sx-full .sx-tabs,.sx-full .sx-starts,.sx-full .sx-hello,.sx-full .sx-hint{display:none}
   .sx-full .sx-deck{border-radius:26px 26px 0 0;padding:12px 18px max(18px,env(safe-area-inset-bottom));
     animation:none}
-  .sx-hd i{display:none}
   .sx-vb1{white-space:nowrap}
   .sx-in>.sx-deck.sx-drop{background:none;box-shadow:none;backdrop-filter:none;padding:0;overflow:visible;
     border-radius:0}
-  .sx-in .sx-hush{height:56px}
   .sx-dzb{flex-wrap:wrap}
   .sx-dzb .sx-btn{flex:1}
   .sx-dzb .sx-find{flex:1 0 100%}

@@ -2,14 +2,16 @@
 // Khung chung của từng công cụ Speech: trang bên trái, bàn nghe bên dưới, cài đặt và giá bên phải. Màn hình hẹp thì cài
 // đặt thành tấm kéo lên, giá và nút chính nằm ở chân trang.
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { PearlOrb } from "../pearlorb";
 import { PhIcon } from "../phicon";
+import type { LevelRef } from "../voicefx";
 import type { Cost } from "../../shared/types/speechfollow";
 import { FoldGroup, priceOf } from "./controls";
 import { Deck, DropDeck, type DeckProps } from "./deck";
 import { guardAct } from "./credit";
 import { useFrameInfo } from "./frame";
 import { Sheet, layersOpen } from "./layers";
-import { Stroke, type StrokeVoice } from "./stroke";
+import { Orb } from "./orb";
 import { locale, tf, trc } from "../i18n";
 import { fmtDur, fmtNum, usePlan } from "./client";
 
@@ -76,6 +78,10 @@ const useOnline = () => useSyncExternalStore(netWatch, () => navigator.onLine, (
 export const In = ({ children, className = "" }: { children: React.ReactNode; className?: string }) =>
   <div className={`sx-in ${className}`}>{children}</div>;
 
+/** Quả cầu ngọc của Trò chuyện và Chép lời trực tiếp: phồng theo tiếng, đứng yên trên vùng chữ khi chữ cuộn. */
+export const Pearl = ({ level, on }: { level?: LevelRef; on?: boolean }) =>
+  <div className={`sx-pearl ${on ? "on" : ""}`}><PearlOrb level={level} active={on} /></div>;
+
 export type ScreenProps = {
   /** Nội dung trang, thường là một <In>. Trống khi nguồn nằm ở bàn nghe (deck.drop). */
   page?: React.ReactNode; foot?: React.ReactNode;
@@ -87,7 +93,7 @@ export type ScreenProps = {
   /** Âm thanh là nội dung chính: trang co thành hàng nguồn, bàn nghe trải hết phần còn lại. */
   tall?: boolean;
   /** Giọng đang chọn, hiện ở chân trang khi giá là một tấm. */
-  voice?: StrokeVoice | null;
+  voice?: { id: string; name: string } | null;
 };
 export function Screen({ page, foot, tools, rack, act: asked, deck, tall, voice }: ScreenProps) {
   const f = useFrameInfo(), [sheet, setSheet] = useState(false), plan = usePlan(), online = useOnline();
@@ -108,7 +114,7 @@ export function Screen({ page, foot, tools, rack, act: asked, deck, tall, voice 
   useEffect(() => { if (f.wide) setSheet(false); }, [f.wide]);
   const small = <>
     {voice && <button type="button" className="sx-dv" aria-label={tf("Giọng {name}, đổi giọng", { name: voice.name })}
-      onClick={() => setSheet(true)}><Stroke voice={voice} /><span className="cut" data-notr>{voice.name}</span>
+      onClick={() => setSheet(true)}><Orb voice={voice.id} /><span className="cut" data-notr>{voice.name}</span>
         </button>}
     {set && <button type="button" className="sx-ib lg" aria-label={trc("Tùy chỉnh", "Speech")}
       title={trc("Tùy chỉnh", "Speech")} onClick={() => setSheet(true)}><PhIcon ph="sliders-horizontal"

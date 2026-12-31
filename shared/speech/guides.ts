@@ -65,11 +65,11 @@ export const HELP: Record<string, Help> = {
     tips: ["Hướng dẫn càng cụ thể thì trợ lý càng đúng ý.", "Lời thoại của mỗi cuộc gọi được giữ lại."],
   },
   mine: {
-    steps: ["Bấm vào nét giọng để nghe thử", "Bấm một hàng để xem chi tiết", "Dùng giọng này để đọc văn bản"],
+    steps: ["Bấm quả cầu để nghe thử", "Bấm một hàng để xem chi tiết", "Dùng giọng này để đọc văn bản"],
     tips: ["Nghe thử không tốn credit.", "Dán Voice ID vào ô tìm để mở đúng giọng đó."],
   },
   lib: {
-    steps: ["Tìm hoặc lọc giọng", "Bấm nét giọng để nghe thử", "Thêm vào Của tôi, hoặc thêm và dùng luôn"],
+    steps: ["Tìm hoặc lọc giọng", "Bấm quả cầu để nghe thử", "Thêm vào Của tôi, hoặc thêm và dùng luôn"],
     tips: ["Mỗi giọng thêm vào chiếm một chỗ lưu giọng.", "Dán Voice ID vào ô tìm để mở đúng giọng đó."],
   },
   create: {

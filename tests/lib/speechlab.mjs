@@ -33,9 +33,6 @@ const loud = (t, seed) => {
 };
 export const peaksOf = (sec, seed = 1, n = 640) => Array.from({ length: n }, (_, i) =>
   Math.round(loud(((i + .5) / n) * sec, seed) * 99));
-const strokeOf = (seed) => Array.from({ length: 48 }, (_, i) => [
-  Math.round(50 + 26 * Math.sin(i * (.3 + seed * .05) + seed) + 12 * Math.sin(i * .9 + seed * 2)),
-  Math.round(20 + 75 * Math.abs(Math.sin(i * .52 + seed * 1.7)))]);
 
 // ---------------------------------------------------------------- dữ liệu mẫu
 const NOW = Date.now(), MIN = 60_000, DAY = 86_400_000;
@@ -45,7 +42,7 @@ const V = (id, name, desc, accent, o = {}) => {
   return { id, name, desc, accent, lang: "Tiếng Việt", langCode: "vi", gender: "Nữ", age: "Trung niên",
     use: "Kể chuyện",
     category: "cloned", preview: `/snd/v${n}.wav?sec=3&seed=${n}`, mine: true, canDelete: true, holder: "shared",
-    stroke: strokeOf(n), ...o };
+    ...o };
 };
 const lib = { mine: false, canDelete: false, category: "professional" };
 export const VOICES = [
@@ -152,7 +149,7 @@ const CALL = [{ who: "ai", text: "Phòng khám An Tâm xin nghe, em giúp gì đ
   { who: "me", text: "Cho mình đặt lịch khám răng chiều mai." },
   { who: "ai", text: "Dạ, chiều mai còn trống lúc hai giờ và bốn giờ. Mình chọn giờ nào ạ?" }];
 const ITEMS = () => [
-  item("c1", "changer", "ghi-am-sang.m4a", 15, { seed: 2, meta: { voiceName: "Hoàng Nam" } }),
+  item("c1", "changer", "ghi-am-sang.m4a", 15, { seed: 2, meta: { voice: "hoangnam", voiceName: "Hoàng Nam" } }),
   item("i1", "isolate", "quan-ca-phe.m4a", 15, { seed: 3 }),
   item("m1", "music", "Lo-fi ấm, piano, mưa ngoài cửa sổ", 30, { seed: 4, ago: DAY }),
   item("x1", "sfx", "Mưa rào trên mái tôn", 6, { seed: 5, ago: 2 * DAY, meta: { dur: undefined, duration: 6 } }),
@@ -201,7 +198,7 @@ export async function openLab({ port, name = "speechlab", shots, api = {} }) {
   const bundle = await bundleUi(ENTRY);
   const css = ["app/_shell/unbounded-preload.css", "app/_shell/tokens.css", "app/_shell/globals.css",
     "app/_shell/glass.css", "app/_shell/synchro-ds.css",
-    "app/_shell/features.css", "ui/styles/speech.css", "ui/styles/speech-tools.css"]
+    "app/_shell/features.css", "ui/styles/speech.css", "ui/styles/speech-tools.css", "ui/styles/pearlorb.css"]
     .map((f) => fs.readFileSync(f, "utf8").replace(/^@import .*$/gm, "")).join("\n");
   const sent = [], over = { ...api };
   const fresh = () => ({ items: ITEMS(), plan: plan(), voices: VOICES, more: MORE, admin: ADMIN,
@@ -232,7 +229,8 @@ export async function openLab({ port, name = "speechlab", shots, api = {} }) {
       data: transcript() }),
     "POST align": (_q, f) => ({ data: { words: f.text.split(/\s+/).map((t, i) => ({ t, s: i * .4,
       e: i * .4 + .36 })) } }),
-    "POST changer": (_q, f) => made("changer", nameIn(f), 15, { meta: { voiceName: f.voiceName } }),
+    "POST changer": (_q, f) => made("changer", nameIn(f), 15,
+      { meta: { voice: f.voice, voiceName: f.voiceName } }),
     "POST isolate": (_q, f) => made("isolate", nameIn(f), 15),
     "POST music": (_q, f) => made("music", f.prompt, f.seconds ?? 30),
     "POST music/video": (_q, f) => made("music", nameIn(f), 20),

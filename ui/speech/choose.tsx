@@ -12,7 +12,7 @@ import { formatLabelOf } from "../../shared/speech/fmt";
 import { seedOf } from "../../shared/speech/follow/seed";
 import { creditsFor, extraValues, savedModel, toolInfo, useCatalogState } from "./follow";
 import { useFrameInfo } from "./frame";
-import { Hear, Stroke, type StrokeVoice } from "./stroke";
+import { Hear, Orb } from "./orb";
 import { VoiceList } from "./voicelist";
 import { placeOf, useVoiceFind } from "./voicefind";
 
@@ -94,14 +94,14 @@ export function useVoiceBox(o: {
       <section className="sx-vb">
         <H2 right={<button type="button" className="sx-lk" onClick={() => setOpen(true)}>
           {trc("Tất cả", "Speech")}</button>}>{o.label}</H2>
-        {v && <Hear voice={v} size="l" />}
-        <button type="button" className="sx-vn" onClick={() => setOpen(true)}>
-          <span className="grow"><b className="cut" data-notr={v ? true : undefined}>{v?.name ?? "Chọn giọng"}</b>
-            <small className="cut" data-notr={untranslated(place) || undefined}>{place}</small></span>
-          <PhIcon ph="caret-right" size={16} /></button>
+        <div className="sx-vc">{v && <Hear voice={v} size={88} />}
+          <button type="button" className="sx-vn" onClick={() => setOpen(true)}>
+            <span className="grow"><b className="cut" data-notr={v ? true : undefined}>{v?.name ?? "Chọn giọng"}</b>
+              <small data-notr={untranslated(place) || undefined}>{place}</small></span>
+            <PhIcon ph="caret-right" size={16} /></button></div>
         {o.note}
         {!!rest.length && <div className="sx-vq">{rest.map((x) => (
-          <button key={x.id} type="button" className="sx-vr" onClick={() => pick(x)}><Stroke voice={x as StrokeVoice} />
+          <button key={x.id} type="button" className="sx-vr" onClick={() => pick(x)}><Orb voice={x.id} size={28} />
             <b className="cut" data-notr>{x.name}</b>
             <small className="cut" data-notr={untranslated(x.desc) || undefined}>{x.desc}</small></button>))}</div>}
       </section>

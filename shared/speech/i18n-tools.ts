@@ -133,7 +133,6 @@ export const TOOLS_VI2EN: Record<string, string> = {
   "Chưa hỏi được ElevenLabs. Kiểm tra mạng rồi thử lại.":
     "Could not reach ElevenLabs. Check the network and try again.",
   "Đang tìm giọng này": "Looking for this voice", "Vùng ‹Speech›": "Region", "Tiếng ‹Speech›": "Language",
-  "Cao độ ‹Speech›": "Pitch",
   "chưa đo ‹Speech›": "not measured", "Đang dùng ‹Speech›": "Used by", "{n} người": "{n} person|{n} people",
   "{n} người dùng": "{n} user|{n} users", "Nguồn ‹Speech›": "Source", "Ai dùng được": "Who can use it",
   "Mọi người trong nhóm": "Everyone in the team", "Giao cho một người": "Hand to one person",
@@ -288,7 +287,7 @@ export const TOOLS_VI2EN: Record<string, string> = {
   "Đã bắt đầu huấn luyện. Vài giờ nữa giọng dùng được.": "Training has started. The voice is ready in a few hours.",
   "Đã lưu giọng “{name}”": "Voice “{name}” saved", "Đã đọc xong, có thay đổi mới": "Checked; there are changes",
   "Đã đổi người dùng giọng này": "Changed who can use this voice", "đã trở lại": "back",
-  "gói không có tệp âm thanh nào": "there is no audio file in it", "Trầm ‹Speech›": "Low",
+  "gói không có tệp âm thanh nào": "there is no audio file in it",
   "Miền Trung": "Central", "Úc ‹Speech›": "Australian", "Ấn Độ ‹Speech›": "Indian", "dữ liệu thô": "raw",
   "cho điện thoại": "phone",
 };

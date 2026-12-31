@@ -1,6 +1,6 @@
 "use client";
 // Máy phát của Speech: một thẻ audio cho mọi thứ nghe được (bản vừa tạo, tệp nguồn, giọng nghe thử). Bàn nghe, chữ chạy
-// theo tiếng, nét giọng đều đọc vị trí ở đây; lúc phát chúng chỉ đổi transform theo khung hình, không dựng lại React.
+// theo tiếng, quả cầu giọng đều đọc vị trí ở đây; lúc phát chúng chỉ đổi transform theo khung hình, không dựng lại React.
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { playOnly } from "../audioplayer";
 

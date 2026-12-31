@@ -9,20 +9,25 @@ import { clockPair, saveAudioUrl } from "../audioplayer";
 import { fmtDur } from "./client";
 import { useFrameInfo } from "./frame";
 import { MenuButton, layersOpen, useLayer } from "./layers";
+import { LaneOrb, toneOf } from "./orb";
 import { player, useFrame, useNow } from "./player";
 import { SourceButtons, type SourceProps } from "./source";
-import { drawWave, onTheme, ticks, usePeaks, type Peaks } from "./wave";
+import { GHOST, drawWave, onTheme, ticks, usePeaks, type Peaks } from "./wave";
 import { sameWord, wordAt, type Words } from "./words";
 
 export type Lane = {
   id: string; name: string; sub?: string; title: string;
   src?: string; sec?: number;
+  /** Giọng của làn: quả cầu ở đầu làn và màu của phần đã nghe. Không có (nhạc, tệp gốc): màu trung tính. */
+  voice?: string;
   /** Độ cao sóng 0 đến 99 từ máy chủ; không có thì trình duyệt tự đo. */
   peaks?: Peaks;
+  /** Tiếng đang vào micro: peaks chạy dần từ mép phải, không có trục giờ. */
+  live?: boolean;
   /** Mốc từ, vị trí tính trên text (chữ đã bỏ thẻ cảm xúc). */
   words?: Words; text?: string;
   /** Mỗi người nói một sóng mảnh; segs: các lượt của người đó (giây). */
-  who?: { id: string; name: string; sub?: string; segs?: [number, number][] }[];
+  who?: { id: string; name: string; sub?: string; voice?: string; segs?: [number, number][] }[];
   /** Đang làm. part null: chưa biết độ dài. */
   run?: { part: number | null; note: string };
   err?: { text: string; retry?: () => void };
@@ -58,41 +63,40 @@ export type DeckProps = {
 };
 const ready = (l?: Lane): l is Lane & { src: string } => !!l?.src && !l.run && !l.err;
 const RATES = [1, 1.25, 1.5, 2, 0.75];
+const NONE: Peaks = [];
 const rateText = (r: number) => `${r.toLocaleString(locale())}×`;
 
 // ---------------------------------------------------------------- một sóng
 type WaveProps = {
-  lane: Lane; max: number; on: boolean; big?: boolean; only?: [number, number][]; ownTime?: boolean; together?: boolean;
+  lane: Lane; max: number; on: boolean; big?: boolean; only?: [number, number][]; voice?: string; ownTime?: boolean;
+  together?: boolean;
   onPick: () => void; onLearn: (id: string, sec: number) => void;
 };
-/** together: làn không đang chọn cũng chạy vạch cùng lúc (so gốc với kết quả). ownTime: chiếm trọn bề ngang. */
-function Wave({ lane, max, on, big, only, ownTime, together, onPick, onLearn }: WaveProps) {
+/** together: làn không đang chọn cũng chạy màu cùng lúc (so gốc với kết quả). ownTime: chiếm trọn bề ngang. */
+function Wave({ lane, max, on, big, only, voice = lane.voice, ownTime, together, onPick, onLearn }: WaveProps) {
   const box = useRef<HTMLDivElement>(null), dim = useRef<HTMLCanvasElement>(null),
     ink = useRef<HTMLCanvasElement>(null);
   const lid = useRef<HTMLDivElement>(null), grip = useRef<{ x: number; y: number; id: number;
     drag: boolean } | null>(null);
-  const { peaks, sec } = usePeaks(lane.src, lane.peaks, lane.sec ?? 0);
-  const part = lane.run?.part ?? 1, share = ownTime || !max ? 1 : Math.min(1, sec / max);
+  const { peaks: got, sec } = usePeaks(lane.src, lane.peaks, lane.sec ?? 0);
+  const run = !!lane.run, live = !!lane.live, peaks = live ? lane.peaks ?? NONE : got;
+  const share = ownTime || !max || !peaks ? 1 : Math.min(1, sec / max);
   useEffect(() => { if (sec && sec !== lane.sec) onLearn(lane.id, sec); }, [lane.id, lane.sec, sec, onLearn]);
-  const run = !!lane.run;
   useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
     const paint = () => {
-      const css = getComputedStyle(el), o = { upto: part, only, sec };
-      const p = peaks ?? [0];
-      if (dim.current) drawWave(dim.current, p, share, css.getPropertyValue(run ? "--ds-ink" : "--sx-wave"), o);
-      if (ink.current) drawWave(ink.current, p, share, css.getPropertyValue("--ds-ink"), o);
+      for (const c of [dim.current, ink.current]) if (c) drawWave(c, peaks ?? GHOST, share, { only, sec, live });
     };
     paint();
     const size = new ResizeObserver(paint), off = onTheme(paint);
     size.observe(el);
     return () => { size.disconnect(); off(); };
-  }, [peaks, share, part, only, sec, run]);
+  }, [peaks, share, only, sec, live, run, voice]);
   useFrame(() => {
     if (!lid.current || !ink.current) return;
-    const live = on || together ? player.at(together ? player.now().src : lane.src) : 0;
-    const q = sec ? Math.min(sec, live) / (ownTime ? sec : max || sec) : 0;
+    const t = on || together ? player.at(together ? player.now().src : lane.src) : 0;
+    const q = lane.run ? lane.run.part ?? 1 : sec ? Math.min(sec, t) / (ownTime ? sec : max || sec) : 0;
     lid.current.style.transform = `translateX(${(q - 1) * 100}%)`;
     ink.current.style.transform = `translateX(${(1 - q) * 100}%)`;
   });
@@ -155,13 +159,13 @@ function Wave({ lane, max, on, big, only, ownTime, together, onPick, onLearn }: 
     "aria-valuemax": Math.round(sec), "aria-valuenow": 0 } : {};
   return (
     // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- làn đang chọn là slider có phím; làn khác chọn bằng nút tên
-    <div ref={box} className={`sx-wv ${run ? "run" : ""} ${ready(lane) ? "" : "still"}`} data-lane={lane.id} {...slider}
+    <div ref={box} className={`sx-wv ${voice ? "v" : ""} ${run ? "run" : ""} ${lane.run?.part === null ? "ind" : ""} ${
+      live ? "live" : ""} ${peaks ? "" : "wait"} ${ready(lane) ? "" : "still"}`} style={toneOf(voice)}
+      data-lane={lane.id} {...slider}
       onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
         onKeyDown={slider.role ? key : undefined}>
-      {peaks ? <canvas ref={dim} /> : <hr />}
-      {peaks && !run && <div className="sx-pd" ref={lid}><canvas ref={ink} /></div>}
-      {lane.run && <b className={`sx-prog ${lane.run.part === null ? "ind" : ""}`}
-        style={{ "--p": lane.run.part ?? 0.3 } as React.CSSProperties} />}
+      <canvas ref={dim} />
+      {!live && <div className="sx-pd" ref={lid}><canvas ref={ink} /></div>}
       {lane.run?.note && big && <p className="sx-wait">{lane.run.note}</p>}
     </div>
   );
@@ -176,26 +180,10 @@ function Failed({ lane, big }: { lane: Lane; big?: boolean }) {
   );
 }
 
-// ---------------------------------------------------------------- vạch vị trí và nhãn khi rê
-function Head({ lanes, active, max, box }: {
-  lanes: Lane[]; active?: Lane; max: number; box: React.RefObject<HTMLDivElement | null>;
-}) {
-  const wrap = useRef<HTMLDivElement>(null), line = useRef<HTMLElement>(null), tip = useRef<HTMLElement>(null);
-  const wide = useRef(0);
-  useEffect(() => {
-    const el = wrap.current;
-    if (!el) return;
-    const o = new ResizeObserver(() => { wide.current = el.clientWidth; });
-    wide.current = el.clientWidth;
-    o.observe(el);
-    return () => o.disconnect();
-  }, []);
-  useFrame(() => {
-    const t = player.at(active?.src);
-    if (line.current) line.current.style.transform = `translateX(${max ? (t / max) * wide.current : 0}px)`;
-    wrap.current?.classList.toggle("on", t > 0);
-  });
-  // Rê trên sóng: giờ và cụm từ ở chỗ đó, trước khi bấm.
+// ---------------------------------------------------------------- nhãn khi rê
+/** Rê trên sóng: giờ và cụm từ ở chỗ đó, trước khi bấm. */
+function Tip({ lanes, max, box }: { lanes: Lane[]; max: number; box: React.RefObject<HTMLDivElement | null> }) {
+  const tip = useRef<HTMLElement>(null);
   const now = useRef({ lanes, max });
   useEffect(() => { now.current = { lanes, max }; });
   useEffect(() => {
@@ -218,8 +206,7 @@ function Head({ lanes, active, max, box }: {
     el.addEventListener("pointerleave", hide);
     return () => { el.removeEventListener("pointermove", over); el.removeEventListener("pointerleave", hide); };
   }, [box]);
-  return <div className="sx-hd" ref={wrap} aria-hidden="true"><i ref={line} /><b ref={tip}
-    className="num" data-notr /></div>;
+  return <div className="sx-hd" aria-hidden="true"><b ref={tip} className="num" data-notr /></div>;
 }
 function Ruler({ sec }: { sec: number }) {
   const ref = useRef<HTMLDivElement>(null), [w, setW] = useState(600);
@@ -324,17 +311,22 @@ function Table(v: View & { inFull?: boolean }) {
   const status = rec?.time ?? (act?.run ? trc("Đang tạo", "Speech") : act?.err ? trc("Không tạo được", "Speech")
     : bad ? tr("Không phát được bản này") : null);
   const gear = !rec && ready(act);
+  // Có làn mang quả cầu thì làn tệp gốc mang một biểu tượng cùng cỡ: tên các làn thẳng cột.
+  const voiced = rows.some((l) => !!l.voice);
   // Chỉ chạy cùng khi máy phát đang giữ một làn ở đây: tiếng của tệp trước không được vẽ lên tệp mới.
   const joint = tall && v.keep !== "none" && rows.some((l) => !!l.src && l.src === now.src);
-  const wave = (l: Lane, on: boolean, o: { big?: boolean; only?: [number, number][] } = {}) =>
+  const wave = (l: Lane, on: boolean, o: { big?: boolean; only?: [number, number][]; voice?: string } = {}) =>
     (l.err ? <Failed lane={l} big={o.big} /> : <Wave lane={l} max={max} on={on} together={joint}
       {...o}
       onPick={() => pick(l.id)} onLearn={learn} />);
-  const label = (l: Lane, on: boolean, n: string, s?: string) => (
+  const label = (l: Lane, on: boolean, n: string, s?: string, w: Pick<Lane, "voice"> & {
+    segs?: [number, number][] } = l) => (
     <button type="button" role={tall && many ? "radio" : undefined} aria-checked={tall && many ? on : undefined}
       className="sx-lab"
       onClick={() => pick(l.id)}>
       {tall && many && <i className="num">{ready(l) ? nums.indexOf(l) + 1 : ""}</i>}
+      {w.voice ? <LaneOrb voice={w.voice} src={l.src} peaks={l.peaks} segs={w.segs} />
+        : voiced && <PhIcon ph="waveform" size={20} />}
       <span><b className="cut" data-notr>{n}</b><small className="cut num">{s}</small></span></button>
   );
   return (
@@ -366,15 +358,15 @@ function Table(v: View & { inFull?: boolean }) {
             <div key={l.id} className={`sx-lane ${who ? "multi" : ""} ${on ? "" : "off"} ${l.fresh ? "fresh" : ""} ${
               tall && (l.run || l.err) ? "thin" : ""}`}
               style={who && ({ "--n": who.length } as React.CSSProperties)}>
-              {who ? who.map((w) => <LaneWho key={w.id} head={label(l, on, w.name, w.sub)}
-                body={wave(l, on, { big: true, only: w.segs })} />)
+              {who ? who.map((w) => <LaneWho key={w.id} head={label(l, on, w.name, w.sub, w)}
+                body={wave(l, on, { big: true, only: w.segs, voice: w.voice })} />)
                 : <>{label(l, on, l.name, l.sub ?? (l.sec ? fmtDur(l.sec) : ""))}{wave(l, on, { big: true })}</>}
             </div>
           );
         })}
-        <Head lanes={bigs} active={act} max={max} box={big} />
+        <Tip lanes={bigs} max={max} box={big} />
       </div>}
-      {max > 0 && !act?.err && <Ruler sec={max} />}
+      {max > 0 && !act?.err && !act?.live && <Ruler sec={max} />}
       {many && !tall && <div className="sx-rows" role="radiogroup" aria-label={tr("Các bản nghe")}>
         {rows.map((l) => <LaneRow key={l.id} lane={l} on={l.id === act?.id} n={nums.indexOf(l) + 1} pick={pick}
           save={save}
@@ -409,7 +401,9 @@ function LaneRow({ lane: l, on, n, pick, save, wave }: {
   return (
     <div className={`sx-row ${on ? "on" : ""}`}>
       <button type="button" role="radio" aria-checked={on} className="sx-lab" onClick={() => pick(l.id)}>
-        <i className="num">{ready(l) ? n : ""}</i><span className="cut" data-notr>{l.name}</span>
+        <i className="num">{ready(l) ? n : ""}</i>
+        {l.voice && <LaneOrb voice={l.voice} src={l.src} peaks={l.peaks} />}
+        <span className="cut" data-notr>{l.name}</span>
           <small className="num">{share}</small>
       </button>
       {wave}
@@ -460,11 +454,10 @@ function FullDeck({ page, onClose, children }: { page?: React.ReactNode; onClose
 }
 
 // ---------------------------------------------------------------- chỗ nhận tệp
-/** Bàn nghe đang im: chọn tệp, ghi âm hay dán liên kết ngay tại nơi sóng sẽ mọc ra. */
+/** Chưa có gì để nghe: chọn tệp, ghi âm hay dán liên kết ngay tại nơi sóng sẽ hiện. */
 export function DropDeck({ title, note, source, recent, glass }: DropProps & { glass?: boolean }) {
   return (
     <div className={`sx-deck sx-drop ${glass ? "" : "flat"}`}>
-      <div className="sx-hush"><hr /></div>
       <div className="sx-dz"><h1>{title}</h1><p>{note}</p><SourceButtons {...source} /></div>
       {recent && <div className="sx-rec">{recent}</div>}
     </div>

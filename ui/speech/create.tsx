@@ -323,7 +323,7 @@ function Draft({ way, say, go, setSub, voice, back }: Sub & { way: "design" | "r
   const done = !!cur && of === text && !job.on;
   const price = priceFor(m.model?.cost, { chars: line.trim().length }) ?? undefined;
   const lanes: Lane[] = [...jobLane(job, { name: trc("Bản nháp", "Speech"), title: text, again: () => void make() }),
-    ...list.map((p, k) => ({ id: p.id, name: tf("Giọng {n}", { n: k + 1 }), title: of, src: p.audio,
+    ...list.map((p, k) => ({ id: p.id, voice: p.id, name: tf("Giọng {n}", { n: k + 1 }), title: of, src: p.audio,
       sec: p.dur || undefined,
       dl: { url: p.audio, name: `${tf("Giọng {n}", { n: k + 1 })}.mp3` } }))];
   const ideas = Array.from({ length: 4 }, (_, k) => DESIGN_PRESETS[(shift + k) % DESIGN_PRESETS.length]);

@@ -9,6 +9,7 @@ import { PhIcon } from "../phicon";
 import { itemTitle, on, useItems, usePlan, type Item } from "./client";
 import { useFrameInfo } from "./frame";
 import { Lasts, Mini, stamp, tabOfKind } from "./history";
+import { ItemMark } from "./orb";
 import { give } from "./place";
 
 const FIRST = 5, REST = 3;
@@ -45,8 +46,8 @@ export function Start({ onSample, go }: { onSample: (i: number) => void; go: Go 
 function Again({ it }: { it: Item }) {
   const { open } = useFrameInfo();
   return (
-    <button type="button" className="sx-hr" onClick={() => open(it)}><PhIcon ph={tabOfKind(it.kind)?.icon ?? "sparkle"}
-      size={16} />
+    <button type="button" className="sx-hr" onClick={() => open(it)}>
+      <ItemMark it={it} icon={tabOfKind(it.kind)?.icon ?? "sparkle"} size={16} />
       <span className="cut" data-notr>{itemTitle(it)}</span><small className="cut" data-notr>
         {String(it.meta.voiceName ?? "")}</small>
       <Mini it={it} cell />

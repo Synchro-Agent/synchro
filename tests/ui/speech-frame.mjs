@@ -105,10 +105,10 @@ try {
     await lab.type(".sx-paper", STORY);
     over["POST tts"] = never;
     await t.key("Enter", "Enter", 13, 4); await sleep(300);
-    ok(await has(".sx-deck .sx-prog"), "⌘ Enter trong ô chữ: bàn nghe có làn đang chạy");
+    ok(await has(".sx-deck .sx-wv.run"), "⌘ Enter trong ô chữ: bàn nghe có làn đang chạy");
     ok(/Dừng/.test(await text(".sx-act")), "nút chính thành Dừng", await text(".sx-act"));
     await lab.press("Dừng", ".sx-act");
-    ok(/Tạo/.test(await text(".sx-act")) && !(await has(".sx-deck .sx-prog")), "Dừng: trở lại như trước");
+    ok(/Tạo/.test(await text(".sx-act")) && !(await has(".sx-deck .sx-wv.run")), "Dừng: trở lại như trước");
     over["POST tts"] = () => ({ http: 503, error: "ElevenLabs đang bận." });
     await lab.main(); await sleep(400);
     ok(/ElevenLabs đang bận/.test(await text(".sx-deck")), "lỗi nằm ngay ở làn vừa tạo", await text(".sx-deck"));
@@ -449,6 +449,48 @@ try {
     await lab.file("ban-hai.wav"); await sleep(300);
     ok(first && await t.ev(`fetch(${s(first)}).then(() => true, () => false)`),
       "chọn tệp khác: bản gốc của kết quả cũ vẫn phát được", first);
+  });
+
+  await step("17. Quả cầu và sóng của một giọng cùng một sắc; quả cầu động khi đang nghe", async () => {
+    await tts(READS()); await openMade("Bác Sáu"); await openMade("Hoàng Nam"); await openMade("bà Tư");
+    await t.until(`document.querySelectorAll(".sx-rows .sx-orb canvas").length === 3`, 5000); await sleep(400);
+    // Sắc trung bình của những điểm đậm trong một canvas, để so với màu của sóng cùng hàng.
+    const hues = `[...document.querySelectorAll(".sx-row")].map((r) => {
+      const hue = (c, d) => { const x = c.map((v) => v / d), a = Math.max(...x), b = Math.min(...x), k = a - b;
+        const h = a === x[0] ? (x[1] - x[2]) / k : a === x[1] ? 2 + (x[2] - x[0]) / k : 4 + (x[0] - x[1]) / k;
+        return Math.round((h * 60 + 360) % 360); };
+      const c = r.querySelector(".sx-orb canvas"), p = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+      const sum = [0, 0, 0]; for (let i = 0; i < p.length; i += 4) if (p[i + 3] > 200)
+        for (let j = 0; j < 3; j++) sum[j] += p[i + j];
+      const g = document.createElement("canvas").getContext("2d");
+      g.fillStyle = getComputedStyle(r.querySelector(".sx-pd canvas")).color; g.fillRect(0, 0, 1, 1);
+      return [hue(sum, 1), hue([...g.getImageData(0, 0, 1, 1).data].slice(0, 3), 255)]; })`;
+    const l = await t.ev(hues), far = (a, b) => Math.min(Math.abs(a - b), 360 - Math.abs(a - b));
+    ok(l.length === 3 && l.every(([orb, wave]) => far(orb, wave) < 35), "quả cầu và phần đã nghe cùng sắc", l);
+    ok(far(l[0][1], l[1][1]) > 20 && far(l[1][1], l[2][1]) > 20, "ba giọng ba màu", l);
+    const at = await t.ev(`(() => { const r = document.querySelector(".sx-deck [role=slider]").getBoundingClientRect();
+      return [r.left + r.width * .4, r.top + r.height / 2, r.left, r.width]; })()`);
+    await t.click(at[0], at[1]); await sleep(150);
+    const end = await t.ev(`document.querySelector(".sx-big .sx-pd").getBoundingClientRect().right`);
+    ok(Math.abs((end - at[2]) / at[3] - .4) < .02, "phần có màu dừng đúng chỗ vừa bấm", [end, at]);
+    const pic = () => t.ev(`document.querySelector(".sx-hear.big canvas").toDataURL()`);
+    await hit(".sx-hear.big");
+    ok(await t.until(`document.querySelector(".sx-hear.big").getAttribute("aria-pressed") === "true"`, 5000),
+      "bấm quả cầu: nghe thử");
+    const a = await pic(); await sleep(300);
+    ok(a !== await pic(), "đang nghe: quả cầu động");
+    await t.ev(`document.documentElement.dataset.motion = "reduced"`); await sleep(1200);
+    await t.ev("__player.pause()"); await sleep(1200);
+    const b = await pic(); await sleep(300);
+    ok(b === await pic(), "giảm chuyển động: quả cầu đứng yên");
+    await t.ev(`delete document.documentElement.dataset.motion`);
+    await lab.open("changer");
+    ok((await text(".sx-drop > :first-child")).startsWith("Đổi giọng bản thu nào?"),
+      "chỗ thả tệp mở đầu bằng câu hỏi");
+    await lab.file("ban-mot.wav");
+    await lab.main(); await t.until(`document.querySelectorAll(".sx-deck .sx-wv[data-lane]").length > 1`, 6000);
+    const tones = await t.ev(`[...document.querySelectorAll(".sx-deck .sx-wv")].map((x) => x.classList.contains("v"))`);
+    ok(tones.join() === "true,false", "bản mới mang màu của giọng, bản gốc màu trung tính", tones);
   });
 
   const more = (chapters) => item("b1", "book", "Chuyện con hẻm", 44, { seed: 3, meta: { status: "done", chapters } });

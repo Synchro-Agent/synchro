@@ -21,7 +21,7 @@ import { flushCalls, queueCall } from "./keep";
 import { useLevels } from "./levels";
 import { Failed, Recent, openMade, readItem, useMade } from "./made";
 import { Script } from "./script";
-import { In, Screen } from "./shell";
+import { In, Pearl, Screen } from "./shell";
 import type { ToolProps } from "./view";
 
 // langSet: người dùng tự chọn ngôn ngữ cố định (bản trước lưu sẵn "vi"; chưa tự chọn thì tự nhận).
@@ -209,7 +209,7 @@ export function AgentTool({ say, go, voice: shared }: ToolProps) {
     </section>
   </>;
   const pick = AGENT_TEMPLATES.find((t) => same(c.prompt, t.prompt) && same(c.first, t.first))?.label;
-  const list = <In>
+  const list = <><Pearl /><In>
     <h1>Bạn muốn nói chuyện với ai?</h1>
     {micErr && <Failed text={micErr} />}
     {AGENT_TEMPLATES.map((t) => (
@@ -220,15 +220,15 @@ export function AgentTool({ say, go, voice: shared }: ToolProps) {
         {pick === t.label ? <PhIcon ph="check" /> : <span />}</button>))}
     <div className="sx-rec"><Recent kinds={["call"]} icon="phone" title="Cuộc gọi gần đây"
       onOpen={(it) => openMade("agent", it)} /></div>
-  </In>;
-  const call = <In>
+  </In></>;
+  const call = <>{live && <Pearl level={both} on={talking} />}<In>
     {live && !shown.length && <><h1>{phase === "connecting" ? trc("Đang nối", "Speech") : "Nói đi, đang nghe"}</h1>
       <p className="sx-lead">Lời của hai bên hiện ở đây.</p></>}
     {!live && !shown.length && <p className="sx-p">{old && past?.id !== old.id ? "Đang mở lời thoại"
       : "Cuộc gọi này không có lời thoại."}</p>}
     <div aria-live="polite"><Script lines={shown.map((l, i) => ({ id: String(i), who: l.who, text: l.text }))}
       names={{ me: trc("Bạn", "Speech"), ai: old ? old.title.split(" · ")[0] : c.name }} /></div>
-  </In>;
+  </In></>;
   return <Screen voice={live ? undefined : voice ?? undefined} rack={rack} page={box.page ?? (open ? call : list)}
     tools={open && !live && <button type="button" className="sx-btn" onClick={back}>Trợ lý khác</button>}
     act={box.bare ? null : live
@@ -236,7 +236,8 @@ export function AgentTool({ say, go, voice: shared }: ToolProps) {
         price: cost ? priceFor(cost, { sec }) : undefined }
       : { label: open ? trc("Gọi lại", "Speech") : trc("Gọi thử", "Speech"), icon: "phone", run: () => void start(),
         price: cost ?? undefined }}
-    deck={live ? { lanes: [{ id: "call", name: c.name, sub: "", title: c.name, peaks: wave, sec: Math.max(1, sec) }],
+    deck={live ? { lanes: [{ id: "call", name: c.name, sub: "", title: c.name, peaks: wave, live: true,
+      voice: voiceId || undefined }],
       onActive: () => {}, title: phase === "connecting" ? trc("Đang nối", "Speech")
         : tf("Đang nói chuyện với {name}", { name: c.name }),
       actions: <button type="button" className="sx-btn" aria-pressed={muted} onClick={() => setMuted(!muted)}>

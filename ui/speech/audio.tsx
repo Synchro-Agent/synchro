@@ -40,7 +40,7 @@ export function ChangerTool({ say, voice, setVoice, go }: ToolProps) {
     m.took(j.swaps); t.added(j.item);
   });
   const lanes = [
-    ...jobLane(job, { name: voice?.name ?? "", title: file?.name ?? "", again: () => void run() }),
+    ...jobLane(job, { name: voice?.name ?? "", voice: voice?.id, title: file?.name ?? "", again: () => void run() }),
     ...t.items.map((it) => itemLane(it, {
       name: String(it.meta.voiceName || trc("Giọng mới", "Speech")), sub: trc("Giọng mới", "Speech"),
       fresh: it.id === made.fresh, onDelete: () => made.remove(it) })),

@@ -11,6 +11,7 @@ import { ago, api, del, fmtDur, itemTitle, langLabel, useItems, type Item } from
 import type { DeckProps, Lane } from "./deck";
 import { useFrameInfo } from "./frame";
 import { Lasts, Mini } from "./history";
+import { ItemMark, voiceOf } from "./orb";
 import { hush, player } from "./player";
 import { OtherFile, SourceRow, fits, sizeText, useSourceFile, type SourceProps } from "./source";
 import type { Peaks } from "./wave";
@@ -23,7 +24,7 @@ export const secOfItem = (it: Item) => Number(it.meta.dur ?? it.meta.seconds ?? 
 const plays = (it: Item) => !!it.url && /^(audio|video)\//.test(it.mime ?? "");
 export function itemLane(it: Item, o: Partial<Lane> & { name: string }): Lane {
   const m = it.meta as { peaks?: Peaks; words?: Words; text?: string };
-  return { id: it.id, title: itemTitle(it), sec: secOfItem(it),
+  return { id: it.id, title: itemTitle(it), sec: secOfItem(it), voice: voiceOf(it),
     ...(plays(it) ? { src: it.url!, dl: { url: it.url! } } : {}),
     peaks: m.peaks, ...(typeof m.text === "string" ? { words: m.words, text: m.text } : {}), ...o };
 }
@@ -99,7 +100,8 @@ export function Recent({ kinds, icon, title = "Gần đây", onOpen, take = 4 }:
     <>
       <h2>{title}</h2>
       {items.slice(0, take).map((it) => (
-        <button key={it.id} type="button" className="sx-hr" onClick={() => onOpen(it)}><PhIcon ph={icon} size={16} />
+        <button key={it.id} type="button" className="sx-hr" onClick={() => onOpen(it)}>
+          <ItemMark it={it} icon={icon} size={16} />
           <span className="cut" data-notr>{shortTitle(it)}</span>
           <small className="cut" data-notr>{gist(it)}</small>
           <Mini it={it} cell /><Lasts it={it} />
@@ -141,8 +143,9 @@ export function useJob(k: string, say: (m: string) => void) {
 }
 export type Job = ReturnType<typeof useJob>;
 /** Làn của lần đang chạy, hoặc của lần vừa hỏng kèm nút Thử lại. */
-export const jobLane = (job: Job, o: { name: string; title: string; note?: string; again?: () => void }): Lane[] => {
-  const l = { id: "run", name: o.name, title: o.title };
+export const jobLane = (job: Job, o: { name: string; title: string; voice?: string; note?: string;
+  again?: () => void }): Lane[] => {
+  const l = { id: "run", name: o.name, title: o.title, voice: o.voice };
   if (job.on) return [{ ...l, run: { part: null, note: o.note ?? tr("Rời trang vẫn chạy.") } }];
   return job.err ? [{ ...l, err: { text: job.err, retry: o.again } }] : [];
 };

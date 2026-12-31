@@ -1,53 +1,59 @@
 "use client";
-// Sóng của bàn nghe: vạch 1,5 px cách nhau 3 px, vẽ một lần từ đỉnh thật. Lúc phát không vẽ lại: lớp mực nằm trong một
-// khung cắt, khung và mực dời ngược nhau nên chỉ đổi transform.
+// Sóng của bàn nghe và của các hàng: vạch mảnh tròn đầu, cách nhau thoáng, vẽ một lần từ đỉnh thật. Lúc phát không vẽ
+// lại: lớp màu nằm trong một khung cắt, khung và lớp màu dời ngược nhau nên chỉ đổi transform.
 import { useEffect, useState } from "react";
 import { WAVE_MAX_BYTES, WAVE_MAX_SEC, decodePeaks } from "../audioplayer";
 import { keepWave } from "./wavekeep";
 
 export type Peaks = ArrayLike<number>;
 export const PEAKS = 640;
-export const GAP = 3;
+// Bước và bề ngang của một vạch, px. Hàng thấp hơn SMALL thì vạch mảnh và dày hơn một chút.
+const STEP = 5, BAR = 2.5, STEP_S = 4, BAR_S = 1.75, SMALL = 30;
+/** Bản nhỏ tiếng hơn mức này không được kéo cho đầy khung: chỗ gần như im vẫn phải trông như im. */
+const QUIET = 0.5;
 
 export type WaveOpts = {
-  /** Phần đã có (0 đến 1): bản đang tạo dài dần theo tiếng đã nhận. */
-  upto?: number;
-  /** Chỉ vẽ các khoảng này (giây), chỗ khác là chấm im lặng: sóng của một người nói. */
+  /** Chỉ vẽ các khoảng này (giây), chỗ khác để trống: sóng của một người nói. */
   only?: [number, number][];
   sec?: number;
-  /** Lũy thừa của đỉnh: cao hơn thì chỗ nhấn và chỗ nghỉ rõ hơn. Sóng nhỏ cần mạnh hơn. */
-  gain?: number;
+  /** Tiếng đang vào: mỗi số một vạch, mới nhất ở mép phải. */
+  live?: boolean;
 };
 
-/** Độ cao các vạch (0 đến 1) của một sóng có n vạch. */
-export function barsOf(p: Peaks, n: number, o: WaveOpts = {}): number[] {
-  const out: number[] = [];
-  for (let i = 0; i < n * (o.upto ?? 1); i++) {
+/** Độ cao các vạch (0 đến 1) của một sóng có n vạch; null là chỗ không vẽ. */
+export function barsOf(p: Peaks, n: number, o: WaveOpts = {}): (number | null)[] {
+  if (o.live) return Array.from({ length: n }, (_, i) => (p[p.length - n + i] ?? null)).map((x) => x && x / 99);
+  // Nửa đỉnh nửa trung bình: chỉ lấy đỉnh thì mọi vạch gần bằng nhau, sóng thành một khối.
+  const mix = Array.from({ length: n }, (_, i) => {
     const a = Math.floor((i / n) * p.length), b = Math.max(a + 1, Math.floor(((i + 1) / n) * p.length));
-    let m = 0;
-    for (let j = a; j < b; j++) m = Math.max(m, p[j] ?? 0);
-    if (o.only && o.sec) {
-      const t = ((i + 0.5) / n) * o.sec;
-      if (!o.only.some(([s, e]) => t >= s - 0.02 && t <= e + 0.02)) m = 0;
-    }
-    out.push(Math.min(1, m / 99) ** (o.gain ?? 1.35));
-  }
-  return out;
+    let top = 0, sum = 0;
+    for (let j = a; j < b; j++) { top = Math.max(top, p[j] ?? 0); sum += p[j] ?? 0; }
+    return (top * 0.4 + (sum / (b - a)) * 0.6) / 99;
+  });
+  const most = Math.max(QUIET, ...mix);
+  return mix.map((x, i) => {
+    const t = ((i + 0.5) / n) * (o.sec ?? 0);
+    if (o.only && !o.only.some(([s, e]) => t >= s - 0.02 && t <= e + 0.02)) return null;
+    return (x / most) ** 1.15;
+  });
 }
 
-/** share: bản này chiếm bao nhiêu bề ngang (các làn chung một trục giờ). */
-export function drawWave(c: HTMLCanvasElement, p: Peaks, share: number, color: string, o: WaveOpts = {}) {
-  const w = c.clientWidth, h = c.clientHeight, dpr = Math.min(2, devicePixelRatio || 1);
+/** share: bản này chiếm bao nhiêu bề ngang (các làn chung một trục giờ). Màu lấy từ thuộc tính color của canvas. */
+export function drawWave(c: HTMLCanvasElement, p: Peaks, share: number, o: WaveOpts = {}) {
+  const w = c.clientWidth, h = c.clientHeight, dpr = Math.min(2, devicePixelRatio || 1), small = h < SMALL;
   if (!w || !h) return;
   c.width = w * dpr; c.height = h * dpr;
   const g = c.getContext("2d");
   if (!g) return;
+  // Bề ngang tròn điểm ảnh: vạch nào cũng nét như nhau.
+  const step = small ? STEP_S : STEP, bar = Math.max(1, Math.floor((small ? BAR_S : BAR) * dpr)) / dpr;
   g.scale(dpr, dpr);
-  g.fillStyle = color;
+  g.fillStyle = getComputedStyle(c).color;
   g.beginPath();
-  barsOf(p, Math.floor((w * share) / GAP), o).forEach((b, i) => {
-    const H = Math.max(1.5, b * (h - 2));
-    g.roundRect(i * GAP, (h - H) / 2, 1.5, H, 0.75);
+  barsOf(p, Math.floor((w * share) / step), o).forEach((b, i) => {
+    if (b === null) return;
+    const H = Math.max(bar, b * h);
+    g.roundRect(i * step, (h - H) / 2, bar, H, bar / 2);
   });
   g.fill();
 }
@@ -61,13 +67,22 @@ export function ticks(sec: number, width: number): number[] {
   return out.length ? out : [0];
 }
 
+/** Sóng chờ: gợn thấp đều, đứng chỗ cho tới khi có sóng thật. */
+export const GHOST: Peaks = Array.from({ length: PEAKS }, (_, i) =>
+  14 + 9 * Math.sin(i / 11) + 5 * Math.sin(i / 4.3 + 1));
+
 // Đỉnh của bản máy chủ chưa kèm: giải mã một lần trong trình duyệt rồi giữ tới khi tải lại trang.
 const kept = new Map<string, { peaks: Peaks; sec: number }>();
 const FLAT: Peaks = Array.from({ length: PEAKS }, () => 9);
 /** decodePeaks nâng sàn lên 0,12 cho thanh vạch của đoạn chat; ở đây cần thấy chỗ lặng nên trả về thang gốc. */
 const raw = (p: number[]) => p.map((x) => Math.round(((x - 0.12) / 0.88) * 99));
 
-/** Đỉnh và độ dài của một bản. Chưa biết: null (vẽ đường chấm). Quá dài để giải mã: vạch đều, vẫn tua được. */
+/** Độ to (0 đến 1) ở giây t của một bản; chưa biết đỉnh thì undefined. */
+export function loudAt(src: string | undefined, given: Peaks | undefined, t: number, sec: number) {
+  const p = given?.length ? given : src ? kept.get(src)?.peaks : undefined;
+  return p && sec > 0 ? (p[Math.min(p.length - 1, Math.floor((t / sec) * p.length))] ?? 0) / 99 : undefined;
+}
+/** Đỉnh và độ dài của một bản. Chưa biết: null (vẽ sóng chờ). Quá dài để giải mã: vạch đều, vẫn tua được. */
 export function usePeaks(src?: string, given?: Peaks, sec = 0): { peaks: Peaks | null; sec: number } {
   const [got, setGot] = useState<{ src: string; peaks: Peaks; sec: number } | null>(null);
   useEffect(() => {

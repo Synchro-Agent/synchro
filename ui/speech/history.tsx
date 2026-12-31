@@ -10,6 +10,7 @@ import { api, del, download, fmtDur, itemTitle, type Item } from "./client";
 import { fmtClockOf } from "../../shared/speech/fmt";
 import { Find, H2, Seg } from "./controls";
 import { secOfItem } from "./made";
+import { ItemMark } from "./orb";
 import { player } from "./player";
 import { nameOf } from "./help";
 import { TABS, type Tab } from "./tabs";
@@ -23,14 +24,14 @@ const plain = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(
 /** Sóng nhỏ của một bản. Chưa biết mà đo được thì giữ sẵn chỗ, để hàng không nhảy khi sóng tới. */
 export function Mini({ it, cell }: { it: Item; cell?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null), box = useRef<HTMLSpanElement>(null);
-  const { peaks, sec, can } = useWave(it, secOfItem(it), box);
+  const { peaks, can } = useWave(it, secOfItem(it), box);
   useEffect(() => {
     const c = ref.current;
     if (!c || !peaks) return;
-    const paint = () => drawWave(c, peaks, 1, getComputedStyle(c).getPropertyValue("--sx-wave"), { sec });
+    const paint = () => drawWave(c, peaks, 1);
     paint();
     return onTheme(paint);
-  }, [peaks, sec]);
+  }, [peaks]);
   if (!peaks && !can) return cell ? <span /> : null;
   return <span className="sx-mini" ref={box}>{peaks && <canvas ref={ref} />}</span>;
 }
@@ -144,7 +145,7 @@ export function useHistory({ on, sheet, tab, say, onOpen }: {
             <button type="button" className={`sx-hi ${on1 ? "on" : ""}`} aria-pressed={pick ? on1 : undefined}
               onClick={() => (pick ? flip(x.id) : onOpen(x))}>
               {pick ? <i className={`sx-ck ${on1 ? "on" : ""}`}>{on1 && <PhIcon ph="check" size={14} />}</i>
-                : <PhIcon ph={t?.icon ?? "sparkle"} />}
+                : <ItemMark it={x} icon={t?.icon ?? "sparkle"} />}
               <b className="cut" data-notr>{itemTitle(x)}</b><Lasts it={x} />
               <small className="cut" data-notr>{what.filter(Boolean).join(" · ")}</small>
               <Mini it={x} />

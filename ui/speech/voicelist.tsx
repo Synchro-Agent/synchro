@@ -1,6 +1,6 @@
 "use client";
 // Một danh sách giọng cho ba chỗ: chọn giọng (trang chữ, đổi giọng, trợ lý), quản lý giọng của tài khoản, và thư viện.
-// Ô tìm nhận tên, chất giọng, vùng, hoặc một Voice ID. Mỗi hàng: nét giọng bấm để nghe thử, tên, vùng, việc làm được.
+// Ô tìm nhận tên, chất giọng, vùng, hoặc một Voice ID. Mỗi hàng: quả cầu bấm để nghe thử, tên, vùng, việc làm được.
 import "../styles/speech-tools.css";
 import { useEffect, useRef } from "react";
 import { useStripActive } from "../strip";
@@ -12,7 +12,7 @@ import { LANGS, fmtNum, type Voice } from "./client";
 import { Find, Mark, Pill, Pills } from "./controls";
 import { useFrameInfo } from "./frame";
 import { MenuButton } from "./layers";
-import { Hear } from "./stroke";
+import { Hear } from "./orb";
 import { NO_FILTER, kindOf, placeOf, useVoiceFind,
   type VoiceFilter, type VoiceFind, type VoiceMode } from "./voicefind";
 
@@ -62,7 +62,7 @@ function VoiceRow({ v, mode, on, ticks, busy, full, onPick, onUse }: RowProps) {
   const can = !ticks || ticks.can(v), ticked = !!ticks?.ids.has(v.id), add = mode === "library" && !v.added;
   return (
     <div className={`sx-vi ${(ticks ? ticked : on) ? "on" : ""} ${can ? "" : "fix"}`}>
-      <Hear voice={v} size="m" />
+      <Hear voice={v} size={40} />
       <button type="button" className="nm" aria-pressed={ticks ? ticked : on} disabled={!can}
         onClick={() => (ticks ? ticks.flip(v) : onPick(v))}>
         <b><span className="cut" data-notr>{v.name}</span><Mark of={v} /></b>
@@ -97,7 +97,7 @@ function IdRow({ find, onUse, busy }: { find: VoiceFind; onUse: (v: Voice) => vo
   const v = s.voice, id = find.q.trim();
   return (
     <div className="sx-vi on">
-      <Hear voice={v} size="m" />
+      <Hear voice={v} size={40} />
       <span className="nm"><b><span className="cut" data-notr>{v.name}</span><Mark of={v} /></b>
         <small className="cut num" data-notr>{id}</small></span>
       <span className="rg"><span className="cut" data-notr>{placeOf(v) || v.desc}</span><small>{v.lang}</small></span>
