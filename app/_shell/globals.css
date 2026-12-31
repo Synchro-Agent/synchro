@@ -373,6 +373,8 @@ input,textarea{font:inherit;color:inherit;outline:0}
 .textarea{field-sizing:content;max-height:60vh}
 .textarea:focus{border-color:var(--text-2);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 14%,transparent)}
 .mono{font-family:var(--font-mono);font-size:var(--fs-1);background:var(--hover);padding:4px 8px;border-radius:var(--r-key)}
+/* Đường dẫn không có chỗ ngắt nên đẩy chữ ra ngoài thẻ ở cột hẹp. */
+.row .d.mono{overflow-wrap:anywhere}
 .s-title{font-size:var(--fs-5);font-weight:var(--fw-strong);margin:0 0 4px}
 .close{position:absolute;top:16px;right:16px;z-index:2}
 
@@ -3395,8 +3397,8 @@ button.bn-box{display:grid;place-items:center;padding:0;cursor:pointer;color:#ff
 .bn-auto small{font-size:var(--fs-label);color:var(--text-3);line-height:1.45}
 .btn.danger-t{color:#c4413a}
 /* Cài đặt → Tài khoản: hướng dẫn tự cập nhật */
-.ins-auto{display:flex;align-items:center;gap:10px;margin-top:10px;padding:9px 11px;border-radius:var(--r-plate);background:color-mix(in srgb,var(--text) 3.5%,transparent);font-size:var(--fs-label);color:var(--text-2)}
-.ins-auto-t{display:inline-flex;align-items:center;gap:7px;flex:1;min-width:0}
+.ins-auto{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:10px;padding:9px 11px;border-radius:var(--r-plate);background:color-mix(in srgb,var(--text) 3.5%,transparent);font-size:var(--fs-label);color:var(--text-2)}
+.ins-auto-t{display:inline-flex;align-items:center;gap:7px;flex:1 1 220px;min-width:0}
 .ins-hist{display:flex;flex-direction:column;gap:8px;margin-top:10px;max-height:340px;overflow:auto}
 .ins-h{padding:9px 11px;border-radius:var(--r-plate);box-shadow:0 0 0 .5px var(--border-strong)}
 .ins-h-t{display:flex;align-items:center;gap:8px;font-size:var(--fs-label)}

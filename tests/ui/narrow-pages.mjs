@@ -134,6 +134,16 @@ try {
       r = e.getBoundingClientRect(); return { w: r.width, r: r.right, see: e.checkVisibility() }; })()`);
     ok(box.see && box.w >= 120 && box.r <= w, `${w}px: ${tab} còn ô tìm`, box);
   }
+  // Cột chữ ở điện thoại chỉ còn chừng 270px: chữ không bị nút ép thành cột một hai từ, không tràn khỏi thẻ.
+  await t.size(390, 844, true);
+  for (const [tab, sel, min] of [["Account", ".ins-auto-t", 180], ["Health", ".row .d.mono", 120]]) {
+    await go("/#s=" + encodeURIComponent(tab));
+    await must(`!!document.querySelector(".sy-settings ${sel}")`, 60000, tab);
+    await sleep(500);
+    const box = await t.ev(`(() => { const e = document.querySelector(".sy-settings ${sel}");
+      return { w: Math.round(e.getBoundingClientRect().width), over: e.scrollWidth - e.clientWidth }; })()`);
+    ok(box.w >= min && box.over <= 1, `390px: ${tab}, chữ đủ rộng và nằm trong thẻ`, box);
+  }
 
   console.log("4. Trang công khai trên điện thoại");
   await t.size(390, 844, true);
