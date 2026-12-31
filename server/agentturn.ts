@@ -469,6 +469,7 @@ Trả về đúng một dòng JSON, không gì khác: {"state":"blocked|review|d
 - reason: tối đa 8 từ, cùng ngôn ngữ người dùng đang dùng, nói cụ thể (vd. "Hỏi chọn thư viện biểu đồ", "Sửa 3 tệp, chưa push").
 - suggest: câu người dùng nhiều khả năng sẽ nhắn tiếp, viết như chính người dùng nói với trợ lý, tối đa 15 từ, cùng ngôn ngữ; để trống nếu không có bước tiếp hợp lý.
 </code_session_meta>`;
+const META_WAIT_MS = 6000;
 export type SessionMetaOut = { state: "blocked" | "review" | "done" | null; reason: string | null; suggest: string | null };
 export async function sessionMeta(user: UserRow, o: { d?: string; ask: string; reply: string; stopped?: boolean; error?: string; edited?: string[] }): Promise<SessionMetaOut | null> {
   const prefs = getPrefs(user.id);
@@ -482,7 +483,10 @@ export async function sessionMeta(user: UserRow, o: { d?: string; ask: string; r
   const prompt = `Phiên code cần đánh giá:\n\n[Người dùng nhờ]\n${o.ask.slice(0, 2500)}\n\n[Trợ lý trả lời cuối lượt]\n${(o.reply || "(không có)").slice(-3500)}\n\n${o.stopped ? "[Người dùng đã bấm Dừng giữa chừng]\n" : ""}${o.error ? `[Lỗi] ${o.error.slice(0, 300)}\n` : ""}${o.edited?.length ? `Tệp đã sửa trong lượt này: ${o.edited.slice(0, 20).join(", ")}${o.edited.length > 20 ? "…" : ""}\n` : ""}${changes}`;
   let r: SessionMetaOut = { state: null, reason: null, suggest: null };
   try {
-    const { text } = await quickCall(user, META, prompt, { maxTokens: 160, job: "meta", bg: true });
+    // Lượt chỉ khép lại khi có kết quả này (ô soạn còn ở trạng thái đang chạy), nên không đứng đợi như việc nền khác:
+    // quá hạn thì đoán theo dấu hiệu ở dưới.
+    const { text } = await quickCall(user, META, prompt,
+      { maxTokens: 160, job: "meta", bg: true, maxWaitMs: META_WAIT_MS });
     const j = JSON.parse(/\{[\s\S]*\}/.exec(text)?.[0] ?? "{}") as Record<string, unknown>;
     const st = j.state === "blocked" || j.state === "review" || j.state === "done" ? j.state : null;
     r = { state: st, reason: typeof j.reason === "string" ? j.reason.trim().slice(0, 80) || null : null, suggest: typeof j.suggest === "string" ? j.suggest.trim().replace(/^["“]|["”]$/g, "").slice(0, 160) || null : null };
