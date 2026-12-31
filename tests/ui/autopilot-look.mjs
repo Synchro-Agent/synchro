@@ -197,6 +197,7 @@ const route = async (m, u, j) => {
     return {};
   }
   if (p === "/api/autopilot/view") {
+    if (S.lag) await sleep(S.lag);
     const b = Number(get("back")) * HOUR, a = Number(get("ahead")) / 24, fires = {}, latest = {}, marks = [];
     for (const t of S.tasks) {
       if (t.enabled && t.next_run_at)
@@ -692,6 +693,25 @@ async function plain() {
     document.querySelector('[data-k="n2"] .au-tx>span')?.textContent]`);
   ok(J(day) === J(["Hôm nay", "Codex đã cập nhật lên bản mới."]),
     "ngày chỉ có thông báo: không nói đã chạy, dòng dưới là nội dung chứ không phải câu dẫn", day);
+
+  // Danh sách về lệch nhau: giữa lúc bấm và lúc lượt mới mở ra, khung đọc không được nói sang chuyện khác.
+  await open();
+  await click(q1(`[data-go="need:deps-1"]`), "mục chưa xong");
+  await t.until(`!!document.querySelector(".au-df .btn.dark")`, 5000);
+  S.lag = 400;
+  await t.ev(`window.__seen = []; window.__slid = 0; (function look() {
+    const h = document.querySelector(".au-read h2")?.textContent, r = document.querySelector('[data-go="run:deps-1"]');
+    if (h && !__seen.includes(h)) __seen.push(h);
+    if (r?.getAnimations().some((a) => a.effect.getKeyframes().some((k) => k.transform && k.transform !== "none")))
+      __slid++;
+    if (__seen.length < 9) requestAnimationFrame(look); })(); 1`);
+  await click(by(".au-df .btn.dark", "Chạy lại"), "chạy lại từ khung đọc");
+  const went = await t.until(`document.querySelector(".au-read h2")?.textContent.includes("vá thư viện")`, 5000);
+  await sleep(400);
+  const seen = await t.ev("[...__seen]");
+  ok(went && seen.length === 2, "chạy lại: từ lỗi sang thẳng lượt mới, không chớp câu nào khác", seen);
+  ok(await t.ev("__slid") === 0, "dòng sang mục khác không bay đè lên các dòng khác");
+  await t.ev("__seen.length = 9; 1");
 
   await open();
   await jobs();

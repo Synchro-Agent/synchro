@@ -1,7 +1,7 @@
 "use client";
 import "../styles/autopilot-job.css";
 // Khung đọc của Autopilot: chọn đúng khung cho thứ đang mở (lần chạy, việc, mục cần quyết, việc mới).
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { canRunAgain } from "../../shared/taskerr";
 import { tf, tr } from "../i18n";
 import { useApp } from "../store";
@@ -67,7 +67,11 @@ function RunView({ x, need, pos, data, act, go, onClose }: Shown & { x: Item; ne
     onSkip={skip} again={!!task && canRunAgain(x)} onChat={(art) => act.openChat(x, art)} />;
 }
 
-function NeedView({ id, need, ...p }: Shown & { id: string; need?: Need }) {
+function NeedView({ id, need: cur, ...p }: Shown & { id: string; need?: Need }) {
+  // Vừa bấm chạy lại thì danh sách mới về trước khi lượt mới mở ra: giữ nguyên nội dung cũ tới lúc đó.
+  const held = useRef(cur);
+  if (cur) held.current = cur;
+  const old = held.current, need = cur ?? (old?.task && p.data.sending.has(old.task.id) ? old : undefined);
   const { data, act, go, onClose } = p, i = data.needs.findIndex((n) => n.id === id);
   const pos = i >= 0 && data.needs.length > 1 && <span className="au-pos au-num">
     {tf("{i} trên {n}", { i: i + 1, n: data.needs.length })}</span>;

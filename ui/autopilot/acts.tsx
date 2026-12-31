@@ -39,6 +39,9 @@ export function useActs(o: Opts) {
   const was = placeOf(o.view, o.opened), place = useRef(was);
   place.current = was;
   const stayed = () => place.current === was;
+  // Bấm đúp nút trên dòng thì lần bấm sau mở chính mục đó: vẫn là chỗ cũ, không phải đã sang chỗ khác.
+  const onOwn = (t: Task) => needs.some((n) => n.task?.id === t.id
+    && place.current === placeOf(o.view, { k: "need", id: n.id }));
 
   /** quiet: trang tự đánh dấu khi mở ra xem; chưa ghi được thì không làm phiền vì một chấm chưa đọc. */
   const read = async (runs: string[] | "all", on = true, quiet = false) => {
@@ -73,7 +76,7 @@ export function useActs(o: Opts) {
       if (r.already) say(tr("Việc này đang chạy rồi"));
       o.moved(); changed();
       await ap.load();
-      if (stayed()) o.go({ k: "run", id: r.run }); else say(tr("Đang chạy, xong sẽ có thông báo"));
+      if (stayed() || onOwn(t)) o.go({ k: "run", id: r.run }); else say(tr("Đang chạy, xong sẽ có thông báo"));
     } catch (e) { fail(e); } finally { mark(t.id, false); }
   };
   const stop = async (id: string) => {
