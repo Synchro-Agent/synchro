@@ -3,6 +3,7 @@
 // Ô tìm nhận tên, chất giọng, vùng, hoặc một Voice ID. Mỗi hàng: nét giọng bấm để nghe thử, tên, vùng, việc làm được.
 import "../styles/speech-tools.css";
 import { useEffect, useRef } from "react";
+import { useStripActive } from "../strip";
 import { tf, tr, trc, untranslated } from "../i18n";
 import { PhIcon } from "../phicon";
 import { Spinner } from "../spinner";
@@ -126,6 +127,7 @@ export function VoiceList(p: VoiceListProps) {
   const own = useVoiceFind(mode, !p.find), find = p.find ?? own, { phone } = useFrameInfo();
   const use = p.onUse ?? onPick, { f, setF, shelf } = find, more = moreName(find);
   const end = useRef<HTMLDivElement>(null), add = useRef(shelf.add);
+  const strip = useStripActive<HTMLDivElement>(`${mode}:${f.chip}:${phone}`);
   useEffect(() => { add.current = shelf.add; });
   // Thư viện dài hàng chục nghìn giọng: tới gần cuối thì đọc thêm một trang.
   useEffect(() => {
@@ -142,7 +144,8 @@ export function VoiceList(p: VoiceListProps) {
         {onBack && <button type="button" className="sx-ib" aria-label="Về trang trước" title="Về trang trước"
           onClick={onBack}><PhIcon ph="arrow-left" /></button>}
         <Find big value={find.q} onChange={find.setQ} placeholder="Tên, chất giọng, vùng, hoặc Voice ID" /></div>
-      <div className="sx-fil" role="group" aria-label={trc("Lọc giọng", "Speech")}>
+      <div ref={strip} className={phone ? "sx-fil hstrip" : "sx-fil"} role="group"
+        aria-label={trc("Lọc giọng", "Speech")}>
         {(mode === "library" ? LIB_CHIPS : chips()).map(([k, n]) => (
           <Pill key={k} on={f.chip === k} onClick={() => setF({ ...f, chip: k })}>{n}</Pill>))}
         <MenuButton className={`sx-pill ${more ? "set" : ""}`} width={320} pad label={trc("Lọc thêm", "Speech")}

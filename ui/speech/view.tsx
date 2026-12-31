@@ -127,8 +127,8 @@ export function SpeechView({ say, tool: raw, setTool, sideOpen, onSide, workbar,
     (e.currentTarget.children[n] as HTMLElement).focus();
   };
   const row = tab === CHANGES ? null : (
-    <div ref={strip} className="sx-tabl" role="tablist" aria-label={nameOf(JOBS.find((j) => j.k === tab.job)!)}
-      tabIndex={-1} onKeyDown={keys}>
+    <div ref={strip} className={phone ? "sx-tabl hstrip" : "sx-tabl"} role="tablist"
+      aria-label={nameOf(JOBS.find((j) => j.k === tab.job)!)} tabIndex={-1} onKeyDown={keys}>
       {head.map((t) => <button key={t.k} type="button" role="tab" aria-selected={t.k === tab.k && !file}
         tabIndex={t.k === tab.k ? 0 : -1} className={`sx-tab ${t.k === tab.k && !file ? "on" : ""}`}
         data-notr={t.tool === "more" || undefined} onClick={() => enter(t)}>
