@@ -121,6 +121,26 @@ try {
   await c.ev(`window.rename(null); window.many()`);
   await sleep(300);
   ok(await rename(3) === "Kế hoạch tháng 12", "đoạn ở trang sau của danh sách", await c.ev(EDIT));
+
+  console.log("── menu ⋮ trên điện thoại");
+  // Mục 44px: danh sách cao 450px mà menu cao hơn 300px, hàng nào mở ra cũng phải thấy trọn, kể cả mục Xóa cuối menu.
+  await c.ev(`window.rename(null)`);
+  await c.P("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+  await c.size(390, 480, true);
+  await sleep(400);
+  const cut = [];
+  for (const i of [0, 2, 4, 5, 6, 8, 10]) {
+    const m = await c.ev(`(async () => {
+      const box = document.querySelector(".chat-scroll"), wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+      box.scrollTop = 0;
+      const dots = document.querySelectorAll(".chat-wrap .dots")[${i}];
+      dots.click(); await wait(400);
+      const r = document.querySelector(".chat-scroll .menu").getBoundingClientRect(), b = box.getBoundingClientRect();
+      dots.click(); await wait(300);
+      return { i: ${i}, h: r.height, over: b.top - r.top, under: r.bottom - b.bottom }; })()`);
+    if (m.h < 280 || m.over > 0.5 || m.under > 0.5) cut.push(m);
+  }
+  ok(!cut.length, "mở menu của hàng nào cũng thấy trọn, không bị đáy danh sách cắt", cut);
   ok(!c.logs.length, "không có ngoại lệ JS", c.logs);
 } finally {
   c.close();
