@@ -37,6 +37,8 @@ function Voices({ say, sub, go, voice, setVoice, admin }: ToolProps) {
   const cur = id.k === "ok" ? id.voice : id.k !== "none" ? null
     : (sel && (lib ? sel : mine?.find((v) => v.id === sel.id))) || first || null;
   const added = !lib || !!cur?.added || !!cur?.mine;
+  // Mã dán vào có thể là giọng ngoài tài khoản: đọc được, nhưng không có gì để xóa, giao hay phối lại.
+  const kept = !!cur && (lib || !!mine?.some((v) => v.id === cur.id));
   // Giọng cũ chưa rõ chủ thì thành viên vẫn thấy nhưng chỉ gỡ được giọng máy chủ ghi là của họ. Giọng lấy từ Thư viện
   // dùng chung cho cả nhóm nên chỉ quản trị viên gỡ.
   const canDel = (v: Voice) => v.category !== "premade" && (admin || (!!v.canDelete && !v.lib));
@@ -86,9 +88,10 @@ function Voices({ say, sub, go, voice, setVoice, admin }: ToolProps) {
         {ticks ? "Xong" : trc("Chọn nhiều", "Speech")}</button>}</>}
     rack={cur && !ticks ? <>
       {phone && many && <section><Line label="Chọn nhiều để xóa" onClick={() => setTicks(new Set())} /></section>}
-      <Facts v={cur} lib={lib && !added} say={say} admin={admin} canDel={canDel(cur) && !lib}
+      <Facts v={cur} lib={lib && !added} kept={kept} say={say} admin={admin && kept}
+        canDel={canDel(cur) && !lib && kept}
         onDelete={() => remove([cur])}
-        onRemix={on(plan, "remix") && !lib && cur.category !== "premade"
+        onRemix={on(plan, "remix") && !lib && kept && cur.category !== "premade"
           ? () => { setVoice(cur); go("create", "remix"); } : undefined} />
     </> : phone && ticks ? <section><Line label="Xong" onClick={() => setTicks(null)} /></section> : null}
     page={<VoiceList mode={lib ? "library" : "manage"} find={find} value={cur?.id} busy={busy} full={slots.full}
@@ -102,8 +105,8 @@ const pitchOf = (s: StrokeVoice["stroke"]) => {
   const n = s.reduce((a, x) => a + x[0], 0) / s.length;
   return n < 33 ? trc("Trầm", "Speech") : n < 66 ? "Vừa" : "Cao";
 };
-function Facts({ v, lib, say, admin, canDel, onDelete, onRemix }: {
-  v: Voice; lib: boolean; say: (m: string) => void; admin: boolean; canDel: boolean; onDelete: () => void;
+function Facts({ v, lib, kept, say, admin, canDel, onDelete, onRemix }: {
+  v: Voice; lib: boolean; kept: boolean; say: (m: string) => void; admin: boolean; canDel: boolean; onDelete: () => void;
     onRemix?: () => void;
 }) {
   const own = admin && !!v.holder && v.holder !== "purge";
@@ -117,7 +120,7 @@ function Facts({ v, lib, say, admin, canDel, onDelete, onRemix }: {
         <Line label={trc("Tiếng", "Speech")} value={v.lang || trc("chưa đo", "Speech")} />
         <Line label={trc("Cao độ", "Speech")} value={pitchOf(useStroke(v as StrokeVoice))} />
         {lib ? <Line label={trc("Đang dùng", "Speech")} value={tf("{n} người", { n: fmtNum(v.uses ?? 0) })} />
-          : <Line label={trc("Nguồn", "Speech")} value={kindName(v)} />}
+          : kept && <Line label={trc("Nguồn", "Speech")} value={kindName(v)} />}
         <Line label="Voice ID" icon="copy" onClick={() => void copySay(v.id, say, "Đã chép Voice ID")} />
       </section>
       {(own || onRemix || canDel) && <section>

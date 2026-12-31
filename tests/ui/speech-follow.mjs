@@ -211,6 +211,13 @@ try {
     await lab.press("Chọn nhiều");
     await first();
     ok(/1 giọng đã chọn/.test(await lab.text(".sx-act")), "đếm giọng đã chọn", await lab.text(".sx-act"));
+    await lab.open("voices", "mine");
+    await first();
+    ok(/Xóa giọng/.test(await lab.text(".sx-rack")), "giọng của tài khoản xóa được", await lab.text(".sx-rack"));
+    await lab.type(".sx-find input", "ongbaAAAAAAAAAAAAAAA");
+    ok(await t.until(`document.querySelector(".sx-rack b")?.textContent === "Ông Ba Huế"`, 5000)
+      && !/Xóa giọng|Phối lại|Nhân bản|Ai dùng được/.test(await lab.text(".sx-rack")),
+    "mã của giọng ngoài tài khoản: không mời xóa, giao hay phối lại", await lab.text(".sx-rack"));
     await lab.open("voices", "lib");
     await first();
     await lab.main(); await sleep(400);
