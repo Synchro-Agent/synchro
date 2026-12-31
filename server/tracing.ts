@@ -18,7 +18,10 @@ export type Trace = {
   traceId: string; rootId: string; kind: string; start: number; end?: number; spans: Span[]; attrs: Record<string, Attr>;
   provider?: string; model?: string; status?: number; promptFrom?: number; providerFrom?: number; ttfbDone?: boolean; firstTokenDone?: boolean;
 };
-const g = globalThis as unknown as { __synchroTraceAls?: AsyncLocalStorage<Trace>; __synchroTraceRing?: Trace[] };
+const g = globalThis as unknown as {
+  __synchroTraceAls?: AsyncLocalStorage<Trace>; __synchroTraceAside?: AsyncLocalStorage<true>;
+  __synchroTraceRing?: Trace[];
+};
 const als = (g.__synchroTraceAls ??= new AsyncLocalStorage<Trace>());
 const RING = 500;
 const ring = (g.__synchroTraceRing ??= []);
@@ -75,13 +78,20 @@ export function markProviderCall(at = Date.now()) {
     if (t.promptFrom !== undefined) add(t, { name: "prompt", stage: "prompt", start: t.promptFrom, end: at });
   }
 }
+// Bước thiết kế và nhóm Orchestra chạy cùng lúc với dựng lời nhắc: thời điểm không nói được đâu là lời gọi phụ, nơi
+// gọi tự báo.
+const asideAls = (g.__synchroTraceAside ??= new AsyncLocalStorage<true>());
+/** Lời gọi phụ của lượt (chọn skill, nhớ lại, thiết kế, nhóm Orchestra): không phải lần gọi hãng của câu trả lời. */
+export const aside = <T>(fn: () => T): T => asideAls.run(true, fn);
 /** Một lần gọi HTTP tới hãng đã có phản hồi (header): lần đầu là "provider_ttfb" của lượt; lần nào cũng ghi một span con. */
 export function noteProviderResponse(kind: string, start: number, status: number) {
   const t = als.getStore();
   if (!t) return;
-  markProviderCall(start);
   const end = Date.now();
   add(t, { name: `provider.call ${kind}`, start, end, attrs: { "http.status_code": status, "gen_ai.system": kind } });
+  // Lời gọi phụ, hoặc chưa dựng lời nhắc: thời gian của nó đã nằm trong chặng "retrieval".
+  if (asideAls.getStore() || t.promptFrom === undefined) return;
+  markProviderCall(start);
   if (!t.ttfbDone) { t.ttfbDone = true; add(t, { name: "provider_ttfb", stage: "provider_ttfb", start, end }); }
 }
 /** Chữ đầu tiên tới trình duyệt (runs.delta). Gói (CLI) không có header HTTP: byte đầu tiên của CLI cũng là TTFB của hãng. */

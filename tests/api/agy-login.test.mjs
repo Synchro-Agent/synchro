@@ -242,6 +242,60 @@ try {
     l = await A.submitCode("claude", u, "sai");
     ok(l.state === "error" && /^Mã không đúng.*OAuth error/.test(l.message) && clean(l.message), "Claude: mã sai", l);
   }
+  console.log("Google đòi xác minh tài khoản sau khi dán mã");
+  {
+    // Đúng các dòng bản 1.6.4 in ra trên máy chủ thật, link phía trên bị ngắt dòng.
+    const real = (mark) => screen(" Please verify your account in your browser to continue:",
+      " https://accounts.google.com/signin/continue?sarp=1&scc=1&plt=AKgnsbs", "",
+      " Verification links expire after a few minutes. Select Retry after verifying or to get a fresh link.",
+      ...["Other plan options", "Retry", "Sign out"].flatMap((o, i) => [` ${i === mark ? ">" : " "} ${i + 1}. ${o}`,
+        ...(i ? [] : ["      Use a Gemini Enterprise plan or a Google Cloud project."])]), ` ${FOOT}`);
+    ok([0, 1, 2, -1].map((i) => S.accountCheck(real(i))?.key).join("|") === "\x1b[B|\r|\x1b[A|", "biết phím tới Retry",
+      [0, 1, 2, -1].map((i) => S.accountCheck(real(i))));
+    ok(!S.accountCheck(screen(T, "> 1. Continue with Google", "  2. Use enterprise SSO", FOOT))
+      && !S.accountCheck(screen("Network error", "> 1. Retry", "  2. Exit", FOOT)), "menu khác: không nhầm");
+    const link = /\/mock-verify\/agy\?n=(\d)&continue=x{90}$/;
+    const paste = async (agyVerify) => {
+      cfg({ agyVerify });
+      const u = user();
+      await A.startLogin("agy", u);
+      return [u, await A.submitCode("agy", u, "MOCK-AGY-OK")];
+    };
+    for (const kind of ["plain", "osc8"]) {
+      const [u, l] = await paste({ link: kind });
+      ok(l.state === "verify_account" && link.exec(l.verify?.url)?.[1] === "0" && l.verify.tries === 0, `${kind}: đưa link`, l);
+      ok((await A.status("agy", u, { fresh: true })).login?.state === "verify_account", "tải lại trang vẫn còn link");
+      const d = await A.confirmAccount("agy", u);
+      ok(d.state === "done" && (await A.status("agy", u, { fresh: true })).loggedIn && chosen(u).endsWith("→ Retry"),
+        `${kind}: xác minh xong là đăng nhập xong`, [d, chosen(u)]);
+    }
+    {
+      const [u] = await paste({ times: 2 });
+      const l = await A.confirmAccount("agy", u);
+      ok(l.state === "verify_account" && link.exec(l.verify?.url)?.[1] === "1" && l.verify.tries === 1,
+        "bấm khi chưa xác minh: vẫn ở lượt này, có link mới", l);
+      ok((await A.confirmAccount("agy", u)).state === "done", "lần sau xác minh xong: đăng nhập được");
+      ok(await A.confirmAccount("agy", u).catch((e) => /không còn/.test(e.message)), "lượt đã xong: không kiểm tra lại");
+    }
+    {
+      const [u] = await paste({ silent: 6000 });
+      const l = await A.confirmAccount("agy", u);
+      ok(l.state === "done", "CLI im lặng 6 giây khi hỏi Google: chờ câu trả lời", l);
+    }
+    {
+      const [u] = await paste({});
+      await A.cancelLogin("agy", u);
+      ok(!(await A.status("agy", u, { fresh: true })).login, "hủy giữa lúc xác minh");
+      const [, l] = await paste({ link: null });
+      ok(l.state === "error" && /không đưa ra link/.test(l.message) && clean(l.message), "không có link: nói cách làm", l);
+    }
+    cfg();
+    const u = user(); await A.startLogin("agy", u);
+    const l = await A.submitCode("agy", u, "MOCK-AGY-OLD");
+    ok(l.state === "error" && /^Mã không đúng/.test(l.message) && clean(l.message) && !/invalid_grant/.test(l.message),
+      "mã cũ (invalid_grant): nói đúng là mã, không lộ chữ thô", l);
+    ok(!warned.some((w) => /MOCK-AGY-O|mock-verify\/agy\?/.test(w)), "nhật ký không có mã hay link xác minh");
+  }
   for (const cli of ["codex", "grok", "claude"]) {
     const bin = path.join(BIN, cli), real = fs.readFileSync(bin);
     const say = async (text) => {

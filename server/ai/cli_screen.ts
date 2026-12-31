@@ -93,6 +93,8 @@ const NOT_LINK_PART = /^[A-Z][a-z]{2,}$|[:…]$|\.{2,}$|^https?:|^[-=~*.]+$/;
 function continues(row: string, next: string, width: number): boolean {
   const part = next.trim();
   if (!LINK_PART.test(part) || NOT_LINK_PART.test(part)) return false;
+  // Không từ nào dài tới 20 chữ mà đứng một mình một dòng: đó là phần đuôi của link (chữ ký của link xác minh).
+  if (part.length >= 20) return true;
   // Thư viện terminal hay ngắt sau dấu gạch nối (mã ứng dụng của Google có dấu này): các đoạn khi đó dài ngắn khác nhau.
   if (row.endsWith("-")) return true;
   return width ? row.length === width : next.length === row.length || (next.length < row.length && /[=&%]/.test(part));
@@ -240,6 +242,19 @@ export function asksUser(screen: string[]): boolean {
   return (!!menu && menu.after.length <= 3) || PERSONAL_CHOICE.test(rows.filter((l) => l.trim()).slice(-15).join("\n"));
 }
 
+/**
+ * Màn hình sau khi dán mã khi hãng đòi chủ tài khoản xác minh trước ("Verification links expire after a few minutes.
+ * Select Retry after verifying…"). Trả lời ở trang của hãng là việc của người dùng; ở đây chỉ cần biết con trỏ đang ở
+ * mục nào và bấm phím gì để tới mục kiểm tra lại (null: không biết mục nào đang chọn).
+ */
+export function accountCheck(screen: string[]): { cur: number; key: string | null } | null {
+  const rows = screen.map((l) => unbox(l).replace(/https?:\/\/\S+/g, "")), menu = findMenu(rows);
+  const want = menu?.footer ? menu.options.findIndex((o) => /^(?:retry|try again|check again)\b/i.test(o)) : -1;
+  if (!menu || want < 0 || !/\bverif(?:y|ying|ied|ication)\b/i.test(rows.join(" "))) return null;
+  const { cur } = menu;
+  return { cur, key: cur < 0 ? null : cur === want ? "\r" : cur < want ? "\x1b[B" : "\x1b[A" };
+}
+
 // ---------------------------------------------------------------- câu báo lỗi của hãng
 const TROUBLE = new RegExp(String.raw`expired|invalid|denied|declined|fail|error|unable|can(?:no|['’])t|limit`
   + String.raw`|not (?:eligible|supported|available|allowed|found)|timed? ?out`, "i");
@@ -259,7 +274,7 @@ export function vendorSentence(text: string): string | null {
       .replace(/^error:\s*/i, "").split(/(?<=[.!?])\s/)[0].trim();
     if (s.length < 8 || s.length > 200 || !/\s/.test(s) || !TROUBLE.test(s) || !ABOUT_LOGIN.test(s)) continue;
     if (!/^[\p{L}\p{N}\s.,:;'"’“”()%&?!-]+$/u.test(s)) continue;
-    if (/\w[.:]\w|panic|runtime|exception|undefined/i.test(s) || SECRET_LIKE.test(s)) continue;
+    if (/\w[.:_]\w|panic|runtime|exception|undefined/i.test(s) || SECRET_LIKE.test(s)) continue;
     hits.add(s[0].toUpperCase() + s.slice(1));
   }
   return hits.size === 1 ? [...hits][0] : null;

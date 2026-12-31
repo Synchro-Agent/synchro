@@ -136,6 +136,7 @@
 .pv-code{display:inline-flex;align-items:center;gap:6px;margin:4px 0 2px;padding:6px 6px 6px 14px;border-radius:var(--r-pill);background:var(--pill);box-shadow:inset 0 0 0 .5px var(--border-strong)}
 .pv-wait{display:inline-flex;align-items:center;gap:8px;font-size:var(--fs-label);color:var(--text-3)}
 .pv-paste{display:flex;gap:8px;width:100%;margin-top:4px}
+.pv-steps .pv-still{margin-top:4px;color:var(--text)}
 .pv-alt{align-self:center}
 .pv-how{margin-top:14px}
 .pv-shared-d{margin:-4px 0 12px;font-size:var(--fs-label);color:var(--text-3)}

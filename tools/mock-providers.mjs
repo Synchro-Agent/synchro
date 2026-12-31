@@ -736,6 +736,7 @@ function mockLogin(rest, u, res) {
   const html = (body) => { res.writeHead(200, { "content-type": "text/html; charset=utf-8" }); res.end(`<!doctype html><meta charset="utf-8"><title>Đăng nhập giả lập</title><body style="font:16px system-ui;max-width:520px;margin:60px auto;line-height:1.5">${body}</body>`); };
   const code = String(u.searchParams.get("code") ?? u.searchParams.get("user_code") ?? "").replace(/[^A-Z0-9-]/gi, "");
   if (rest === "claude" || rest === "agy") return html(`<h2>${rest === "claude" ? "Claude" : "Antigravity"} (giả lập)</h2><p>Đã đăng nhập. Chép mã này rồi dán vào Synchro:</p><p><code id="code" style="font-size:22px">MOCK-${rest.toUpperCase()}-OK</code></p>`);
+  if (rest === "agy/verify") return html(`<h2>Google (giả lập)</h2><p id="done">Đã xác minh tài khoản. Quay lại Synchro.</p>`);
   if (rest === "codex") return html(`<h2>ChatGPT (giả lập)</h2><p>Mã thiết bị: <b id="code">${code}</b></p><p><a id="allow" href="/mock-login/codex/approve?code=${code}">Cho phép Codex</a></p>`);
   if (rest === "codex/approve") { DEVICE_OK.add(code); return html(`<p id="done">Đã cho phép. Quay lại Synchro.</p>`); }
   if (rest === "codex/status") return send(res, 200, { approved: DEVICE_OK.has(code) });
@@ -895,6 +896,7 @@ async function handler(req, res) {
   }
 
   // Trang đăng nhập giả lập của CLI (tools/mock-cli): claude và agy hiện mã để dán vào Synchro; codex là trang nhập mã thiết bị.
+  if (p === "/mock-verify/agy") return mockLogin("agy/verify", u, res);
   if (p.startsWith("/mock-login/")) return mockLogin(p.slice(12), u, res);
 
   // Trang mẫu cho trình duyệt của Synchro (tests/fixtures/<tên>.html): bài kiểm tra thử để model giả lập điền và nộp.
