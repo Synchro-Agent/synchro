@@ -14,6 +14,9 @@ export type Task = {
   next_run_at: number | null; last_run_at: number | null; created_at: number; runs: number; browser: BrowserPref;
   memory: boolean; email: boolean; wait_since: number | null; retries: number; last: Last; pending: number;
   engine: Engine; sid: string | null; relogin: string | null; effort?: string | null;
+  /** true: tự gửi ra ngoài; false: chờ duyệt từng lần; null: việc có từ trước khi có lựa chọn này. acts: trang web việc
+   *  này được bấm và gõ. */
+  send: boolean | null; acts: string[];
 };
 // chat: đoạn chat máy chủ đã tạo cho kết quả (mở ra hỏi tiếp được).
 export type Item = {
@@ -30,7 +33,7 @@ export type OpenChat = (title: string, text: string, chat?: number, art?: string
 export type Proposal = {
   id: string; task: string | null; taskTitle: string | null; run: string | null;
   kind: "skill" | "action" | "site" | "tool"; title: string; summary: string; payload: Record<string, unknown>;
-  status: "pending" | "running" | "done" | "failed" | "rejected"; result: string | null; at: number;
+  status: "pending" | "running" | "done" | "failed" | "rejected" | "unsure"; result: string | null; at: number;
   decidedAt: number | null;
 };
 export type Plan = {

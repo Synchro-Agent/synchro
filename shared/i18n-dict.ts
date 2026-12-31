@@ -14,7 +14,7 @@ import { ERR_RULES_EN, ERR_VI2EN } from "./i18n-chaterr";
 import { PLANLOGIN_RULES_EN, PLANLOGIN_VI2EN } from "./i18n-planlogin";
 import { WORK_VI2EN } from "./i18n-work";
 import { AUTOP_VI2EN } from "./i18n-autopilot";
-import { AUTOJOB_VI2EN } from "./i18n-autopilot-job";
+import { AUTOJOB_RULES_EN, AUTOJOB_VI2EN } from "./i18n-autopilot-job";
 import { CONN_RULES_EN, CONN_VI2EN } from "./i18n-connect";
 import { CX_VI2EN, cxActEn } from "./cxactions";
 export { cxActEn };
@@ -1542,7 +1542,7 @@ addNew(VI2EN, {
   "Đã gửi báo cáo. Cảm ơn bạn.": "Report sent. Thank you.", "Chưa gửi được, hãy thử lại sau ít phút.": "Couldn't send it. Please try again in a few minutes.",
   "Bản chia sẻ chỉ đọc": "Read-only shared copy", "Không tìm thấy bản chia sẻ này.": "This shared copy wasn't found.",
 });
-RULES_EN.push(...UX_RULES_EN);
+RULES_EN.push(...UX_RULES_EN, ...AUTOJOB_RULES_EN);
 RULES_EN.push([/^(\d+) ảnh không đưa được vào bản chia sẻ nên người xem sẽ không thấy$/, (m) => `${m[1]} image(s) couldn't be included in the shared copy, so viewers won't see them`]);
 addNew(VI2EN, OPS_VI2EN);
 RULES_EN.push(...OPS_RULES_EN);

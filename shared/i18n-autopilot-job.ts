@@ -31,7 +31,6 @@ export const AUTOJOB_VI2EN: Record<string, string> = {
   "Chỉ làm đúng lần này, đúng như dưới đây.": "Only this once, exactly as below.",
   "Đồng ý thì mọi việc của bạn mở được trang này từ lần chạy tới.":
     "If you allow it, all your jobs can open this site from the next run.",
-  "Công cụ này đang để chế độ hỏi trước mỗi lần dùng.": "This tool is set to ask before each use.",
   "Đã cho phép, Synchro đang làm": "Allowed, Synchro is doing it", "Đã cho phép trang này": "Site allowed",
   "Synchro đang làm": "Synchro is working on it",
   "Đã cho phép nhưng công cụ báo lỗi": "Allowed, but the tool failed",
@@ -122,4 +121,65 @@ export const AUTOJOB_VI2EN: Record<string, string> = {
   "Việc có thể đã bị xóa ở máy khác.": "It may have been deleted on another device.",
   "Kết quả có thể đã được gỡ khỏi danh sách.": "It may have been removed from the list.",
   "Kết quả này không còn trong Autopilot": "This result is no longer in Autopilot",
+  // Lời gọi bị khóa gửi giữ lại
+  "Gửi tới ‹autopilot›": "To", "Đồng gửi Cc ‹autopilot›": "Cc", "Gửi ẩn Bcc ‹autopilot›": "Bcc",
+  "Tiêu đề ‹autopilot›": "Subject", "Nội dung ‹autopilot›": "Message", "Tệp kèm ‹autopilot›": "Attachments",
+  "Thời gian ‹autopilot›": "Time", "Lệnh ‹autopilot›": "Command", "Code ‹autopilot›": "Code",
+  "Ngôn ngữ ‹autopilot›": "Language", "Repo ‹autopilot›": "Repo", "Nhánh ‹autopilot›": "Branch",
+  "Commit ‹autopilot›": "Commits", "Qua ‹autopilot›": "Via", "Chưa rõ ‹autopilot›": "Unknown",
+  "Phần {a} trên {b}": "Part {a} of {b}", "Synchro đang gửi": "Synchro is sending", "Chưa gửi được": "Not sent",
+  "Không rõ đã gửi chưa": "Not sure it was sent",
+  "Đẩy code ‹autopilot›": "Push", "Đẩy lại ‹autopilot›": "Push again", "Đã đẩy code ‹autopilot›": "Pushed",
+  "Synchro đang đẩy code": "Synchro is pushing", "Chưa đẩy được code": "Not pushed",
+  "Không rõ đã đẩy code chưa": "Not sure it was pushed",
+  "Synchro đang chạy": "Synchro is running it", "Chưa chạy được": "It did not run",
+  "Đã chạy nhưng không rõ kết quả": "It ran, but the outcome is unclear",
+  "Không rõ đã làm xong chưa": "Not sure it finished",
+  "Không rõ đã gửi chưa, mở ra xem": "Not sure it was sent, open it",
+  "Đã bỏ ‹autopilot›": "Discarded", "Bỏ ‹autopilot›": "Discard", "Sửa ‹autopilot›": "Edit",
+  "Bỏ sửa ‹autopilot›": "Undo edits",
+  "Mở ứng dụng nhận xem đã có chưa rồi hãy bấm lại, để không gửi hai lần.":
+    "Check the receiving app first, then press again, so nothing goes out twice.",
+  "Đồng ý thì riêng việc này bấm và gõ được trên trang này từ lần chạy tới.":
+    "If you agree, this job alone can click and type on this site from its next run.",
+  "Synchro không phân biệt được nút nào là nút gửi, nên đồng ý cũng là cho việc này gửi và đăng ở đây.":
+    "Synchro cannot tell which button sends, so agreeing also lets this job send and post here.",
+  "Nội dung đã sửa không đọc được. Tải lại trang rồi sửa lại.":
+    "Your edits could not be read. Reload the page and edit again.",
+  "Nội dung quá dài (tối đa 100.000 ký tự).": "The content is too long (100,000 characters at most).",
+  "Bạn đã chặn công cụ này trong Connectors.": "You blocked this tool in Connectors.",
+  "Chỉ sửa được nội dung gửi, không đổi được công cụ hay tài khoản. Muốn khác thì bấm Bỏ rồi giao lại việc.":
+    "You can edit what is sent, not the tool or the account. To change those, discard this and assign the job again.",
+  "Mục này vừa đổi ở nơi khác. Xem lại rồi bấm.": "This item just changed elsewhere. Look again, then press.",
+  "Workspace của việc này không còn commit nào để đẩy.": "This job's workspace has no commit left to push.",
+  "Máy Mac chưa kết nối với Synchro. Mở Synchro Desktop trên máy đó rồi gửi lại.":
+    "The Mac is not connected to Synchro. Open Synchro Desktop on it, then send again.",
+  "Code đã thay đổi từ lúc bạn xem. Dưới đây là bản mới nhất, xem lại rồi bấm Đẩy code.":
+    "The code changed since you looked. The latest version is below. Check it, then push.",
+  // Quyền tự gửi của việc
+  "Gửi đi ‹autopilot›": "Sending", "Tự gửi ra ngoài": "Send without asking",
+  "Thư, tin nhắn, bài đăng gửi ngay, không hỏi bạn. Công cụ để “hỏi trước” vẫn chờ bạn duyệt.":
+    "Email, messages and posts go out right away. Tools set to “ask first” still wait for you.",
+  "Lệnh và đẩy code theo chế độ quyền của Levitate, không chờ bạn duyệt từng lần nếu đang để Tự động.":
+    "Commands and pushes follow Levitate's permission mode, with no approval each time if it is on Auto.",
+  "Thư, tin nhắn, bài đăng chờ ở Cần bạn. Bạn đọc, bấm Gửi thì mới đi.":
+    "Email, messages and posts wait in Needs you. They go out only when you read them and press Send.",
+  "Lệnh và đẩy code chờ ở Cần bạn. Bạn đọc, bấm Chạy hoặc Đẩy code thì mới làm.":
+    "Commands and pushes wait in Needs you. They run only when you read them and press Run or Push.",
+  "Công cụ bạn đã đặt “Luôn cho phép” vẫn tự gửi như trước.":
+    "Tools you set to “Always allow” still send by themselves, as before.",
+  "Được bấm ‹autopilot›": "Can click", "Bỏ quyền bấm trên {host}": "Stop clicking on {host}",
+  "Việc này bấm và gõ được trên các trang trên, kể cả nút gửi.":
+    "This job can click and type on these sites, send buttons included.",
 };
+/** Câu có phần thay đổi: kết quả của lời gọi bị giữ. */
+export const AUTOJOB_RULES_EN: [RegExp, (m: RegExpMatchArray) => string][] = [
+  [/^Chưa gửi được: (.+)$/, (m) => `Not sent: ${m[1]}`],
+  [/^Lần gửi bị ngắt giữa chừng nên không rõ đã gửi chưa\. Hãy xem ở nơi nhận trước khi gửi lại\.(?: \((.+)\))?$/,
+    (m) => `Sending was cut off, so it is unclear whether it went out. Check at the other end before sending again.${
+      m[1] ? ` (${m[1]})` : ""}`],
+  [/^Đã chạy nhưng báo lỗi, một phần có thể đã được gửi\. Xem kết quả dưới đây trước khi gửi lại\.([\s\S]*)$/,
+    (m) => `It ran but reported an error, and part of it may have been sent. Read the result before sending again.${m[1]}`],
+  [/^Việc này bấm và gõ được trên (.+) từ lần chạy tới\.$/,
+    (m) => `This job can click and type on ${m[1]} from its next run.`],
+];

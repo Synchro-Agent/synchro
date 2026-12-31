@@ -31,7 +31,7 @@ export const Ask = ({ st, title, sub, label, onGo }: {
 const ASKED: Record<Proposal["status"], [string, MarkState]> = {
   pending: ["Lần chạy này đang chờ bạn quyết", "ask"], running: ["Synchro đang làm", "running"],
   done: ["Đã duyệt", "done"], rejected: ["Đã bỏ qua", "stopped"],
-  failed: ["Đã cho phép nhưng công cụ báo lỗi", "error"],
+  failed: ["Đã cho phép nhưng công cụ báo lỗi", "error"], unsure: ["Không rõ đã gửi chưa", "error"],
 };
 /** Các đề xuất gửi từ một lần chạy. */
 export const Asks = ({ asks, go }: { asks: Proposal[]; go: Go }) => asks.map((a) => <Ask key={a.id} title={a.title}
