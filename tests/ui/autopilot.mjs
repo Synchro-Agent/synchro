@@ -258,6 +258,8 @@ try {
 
       await tab(1);
       ok(await until(`!!${job}`, 8000), `${tag}: việc có trong Mọi việc`);
+      // Dòng dùng content-visibility: chữ chỉ đọc được sau lần vẽ đầu tiên của nó.
+      await until(`(${jobText}) !== ""`, 5000);
       const line = await ev(jobText);
       ok(/Ngày 1 hằng tháng lúc 09:00/.test(line) && /09:00 (01\/\d\d|ngày mai|còn )/.test(line),
         `${tag}: dòng việc ghi lịch và lần tới 09:00 theo múi giờ của việc (máy ở New York)`, line);
