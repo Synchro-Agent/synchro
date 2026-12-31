@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only (phần nối của Levitate với Obsidian Prism, xem ui/codespace/README.md)
 // Các thẻ chờ người dùng giữa lượt: duyệt một việc (sửa tệp, chạy lệnh, mở trang, dùng connector) và connector cần
 // kết nối lại. Thẻ câu hỏi chọn phương án ở questioncard.tsx.
-import { useState } from "react";
+import { useId, useState } from "react";
 import * as I from "../../icons";
 import { lazyView } from "../../lazy";
 import type { AppStep, AskStep, OnAnswer } from "../../agentui";
@@ -61,6 +61,21 @@ function CxInfo({ cx }: { cx: CxCard }) {
   );
 }
 
+/** Việc đã quyết: một dòng như câu hỏi đã trả lời, bấm để xem lại lệnh hay tham số. */
+function Decided({ a, state, head }: { a: AskStep; state: string; head: string }) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  const line = <>{tr(ASK_STATE[state] ?? "")} <b data-notr>{head}</b>
+    {a.edited && state !== "no" && <> · {tr("đã sửa tham số")}</>}</>;
+  return (
+    <div className="cs-q-done" data-testid="cs-ask-done" data-state={state}>
+      {a.detail ? <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
+        <span>{line}</span><I.ChevronR size={12} /></button> : <p>{line}</p>}
+      {open && a.detail && <pre id={id} className="cs-ask-d" data-notr>{a.detail.slice(0, 4000)}</pre>}
+    </div>
+  );
+}
+
 /** Câu hỏi duyệt: cho phép một lần, trong đoạn chat này (connector), luôn cho phép (theo loại), từ chối, hay "Bảo làm
  *  khác…" kèm lời dặn; công cụ connector sửa được tham số trước khi cho phép (kiểm theo schema như máy chủ). Gửi lỗi
  *  thì thẻ mở lại các nút và nói lý do; câu hỏi đã hết hạn thì ghi "Không còn chờ". */
@@ -97,21 +112,19 @@ export function Ask({ a, onAnswer }: { a: AskStep; onAnswer?: OnAnswer }) {
   const editable = !!onAnswer && editableArgs(a);
   const until = conn && a.until
     ? new Date(a.until).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }).replace(/\s/g, "\u00a0") : "";
+  if (state !== "wait") return <Decided a={a} state={state} head={head} />;
   return (
     // Prism đặt lại khoảng đệm của thẻ duyệt (thẻ gốc có phần đầu riêng), nên khoảng đệm nằm ở lớp trong. Prism
     // coi mỗi phần tử interaction-takeover-card là "đang chờ người dùng quyết định" (quầng sáng, linh vật), nên chỉ
-    // thẻ đang chờ mang mốc đó; thẻ đã quyết ở lại trong lượt làm bản ghi với mốc riêng.
-    <div className="cs-ask" data-testid={state === "wait" ? "interaction-takeover-card" : "cs-ask-done"}
-      data-state={state}><div className="cs-ask-in">
-      <div className="cs-ask-t">{tr(ASK_TITLE[a.kind] ?? "")} <span data-notr>{head}</span>
-        {a.edited && state !== "wait" && state !== "no" && <span className="cs-muted"> · {tr("đã sửa tham số")}</span>}
-      </div>
-      {state === "wait" && (cx ? <CxInfo cx={cx} /> : a.about && <div className="cs-muted" data-notr>{a.about}</div>)}
-      {state === "wait" && a.destructive && (
+    // thẻ đang chờ mang mốc đó; việc đã quyết còn một dòng với mốc riêng.
+    <div className="cs-ask" data-testid="interaction-takeover-card" data-state={state}><div className="cs-ask-in">
+      <div className="cs-ask-t">{tr(ASK_TITLE[a.kind] ?? "")} <span data-notr>{head}</span></div>
+      {(cx ? <CxInfo cx={cx} /> : a.about && <div className="cs-muted" data-notr>{a.about}</div>)}
+      {a.destructive && (
         <div className="agy-callout cs-ask-warn" role="note"><I.Alert size={14} />
           <span>{tr("Công cụ này có thể tạo, sửa hoặc xóa dữ liệu trong ứng dụng của bạn.")}</span></div>
       )}
-      {edit !== null && es && state === "wait" ? (
+      {edit !== null && es ? (
         <div className="cs-ask-args">
           <textarea autoFocus className="agy-textarea cs-ta" data-testid="cs-ask-args" data-notr spellCheck={false}
             aria-label={tr("Tham số (JSON)")} aria-invalid={es.errors.length > 0} value={edit} disabled={sending}
@@ -125,11 +138,11 @@ export function Ask({ a, onAnswer }: { a: AskStep; onAnswer?: OnAnswer }) {
           )}
         </div>
       ) : a.detail && <pre className="cs-ask-d" data-notr>{a.detail.slice(0, 4000)}</pre>}
-      {state === "wait" && until && (
+      {until && (
         <div className="cs-muted">{tf("Chờ bạn trả lời tới {t}; quá giờ thì công cụ không chạy.", { t: until })}{" "}
           {tr("Nhắn trong khung chat cũng được: công cụ không chạy và Synchro đọc tin nhắn.")}</div>
       )}
-      {state !== "wait" ? <div className="cs-ask-s">{tr(ASK_STATE[state] ?? "")}</div> : note !== null ? (
+      {note !== null ? (
         <div className="cs-ask-note">
           <input autoFocus data-testid="ask-question-writein" className="agy-field" value={note}
             aria-label={tr("Bảo Synchro nên làm thế nào thay vào đó…")}

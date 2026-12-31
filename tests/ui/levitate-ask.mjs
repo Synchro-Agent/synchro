@@ -164,6 +164,28 @@ console.log("Đang gõ dở, tải lại, màn hẹp");
   await t.shot("ask-warm-en"); await ev(`window.setLang("vi")`); await L.theme("light");
   await finish();
 }
+
+console.log("Duyệt một lệnh");
+{
+  await send("Dọn thư mục tạm");
+  emit({ t: "tool", id: "t-a1", name: "bash", input: { command: "rm -r tam" }, label: "Dọn tệp tạm" });
+  emit({ t: "ask", id: "a1", kind: "bash", title: "Dọn tệp tạm", detail: "rm -r tam" });
+  ok(await until(`!!${card}`), "thẻ duyệt hiện trong lượt");
+  const gap = await ev(`(() => { const r = [".cs-ask-t", ".cs-ask-d", ".cs-ask-b"].map((q) => ${card}
+    .querySelector(q).getBoundingClientRect()); return [r[1].top - r[0].bottom, r[2].top - r[1].bottom]; })()`);
+  ok(Math.abs(gap[0] - gap[1]) < 1, "câu hỏi, lệnh và hàng nút cách đều nhau", gap);
+  await t.shot("duyet");
+  await click(opt(0));
+  emit({ t: "asked", id: "a1", ok: true });
+  const gone = tid("cs-ask-done");
+  ok(await until(`!!${gone}`) && !(await ev(`!!${card}`)) && await ev(`${gone}.offsetHeight < 34`)
+    && /Đã cho phép Dọn tệp tạm/.test(await text(gone)), "duyệt xong thì còn một dòng", await text(gone));
+  await t.shot("duyet-xong");
+  await click(`${gone}.querySelector("button")`);
+  ok(/rm -r tam/.test(await text(gone)), "bấm vào thì thấy lại lệnh", await text(gone));
+  await t.shot("duyet-mo");
+  await finish();
+}
 const errs = t.logs.filter((x) => /TypeError|ReferenceError|Minified React/.test(x));
 ok(!errs.length, "không có lỗi trong trang", errs);
 await L.end();

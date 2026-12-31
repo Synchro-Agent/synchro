@@ -24,6 +24,8 @@
 /* Nút xóa hẳn của hộp hỏi: đỏ đặc, không lẫn với nút chính của các hộp khác. */
 .cs-chip[data-primary][data-danger]:not(#_){background:#c9372c!important;color:#fff!important}
 .cs-ask-t{margin:0 0 14px;font-size:13px;font-weight:400;line-height:19px}
+/* Thẻ duyệt đã có khe riêng: cộng thêm thì lệnh trôi xa câu hỏi của nó. */
+.cs-ask-in>.cs-ask-t{margin:0}
 
 /* Dòng báo trên đầu một tệp: tệp trên đĩa đã khác, tệp bị cắt bớt. */
 .cs-clash{flex:none;display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;padding:8px 12px;font-size:13px;
