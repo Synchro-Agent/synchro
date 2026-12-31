@@ -14,6 +14,8 @@ import { catalogNow, creditsFor, moreJob, newRun, reloadCatalog, runMore, useCat
 import { useFrameInfo } from "./frame";
 import { useSourceFile } from "./source";
 import { itemLane } from "./made";
+import { Picture } from "./picture";
+import { useGift } from "./place";
 import type { SpeechError } from "./plan";
 import { Screen } from "./shell";
 import type { ToolProps } from "./view";
@@ -38,6 +40,7 @@ function Form({ tool, off, go, admin }: { tool: Tool; off: boolean } & Pick<Tool
   const [bad, setBad] = useState<{ field?: string; text: string } | null>(null);
   const [busy, setBusy] = useState(0), [facts, setFacts] = useState<MoreFact[] | null>(null);
   const [items, setItems] = useItems(["more"]), [now, setNow] = useState("");
+  useGift(`more:${tool.id}`, ({ item }) => { if (item) setNow(item.id); });
   // Một mã cho một lần bấm: rớt mạng rồi bấm lại vẫn là lần đó, không trả tiền hai lần. Đổi dữ liệu nhập thì là lần
   // mới.
   const run = useRef(""), [from] = useSourceFile();
@@ -119,7 +122,8 @@ function Form({ tool, off, go, admin }: { tool: Tool; off: boolean } & Pick<Tool
       run: { part: typeof x.meta.part === "number" ? x.meta.part : null,
       note: tr("Việc này lâu. Bạn đóng trang được, xong sẽ báo.") } }
     : itemLane(x, { name: trc("Kết quả", "Speech") })) : [];
-  const page = (
+  const page = <>
+    {tool.gives === "video" && cur?.url && <Picture key={cur.id} video={cur.url} src={cur.url} />}
     <div className="sx-in">
       {facts && <><h1>Kết quả</h1><dl className="sx-dl">{facts.map((f) => (
         <div key={f.name} style={{ display: "contents" }}>
@@ -146,7 +150,7 @@ function Form({ tool, off, go, admin }: { tool: Tool; off: boolean } & Pick<Tool
           <button type="button" className="sx-btn" onClick={() => download(x.url!)}>
             <PhIcon ph="download-simple" size={16} />Tải về</button></div>))}
     </div>
-  );
+  </>;
   // Cả công cụ là mới thì từng thông số không cần dấu mới nữa.
   const side = tool.controls.filter((c) => c.kind !== "file" && c.kind !== "longText")
     .map((c) => (tool.isNew ? { ...c, isNew: false } : c));

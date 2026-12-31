@@ -8,7 +8,7 @@ import { onCut } from "./drain";
 import { SpeechErr, addSpend, adjustSpend, el, getItem, plan, saveItem, speechBudget, speechShared, spendDay, spender,
   spentToday, updateItem, usageNow, type Item } from "./speechapi";
 import { withQuery } from "./speechcall";
-import { LINK_PREFIXES, learnCost, moreDesc, readCapped } from "./speechfollow";
+import { LINK_PREFIXES, TooBig, learnCost, moreDesc, readCapped } from "./speechfollow";
 import { gateVoices } from "./speechvoices";
 import { checkValues, human, isObj, plain, type Desc, type Job, type Json,
   type Obj } from "../shared/speech/follow/form";
@@ -262,7 +262,8 @@ const json = async (r: Response): Promise<Json> => {
 };
 const capped = (r: Response, max: number) => readCapped(r, max).catch((e: Error) => {
   console.warn("[speech-more] không đọc hết câu trả lời:", e.message);
-  throw odd();
+  // Mạng đứt hay hết giờ giữa chừng thì lần sau vẫn tải được; chỉ tệp quá cỡ mới là câu trả lời lạ.
+  throw e instanceof TooBig ? odd() : new SpeechErr("Đường truyền đứt giữa chừng. Thử lại sau.", 502, "net");
 });
 async function take(u: UserRow, desc: Desc, r: Response, title: string, meta: Record<string, unknown>)
   : Promise<MoreResult> {
@@ -324,10 +325,19 @@ async function ask(u: UserRow, it: Item): Promise<Item> {
   }
   const link = m.job.fetch ? "" : linkIn(o);
   if (!m.job.fetch && !link) return end(u, it, "Kết quả nằm ở nơi Synchro không được phép tải.");
-  const r = m.job.fetch ? await el(`${m.jobPath}/${m.job.fetch}`, { redirect: "error", timeout: WAIT })
-    : await download(link);
+  const later = (e: unknown): Item => {
+    if (Date.now() - it.createdAt > GIVE_UP) return end(u, it, "Quá lâu mà Synchro chưa tải được kết quả.");
+    throw e;
+  };
+  let r: Response | null;
+  try {
+    r = m.job.fetch ? await el(`${m.jobPath}/${m.job.fetch}`, { redirect: "error", timeout: WAIT })
+      : await download(link);
+  } catch (e) { return later(e); }
+  if (!r) return end(u, it, "Kết quả nằm ở nơi Synchro không được phép tải.");
   let file: ReturnType<typeof fileOf>;
   try { file = fileOf(await capped(r, MAX_OUT), m.gives); } catch (e) {
+    if (e instanceof SpeechErr && e.code === "net") return later(e);
     return end(u, it, (e as Error).message);
   }
   return updateItem(u, it.id, { meta: { status: "done", part: 1, settled: true }, file }) ?? it;
@@ -346,10 +356,15 @@ export function linkIn(o: unknown, allow = LINK_PREFIXES): string {
   }
   return "";
 }
-async function download(url: string): Promise<Response> {
-  const r = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(WAIT) }).catch((e: Error) => {
+/** Tải kết quả bằng GET trơn, không khóa. null: nơi đó chuyển hướng đi chỗ khác, không theo. */
+async function download(url: string): Promise<Response | null> {
+  const r = await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(WAIT) }).catch((e: Error) => {
     throw new SpeechErr(`Chưa tải được kết quả: ${e.name}`, 502, "net");
   });
+  if (r.status >= 300 && r.status < 400) {
+    await r.body?.cancel().catch(() => { /* bỏ thân, không có gì để làm thêm */ });
+    return null;
+  }
   if (!r.ok) throw new SpeechErr(`Chưa tải được kết quả (${r.status}).`, 502, "net");
   return r;
 }

@@ -172,15 +172,15 @@ const wm = "content-provenance-watermark";
 ok(F.catalog({ admin: true }).more.some((t) => t.id === wm && t.adminOnly) && !F.catalog().more.length,
   "công cụ mới chỉ quản trị viên thấy", F.catalog({ admin: true }).more.map((t) => t.id));
 ok(F.moreDesc(wm, false) === "off" && F.moreDesc("khong-co", true) === "unknown"
-  && F.moreDesc("lipsync", true) === "off", "người thường không chạy được; mã lạ là không có");
+  && F.moreDesc("lipsync", false) === "off", "người thường không chạy được; mã lạ là không có");
 ok(F.setTool(wm, "open", "Kiểm tra dấu <b>AI</b>") && F.catalog().more[0].name === "Kiểm tra dấu AI",
   "mở cho mọi người, tên chỉ là chữ thường", F.catalog().more);
 F.setTool(wm, "off");
-ok(!F.catalog({ admin: true }).more.length && F.moreDesc(wm, true) === "off",
+ok(!F.catalog({ admin: true }).more.some((x) => x.id === wm) && F.moreDesc(wm, true) === "off",
   "tắt thì quản trị viên cũng không chạy được");
-ok(!F.setTool("lipsync", "open"), "công cụ chỉ liệt kê thì không mở được");
-ok(F.adminView().tools.find((t) => t.id === "lipsync").state === "listed"
-  && F.adminView().tools.find((t) => t.id === "lipsync").why, "Lipsync: liệt kê kèm lý do");
+ok(F.adminView().tools.find((t) => t.id === "lipsync").state === "admin"
+  && F.catalog({ admin: true }).more.some((t) => t.id === "lipsync") && F.setTool("lipsync", "off"),
+  "Khớp môi: quản trị viên thử trước, tắt được", F.adminView().tools.find((t) => t.id === "lipsync"));
 F.setTool(wm, "admin");
 delete feed.spec.paths["/v1/content-provenance/watermark"];
 for (let i = 0; i < 3; i++) { await F.check(["slow"], 0); later(7); }

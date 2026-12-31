@@ -22,10 +22,10 @@ const K = { state: "speech_follow", ver: "speech_follow_ver", lease: "speech_fol
   kept: "speech_follow_kept", tools: "speech_tools" };
 const MAX_STATE = 400_000, LOG_KEEP = 60, LEASE = 3 * MIN;
 /**
- * Nơi được tải kết quả bằng liên kết hãng trả về, ngoài chính máy chủ API đang cấu hình. Rỗng: công cụ chỉ trả liên kết
- * (Lipsync) mới liệt kê, chưa chạy được. Mỗi dòng là một tiền tố https đầy đủ, chủ máy chủ duyệt trước khi thêm.
+ * Nơi được tải kết quả bằng liên kết hãng trả về, ngoài chính máy chủ API đang cấu hình (Lipsync trả video kiểu này).
+ * Mỗi dòng là một tiền tố https đầy đủ, chủ máy chủ duyệt trước khi thêm. Rỗng thì các công cụ đó chỉ được liệt kê.
  */
-export const LINK_PREFIXES: string[] = [];
+export const LINK_PREFIXES: string[] = ["https://storage.googleapis.com/eleven-"];
 
 export type Lane = "fast" | "slow";
 const LANES: Record<Lane, SourceKey[]> = { fast: ["models"], slow: ["spec", "docs", "live"] };
@@ -230,11 +230,12 @@ const SOURCES: Record<SourceKey, Src> = {
   live: { url: () => swapped("SPEECH_FOLLOW_LIVE", `${WEB}/docs/asyncapi/api-reference-2.json`), max: 1 << 20,
     time: 20_000, parse: readLive },
 };
+export class TooBig extends Error {}
 /** Đọc hết thân câu trả lời nhưng dừng ngay khi quá cỡ. */
 export async function readCapped(r: Response, max: number): Promise<Buffer> {
   if (Number(r.headers.get("content-length") ?? 0) > max) {
     await r.body?.cancel().catch(() => { /* bỏ thân đang tải, không có gì để làm thêm */ });
-    throw new Error("câu trả lời quá lớn");
+    throw new TooBig("câu trả lời quá lớn");
   }
   const parts: Uint8Array[] = [];
   let n = 0;
@@ -245,7 +246,7 @@ export async function readCapped(r: Response, max: number): Promise<Buffer> {
     n += x.value.length;
     if (n > max) {
       await reader!.cancel().catch(() => { /* như trên */ });
-      throw new Error("câu trả lời quá lớn");
+      throw new TooBig("câu trả lời quá lớn");
     }
     parts.push(x.value);
   }

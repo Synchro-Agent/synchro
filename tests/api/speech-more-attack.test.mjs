@@ -76,7 +76,7 @@ for (const state of ["admin", "off"]) {
 F.setTool("voice-echo", "open"); F.setTool("audio-mix", "open"); F.setTool("voice-echo-voice-id-again", "open");
   F.setTool("content-provenance-watermark", "open");
 ok((await run(A, "lipsync")).s === 403 && (await run(A, "khong-co")).s === 404 && (await run(A, "__proto__")).s === 404,
-  "B1: công cụ chỉ liệt kê, mã đoán");
+  "B1: công cụ mới chỉ quản trị viên chạy, mã đoán");
 
 // ---- B2, B3 giá trị ----
 clear();
@@ -161,14 +161,70 @@ ok(r.s === 400 && !JSON.stringify(r.j).includes("a1b2c3d4"), "B13: chuỗi giố
 net.hook = null;
 
 // ---- B8 liên kết kết quả ----
-const allow = ["https://storage.googleapis.com/eleven-"];
+const allow = F.LINK_PREFIXES;
+ok(allow.join() === "https://storage.googleapis.com/eleven-", "B8: đúng một nơi được phép tải", allow);
 for (const url of ["http://127.0.0.1/x", "https://evil.example/x", "https://elevenlabs.io.evil.example/x",
   "http://storage.googleapis.com/eleven-a/x", "https://u:p@storage.googleapis.com/eleven-a",
-  "https://storage.googleapis.com/eleven-/../other/x", "https://storage.googleapis.com.evil.example/eleven-"]) {
-  ok(M.linkIn({ outputs: { a: url } }, allow) === "", `B8: không tải ${url}`);
+  "https://storage.googleapis.com/eleven-/../other/x", "https://storage.googleapis.com.evil.example/eleven-",
+  "https://storage.googleapis.com/eleven-/%2e%2e/other/x", "https://storage.googleapis.com\\@evil.example/eleven-a",
+  "https://storage.googleapis.com/other/eleven-a", "https://storage.googleapis.com@evil.example/eleven-a",
+  "HTTPS://STORAGE.GOOGLEAPIS.COM/eleven-a", "https://storage.googleapis.com:8443/eleven-a", " https://storage"]) {
+  ok(M.linkIn({ outputs: { a: url } }) === "", `B8: không tải ${url}`);
 }
-ok(M.linkIn({ outputs: { a: `${allow[0]}a/b.mp4` } }, allow).endsWith("b.mp4")
-  && M.linkIn({ a: `${allow[0]}a/b.mp4` }) === "", "B8: chỉ nơi được phép; mặc định chưa nơi nào");
+ok(M.linkIn({ outputs: { a: `${allow[0]}a/b.mp4` } }).endsWith("b.mp4"), "B8: nơi được phép thì tải");
+
+// ---- Khớp môi: video nằm ở liên kết, hãng giả lập, chạy trọn từ lúc gửi tới Đã tạo ----
+F.setTool("lipsync", "open");
+const L = user("moi"), video = () => file({ name: "phim.mp4", type: "video/mp4" });
+const mp4 = Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from("ftypisom"), Buffer.alloc(400, 1)]);
+const lips = tool("lipsync"), slots = lips?.controls.filter((c) => c.kind === "file") ?? [];
+ok(lips?.gives === "video" && slots.length, "Khớp môi: chạy được, trả video", lips);
+/** Gửi một việc rồi hỏi tới khi hãng nói xong; answerWith đóng vai nơi chứa video, link: địa chỉ hãng báo. */
+const LINK = "https://storage.googleapis.com/eleven-mock/lipsync.mp4";
+async function lip(answerWith, link = LINK) {
+  net.hook = (q) => (/\/v1\/lipsync\/[\w-]+$/.test(q.url) && link !== LINK
+    ? Response.json({ status: "completed", outputs: { synced_video: link } })
+    : q.url.startsWith("https://api.elevenlabs.io/") ? null : answerWith(q));
+  const files = Object.fromEntries(slots.map((c) => [c.name, /video/.test(c.accept ?? "") ? video() : file()]));
+  let q = await run(L, "lipsync", {}, files);
+  const job = q.j.item?.id;
+  for (let i = 0; job && i < 3; i++) {
+    sent.length = 0;
+    q = await call(L, "GET", `more/job?id=${job}`);
+    if (q.s !== 200 || q.j.item.meta.status !== "converting") break;
+  }
+  return { ...q, job, out: sent.filter((z) => !z.url.startsWith("https://api.elevenlabs.io/")) };
+}
+let y = await lip(() => new Response(mp4, { headers: { "content-type": "text/html" } }));
+ok(y.s === 200 && y.j.item.meta.status === "done" && y.j.item.mime === "video/mp4" && y.j.item.url,
+  "Khớp môi: xong thì video về Synchro, kiểu lấy theo nội dung", y.j);
+ok(y.out.length === 1 && y.out[0].url === LINK && y.out[0].method === "GET" && !y.out[0].key && !y.out[0].body
+  && y.out[0].redirect === "manual", "tải một lần bằng GET, không kèm khóa, không tự theo chuyển hướng", y.out);
+ok((await call(L, "GET", "items")).j.items.some((i) => i.id === y.job && i.mime === "video/mp4"),
+  "video có trong Đã tạo");
+ok((await call(L, "GET", `file?id=${y.job}`)).b?.equals(mp4), "mở ra đúng video đã tải");
+ok((await call(A, "GET", `file?id=${y.job}`)).s === 404, "người khác không mở được");
+for (const link of ["https://storage.googleapis.com.evil.example/eleven-a/x.mp4", "https://127.0.0.1/eleven-a/x.mp4",
+  "https://storage.googleapis.com/other/x.mp4", "http://storage.googleapis.com/eleven-a/x.mp4"]) {
+  const spent = S.spentToday(L.id);
+  y = await lip(() => new Response(mp4), link);
+  ok(y.s === 200 && y.j.item.meta.status === "failed" && !y.j.item.url && !y.out.length && S.spentToday(L.id) === spent,
+    `nơi giống mà không phải: không gọi tới, hoàn đủ (${link})`, [y.j, y.out]);
+}
+y = await lip(() => new Response(null, { status: 302, headers: { location: "http://127.0.0.1/noi-bo" } }));
+ok(y.j.item?.meta.status === "failed" && y.out.length === 1 && !y.j.item.url,
+  "nơi chứa chuyển hướng: dừng ở đó, không đi theo", [y.j, y.out]);
+y = await lip(() => new Response("<html>x</html>", { headers: { "content-type": "video/mp4" } }));
+ok(y.j.item?.meta.status === "failed" && !y.j.item.url, "trang HTML ghi là video: không giữ", y.j);
+y = await lip(() => new Response(mp4, { headers: { "content-length": String(300 * 1048576) } }));
+ok(y.j.item?.meta.status === "failed" && !y.j.item.url, "quá 200 MB: không giữ", y.j);
+let tries = 0;
+y = await lip(() => (++tries === 1 ? new Response("", { status: 503 }) : new Response(mp4)));
+ok(y.s === 502 && S.getItem(L, y.job).meta.status === "converting", "nơi chứa đang bận: việc còn đó", y.j);
+r = await call(L, "GET", `more/job?id=${y.job}`);
+ok(r.j.item?.meta.status === "done" && tries === 2, "hỏi lần sau: tải được", r.j);
+net.hook = null;
+F.setTool("lipsync", "admin");
 
 // ---- 25. việc hỏng, hết hạn ----
 for (const end of ["failed", "expired"]) {

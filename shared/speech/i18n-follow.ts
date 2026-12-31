@@ -64,6 +64,8 @@ export const FOLLOW_VI2EN: Record<string, string> = {
   "Quá lâu mà ElevenLabs chưa trả kết quả.": "ElevenLabs took too long to return a result.",
   "ElevenLabs không làm được việc này. Thử tệp khác hoặc đổi cài đặt.":
     "ElevenLabs could not do this. Try another file or change the settings.",
+  "Quá lâu mà Synchro chưa tải được kết quả.": "Synchro could not download the result for too long.",
+  "Đường truyền đứt giữa chừng. Thử lại sau.": "The connection dropped partway. Try again later.",
   "Kết quả nằm ở nơi Synchro không được phép tải.": "The result is somewhere Synchro is not allowed to download from.",
   "Trường này không nhận tệp.": "This field does not take a file.",
   "Trường này cần một tệp.": "This field needs a file.", "Cần chọn một tệp.": "Choose a file.",

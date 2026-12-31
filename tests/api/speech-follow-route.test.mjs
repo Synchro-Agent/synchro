@@ -23,7 +23,8 @@ const tag = r.h.get("etag");
 ok(r.s === 200 && tag && r.j.tools.tts.models.length > 3 && !r.j.more.length,
   "catalog của thành viên không có công cụ thử", r.j.more);
 ok((await call(A, "GET", "catalog?lang=vi", null, { "if-none-match": tag })).s === 304, "không đổi thì 304");
-ok((await call(admin, "GET", "catalog?lang=vi", null, { "if-none-match": tag })).j?.more.length === 1,
+ok((await call(admin, "GET", "catalog?lang=vi", null, { "if-none-match": tag })).j?.more
+  .map((x) => x.id).sort().join() === "content-provenance-watermark,lipsync",
   "ETag theo vai: quản trị viên nhận bản của mình");
 
 // ---- 18. không đụng ô nào thì yêu cầu y như trước ----
@@ -310,7 +311,9 @@ ok(r.j.models.find((m) => m.id === "eleven_v4").blocked?.byAdmin, "chặn model"
 r = await call(A, "POST", "tts", { ...plain, model: "eleven_v4" });
 ok(r.s === 200 && r.j.item.meta.model !== "eleven_v4", "model bị chặn thì đổi", r.j);
 await call(admin, "POST", "admin/speech", { action: "block", model: "eleven_v4", on: false });
-for (const b of [{ action: "tool", id: "lipsync", state: "open" }, { action: "tool", id: "x", state: "bay" },
+const only = F.adminView().tools.find((x) => x.state === "listed" && x.why)?.id;
+ok(only, "có công cụ chỉ liệt kê, kèm lý do", F.adminView().tools);
+for (const b of [{ action: "tool", id: only, state: "open" }, { action: "tool", id: "x", state: "bay" },
   { action: "default", tool: "la", id: "x" }, { action: "gi" }, { action: "block", model: "la_v1", on: true }]) {
   ok((await call(admin, "POST", "admin/speech", b)).s === 400, `quản trị: từ chối ${JSON.stringify(b)}`);
 }
