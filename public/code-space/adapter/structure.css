@@ -576,7 +576,7 @@ html[data-code-space][data-cs-dock-open] .cs-toast{z-index:9993}
 /* Menu cao bằng nội dung, chỉ cuộn khi hết chỗ trên màn. */
 .cs-pop .cs-menu{max-height:var(--cs-avail,70vh)}
 .cs-menu-fit{width:max-content;min-width:152px}
-.cs-menu-s{width:max-content;min-width:200px;max-width:280px}
+.cs-menu-s{width:max-content;min-width:164px;max-width:280px}
 .cs-menu-w{width:360px}
 .cs-menu-slash{width:max-content;min-width:min(390px,calc(100vw - 16px));max-width:min(728px,calc(100vw - 16px));
   border-radius:12px}
