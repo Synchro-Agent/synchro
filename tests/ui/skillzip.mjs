@@ -17,7 +17,7 @@ const MB = 1024 * 1024;
 
 // Gói thử (lưu không nén nên dung lượng đúng như dữ liệu ngẫu nhiên):
 // - repo: 2 skill (alpha, beta) + 24 MB tài liệu + .git + skill trong thư mục ẩn .claude (máy chủ bỏ qua) → chỉ còn alpha, beta.
-// - noskill: 22 MB, không có SKILL.md. huge: một skill kèm tệp 21 MB (quá 20 MB dù đã lọc).
+// - noskill: 22 MB, không có SKILL.md. huge: một skill kèm tệp 101 MB (quá 100 MB dù đã lọc).
 const zipOf = async (files) => { const z = new JSZip(); for (const [p, d] of Object.entries(files)) z.file(p, d); return z.generateAsync({ type: "nodebuffer", compression: "STORE" }); };
 const md = (n) => `---\nname: ${n}\ndescription: Skill thử nghiệm ${n} cho việc tải lên gói lớn trong Kho kỹ năng\n---\n\n# ${n}\n\nĐọc ref.md.\n`;
 const P_REPO = SCR + "skillzip-demo-main.zip", P_NO = SCR + "skillzip-noskill.zip", P_HUGE = SCR + "skillzip-huge.zip";
@@ -28,7 +28,7 @@ writeFileSync(P_REPO, await zipOf({
   "demo-main/.claude/skills/zt-gamma/SKILL.md": md("zt-gamma"),
 }));
 writeFileSync(P_NO, await zipOf({ "repo/README.md": "# no skill\n", "repo/data.bin": crypto.randomBytes(22 * MB) }));
-writeFileSync(P_HUGE, await zipOf({ "zt-huge/SKILL.md": md("zt-huge"), "zt-huge/assets/blob.bin": crypto.randomBytes(21 * MB) }));
+writeFileSync(P_HUGE, await zipOf({ "zt-huge/SKILL.md": md("zt-huge"), "zt-huge/assets/blob.bin": crypto.randomBytes(101 * MB) }));
 
 const email = "admin@synchro.test", password = "synchro-mock-123";
 let cookie = "";
@@ -117,7 +117,7 @@ try {
   ok(/Không tìm thấy SKILL\.md trong skillzip-noskill\.zip/.test(await err()) && (await sent()).length === n0, "gói 22 MB không có SKILL.md: báo rõ, không tải lên", await err());
   await pickFile(P_HUGE);
   await until(`/vẫn nặng/.test(document.querySelector(".sk-err span")?.textContent ?? "")`, 30000, "too-large error");
-  ok(/skillzip-huge\.zip quá lớn: 1 skill bên trong vẫn nặng 21\.0 MB.*tối đa 20\.0 MB/.test(await err()) && (await sent()).length === n0, "skill nặng hơn 20 MB dù đã lọc: báo rõ dung lượng, không tải lên", await err());
+  ok(/skillzip-huge\.zip quá lớn: 1 skill bên trong vẫn nặng 101\.0 MB.*tối đa 100\.0 MB/.test(await err()) && (await sent()).length === n0, "skill nặng hơn 100 MB dù đã lọc: báo rõ dung lượng, không tải lên", await err());
   await shot("2-too-large");
 
   // nginx chặn (413, trang HTML không có lời giải thích): báo "Tệp quá lớn để tải lên" thay vì "Lỗi 413".
@@ -125,7 +125,7 @@ try {
   writeFileSync(SCR + "SKILL.md", md("zt-small"));
   await pickFile(SCR + "SKILL.md");
   await until(`!!document.querySelector(".sk-err span")`, 15000, "413 error");
-  ok(/^Tệp quá lớn để tải lên \(tối đa 40 MB mỗi lần\)\.$/.test(await err()), "413 từ nginx: báo tệp quá lớn kèm giới hạn", await err());
+  ok(/^Tệp quá lớn để tải lên \(tối đa 100 MB mỗi lần\)\.$/.test(await err()), "413 từ nginx: báo tệp quá lớn kèm giới hạn", await err());
   await ev(`window.__restore(), 1`);
 } catch (e) { ok(false, "lỗi khi chạy", e.stack); await shot("fail"); }
 await cleanup();

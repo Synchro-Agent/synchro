@@ -9,6 +9,8 @@ import { tf } from "./i18n";
 
 const MB = 1024 * 1024;
 export const UPLOAD_MAX = MAX_FILE_BYTES;
+/** Gói trên mức này: lọc trên máy trước cho đỡ phải tải lên cả repo. */
+const SLIM_OVER = 20 * MB;
 const size = (n: number) => `${(n / MB).toFixed(1)} MB`;
 export const tooLarge = () => tf("Tệp quá lớn để tải lên (tối đa {mb} MB mỗi lần).", { mb: UPLOAD_MAX / MB });
 
@@ -22,10 +24,10 @@ const okSeg: Record<Mode, (s: string) => boolean> = {
 const dirOf = (p: string) => (p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : "");
 const cache = new WeakMap<File, Promise<File>>();
 
-/** Gói .zip lớn hơn max: trả gói mới chỉ gồm thư mục các skill (cùng tên tệp); gói nhỏ hoặc không phải .zip: trả nguyên tệp.
+/** Gói .zip lớn: trả gói mới chỉ gồm thư mục các skill (cùng tên tệp); gói nhỏ hoặc không phải .zip: trả nguyên tệp.
  *  Vẫn lớn hơn max sau khi lọc / không có SKILL.md / không đọc được: báo lỗi rõ ràng (không tải lên vô ích). */
 export function slimSkillZip(f: File, max: number, mode: Mode = "skill"): Promise<File> {
-  if (f.size <= max || !/\.zip$/i.test(f.name)) return Promise.resolve(f);
+  if (f.size <= SLIM_OVER || !/\.zip$/i.test(f.name)) return Promise.resolve(f);
   let p = cache.get(f);
   if (!p) { p = slim(f, max, mode); cache.set(f, p); p.catch(() => cache.delete(f)); }
   return p;
