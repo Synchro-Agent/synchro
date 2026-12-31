@@ -55,7 +55,11 @@
 .cs-q-t{flex:1;min-width:0;font-size:14px;line-height:1.45;overflow-wrap:anywhere}
 .cs-q-n{flex:none;font-size:12px;color:var(--muted-foreground);font-variant-numeric:tabular-nums}
 .cs-q-w{margin:-6px 0 0;font-size:12.5px;line-height:1.45;color:var(--muted-foreground)}
-.cs-q-l{display:flex;flex-direction:column;gap:2px;margin:0 -6px}
+/* Nút tròn thẳng cột với câu hỏi, nền lúc rê thò ra 8px hai bên. Prism thụt riêng các mục chọn (role=radio) thêm 5px,
+   làm ô Ý khác lệch cột: mọi hàng dùng chung một lề. */
+.cs-q-l{display:flex;flex-direction:column;gap:6px;margin:0 -9px}
+html[data-code-space]:not(#_) .cs-q-l>.cs-q-o{padding-inline:8px!important;border-radius:8px!important}
+.cs-q-l>.cs-q-other{border:1px solid transparent}
 .cs-q-o{display:grid;grid-template-columns:16px minmax(0,1fr) auto;align-items:start;gap:10px;width:100%;
   box-sizing:border-box;padding:8px 6px;border:0;border-radius:8px;background:none;color:inherit;font:inherit;
   font-size:13px;line-height:1.45;text-align:left;cursor:pointer;transition:background-color .12s}
