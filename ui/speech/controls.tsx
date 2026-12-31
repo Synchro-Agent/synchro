@@ -264,8 +264,14 @@ export function ControlView({ control: c, value, onChange }: ControlProps) {
       return <Toggle label={label} hint={own.help} checked={v === true} isNew={c.isNew} onChange={onChange} />;
     case "range": case "number": {
       const min = c.min ?? 0, max = c.max ?? 100, n = Number(v ?? min);
-      return <Slider label={label} value={n} min={min} max={max} step={c.step ?? (max - min <= 2 ? 0.05 : 1)}
-        show={max === 100 && min === 0 ? undefined : dec(n)} isNew={c.isNew} onChange={onChange} />;
+      const text = max === 100 && min === 0 ? `${n}%` : dec(n), free = c.def === undefined;
+      const bar = <Slider label={free ? trc("Tự chỉnh", "Speech") : label} value={free && v === undefined
+        ? (min + max) / 2 : n} min={min} max={max} step={c.step ?? (max - min <= 2 ? 0.05 : 1)}
+        show={free && v === undefined ? "" : text} isNew={!free && c.isNew} onChange={onChange} />;
+      // Hãng không nói mặc định: chưa kéo thì không gửi gì, nên không được hiện một con số như đã chọn.
+      return free ? <Row id={`x-${c.name}`} label={label} isNew={c.isNew}
+        value={v === undefined ? tr("Mặc định") : <span className="num">{text}</span>}>
+        <Option label={tr("Mặc định")} on={v === undefined} onClick={() => onChange(undefined)} />{bar}</Row> : bar;
     }
     case "choice": {
       const l = c.options ?? [];

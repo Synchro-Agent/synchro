@@ -3,7 +3,7 @@
 // các bản trước để nghe so.
 import { useEffect, useState } from "react";
 import { usePref } from "../store";
-import { getLang, tf, tr, trc } from "../i18n";
+import { locale, getLang, tf, tr, trc } from "../i18n";
 import { MUSIC_CHIPS, MUSIC_DEFAULT_SEC, MUSIC_EX, SFX_CATS, STEM_CREDIT_PER_SEC,
   estSfxCredits } from "../../shared/speech/data";
 import type { Swap } from "../../shared/types/speechfollow";
@@ -33,7 +33,7 @@ function takes(made: Made, extra: DeckProps["lanes"]): DeckProps {
     fresh: it.id === made.fresh, onDelete: () => made.remove(it) }))];
   return { lanes, active: made.active, onActive: made.setActive, keep: "none" };
 }
-const long = (s: number) => (s < 60 ? tf("{n} giây", { n: s.toLocaleString() })
+const long = (s: number) => (s < 60 ? tf("{n} giây", { n: s.toLocaleString(locale()) })
   : s % 60 ? tf("{m} phút {s} giây", { m: Math.floor(s / 60), s: s % 60 }) : tf("{n} phút", { n: s / 60 }));
 const pct = (n: number) => `${Math.round(n)}%`;
 // Chữ đang viết còn nguyên khi sang công cụ khác rồi quay lại.

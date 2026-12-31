@@ -103,7 +103,7 @@
 .sx-app>.verify-banner{margin:4px 12px 0;border:0;border-radius:14px;padding:6px 8px 6px 14px}
 .sx-app>.verify-banner>.btn{margin-left:auto}
 /* ---- hàng trên: 52px như mọi trang, nút cùng tâm với nhóm đèn cửa sổ của app ---- */
-.sx-top{height:52px;flex:none;display:flex;align-items:center;gap:4px;padding:0 14px}
+.sx-top{container:sxtop/inline-size;height:52px;flex:none;display:flex;align-items:center;gap:4px;padding:0 14px}
 .sx-top>.sx-btn{margin-left:6px}
 .sx-verbs{display:flex;gap:2px}
 .sx-verbs button{display:flex;align-items:center;gap:8px;height:36px;padding:0 14px;border-radius:999px;
@@ -505,12 +505,18 @@ button.sx-opt:hover{background:var(--sx-hov)}
 .slim .sx-find.top{display:none}
 .sx-dv{display:flex;align-items:center;gap:10px;height:44px;padding:0 14px 0 10px;border-radius:999px;max-width:180px}
 .sx-dv:hover{background:var(--sx-on)}
-@media(max-width:1180px){
+/* hàng trên đo theo chính nó, không theo cửa sổ: thanh bên mở hay đóng thì chỗ còn lại khác nhau 258px */
+@container sxtop (max-width:1240px){.sx-top:has(.sx-spin) .unit{display:none}}
+@container sxtop (max-width:1160px){
+  .unit{display:none}
   .sx-verbs button{padding:0 10px}
   .sx-verbs svg{display:none}
 }
-@media(max-width:1060px){
-  .sx-top .lg{display:none}
+@container sxtop (max-width:960px){.lg{display:none}}
+@container sxtop (max-width:850px){
+  .sx-verbs{min-width:0;overflow-x:auto;scrollbar-width:none;padding:2px}
+  .sx-verbs button.on{box-shadow:0 0 0 .5px var(--ds-line-2)}
+  .sx-cr{display:none}
 }
 /* ---- điện thoại: bố cục riêng ---- */
 @media(max-width:760px){

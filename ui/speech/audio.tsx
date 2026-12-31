@@ -1,7 +1,7 @@
 "use client";
 // Đổi giọng và Lọc tạp âm: một tệp vào, một bản mới ra, hai làn chạy cùng giờ để so ngay với bản gốc.
 import { useState } from "react";
-import { tf, tr, trc } from "../i18n";
+import { locale, tf, tr, trc } from "../i18n";
 import { VOICE_CREDIT_PER_MIN } from "../../shared/speech/data";
 import { download, on, usePlan, type Item } from "./client";
 import { H2, Line, Row, Slider, Toggle } from "./controls";
@@ -26,9 +26,9 @@ export function ChangerTool({ say, voice, setVoice, go }: ToolProps) {
     onCreate: () => go("create") });
   const max = m.limits.maxSec ?? 300;
   const bad = file && sec > 0 ? sec < MIN_CHANGER_SEC
-    ? tf("Bản thu dài {n} giây, cần ít nhất {m} giây.", { n: sec.toLocaleString(undefined,
+    ? tf("Bản thu dài {n} giây, cần ít nhất {m} giây.", { n: sec.toLocaleString(locale(),
       { maximumFractionDigits: 1 }),
-      m: MIN_CHANGER_SEC.toLocaleString() })
+      m: MIN_CHANGER_SEC.toLocaleString(locale()) })
     : sec > max ? tf("Bản thu dài hơn {n} phút. Cắt ngắn rồi thử lại.", { n: Math.round(max / 60) }) : "" : "";
   const run = () => job.run(async (signal) => {
     if (!file || !voice) return;

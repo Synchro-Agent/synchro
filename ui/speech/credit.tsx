@@ -64,7 +64,7 @@ export const CreditNumber = ({ plan }: { plan: Plan }) => {
   if (left === null) return null;
   if (!left) return <>{trc("Hết credit", "Speech")}<i className="sx-cr"
     style={{ "--p": "0%" } as React.CSSProperties} /></>;
-  return <><span>{fmtNum(left)}<span className="lg mut"> {trc("credit", "Speech")}</span></span><i className="sx-cr"
+  return <><span>{fmtNum(left)}<span className="unit mut"> {trc("credit", "Speech")}</span></span><i className="sx-cr"
     style={{ "--p": `${Math.min(100, (left / plan.credits.limit) * 100)}%` } as React.CSSProperties} /></>;
 };
 
