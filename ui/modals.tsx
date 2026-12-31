@@ -16,7 +16,6 @@ import { tr, type Lang } from "./i18n";
 import { createPortal } from "react-dom";
 import { Boundary } from "./ui";
 import { Spinner } from "./spinner";
-import { postTurn } from "./turnretry";
 
 // Hộp xác nhận (Đăng xuất?, Xóa…?): tên và mô tả gắn thẳng vào hộp (alertdialog + aria-labelledby / describedby), trình đọc màn hình đọc
 // "Đăng xuất?" cùng câu hỏi ngay khi hộp mở, không phụ thuộc lúc cơ chế hộp thoại chung (a11y.ts) kịp gắn tên.
@@ -213,11 +212,8 @@ export function UploadModal({ onClose, onFiles, onConverted }: { onClose: () => 
   const convert = async (f: File) => {
     setErr(""); setBusy(f.name);
     try {
-      const fd = new FormData(); fd.append("file", f);
-      const r = await postTurn("/api/markitdown", { method: "POST", body: fd });
-      const j = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(j.error || "Không chuyển được tệp");
-      const md = String(j.markdown || "");
+      const { toMarkdown } = await import("./chunkup");
+      const md = await toMarkdown(f);
       const out = new File([md], f.name.replace(/\.[^.]+$/, "") + ".md", { type: "text/markdown" });
       setBusy("");
       if (onConverted) onConverted(out, md); else onFiles([out]);

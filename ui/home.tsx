@@ -2699,7 +2699,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
       stop(false, id);
       doneAway(id, true);
     };
-    fileContext(f, t).then(({ blocks, errors, rejected, failed }) => {
+    fileContext(f).then(({ blocks, errors, rejected, failed }) => {
       errors.forEach((m) => say(m));
       // Nhớ mã tệp trên máy chủ: các lượt sau (kể cả khi chế độ Tự động đổi model) gửi lại tệp này cùng lịch sử. Nhớ
       // cả khi đã bấm Dừng, để "Thử lại" còn tệp.

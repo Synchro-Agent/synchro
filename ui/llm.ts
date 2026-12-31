@@ -361,11 +361,12 @@ export async function artifactComplete(prompt: unknown): Promise<string> {
 // ------------------------------------------------------------ NGỮ CẢNH
 export async function serverExtract(file: File): Promise<string> {
   try {
-    const fd = new FormData(); fd.append("file", file);
-    const r = await postTurn("/api/markitdown", { method: "POST", body: fd });
-    if (!r.ok) return "";
-    return String((await r.json()).markdown ?? "");
-  } catch { return ""; }
+    const { toMarkdown } = await import("./chunkup");
+    return await toMarkdown(file);
+  } catch (e) {
+    console.warn("[file] máy chủ không đọc được chữ", file.name, e);
+    return "";
+  }
 }
 
 export async function extractText(file: File): Promise<string> {

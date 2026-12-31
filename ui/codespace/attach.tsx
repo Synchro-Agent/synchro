@@ -250,13 +250,10 @@ export function UploadDialog({ onClose, onFiles }: { onClose: () => void; onFile
   const convert = async (f: File) => {
     setErr(""); setBusy(f.name);
     try {
-      const fd = new FormData(); fd.append("file", f);
-      const r = await fetch("/api/markitdown", { method: "POST", body: fd });
-      // Máy chủ trả trang lỗi không phải JSON: coi như không có nội dung, báo lỗi theo mã trạng thái ngay dưới.
-      const j = (await r.json().catch(() => ({}))) as { markdown?: string; error?: string };
-      if (!r.ok) throw new Error(j.error || tr("Không chuyển được tệp"));
+      const { toMarkdown } = await import("../chunkup");
+      const md = await toMarkdown(f);
       const out = f.name.replace(/\.[^.]+$/, "") + ".md";
-      onFiles([new File([String(j.markdown ?? "")], out, { type: "text/markdown" })]);
+      onFiles([new File([md], out, { type: "text/markdown" })]);
     } catch (e) {
       console.warn("[code-space] chuyển tệp thành Markdown lỗi", e);
       setErr((e as Error).message);
