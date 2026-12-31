@@ -14,8 +14,8 @@ const ok = (c, n, x = "") => {
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "synchro-chunks-"));
 Object.assign(process.env, { DATA_DIR: path.join(tmp, "data"), DATA_KEY: "k", SYNCHRO_MIN_FREE_MB: "1" });
 fs.mkdirSync(process.env.DATA_DIR, { recursive: true });
-const { "fileproc/staged": S, fileproc: F, authstore: A, "shared/fileproc/chunks": C } =
-  await loadTs(["fileproc/staged", "fileproc", "authstore", "shared/fileproc/chunks"]);
+const { "fileproc/staged": S, fileproc: F, "fileproc/owners": O, authstore: A, "shared/fileproc/chunks": C } =
+  await loadTs(["fileproc/staged", "fileproc", "fileproc/owners", "authstore", "shared/fileproc/chunks"]);
 const uid = A.createUser({ email: "a@chunks.test", name: "A", verified: true }).id;
 const other = A.createUser({ email: "b@chunks.test", name: "B", verified: true }).id;
 const ROOT = path.join(process.cwd(), ".cache", "uploads"), dir = (id) => path.join(ROOT, id);
@@ -174,6 +174,26 @@ try {
   ok(sha(Buffer.from(await g.arrayBuffer())) === sha(Buffer.concat([x, part(big, 1).subarray(0, MB)])), "nội dung giống từng byte");
   await done();
   ok(!fs.existsSync(dir(f.id)), "dùng xong thì xóa");
+
+  console.log("9. Tin vừa gửi tới model: chữ luôn đi, tệp nặng nhường nhau phần gửi nguyên");
+  const note = await F.processFile(Buffer.from(`mật khẩu là hoa-hồng ${Date.now()}`), "ghi-chu.txt", uid);
+  kept.push(note.id);
+  // Hai PDF mà cộng lại vượt phần gửi nguyên của một tin (34 MB): ghi thẳng bản đã đọc, không dựng PDF 30 MB thật.
+  const pdfs = [1, 2].map((n) => {
+    const pid = crypto.randomBytes(20).toString("hex");
+    const blocks = [{ type: "document", mediaType: "application/pdf", data: "A".repeat(20 * MB), fallbackText: `chữ của tệp ${n}` }];
+    fs.writeFileSync(path.join(process.cwd(), ".cache", "files", `${pid}.json`),
+      JSON.stringify({ id: pid, name: `${n}.pdf`, kind: "application/pdf", tokens: 9, large: false, blocks, v: 99 }));
+    O.claimFile(uid, pid, 20 * MB, `${n}.pdf`); kept.push(pid);
+    return { type: "file_ref", id: pid, name: `${n}.pdf` };
+  });
+  const ask = [{ role: "user", content: [...pdfs, { type: "file_ref", id: note.id, name: "ghi-chu.txt" }, { type: "text", text: "Xem" }] }];
+  const sees = (await F.expandFileRefs(ask, "Xem", uid))[0].content;
+  const words = sees.filter((b) => b.type === "text").map((b) => b.text).join("\n");
+  ok(sees.filter((b) => b.type === "document").length === 1 && words.includes("chữ của tệp 2") && !words.includes("chữ của tệp 1"),
+    "PDF đầu gửi nguyên, PDF sau thành chữ", words.slice(0, 400));
+  ok((words.match(/cộng lại quá nặng/g) ?? []).length === 1 && words.includes("[2.pdf: "), "nói thật cho đúng tệp đó, một lần", words);
+  ok(words.includes("mật khẩu là hoa-hồng"), "tệp chữ nhỏ trong cùng tin không mất chữ", words);
 } finally {
   for (const id of made) fs.rmSync(dir(id), { recursive: true, force: true });
   for (const id of kept) for (const n of fs.readdirSync(path.join(process.cwd(), ".cache", "files"))) {

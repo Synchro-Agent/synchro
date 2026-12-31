@@ -270,7 +270,7 @@ export async function expandFileRefs(messages: unknown, query: string, uid: stri
         const heavy = x.type === "image" || x.type === "document" ? x.data.length : 0;
         if (heavy && recent.has(i) && heavy <= budget) { budget -= heavy; blocks.push(x); continue; }
         // Giữ id của tệp (như buildContext) để Synchro vẫn tải được đúng tệp gốc lên trang web (browser_upload).
-        if (i === last) {
+        if (heavy && i === last) {
           // Vượt phần gửi nguyên dạng của tin này: nói thật với model, một dòng cho cả tệp (PDF có tới 20 ảnh trang).
           if (!skipped++) blocks.push({ type: "text", text:
             `[${name}: tệp của tin này cộng lại quá nặng nên hình không gửi được, chỉ có phần chữ. Nói rõ với người dùng.]` });
