@@ -45,7 +45,9 @@
 
 
 
-.cn-warnline svg{flex:none;align-self:center}
+/* Lý do nối ngay sau câu báo thành một đoạn; tách hai cột thì mỗi cột gãy ba dòng. Icon ngang dòng đầu của đoạn. */
+.cn-warnt{display:flex;gap:6px;align-items:flex-start}
+.cn-warnt>svg{flex:none;margin-top:2px}
 .pk-main{flex:1;min-width:0}
 .pk-name>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .pk-meta{font-size:var(--fs-1);color:var(--text-3);margin-top:1px}

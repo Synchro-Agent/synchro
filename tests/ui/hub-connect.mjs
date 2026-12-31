@@ -293,6 +293,17 @@ try {
         return { t: v.textContent, cut: v.scrollWidth > v.clientWidth + 1 }; })`);
       ok(cut.length >= 5 && cut.every((x) => !x.cut), `nhãn quyền hiện trọn chữ (${lang})`, cut);
       await snap(`conn-open-${w}-${lang}`);
+      // Lần kiểm tra sau hỏng nhưng connector vẫn chạy: câu báo và lý do là một đoạn liền, không tách thành hai cột.
+      S.conns = [conn(1, { lastError: "Không kết nối được tới s1.example.com." })]; await open("conn", lang);
+      const warn = await t.ev(`(() => { const a = [...document.querySelectorAll(".cn-warnt span span")]
+        .map((e) => e.getClientRects()); if (a.length !== 2) return null;
+        const end = a[0][a[0].length - 1], next = a[1][0], box = document.querySelector(".cn-warnline");
+        return { flows: Math.abs(next.top - end.top) < 4 ? next.left - end.right : next.left - a[0][0].left,
+          rows: new Set([...a[0], ...a[1]].map((r) => Math.round(r.top))).size,
+          wide: box.scrollWidth - box.clientWidth }; })()`);
+      ok(warn && warn.flows > -2 && warn.flows < 8 && warn.rows <= (w < 700 ? 4 : 2) && warn.wide <= 0,
+        `connector lỗi lần kiểm tra sau: lý do nối ngay sau câu báo (${lang})`, warn);
+      await snap(`conn-warn-${w}-${lang}`);
       reset(); await open("hub", lang);
       await press(".pl-row2 b button", "bao-cao-tuan");
       const btns = await t.ev(`(() => { const m = document.querySelector(".sk-modal"), b = m.getBoundingClientRect();
