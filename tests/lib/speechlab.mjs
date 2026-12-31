@@ -284,6 +284,7 @@ export async function openLab({ port, name = "speechlab", shots, api = {} }) {
       for (const [k, v] of fd) o[k] = typeof v === "string" ? v : { name: v.name, size: v.size };
       return o;
     }
+    if (/octet-stream/.test(type)) return { size: raw.length };
     return raw.length ? JSON.parse(raw) : {};
   };
   const TYPES = { ".js": "text/javascript", ".woff2": "font/woff2" };
