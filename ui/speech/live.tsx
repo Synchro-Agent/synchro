@@ -21,7 +21,7 @@ import { useGift } from "./place";
 import type { ToolProps } from "./view";
 
 type Run = { ac: AbortController; free: () => void; x?: Scribe; timer?: ReturnType<typeof setInterval>;
-  /** Bấm Dừng và lưu: câu cuối về rồi mới lưu. */ keep?: boolean };
+  /** Bấm Dừng và lưu: câu cuối về rồi mới lưu. */ keep?: boolean; saved?: Promise<void> };
 
 export function LiveTool({ say, go }: ToolProps) {
   const app = useApp(), d = useLiveDraft(), { lines, sec } = d, m = useModel("live"), [keys] = useKeyTerms();
@@ -51,15 +51,19 @@ export function LiveTool({ say, go }: ToolProps) {
     last.current?.x?.stop(true);
     const r: Run = { ac: new AbortController(), free: takeMic(() => halt(true)) };
     run.current = r;
+    setPartial(""); setBlocked(""); setSt("opening");
+    // Bản trước đang được lưu thì chờ xong: chép tiếp vào nó sẽ lưu cùng những câu ấy thành hai bản.
+    await last.current?.saved;
+    if (run.current !== r) return;
     // Bản trước đã lưu thì bắt đầu bản mới; chưa lưu thì chép tiếp vào đó, không xóa lời người dùng chưa kịp lưu.
     if (liveDraft.get().saved) liveDraft.clear();
-    from.current = null; setPartial(""); setBlocked(""); setSt("opening");
+    from.current = null;
     try {
       const x = await startScribe({ lang, level, keyterms: keys, signal: r.ac.signal }, {
         onPartial: (t) => { if (t) from.current ??= liveDraft.get().sec; setPartial(t); },
         onCommit: (t) => { liveDraft.add(t, lang, from.current ?? undefined); from.current = null; }, onError: say,
         onClose: () => {
-          if (r.keep) void save();
+          if (r.keep) r.saved = save();
           if (run.current !== r) return;
           run.current = null; clearInterval(r.timer); r.free(); setSt("off");
         },
