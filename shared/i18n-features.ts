@@ -300,6 +300,7 @@ export const FX_EN2VI: Record<string, string> = {
   "AI voice credit saved": "Đã lưu credit giọng AI",
   "AI voice credit is close to today's limit": "Credit giọng AI sắp hết mức của hôm nay",
   "Changed AI voice credit limits": "Đổi hạn mức credit giọng AI",
+  "Changed how Speech follows ElevenLabs": "Đổi cách Speech theo ElevenLabs",
   "Retry failed libraries": "Thử lại các thư viện lỗi",
   "Synchro reads each library's license when installing. A closed license is not installed, and open libraries are offered instead. A library that states no license is installed and marked as unknown on its page, so check it before commercial use.": "Synchro đọc giấy phép của từng thư viện lúc cài. Thư viện giấy phép đóng không được cài và Synchro gợi ý thư viện mở thay thế. Thư viện không ghi giấy phép vẫn được cài và ghi là chưa rõ giấy phép ở trang của nó, nên hãy kiểm tra trước khi dùng cho việc thương mại.",
   "Unavailable": "Không cài được",

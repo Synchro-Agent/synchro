@@ -68,6 +68,7 @@ Object.assign(ACTIONS, {
   desktop_adopt: ["Signed in inside Synchro Desktop", ""],
   oauth_unlink: ["Removed sign-in method", ""], email_change_request: ["Requested email change", ""], email_changed: ["Changed email", ""], admin_set_email: ["Changed user email", "adm"],
   mfa_on: ["Turned on two-step verification", ""], mfa_off: ["Turned off two-step verification", ""], speech_voice_owner: ["Assigned voice owner", "adm"],
+  admin_speech_follow: ["Changed how Speech follows ElevenLabs", "adm"],
   speech_budget_alert: ["AI voice credit is close to today's limit", "bad"], admin_speech_budget: ["Changed AI voice credit limits", "adm"], admin_replicate_budget: ["Changed Replicate image limits", "adm"],
   github_link: ["Connected GitHub", ""], oauth_failed: ["Failed provider sign-in", "bad"], password_reset: ["Reset password with a link", ""], password_reset_request: ["Requested a password reset email", ""], admin_reset_link: ["Created password reset link", "adm"],
   mail_failed: ["Email could not be delivered", "bad"], admin_mail_test: ["Sent a test email", "adm"], signup_email_taken: ["Sign-up attempt with an existing email", "bad"], email_verify_sent: ["Sent a verification email", ""], email_verified: ["Verified email", "ok"], email_denied: ["Email owner removed an unverified account", "bad"], account_claimed: ["Email owner took back an unverified account", "bad"], admin_verify_gate: ["Changed email verification rule", "adm"], admin_mark_verified: ["Marked email as verified", "adm"],
