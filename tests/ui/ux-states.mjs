@@ -240,17 +240,17 @@ try {
   ok(await ev(`/cookie/i.test(document.querySelector(".modal.settings .s-hit").textContent)`), "bấm kết quả: mở đúng tab, cuộn tới đúng dòng");
   await click(`document.querySelector(".modal.settings .close")`); await sleep(300);
 
-  console.log("Autopilot: không tải được thì có nút thử lại, không quay mãi");
+  console.log("Autopilot: tab nào lỗi cũng có nút thử lại, không quay mãi");
+  const AU = '.au .au-st[role="alert"]';
   await ev(`(() => { window.__f = window.fetch; window.fetch = (u, i) => ` +
     `(/\\/api\\/(tasks|autopilot)/.test(String(u)) ? Promise.reject(new TypeError("Failed to fetch")) : ` +
     `window.__f(u, i)); })()`);
   await click(`document.querySelector("[data-nav=autopilot]")`);
-  await until(`!!document.querySelector(".au-st[role=alert]")`, 8000, "hộp lỗi của Autopilot");
-  const said = await ev(`document.querySelector(".au-st[role=alert]").textContent`);
-  ok(!/Failed to fetch/.test(said), "không lộ Failed to fetch", said);
+  await until(`!!document.querySelector(${JSON.stringify(AU)})`, 8000, "hộp lỗi của Autopilot");
+  ok(!/Failed to fetch/.test(await ev(`document.querySelector(${JSON.stringify(AU)}).textContent`)), "không lộ Failed to fetch", await ev(`document.querySelector(${JSON.stringify(AU)}).textContent`));
   await ev(`window.fetch = window.__f`);
-  await click(`document.querySelector(".au-st[role=alert] .btn")`);
-  await until(`!document.querySelector(".au-st[role=alert]")`, 8000, "thử lại được");
+  await click(`document.querySelector(${JSON.stringify(`${AU} .btn`)})`);
+  await until(`!document.querySelector(${JSON.stringify(AU)})`, 8000, "thử lại được");
   ok(true, "bấm Thử lại: tải lại được");
 
   console.log("Phiên hết hạn");
