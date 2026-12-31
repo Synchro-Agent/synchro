@@ -12,7 +12,10 @@ import * as I from "./icons";
 import { Dropdown } from "./listbox";
 import { UsageAdmin, UsageIcon } from "./usageui";
 import type { AuthUser, Providers } from "./auth";
-import { ALL, allowsModel, clampEffort, FEATURES, FULL_CONN, modelEfforts, type ConnPolicy, type Effort, type Perms, type ProviderInfo } from "../shared/catalog";
+import {
+  ALL, allowsModel, clampEffort, FEATURES, FULL_CONN, modelEfforts, NO_CAP, type ConnPolicy, type Effort, type Perms,
+  type ProviderInfo,
+} from "../shared/catalog";
 import { DIRECTORY } from "../shared/connectordir";
 const COMPOSIO = "composio";
 import { ModelLogo } from "./brands";
@@ -124,23 +127,30 @@ function ModelChips({ catalog, value, onChange, allLabel, allHint, Toggle }: { c
   );
 }
 
-const LEVEL: Record<Effort, string> = { max: "Max (no limit)", extra: "Extra high", high: "High", medium: "Medium", low: "Low", minimal: "Minimal" };
+const LEVEL: Record<Effort, string> = {
+  ultra: "Ultra", max: "Maximum", extra: "Extra high", high: "High", medium: "Medium", low: "Low", minimal: "Minimal",
+};
+// Mức chung cho mọi model: không đặt giới hạn thì nói đúng như vậy, vì đa số model không có mức Ultra.
+const allLevel = (e: Effort) => (e === NO_CAP ? "No limit" : LEVEL[e]);
+const ALL_CAPS: Effort[] = [NO_CAP, "max", "extra", "high", "medium", "low"];
 
 // Giới hạn mức nỗ lực cao nhất: một mức chung cho mọi model, và mức riêng cho từng model (mặc định theo mức chung).
 function EffortLimits({ catalog, models, value, onChange }: { catalog: ProviderInfo[]; models: string[]; value: Record<string, Effort> | undefined; onChange: (v: Record<string, Effort>) => void }) {
   const cur = value ?? {};
   const set = (k: string, e: Effort | "") => {
     const next = { ...cur };
-    if (!e || (k === ALL && e === "max")) delete next[k]; else next[k] = e;
+    if (!e || (k === ALL && e === NO_CAP)) delete next[k]; else next[k] = e;
     onChange(next);
   };
-  const all = cur[ALL] ?? "max";
+  const all = cur[ALL] ?? NO_CAP;
   const shown = catalog.map((p) => ({ ...p, models: p.models.filter((m) => allowsModel(models, m.key)) })).filter((p) => p.models.length);
   return (
     <>
       <div className="adm-perm-row adm-eff-row" style={{ borderTop: 0, paddingTop: 0 }}>
         <div><div className="t">All models</div><div className="d">Highest level this person can pick. Higher effort gives more thorough answers but uses more tokens.</div></div>
-        <Dropdown<Effort> label="Effort limit for all models" className="adm-effsel" align="end" minWidth={220} value={all} onChange={(v) => set(ALL, v)} options={(["max", "extra", "high", "medium", "low"] as Effort[]).map((k) => [k, LEVEL[k]] as const)} />
+        <Dropdown<Effort> label="Effort limit for all models" className="adm-effsel" align="end"
+          minWidth={220} value={all} onChange={(v) => set(ALL, v)} 
+          options={ALL_CAPS.map((k) => [k, allLevel(k)] as const)} />
       </div>
       {shown.map((p) => p.models.map((m) => {
         const levels = modelEfforts(p.kind, m).slice().reverse(), own = cur[m.key];
@@ -148,8 +158,12 @@ function EffortLimits({ catalog, models, value, onChange }: { catalog: ProviderI
         return (
           <div key={m.key} className="adm-perm-row adm-eff-row">
             <div className="adm-eff-name"><ModelLogo k={m.key} name={m.name} size={15} /><span data-notr>{m.name}</span></div>
-            <Dropdown<Effort | ""> label={`Effort limit for ${m.name}`} className="adm-effsel" align="end" minWidth={220} value={own ? clampEffort(own, "max", levels) : ""} onChange={(v) => set(m.key, v)}
-              options={[["", `Same as all models (${LEVEL[all].replace(/ \(.+\)$/, "")})`] as const, ...levels.map((k) => [k, k === levels[0] && k !== "max" ? `${LEVEL[k]} (model max)` : LEVEL[k]] as const)]} />
+            <Dropdown<Effort | ""> label={`Effort limit for ${m.name}`} className="adm-effsel" align="end"
+              minWidth={220} value={own ? clampEffort(own, NO_CAP, levels) : ""}
+              onChange={(v) => set(m.key, v)}
+              options={[["", `Same as all models (${allLevel(all)})`] as const, 
+                ...levels.map((k) => [k, k === levels[0] && k !== "max" && k !== "ultra"
+                  ? `${LEVEL[k]} (model max)` : LEVEL[k]] as const)]} />
           </div>
         );
       }))}

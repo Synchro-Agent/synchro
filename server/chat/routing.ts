@@ -333,7 +333,9 @@ async function chatPostTurn(body: Parameters<typeof chatPost>[0], c: Who, scope:
   // Nỗ lực: người dùng để "Tự động" (hoặc chưa chọn) thì theo độ khó của việc; chọn tay thì giữ lựa chọn đó.
   // Trưởng nhóm hợp nhất kết quả của cả nhóm nên không dưới mức "cao".
   const autoE = team && (r.effort === "low" || r.effort === "medium") ? "high" : r.effort;
-  const effort = body.effort === "auto" || !isEffort(body.effort) ? autoE : body.effort;
+  // Tự động chọn model không có "ultra" (AUTO_EFFORTS): lựa chọn cũ còn sót lại thì chạy ở mức tối đa.
+  const effort = body.effort === "auto" || !isEffort(body.effort) ? autoE
+    : clampEffort(body.effort, "max", [...EFFORTS]);
   progress("note", team ? teamNote(team, shown(r.model) ?? r.model)
     : `Tự động chọn ${shown(r.model)} · việc ${taskLabel(r.task)} · nỗ lực ${effortLabel(effort)}`);
   const fromSub = !!subCli(r.model);

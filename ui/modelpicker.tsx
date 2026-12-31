@@ -24,6 +24,7 @@ const EDGE = 12;
 /** Tên các mức nỗ lực; thanh trượt (ui/efforttrack.tsx) dùng chung. */
 export const EFFORT_NAMES: Record<Effort, string> = {
   minimal: "Tối thiểu", low: "Thấp", medium: "Trung bình", high: "Cao", extra: "Cao hơn", max: "Tối đa",
+  ultra: "Ultra",
 };
 // Danh sách model trong menu con của từng hãng (đội hình theo bậc): chỉ cần khi mở bộ chọn model, nạp trước lúc mở.
 // Bấm hãng trước khi tệp về kịp (mạng chậm): menu con có dòng đang tải, tệp về thì danh sách thay vào chỗ đó.

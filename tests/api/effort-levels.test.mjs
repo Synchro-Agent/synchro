@@ -37,7 +37,10 @@ for (const [kind, id, want] of [
 
 console.log("2. Hãng tự báo thì theo hãng; mức Synchro không dùng thì bỏ");
 eq(L("anthropic", "claude-opus-7", ["low", "high"]), "low high", "Claude báo hai mức");
-eq(L("openai", "gpt-6.1-sol", ["low", "medium", "high", "xhigh", "max", "ultra"]), five, "Codex báo cả ultra");
+eq(L("openai", "gpt-6.1-sol", ["low", "medium", "high", "xhigh", "max", "ultra"]), `${five} ultra`,
+  "danh sách của tài khoản ghi ultra: hiện Ultra");
+eq(L("openai", "gpt-6.1-sol", ["none", "low", "medium", "high", "xhigh", "max"]), five,
+  "danh sách không ghi: không hiện");
 eq(L("google", "gemini-4.5-pro", []), "", "lần thử cho thấy model không nhận mức nào");
 
 console.log("3. Đổi model giữ mức gần nhất dùng được");
@@ -51,6 +54,18 @@ eq(near("low", "openai", "gpt-5-pro"), "high", "model chỉ có một mức");
 eq(C.clampEffort("extra", "max", C.AUTO_EFFORTS), "high", "Tự động chọn model: không có mức riêng của hãng");
 eq(C.effortsFor("google").length === 3 && C.modelEfforts("google", { efforts: [] }).length === 0
   && C.modelEfforts("google", {}).length === 3, true, "model không gửi kèm mức thì theo bộ mức của hãng");
+
+console.log("4. Ultra chỉ khi người dùng tự chọn ở model có mức đó");
+const withUltra = effortLevels("openai", "gpt-6.1-sol", ["low", "medium", "high", "xhigh", "max", "ultra"]);
+eq(C.clampEffort("ultra", C.effortCap(undefined, "sub-codex/x"), withUltra), "ultra", "không giới hạn: giữ Ultra");
+eq(C.clampEffort("ultra", C.effortCap({ "*": "max" }, "sub-codex/x"), withUltra), "max",
+  "quản trị viên giới hạn Tối đa");
+eq(C.clampEffort("ultra", C.NO_CAP, C.effortsFor("anthropic")), "max", "đổi sang model không có Ultra: Tối đa");
+eq(C.clampEffort("ultra", C.NO_CAP, C.AUTO_EFFORTS), "max", "để Tự động chọn model: Tối đa");
+eq(["anthropic", "openai", "google", "xai", "deepseek"].some((k) => C.effortsFor(k).includes("ultra")), false,
+  "không hãng nào có Ultra trong bộ mức chung");
+eq(C.normPerms({ effort: { "*": "ultra", "sub-codex/x": "max" } }).effort, { "sub-codex/x": "max" },
+  "lưu quyền: Ultra là không giới hạn nên bỏ, Tối đa là giới hạn thật");
 
 console.log(`\n${pass} đạt, ${fail} lỗi`);
 process.exit(fail ? 1 : 0);

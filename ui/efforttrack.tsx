@@ -23,7 +23,10 @@ const MEANS: Record<EffortPick, string> = {
   high: "Suy nghĩ kỹ cho việc khó, chậm và tốn hạn mức hơn",
   extra: "Cho việc dài nhiều bước, tốn hạn mức hơn nhiều",
   max: "Suy nghĩ hết mức: chậm nhất, tốn hạn mức nhất",
+  ultra: "Sâu hơn Tối đa, tốn hạn mức hơn hẳn mọi mức khác",
 };
+// Model có cả Ultra thì Tối đa không còn là mức tốn nhất.
+const BELOW_ULTRA = "Suy nghĩ rất sâu: chậm và tốn nhiều hạn mức";
 // Cùng tên mức nhưng hãng định nghĩa khác: nói theo đúng ý hãng.
 const VENDOR: Record<string, Partial<Record<EffortPick, string>>> = {
   anthropic: { extra: "Cho việc rất dài, trên 30 phút, tốn nhiều hạn mức" },
@@ -129,9 +132,9 @@ export function EffortTrack({ levels, vendor, cap, value, onPick, onEnter }: {
     setOver(idx + step > last && capped);
     if (to !== idx) onPick(stops[to]);
   };
-  const means = VENDOR[vendor ?? ""]?.[at] ?? MEANS[at];
+  const means = at === "max" && levels.includes("ultra") ? BELOW_ULTRA : VENDOR[vendor ?? ""]?.[at] ?? MEANS[at];
   return (
-    <div className="eff" ref={box} onMouseEnter={onEnter}
+    <div className="eff" ref={box} data-n={n} onMouseEnter={onEnter}
       style={{ "--k": idx / (n - 1), "--cap": last / (n - 1) } as React.CSSProperties}>
       <div className="eff-h"><span>{tr("Mức độ nỗ lực")}</span><span className="eff-v" key={at}>{name(at)}</span></div>
       <div className="et" role="slider" tabIndex={0} aria-label={tr("Mức độ nỗ lực")} aria-orientation="horizontal"

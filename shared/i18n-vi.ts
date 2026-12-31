@@ -518,7 +518,7 @@ RULES_VI.push(
 );
 // Giới hạn mức nỗ lực trong Quyền truy cập (giao diện tiếng Việt).
 Object.assign(EN2VI, {
-  "Effort limit": "Giới hạn mức nỗ lực", "Max (no limit)": "Tối đa (không giới hạn)", "Extra high": "Cao hơn", "High": "Cao", "Medium": "Trung bình", "Low": "Thấp", "Minimal": "Tối thiểu",
+  "Effort limit": "Giới hạn mức nỗ lực", "Maximum": "Tối đa", "Extra high": "Cao hơn", "High": "Cao", "Medium": "Trung bình", "Low": "Thấp", "Minimal": "Tối thiểu",
   "Highest level this person can pick. Higher effort gives more thorough answers but uses more tokens.": "Mức cao nhất người này được chọn. Mức nỗ lực cao cho câu trả lời kỹ hơn nhưng tốn nhiều token hơn.",
   "Effort limit for all models": "Giới hạn mức nỗ lực cho mọi model",
 });

@@ -1313,7 +1313,7 @@ Object.assign(VI2EN, {
 SAME.add("Skill & connector").add("Skills & connectors").add("Go (net/http)").add("OAuth Client ID").add("OAuth Client Secret").add("GlassButton").add("EaseMize").add("no json").add("not a paragraph")
   .add('"vi"').add("AbortError").add("English (US)").add("Be Vietnam Pro").add("© 2026 Synchro").add("Scribe v2 Realtime").add("WebVTT (.vtt)").add("App Store").add("Google Play").add("Cron").add("esc")
   .add("GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET").add("GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET").add("APPLE_CLIENT_ID, APPLE_TEAM_ID, APPLE_KEY_ID, APPLE_PRIVATE_KEY").add("Jina").add("Pyodide");
-for (const w of ["Clone", "Pull", "Push", "token", "tokens", "skill", "skills", "studio", "credit", "credits", "Free", "Max", "Plus", "Providers", "kHz", "kbps", "Slide", "pptx", "docx", "doc", "md", "vtt", "srt", "Micro"]) SAME_WORDS.add(w);
+for (const w of ["Clone", "Pull", "Push", "token", "tokens", "skill", "skills", "studio", "credit", "credits", "Free", "Max", "Ultra", "Plus", "Providers", "kHz", "kbps", "Slide", "pptx", "docx", "doc", "md", "vtt", "srt", "Micro"]) SAME_WORDS.add(w);
 RULES_EN.push(
   [/^Giọng trong tài khoản ElevenLabs( và thư viện cộng đồng)?\.(?: Đã dùng (\d+)\/(\d+) chỗ lưu giọng\.)?$/, (m) => `Voices in your ElevenLabs account${m[1] ? " and the community library" : ""}.${m[2] ? ` ${m[2]}/${m[3]} voice slots used.` : ""}`],
   [/^Đọc tự nhiên như khi nói chuyện, nơi yên tĩnh, micro cách miệng khoảng một gang tay\. Mỗi đoạn khoảng một phút(?: · đã ghi (\d+) đoạn)?\.$/, (m) => `Read naturally, as if talking, somewhere quiet with the mic about a hand's width from your mouth. About one minute per clip${m[1] ? ` · ${m[1]} clips recorded` : ""}.`],

@@ -3,7 +3,7 @@
 // Gemini và các nhà cung cấp tương thích OpenAI dùng /chat/completions.
 import "server-only";
 import type { Target } from "./providers";
-import { clampEffort, type Effort } from "../shared/catalog";
+import { clampEffort, NO_CAP, type Effort } from "../shared/catalog";
 import { noteResponse, type CallTime } from "./usage";
 import { noteProviderResponse } from "./tracing";
 import { stage } from "./runs/live";
@@ -405,7 +405,7 @@ export function effortParams(t: Pick<Target, "kind"> & { model?: string; provide
   const ok = effortsOf(t.kind, t.provider, t.model);
   const think = t.kind === "anthropic" && paramsOf(t)?.thinking === "adaptive" ? { thinking: { type: "adaptive" } } : {};
   if (!ok.length) return think;
-  const fit = clampEffort(e, "max", ok), v = fit === "extra" ? "xhigh" : fit;
+  const fit = clampEffort(e, NO_CAP, ok), v = fit === "extra" ? "xhigh" : fit;
   if (t.kind === "anthropic") return { ...think, output_config: { effort: v } };
   if (t.kind === "openai") return { reasoning: { effort: v } };
   if (t.kind === "google" || t.kind === "xai" || t.kind === "deepseek") return { reasoning_effort: v };

@@ -11,7 +11,7 @@ import { db, type UserRow } from "../authstore";
 import { quickLimit, runAge, turnsTotal } from "../runs";
 import { acquire, firstWord, holdsSlot, noteRefused, queuedOf, queueLimit, withSlot } from "../turngate";
 import {
-  ALL, clampEffort, effortsFor, equivalentModel, isEffort, splitKey, vendorOf, type Effort, type ProviderInfo,
+  ALL, clampEffort, effortsFor, equivalentModel, isEffort, NO_CAP, splitKey, vendorOf, type Effort, type ProviderInfo,
 } from "../../shared/catalog";
 import { effortLevels, fromVendor } from "../../shared/effortlevels";
 import { canModel } from "../authstore";
@@ -227,13 +227,18 @@ export function resolvePlanModel(cli: Cli, uid: string, id: string, effort?: str
     // Mức gần nhất trong các mức model này nhận; model không có mức nào thì không gửi (Synchro "extra" = xhigh của hãng,
     // cli_engines.ts đổi tên lúc chạy).
     const ok = pm ? planEfforts(cli, pm) : effortLevels(SUB[cli].vendor, id);
-    let e: string | undefined = isEffort(effort) ? (ok.length ? clampEffort(effort, "max", ok) : undefined) : effort;
+    let e: string | undefined = isEffort(effort) ? (ok.length ? clampEffort(effort, NO_CAP, ok) : undefined) : effort;
     // agy: model Claude / GPT qua Antigravity không nhận --effort (agy 1.4.11 dừng lượt: "--effort is not supported for model").
     if (cli === "agy" && !isGeminiId(id)) e = undefined;
     return { model: pm?.variants?.default ?? (id && id !== "default" ? id : undefined), effort: e };
   }
-  const want = effort === "minimal" ? ["minimal", "extra-low", "low", "medium"] : effort === "extra" ? ["xhigh", "high", "max"] : effort === "max" ? ["max", "xhigh", "high"] : effort === "low" ? ["low", "minimal", "extra-low", "medium"]
-    : effort === "high" ? ["high", "xhigh", "medium"] : ["medium", "default", "high", "low"];
+  // Biến thể gần nhất với mức đã chọn, theo thứ tự ưu tiên.
+  const near: Record<string, string[]> = {
+    minimal: ["minimal", "extra-low", "low", "medium"], low: ["low", "minimal", "extra-low", "medium"],
+    high: ["high", "xhigh", "medium"], extra: ["xhigh", "high", "max"], max: ["max", "xhigh", "high"],
+    ultra: ["ultra", "max", "xhigh", "high"],
+  };
+  const want = near[effort ?? ""] ?? ["medium", "default", "high", "low"];
   const pick = want.map((w) => v[w]).find(Boolean) ?? v.default ?? Object.values(v)[0];
   return { model: pick };
 }

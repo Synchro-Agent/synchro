@@ -54,4 +54,6 @@
   .et-names{top:34px}
   .et-knob{left:-11px;width:22px;height:22px;margin-top:-11px}
 }
+/* Bảy nấc (model có Ultra) trên điện thoại hẹp: thanh dài thêm một chút ra lề menu để hai tên cạnh nhau không chạm. */
+@media (max-width:389px){.eff[data-n="7"] .et{margin-inline:-8px}}
 }
