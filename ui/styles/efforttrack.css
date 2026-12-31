@@ -4,8 +4,8 @@
    CSS tải đầu. Mọi bộ chọn ở đây là lớp chỉ thanh này có (.eff-track, .et-*) hay nhãn giá trị của hàng "Mức độ nỗ
    lực" (.eff-row>.sc[data-bloom], chỉ thanh này đặt), nên nạp sau CSS tải đầu không đổi bên thắng ở chỗ nào khác.
    Sáu nấc: Tự động rồi các mức từ thấp tới cao. Rãnh 6px chạy từ tâm nhãn đầu tới tâm nhãn cuối (lề = nửa cột nhãn),
-   phần tô mực nhạt (trung tính, không dải màu) co giãn bằng scaleX, núm trắng có viền mảnh trượt bằng translate,
-   cùng 420ms. Tự động: núm đứng ở nấc đầu, chưa có phần tô, nên thanh luôn cho thấy đang chọn gì chứ không là một
+   phần tô mực nhạt (trung tính, không dải màu) co giãn bằng scaleX, núm trắng viền cùng mực với phần tô (nền menu
+   cũng gần trắng) trượt bằng translate, cùng 420ms. Tự động: núm đứng ở nấc đầu, chưa có phần tô, nên thanh luôn cho thấy đang chọn gì chứ không là một
    rãnh xám trống. Đổi mức: nhãn giá trị ở hàng phía trên nổi lên 4px và một quầng xám nhạt loé sau nó (600ms). */
 .eff-track{position:relative;padding:0 12px 8px}
 .et-rail{position:relative;height:6px;margin:6px calc(50% / var(--n)) 0;border-radius:var(--r-pill);cursor:pointer;
@@ -17,7 +17,8 @@
 .et-run{position:absolute;inset:0;pointer-events:none;transform:translateX(calc(var(--k) * 100%));
   transition:transform var(--sy-dur-3) var(--sy-ease-out)}
 .et-knob{position:absolute;left:-7px;top:50%;width:14px;height:14px;margin-top:-7px;border-radius:50%;
-  background:var(--sy-knob);box-shadow:0 0 0 .5px var(--ds-line-2),0 1px 3px rgba(0,0,0,.14)}
+  background:var(--sy-knob);
+  box-shadow:0 0 0 1px color-mix(in oklab,var(--ds-ink) 22%,transparent),0 1px 3px rgba(0,0,0,.14)}
 .et-labels{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));margin-top:6px}
 .et-labels>button{height:20px;padding:0;border:0;border-radius:var(--r-pill);background:none;font:inherit;
   font-size:var(--fs-1);white-space:nowrap;color:var(--ds-faint);cursor:pointer;

@@ -166,7 +166,8 @@ test("mở lại khi xcodebuild cũ còn đang thoát: mỗi lần chạy một 
   const runs = () => fs.readdirSync(r.cache).filter((n) => n.startsWith("driver-run-"));
   try {
     fs.mkdirSync(path.join(r.cache, `driver-run-${ID}-cu`), { recursive: true });
-    r.f.set("linger", "700");
+    // Lâu hơn hẳn một lần mở lại: máy đang bận mở lại mất hơn một giây thì tiến trình cũ vẫn chưa kịp thoát.
+    r.f.set("linger", "4000");
     await d.ready();
     assert.equal(runs().length, 1, "bản sót của lần mở app trước được dọn");
     d.drop();

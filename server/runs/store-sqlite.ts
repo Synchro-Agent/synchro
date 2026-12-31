@@ -26,7 +26,7 @@ const MAX_ATTEMPTS = 3;
 const KEEP_MS = 7 * 24 * 3600_000;
 const REQ_MAX = 8 * 1024 * 1024;
 // Đủ để trình duyệt nhận nốt kết quả khi mạng chập chờn; sau đó lượt ẩn danh không còn trên máy chủ.
-const EPHEMERAL_MS = 10 * 60_000;
+const EPHEMERAL_MS = Number(process.env.SYNCHRO_EPHEMERAL_MS) || 10 * 60_000;
 
 let ready = false;
 function init() {
@@ -37,8 +37,11 @@ function init() {
     // giữ yêu cầu, xóa ít phút sau khi xong; cancel_req / steer_req: Dừng / nhắn thêm gửi tới tiến trình không chạy lượt đó (deploy xanh/lam),
     // tiến trình đang chạy lượt đọc mỗi 1,5 giây (applyRemote); partial: chữ đã viết của lượt còn dở khi tiến trình tắt (persistPartials).
     // run_events: mỗi bước một dòng, ghi nối thêm, khóa (run_id, seq). Trigger: lượt bị xóa thì xóa luôn sự kiện của nó, mọi đường xóa đều qua đây.
-    // Máy chủ vừa khởi động thì mọi lượt ẩn danh đã xong đều đã quá hạn.
-    d.prepare("DELETE FROM runs WHERE ephemeral = 1 AND status != 'running'").run();
+    // Lượt ẩn danh vừa xong ở tiến trình trước (deploy) hay vừa bị ngắt: trang còn đang nối lại để nhận kết cục, giữ tới
+    // hết hạn như mọi lượt ẩn danh. Tiến trình hẹn giờ xóa chúng đã tắt nên hẹn lại ở đây.
+    const over = d.prepare("SELECT id, user_id, conv, updated_at FROM runs WHERE ephemeral = 1 AND status != 'running'")
+      .all() as Pick<Row, "id" | "user_id" | "conv" | "updated_at">[];
+    for (const x of over) expire(x.id, x.user_id, x.conv, x.updated_at + EPHEMERAL_MS - Date.now());
     d.prepare("DELETE FROM runs WHERE updated_at < ?").run(Date.now() - KEEP_MS);
     // Chuyển một lần các sự kiện cũ trong cột runs.events sang bảng run_events. Giữ cột cũ thêm một bản phát hành để quay lui được;
     // getRun đọc cột cũ khi run_events chưa có dòng nào cho lượt đó.
@@ -290,7 +293,7 @@ function finish(id: string, http: number, json: unknown) {
   const r = getRun(id);
   if (r) notify(id, { done: r });
   const raw = init().prepare("SELECT user_id, conv, ephemeral FROM runs WHERE id = ?").get(id) as { user_id: string; conv: string | null; ephemeral: number | null } | undefined;
-  if (raw?.ephemeral) setTimeout(() => dropEphemeral(id, raw.user_id, raw.conv), Number(process.env.SYNCHRO_EPHEMERAL_MS) || EPHEMERAL_MS).unref?.();
+  if (raw?.ephemeral) expire(id, raw.user_id, raw.conv, EPHEMERAL_MS);
 }
 /**
  * Một nơi xin gửi thay một tin nhắn thêm model chưa đọc của lượt đã xong (nơi nhắn tin đó đã đóng, còn nhiều thẻ, thiết
@@ -314,6 +317,9 @@ export function claimSteer(id: string, uid: string, text: string): boolean {
     return true;
   }).immediate();
 }
+const expire = (id: string, uid: string, conv: string | null, ms: number) => {
+  setTimeout(() => dropEphemeral(id, uid, conv), Math.max(0, ms)).unref();
+};
 /** Xóa lượt ẩn danh đã xong và kết quả công cụ lớn lưu kèm nó. */
 function dropEphemeral(id: string, uid: string, conv: string | null) {
   const d = init();

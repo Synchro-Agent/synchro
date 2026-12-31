@@ -19,7 +19,10 @@ import { resetClock } from "./resetfmt";
 import { Spinner } from "./spinner";
 
 type Cli = "claude" | "codex" | "agy" | "grok";
-type Login = { state: "starting" | "open_url" | "verifying" | "done" | "error"; method: string | null; url?: string; userCode?: string; needsCode: boolean; message?: string; startedAt: number };
+type Login = {
+  state: "starting" | "open_url" | "verifying" | "verify_account" | "done" | "error"; method: string | null; url?: string;
+  userCode?: string; needsCode: boolean; verify?: { url: string; tries: number }; message?: string; startedAt: number;
+};
 export type EngineStatus = {
   plan?: string | null; cli: Cli; installed: boolean; version: string | null; loggedIn: boolean; method: string | null;
   refused?: boolean; signedInAt?: number; detail?: string; login: Login | null; blockedUntil?: number | null;
@@ -145,6 +148,26 @@ const planState = ({ st, err, login }: ReturnType<typeof usePlan>) => (!st ? (er
   : !st.installed ? "Not installed" : login ? "Signing in…" : st.refused ? "Sign in again"
     : st.loggedIn ? "Signed in" : "Not signed in");
 
+/** Hãng đòi chủ tài khoản xác minh trước khi cho đăng nhập: mở trang của hãng, làm xong rồi quay lại đây kiểm tra. */
+function VerifySteps({ url, tries, busy, check }: { url: string; tries: number; busy: boolean; check: () => void }) {
+  return (
+    <ol className="pv-steps pv-verify">
+      <li>
+        <b>Verify your Google account</b>
+        <span>Your code is correct, but Google wants to confirm that this account is yours before Gemini can use it. Open the page, use the same Google account and follow the steps there.</span>
+        <a className="btn dark pv-open" href={url} target="_blank" rel="noreferrer noopener">Open verification page<I.External size={12} /></a>
+      </li>
+      <li>
+        <b>Come back here when you&apos;re done</b>
+        <span>Synchro then asks Google again and finishes signing you in. The link only works for a few minutes; checking again also gets you a new one.</span>
+        <button className="btn pv-open" onClick={check} disabled={busy}>{busy
+          ? <><Spinner className="api-spin" />Checking…</> : "I've verified it"}</button>
+        {tries > 0 && !busy && <span className="pv-still" role="status">Google hasn&apos;t confirmed this account yet. Open the page again, finish every step, then check once more.</span>}
+      </li>
+    </ol>
+  );
+}
+
 function PlanPane({ v, admin, plan }: { v: PlanVendor; admin: boolean; plan: ReturnType<typeof usePlan> }) {
   const app = useApp();
   const models = useModels();
@@ -162,6 +185,12 @@ function PlanPane({ v, admin, plan }: { v: PlanVendor; admin: boolean; plan: Ret
     try {
       setLogin(await call<Login>("POST", `${base}/login/code`, { code: code.trim() }));
     } catch (e) { setErr((e as Error).message); } finally { setBusy(""); setCode(""); }
+  };
+  // Người dùng vừa xác minh tài khoản ở trang của hãng: hỏi lại trong chính lượt đang chờ, không phải làm lại từ đầu.
+  const verified = async () => {
+    setBusy("code"); setErr("");
+    try { setLogin(await call<Login>("POST", `${base}/login/verified`)); }
+    catch (e) { setErr((e as Error).message); } finally { setBusy(""); }
   };
   const install = async () => {
     setBusy("install"); setErr("");
@@ -247,7 +276,7 @@ function PlanPane({ v, admin, plan }: { v: PlanVendor; admin: boolean; plan: Ret
       )}
       {login && (
         <div className="api-form pv-flow">
-          <ol className="pv-steps">
+          {login.verify ? <VerifySteps {...login.verify} busy={busy === "code"} check={verified} /> : <ol className="pv-steps">
             <li>
               <b>{`Open the ${v.name} sign-in page`}</b>
               <span>{v.cli === "codex" ? "Sign in to ChatGPT, then enter the one-time code below." : v.cli === "grok" ? "Sign in to Grok, then confirm the code below." : v.cli === "agy" ? "Sign in with your Google account, then copy the code the page shows you." : `Sign in with the account that has your ${v.plan.replace(/ plan$/, "")}, then copy the code the page shows you.`}</span>
@@ -275,7 +304,7 @@ function PlanPane({ v, admin, plan }: { v: PlanVendor; admin: boolean; plan: Ret
                 </form>
               </li>
             )}
-          </ol>
+          </ol>}
           <div className="api-actions">
             {v.cli === "claude" && login.method === "token" && <button className="api-adv pv-alt" onClick={() => start("oauth")}>Use claude.ai sign-in instead</button>}
             <button className="btn" onClick={() => { setCode(""); cancel(); }}>Cancel</button>

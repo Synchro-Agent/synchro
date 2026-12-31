@@ -296,7 +296,7 @@ export class ClaudeCodeEngine implements Engine {
         if (r.failed) lease.discard();
         // Tiến trình của lượt có công cụ gắn với cuộc trò chuyện này (địa chỉ sống): giữ cho câu sau của nó, không khởi động sẵn bản cho đoạn chat mới.
         else {
-          lease.release(r.session);
+          if (req.once) { lease.discard(); await lease.done(); } else lease.release(r.session);
           // Chạy nền: câu trả lời đã xong, không ai phải đợi tiến trình cho đoạn chat sau khởi động.
           const next = !live ? this.prestart(req)
             : live.reserve ? keepSpare(account, { key: live.key, make, reserve: live.reserve }) : null;

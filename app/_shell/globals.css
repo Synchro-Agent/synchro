@@ -2687,6 +2687,10 @@ html body .menu.art-style-menu{--gl-fill:var(--card);background:var(--card);min-
 
 /* Bản trình bày: khung 16:9, thanh điều khiển, ảnh thu nhỏ, trình chiếu toàn màn hình. */
 .art-body.is-deck{background:var(--bg-2,var(--hover))}
+.deck-up{display:contents}
+.deck-under{position:absolute;inset:0}
+.deck-under.wait{visibility:hidden}
+.deck-hold{position:relative;z-index:1;height:100%;background:inherit}
 .deck{display:flex;flex-direction:column;gap:10px;padding:14px;height:100%;box-sizing:border-box;overflow:auto}
 .deck-stage{position:relative;width:100%;aspect-ratio:16/9;border-radius:var(--r-card);overflow:hidden;background:#000;flex:none;box-shadow:0 1px 2px rgba(0,0,0,.08),0 8px 28px rgba(0,0,0,.12)}
 .art-panel.full .deck-stage{width:min(100%,calc((100vh - 270px) * 16 / 9));margin:0 auto}

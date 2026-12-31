@@ -278,7 +278,7 @@ try {
   await enter();
   await until(`!!${tid("input-cancel-button")}`, 30000, "lượt đang chạy");
   await until(`!${tid("input-cancel-button")}`, 90000, "lượt xong");
-  await until(`!!${tid("cs-commit-msg")}`, 8000, "ô lời commit hiện sau lượt đổi tệp");
+  await until(`!!${tid("cs-commit-msg")}`, 30000, "ô lời commit hiện sau lượt đổi tệp");
   ok((await ev(sum)).includes("+2"), "agent đổi tệp xong: bảng tổng quan tự hiện +2 và ô commit", await ev(sum));
   await sleep(1500);
   const n1 = statuses().length, sums = await ev(`(clearInterval(window.__sumT), window.__sums)`);

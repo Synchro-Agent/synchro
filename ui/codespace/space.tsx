@@ -103,8 +103,8 @@ function useToast() {
   return { msg, foot, say };
 }
 
-// Prism đến sau trang vài trăm mili giây rồi mới tô màu, đổi icon, thêm nút đầu trang và thẻ thống kê (đẩy ô soạn
-// xuống): để lộ thì mỗi lần tải lại chớp một màn hình khác. Màn che cùng nền giữ tới khi các phần đó đã vào chỗ.
+// Prism đến sau trang vài trăm mili giây rồi mới tô màu, đổi icon, thêm nút đầu trang, thẻ thống kê và linh vật (đẩy ô
+// soạn xuống): để lộ thì mỗi lần tải lại chớp một màn hình khác. Màn che cùng nền giữ tới khi các phần đó đã vào chỗ.
 // Người dùng tắt phần nào trong Prism thì phần đó không bao giờ tới: sau khi đã có màu chỉ đợi thêm một nhịp. Prism báo
 // không vào được thì mở ra ngay (lift), khung vẫn dùng được; mức trần chỉ để dành cho lúc không có tin gì. Lần đầu của
 // một tài khoản Prism cần tới chừng mười giây, mở sớm hơn thì trang nhảy ngay dưới tay người dùng.
@@ -112,7 +112,11 @@ const COVER_MAX_MS = 20_000, COVER_PARTS_MS = 1_200;
 const dressed = () => {
   const has = (sel: string) => !!document.querySelector(sel);
   const stats = !has('[data-testid="home-greeting"]') || (has("[data-stat]") && !has("[data-stat][data-skeleton]"));
-  return stats && has("#ag-prism-theme-toggle") && has('[data-testid="ag-prism-dock-trigger"]');
+  // Linh vật đứng trên ô soạn: lúc tới, Prism đệm thêm chỗ cho chúng và ô soạn tụt xuống chừng 20px.
+  const cfg = (window as { __agPrism?: { getState?: () => { cfg?: { mascot?: unknown } } } }).__agPrism?.getState?.().cfg;
+  const pets = !cfg || cfg.mascot === "off" || cfg.mascot === false
+    || document.documentElement.hasAttribute("data-ag-cs-has-crab");
+  return stats && pets && has("#ag-prism-theme-toggle") && has('[data-testid="ag-prism-dock-trigger"]');
 };
 function useCover(lift: boolean): "on" | "off" | "gone" {
   const [st, setSt] = useState<"on" | "off" | "gone">("on");

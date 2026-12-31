@@ -308,10 +308,11 @@ async function levitate() {
       await click(`document.querySelector('[data-testid="cs-context-sheet"] .cs-mi')`, "Mở thư mục");
     } else await click(`document.querySelector(".cdk-pick")`, "Mở thư mục");
     await need(`!!document.querySelector(".cs-toast")`, "thông báo đã mở thư mục", 20000); await sleep(400);
-    await t.shot(`desk-toast-${w}`);
     const over = await ev(`(() => { const a = document.querySelector(".cs-toast").getBoundingClientRect();
       return [".cs-cxbar", ".cs-head"].filter((x) => { const b = document.querySelector(x).getBoundingClientRect();
         return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom; }); })()`);
+    // Đo xong mới chụp: máy bận thì chụp lâu, thông báo tự ẩn trước khi kịp đo.
+    await t.shot(`desk-toast-${w}`);
     ok(!over.length, `${w}px: thông báo không đè đầu khung và thanh ngữ cảnh`, over);
   }
 }

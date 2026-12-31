@@ -153,7 +153,8 @@ try {
         name: cut(n), perm: cut(p), free: Math.round(bar.querySelector(".cs-foot-l").getBoundingClientRect().right
           - bar.querySelector(".cs-mtrig").getBoundingClientRect().right) };
       k.data = was; return r; })()`);
-    if (f.w > 540) ok(f.meters && f.name <= 0 && (f.perm <= 0 || (f.perm === "ẩn" && f.free < 80)), `${w}px: tên model và chữ của nút quyền đọc trọn`, f);
+    const perm = f.perm <= 0 || (f.perm === "ẩn" && f.free < 80);
+    if (f.w > 540) ok(f.meters && f.name <= 0 && perm, `${w}px: tên model và chữ của nút quyền đọc trọn`, f);
     if (!fills) {
       ok(await seen("bottom-terminal-panel"), `${w}px: còn chỗ cạnh hội thoại thì Terminal tự mở`);
       return;

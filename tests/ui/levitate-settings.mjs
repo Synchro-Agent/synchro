@@ -122,7 +122,10 @@ try {
   await sleep(4000);
 
   // Cấu hình Prism của tài khoản lúc đầu: thao tác trên các mục của chủ nhà không được đổi nó.
-  const PRISM_CFG = `JSON.stringify(window.__agPrism.getState().cfg)`;
+  // Ba mức hiệu ứng đọc từ bản máy chủ gửi: máy bận thì smooth.ts hạ chúng trong riêng trang này, không phải của tài khoản.
+  const PRISM_CFG = `(() => { const f = JSON.parse(localStorage.getItem("ag-prism:lastFileConfig") ?? "{}");
+    return JSON.stringify({ ...window.__agPrism.getState().cfg, performanceMode: f.performanceMode,
+      homeRipple: f.homeRipple, convRipple: f.convRipple }); })()`;
   const cfgStart = JSON.parse(await ev(PRISM_CFG));
   const cfgDiff = async () => {
     const now = JSON.parse(await ev(PRISM_CFG));
