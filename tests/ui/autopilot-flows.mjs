@@ -119,7 +119,8 @@ const PARTS = {
     await h.fill(ask, "Mỗi sáng 7h tóm tắt tin giáo dục");
     await h.twice(h.q("button", "Lên kế hoạch"), "Lên kế hoạch");
     ok(await h.until(`!!document.querySelector(".auj-sheet")`, 30_000), "câu thường thành kế hoạch");
-    ok(await h.until(`document.querySelectorAll(".auj-wk .has").length === 7`, 8000), "bảy ngày tới có vạch mỗi ngày");
+    // Đã qua 7 giờ sáng thì hôm nay không còn lần nào.
+    ok(await h.until(`document.querySelectorAll(".auj-wk .has").length >= 6`, 8000), "bảy ngày tới có vạch mỗi ngày");
     ok(!(await api("GET", "/api/tasks")).j.tasks.some((x) => /giáo dục/i.test(x.title)),
       "lên kế hoạch thì chưa tạo việc");
     await h.shot("ke-hoach");
@@ -410,13 +411,11 @@ const PARTS = {
     ok(await h.saw(/Hỏi tiếp/, 25_000), "kết quả tự hiện khi chạy xong", (await h.said()).slice(0, 200));
     await h.back();
     ok(await h.until(`!(${h.row("need", t.title)})`, 8000), "lần lỗi cũ rời Cần bạn");
-    // Lần lỗi khác, lần này bỏ qua.
-    await api("PATCH", `/api/tasks/${t.id}`, { prompt: "Kiểm tra #500" });
-    await api("POST", `/api/tasks/${t.id}/run`);
-    await wait(async () => { const l = await runs(t.id);
-      return l.length === 7 && l.slice(0, 3).every((x) => x.status === "error"); }, 70_000, 1000);
-    await h.open();
-    await h.click(h.row("need", t.title), "lần chưa xong thứ hai");
+    // Việc khác cũng lỗi, lần này bỏ qua.
+    const u = await mk("Việc lỗi sẽ bỏ qua", { kind: "once", tz: HCM }, { prompt: "Kiểm tra #500" });
+    await wait(async () => failed(await runs(u.id)), 70_000, 1000);
+    await h.open(); await h.back();
+    await h.click(h.row("need", u.title), "lần chưa xong thứ hai");
     await h.online(false);
     await h.btn("Bỏ qua");
     ok(await h.told(/mạng|kết nối|connect/i), "mất mạng: Bỏ qua thì báo lỗi", await h.toast());
