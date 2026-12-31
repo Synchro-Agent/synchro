@@ -22,7 +22,7 @@ const LIB_CHIPS: [string, string][] = [["", "Tất cả"], ["new", "Mới nhất
   ["north", "Miền Bắc"], ["south", "Miền Nam"]];
 // Cách dùng: của tài khoản lọc theo nhãn máy chủ trả về, thư viện hỏi theo mã của ElevenLabs.
 const uses = (): [name: string, mine: string, lib: string][] => [["Kể chuyện", "Kể chuyện", "narrative_story"],
-  [trc("Trò chuyện", "Speech"), "Hội thoại", "conversational"], ["Quảng cáo", "Quảng cáo", "advertisement"],
+  [trc("Trò chuyện", "Kiểu giọng"), "Hội thoại", "conversational"], ["Quảng cáo", "Quảng cáo", "advertisement"],
   [trc("Dạy học", "Speech"), "Giáo dục", "informative_educational"], ["Mạng xã hội", "Mạng xã hội", "social_media"],
   ["Nhân vật", "Nhân vật", "characters_animation"]];
 const kindNames = () => ({ library: "Thư viện", premade: trc("Có sẵn", "Speech"),

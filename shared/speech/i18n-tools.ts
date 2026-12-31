@@ -126,7 +126,7 @@ export const TOOLS_VI2EN: Record<string, string> = {
   "Lọc thêm ‹Speech›": "More filters", "Tôi tạo ‹Speech›": "I made",
   "Không có giọng khớp. Thử chữ khác, hoặc": "No match. Try other words, or",
   "tạo giọng ‹Speech›": "create one", "Tuổi ‹Speech›": "Age", "Dùng để ‹Speech›": "Used for",
-  "Trò chuyện ‹Speech›": "Conversation", "Dạy học ‹Speech›": "Teaching",
+  "Trò chuyện ‹Speech›": "Talk", "Trò chuyện ‹Kiểu giọng›": "Conversation", "Dạy học ‹Speech›": "Teaching",
   "Loại ‹Speech›": "Kind", "Có sẵn ‹Speech›": "Built in", "Nhân bản ‹Speech›": "Cloned",
   "Thiết kế ‹Speech›": "Designed",
   "Không có giọng nào với mã này.": "No voice has this ID.",
