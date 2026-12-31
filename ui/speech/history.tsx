@@ -64,19 +64,23 @@ export function useHistory({ on, sheet, tab, say, onOpen }: {
   const [q, setQ] = useState(""), [mine, setMine] = useState<"all" | "this">("all"),
     [pick, setPick] = useState<Set<string> | null>(null);
   const kinds = tab.kinds ?? [], only = mine === "this" && kinds.length ? kinds.join(",") : "";
-  const busy = useRef(false);
+  // turn: lượt đọc mới nhất. Đổi loại giữa lúc một trang đang về thì đọc lại từ đầu, trang cũ về sau bị bỏ.
+  const busy = useRef(false), turn = useRef(0);
   const load = useCallback(async (before?: number) => {
-    if (busy.current) return;
+    if (before && busy.current) return;
+    const t = before ? turn.current : ++turn.current;
     busy.current = true;
     try {
       const page = before ? `&before=${before}` : "";
       const { items: l } = await api<{ items: Item[] }>(`items?kinds=${only}&limit=${PAGE}${page}`);
+      if (t !== turn.current) return;
       setItems((o) => (before ? [...(o ?? []), ...l.filter((x) => !o?.some((y) => y.id === x.id))] : l));
       setMore(l.length === PAGE); setBad(false);
     } catch (e) {
       console.warn("[speech] chưa đọc được danh sách đã tạo:", (e as Error).message);
+      if (t !== turn.current) return;
       setBad(true); setItems((o) => o ?? []);
-    } finally { busy.current = false; }
+    } finally { if (t === turn.current) busy.current = false; }
   }, [only]);
   useEffect(() => { if (on) { setItems(null); void load(); } else { setPick(null); setQ(""); } }, [on, load]);
   // Cuộn tới cuối thì đọc tiếp. Đang tìm thì đọc hết dần, để kết quả không chỉ nằm trong trang đầu.

@@ -599,6 +599,8 @@ button.sx-opt:hover{background:var(--sx-hov)}
   .sx-pill,.sx-sheet .sx-pill,.sx-fold .sx-pill{height:38px;font-size:var(--fs-3);padding:0 14px}
   .sx-sheet{left:0;right:0;top:auto;bottom:0;width:auto;max-height:86dvh;border-radius:26px 26px 0 0;
     animation:sxu .3s var(--ds-ease)}
+  /* Tấm có ô tìm giữ nguyên chiều cao: ít kết quả dần mà tấm co lại thì nút chạy đi dưới ngón tay. */
+  .sx-sheet:has(.sx-find){height:86dvh}
   .sx-grab{display:block;flex:none;padding:8px 0 2px;touch-action:none}
   .sx-grab i{display:block;width:36px;height:4px;border-radius:2px;background:var(--ds-line-2);margin:0 auto}
   .sx-sheet header{touch-action:none}

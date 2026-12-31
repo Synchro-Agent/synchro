@@ -326,6 +326,20 @@ try {
     await tts();
     await lab.press("Đã tạo");
     await t.until(`document.querySelectorAll(".sx-hi").length === 4`, 5000);
+    // Đổi loại khi danh sách trước chưa về: hiện đúng loại vừa chọn, không đứng mãi ở Đang tải.
+    let first = true;
+    over["GET items"] = async (q) => {
+      const slow = first; first = false;
+      if (slow) await sleep(1500);
+      return { items: state.items.filter((x) => !q.kinds || q.kinds.split(",").includes(x.kind)) };
+    };
+    await lab.press("Đã tạo"); await lab.press("Đã tạo"); await lab.press("Văn bản", ".sx-rack");
+    ok(await t.until(`document.querySelectorAll(".sx-hi").length === 3`, 3000), "đổi loại lúc đang tải: có danh sách");
+    await sleep(1600);
+    ok(await t.ev(`document.querySelectorAll(".sx-hi").length`) === 3, "danh sách cũ về sau không chen vào");
+    delete over["GET items"];
+    await lab.press("Mọi loại", ".sx-rack");
+    await t.until(`document.querySelectorAll(".sx-hi").length === 4`, 5000);
     await lab.type(".sx-find input", "hoang nam");
     ok(await t.ev(`document.querySelectorAll(".sx-hi").length`) === 1, "tìm không dấu theo tên giọng");
     await lab.type(".sx-find input", " ");
@@ -390,7 +404,13 @@ try {
     ok(await has(".sx-sheet") && /Chép lời/.test(await text(".sx-sheet")), "tên việc: mở tấm sáu việc");
     await lab.press("Khớp lời", ".sx-sheet");
     ok(!(await has(".sx-sheet")) && await text(".sx-tabl .on") === "Khớp lời", "chọn: tấm đóng, sang đúng công cụ");
-    await tts(READS()); await openMade("bà Tư");
+    await tts(READS()); await lab.press("Đã tạo"); await sleep(400);
+    const tall = () => t.ev(`Math.round(document.querySelector(".sx-sheet").getBoundingClientRect().height)`);
+    const full = await tall(); await lab.type(".sx-sheet .sx-find input", "không có bản nào thế này");
+    await sleep(300);
+    ok(await tall() === full && full > 600, "tìm ít kết quả dần: tấm không co lại", [full, await tall()]);
+    await t.key("Escape"); await sleep(400);
+    await openMade("bà Tư");
     ok(!(await has(".sx-sheet")), "mở một bản: tấm Đã tạo đóng");
     await lab.press("Mở bàn nghe");
     ok(await has(".sx-full"), "bàn nghe đầy màn");
