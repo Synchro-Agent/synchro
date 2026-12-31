@@ -56,8 +56,9 @@ const openMade = async (title) => {
   await sleep(400);
   if (await has(".sx-hi")) await lab.press("Đã tạo");
 };
-const now = () => t.ev(`(() => { const p = __player.now(); return { src: p.src, playing: p.playing, bad: p.bad,
-  loop: p.loop, rate: p.rate, dur: p.dur, at: __player.at(p.src) }; })()`);
+const NOW = `(() => { const p = __player.now(); return { src: p.src, playing: p.playing, bad: p.bad,
+  loop: p.loop, rate: p.rate, dur: p.dur, at: __player.at(p.src) }; })()`;
+const now = () => t.ev(NOW);
 const blur = () => t.ev("document.activeElement?.blur()");
 const drop = async (name, type, body = "x") => {
   await t.ev(`(() => { const d = new DataTransfer(); 
@@ -126,20 +127,24 @@ try {
     await blur();
     const rows = await t.ev(`document.querySelectorAll(".sx-deck .sx-wv[data-lane]").length`);
     ok(rows >= 3, "ba bản cùng nằm trong bàn nghe", rows);
-    await t.key(" "); await sleep(1200);
+    // Máy bận thì trình duyệt mở loa chậm vài giây: đợi tiếng chạy thật, không đợi một khoảng cố định.
+    await t.key(" "); await t.until(`${NOW}.at > .3 && CSS.highlights.has("sx-now")`, 20000);
     let a = await now();
     ok(a.playing && a.at > .3, "Space: phát", a);
     ok(await t.ev(`CSS.highlights.has("sx-now")`), "chữ đang đọc được tô");
     const word = (x) => { const l = READS().find((r) => x.src.includes(r.id));
       return l.meta.words.findLastIndex((w) => w[2] <= x.at); };
-    await t.ev("__player.seek(6)"); a = await now();
+    await t.ev("__player.seek(6)");
     for (const k of ["1", "2", "3"]) {
-      await t.key(k); await sleep(80);
-      const b = await now();
+      // Đọc vị trí ngay trước và ngay sau phím trong cùng một nhịp của trang: tiếng không kịp chạy thêm giữa hai lần đọc.
+      const [was, b] = await t.ev(`(() => { const was = ${NOW};
+        document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "${k}", bubbles: true, cancelable: true }));
+        return [was, ${NOW}]; })()`);
+      a = was;
       if (b.src === a.src) continue;
+      await t.until(`${NOW}.playing`, 5000); b.playing = (await now()).playing;
       ok(b.playing && Math.abs(word(b) - word(a)) <= 1, `phím ${k}: sang bản khác, vẫn ở đúng từ`,
         { a, b, words: [word(a), word(b)] });
-      a = b;
     }
     await t.key(" "); await sleep(150);
     ok(!(await now()).playing, "Space: dừng");
