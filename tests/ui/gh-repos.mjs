@@ -160,7 +160,14 @@ const openDialog = async (ready = `!!document.querySelector(".gh-grp")`) => {
   const btn = `[...document.querySelectorAll('[data-testid="project-header"]')]
     .find((e) => e.getBoundingClientRect().width)`;
   for (let i = 0; i < 15 && !(await ev(`!!${M}`)); i++) {
-    await click(btn, "GitHub button");
+    // Màn hình hẹp: nút GitHub nằm trong menu Thêm ở đầu khung.
+    if (await ev(`!!${btn}`)) await click(btn, "GitHub button");
+    else {
+      await click(`document.querySelector('[data-testid="cs-head-more"]')`, "Thêm");
+      const item = `document.querySelector('[data-testid="cs-head-github"]')`;
+      await until(`!!${item}`, 5000, "Repo GitHub trong menu Thêm");
+      await click(item, "Repo GitHub");
+    }
     // Chưa mở sau 2 giây: vòng lặp bấm lại.
     await until(`!!${M}`, 2000, "dialog").catch(() => false);
   }
