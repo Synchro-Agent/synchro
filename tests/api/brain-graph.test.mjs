@@ -1,4 +1,5 @@
-// Đồ thị Bộ não trên 350 ghi chú: lực đẩy tính theo lưới phải gần với tính từng cặp, và các chấm không dồn thành đường kẻ.
+// Đồ thị Bộ não trên 350 ghi chú: lực đẩy tính theo lưới phải gần với tính từng cặp, và các chấm không dồn thành
+// đường kẻ.
 import { loadTs } from "../lib/ts.mjs";
 let pass = 0, fail = 0;
 const ok = (c, n, x = "") => { c ? pass++ : fail++; console.log(c ? "  ✓" : "  ✗", n, c ? "" : x); };

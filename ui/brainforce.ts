@@ -1,6 +1,6 @@
-// Lực đẩy giữa các chấm của đồ thị Bộ não. Đồ thị nhỏ tính từng cặp; đồ thị lớn chia lưới: chấm ở ô kề tính từng cặp, mỗi ô
-// xa tính như một chấm nặng ở trọng tâm của ô. Từng bỏ hẳn các ô xa: lực đổi đột ngột ở mép ô nên trên 350 ghi chú các
-// chấm dồn thành những đường kẻ thẳng.
+// Lực đẩy giữa các chấm của đồ thị Bộ não. Đồ thị nhỏ tính từng cặp; đồ thị lớn chia lưới: chấm ở ô kề tính từng cặp,
+// mỗi ô xa tính như một chấm nặng ở trọng tâm của ô. Từng bỏ hẳn các ô xa: lực đổi đột ngột ở mép ô nên trên 350 ghi chú
+// các chấm dồn thành những đường kẻ thẳng.
 export type Dot = { x: number; y: number; vx: number; vy: number };
 /** Chấm kèm bán kính, để hai chấm chồng nhau thì tách ra. */
 export type Body = { p: Dot; r: number };
