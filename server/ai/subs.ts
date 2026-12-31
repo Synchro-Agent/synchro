@@ -1156,7 +1156,7 @@ async function runTurnOnce(o: SubTurn): Promise<SubResult> {
     sysUpdate: sysNew.length ? `<system_update>\nHướng dẫn của Synchro có phần mới cho lượt này. Áp dụng cùng với hướng dẫn đã nhận:\n\n${sysNew.join("\n\n")}\n</system_update>` : undefined,
     prompt, attachments: col.atts.length ? col.atts : undefined, system: o.system || undefined, model: run.model, effort: run.effort, sessionId: resume ?? fork, fork: !!fork, workdir: work, env, signal: o.signal ? AbortSignal.any([o.signal, wd.signal]) : wd.signal, mcp: o.mcp && { url: o.mcp.url, onPark: o.mcp.onPark, live: o.mcp.live }, alive: o.mcp?.alive, web: o.web, lockMs: o.lockMs, awaitingUser: o.awaitingUser,
     history: msgs.slice(0, -1).map((m) => ({ role: m.role === "assistant" ? "assistant" : "user", content: textOf(m.content) })),
-    pulse: o.pulse, onInject: o.onInject, early: !!conv, low: o.low,
+    pulse: o.pulse, onInject: o.onInject, early: !!conv, once: !conv, low: o.low,
   };
   const stamp = cli === "agy" && o.onNativeImages ? nativeStamp(work) : null;
   if (stamp || o.ready) {

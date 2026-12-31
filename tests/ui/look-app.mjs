@@ -302,10 +302,11 @@ async function levitate() {
     await ev(`window.__deskPick = { id: "f1", name: "ung-dung", path: "/Users/demo/ung-dung", mode: "rw" }; 1`);
     await click(`document.querySelector(".cdk-pick")`, "Mở thư mục");
     await need(`!!document.querySelector(".cs-toast")`, "thông báo đã mở thư mục", 20000); await sleep(400);
-    await t.shot(`desk-toast-${w}`);
     const gap = await ev(`(() => { const s = document.querySelector(".cs-toast"), top = s.getBoundingClientRect().top;
       return [".cdk-bar", ".cs-head"].map((x) =>
         Math.round(top - document.querySelector(x).getBoundingClientRect().bottom)); })()`);
+    // Đo xong mới chụp: máy bận thì chụp lâu, thông báo tự ẩn trước khi kịp đo.
+    await t.shot(`desk-toast-${w}`);
     ok(gap.every((x) => x >= 0), `${w}px: thông báo không đè thanh thư mục và đầu khung`, gap);
   }
 }

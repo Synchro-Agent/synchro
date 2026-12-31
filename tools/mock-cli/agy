@@ -8,7 +8,8 @@
 //   agyLoseKeys → bỏ mất chừng ấy phím đầu; agyFail → in câu này rồi thoát;
 //   agyVersion, agyUsage, agyPanel → số bản, cách trả hạn mức, màn hình sau khi đã đăng nhập (mock-agy-usage.cjs);
 //   agyLink "wrap" | "osc8" | "slow" → link bị ngắt dòng | nằm trong siêu liên kết | in hai khúc cách 1,2 giây.
-//   Phím và mục đã chọn ghi vào menu-input.log.
+//   agyVerify { times, link, silent } → sau khi dán mã, Google đòi xác minh tài khoản (verifyAccount); mã MOCK-AGY-OLD →
+//   lỗi đổi mã của bản 1.6.4. Phím và mục đã chọn ghi vào menu-input.log.
 // - lần mở tương tác đầu tiên sau đăng nhập hiện màn hình làm quen (bảng màu, điều khoản, chia sẻ dữ liệu) — mọi phím gõ vào
 //   màn hình đó được ghi lại để kiểm thử chắc chắn Synchro không bấm thay người dùng;
 // - `models` in "mã<TAB>Tên" sau dòng "Fetching available models...", gồm biến thể effort và cả model Claude / GPT;
@@ -186,6 +187,45 @@ async function choose(m) {
     process.stdout.write(` ${m.options[cur]}\r\n Enter your organization domain:\r\n`);
     await new Promise(() => {});
   }
+}
+/**
+ * Google đòi xác minh tài khoản (như bản 1.6.4): link, câu nhắc, con trỏ đứng sẵn ở "Other plan options". Mỗi lần Retry
+ * vẽ lại với link mới, tới lần thứ `times` thì đăng nhập xong. `link: null` là khi hãng không đưa ra link.
+ */
+async function verifyAccount({ times = 1, link = "plain", silent = 0 }) {
+  const items = ["Other plan options", "Retry", "Sign out"];
+  let cur = 0, n = 0;
+  const draw = () => {
+    const url = `${C.cfg.base}/mock-verify/agy?n=${n}&continue=${"x".repeat(90)}`;
+    const shown = link === "osc8" ? `\x1b]8;;${url}\x1b\\Verify your account\x1b]8;;\x1b\\` : url.match(/.{1,78}/g).join("\r\n ");
+    const row = (i) => `${i === cur ? " > " : "   "}${i + 1}. ${items[i]}`;
+    process.stdout.write(["\x1b[2J\x1b[H Select plan", "", ...(link ? [` Please verify your account in your browser to continue:`,
+      ` ${shown}`] : [" Verify your account to continue using Antigravity."]), "",
+    " Verification links expire after a few minutes. Select Retry after verifying or to get a fresh link.", "",
+    row(0), "      Use a Gemini Enterprise plan or a Google Cloud project.", row(1), row(2), "", ` ${FOOT}`].join("\r\n"));
+  };
+  const readers = process.stdin.rawListeners("data");
+  process.stdin.setRawMode(true);
+  process.stdin.removeAllListeners("data");
+  for (draw(); n < times; draw()) {
+    await new Promise((r) => process.stdin.on("data", (d) => {
+      for (const k of String(d).match(/\x1b\[[A-Z]|[^]/g) ?? []) {
+        logMenu({ key: k });
+        if (k === "\r") { process.stdin.removeAllListeners("data"); r(); return; }
+        cur = Math.min(2, Math.max(0, cur + (k === "\x1b[B" ? 1 : k === "\x1b[A" ? -1 : 0)));
+        draw();
+      }
+    }));
+    logMenu({ chosen: items[cur] });
+    if (cur !== 1) process.exit(0);
+    if (silent) await C.sleep(silent);
+    else for (let i = 0; i < 5; i++) { process.stdout.write(`\x1b[2J\x1b[H Checking${".".repeat(i)}`); await C.sleep(200); }
+    n++; cur = 0;
+    if (n >= times) break;
+  }
+  process.stdout.write("\x1b[2J\x1b[H");
+  process.stdin.setRawMode(false);
+  for (const f of readers) process.stdin.on("data", f);
 }
 /** Link đăng nhập như CLI in ra: một dòng, bị ngắt ở cột 80, hoặc trong siêu liên kết với chữ khác. */
 function printLink(url) {
@@ -423,7 +463,12 @@ function printLink(url) {
       console.log(`${link.slice(90)}\n`);
     } else console.log(`${intro}${link}\n`);
     const code = await next("If you aren't automatically redirected, paste the authorization code below:\n");
-    if (code !== "MOCK-AGY-OK") { console.log("Error: invalid authorization code."); process.exit(1); }
+    if (code === "MOCK-AGY-OLD") {
+      console.log(` ${code}\n Got an error: token exchange failed: oauth2: "invalid_grant" "Bad Request"\n Press any key to go back.`);
+      await new Promise(() => {});
+    }
+    if (C.cfg.agyVerify) await verifyAccount(C.cfg.agyVerify);
+    else if (code !== "MOCK-AGY-OK") { console.log("Error: invalid authorization code."); process.exit(1); }
     // Như agy thật: phiên đăng nhập ghi xuống đĩa ngay sau khi xác thực xong (chậm một chút), rồi vào màn hình làm quen / chat.
     setTimeout(() => { fs.mkdirSync(cli, { recursive: true }); fs.writeFileSync(loginFile, "mock-token"); }, 1000);
     await C.sleep(300);

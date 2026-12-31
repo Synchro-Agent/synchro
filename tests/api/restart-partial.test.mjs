@@ -14,13 +14,21 @@ const ok = (c, n, x = "") => {
   console.log(c ? "  ✓" : "  ✗", n, c ? "" : JSON.stringify(x)?.slice(0, 700));
 };
 const old = process.argv[2] === "old-process";
-if (!old) process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "synchro-restart-"));
+if (!process.argv[2]) process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "synchro-restart-"));
 const ranFile = path.join(process.env.DATA_DIR, "ran.log");
 if (old) Object.assign(process.env, { SYNCHRO_REMOTE_POLL_MS: "20", SYNCHRO_PARTIAL_MS: "40" });
 const { runs: RN, authstore: AU, outputs: OUT } = await loadTs(["runs", "authstore", "outputs"]);
 const HALF = "Phần một của báo cáo đã viết xong, đang sang phần hai";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// Bó mã khác của máy chủ mới (route đọc lượt) mở kho lượt sau khi việc chạy lại đã xong.
+if (process.argv[2] === "late") {
+  const seen = () => RN.getRun(process.argv[4], process.argv[3])?.status ?? "none";
+  const first = seen();
+  await sleep(60);
+  process.stdout.write(`${first} ${seen()}`);
+  process.exit(0);
+}
 if (old) {
   const u = AU.getUser(process.argv[3]);
   RN.registerExec("longjob", async (body) => {
@@ -90,6 +98,11 @@ try {
   ok(dead.text === HALF && dead.files?.length === 1, "chết đột ngột: phần đã viết và tệp vẫn còn", dead);
   ok(byConv("c-deck").result.text?.trim() === HALF, "chết đột ngột: bộ slide đã ghim còn nguyên", byConv("c-deck"));
   ok(!anon.text, "đoạn chat ẩn danh: chữ không bị ghi xuống đĩa giữa chừng", anon);
+  const late = (ms) => spawnSync(process.execPath, [process.argv[1], "late", u.id, byConv("c-secret").id],
+    { encoding: "utf8", env: { ...process.env, SYNCHRO_EPHEMERAL_MS: String(ms) } }).stdout;
+  const kept = late(600_000), gone = late(1);
+  ok(kept === "error error", "lượt ẩn danh vừa bị ngắt: trang nối lại vẫn nhận được kết cục", kept);
+  ok(/none$/.test(gone), "quá hạn giữ thì xóa hẳn, kể cả khi tiến trình hẹn giờ đã tắt", gone);
 } finally { fs.rmSync(process.env.DATA_DIR, { recursive: true, force: true }); }
 console.log(`\nKết quả: ${pass} đạt, ${fail} lỗi`);
 process.exit(fail ? 1 : 0);

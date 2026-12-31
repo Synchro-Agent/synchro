@@ -14,6 +14,9 @@ const WINDOW_MS = 1500, SLOW_WINDOWS = 2;
 const LATE_X = 1.6, LATE_MIN_MS = 22, LATE_SHARE = 0.35;
 // Nhịp màn hình chậm nhất coi là bình thường (60Hz): mọi khung hình đều 33ms là máy không theo kịp, không phải màn 30Hz.
 const REFRESH_MAX_MS = 17;
+// Trình duyệt ở chế độ tiết kiệm pin khóa mọi khung hình ở 30 mỗi giây, đều tăm tắp. Bậc nửa nhịp vốn chỉ vẽ từng ấy nên
+// dừng lại ở đó, phông vẫn trôi; máy hụt hơi thật thì khoảng cách giữa các khung hình lúc ngắn lúc dài.
+const LOCK_MIN_MS = 30, LOCK_MAX_MS = 37;
 // Khoảng hở dài hơn chừng này là trang vừa dừng (thẻ ẩn, máy ngủ), không phải máy chậm.
 const PAUSE_MS = 700;
 const WAIT_MIN_MS = 3 * 60_000, WAIT_MAX_MS = 24 * 3_600_000, TRIAL_MS = 60_000;
@@ -67,7 +70,9 @@ export function makePace(now: () => number, store: Store | null) {
       const limit = Math.max(LATE_MIN_MS, refresh * LATE_X);
       const late = gaps.filter((g) => g > limit).length / gaps.length;
       gaps = []; from = t;
-      slow = late > LATE_SHARE ? slow + 1 : 0;
+      const locked = TIERS[s.tier].fps <= 30 && sorted[Math.floor(sorted.length / 10)] >= LOCK_MIN_MS
+        && sorted[Math.floor(sorted.length * 0.9)] <= LOCK_MAX_MS;
+      slow = late > LATE_SHARE && !locked ? slow + 1 : 0;
       return slow >= SLOW_WINDOWS && down();
     },
     /** GPU vẽ một khung hình quá lâu (trung vị của nhiều mẫu): xuống bậc ngay; true khi đổi được. */

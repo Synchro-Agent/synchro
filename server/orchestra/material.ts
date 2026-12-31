@@ -72,7 +72,9 @@ type PicAsk = { q: string; article?: string; category?: string; count?: number }
 
 /** Lời gọi của các nhánh ở đây: chờ chỗ chạy tối đa vài giây (index.ts); máy đầy thì bỏ nhánh, không giữ ai chờ. */
 export const TEAM_JOB = "orchestra-team";
-const FACT_MS = 120_000, QUERY_MS = 15_000, PIC_MS = 25_000;
+// Tìm ảnh tự dừng tải ở 25 giây (pictures.ts) rồi mới ghép tấm xem trước, lâu hơn khi máy bận: chờ rộng hơn mức đó, kẻo
+// bỏ cả mấy chục ảnh đã tìm xong chỉ vì trễ một giây.
+const FACT_MS = 120_000, QUERY_MS = 15_000, PIC_MS = 40_000;
 // Trần riêng của kế hoạch này: tối đa hai nhánh dữ kiện, một lời gọi viết câu tìm ảnh, một lần chạy lại.
 const MAX_CALLS = 4;
 // Bộ slide từ chừng này trang cần nhiều dữ kiện hơn một người gom kịp: hai nhánh, hai phạm vi khác nhau.
@@ -233,7 +235,7 @@ export function startTeam(job: TeamJob, d: TeamDeps): LiveTeam | null {
       console.log(`[orchestra] chưa có câu tìm ảnh, tìm thẳng theo chủ đề: ${errText(e)}`);
       asks = picAsks("", job.subject);
     }
-    const r = await within(d.find({ queries: asks }, ctl.signal), PIC_MS + 1000, ctl.signal);
+    const r = await within(d.find({ queries: asks }, ctl.signal), PIC_MS, ctl.signal);
     if (r.is_error || !r.items.length) throw new Error("Không tìm được ảnh có giấy phép");
     b.view.got = { images: r.items.length };
     b.got = { content: r.content, ...(r.image ? { image: r.image, mime: r.mime } : {}) };
@@ -336,8 +338,9 @@ function within<T>(p: Promise<T>, ms: number, signal?: AbortSignal): Promise<T> 
     const stop = () => fin(() => no(new Error("Đã dừng.")));
     const timer = setTimeout(() => fin(() => no(new Error(`Quá ${Math.round(ms / 1000)} giây chưa xong.`))), ms);
     const fin = (f: () => void) => { clearTimeout(timer); signal?.removeEventListener("abort", stop); f(); };
+    // Nhận kết cục của p trước mọi lối ra: bấm Dừng đúng lúc p vừa mở thì lỗi của p không còn ai nhận.
+    p.then((v) => fin(() => yes(v)), (e) => fin(() => no(e)));
     if (signal?.aborted) return stop();
     signal?.addEventListener("abort", stop, { once: true });
-    p.then((v) => fin(() => yes(v)), (e) => fin(() => no(e)));
   });
 }

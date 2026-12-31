@@ -8,6 +8,7 @@ import { catalog, shownModels, resolveModel } from "../providers";
 import { noteRefused, refusedNow } from "../modelreg";
 import { billsCredit, hasCheapSide, inputOfChat, routeModel, sideModel, tierOf, type RouteInput } from "../router";
 import { chatOnce, HttpErr } from "../llmcall";
+import { aside } from "../tracing";
 import { overLimit, withUsage } from "../usage";
 import { agyOtherBlock, BUSY, helperRoom, isGeminiId, mergedProviders, subCli, subTurn } from "./subs";
 import { THROTTLED_JOBS } from "./helperquota";
@@ -128,7 +129,8 @@ export async function oneShot(
   const t = await resolveModel(key);
   if (!t) throw new OneShotErr("Model này không còn dùng được.", 400);
   try {
-    return await withUsage(user.id, o.feature ?? "internal", () => chatOnce(t, system, messages, o.maxTokens ?? 1200, o.signal));
+    const ask = () => chatOnce(t, system, messages, o.maxTokens ?? 1200, o.signal);
+    return await aside(() => withUsage(user.id, o.feature ?? "internal", ask));
   } catch (e) {
     if (e instanceof HttpErr && e.info.kind === "modelGone") noteRefused(user.id, key, "gone");
     if (e instanceof HttpErr) throw new OneShotErr(e.message, e.status >= 500 ? 502 : e.status);

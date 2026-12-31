@@ -63,7 +63,7 @@ const chrome = spawn(CHROME, ["--headless=new",
   "--no-default-browser-check", "about:blank"], { stdio: "ignore" });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let ver;
-for (let i = 0; i < 50 && !ver; i++) {
+for (let i = 0; i < 300 && !ver; i++) {
   await sleep(200);
   // Chrome chưa mở cổng gỡ lỗi: null, vòng lặp chờ thêm một nhịp.
   ver = await fetch(`http://127.0.0.1:${CDP}/json/version`).then((r) => r.json()).catch(() => null);
