@@ -707,7 +707,8 @@
 /* Chưa có trình sửa (đang tải từ điển đầu tiên): khung trống lấp đầy cột bên phải, không co lại giữa cột. */
 .sp-two.dict>.sp-detect {max-width:none;margin:0;min-height:220px;justify-content:center
 }
-.sp-rules {display:flex;flex-direction:column;gap:6px
+/* Xếp theo bề rộng của thẻ, không phải của cửa sổ: ở 1024px có thanh bên, thẻ còn 220px và hai ô nhập từng co về 0. */
+.sp-rules {container-type:inline-size;display:flex;flex-direction:column;gap:6px
 }
 .sp-rule {display:grid;grid-template-columns:minmax(0,1fr) 132px minmax(0,1.2fr) 28px;gap:6px;align-items:center
 }
@@ -757,11 +758,11 @@
 }}
 @media (max-width:768px){.sp-two.dict,.sp-two.flat {grid-template-columns:minmax(0,1fr)
 }}
-@media (max-width:768px){.sp-rule {grid-template-columns:minmax(0,1fr) minmax(0,1fr) 28px
-}}
-@media (max-width:768px){.sp-rule .sp-rtype {grid-column:1/-1;grid-row:2
-}}
-@media (max-width:768px){.sp-rule.head {display:none
+@container (max-width:480px){.sp-rule {grid-template-columns:minmax(0,1fr) minmax(0,1fr) 28px
+}
+.sp-rule .sp-rtype {grid-column:1/-1;grid-row:2
+}
+.sp-rule.head {display:none
 }}
 @media (max-width:768px){.sp-bottom {bottom:calc(8px + env(safe-area-inset-bottom))
 }}

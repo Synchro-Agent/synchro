@@ -192,6 +192,19 @@ try {
   ok(gap >= 0, "chữ giãn ra sau khi tải phông: thẻ đang chọn vẫn thấy trọn", gap);
 
   console.log("4. Ước tính của từng công cụ");
+  // Ô nhập của từng quy tắc xếp theo bề rộng thẻ: ở cửa sổ vừa, thẻ hẹp lại và ô từng co về vài px.
+  for (const w of [1440, 1024, 780]) {
+    await t.size(w, 900); await open("dict");
+    await t.ev(`document.querySelector(".sp-head .sp-go")?.click()`); await sleep(400);
+    const box = await t.ev(`[...document.querySelectorAll(".sp-rule:not(.head) input")]
+      .map((e) => Math.round(e.getBoundingClientRect().width))`);
+    ok(box.length >= 2 && Math.min(...box) >= 100, `${w}px: ô nhập của quy tắc phát âm đủ rộng để gõ`, box);
+    await open("voices");
+    const ph = await t.ev(`(() => { const e = document.querySelector(".sp-libf input"), c = getComputedStyle(e);
+      const g = document.createElement("canvas").getContext("2d"); g.font = c.font;
+      return { text: e.placeholder, need: g.measureText(e.placeholder).width, has: e.clientWidth }; })()`);
+    ok(ph.need <= ph.has, `${w}px: chữ gợi ý của ô tìm giọng hiện trọn`, ph);
+  }
   await t.size(1440, 900);
   for (const [k, before, sec, after] of [["stt", "330 credit mỗi phút", 12, "≈ 66 credit"],
     ["dub", "2.000 credit mỗi phút", 12, "≈ 400 credit"], ["isolate", "1.000 credit mỗi phút", 6, "≈ 100 credit"]]) {

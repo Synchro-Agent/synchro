@@ -1545,6 +1545,7 @@ b,strong,th{font-weight:var(--fw-strong)}
 .sp-two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
 .sp-card{background:var(--card);border-radius:var(--r-card);box-shadow:0 0 0 .5px var(--border-strong);padding:16px;display:flex;flex-direction:column;gap:14px;min-width:0}
 .sp-card-h{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:var(--fs-chat);font-weight:var(--fw-strong);min-height:28px}
+.sp-card-h>.sp-muted{flex:none;white-space:nowrap}
 .sp-gen{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 
 /* home */

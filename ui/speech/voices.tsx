@@ -14,6 +14,7 @@ import type { ToolProps } from "./view";
 import { BulkBar, BulkButton, BulkCheck, bulkRow, each, useBulk, type BulkAct } from "../bulk";
 import { PageBar, usePage } from "../pager";
 import { fileDuration } from "../audioplayer";
+import { useFitPlaceholder } from "../phfit";
 
 type Sub = "mine" | "library" | "create" | "ivc" | "pvc" | "design" | "remix";
 type Prev = { id: string; audio: string; dur: number };
@@ -33,6 +34,13 @@ function Previews({ list, onSave, busy }: { list: Prev[]; onSave: (p: Prev, i: n
       ))}
     </div>
   );
+}
+
+/** Hai dãy nút lọc cùng hàng thì ô tìm chỉ còn chừng 170px: câu gợi ý dài nhường chỗ cho câu ngắn thay vì cụt. */
+function FindVoice({ q, setQ, hint }: { q: string; setQ: (q: string) => void; hint: string }) {
+  const box = useRef<HTMLInputElement>(null), ph = useFitPlaceholder(box, [hint, "Tìm giọng"]);
+  return <label className="sp-search"><I.Search size={16} /><input ref={box} value={q} placeholder={ph}
+    onChange={(e) => setQ(e.target.value)} aria-label="Tìm giọng" /></label>;
 }
 
 export function VoicesTool({ say, sub, setSub, go, voice, setVoice, admin, area }: ToolProps & { area: "voices" | "create" }) {
@@ -113,7 +121,7 @@ export function VoicesTool({ say, sub, setSub, go, voice, setVoice, admin, area 
       {tab === "mine" && (
         <>
           <div className="sp-libf">
-            <label className="sp-search"><I.Search size={16} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm theo tên, phong cách, ngôn ngữ…" aria-label="Tìm giọng" /></label>
+            <FindVoice q={q} setQ={setQ} hint="Tìm theo tên, phong cách, ngôn ngữ…" />
             <Seg small label="Loại giọng" value={kind} onChange={setKind} items={[{ k: "", label: "Tất cả" }, { k: "premade", label: "Có sẵn" }, { k: "own", label: "Tự tạo" }]} />
             <Seg small label="Giới tính" value={gender} onChange={setGender} items={[{ k: "", label: "Mọi giới tính" }, ...GENDERS.map(([l, k]) => ({ k, label: l }))]} />
             {shown.some(delOk) && <BulkButton b={bkV} compact />}
@@ -219,7 +227,7 @@ function LibraryGrid({ say, card, onUse }: { say: (m: string) => void; card: (v:
   return (
     <>
       <div className="sp-libf">
-        <label className="sp-search"><I.Search size={16} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm theo tên, phong cách, vùng miền…" aria-label="Tìm giọng" /></label>
+        <FindVoice q={q} setQ={setQ} hint="Tìm theo tên, phong cách, vùng miền…" />
         <Select id="lib-lang" label="Ngôn ngữ" value={lang} options={LANGS.map(([c, n]) => [c, c ? n : "Tất cả ngôn ngữ"] as [string, string])} onChange={setLang} inline />
         <Seg small label="Giới tính" value={gender} onChange={setGender} items={[{ k: "", label: "Tất cả" }, ...GENDERS.map(([l, k]) => ({ k, label: l }))]} />
         <Seg small label="Độ tuổi" value={age} onChange={setAge} items={[{ k: "", label: "Mọi tuổi" }, ...AGES.map(([l, k]) => ({ k, label: l }))]} />
