@@ -135,10 +135,13 @@ html[data-desktop][data-ag-cs-sidebar="on"][data-ag-cs-sidebar-collapsed="1"]:no
 
 /* Lượt đã xong: một dòng chữ lặng thay cho các thẻ đứng hết cỡ (ui/codespace/frame/turnline.tsx). Chữ thẳng cột với câu trả
    lời, nền lúc rê thò ra 8px. */
-.cs-fold{display:flex;flex-direction:column;gap:6px;min-width:0;font-size:13px;line-height:20px;
-  color:var(--muted-foreground)}
+.cs-fold{container-type:inline-size;display:flex;flex-direction:column;gap:6px;min-width:0;font-size:13px;
+  line-height:20px;color:var(--muted-foreground)}
+/* Cột hẹp (điện thoại, hay khung bên phải đang mở) mà có từ hai nút: cả cụm nút xuống hàng dưới, câu tóm tắt đọc
+   trọn. */
+@container (max-width:460px){.cs-fold-h:has(>.cs-fold-a~.cs-fold-a)>.cs-fold-t{flex-basis:100%}}
 .cs-fold-live{display:block}
-.cs-fold-h{display:flex;align-items:center;gap:2px;min-width:0;height:28px;margin-left:-8px}
+.cs-fold-h{display:flex;flex-wrap:wrap;align-items:center;gap:2px;min-width:0;min-height:28px;margin-left:-8px}
 .cs-fold-t{flex:0 1 auto;display:flex;align-items:center;gap:6px;min-width:0;height:28px;padding:0 8px;border:0;
   border-radius:8px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .cs-fold-l{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -178,8 +181,6 @@ html[data-code-space]:not(#_) .cs-turn :is(.cs-changed,.cs-changed-h){padding-in
 .cs-changed-more{color:var(--muted-foreground)}
 .cs-fold-rest>.cs-changed-more{width:auto;align-self:flex-start;margin-left:-8px;padding:4px 8px;border-radius:8px}
 @media (max-width:600px),(pointer:coarse){
-  /* Không đủ chỗ cho cả câu và các nút thì nút xuống hàng dưới, câu tóm tắt luôn đọc trọn. */
-  .cs-fold-h{flex-wrap:wrap;height:auto}
   .cs-fold-t,.cs-fold-a{height:40px}
   .cs-fold-a{min-width:44px}
   /* Prism ấn định nút Xem lại cao 26px. */
