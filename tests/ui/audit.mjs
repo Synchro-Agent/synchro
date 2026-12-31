@@ -466,7 +466,12 @@ for (const theme of THEMES) for (const size of SIZES) {
     await until(`!!document.querySelector(".auj-sheet textarea")`, 8000, "tờ việc");
     await click(`document.querySelector(".auj-sheet textarea")`, "task prompt");
     await P("Input.insertText", { text: "Mục tiêu: Tìm kiếm, chọn lọc và đánh giá các repository đỉnh cao trên GitHub về design, motion graphics, animation, UI/UX.\n\nCác bước thực hiện:\n1. Tìm kiếm trên GitHub và các danh sách awesome lists.\n2. Đánh giá và chọn lọc những repo tốt nhất.\n3. Trình bày kết quả gửi vào Hộp thư." });
-    await sleep(400); await shot("viec-tu-dong"); await esc(); await sleep(400);
+    await sleep(400); await shot("viec-tu-dong");
+    // Đang gõ thì Esc không đóng tờ việc, và ở màn hẹp tờ này phủ kín trang: không bấm Quay lại thì mọi ảnh sau đó
+    // vẫn chụp nó.
+    const back = `document.querySelector(".au [aria-label='Quay lại']")`;
+    if (await ev(`!!${back}?.checkVisibility()`)) await click(back, "quay lại");
+    await esc(); await sleep(400);
   });
   // Bộ não mở từ menu tài khoản (không còn trên thanh điều hướng).
   await step0("bo-nao", async () => {
