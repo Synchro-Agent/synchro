@@ -160,7 +160,8 @@ export type NewReport = {
   title?: unknown; body?: unknown; steps?: unknown; expected?: unknown; category?: unknown; severity?: unknown;
   tech?: unknown;
 };
-export type Upload = { name: string; data: Buffer };
+/** read: chỉ đọc khi tới lượt ảnh đó, sáu ảnh 100 MB không cùng nằm trong bộ nhớ. */
+export type Upload = { name: string; size: number; read: () => Promise<Buffer> };
 
 /** Tạo một báo lỗi của người dùng (không phải chủ sở hữu: route đã chặn). Ảnh hỏng / sai loại thì cả báo lỗi bị
  *  từ chối. */
@@ -171,7 +172,7 @@ export async function createReport(u: UserRow, b: NewReport, files: Upload[]): P
   // Câu báo viết sẵn con số (BUG_LIMITS.maxImages = 6, perDay = 10) để giao diện dịch được nguyên câu.
   if (files.length > BUG_LIMITS.maxImages) throw new BugError("Tối đa 6 ảnh mỗi báo lỗi.");
   for (const f of files) {
-    if (f.data.length > BUG_LIMITS.maxImageBytes) throw new BugError(`Ảnh "${f.name}" lớn hơn 10 MB.`, 413);
+    if (f.size > BUG_LIMITS.maxImageBytes) throw new BugError(`Ảnh "${f.name}" lớn hơn 100 MB.`, 413);
   }
   // Tài khoản chưa xác minh email không được tải tệp lên ở chỗ khác (users.ts VERIFY_GATED "files"): ở đây cũng vậy,
   // để tài khoản lập vội không thành đường lưu ảnh vào đĩa máy chủ. Báo lỗi chỉ có chữ vẫn gửi được.
@@ -194,7 +195,7 @@ const inFlight = new Map<string, number>();
 
 async function insertReport(u: UserRow, b: NewReport, body: string, files: Upload[]): Promise<BugReport> {
   const cleaned: (CleanImage & { name: string })[] = [];
-  for (const f of files) cleaned.push({ ...(await cleanImage(f.data, f.name)), name: oneLine(f.name, 120) || "image" });
+  for (const f of files) cleaned.push({ ...(await cleanImage(await f.read(), f.name)), name: oneLine(f.name, 120) || "image" });
   const title = oneLine(b.title, BUG_LIMITS.titleMax) || oneLine(body.split("\n")[0], 80);
   const id = crypto.randomBytes(9).toString("base64url");
   const now = Date.now();
