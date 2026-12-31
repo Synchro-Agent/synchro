@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "Chính sách quyền riêng tư – 
 // Phải khớp với những gì máy chủ thật sự lưu: thêm loại dữ liệu mới thì thêm vào đây, và vào server/purge.ts nếu lưu ngoài bảng có cột user_id / owner.
 export default function Privacy() {
   return (
-    <LegalDoc title="Chính sách quyền riêng tư" updated="26/12/2026">
+    <LegalDoc title="Chính sách quyền riêng tư" updated="01/01/2027">
       <p>Trang này mô tả những dữ liệu Synchro (synchro.net.nz) lưu khi bạn dùng dịch vụ, lưu ở đâu, trong bao lâu, gửi cho ai và cách bạn kiểm soát chúng.</p>
       <h2>Dữ liệu lưu trên máy chủ của Synchro</h2>
       <ul>
