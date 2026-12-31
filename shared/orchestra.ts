@@ -69,6 +69,8 @@ export type OrchLog = { at: number; k: OrchLogKind; t?: string; m?: string; note
  * Lý do của dòng "alt" khi gói từ chối agent / model được giao (nhánh chạy bằng khóa API cùng hãng). Chỉ lý do này hiện
  * trên dòng nhật ký: lý do của các lần đổi model khác là chữ lỗi thô (có khi của hãng), không dịch được.
  */
+/** Trưởng nhóm đầu tiên không chia được việc (gói hết hạn mức…): model khác lên thay. */
+export const ORCH_LEAD_BUSY = "Trưởng nhóm trước chưa chạy được";
 export const ORCH_PLAN_REFUSED = "Gói chưa có agent / model này";
 /** Số dòng nhật ký giữ trong bản chụp: bản chụp đi qua sự kiện của lượt chạy (trần 12 KB), chỉ giữ phần mới nhất. */
 export const ORCH_LOG_MAX = 30;
@@ -92,6 +94,8 @@ export type OrchState = {
   id?: string;
   /** Trưởng nhóm thấy việc không có nhánh độc lập (hay không lập được kế hoạch): lượt chạy một model, thẻ ẩn đi. */
   off?: boolean;
+  /** Vì sao không chia, khi người dùng cần biết: định gọi cả nhóm mà không ai lập được kế hoạch. */
+  why?: "noplan";
   /**
    * Trưởng nhóm là model đã định sẵn cho lượt (người dùng chọn tay, model của phiên Code) và nhóm có thành viên mạnh
    * hơn nó: sơ đồ nói rõ lý do, vì bình thường không ai trong nhóm mạnh hơn trưởng nhóm.

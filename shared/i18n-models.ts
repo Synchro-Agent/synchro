@@ -16,6 +16,29 @@ export const MODELS_EN2VI: Record<string, string> = {
   "No new models yet. Models found here are tested before anyone can use them.": "Chưa có model mới. Model thấy ở đây được thử trước khi ai đó dùng được.",
 };
 export const MODELS_VI2EN: Record<string, string> = {
+  // Thanh trượt mức nỗ lực (ui/efforttrack.tsx).
+  "Tối thiểu": "Min",
+  "Gần như không suy nghĩ, trả lời nhanh nhất": "Almost no thinking, fastest replies",
+  "Nhanh, ít tốn hạn mức, hợp câu hỏi đơn giản": "Fast and light on your limits, for simple questions",
+  "Cân bằng chất lượng, tốc độ và hạn mức": "Balances quality, speed and usage",
+  "Suy nghĩ kỹ cho việc khó, chậm và tốn hạn mức hơn": "Thinks hard on difficult work, slower and uses more",
+  "Cho việc dài nhiều bước, tốn hạn mức hơn nhiều": "For long, multi-step work, uses much more",
+  "Suy nghĩ hết mức: chậm nhất, tốn hạn mức nhất": "Full depth: slowest and uses the most",
+  "Suy nghĩ rất sâu: chậm và tốn nhiều hạn mức": "Very deep thinking: slow and uses a lot",
+  "Sâu hơn Tối đa, tốn hạn mức hơn hẳn mọi mức khác": 
+    "Deeper than Max, uses far more of your limits than any other level",
+  "Cho việc rất dài, trên 30 phút, tốn nhiều hạn mức": "For very long work, over 30 minutes, uses a lot",
+  "Đáp nhanh, hợp trò chuyện và viết code thường ngày": "Quick replies, good for chat and everyday coding",
+  "Cân bằng độ sâu và tốc độ, hợp đa số việc phức tạp": "Balances depth and speed, good for most complex work",
+  "Suy luận sâu nhất của Gemini, khi mức Cao chưa đủ": "Gemini's deepest reasoning, for when High isn't enough",
+  "Suy luận sâu nhất của Grok, chậm hơn hẳn": "Grok's deepest reasoning, noticeably slower",
+  "Mức thường dùng của DeepSeek, suy nghĩ kỹ": "DeepSeek's usual level, thinks carefully",
+  "Mức cao nhất model được chọn có, tốn hạn mức nhất": "The highest level the chosen model has, uses the most",
+  "Model này không có mức nỗ lực để chọn.": "This model has no effort levels to choose from.",
+  "Model này luôn chạy ở mức {level}.": "This model always runs at {level} effort.",
+  "Quản trị viên giới hạn model này tối đa ở mức {level}.":
+    "Your administrator limits this model to {level} effort at most.",
+  "Quản trị viên đã khóa các mức của model này.": "Your administrator has locked this model's effort levels.",
   "Mới": "New", "Hãng vừa ra mắt, Synchro đã thử và cho dùng": "Just released by the provider; Synchro tested it and turned it on",
   // Đội hình model theo bậc ở bộ chọn model (ui/modellist.tsx).
   // Chữ ngắn dịch theo ngữ cảnh (trc): bộ dịch trang không đổi nhầm chữ trùng ở chỗ khác.

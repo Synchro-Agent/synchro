@@ -63,7 +63,7 @@ const chrome = spawn(CHROME, ["--headless=new", "--mute-audio",
   "--no-default-browser-check", "about:blank"], { stdio: "ignore" });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let ver;
-for (let i = 0; i < 50 && !ver; i++) {
+for (let i = 0; i < 300 && !ver; i++) {
   await sleep(200);
   // Chrome chưa mở cổng gỡ lỗi: null, vòng lặp chờ thêm một nhịp.
   ver = await fetch(`http://127.0.0.1:${CDP}/json/version`).then((r) => r.json()).catch(() => null);
@@ -160,13 +160,13 @@ const openDialog = async (ready = `!!document.querySelector(".gh-grp")`) => {
   const btn = `[...document.querySelectorAll('[data-testid="project-header"]')]
     .find((e) => e.getBoundingClientRect().width)`;
   for (let i = 0; i < 15 && !(await ev(`!!${M}`)); i++) {
-    // Màn hình hẹp: nút GitHub nằm trong menu Thêm ở đầu khung.
+    // Đầu khung hẹp (điện thoại) ẩn nút GitHub và đưa vào menu •••: mở từ đó như người dùng.
     if (await ev(`!!${btn}`)) await click(btn, "GitHub button");
     else {
-      await click(`document.querySelector('[data-testid="cs-head-more"]')`, "Thêm");
       const item = `document.querySelector('[data-testid="cs-head-github"]')`;
-      await until(`!!${item}`, 5000, "Repo GitHub trong menu Thêm");
-      await click(item, "Repo GitHub");
+      if (!(await ev(`!!${item}`))) await click(`document.querySelector('[data-testid="cs-head-more"]')`, "menu •••");
+      await until(`!!${item}`, 3000, "GitHub trong menu •••");
+      await click(item, "GitHub trong menu •••");
     }
     // Chưa mở sau 2 giây: vòng lặp bấm lại.
     await until(`!!${M}`, 2000, "dialog").catch(() => false);

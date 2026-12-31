@@ -88,7 +88,7 @@ export function CliUpdates() {
   ].map((x) => tr(x)).join(" ");
   const back = (cli: string) => app.confirm("Roll back to the previous version?", backWhy, "Roll back",
     () => void post({ action: "rollback", cli }), { safe: true });
-  if (err) return <div className="api-err" role="alert"><I.Alert size={16} /><span>{err}</span></div>;
+  if (err && !v) return <div className="api-err" role="alert"><I.Alert size={16} /><span>{err}</span></div>;
   if (!v) return <p className="pv-note">Loading…</p>;
   const lock = !v.owner || v.envOff;
   return (

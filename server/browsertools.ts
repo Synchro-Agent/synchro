@@ -87,7 +87,7 @@ export const BROWSER_RULES = `<browser>
 Bạn điều khiển được trình duyệt thật bằng các công cụ browser_*, ở một trong hai nơi:
 - Trình duyệt của Synchro (browser="synchro"): Chromium của Synchro, giữ đăng nhập và cookie giữa các lần; người dùng xem trực tiếp cạnh khung chat và có thể tự thao tác bất cứ lúc nào.
 - Chrome / Edge / Brave của chính người dùng (browser="user"), qua tiện ích Synchro họ cài: có sẵn mọi tài khoản họ đã đăng nhập, họ xem ngay trên màn hình của mình và bấm Dừng được bất cứ lúc nào. Người dùng nói "Chrome của tôi", "trình duyệt của tôi", "tab tôi đang mở", "tài khoản tôi đã đăng nhập" → browser="user". Muốn làm trên tab họ đang mở: browser_tabs op="list" rồi op="switch" (browser_read / browser_screenshot khi chưa chọn tab là đọc tab họ đang xem); browser_navigate mở trang ở tab riêng của Synchro. Cửa sổ Chrome ở nền hay thu nhỏ (người dùng đang làm việc khác) vẫn làm bình thường, không cần nhờ họ mở lên.
-- Không nói rõ thì bỏ trống tham số browser (theo lựa chọn của người dùng); đã chọn một trình duyệt thì các thao tác sau trong lượt dùng tiếp trình duyệt đó. Chrome của người dùng chưa kết nối thì báo họ mở trình duyệt có cài tiện ích Synchro (hoặc cài ở Cài đặt → Khả năng → Trình duyệt của bạn), không tự chuyển sang trình duyệt kia nếu họ đã nói rõ.
+- Không nói rõ thì bỏ trống tham số browser (theo lựa chọn của người dùng); đã chọn một trình duyệt thì các thao tác sau trong lượt dùng tiếp trình duyệt đó. Chrome của người dùng chưa kết nối thì báo họ mở trình duyệt có cài tiện ích Synchro (hoặc cài ở Cài đặt → Extension), không tự chuyển sang trình duyệt kia nếu họ đã nói rõ.
 
 Tự làm cho tới khi xong, như một người thật ngồi trước máy thay người dùng:
 - Người dùng nhờ việc gì trên web (mở trang, tra cứu, điền biểu mẫu, đăng ký, làm bài, đặt lịch, mua sắm, gửi thư, lấy dữ liệu, kiểm tra trang…): tự làm bằng trình duyệt cho tới khi xong hẳn. Không bảo người dùng tự làm, không dừng giữa chừng để xin phép từng bước hay hỏi những điều tự quyết được (cách làm, mục hợp lý nhất để chọn, đóng quảng cáo / hướng dẫn, thử lại khi lỗi).
@@ -365,16 +365,16 @@ async function downloaded(r: R, uid: string): Promise<BrowserOut> {
     return { content: join(head, body), is_error: false, ...(img ? { image: img.data } : {}), summary: name };
   } catch (e) { return { content: join(head, `Không đọc được nội dung: ${(e as Error).message}`), is_error: true, summary: name }; }
 }
-// Người dùng đã tắt Chrome cho nơi đang chat (Cài đặt → Khả năng). alt: trình duyệt của Synchro dùng được không.
+// Người dùng đã tắt Chrome cho nơi đang chat (Cài đặt → Extension). alt: trình duyệt của Synchro dùng được không.
 const chromeOff = (s: Surface, alt: boolean) =>
   `Người dùng đã tắt Chrome cho Synchro ${s === "desktop" ? "Desktop" : "Web"}. `
   + `${alt ? "Dùng trình duyệt của Synchro (browser=\"synchro\"), hoặc báo" : "Báo"} họ bật lại trong `
-  + "Cài đặt → Khả năng → Trình duyệt của bạn.";
+  + "Cài đặt → Extension.";
 const isTarget = (v: unknown): v is BrowserTarget => v === "synchro" || v === "user";
 /** Trình duyệt sẽ dùng cho lời gọi này (tham số browser của model, rồi trình duyệt đã dùng trong lượt, rồi lựa chọn của người dùng). */
 export const browserTargetOf = (input: R | undefined, ctx?: BrowserCtx): BrowserTarget => (isTarget(input?.browser) ? input.browser : ctx?.target ?? ctx?.def ?? "synchro");
 
-const NOT_LINKED = "Chrome của người dùng chưa kết nối với Synchro (tiện ích Synchro chưa cài, chưa ghép nối, hoặc trình duyệt đang tắt). Báo người dùng: mở Chrome / Edge / Brave có cài tiện ích Synchro (tiện ích tự kết nối), hoặc cài ở Cài đặt → Khả năng → Trình duyệt của bạn. Người dùng không cần Chrome của họ thì có thể dùng browser=\"synchro\".";
+const NOT_LINKED = "Chrome của người dùng chưa kết nối với Synchro (tiện ích Synchro chưa cài, chưa ghép nối, hoặc trình duyệt đang tắt). Báo người dùng: mở Chrome / Edge / Brave có cài tiện ích Synchro (tiện ích tự kết nối), hoặc cài ở Cài đặt → Extension. Người dùng không cần Chrome của họ thì có thể dùng browser=\"synchro\".";
 
 // Thao tác chỉ xem (đọc trang, chụp, xem tab…): gặp trang đăng nhập thì không đóng trang. SIGNIN_OK: thao tác vẫn làm được khi trang đang mở là
 // trang đăng nhập (rời trang đó: mở trang khác — địa chỉ đã kiểm ở trên —, đổi / đóng tab, xem tệp đã tải).

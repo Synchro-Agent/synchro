@@ -4,7 +4,8 @@
 import { spawn } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 
-const B = "http://localhost:3200";
+const B = process.env.BASE ?? process.env.SYNCHRO_URL ?? "http://localhost:3200";
+const CDP = Number(process.env.CDP_PORT ?? 9343);
 const SCR = (await import("node:os")).tmpdir() + "/synchro-ui/";
 mkdirSync(SCR, { recursive: true });
 const PROF = SCR + "chrome-prof-timepick";
@@ -20,15 +21,15 @@ const api = async (method, p, body) => {
 };
 await api("POST", "/api/auth/login", { email, password });
 if (!cookie) throw new Error("login failed");
-// Việc tự động của riêng bộ này để mở hộp Sửa (trước đây dựa vào việc do inbox.mjs bỏ lại; luồng tạo việc ở Autopilot
+// Việc tự động của riêng bộ này để mở tờ việc (trước đây dựa vào việc do inbox.mjs bỏ lại; luồng tạo việc ở Autopilot
 // đã đổi, 5917e17), đặt tên riêng để tìm đúng thẻ; xóa khi xong. Không chạy lần nào (lịch hằng ngày).
 const TITLE = "Kiểm thử ô chọn giờ";
 const made = await api("POST", "/api/tasks", { title: TITLE, prompt: "Tóm tắt tin công nghệ buổi sáng", schedule: { kind: "daily", time: "08:00", tz: "Asia/Ho_Chi_Minh" }, browser: "auto", engine: "chat" });
 if (!made.j?.task?.id) throw new Error("không tạo được việc tự động: " + JSON.stringify(made.j));
 const chrome = spawn(process.env.CHROME_PATH ?? (process.platform === "darwin" ? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" : "google-chrome"),
-  ["--headless=new", "--mute-audio", "--remote-debugging-port=9343", `--user-data-dir=${PROF}`, "--window-size=1440,900", "--no-first-run", "--no-default-browser-check", "about:blank"], { stdio: "ignore" });
+  ["--headless=new", "--mute-audio", `--remote-debugging-port=${CDP}`, `--user-data-dir=${PROF}`, "--window-size=1440,900", "--no-first-run", "--no-default-browser-check", "about:blank"], { stdio: "ignore" });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-let ver; for (let i = 0; i < 50 && !ver; i++) { await sleep(200); ver = await fetch("http://127.0.0.1:9343/json/version").then((r) => r.json()).catch(() => null); }
+let ver; for (let i = 0; i < 300 && !ver; i++) { await sleep(200); ver = await fetch(`http://127.0.0.1:${CDP}/json/version`).then((r) => r.json()).catch(() => null); }
 const ws = new WebSocket(ver.webSocketDebuggerUrl);
 await new Promise((r) => ws.addEventListener("open", r));
 let seq = 0; const waits = new Map();
@@ -46,8 +47,6 @@ await P("Network.setCookie", { name: "synchro_session", value: cookie.split("=")
 
 const ev = async (expr) => { const r = await P("Runtime.evaluate", { expression: expr, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text); return r.result.value; };
 const until = async (expr, ms = 30000, what = expr) => { const t = Date.now(); while (Date.now() - t < ms) { if (await ev(expr).catch(() => false)) return; await sleep(200); } throw new Error("timeout: " + what); };
-// Ô chọn của app (ui/listbox.tsx): bấm nút, chờ danh sách, bấm mục có data-value cần chọn.
-const pickDd = async (btn, v) => { await ev(`(${btn}).click(), 1`); await until(`!!document.querySelector('.dd-pop [role=option][data-value=${JSON.stringify(String(v))}]')`, 5000, "mục " + v); await ev(`document.querySelector('.dd-pop [role=option][data-value=${JSON.stringify(String(v))}]').click(), 1`); };
 const click = async (expr, what) => {
   const r = await ev(`(() => { const el = ${expr}; if (!el) return null; el.scrollIntoView({ block: "center" }); const b = el.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; })()`);
   if (!r) throw new Error("not found: " + what);
@@ -72,21 +71,22 @@ try {
   await sleep(800);
   await ev(`[...document.querySelectorAll(".nav-item")].find((e) => ` +
     `e.textContent.trim().startsWith("Autopilot"))?.click(), 1`);
-  await until(`!![...document.querySelectorAll("button")].find((e) => e.textContent.trim().startsWith("Việc tự động"))`, 15000, "jobs tab");
-  await ev(`[...document.querySelectorAll("button")].find((e) => e.textContent.trim().startsWith("Việc tự động")).click(), 1`);
-  const edit = `[...document.querySelectorAll(".tk-job")].find((e) => e.querySelector(".tk-t b")?.textContent === ${JSON.stringify(TITLE)})?.querySelector(".tk-acts .btn.ghost")`;
-  await until(`!!${edit}`, 15000, "edit");
-  await ev(`${edit}.click(), 1`);
-  await until(`!!document.querySelector(".modal.tk-modal")`, 10000, "modal");
+  await until(`!!document.querySelectorAll(".au-top [role=tab]")[1]`, 15000, "Mọi việc");
+  await ev(`document.querySelectorAll(".au-top [role=tab]")[1].click(), 1`);
+  const job = `[...document.querySelectorAll(".au-jr")].find((e) => e.textContent.includes(${JSON.stringify(TITLE)}))`;
+  await until(`!!${job}`, 15000, "việc của bài này");
+  await click(job, "việc của bài này");
+  const when = `document.querySelectorAll(".au-read .auj-row>button")[1]`;
+  await until(`!!${when}`, 10000, "tờ việc");
   await sleep(400);
-  await pickDd(`document.querySelector(".tk-modal .tk-kind")`, "daily");
+  await click(when, "dòng Khi nào");
   await until(`!!document.querySelector(".field.tpk input")`, 5000, "time picker");
-  ok(!(await ev(`!!document.querySelector('.tk-modal input[type=time]')`)), "không còn ô chọn giờ mặc định của Chrome");
+  ok(!(await ev(`!!document.querySelector('.au-read input[type=time]')`)), "không còn ô chọn giờ mặc định của Chrome");
 
   await click(`document.querySelector(".field.tpk input")`, "open");
   await until(`!!document.querySelector(".tpk-pop")`, 5000, "popover");
   await sleep(400);
-  ok(await ev(`(() => { const r = document.querySelector(".tpk-pop").getBoundingClientRect(); return !!document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest(".tpk-pop"); })()`), "bảng chọn giờ nổi trên hộp thoại");
+  ok(await ev(`(() => { const r = document.querySelector(".tpk-pop").getBoundingClientRect(); return !!document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest(".tpk-pop"); })()`), "bảng chọn giờ nổi trên tờ việc");
   ok(await ev(`[...document.querySelectorAll(".tpk-col")].every((c) => { const s = c.querySelector("[aria-selected=true]").getBoundingClientRect(), b = c.getBoundingClientRect(); return Math.abs(s.y + s.height / 2 - (b.y + b.height / 2)) < 3; })`), "giờ và phút đang chọn nằm giữa cột");
   await shot("1-open");
   await click(`[...document.querySelectorAll(".tpk-col")][0].querySelectorAll("button")[8]`, "hour 8");
@@ -108,9 +108,8 @@ try {
   await until(`!!document.querySelector(".tpk-pop")`, 5000, "popover 3");
   await P("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
   await sleep(250);
-  ok(!(await popOpen()) && !!(await ev(`!!document.querySelector(".modal.tk-modal")`)), "Esc đóng bảng chọn, hộp thoại vẫn mở");
+  ok(!(await popOpen()) && !!(await ev(`!!document.querySelector(".au-read .auj-ed")`)), "Esc đóng bảng chọn, ô sửa vẫn mở");
   await shot("2-done");
-  await ev(`[...document.querySelectorAll(".tk-modal .modal-foot .btn")].find((b) => /Hủy|Cancel/.test(b.textContent))?.click(), 1`);
 } catch (e) { ok(false, "lỗi khi chạy", e.stack); await shot("fail"); }
 await api("DELETE", `/api/tasks/${made.j.task.id}`);
 const fails = results.filter((r) => !r[0]).length;

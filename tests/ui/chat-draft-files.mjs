@@ -169,7 +169,9 @@ try {
   ok(!(await store()).includes("mat-rieng"), "trang dự án: tên tệp không ghi xuống trình duyệt", await store());
 
   // Đoạn chat ẩn danh đã đóng thì tệp đang soạn trong đó cũng không được ghi xuống ở lần ghi sau.
+  // "Mới" đưa về chế độ thường, nên bật ẩn danh lại cho đoạn chat này.
   await fresh();
+  await ghost();
   n = S.runs.length;
   await t.send("Chuyện kín");
   r = await next(n);
@@ -179,8 +181,9 @@ try {
   await t.attach("kin.txt", "kín");
   await cards("kin.txt");
   await loaded();
+  ok(await t.ev(`!/^#c=/.test(location.hash) && !document.querySelector(".sidebar")?.innerText.includes("Chuyện kín")`),
+    "đang ở đoạn chat ẩn danh: không có địa chỉ, không có ở thanh bên");
   await fresh();
-  await ghost();
   await t.attach("thuong.txt", "bình thường");
   await loaded();
   await sleep(200);

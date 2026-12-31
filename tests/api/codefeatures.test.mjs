@@ -5,13 +5,17 @@
 import Database from "better-sqlite3";
 import path from "node:path";
 import { findChrome } from "../../tools/mock-workspace.mjs";
+import { tempUser } from "../lib/tempuser.mjs";
 
 const B = process.env.SYNCHRO_URL ?? "http://localhost:3200", M = process.env.MOCK_URL ?? "http://127.0.0.1:4010", GH = process.env.GH_URL ?? "http://127.0.0.1:4013";
 const DB = path.resolve(process.env.DATA_DIR ?? "data-mock", "synchro.db");
 let pass = 0, fail = 0;
 const ok = (c, n, x = "") => { c ? pass++ : fail++; console.log(c ? "  ✓" : "  ✗", n, c ? "" : String(typeof x === "string" ? x : JSON.stringify(x)).slice(0, 700)); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-let cookie = process.env.SYNCHRO_ADMIN_COOKIE ?? "";
+// Người dùng tạm: tài khoản quản trị dùng chung có thể đang đăng nhập gói giả lập (bộ trước để lại), khi đó nhãn phiên
+// do model của gói viết và không giống câu trả lời mẫu mà bài này so.
+const me = await tempUser(B, "codefeatures", { verified: true });
+let cookie = me.cookie;
 const api = async (method, p, body, extra = {}) => {
   const r = await fetch(B + p, { method, redirect: "manual", headers: { "content-type": "application/json", origin: B, cookie, ...(extra.headers ?? {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
   for (const c of r.headers.getSetCookie?.() ?? []) if (c.startsWith("synchro_session=")) cookie = c.split(";")[0];
@@ -19,7 +23,6 @@ const api = async (method, p, body, extra = {}) => {
   return { s: r.status, j, h: r.headers };
 };
 const gh = async (p, body) => { const r = await fetch(GH + p, body === undefined ? {} : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }); return r.json().catch(() => null); };
-if (!cookie) await api("POST", "/api/auth/login", { email: "admin@synchro.test", password: "synchro-mock-123" });
 const HAIKU = "anthropic/claude-haiku-5-5";
 const newSid = () => String(1795000000000 + Math.floor(Math.random() * 1e9));
 // Một lượt Synchro Code: đọc NDJSON tới khi xong; onEvent nhận từng sự kiện (trả lời câu hỏi duyệt ngay khi nó tới).
@@ -258,5 +261,6 @@ ok(r.s === 200 && r.j.pr?.number === 2 && /^synchro\/viet-tai-lieu-/.test(r.j.br
 
 await api("PATCH", "/api/code/prefs", orig);
 await api("DELETE", "/api/github").catch(() => {});
+await me.remove();
 console.log(`\n${pass} đạt, ${fail} lỗi`);
 process.exit(fail ? 1 : 0);

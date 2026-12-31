@@ -1,0 +1,93 @@
+// Autopilot: câu đầu của kết quả, lúc xong, việc đã làm ra ngoài, và số việc cần người dùng (cùng con số ở thanh bên và
+// ở nhóm "Cần bạn"). Lượt chạy thật, bộ chạy chat là hàm của bài thử.
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { loadTs } from "../lib/ts.mjs";
+
+let pass = 0, fail = 0;
+const ok = (c, n, x = "") => {
+  c ? pass++ : fail++;
+  console.log(c ? "  ✓" : "  ✗", n, c ? "" : JSON.stringify(x ?? null).slice(0, 500));
+};
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "synchro-apneeds-"));
+Object.assign(process.env, { DATA_DIR: tmp, SYNCHRO_ENGINE_HOME: path.join(tmp, "engine"), DATA_KEY: "ap-key",
+  SYNCHRO_TASK_RETRY_MS: "1" });
+const { authstore: A, tasks: T, runs: R, "shared/apline": L } =
+  await loadTs(["authstore", "tasks", "runs", "shared/apline"]);
+const warn0 = console.warn, err0 = console.error;
+// Bài thử không nạp bộ chạy chat thật; bộ chạy lượt ghi lại điều đó mỗi lần.
+console.warn = console.error = () => {};
+
+try {
+  console.log("1. Câu đầu của kết quả");
+  for (const [text, want] of [
+    ["# Báo cáo\n\nFPT tăng 2,1%, VNM đi ngang.\n\nChi tiết", "FPT tăng 2,1%, VNM đi ngang."],
+    ["Chào bạn!\n\nDưới đây là bản tin hôm nay:\n\n- **Chip mới** giảm nửa điện năng", "Chip mới giảm nửa điện năng"],
+    ["| Mã | Giá |\n|---|---|\n| FPT | 146 |\n\nKhông có đơn lệch.", "Không có đơn lệch."],
+    ["**Tóm tắt:** giá vàng tăng, xem [nguồn](https://x.vn)", "Giá vàng tăng, xem nguồn"],
+    ["```js\nconst a = 1;\n```\nĐã chạy xong 3 kiểm thử.", "Đã chạy xong 3 kiểm thử."],
+    ["<artifact identifier=\"a\" type=\"text/html\" title=\"A\">\n<p>Không lấy chữ này</p>\n</artifact>\nĐã dựng trang.",
+      "Đã dựng trang."],
+    ["## Bảng giá\n\n| a | b |", "Bảng giá"], ["", ""], ["2 * 3 * 4 = 24", "2 * 3 * 4 = 24"],
+  ]) ok(L.firstLine(text) === want, `“${want || "(trống)"}”`, L.firstLine(text));
+  const long = `Giá iPhone 17 Pro thấp nhất hôm nay là 28,4 triệu ở cửa hàng A. ${"Còn lại là chi tiết dài ".repeat(20)}`;
+  ok(L.firstLine(long) === "Giá iPhone 17 Pro thấp nhất hôm nay là 28,4 triệu ở cửa hàng A.", "đoạn dài: dừng ở câu đầu",
+    L.firstLine(long));
+  const cut = L.firstLine("từ ".repeat(100));
+  ok(cut.length <= 161 && cut.endsWith("từ…"), "một câu quá dài: cắt ở ranh giới từ", cut);
+
+  console.log("2. Số việc cần người dùng");
+  const u = A.createUser({ email: "n@synchro.test", name: "N", verified: true }), d = A.db();
+  R.getRun("", u.id);
+  const tz = "Asia/Ho_Chi_Minh", job = (title) => T.createTask(u.id, { title, prompt: "Làm",
+    schedule: { kind: "daily", time: "08:00", tz } });
+  const add = (id, task, ago, k, o = {}) => d.prepare(`INSERT INTO task_runs (run_id, task_id, owner, title, at, kind, read,
+    retried, result) VALUES (?, ?, ?, 'x', ?, ?, ?, 2, ?)`).run(id, task, u.id, Date.now() - ago, o.kind ?? "run",
+    o.read ?? 0, JSON.stringify(k));
+  const needs = () => {
+    const c = T.inboxCount(u.id), b = T.inbox(u.id);
+    ok(c.needs === b.needs, "thanh bên và trang cùng một số", [c.needs, b.needs]);
+    return b;
+  };
+  ok(needs().needs === 0, "chưa có gì: 0");
+  const a = job("A"), b = job("B"), c = job("C");
+  add("a1", a.id, 5000, { status: "error", error: "x" });
+  add("b1", b.id, 5000, { status: "error", error: "x" });
+  add("b2", b.id, 1000, { status: "done", text: "# T\n\nĐã xong." , end: Date.now() });
+  add("c1", c.id, 5000, { status: "error", error: "x" }, { read: 1 });
+  add("k1", a.id, 9000, { status: "error", error: "x" }, { kind: "action" });
+  let p = needs();
+  ok(p.needs === 1 && p.stuck.length === 1 && p.stuck[0].run === "a1",
+    "chỉ lần lỗi mới nhất của việc, chưa đọc (lần còn tự thử lại đã ghi là đã đọc)", p.stuck);
+  ok(p.items.find((x) => x.run === "b2").line === "Đã xong.", "kết quả có câu đầu", p.items);
+  T.propose(u.id, { task: a.id, run: null, kind: "site", key: "x.vn", title: "x.vn", summary: "", payload: {} });
+  const bad = T.propose(u.id, { task: a.id, run: null, kind: "tool", key: "t", title: "t", summary: "", payload: {} });
+  T.claimProposal(u.id, bad.id, "running");
+  ok(needs().needs === 2, "đang làm việc vừa duyệt: không tính", T.inboxCount(u.id));
+  T.settleProposal(u.id, bad.id, "failed", "Lỗi");
+  ok(needs().needs === 3, "đã cho phép mà công cụ lỗi: vẫn cần người dùng");
+  d.prepare("UPDATE proposals SET decided_at = ? WHERE id = ?").run(Date.now() - 4 * 86_400_000, bad.id);
+  ok(needs().needs === 2, "quá 3 ngày thì thôi");
+  d.prepare("UPDATE tasks SET wait_since = ? WHERE id = ?").run(Date.now(), c.id);
+  const hold = JSON.stringify({ cli: "agy", login: 1, n: 2, off: true });
+  d.prepare("UPDATE tasks SET hold = ?, enabled = 0 WHERE id IN (?, ?)").run(hold, a.id, b.id);
+  p = needs();
+  ok(p.needs === 3 && p.stuck.length === 0,
+    "chờ Chrome tính một; hai việc cùng gói phải đăng nhập lại tính một, lần lỗi của chúng không tính thêm", p.needs);
+  T.markRead(u.id, "all");
+  ok(T.inbox(u.id, { before: Date.now() }).stuck === undefined, "trang sau không gửi lại danh sách cần xem");
+
+  console.log("3. Lúc xong và việc đã làm ra ngoài");
+  R.registerExec("chat", async () => { R.markEffect("gửi thư qua Gmail"); return { http: 200, json: { text: "Đã gửi." } }; });
+  const j = job("Gửi thư"), { run } = await T.runNow(u.id, j.id);
+  for (let i = 0; i < 200 && R.liveRunCount(); i++) await new Promise((r) => setTimeout(r, 10));
+  const it = T.inbox(u.id).items.find((x) => x.run === run);
+  ok(it.status === "done" && it.end >= it.at && it.line === "Đã gửi.", "có lúc xong và câu đầu", it);
+  ok(it.did?.length === 1 && /gửi thư/.test(it.did[0]), "lần xong cũng ghi việc đã làm ra ngoài", it.did);
+} finally {
+  console.warn = warn0; console.error = err0;
+  fs.rmSync(tmp, { recursive: true, force: true });
+}
+console.log(`\n${pass} đạt, ${fail} lỗi`);
+process.exit(fail ? 1 : 0);

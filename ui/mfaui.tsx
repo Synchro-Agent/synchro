@@ -1,13 +1,26 @@
 "use client";
 
-// Cài đặt → Tài khoản: bật, tắt xác minh hai bước (server/mfa.ts). Khóa hiện dạng chữ và liên kết otpauth: mọi ứng dụng tạo mã đều cho nhập tay, không cần thêm thư viện vẽ mã QR.
+// Cài đặt → Tài khoản: bật, tắt xác minh hai bước (server/mfa.ts). Quét mã QR bằng điện thoại, mở thẳng ứng dụng tạo mã
+// trên máy này, hoặc chép khóa để nhập tay: ứng dụng nào cũng dùng được ít nhất một cách.
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { call as api } from "./adminui";
 import { useStepUp } from "./stepup";
 import { Fade } from "./ui";
+import { copySay } from "./copytext";
+import { tr } from "./i18n";
+import * as I from "./icons";
+import { qrMatrix, qrPath } from "./qr";
 
 type Stage = null | { step: "scan"; secret: string; uri: string } | { step: "codes"; codes: string[] } | { step: "off" };
+/** Mã QR của liên kết otpauth. Nền luôn trắng, ô luôn đen: nhiều máy quét không đọc được mã đảo màu của giao diện tối. */
+function Qr({ text }: { text: string }) {
+  const m = qrMatrix(text), n = m.length;
+  return <svg className="mfa-qr" role="img" aria-label={tr("Mã QR cho ứng dụng tạo mã")} shapeRendering="crispEdges"
+    viewBox={`-4 -4 ${n + 8} ${n + 8}`}>
+    <rect x={-4} y={-4} width={n + 8} height={n + 8} fill="#fff" /><path d={qrPath(m)} fill="#000" /></svg>;
+}
+
 export function MfaRow({ Row, say }: { Row: (p: { t: React.ReactNode; d?: React.ReactNode; children?: React.ReactNode }) => React.ReactNode; say: (s: string) => void }) {
   const [on, setOn] = useState<boolean | null>(null);
   const [left, setLeft] = useState(0);
@@ -32,9 +45,18 @@ export function MfaRow({ Row, say }: { Row: (p: { t: React.ReactNode; d?: React.
       <div className="modal sm" style={{ width: "min(420px, 92vw)" }}>
         {st.step === "scan" && <>
           <h2 style={{ fontSize: "var(--fs-4)" }}>Turn on two-step verification</h2>
-          <p className="d">Add this key to your authenticator app (Google Authenticator, Authy, 1Password…), then enter the code it shows.</p>
-          <p className="mono" data-notr style={{ overflowWrap: "anywhere", userSelect: "all" }}>{st.secret}</p>
-          <p className="d"><a href={st.uri}>Open in authenticator app</a></p>
+          <p className="d">
+            {tr("Quét bằng Google Authenticator, Authy hay ứng dụng tạo mã khác, rồi nhập mã nó hiện ra.")}</p>
+          <div className="mfa-scan">
+            <Qr text={st.uri} />
+            <div>
+              <p className="d">{tr("Không quét được? Nhập tay khóa này:")}</p>
+              <p className="mono mfa-key" data-notr>{st.secret.match(/.{1,4}/g)?.map((g, i) => <span key={i}>{g}</span>)}</p>
+              <button className="btn sm" onClick={() => void copySay(st.secret, say, "Copied")}>
+                <I.Copy size={14} />{tr("Chép khóa này")}</button>
+              <a className="btn sm" href={st.uri}>{tr("Mở ứng dụng tạo mã")}</a>
+            </div>
+          </div>
           {field(confirm)}
           <div className="modal-foot"><button className="btn" onClick={() => setSt(null)}>Cancel</button><button className="btn dark" disabled={!code.trim() || busy} onClick={confirm}>Turn on</button></div>
         </>}
@@ -42,7 +64,7 @@ export function MfaRow({ Row, say }: { Row: (p: { t: React.ReactNode; d?: React.
           <h2 style={{ fontSize: "var(--fs-4)" }}>Save your recovery codes</h2>
           <p className="d">Each code works once if you lose your authenticator app. They are shown only now. Without them or the app, you can&apos;t sign in.</p>
           <p className="mono" data-notr style={{ whiteSpace: "pre-wrap", userSelect: "all" }}>{st.codes.join("\n")}</p>
-          <div className="modal-foot"><button className="btn" onClick={() => { void navigator.clipboard?.writeText(st.codes.join("\n")).then(() => say("Copied"), () => say("Couldn't copy")); }}>Copy</button><button className="btn dark" onClick={() => setSt(null)}>I saved them</button></div>
+          <div className="modal-foot"><button className="btn" onClick={() => { void copySay(st.codes.join("\n"), say, "Copied"); }}>Copy</button><button className="btn dark" onClick={() => setSt(null)}>I saved them</button></div>
         </>}
         {st.step === "off" && <>
           <h2 style={{ fontSize: "var(--fs-4)" }}>Turn off two-step verification</h2>

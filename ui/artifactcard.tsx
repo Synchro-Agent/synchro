@@ -2,7 +2,7 @@
 // Phần artifact hiện ngay trong tin nhắn: thẻ artifact, tệp code đã tạo. Nằm riêng để trang chat tải đầu không phải kéo theo khung xem artifact và trang Artifacts (artifactui.tsx, tải khi mở).
 import { useEffect, useRef, useState } from "react";
 import * as I from "./icons";
-import { tr } from "./i18n";
+import { locale, tf, tr } from "./i18n";
 import { noteGenPending, noteGenSettled, pendingRetryMs } from "../shared/artgen";
 import type { OutFile } from "./llm";
 import { FILE_KIND as KIND, fileKind, fmtSize } from "./fileicon";
@@ -53,9 +53,16 @@ export function ArtifactCard({ art, version, total, active, onOpen, fix, onRedo,
 export async function saveArtifacts(conv: string, items: ArtBlock[]) {
   const list = items.filter((a) => a.complete).map((a) => ({ ident: a.ident, title: a.title, type: a.type, lang: a.lang, content: a.content }));
   if (!list.length) return;
-  await fetch("/api/artifacts", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ conv, items: list }) })
-    // Hết dung lượng thì artifact vẫn ở trong đoạn chat nhưng không vào trang Artifacts: phải nói cho người dùng biết.
-    .then(async (r) => { if ((r.status === 413 || r.status === 507) && typeof window !== "undefined") { const j = await r.json().catch(() => null); if (j?.error) window.dispatchEvent(new CustomEvent("synchro:notice", { detail: j.error })); } }).catch(() => {});
+  const say = (detail: string) => window.dispatchEvent(new CustomEvent("synchro:notice", { detail }));
+  try {
+    const r = await fetch("/api/artifacts", { method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ conv, items: list }) });
+    const j = await r.json().catch(() => null) as { error?: string; long?: string[]; max?: number } | null;
+    // Hết chỗ hay quá dài thì artifact vẫn ở trong đoạn chat nhưng không vào trang Artifacts: phải nói cho người dùng.
+    if ((r.status === 413 || r.status === 507) && j?.error) say(tr(j.error));
+    else if (j?.long?.length) say(tf("{names} dài hơn {n} ký tự nên không vào trang Artifacts, chỉ còn trong đoạn chat", {
+      names: j.long.map((t) => `“${t}”`).join(", "), n: (j.max ?? 0).toLocaleString(locale()) }));
+  } catch (e) { console.warn("[artifact] chưa lưu được lên trang Artifacts, máy chủ tự lưu khi câu trả lời xong", e); }
 }
 
 // Đoạn chat có artifact vừa mở: máy chủ thêm vào trang Artifacts những cái còn thiếu (câu trả lời xong lúc không có

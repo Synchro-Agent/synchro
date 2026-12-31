@@ -1,0 +1,3 @@
+[
+  { "table": "browser_devices", "column": "label", "def": "TEXT" }
+]

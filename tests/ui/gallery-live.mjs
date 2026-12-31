@@ -1,4 +1,4 @@
-// Trang Artifacts trên app thật: ba thẻ Tất cả / Của bạn / Ứng dụng (không còn thẻ không bao giờ có gì), thẻ Ứng dụng
+// Trang Artifacts trên app thật: hai thẻ Tất cả / Ứng dụng (không có thẻ trùng nhau), thẻ Ứng dụng
 // mở đúng danh sách ứng dụng, artifact mở ra phóng được toàn màn hình, Esc thu nhỏ trước rồi mới đóng.
 // Cần npm run dev:mock.
 // Chạy tay: BASE=http://localhost:3200 node tests/ui/gallery-live.mjs
@@ -50,8 +50,8 @@ try {
   const tabs = await t.ev(
     `[...document.querySelectorAll(".ds-art .ds-seg [role=tab]")].map((b) => b.textContent.trim())`,
   );
-  ok(tabs.join("|") === "Tất cả|Của bạn|Ứng dụng", "ba thẻ, không còn Được chia sẻ", tabs);
-  for (const name of ["Tất cả", "Của bạn"]) {
+  ok(tabs.join("|") === "Tất cả|Ứng dụng", "hai thẻ, không có thẻ trùng nhau", tabs);
+  for (const name of ["Tất cả"]) {
     await click(".ds-art .ds-seg [role=tab]", name);
     const there = await t.until(
       `[...document.querySelectorAll(".art-tile-open")]

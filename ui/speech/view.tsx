@@ -45,6 +45,8 @@ export function SpeechView({ say, tool: raw, setTool, sideOpen, onSide, workbar,
   const [auto, setAuto] = useState(0);
   const [picked, setVoice] = useState<Voice | null>(null);
   const voice = picked ?? defaultVoice(mine);
+  // Đọc to, micro và trò chuyện giọng nói trong chat cũng trừ credit: mở Speech thì đọc lại số còn lại.
+  useEffect(() => { if (plan) void refreshPlan(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (raw !== tool) setTool(tool); }, [raw, tool, setTool]);
   // Văn bản chuyển từ trang chính chỉ dùng một lần. Giữ lại thì quay về Đọc văn bản nó đè phần vừa sửa,
   // rồi tự tạo lại giọng.
@@ -76,7 +78,8 @@ export function SpeechView({ say, tool: raw, setTool, sideOpen, onSide, workbar,
               </button>
             ) : (
               <button className="sp-credit" title={c.shared ? "Giọng AI đã hết hạn mức chung của cả máy chủ hôm nay · đặt lại lúc nửa đêm (giờ UTC)" : `Hạn mức giọng AI của bạn hôm nay: còn ${fmtNum(left)} / ${fmtNum(c.limit)} credit${c.resetAt ? ` · đặt lại lúc nửa đêm (giờ UTC)` : ""}`} onClick={() => { void refreshPlan(true); }}>
-                <b>Giọng AI</b><span className="sp-credit-n">{fmtNum(left)} credit hôm nay</span>
+                <b>Giọng AI</b><span className="sp-credit-n">
+                  {c.shared ? "Máy chủ hết mức hôm nay" : `${fmtNum(left)} credit hôm nay`}</span>
                 <span className="sp-credit-bar"><i style={{ width: `${Math.min(100, (left / c.limit) * 100)}%` }} /></span>
               </button>
             )

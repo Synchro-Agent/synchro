@@ -153,3 +153,7 @@ export function saveFit(rows: { key: string; full: string; stub: string | null; 
   }
   return { ok: false, stubbed: out };
 }
+
+/** Bao lâu hỏi máy chủ một lần khi trang đang hiện, theo thời gian từ lần cuối có người dùng trang (idle, ms). Một lần hỏi
+ * không có gì mới chỉ là một truy vấn có chỉ mục. */
+export const pollGap = (idle: number) => (idle < 15 * 60_000 ? 4_500 : 30_000);

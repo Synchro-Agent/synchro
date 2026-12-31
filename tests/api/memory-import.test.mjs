@@ -1,5 +1,6 @@
 // Nhập bộ nhớ (Cài đặt → Bộ não): chỉ bỏ dấu đầu dòng của danh sách ("- ", "• ", "1. ", "2) "), số mở đầu câu là
-// nội dung ("18 tuổi", "2007 là năm sinh", "3.5 triệu") thì giữ nguyên. Tự chạy được, không cần dev:mock.
+// nội dung ("18 tuổi", "2007 là năm sinh", "3.5 triệu") thì giữ nguyên. Sửa từng mục và hoàn tác xóa.
+// Tự chạy được, không cần dev:mock.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -40,6 +41,36 @@ await call("DELETE");
 const own = await call("POST", { items: ["1. Ưu tiên số một là gia đình", "- 5 độ là quá lạnh với tôi", "18 tuổi"] });
 ok(["1. Ưu tiên số một là gia đình", "- 5 độ là quá lạnh với tôi", "18 tuổi"].every((x) => own.includes(x)),
   "lưu đúng như đã gõ", own);
+
+console.log("3. Sửa một mục, xóa rồi hoàn tác");
+const mem = () => AS.db().prepare("SELECT * FROM user_memory WHERE user_id = ? ORDER BY created_at, rowid").all(u.id);
+const send = async (method, body, q = "") => {
+  const r = await R[method]?.(new Request(`${O}/api/memory${q}`, { method,
+    headers: { origin: O, host: "localhost:3200", "content-type": "application/json", cookie },
+    ...(body ? { body: JSON.stringify(body) } : {}) }));
+  return { s: r?.status, j: await r?.json() };
+};
+AS.db().prepare("UPDATE user_memory SET created_at = created_at - 5000 WHERE id = ?").run(mem()[0].id);
+const [first, second] = mem();
+let r = await send("PATCH", { id: first.id, content: "  Gia đình   là ưu tiên số một " });
+ok(r.s === 200 && mem()[0].content === "Gia đình là ưu tiên số một" && mem()[0].created_at === first.created_at,
+  "sửa đúng mục, giữ chỗ cũ", r);
+r = await send("PATCH", { id: first.id, content: second.content });
+ok(r.s === 400 && /giống vậy/.test(r.j.error), "sửa thành trùng mục khác thì báo lý do", r);
+r = await send("PATCH", { id: first.id, content: " a " });
+ok(r.s === 400 && mem()[0].content === "Gia đình là ưu tiên số một", "sửa quá ngắn thì giữ mục cũ", r);
+const other = AS.createUser({ email: "o@mem.test", name: "O", verified: true });
+AS.db().prepare("UPDATE user_memory SET user_id = ? WHERE id = ?").run(other.id, second.id);
+r = await send("PATCH", { id: second.id, content: "Chữ của người khác" });
+ok(r.s === 400 && AS.db().prepare("SELECT content FROM user_memory WHERE id = ?").get(second.id).content
+  === second.content, "không sửa được mục của người khác", r);
+r = await send("GET");
+const item = r.j.items[0];
+await send("DELETE", null, `?id=${item.id}`);
+ok(!mem().some((m) => m.content === item.content), "xóa xong thì mục không còn");
+r = await send("POST", { restore: item });
+ok(r.j.items[0].content === item.content && r.j.items[0].createdAt === item.createdAt,
+  "hoàn tác: mục về đúng chỗ cũ", r.j.items);
 
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(`\nKết quả: ${pass} đạt, ${fail} lỗi`);

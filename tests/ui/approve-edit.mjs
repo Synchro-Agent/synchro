@@ -1,24 +1,27 @@
 // Sửa tham số trước khi cho phép, trên thẻ duyệt trong khung chat (Chrome ẩn, npm run dev:mock, Claude Code giả lập):
 // nút Sửa mở ô JSON, lỗi cú pháp / sai schema hiện ngay và khóa nút cho phép, sửa đúng thì "Cho phép với tham số đã sửa", thẻ ghi "đã sửa tham số",
-// công cụ chạy với tham số mới. Máy tính (sáng) và 375px (tối), không cuộn ngang. Cần connector Mock Notes đã kết nối (tests/api/approve-edit.test.mjs tự thêm).
+// công cụ chạy với tham số mới. Máy tính (sáng) và 375px (tối), không cuộn ngang.
+// Người dùng tạm tự nối connector Mock Notes và gói Claude giả lập: không cần bộ API chạy trước, không động tới tài khoản quản trị.
 // Chạy tay: BASE=http://localhost:3500 SHOTS=/tmp/x node tests/ui/approve-edit.mjs
-import { createRequire } from "node:module";
-import { login, openChrome, sleep } from "../lib/cdp.mjs";
+import { openChrome, sleep, waitFor } from "../lib/cdp.mjs";
+import { tempUser } from "../lib/tempuser.mjs";
 
-const B = process.env.BASE ?? "http://localhost:3200";
+const B = process.env.BASE ?? process.env.SYNCHRO_URL ?? "http://localhost:3200";
+const MCP = process.env.MCP_URL ?? "http://127.0.0.1:4011", LLM = process.env.MOCK_URL ?? "http://127.0.0.1:4010";
 let pass = 0, fail = 0;
 const ok = (c, n, x = "") => { c ? pass++ : fail++; console.log(c ? "  ✓" : "  ✗", n, c ? "" : String(typeof x === "string" ? x : JSON.stringify(x)).slice(0, 600)); };
-const { cookie, uid } = await login(B);
-// Lượt bằng khóa API tính vào hạn mức chi phí của tài khoản quản trị thử (mặc định 5 USD mỗi phiên, lượt qua gói Claude thì không): các bộ chạy
-// trước dùng hết thì lượt OpenAI giả lập bị chặn "đã dùng hết giới hạn", không có thẻ duyệt. Bắt đầu từ mức dùng 0 như các bộ khác (chỉ dữ liệu data-mock).
-if (!process.env.BASE) {
-  const db = new (createRequire(process.cwd() + "/package.json")("better-sqlite3"))(process.cwd() + "/data-mock/synchro.db"); db.pragma("busy_timeout = 5000");
-  db.prepare("DELETE FROM usage_events WHERE user_id = ?").run(uid); db.close();
-}
-const api = (method, p, body) => fetch(B + p, { method, headers: { "content-type": "application/json", origin: B, cookie }, body: body && JSON.stringify(body) }).then((r) => r.json().catch(() => null));
-const notesId = (await api("GET", "/api/connectors")).connectors?.find((x) => x.name === "Mock Notes" && x.status === "ok")?.id;
-if (!notesId) { console.log("Thiếu connector Mock Notes: chạy tests/api/approve-edit.test.mjs trước."); process.exit(1); }
-await api("PATCH", `/api/connectors/${notesId}`, { perms: { create_note: "ask" } });
+const me = await tempUser(B, "approve-edit", { verified: true });
+const { cookie, uid } = me;
+const api = async (method, p, body) => (await me.api(method, p, body)).j;
+const add = await api("POST", "/api/connectors", { name: "Mock Notes", url: `${MCP}/mcp` });
+const allow = /id="allow" href="([^"]+)"/.exec(await fetch(add.authorizeUrl).then((r) => r.text()))[1];
+const back = (await fetch(allow.replace(/&amp;/g, "&"), { redirect: "manual" })).headers.get("location");
+await fetch(back, { headers: { cookie } });
+await api("PATCH", `/api/connectors/${add.connector.id}`, { perms: { create_note: "ask" } });
+await api("POST", "/api/engines/claude/login/start", {});
+const page = await fetch(`${LLM}/mock-login/claude`).then((r) => r.text());
+await api("POST", "/api/engines/claude/login/code", { code: /id="code"[^>]*>([^<]+)</.exec(page)[1] });
+await waitFor(async () => (await api("GET", "/api/engines/claude/status?fresh=1"))?.loggedIn, 15_000, { every: 500 });
 
 const t = await openChrome({ base: B, port: Number(process.env.CDP_PORT ?? 9363), name: "approve-edit", shots: process.env.SHOTS });
 const { P, ev, until } = t;
@@ -93,6 +96,7 @@ try {
   ok(!t.logs.length, "không có lỗi JavaScript", t.logs);
 } finally {
   t.close();
+  await me.remove();
 }
 console.log(`\n${pass}/${pass + fail} đạt`);
 process.exit(fail ? 1 : 0);

@@ -5,7 +5,7 @@ import { setUserCaps } from "../../../../../server/caps";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-// Tiện ích Synchro đổi mã ghép nối (người dùng lấy trong Cài đặt → Khả năng → Trình duyệt của bạn) lấy khóa riêng của trình duyệt đó.
+// Tiện ích Synchro đổi mã ghép nối (người dùng lấy trong Cài đặt → Extension) lấy khóa riêng của trình duyệt đó.
 // Không dùng cookie (tiện ích gọi từ nền), nên không cần kiểm tra cùng nguồn; giới hạn số lần thử theo địa chỉ IP.
 // Trình duyệt đầu tiên của tài khoản: từ giờ Synchro làm mặc định trên trình duyệt này (đổi lại được ở khung trình duyệt).
 // surface: mã được tạo ở web hay ở Synchro Desktop, tiện ích lưu khóa vào đúng mục đó.

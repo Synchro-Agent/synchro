@@ -12,11 +12,10 @@ export const SETTINGS_INDEX: Record<string, { rows: string[]; also?: string[] }>
   Privacy: { rows: ["Export data", "Download everything on the server", "Shared chats", "Uploaded files", "Your feedback", "Memory preferences", "Privacy policy", "Terms of Service"], also: ["xuất dữ liệu", "chia sẻ", "tệp đã tải lên", "điều khoản"] },
   Capabilities: {
     rows: [
-      "Artifacts", "AI-powered artifacts", "Inline visualizations", "Critic council", "Browser control", "Your browser",
+      "Artifacts", "AI-powered artifacts", "Inline visualizations", "Critic council", "Browser control",
       "Code execution and file creation", "Allow network egress", "Reach the whole public web", "Your Mac",
-      "Keep cookies", "Clear browsing data", "Ask before using new sites", "Allowed and blocked sites",
     ],
-    also: ["biểu đồ", "trình duyệt", "chạy code", "hội đồng phản biện", "Synchro Desktop", "máy Mac", "terminal"],
+    also: ["biểu đồ", "chạy code", "hội đồng phản biện", "Synchro Desktop", "máy Mac", "terminal"],
   },
   "This Mac": {
     rows: [
@@ -33,6 +32,14 @@ export const SETTINGS_INDEX: Record<string, { rows: string[]; also?: string[] }>
   Providers: { rows: [], also: ["Claude", "ChatGPT", "Gemini", "Grok", "gói", "plan", "đăng nhập gói", "khóa API", "API key", "model"] },
   "Skill Hub": { rows: [], also: ["skill", "kỹ năng", "thư viện", "plugin", "library"] },
   Connectors: { rows: [], also: ["connector", "kết nối", "MCP"] },
+  Extension: {
+    rows: [
+      "Browser control", "Kết nối Web và Desktop", "Ưu tiên Chrome của bạn", "Tiện ích Synchro",
+      "Thêm trình duyệt", "Nhóm tab Synchro", "Mọi tab đang mở", "Hoạt động gần đây", "Keep cookies", "Clear browsing data", "Ask before using new sites",
+      "Allowed and blocked sites",
+    ],
+    also: ["Chrome", "Edge", "Brave", "trình duyệt", "browser", "tiện ích", "ghép nối", "pair", "mã ghép nối", "cookie"],
+  },
   // Hai mục Báo lỗi viết chữ gốc tiếng Việt (bugreportui.tsx, buginbox.tsx): dòng ở đây là chữ đúng như trên trang.
   "Report a bug": {
     rows: ["Đính kèm thông tin kỹ thuật", "Báo cáo đã gửi"],

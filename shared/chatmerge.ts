@@ -10,7 +10,7 @@ export type MergeMsg = {
 type Compact = { upto: number } & Record<string, unknown>;
 export type MergeChat = { id: number; msgs: MergeMsg[]; compact?: Compact; critic?: Record<string, unknown> };
 /** Các trường ngoài tin nhắn người dùng đổi được: tên, ghim, dự án, thẻ. */
-const FIELDS = ["title", "named", "pinned", "project", "tags"] as const;
+const FIELDS = ["title", "named", "pinned", "project", "tags", "archived"] as const;
 export type Fields = Partial<Record<(typeof FIELDS)[number], unknown>>;
 /** Giá trị các trường đó của một bản (vắng thì null, để lưu và so được qua JSON). */
 export const fieldsOf = (c: object): Fields =>

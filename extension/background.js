@@ -10,7 +10,7 @@ import { createLinks, migrateStore, SLOTS } from "./links.js";
 const kv = chrome.storage.local;
 let server = SERVER; // địa chỉ gợi ý ở ô ghép nối: lần ghép nối gần nhất, không thì máy chủ mà bản tải về này gắn sẵn
 
-// Tên trình duyệt để người dùng nhận ra trong Synchro (Cài đặt → Khả năng → Trình duyệt của bạn).
+// Tên trình duyệt để người dùng nhận ra trong Synchro (Cài đặt → Extension).
 function device() {
   const ua = navigator.userAgentData;
   const brands = (ua?.brands ?? []).map((b) => b.brand);

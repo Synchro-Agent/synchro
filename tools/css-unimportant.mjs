@@ -38,7 +38,6 @@ export const KEEP = [
   // Ba khai báo dưới đây trả lại !important sau vòng rà B5: chúng đè style nội dòng mà lần soát tay bỏ sót vì style đi qua prop
   // (Menu style={…}) hoặc chỉ đè ở một khoảng rộng; tools/css-inline.mjs giờ bắt loại này. Chúng nằm ngay trong khối syn-over (nơi
   // codemod đã chuyển tới).
-  ["ui/styles/projects.css", ".pj-compose .model-sub:not(.msub-models)", "bottom", "đè bottom: 0 nội dòng của menu con Mức độ nỗ lực (home.tsx, Menu style)"],
   ["app/_shell/synchro-ds.css", ".pj-compose :is(.model-menu,.mic-wrap .menu)", "bottom", "đè bottom: calc(100% + 8px) nội dòng của menu micro (home.tsx, Menu style)"],
   ["app/_shell/synchro-ds.css", ".sy-settings .s-body .row>:is(.group,.pl-seg)>button", "padding", "≤860px: đè padding: 0 9px nội dòng của nút chủ đề (settings.tsx General)"],
 ];

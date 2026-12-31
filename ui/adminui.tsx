@@ -7,12 +7,15 @@ import { apiFetch, statusText } from "./apierr";
 import { Avatar } from "./avatar";
 import { Fade } from "./ui";
 import { useApp } from "./store";
-import { getLang, tr, locale } from "./i18n";
+import { getLang, tf, tr, locale } from "./i18n";
 import * as I from "./icons";
 import { Dropdown } from "./listbox";
 import { UsageAdmin, UsageIcon } from "./usageui";
 import type { AuthUser, Providers } from "./auth";
-import { ALL, allowsModel, effortsFor, FEATURES, FULL_CONN, type ConnPolicy, type Effort, type Perms, type ProviderInfo } from "../shared/catalog";
+import {
+  ALL, allowsModel, clampEffort, FEATURES, FULL_CONN, modelEfforts, NO_CAP, type ConnPolicy, type Effort, type Perms,
+  type ProviderInfo,
+} from "../shared/catalog";
 import { DIRECTORY } from "../shared/connectordir";
 const COMPOSIO = "composio";
 import { ModelLogo } from "./brands";
@@ -22,13 +25,14 @@ import { BulkBar, BulkButton, BulkCheck, bulkRow, each, useBulk, type BulkAct } 
 import { Pager } from "./pager";
 import { BotProtection, type TurnstileState } from "./botadmin";
 import { SettingsSkeleton } from "./skeleton";
+import { copySay } from "./copytext";
 
 type U = AuthUser & { status: "active" | "suspended"; verified: boolean; lastLogin: number | null; lastSeen: number | null; sessions: number; protected: boolean; customPerms: boolean; role: "owner" | "admin" | "member"; roleFixed?: boolean };
 type Log = { id: number; at: number; action: string; actor_email: string | null; target_email: string | null; ip: string | null; detail: string | null };
 type Data = {
   providerFailures?: Partial<Record<keyof Providers, { at: number; detail: string }>>;
   stats: { users: number; active7: number; new7: number; suspended: number; sessions: number; failed24: number; runs24?: number; runsFailed24?: number };
-  users: U[]; audit: Log[]; settings: { signupOpen: boolean; defaultPerms: Perms; verifyGate?: boolean; speechBudget?: { user: number; unverified: number; global: number | null }; speechToday?: number; turnstile?: TurnstileState;
+  users: U[]; audit: Log[]; settings: { signupOpen: boolean; defaultPerms: Perms; verifyGate?: boolean; speechBudget?: { user: number; unverified: number; global: number | null }; speechToday?: number; speechShared?: number; turnstile?: TurnstileState;
     replicateBudget?: { user: number; unverified: number; global: number }; replicateToday?: { images: number; usd: number }; replicateKey?: boolean }; providers: Providers; admins: string[]; role?: "owner" | "admin" | "member"; owners?: string[];
 };
 type Sess = { id: string; device: string; ip: string | null; method: string; createdAt: number; lastSeen: number };
@@ -123,31 +127,43 @@ function ModelChips({ catalog, value, onChange, allLabel, allHint, Toggle }: { c
   );
 }
 
-const LEVEL: Record<Effort, string> = { max: "Max (no limit)", extra: "Extra high", high: "High", medium: "Medium", low: "Low" };
+const LEVEL: Record<Effort, string> = {
+  ultra: "Ultra", max: "Maximum", extra: "Extra high", high: "High", medium: "Medium", low: "Low", minimal: "Minimal",
+};
+// Mức chung cho mọi model: không đặt giới hạn thì nói đúng như vậy, vì đa số model không có mức Ultra.
+const allLevel = (e: Effort) => (e === NO_CAP ? "No limit" : LEVEL[e]);
+const ALL_CAPS: Effort[] = [NO_CAP, "max", "extra", "high", "medium", "low"];
 
 // Giới hạn mức nỗ lực cao nhất: một mức chung cho mọi model, và mức riêng cho từng model (mặc định theo mức chung).
 function EffortLimits({ catalog, models, value, onChange }: { catalog: ProviderInfo[]; models: string[]; value: Record<string, Effort> | undefined; onChange: (v: Record<string, Effort>) => void }) {
   const cur = value ?? {};
   const set = (k: string, e: Effort | "") => {
     const next = { ...cur };
-    if (!e || (k === ALL && e === "max")) delete next[k]; else next[k] = e;
+    if (!e || (k === ALL && e === NO_CAP)) delete next[k]; else next[k] = e;
     onChange(next);
   };
-  const all = cur[ALL] ?? "max";
+  const all = cur[ALL] ?? NO_CAP;
   const shown = catalog.map((p) => ({ ...p, models: p.models.filter((m) => allowsModel(models, m.key)) })).filter((p) => p.models.length);
   return (
     <>
       <div className="adm-perm-row adm-eff-row" style={{ borderTop: 0, paddingTop: 0 }}>
         <div><div className="t">All models</div><div className="d">Highest level this person can pick. Higher effort gives more thorough answers but uses more tokens.</div></div>
-        <Dropdown<Effort> label="Effort limit for all models" className="adm-effsel" align="end" minWidth={220} value={all} onChange={(v) => set(ALL, v)} options={(["max", "extra", "high", "medium", "low"] as Effort[]).map((k) => [k, LEVEL[k]] as const)} />
+        <Dropdown<Effort> label="Effort limit for all models" className="adm-effsel" align="end"
+          minWidth={220} value={all} onChange={(v) => set(ALL, v)} 
+          options={ALL_CAPS.map((k) => [k, allLevel(k)] as const)} />
       </div>
       {shown.map((p) => p.models.map((m) => {
-        const levels = effortsFor(p.kind).slice().reverse();
+        const levels = modelEfforts(p.kind, m).slice().reverse(), own = cur[m.key];
+        if (!levels.length) return null; // model không có mức nào để giới hạn
         return (
           <div key={m.key} className="adm-perm-row adm-eff-row">
             <div className="adm-eff-name"><ModelLogo k={m.key} name={m.name} size={15} /><span data-notr>{m.name}</span></div>
-            <Dropdown<Effort | ""> label={`Effort limit for ${m.name}`} className="adm-effsel" align="end" minWidth={220} value={cur[m.key] ?? ""} onChange={(v) => set(m.key, v)}
-              options={[["", `Same as all models (${LEVEL[all].replace(/ \(.+\)$/, "")})`] as const, ...levels.map((k) => [k, k === levels[0] && k !== "max" ? `${LEVEL[k]} (model max)` : LEVEL[k]] as const)]} />
+            <Dropdown<Effort | ""> label={`Effort limit for ${m.name}`} className="adm-effsel" align="end"
+              minWidth={220} value={own ? clampEffort(own, NO_CAP, levels) : ""}
+              onChange={(v) => set(m.key, v)}
+              options={[["", `Same as all models (${allLevel(all)})`] as const, 
+                ...levels.map((k) => [k, k === levels[0] && k !== "max" && k !== "ultra"
+                  ? `${LEVEL[k]} (model max)` : LEVEL[k]] as const)]} />
           </div>
         );
       }))}
@@ -341,6 +357,8 @@ export function AdminPanel({ Toggle }: { Toggle: ToggleT }) {
   const lPages = Math.max(1, Math.ceil(logs.length / L_PER)), lp = Math.min(lPage, lPages);
   const pageUsers = users.slice((up - 1) * U_PER, up * U_PER), pageLogs = logs.slice((lp - 1) * L_PER, lp * L_PER);
   const loadMore = () => call<{ audit: Log[] }>("GET", `/api/admin?before=${d.audit[d.audit.length - 1].id}`).then((x) => { setD({ ...d, audit: [...d.audit, ...x.audit] }); setMore(x.audit.length >= 100); if (x.audit.length) setLPage(lp + 1); }).catch((e) => app.say(e.message));
+  const sharedHint = tf("Leave empty to use one tenth of the plan's credit, never more than a third of what is left. Limit today: {n}.",
+    { n: (d.settings.speechShared ?? 0).toLocaleString(locale()) });
   const stats: [string, number, boolean?][] = [["Users", s.users], ["Active in last 7 days", s.active7], ["New in last 7 days", s.new7], ["Active sessions", s.sessions], ["Suspended", s.suspended, s.suspended > 0], ["Failed sign-ins (24h)", s.failed24, s.failed24 > 20], ["Replies started (24h)", s.runs24 ?? 0], ["Replies failed (24h)", s.runsFailed24 ?? 0, (s.runsFailed24 ?? 0) * 5 > (s.runs24 ?? 0)]];
 
   return (
@@ -350,7 +368,7 @@ export function AdminPanel({ Toggle }: { Toggle: ToggleT }) {
         <div style={{ flex: 1, minWidth: 0 }}>
           <div className="s-title">Administrator</div>
           <div className="d">Manage accounts, sessions and sign-in for Synchro. Every action here is recorded in the audit log.</div>
-          <div className="adm-owner"><i /><span>Owner</span><span className="em" data-notr>{app.me?.email}</span></div>
+          <div className="adm-owner"><i /><span>{owner ? "Owner" : "Administrator"}</span><span className="em" data-notr>{app.me?.email}</span></div>
         </div>
       </div>
 
@@ -411,7 +429,7 @@ export function AdminPanel({ Toggle }: { Toggle: ToggleT }) {
         <div className="adm-card">
           <div className="adm-card-h"><b>AI voice credit per day</b><span className="d">The ElevenLabs key is shared, so these caps stop one account from using all of it. Past a cap, people get the browser&apos;s voice until the next day (UTC). Used today: <span data-notr>{(d.settings.speechToday ?? 0).toLocaleString(locale())}</span>.</span></div>
           {!owner && <p className="api-own top"><I.Lock size={14} /><span>Only the Owner can change these caps, since the credit is paid by the Owner.</span></p>}
-          {([["user", "Verified account", "Credit each account with a verified email can use."], ["unverified", "Unverified account", "Credit each account without a verified email can use."], ["global", "Whole server", "Leave empty to use one fifth of the plan's credit."]] as const).map(([k, t, hint]) => {
+          {([["user", "Verified account", "Credit each account with a verified email can use."], ["unverified", "Unverified account", "Credit each account without a verified email can use."], ["global", "Whole server", sharedHint]] as const).map(([k, t, hint]) => {
             const cur = d.settings.speechBudget![k];
             return <div key={k} className="adm-perm-row"><div><div className="t">{t}</div><div className="d">{hint}</div></div><input key={String(cur)} className="field adm-num" inputMode="numeric" aria-label={t} disabled={!owner} defaultValue={cur ?? ""} onBlur={(e) => { const raw = e.target.value.trim(), n = raw === "" ? null : Number(raw); if ((n === null && k === "global") || (n !== null && Number.isFinite(n) && n >= 0)) { if (n !== cur) act(() => call("PATCH", "/api/admin/settings", { speechBudget: { [k]: n } }), "AI voice credit saved"); } else e.target.value = String(cur ?? ""); }} /></div>;
           })}
@@ -587,7 +605,7 @@ export function AdminPanel({ Toggle }: { Toggle: ToggleT }) {
             <input className="field mono" readOnly aria-label="Password reset link" value={resetFor?.url ?? ""} onFocus={(e) => e.target.select()} data-notr />
             <div className="modal-foot">
               <button className="btn" onClick={() => setResetFor(null)}>Close</button>
-              <button className="btn dark" onClick={() => { navigator.clipboard?.writeText(resetFor?.url ?? "").then(() => app.say("Link copied"), () => app.say("Couldn't copy the link")); }}>Copy link</button>
+              <button className="btn dark" onClick={() => void copySay(resetFor?.url ?? "", app.say, "Link copied")}>Copy link</button>
             </div>
           </div>
         </div>

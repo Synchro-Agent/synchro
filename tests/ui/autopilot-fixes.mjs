@@ -1,17 +1,16 @@
 // Autopilot và thẻ Composio trên npm run dev:mock (Chrome ẩn; BASE=… đổi máy, SHOTS=<thư mục> chụp ảnh):
-// - "Một lần, vào lúc đã hẹn" mà để trống ngày: form không lưu, không việc nào chạy ngay; chọn ngày thì lưu đúng giờ.
-// - Việc đang chạy có nút Dừng (trên thẻ việc và trong kết quả); dừng xong ghi "Đã dừng", không báo lỗi. Xóa việc đang
+// - Hẹn "Một lần" mà để trống ngày: tờ việc không lưu, không việc nào chạy ngay; chọn ngày thì lưu đúng giờ.
+// - Việc đang chạy có nút Dừng (ở lần chạy và ở tờ việc); dừng xong ghi "Bạn đã dừng", không báo lỗi. Xóa việc đang
 //   chạy thì hộp hỏi nói rõ lượt đang chạy dừng lại.
-// - Việc một lần đang chờ Chrome: nút gạt vẫn bật, gạt là thôi chờ.
+// - Việc một lần đang chờ Chrome: công tắc vẫn bật, gạt là thôi chờ.
 // - Kết quả của một hành động đã duyệt không có nút "Chạy lại" (nút đó chạy cả việc mẹ).
 // - Cho phép một công cụ mà công cụ báo lỗi: dòng thông báo nói lỗi, không nói "Đã cho phép" trống không.
-// - Không model nào lên được kế hoạch: form báo để người dùng kiểm tra lịch.
+// - Không model nào lên được kế hoạch: tờ việc nói rõ lịch là phỏng đoán, ngày chưa rõ thì để trống.
 // - Đăng nhập Composio bị từ chối: thẻ Composio còn ghi lý do sau khi tải lại trang.
-// - Ô lọc "Mọi việc" đọc được ở mọi bề rộng từ 320px, kể cả khi còn kết quả chưa đọc.
-// - Kết quả có trang web hiện thẻ artifact như trong đoạn chat, không đổ mã HTML ra; bấm thẻ mở khung xem.
-// - Dòng đang mở: nền rê chuột nằm trong góc bo của thẻ, phần mở ra thẳng cột với tên việc.
+// - Danh mục lọc và tên việc đang lọc đọc được ở mọi bề rộng từ 320px, luôn có lối bỏ lọc.
+// - Kết quả có trang web hiện thẻ như trong đoạn chat, không đổ mã HTML ra; bấm thẻ mở khung xem.
 // Những trạng thái máy chủ khó dựng (chờ Chrome, hành động đã duyệt, công cụ lỗi, lý do từ chối) do trang giả đóng vai
-// câu trả lời của API; form, dừng và xóa chạy trên máy chủ thật của bản giả lập. Việc của bài này bị xóa khi xong.
+// câu trả lời của API; tờ việc, dừng và xóa chạy trên máy chủ thật của bản giả lập. Việc của bài này bị xóa khi xong.
 import os from "node:os";
 import path from "node:path";
 import { login, openChrome, sleep } from "../lib/cdp.mjs";
@@ -70,7 +69,7 @@ const click = async (expr, what) => {
 const inside = (root, sel, text) => `[...(${root})?.querySelectorAll(${JSON.stringify(sel)}) ?? []]`
   + `.find((e) => e.textContent.trim().startsWith(${JSON.stringify(text)}) && e.getBoundingClientRect().width > 0)`;
 const byText = (sel, text) => inside("document", sel, text);
-const MODAL = `document.querySelector(".tk-modal")`;
+const PANE = `document.querySelector(".au-read")`;
 const toast = `document.querySelector(".toast")?.textContent ?? ""`;
 const fill = (sel, value) => ev(`(() => { const i = ${sel};
   const proto = i.tagName === "TEXTAREA" ? HTMLTextAreaElement : HTMLInputElement;
@@ -93,37 +92,45 @@ const fakes = async (src) => {
 };
 const openPage = async (tag) => {
   await P("Page.navigate", { url: `${B}/?lan=${tag}#v=autopilot` });
-  if (!(await until(`!!document.querySelector(".tk-top h1")`, 90000))) throw new Error("không mở được Autopilot");
+  if (!(await until(`!!document.querySelector(".au-top h1")`, 90000))) throw new Error("không mở được Autopilot");
+  await until(`!document.querySelector(".au-sk")`, 60000);
   await sleep(500);
 };
-const tab = (name) => click(byText(".tk-tabs [role=tab]", name), "thẻ " + name);
-const job = (title) => byText(".tk-job", title);
+/** 0 là "Hôm nay", 1 là "Mọi việc". */
+const tab = (n) => click(`document.querySelectorAll(".au-top [role=tab]")[${n}]`, "góc nhìn " + n);
+const job = (title) => byText(".au-jr", title);
+const resultRow = (title) => `[...document.querySelectorAll('.au-row[data-go^="run:"]')]
+  .find((e) => e.textContent.includes(${JSON.stringify(title)}))`;
+const btn = (name) => click(inside(PANE, "button", name), name);
+const said = `${PANE}?.innerText ?? ""`;
 
 async function emptyDate() {
   console.log("Hẹn một lần mà để trống ngày");
+  // Tài khoản chưa có việc nào thì trang là màn lần đầu, không có nút Việc mới: thêm sẵn một việc.
+  const other = await api("/api/tasks", { title: LONG, prompt: "Tóm tắt tin.",
+    schedule: { kind: "daily", time: "08:00", tz: "Asia/Ho_Chi_Minh" } });
   await openPage("ngay-trong");
-  await click(byText(".tk-comp .btn", "Tự đặt"), "Tự đặt");
-  await until(`!!${MODAL}`, 5000);
-  await fill(`${MODAL}.querySelector("input.field")`, TITLE);
-  await fill(`${MODAL}.querySelector("textarea")`, "Gửi lời nhắc họp.");
-  await click(`${MODAL}.querySelector(".tk-kind")`, "ô chọn loại lịch");
-  await click(`document.querySelector('.dd-pop [role=option][data-value="at"]')`, "Một lần, vào lúc đã hẹn");
-  await until(`!!${MODAL}.querySelector("input.tk-date")`, 5000);
+  await click(`document.querySelector(".au-top>.btn.dark")`, "Việc mới");
+  await btn("Tự điền từng mục");
+  await fill(`${PANE}.querySelector(".auj-ttl")`, TITLE);
+  await fill(`${PANE}.querySelector(".auj-ed textarea")`, "Gửi lời nhắc họp.");
+  await click(`${PANE}.querySelectorAll(".auj-row>button")[1]`, "dòng Khi nào");
+  await click(inside(PANE, "[role=radio]", "Một lần"), "Một lần");
   await sleep(250);
-  await fill(`${MODAL}.querySelector("input.tk-date")`, "");
-  const save = `${MODAL}.querySelector(".modal-foot .btn.dark")`;
-  await click(save, "Hẹn giờ");
+  await fill(`${PANE}.querySelector("input[type=date]")`, "");
+  await btn("Hẹn giờ");
   ok(await until(`/Hãy chọn ngày và giờ chạy/.test(${toast})`, 5000), "nhắc chọn ngày và giờ chạy", await ev(toast));
   await sleep(1000);
-  ok(await ev(`!!${MODAL}`), "để trống ngày: form vẫn mở, không lưu");
+  ok(await ev(`!!${PANE}.querySelector("input[type=date]")`), "để trống ngày: tờ việc vẫn mở, không lưu");
   ok((await jobs(TITLE)).length === 0, "không có việc nào được tạo hay chạy ngay", await jobs(TITLE));
   await shot("1-ngay-trong");
   const day = new Date(Date.now() + 3 * 86400_000).toISOString().slice(0, 10);
-  await fill(`${MODAL}.querySelector("input.tk-date")`, day);
-  await click(save, "Hẹn giờ");
-  ok(await until(`!${MODAL}`, 8000), "chọn ngày rồi thì lưu được", await ev(toast));
+  await fill(`${PANE}.querySelector("input[type=date]")`, day);
+  await btn("Hẹn giờ");
+  ok(await until(`!!(${job(TITLE)})`, 8000), "chọn ngày rồi thì lưu được, mở ở Mọi việc", await ev(toast));
   const made = (await jobs(TITLE))[0];
   ok(made?.schedule.at?.startsWith(day) && made.enabled && !made.last, "việc chờ đúng ngày đã chọn", made);
+  await api(`/api/tasks/${other.task.id}`, undefined, "DELETE");
 }
 
 async function stopRunning() {
@@ -141,16 +148,12 @@ async function stopRunning() {
   await make();
   ok(await running(), "việc đang chạy");
   await openPage("dung");
-  const row = byText(".tk-item", LONG);
-  await click(`${row}?.querySelector("button")`, "dòng kết quả");
-  const stop = inside(`document.querySelector(".tk-body")`, ".btn", "Dừng");
-  ok(await until(`!!${stop}`, 5000), "kết quả đang chạy có nút Dừng");
+  await click(resultRow(LONG), "lần đang chạy");
+  ok(await until(`!!(${inside(PANE, ".btn", "Dừng")})`, 5000), "lần đang chạy có nút Dừng");
   await shot("2-dang-chay");
-  await click(stop, "Dừng");
+  await btn("Dừng");
   ok(await until(`/Đã dừng/.test(${toast})`, 5000), "báo đã dừng", await ev(toast));
-  ok(await until(`/Bạn đã dừng việc này/.test(document.querySelector(".tk-body")?.textContent ?? "")`, 8000),
-    "kết quả ghi bạn đã dừng việc này, không ghi là lỗi",
-    await ev(`document.querySelector(".tk-body")?.innerText ?? ""`));
+  ok(await until(`/[Bb]ạn đã dừng/.test(${said})`, 8000), "kết quả ghi bạn đã dừng, không ghi là lỗi", await ev(said));
   await shot("3-da-dung");
   const j = (await jobs(LONG))[0];
   ok(j?.last?.status === "stopped", "máy chủ ghi lượt đã dừng", j?.last);
@@ -160,10 +163,12 @@ async function stopRunning() {
   const k = await running();
   ok(k, "chạy việc lần nữa");
   await openPage("xoa");
-  await tab("Việc tự động");
-  ok(await until(`!!${inside(job(LONG), ".tk-acts .btn", "Dừng")}`, 5000), "thẻ việc đang chạy cũng có nút Dừng");
-  await shot("4-the-viec");
-  await click(`(${job(LONG)}).querySelector('.tk-acts .icon-btn')`, "Xóa");
+  await tab(1);
+  await click(job(LONG), "việc đang chạy");
+  ok(await until(`!!(${inside(PANE, ".btn", "Dừng")})`, 5000), "tờ việc đang chạy cũng có nút Dừng");
+  await shot("4-to-viec");
+  await click(`${PANE}.querySelector(".au-da [aria-haspopup=menu]")`, "Thêm");
+  await click(byText(".au-menu .menu-item", "Xóa việc này"), "Xóa việc này");
   ok(await until(`/Lượt đang chạy của việc này dừng lại/.test(document.body.innerText)`, 5000),
     "hộp hỏi nói lượt đang chạy dừng lại");
   await shot("5-hoi-xoa");
@@ -193,7 +198,7 @@ async function faked() {
   const off = await fakes(`{
     "GET /api/tasks": (j) => ({ ...j, tasks: [${JSON.stringify(TASK)}] }),
     "PATCH /api/tasks/gia": () => { window.__sent = true; return { task: ${JSON.stringify(TASK)} }; },
-    "GET /api/autopilot": (j) => ({ ...j, items: [${JSON.stringify(ITEM)}], more: false }),
+    "GET /api/autopilot": (j) => ({ ...j, items: [${JSON.stringify(ITEM)}], stuck: [], more: false }),
     "GET /api/autopilot/proposals": (j) => ({ ...j, proposals: [${JSON.stringify(PROP)}] }),
     "POST /api/autopilot/proposals": () => ({ proposal: { ...${JSON.stringify(PROP)}, status: "failed",
       result: "Không có ghi chú này." } }),
@@ -201,68 +206,80 @@ async function faked() {
       schedule: { kind: "once", at: "", tz: "Asia/Ho_Chi_Minh" }, engine: "chat", approvals: [], needs: [] } }),
   }`);
   await openPage("gia");
-  await click(`${byText(".tk-item", ITEM.title)}?.querySelector("button")`, "kết quả hành động đã duyệt");
-  await until(`!!document.querySelector(".tk-body")`, 5000);
-  ok(await ev(`!${inside(`document.querySelector(".tk-body")`, ".btn", "Chạy lại")}`),
-    "hành động đã duyệt: không có nút Chạy lại");
+  await click(resultRow(ITEM.title), "kết quả hành động đã duyệt");
+  await until(`!!${inside(PANE, "button", "Hỏi tiếp")}`, 5000);
+  ok(await ev(`!${inside(PANE, ".btn", "Chạy lại")}`), "hành động đã duyệt: không có nút Chạy lại");
   await shot("6-hanh-dong-da-duyet");
 
-  await tab("Việc tự động");
-  const sw = `(${job(TASK.title)})?.querySelector(".toggle[role=switch]")`;
-  ok(await until(`${sw}?.getAttribute("aria-checked") === "true"`, 5000), "việc đang chờ Chrome: nút gạt đang bật");
+  await tab(1);
+  await click(job(TASK.title), "việc đang chờ Chrome");
+  const sw = `${PANE}.querySelector(".toggle[role=switch]")`;
+  ok(await until(`${sw}?.getAttribute("aria-checked") === "true"`, 5000), "việc đang chờ Chrome: công tắc đang bật");
   await shot("7-cho-chrome");
   await ev(`(() => { const f = window.fetch; window.fetch = (u, o) => {
     if (o?.method === "PATCH") window.__patch = JSON.parse(o.body); return f(u, o); }; return 1; })()`);
-  await click(sw, "nút gạt");
-  ok(await until(`window.__patch?.enabled === false`, 5000), "gạt nút là tắt, thôi chờ",
+  await click(sw, "công tắc");
+  ok(await until(`window.__patch?.enabled === false`, 5000), "gạt công tắc là tắt, thôi chờ",
     await ev("window.__patch ?? null"));
 
-  await tab("Cần duyệt");
-  await click(byText(".tk-props .btn.dark", "Cho phép"), "Cho phép chạy");
+  await tab(0);
+  await click(`document.querySelector('.au-row[data-go="need:p1"]')`, "đề xuất công cụ");
+  await btn("Cho phép chạy");
   ok(await until(`/công cụ báo lỗi: Không có ghi chú này/.test(${toast})`, 5000), "công cụ lỗi: thông báo nói rõ lý do",
     await ev(toast));
   await shot("8-cong-cu-loi");
 
-  await fill(`document.querySelector(".tk-comp textarea")`, "Nhắc tôi họp vào một hôm khác");
-  await click(byText(".tk-comp .btn", "Lên kế hoạch"), "Lên kế hoạch");
-  ok(await until(`/Hãy kiểm tra lịch chạy/.test(${toast})`, 8000), "không lên được kế hoạch: nhắc kiểm tra lịch",
-    await ev(toast));
-  const day = `${MODAL}?.querySelector("input.tk-date")`;
-  ok(await until(`${day}?.value === ""`, 5000), "lúc chạy chưa rõ: form mở với ô ngày trống",
-    await ev(`${day}?.value ?? null`));
+  await click(`document.querySelector(".au-top>.btn.dark")`, "Việc mới");
+  await fill(`${PANE}.querySelector(".auj-wr textarea")`, "Nhắc tôi họp vào một hôm khác");
+  await btn("Lên kế hoạch");
+  ok(await until(`/Chưa model nào trả lời/.test(${said})`, 8000), "không lên được kế hoạch: nói rõ lịch là phỏng đoán",
+    await ev(said));
+  await click(`${PANE}.querySelectorAll(".auj-row>button")[1]`, "dòng Khi nào");
+  const day = `${PANE}.querySelector("input[type=date]")`;
+  ok(await until(`${day}?.value === ""`, 5000), "lúc chạy chưa rõ: ô ngày để trống", await ev(`${day}?.value ?? null`));
   await shot("9-ngay-chua-ro");
+  await btn("Viết lại");
   await off();
 }
 
 const HTML = ["<!doctype html><html><body>", "<h1>Lumen Coffee</h1>", "</body></html>"].join("\n");
 const WEB = { run: "gia2", task: "gia", title: "Trang quán cà phê (giả)", at: NOW - 9000, read: false, status: "done",
   text: `Trang đây.\n\n<artifact identifier="quan" type="text/html" title="Trang Lumen">\n${HTML}\n</artifact>\n\nXong.` };
-const OTHER = { ...TASK, id: "gia-b", title: "Tin công nghệ buổi sáng (giả)", browser: "auto", wait_since: null };
-const openResults = async (tag) => {
-  await openPage(tag);
-  if (!(await until(`!!document.querySelector(".tk-item")`, 60000))) throw new Error("danh sách kết quả không về");
-};
 const resultFakes = () => fakes(`{
-  "GET /api/tasks": (j) => ({ ...j, tasks: ${JSON.stringify([TASK, OTHER])} }),
-  "GET /api/autopilot": (j) => ({ ...j, more: false,
-    items: ${JSON.stringify([WEB, { ...WEB, run: "gia3", title: "Tin công nghệ (giả)", text: "Ba tin." }])} }),
+  "GET /api/tasks": (j) => ({ ...j, tasks: ${JSON.stringify([TASK])} }),
+  "GET /api/autopilot": (j) => ({ ...j, more: false, stuck: [], items: ${JSON.stringify([WEB])} }),
   "POST /api/autopilot": () => ({ ok: true }),
 }`);
 async function filterWidth() {
-  console.log("Ô lọc kết quả ở mọi bề rộng");
+  console.log("Lọc kết quả ở mọi bề rộng");
   const off = await resultFakes();
-  await openResults("loc");
+  await openPage("loc");
+  if (!(await until(`!!(${resultRow(WEB.title)})`, 60000))) throw new Error("danh sách kết quả không về");
+  const item = (name) => byText(".au-menu .menu-item", name), clear = byText(".au-gr .au-lk", "Bỏ lọc");
   for (const w of [320, 360, 390, 430, 600, 768, 1024, 1440]) {
     await t.size(w, 844, w < 700);
-    await sleep(400);
-    const r = await ev(`(() => { const f = document.querySelector(".tk-filter"), v = f.querySelector(".dd-v");
-      const all = [...document.querySelectorAll(".tk-tabs > *")].map((e) => e.getBoundingClientRect());
-      const box = document.querySelector(".tk-tabs").getBoundingClientRect();
-      return { w: Math.round(f.getBoundingClientRect().width), cut: v.scrollWidth - v.clientWidth,
-        out: all.filter((b) => b.right > box.right + 1 || b.left < box.left - 1).length }; })()`);
-    ok(r.w >= 100 && r.cut <= 0 && !r.out, `${w}px: "Mọi việc" hiện đủ chữ, không gì tràn hàng`, r);
+    // Qua mốc 1024px thanh bên trượt ra: chờ hết nhịp trượt rồi mới đo.
+    await sleep(900);
+    await click(`document.querySelector(".au-gt .icon-btn")`, "nút lọc");
+    await until(`!!(${item("Tất cả kết quả")})`, 5000);
+    await sleep(250);
+    const m = await ev(`(() => { const n = document.querySelector(".au-menu"), b = n.getBoundingClientRect();
+      return { out: b.left < 0 || b.right > innerWidth || b.top < 0 || b.bottom > innerHeight,
+        cut: [...n.querySelectorAll(".menu-item>span")].filter((e) => e.scrollWidth > e.clientWidth + 1).length }; })()`);
+    ok(!m.out && !m.cut, `${w}px: danh mục lọc hiện đủ chữ, nằm trọn trong màn hình`, m);
+    await click(item(TASK.title), "lọc theo việc");
+    ok(await until(`!!(${clear})`, 5000), `${w}px: có nút bỏ lọc`);
+    const r = await ev(`(() => { const h = (${clear}).closest(".au-gr"), n = h.querySelector("[data-notr]");
+      const box = document.querySelector(".au-list").getBoundingClientRect();
+      const all = [...h.children].map((e) => e.getBoundingClientRect()).sort((a, b) => a.left - b.left);
+      return { name: n.textContent, cut: n.parentElement.scrollWidth - n.parentElement.clientWidth,
+        out: all.filter((b) => b.width && (b.right > box.right + 1 || b.left < box.left - 1)).length,
+        over: all.some((b, i) => i && b.left < all[i - 1].right - 1) }; })()`);
+    ok(r.name === TASK.title && r.cut <= 0 && !r.out && !r.over, `${w}px: tên việc đang lọc đủ chữ, không gì tràn`, r);
+    if (w === 320) await shot("11-loc");
+    await click(clear, "Bỏ lọc");
+    ok(await until(`!(${clear})`, 5000), `${w}px: bỏ lọc được`);
   }
-  await shot("11-loc");
   await t.size(1440, 900, false);
   await off();
 }
@@ -270,36 +287,17 @@ async function filterWidth() {
 async function resultCard() {
   console.log("Kết quả có trang web");
   const off = await resultFakes();
-  await openResults("the");
-  await click(`${byText(".tk-item", WEB.title)}?.querySelector("button")`, "dòng kết quả");
-  ok(await until(`!!document.querySelector(".tk-body .art-card")`, 5000), "hiện thẻ artifact");
-  const text = await ev(`document.querySelector(".tk-body .mdx")?.innerText ?? ""`);
+  await openPage("the");
+  await click(resultRow(WEB.title), "dòng kết quả");
+  const card = `${PANE}.querySelector(".auj-out>button")`;
+  ok(await until(`!!${card}`, 5000), "hiện thẻ của trang web");
+  const text = await ev(`${PANE}.querySelector(".mdx")?.innerText ?? ""`);
   ok(!/doctype|<body>/i.test(text) && /Trang Lumen/.test(text) && /Xong\./.test(text),
     "không có mã HTML, chữ trước và sau thẻ còn nguyên", text);
   await shot("12-the-artifact");
-  await click(`document.querySelector(".tk-body .art-card")`, "thẻ artifact");
+  await click(card, "thẻ của trang web");
   ok(await until(`/Trang Lumen/.test(document.querySelector(".art-panel .art-head")?.textContent ?? "")`, 8000),
     "bấm thẻ: mở đoạn chat kèm khung xem artifact");
-  await off();
-}
-
-async function openRow() {
-  console.log("Dòng kết quả đang mở");
-  const off = await resultFakes();
-  await openResults("dong-mo");
-  await click(`document.querySelector(".tk-item .tk-row")`, "dòng đầu");
-  await until(`!!document.querySelector(".tk-item.open .tk-body")`, 5000);
-  await sleep(400);
-  const r = await ev(`(() => { const it = document.querySelector(".tk-item.open");
-    const at = (e) => e.getBoundingClientRect().left;
-    const lit = [...it.querySelectorAll(".tk-line, .tk-row")]
-      .filter((e) => !["rgba(0, 0, 0, 0)", "transparent"].includes(getComputedStyle(e).backgroundColor));
-    return { title: at(it.querySelector(".tk-t b")), body: at(it.querySelector(".tk-body .mdx")), lit: lit.length,
-      card: getComputedStyle(it.parentElement).borderTopLeftRadius,
-      corner: lit.map((e) => getComputedStyle(e).borderTopLeftRadius) }; })()`);
-  ok(Math.abs(r.title - r.body) < 1, "phần mở ra thẳng cột với tên việc", r);
-  ok(r.lit === 1 && r.corner[0] === r.card, "nền rê chuột bo góc như thẻ", r);
-  await shot("13-dong-mo");
   await off();
 }
 
@@ -322,7 +320,7 @@ try {
   await P("Network.setCookie", { name: "synchro_session", value: cookie.split("=")[1], url: B });
   await t.size(1440, 900, false);
   await t.theme("light");
-  for (const part of [emptyDate, stopRunning, faked, filterWidth, resultCard, openRow, composio]) {
+  for (const part of [emptyDate, stopRunning, faked, filterWidth, resultCard, composio]) {
     try { await part(); } catch (e) {
       fail++;
       console.log("  ✗", e.message);

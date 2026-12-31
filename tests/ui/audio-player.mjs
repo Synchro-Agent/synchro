@@ -77,7 +77,7 @@ const chrome = spawn(CHROME, [
 ], { stdio: "ignore" });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let ver;
-for (let i = 0; i < 50 && !ver; i++) {
+for (let i = 0; i < 300 && !ver; i++) {
   await sleep(200);
   const portFile = `${PROF}/DevToolsActivePort`;
   const port = existsSync(portFile) ? readFileSync(portFile, "utf8").split("\n")[0].trim() : "";

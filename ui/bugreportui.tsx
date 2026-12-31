@@ -45,7 +45,7 @@ const osOf = (ua: string) => /iPhone|iPad/.test(ua) ? "iOS" : /Android/.test(ua)
 function techNow(withChat: boolean, build: string): BugTech {
   const ua = navigator.userAgent, h = pageBehind.hash;
   const desk = (window as { synchroDesktop?: { version?: string } }).synchroDesktop;
-  const page = h.startsWith("#c=") ? "chat" : h.startsWith("#v=") ? h.slice(3) : "home";
+  const page = h.startsWith("#c=") ? "chat" : h.startsWith("#v=") ? h.slice(3).split("&")[0] : "home";
   const t: BugTech = {
     page, browser: browserOf(ua), os: osOf(ua), theme: document.documentElement.dataset.theme ?? "", lang: getLang(),
     screen: `${screen.width}×${screen.height} @${Math.round(devicePixelRatio * 100) / 100}x`,

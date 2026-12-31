@@ -4,11 +4,12 @@
 import { useState } from "react";
 import * as I from "../icons";
 import { ColorField } from "../colorpick";
-import { MODEL_NOTE } from "../../shared/speech/data";
+import { MODEL_NOTE, estCredits } from "../../shared/speech/data";
 import { ago, del, fmtNum, post, useItems, usePoll, usePlan, type Item, type Voice } from "./client";
-import { ErrBox, Field, Player, Select, Spin, VoiceAvatar, VoicePicker } from "./parts";
+import { Cost, ErrBox, Field, Player, Select, Spin, VoiceAvatar, VoicePicker, bareVoice } from "./parts";
 import { Head, Wide } from "./shell";
 import type { ToolProps } from "./view";
+import { copySay } from "../copytext";
 
 export function NativeTool({ say, voice: shared }: ToolProps) {
   const plan = usePlan();
@@ -34,7 +35,7 @@ export function NativeTool({ say, voice: shared }: ToolProps) {
     } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   };
   const remove = (it: Item) => { del("items", it.id).then(() => setItems((l) => l?.filter((x) => x.id !== it.id) ?? null)).catch((e: Error) => say(e.message)); };
-  const copy = (s: string) => navigator.clipboard?.writeText(s).then(() => say("Đã sao chép mã nhúng"));
+  const copy = (s: string) => void copySay(s, say, "Đã sao chép mã nhúng");
   return (
     <Wide>
       <Head tool="native" />
@@ -54,10 +55,10 @@ export function NativeTool({ say, voice: shared }: ToolProps) {
           <Field label="Xem trước trình phát">
             <div className="sp-anprev" style={{ color: fg, background: bg }}>
               <span className="sp-anplay" style={{ background: fg, color: bg }}><I.Play size={12} /></span>
-              <span>{title ? <b data-notr>{title}</b> : <b>Nghe bài viết này</b>}<small>{v?.name ? `Giọng ${v.name}` : "Giọng AI"} · ElevenLabs</small></span>
+              <span>{title ? <b data-notr>{title}</b> : <b>Nghe bài viết này</b>}<small>{v?.name ? `Giọng ${bareVoice(v.name)}` : "Giọng AI"} · ElevenLabs</small></span>
             </div>
           </Field>
-          <div className="sp-gen"><span className="sp-muted">≈ {fmtNum(text.length)} credit</span><button className="btn dark sp-go" style={{ marginLeft: "auto" }} disabled={!text.trim() || busy} onClick={go}>{busy ? <Spin /> : <I.Sparkle size={16} />}{busy ? "Đang gửi…" : "Tạo trình phát"}</button></div>
+          <div className="sp-gen"><Cost n={estCredits({ id: model || "eleven_multilingual_v2" }, text)} /><button className="btn dark sp-go" style={{ marginLeft: "auto" }} disabled={!text.trim() || busy} onClick={go}>{busy ? <Spin /> : <I.Sparkle size={16} />}{busy ? "Đang gửi…" : "Tạo trình phát"}</button></div>
           <ErrBox msg={err} />
         </div>
         <div className="sp-card">

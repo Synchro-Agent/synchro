@@ -122,7 +122,7 @@ console.log("3. DeepSeek qua khóa API");
   const rc = step2?.messages.find((m) => m.role === "assistant" && m.tool_calls)?.reasoning_content ?? "";
   ok(t.s === 200 && t.events.some((e) => e.kind === "plan" && /Buoc ds/.test(e.text)) && /^Suy nghĩ của DeepSeek \(giả lập\) về: /.test(rc) && rc.length > 30, "DeepSeek gọi công cụ: suy luận truyền từng đoạn được nối đủ và gửi lại", { s: t.s, rc, text: t.text.slice(0, 160) });
   const e1 = await api("POST", "/api/llm", { model: "deepseek/deepseek-flash", effort: "medium", messages: [{ role: "user", content: "mức vừa" }], skills: true });
-  ok(e1.s === 200 && (await lastBody("deepseek", (b) => JSON.stringify(b.messages ?? b.input ?? "").includes("mức vừa")))?.reasoning_effort === "low", "DeepSeek không có mức Trung bình → hạ về low (không lỗi)");
+  ok(e1.s === 200 && (await lastBody("deepseek", (b) => JSON.stringify(b.messages ?? b.input ?? "").includes("mức vừa")))?.reasoning_effort === "high", "DeepSeek tự coi Trung bình là Cao → gửi high (không lỗi)");
   const pro = await api("POST", "/api/llm", { model: "deepseek/deepseek-v4-pro", messages: media("#media xem đề bài"), skills: true });
   const pb = await lastBody("deepseek", (b) => b.model === "deepseek-v4-pro" && JSON.stringify(b.messages ?? b.input ?? "").includes("#media"));
   // API giả lập trả lỗi 400 nếu V4 Pro nhận ảnh: lượt chạy được là ảnh đã được thay bằng ghi chú cho model.

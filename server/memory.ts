@@ -30,11 +30,27 @@ export const setMemCfg = (uid: string, p: Partial<MemCfg>) => setSetting(`mem:${
 export const listMemory = (uid: string): Mem[] =>
   (t().prepare("SELECT * FROM user_memory WHERE user_id = ? ORDER BY created_at").all(uid) as { id: string; content: string; created_at: number; source: string }[]).map((r) => ({ id: r.id, content: r.content, createdAt: r.created_at, source: r.source }));
 const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+const clean = (s: string) => s.replace(/\s+/g, " ").trim().slice(0, 300);
+/** Người dùng sửa chữ của một mục. Lý do khi chưa sửa được, null khi xong. */
+export function editMemory(uid: string, id: string, text: string): string | null {
+  const content = clean(text), others = listMemory(uid).filter((m) => m.id !== id);
+  if (content.length < 4) return "Mục bộ nhớ quá ngắn. Hãy viết rõ hơn, hoặc xóa mục này.";
+  if (others.some((m) => norm(m.content) === norm(content))) return "Đã có một mục bộ nhớ giống vậy.";
+  const n = t().prepare("UPDATE user_memory SET content = ? WHERE user_id = ? AND id = ?").run(content, uid, id).changes;
+  return n ? null : "Mục này không còn trong bộ nhớ.";
+}
+/** Hoàn tác xóa: thêm lại đúng mục đó, giữ chỗ cũ trong danh sách (thứ tự theo ngày tạo). */
+export function restoreMemory(uid: string, m: { content: string; createdAt: number; source: string }) {
+  const [back] = addMemory(uid, [m.content], ["chat", "import", "manual"].includes(m.source) ? m.source : "manual");
+  if (back && m.createdAt > 0 && m.createdAt < back.createdAt) {
+    t().prepare("UPDATE user_memory SET created_at = ? WHERE user_id = ? AND id = ?").run(m.createdAt, uid, back.id);
+  }
+}
 export function addMemory(uid: string, items: string[], source = "chat"): Mem[] {
   const have = new Set(listMemory(uid).map((m) => norm(m.content)));
   const out: Mem[] = [];
   for (const raw of items) {
-    const content = raw.replace(/\s+/g, " ").trim().slice(0, 300);
+    const content = clean(raw);
     if (content.length < 4 || have.has(norm(content))) continue;
     have.add(norm(content));
     const m = { id: crypto.randomBytes(8).toString("base64url"), content, createdAt: Date.now(), source };

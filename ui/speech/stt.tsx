@@ -9,15 +9,16 @@ import { useApp } from "../store";
 import { liveDraft, useLiveDraft } from "./keep";
 import { PearlOrb, PearlWave } from "../pearlorb";
 import { LANGS, KIND_LABEL, ago, api, del, fmtDur, langLabel, micError, on, post, postForm, saveText, useItems, usePlan, type Item } from "./client";
-import { tr } from "../i18n";
+import { tr, trc } from "../i18n";
 import { lateSave } from "./latesave";
-import { EDIT_IDEAS, STT_MODELS } from "../../shared/speech/data";
-import { Drop, ErrBox, Field, ModelPick, Player, Recorder, Select, Spin, Tabs, Toggle } from "./parts";
+import { EDIT_IDEAS, STT_CREDIT_PER_MIN, STT_MODELS, estMinCredits } from "../../shared/speech/data";
+import { Cost, Drop, ErrBox, Field, ModelPick, Player, Recorder, Select, Spin, Tabs, Toggle, useFileSec } from "./parts";
 import { Chips, Group, Head, Split } from "./shell";
 import type { ToolProps } from "./view";
 import { BulkBar, BulkButton, BulkCheck, bulkRow, useBulk } from "../bulk";
 import { itemActs } from "./audio";
 import { PageBar, usePage } from "../pager";
+import { copySay } from "../copytext";
 
 type W = { t: string; s: number; e: number; k: number; sp: string };
 type Ent = { text: string; entity_type?: string; type?: string };
@@ -84,6 +85,7 @@ export function STT({ say, sub, setSub }: ToolProps) {
   const [recent, setRecent] = useItems(["stt", "live"]);
   const bkS = useBulk(recent ?? [], (x) => x.id);
   const pgS = usePage(recent ?? [], 10);
+  const sec = useFileSec(file);
   const run = async () => {
     setBusy(true); setErr("");
     const fd = new FormData();
@@ -162,8 +164,9 @@ export function STT({ say, sub, setSub }: ToolProps) {
             <div className="sp-urlrow"><input className="sp-input" value={url} onChange={(e) => { setUrl(e.target.value); if (e.target.value) setFile(null); }} placeholder="https://… liên kết tới âm thanh / video" aria-label="Liên kết" /></div>
             <div className="sp-gen">
               <Recorder say={say} label="Ghi âm để chép" onDone={(f) => { setFile(f); setUrl(""); }} />
-              <span className="sp-muted">{STT_MODELS.find((x) => x.id === model)?.name} · tính theo thời lượng âm thanh</span>
-              <button className="btn dark sp-go" style={{ marginLeft: "auto" }} disabled={(!file && !/^https?:\/\//.test(url.trim())) || busy} onClick={run}>{busy ? <Spin /> : <I.Subtitle size={16} />}{busy ? "Đang chép…" : "Chép lời"}</button>
+              <span className="sp-muted">{STT_MODELS.find((x) => x.id === model)?.name}</span>
+              <Cost n={estMinCredits(sec, STT_CREDIT_PER_MIN)} perMin={STT_CREDIT_PER_MIN} />
+              <button className="btn dark sp-go" style={{ marginLeft: "auto" }} disabled={(!file && !/^https?:\/\//.test(url.trim())) || busy} onClick={run}>{busy ? <Spin /> : <I.Subtitle size={16} />}{busy ? "Đang chép…" : <span data-notr>{trc("Chép lời", "nút tạo")}</span>}</button>
             </div>
             <ErrBox msg={err} />
             <div className="sp-sec-h"><b>Bản chép gần đây</b>{(recent?.length ?? 0) > 1 && <span className="sp-card-r"><BulkButton b={bkS} compact /></span>}</div>
@@ -245,7 +248,7 @@ function Transcript({ item, data, say, onClose, onDelete }: { item: Item; data: 
       {data.edited && showEdit ? (
         <div className="sp-edited">
           <p data-notr>{data.edited}</p>
-          <button className="btn" onClick={() => navigator.clipboard?.writeText(data.edited ?? "").then(() => say("Đã sao chép"))}><I.Copy size={16} />Sao chép</button>
+          <button className="btn" onClick={() => void copySay(data.edited ?? "", say, "Đã sao chép")}><I.Copy size={16} />Sao chép</button>
         </div>
       ) : <div className="sp-lines">
         {segs.filter((x) => !find || x.text.toLowerCase().includes(find.toLowerCase())).map((x, i) => (
@@ -326,6 +329,7 @@ function Live({ say, lang, keyterms, onSaved }: { say: (m: string) => void; lang
         <div className={`sp-live-orb ${on_ ? "on" : ""}`}><PearlOrb level={level} active={on_} /></div>
         <PearlWave level={level} active={on_} />
         <b>{on_ ? "Đang nghe…" : st === "opening" ? "Đang mở micro…" : "Bấm micro để bắt đầu"}</b>
+        {!on_ && <Cost n={0} perMin={STT_CREDIT_PER_MIN} />}
         <span className="sp-muted">{on_ ? `${fmtDur(sec)} · Scribe v2 Realtime` : "Scribe v2 Realtime · khóa API không rời máy chủ (token dùng một lần)"}</span>
         <button className={`sp-mic ${on_ ? "on" : ""}`} aria-pressed={on_}
           aria-label={st === "off" ? "Bắt đầu ghi" : "Dừng ghi"} onClick={() => (st === "off" ? void start() : halt())}>
@@ -339,7 +343,7 @@ function Live({ say, lang, keyterms, onSaved }: { say: (m: string) => void; lang
       </div>
       {st === "off" && lines.length > 0 && (
         <div className="sp-gen">
-          <button className="btn" onClick={() => navigator.clipboard?.writeText(lines.join(" ")).then(() => say("Đã sao chép"))}><I.Copy size={16} />Sao chép</button>
+          <button className="btn" onClick={() => void copySay(lines.join(" "), say, "Đã sao chép")}><I.Copy size={16} />Sao chép</button>
           <button className="btn" onClick={clear}><I.Trash size={16} />Xóa</button>
           {!d.saved && <button className="btn dark" onClick={save}><I.Download size={16} />Lưu vào lịch sử</button>}
         </div>
@@ -352,6 +356,7 @@ function Live({ say, lang, keyterms, onSaved }: { say: (m: string) => void; lang
 function Align({ say }: { say: (m: string) => void }) {
   const [file, setFile] = useState<File | null>(null);
   const [text, setText] = useState("");
+  const sec = useFileSec(file);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [words, setWords] = useState<{ t: string; s: number; e: number }[] | null>(null);
@@ -376,7 +381,7 @@ function Align({ say }: { say: (m: string) => void }) {
     <>
       <Drop title="Thả tệp âm thanh hoặc video" sub="Tối đa 100 MB" accept="audio/*,video/*" file={file} onFile={(f) => setFile(f[0])} compact say={say} />
       <Field label="Lời có sẵn" hint="Đúng lời nói trong tệp" htmlFor="al-t"><textarea id="al-t" className="sp-input ta" rows={7} value={text} onChange={(e) => setText(e.target.value)} placeholder="Dán lời thoại, kịch bản hoặc lời bài hát…" /></Field>
-      <div className="sp-gen"><span className="sp-muted">Dùng làm phụ đề karaoke, đồng bộ lời bài hát, căn kịch bản lồng tiếng</span><button className="btn dark sp-go" style={{ marginLeft: "auto" }} disabled={!file || !text.trim() || busy} onClick={go}>{busy ? <Spin /> : <I.Subtitle size={16} />}{busy ? "Đang căn…" : "Căn chỉnh"}</button></div>
+      <div className="sp-gen"><span className="sp-muted">Dùng làm phụ đề karaoke, đồng bộ lời bài hát, căn kịch bản lồng tiếng</span><Cost n={estMinCredits(sec, STT_CREDIT_PER_MIN)} perMin={STT_CREDIT_PER_MIN} /><button className="btn dark sp-go" style={{ marginLeft: "auto" }} disabled={!file || !text.trim() || busy} onClick={go}>{busy ? <Spin /> : <I.Subtitle size={16} />}{busy ? "Đang căn…" : "Căn chỉnh"}</button></div>
       <ErrBox msg={err} />
       {words && (
         <div className="sp-card">

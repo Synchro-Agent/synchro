@@ -22,24 +22,25 @@ ok(info.detail?.includes("TypeError") && !/TypeError/.test(info.text), "lỗi l�
 ok(T.failInfo("Credit balance is too low", (s) => E.isForeign(s, s, "vi")).text === E.FOREIGN_ERR, "lỗi tiếng Anh của hãng trên giao diện tiếng Việt: câu chung");
 for (const raw of ["fetch failed", "spawn claude ENOENT", "", "CLI killed by SIGKILL", "TypeError: x"])
   ok(!/[ăâđêôơư]/i.test(T.failLine(en(T.failInfo(raw).text))), `có bản tiếng Anh: ${raw || "(trống)"}`, en(T.failInfo(raw).text));
+for (const raw of ["529 overloaded_error: Overloaded.", "API: rate_limit_error", "503 Service Unavailable"])
+  ok(T.rawCode(raw), "mã máy không làm tiêu đề, kể cả trên giao diện tiếng Anh: " + raw);
+for (const s of ["Credit balance is too low", quota, "The model stopped after 529 steps."])
+  ok(!T.rawCode(s), "câu đọc được thì giữ: " + s);
 
-console.log("2. Khi nào có nút Chạy lại trên dòng");
-const it = (run, task, status, at, kind = "task") => ({ run, task, status, at, kind });
-const failed = it("r1", "t1", "error", 100);
-ok(T.canRerun(failed, [failed], true), "lần chạy lỗi, việc còn: có nút");
-ok(!T.canRerun(failed, [failed], false), "việc đã xóa: không có nút");
-ok(!T.canRerun(it("r2", "t1", "done", 100), [], true) && !T.canRerun(it("r3", "t1", "running", 100), [], true), "xong / đang chạy: không có nút");
-ok(!T.canRerun(it("n1", "", "error", 100, "notice"), [], true) && !T.canRerun(it("a1", "t1", "error", 100, "action"), [], true), "thông báo / việc đã duyệt: không có nút");
-ok(!T.canRerun(failed, [failed, it("r4", "t1", "running", 200)], true), "đã chạy lại (lần mới hơn đang chạy): nút trên dòng cũ ẩn");
-ok(!T.canRerun(failed, [failed, it("w", "t1", "waiting", 150)], true), "đang chờ Chrome để chạy lần mới: nút ẩn");
-ok(T.canRerun(failed, [failed, it("r5", "t1", "done", 50), it("r6", "t2", "done", 300), it("a2", "t1", "done", 400, "action")], true), "lần cũ hơn, việc khác, việc đã duyệt không làm ẩn nút");
-const gone = { ...it("r7", "t1", "expired", 300), error: T.TOO_OLD }, goneOld = { ...it("r8", "t1", "error", 300), error: T.TOO_OLD };
-ok(T.isExpired(gone) && T.isExpired(goneOld) && !T.isExpired(failed), "kết quả quá cũ (cả dòng cũ còn ghi status error) là hết hạn, không phải lỗi");
-ok(!T.canRerun(gone, [gone], true), "kết quả quá cũ: không có nút Chạy lại");
+console.log("2. Kết quả đang mở: khi nào có nút Chạy lại");
+// Lần chưa xong nào còn cần người dùng thì máy chủ quyết (stuckRuns, tests/api/autopilot-needs.test.mjs).
+ok(T.canRunAgain({ status: "error", kind: "task" }) && T.canRunAgain({ status: "done", kind: "task" }),
+  "lần đã kết thúc: có nút");
+ok(!T.canRunAgain({ status: "running" }) && !T.canRunAgain({ status: "waiting" }), "đang chạy, đang chờ: không có nút");
+ok(!T.canRunAgain({ status: "error", kind: "notice" }) && !T.canRunAgain({ status: "done", kind: "action" }),
+  "thông báo, việc đã duyệt: không có nút");
+ok(T.isExpired({ status: "expired" }) && T.isExpired({ status: "error", error: T.TOO_OLD })
+  && !T.isExpired({ status: "error", error: "fetch failed" }),
+"kết quả quá cũ (cả dòng cũ còn ghi status error) là hết hạn, không phải lỗi");
 ok(Object.prototype.hasOwnProperty.call(D.VI2EN, T.TOO_OLD) && Object.prototype.hasOwnProperty.call(D.VI2EN, T.NO_REASON) && Object.prototype.hasOwnProperty.call(D.VI2EN, "Kết quả đã quá cũ, không còn lưu"), "có bản tiếng Anh cho câu hết hạn và câu không rõ lý do");
 
 console.log("3. Chữ trên giao diện (cách hiện trên dòng và phần mở ra: tests/ui/autopilot-offline.mjs)");
-for (const s of ["Lỗi", "Chạy lại", "Chi tiết kỹ thuật"]) ok(Object.prototype.hasOwnProperty.call(D.VI2EN, s), `có bản tiếng Anh: ${s}`);
+for (const s of ["Chưa xong: {why}", "Chạy lại", "Xem nguyên văn lỗi"]) ok(Object.prototype.hasOwnProperty.call(D.VI2EN, s), `có bản tiếng Anh: ${s}`);
 
 console.log(`\n${pass}/${pass + fail} đạt`);
 process.exit(fail ? 1 : 0);

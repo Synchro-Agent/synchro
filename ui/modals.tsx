@@ -79,6 +79,7 @@ export function LogoutConfirm({ localOnly, flush, onCancel, onOk }: { localOnly:
       </label>
       {!clear && <p style={note}>Dữ liệu của tài khoản này vẫn được giữ trên thiết bị cho lần đăng nhập sau.</p>}
       {clear && <p style={note}>Đoạn chat, dự án và bản nháp của tài khoản này được xóa khỏi trình duyệt. Đăng nhập lại thì tải về từ máy chủ.</p>}
+      {clear && <p style={note}>Giao diện và giọng đọc bạn đã chọn được giữ lại.</p>}
       {clear && localOnly > 0 && <p style={note}>
         Phiên Code chỉ lưu trên thiết bị này (chưa bật Đồng bộ phiên ở Cài đặt của Levitate) cũng sẽ bị xóa.</p>}
       {clear && left > 0 && <p role="alert" style={{ ...note, color: "var(--danger,#c4453c)" }}>Một số đoạn chat hoặc phiên Code chưa lên được máy chủ (mất mạng hoặc máy chủ lỗi). Xóa bây giờ sẽ mất phần đó. Bỏ chọn ô trên để giữ lại trên thiết bị này.</p>}
@@ -252,7 +253,7 @@ export function UploadModal({ onClose, onFiles, onConverted }: { onClose: () => 
 }
 
 export function ShortcutsModal({ onClose }: { onClose: () => void }) {
-  const rows: [string, string][] = [["Đoạn chat mới", "⇧⌘O"], ["Tìm kiếm đoạn chat", "⌘K"], ["Mở/đóng thanh bên", "⌘."], ["Mở cài đặt", "⇧⌘,"], ["Phím tắt", "⌘/"], ["Xuống dòng trong tin nhắn", "⇧⏎"], ["Đóng hộp thoại / menu", "Esc"]];
+  const rows: [string, string][] = [["Đoạn chat mới", "⇧⌘O"], ["Tìm kiếm đoạn chat", "⌘K"], ["Mở/đóng thanh bên", "⌘."], ["Mở cài đặt", "⇧⌘,"], ["Tải tệp lên", "⌘U"], ["Phím tắt", "⌘/"], ["Xuống dòng trong tin nhắn", "⇧⏎"], ["Đóng hộp thoại / menu", "Esc"]];
   return (
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="modal sy-modal sy-keys">
@@ -297,6 +298,7 @@ export function Settings({ onClose, theme, setTheme, initial = "General", onTab 
     ...(feat?.skills !== false ? [["Skill Hub", <I.Plugins key="pl" />] as [string, React.ReactNode]] : []),
     ...(feat?.connectors !== false || waits
       ? [["Connectors", <I.Connectors key="cn" />] as [string, React.ReactNode]] : []),
+    ["Extension", <I.AppWindow key="ex" />],
   ];
   // Tìm theo tên mục và từng dòng cài đặt (settingsindex.ts), cả chữ gốc lẫn chữ đang hiện. Dòng khớp hiện ngay dưới mục, bấm là tới đúng chỗ.
   const names = [...items, ...custom].map(([n]) => n);

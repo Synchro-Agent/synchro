@@ -56,6 +56,7 @@ const NEEDS_TOOL_EXT = /\.(heic|heif|doc|xls|ppt|rtf)$/i;
 // raw (Synchro Code): nhận mọi loại tệp; tệp không trích được nội dung vẫn được lưu kèm một dòng ghi chú cho model.
 // Các lần đọc đang chạy theo nội dung tệp: cùng một tệp gửi lại khi lần trước chưa xong (bấm Thử lại sau khi khung soạn hết giờ chờ, tệp ghi âm
 // đang chép lời) thì chờ lần đó xong rồi lấy kết quả đã lưu, không đọc / chép lời lần nữa (chép lời tốn credit giọng nói).
+const IMAGE_NAME = /\.(png|jpe?g|gif|webp|heic|heif)$/i;
 const inflight = ((globalThis as unknown as { __synchroFileInflight?: Map<string, Promise<void>> }).__synchroFileInflight ??= new Map());
 
 // signal: yêu cầu tải lên của người gửi; người gửi bỏ đi thì các việc còn đang chờ lượt (chép lời, OCR, Office cũ) rời hàng và không chạy.
@@ -91,6 +92,13 @@ async function processSrc(src: Src, name: string, uid: string, o: Opts): Promise
   const { size, id } = src;
   if (size === 0 && !o.raw) throw new FileError(`"${name}" là tệp rỗng.`);
   if (size > MAX_FILE_BYTES) throw new FileError(`"${name}" vượt quá giới hạn ${MAX_FILE_BYTES / 1024 / 1024}MB.`);
+  // Đuôi ảnh mà ruột không phải ảnh: nhận vào thì thẻ tệp là một tấm hình vỡ và model đọc nhầm loại tệp.
+  if (!o.raw && IMAGE_NAME.test(name)) {
+    const kind = await (src.buf ? detectKind(src.buf, name) : bigKind(src.file, name)).catch(() => "");
+    if (!kind.startsWith("image/")) {
+      throw new FileError(`"${name}" mang đuôi ảnh nhưng nội dung không phải ảnh. Hãy kiểm tra lại tệp.`);
+    }
+  }
   checkQuota(uid, size);
   await mkdir(DIR, { recursive: true });
   try {
@@ -168,6 +176,15 @@ export async function storedPath(id: string, uid: string): Promise<{ file: strin
   const file = path.join(DIR, id + ".bin");
   try { return { file, size: (await stat(file)).size }; } catch { return null; /* tệp đã xóa */ }
 }
+
+/** Phần chữ đã đọc được của một tệp, để người gửi xem lại sau khi tải lại trang. Tệp chỉ có hình thì chữ rỗng. */
+export async function fileText(id: string, uid: string): Promise<{ text: string; cut: boolean } | null> {
+  const rec = await storedRec(id, uid);
+  if (!rec) return null;
+  const all = rec.raw ? "" : textOf(rec);
+  return { text: all.slice(0, VIEW_CHARS), cut: all.length > VIEW_CHARS };
+}
+const VIEW_CHARS = 400_000;
 
 // Tài liệu lớn: các đoạn được embed ở nền (lần đầu tệp được hỏi tới), các lần sau chọn đoạn bằng BM25 + nghĩa (RRF). Tệp lưu theo nội dung
 // (id = sha1) nên vector dùng chung cho mọi người có tệp (không gắn với người trả tiền: xóa tài khoản một người không mất vector của người khác).

@@ -11,11 +11,13 @@ import { getLang, tf, tr, trCx, useLangReady, locale } from "./i18n";
 import { resetAt } from "./resetfmt";
 import { FileCard } from "./fileicon";
 import type { useFileMenu } from "./filemenu";
+import { answerText } from "./copytext";
 import { stripAppliedNotes } from "../shared/turnctx";
 import { Boundary } from "./ui";
 import { chatError, isForeign } from "../shared/chaterror";
 import { ModelLogo } from "./brands";
 import { lazyView } from "./lazy";
+import { growBox } from "./growbox";
 import { answerAsk } from "./codesync";
 import { ConnCards, doing, PlanCard, stepsOf, Tick, WorkParts, WorkStatus, WorkSummary } from "./worklog";
 import { CiteCtx, SourceChips } from "./cites";
@@ -262,6 +264,7 @@ function SentPicks({ pick }: { pick: Msg["pick"] }) {
   </span>)}</div>;
 }
 // Một tin của đoạn chat. memo: mỗi khung hình chữ đang chảy chỉ vẽ lại tin cuối; đoạn chat dài không phải dựng lại toàn bộ tin nhắn.
+const growRef = (el: HTMLTextAreaElement | null) => { if (el) growBox(el); };
 const MsgRow = memo(function MsgRow({ m: raw, i, last, busy, mark, art, inl, fileActive, copied, speaking, chatId, cx,
   pending }: {
   // lang: đổi ngôn ngữ thì dòng tin đã memo cũng dịch lại các nút và lời báo.
@@ -300,7 +303,8 @@ const MsgRow = memo(function MsgRow({ m: raw, i, last, busy, mark, art, inl, fil
         <SentPicks pick={m.pick} />
         {ed === null ? <div className="user-msg"><UserText text={m.text} /></div> : (
           <div className="u-edit">
-            <textarea autoFocus rows={Math.min(10, ed.split("\n").length + 1)} value={ed} aria-label={tr("Sửa tin nhắn")} onChange={(e) => setEd(e.target.value)} onFocus={(e) => e.target.setSelectionRange(e.target.value.length, e.target.value.length)}
+            <textarea autoFocus rows={1} ref={growRef} value={ed} aria-label={tr("Sửa tin nhắn")}
+              onChange={(e) => { setEd(e.target.value); growBox(e.target); }} onFocus={(e) => e.target.setSelectionRange(e.target.value.length, e.target.value.length)}
               onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); e.nativeEvent.stopImmediatePropagation(); setEd(null); } else if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); saveEd(); } }} />
             {!last && <div className="u-edit-n">{tr("Các tin phía sau sẽ được thay bằng câu trả lời mới.")}</div>}
             <div className="u-edit-a"><button className="btn" onClick={() => setEd(null)}>{tr("Hủy")}</button><button className="btn dark" disabled={!ed.trim() || busy} onClick={saveEd}>{tr("Gửi lại")}</button></div>
@@ -378,7 +382,8 @@ const MsgRow = memo(function MsgRow({ m: raw, i, last, busy, mark, art, inl, fil
         ) : null}
         {m.done && !m.failed && (
           <div className="actions in">
-            <button className="icon-btn" onClick={() => cx.current!.copy(key, m.text)} aria-label="Sao chép">
+            <button className="icon-btn" onClick={() => cx.current!.copy(key,
+              answerText(m.text, (id) => arts.map.get(id)?.findLast((v) => v.title)?.title))} aria-label="Sao chép">
               <CopyGlyph on={copied} size={16} /></button>
             <button className={`icon-btn ${speaking ? "like-on" : ""}`} onClick={() => cx.current!.speak(key, m.text)} aria-label="Đọc to"><I.Speaker size={16} /></button>
             <button className={`icon-btn ${m.like === 1 ? "like-on" : ""}`} onClick={() => cx.current!.like(i, 1)} aria-label="Hữu ích" aria-pressed={m.like === 1}><I.ThumbUp size={16} /></button>
@@ -596,8 +601,13 @@ export const ChatThread = memo(function ChatThread({ busy, copied, speaking, mod
   useEffect(() => {
     const el = threadRef.current, inner = el?.firstElementChild;
     if (!el || !inner) return;
-    const ro = new ResizeObserver(() => follow(el));
+    const ro = new ResizeObserver(() => {
+      follow(el);
+      // Khung cao lên hay nội dung co lại mà không sinh sự kiện cuộn: đã thấy hết thì nút "cuộn xuống" không còn việc.
+      if (el.scrollHeight - el.scrollTop - el.clientHeight <= 6) { stick.current = true; setShowDown(false); }
+    });
     ro.observe(inner);
+    ro.observe(el);
     return () => ro.disconnect();
   }, [chat?.id]);
 

@@ -42,6 +42,22 @@ ok(/w:w="11906"/.test(doc) && /w:h="16838"/.test(doc), "khổ A4");
 const empty = await JSZip.loadAsync(await M.blocksToDocx([], "x"));
 ok(!!empty.file("word/document.xml"), "tài liệu rỗng vẫn tạo được tệp");
 
+console.log("1b. Công thức do trình duyệt gửi lên");
+{
+  const r = (t) => ["m:r", null, ["m:t", null, t]];
+  const xmlOf = async (run) => (await JSZip.loadAsync(await M.blocksToDocx([{ k: "p", runs: [run] }], "x")))
+    .file("word/document.xml").async("string");
+  const good = await xmlOf({ t: "x^2", d: 1, m: [["m:sSup", null, ["m:e", null, r("x<y")], ["m:sup", null, r("2")]]] });
+  ok(/<m:oMathPara><m:oMath><m:sSup>/.test(good) && /x&lt;y/.test(good) && !/x\^2/.test(good),
+    "thành phương trình Word, chữ được thoát ký tự", good);
+  let deep = r("x");
+  for (let i = 0; i < 200; i++) deep = ["m:e", null, deep];
+  for (const [name, m] of [["thẻ lạ", [["w:instrText", null, "x"]]], ["lồng quá sâu", [deep]], ["không phải cây", "x"]]) {
+    const xml = await xmlOf({ t: "GIU-LAI", m });
+    ok(/GIU-LAI/.test(xml) && !/oMath|instrText/.test(xml), `${name}: giữ công thức dạng chữ`, xml);
+  }
+}
+
 console.log("2. Nhúng font khi xuất PNG");
 const css = `/* vietnamese */\n@font-face { font-family: 'Inter'; src: url(https://fonts.gstatic.com/s/inter/vi.woff2) format('woff2'); unicode-range: U+0102-0103, U+1EA0-1EF9; }\n/* cyrillic */\n@font-face { font-family: 'Inter'; src: url(https://fonts.gstatic.com/s/inter/cy.woff2) format('woff2'); unicode-range: U+0400-045F; }\n/* latin */\n@font-face { font-family: 'Inter'; src: url(https://fonts.gstatic.com/s/inter/la.woff2) format('woff2'); unicode-range: U+0000-00FF; }\n`;
 const asked = [];

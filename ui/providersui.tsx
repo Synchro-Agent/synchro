@@ -17,6 +17,7 @@ import { CliUpdates } from "./cliupdateui";
 import { getLang } from "./i18n";
 import { resetClock } from "./resetfmt";
 import { Spinner } from "./spinner";
+import { copyText, NO_COPY } from "./copytext";
 
 type Cli = "claude" | "codex" | "agy" | "grok";
 type Login = {
@@ -226,7 +227,11 @@ function PlanPane({ v, admin, plan }: { v: PlanVendor; admin: boolean; plan: Ret
     try { await call("POST", `${base}/use-api`, { on }); await load(true); await refreshModels(); app.say(on ? `${v.name} now uses the shared API key until your plan resets` : `${v.name} is back on your plan`); }
     catch (e) { app.say((e as Error).message); } finally { setBusy(""); }
   };
-  const copy = (t: string) => { navigator.clipboard?.writeText(t).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }).catch(() => {}); };
+  const copy = (t: string) => void copyText(t).then((ok) => {
+    if (!ok) return app.say(NO_COPY);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
+  });
 
   const mine = models.providers.find((x) => x.plan?.cli === v.cli)?.plan?.models ?? [];
   const hasApi = !!st?.apiModel;
@@ -297,7 +302,7 @@ function PlanPane({ v, admin, plan }: { v: PlanVendor; admin: boolean; plan: Ret
                 <span>Use the code from the page you just opened. Each time you press Sign in, a new link is created and older codes stop working.</span>
                 <form className="pv-paste" onSubmit={(e) => { e.preventDefault(); submit(); }}>
                   <input className="field" autoComplete="off" spellCheck={false}
-                    placeholder="Paste the code from the sign-in page" value={code}
+                    placeholder="Paste the code here" aria-label="Paste the code from the sign-in page" value={code}
                     onChange={(e) => setCode(e.target.value)} disabled={busy === "code"} autoFocus />
                   <button type="submit" className="btn dark" disabled={!code.trim() || busy === "code"}>{busy === "code"
                     ? <><Spinner className="api-spin" />Checking…</> : "Continue"}</button>
@@ -323,9 +328,11 @@ function VendorItem({ v, admin, api, apiState, setApi }: { v: Vendor; admin: boo
   const plan = usePlan(v);
   // Mở sẵn hãng người dùng vừa chọn ở thẻ làm quen của trang chủ.
   const [open, setOpen] = useState(() => { try { if (sessionStorage.getItem("pv-open") !== v.id) return false; sessionStorage.removeItem("pv-open"); return true; } catch { return false; } });
-  // Hãng chỉ có khóa API: mở ra là thấy luôn phần khóa API.
-  const [mode, setMode] = useState<"plan" | "api" | null>(v.cli ? null : "api");
+  const [picked, setMode] = useState<"plan" | "api" | null>(null);
   const st = plan.st, flow = plan.login?.startedAt ?? 0;
+  // Chưa chọn cách nào: gói đã đăng nhập (hay chỉ có một cách dùng) thì mở thẳng phần gói, thấy ngay model và nút đăng
+  // xuất, không đứng ở "Đăng nhập bằng gói" như chưa đăng nhập.
+  const mode = picked ?? (!v.cli ? "api" : !admin || st?.loggedIn ? "plan" : null);
   // Còn lượt đăng nhập đang chờ từ trước khi tải lại trang hay đổi mục Cài đặt: mở sẵn đúng chỗ đó. Sau đó người dùng
   // thu gọn thì để yên.
   useEffect(() => { if (flow) { setOpen(true); setMode("plan"); } }, [flow]);
@@ -336,7 +343,7 @@ function VendorItem({ v, admin, api, apiState, setApi }: { v: Vendor; admin: boo
     <div className={`api-card pv-vendor ${open ? "open" : ""}`} data-vendor={v.id}>
       <button className="pv-vendor-h" aria-expanded={open} onClick={() => {
         setOpen(!open);
-        if (open) setMode(flow ? "plan" : v.cli ? null : "api");
+        if (open) setMode(flow ? "plan" : null);
       }}>
         <span className="api-mark" aria-hidden data-notr><BrandLogo id={v.id} size={20} /></span>
         <span className="api-meta">

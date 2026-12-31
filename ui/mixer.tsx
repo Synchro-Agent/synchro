@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { isAway } from "./clickaway";
 import * as I from "./icons";
 import { Dropdown } from "./listbox";
-import { locale, tr } from "./i18n";
+import { locale, tr, trc } from "./i18n";
 import { compactHistory, estimateContext, type CtxBlock } from "./llm";
 import { chatHistory, mixExtra } from "./history";
 import { fileText } from "./filestate";
@@ -116,7 +116,7 @@ export function ContextMixer({ chat, studio, recentSkills, busy, onChange, say }
       </button>
       {open && (
         <div className="cx-pop" role="dialog" aria-label={tr("Bàn trộn ngữ cảnh")}>
-          <div className="cx-h"><b>{tr("Ngữ cảnh của lượt tiếp theo")}</b><span>{tr("Ước tính")} ≈ <b data-notr>{total.toLocaleString(locale())}</b> token</span></div>
+          <div className="cx-h"><b>{tr("Ngữ cảnh của lượt tiếp theo")}</b><span>{tr("Ước tính")} ≈ <b data-notr>{total.toLocaleString(locale())}</b> {trc("token", "số đếm")}</span></div>
           {hot && <div className="cx-hot"><I.Alert size={16} /><span>{tr("Ngữ cảnh đã lớn: trả lời chậm hơn và tốn hơn. Nén lịch sử để gọn lại.")}</span></div>}
           {!est ? <div className="cx-load"><Spinner className="art-spin sm" /></div>
             : TIER.map(([tier, name, hint]) => (

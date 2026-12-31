@@ -5,7 +5,7 @@ import { askedBack, AUTO, autoEffort, routeModel, type RouteInput } from "./rout
 import { can, canModel, modelDeniedMsg, permsOf, type UserRow } from "./authstore";
 import { agentSystem, agentTools, anthropicAgent, mockAgent, ModelError, openaiAgent, PlanRefused, responsesAgent,
   runAgent, runPlanAgent, type AgentEvent, type ExtraTool, type InboxWake } from "./agentcore";
-import { clampEffort, effortCap, isEffort, legacyModel, splitKey } from "../shared/catalog";
+import { clampEffort, effortCap, EFFORTS, isEffort, legacyModel, splitKey } from "../shared/catalog";
 import { catalog, shownModels, pickDefault, resolveModel } from "./providers";
 import { agentBlock, apiModelName, planModelName, SUB, subCli } from "./ai/subs";
 import { CODE_AGENT } from "../shared/codemodels";
@@ -106,7 +106,8 @@ export async function pickAgentModel(user: UserRow, picked: unknown, messages: M
     }
   }
   // Nỗ lực "Tự động": theo độ khó của việc (code luôn ít nhất mức vừa).
-  const want = wanted === "auto" ? (() => { const e = autoEffort(ask); return e === "low" ? "medium" : e; })() : wanted;
+  const want = wanted === "auto" ? (() => { const e = autoEffort(ask); return e === "low" ? "medium" : e; })()
+    : auto && wanted === "ultra" ? "max" : wanted; // Tự động chọn model không có "ultra" (AUTO_EFFORTS)
   const out = await finishPick(user, model, want);
   return "error" in out ? out : { ...out, ...(auto ? { auto } : {}), ...(swapped ? { swapped } : {}) };
 }
@@ -124,7 +125,9 @@ async function finishPick(user: UserRow, model: string, want: unknown): Promise<
   if (!plan && !canModel(user, model)) return { error: modelDeniedMsg(user, model), status: 403 };
   const target = plan ? null : await resolveModel(model);
   if (!plan && !target) return { error: "Model này không còn dùng được (khóa API của nhà cung cấp đã bị gỡ). Hãy chọn model khác.", status: 400 };
-  const effort = isEffort(want) ? clampEffort(want, effortCap(permsOf(user).effort, model), target ? target.kind : "anthropic") : undefined;
+  // Model của gói: chỉ áp giới hạn quản trị viên ở đây, hạ theo các mức model nhận là việc của ai/subs.ts.
+  const effort = isEffort(want)
+    ? clampEffort(want, effortCap(permsOf(user).effort, model), target ? target.kind : [...EFFORTS]) : undefined;
   // Hạn mức chi phí chỉ áp cho khóa API (gói tính vào hạn mức của chính gói).
   const over = plan ? null : overLimit(user, "code");
   if (over) return { error: over, status: 429, usageLimit: true };

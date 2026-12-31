@@ -181,7 +181,12 @@ export function ingestFile(f: File, onError?: (m: string) => void, o: { raw?: bo
         else if (!thumb && !o.raw) serverExtract(f).then((t) => { if (t) { text.set(key, t); emit(); } }).catch(() => {});
         set(key, { state: "ready", pct: 100, id: j.id, large: j.large, tokens: j.tokens });
         if (j.note) onError?.(j.note);
-      } else { const m = j.error || `Lỗi ${x.status} khi xử lý "${key}"`; set(key, { state: "error", pct: 0, error: m }); onError?.(m); }
+      } else {
+        const m = j.error || `Lỗi ${x.status} khi xử lý "${key}"`;
+        // Máy chủ không nhận nội dung này: ảnh thu nhỏ dựng từ nó cũng là hình vỡ.
+        if (x.status === 422) meta.set(key, { ...meta.get(key), thumb: undefined });
+        set(key, { state: "error", pct: 0, error: m }); onError?.(m);
+      }
       done();
     };
     x.onerror = () => { const m = `Không tải được "${key}" lên server`; set(key, { state: "error", pct: 0, error: m }); onError?.(m); done(); };

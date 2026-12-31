@@ -108,6 +108,16 @@ try {
     );
   });
 
+  console.log("1b. Thiết bị kia đang mở, không ai chạm vào: tin mới tự hiện sau vài giây");
+  await world(["a", "b"], async (w) => {
+    await seed(w, w.a, w.b);
+    await w.a.run("ask", "1", w.id, "tin A");
+    await until(() => has(w.server(), "tin A"));
+    const from = Date.now();
+    const seen = await until(async () => has(await chatOn(w.b, w.id), "tin A"), 12_000);
+    ok(seen, "B thấy tin của A trong 12 giây mà không cần bấm gì", Date.now() - from);
+  });
+
   console.log("2. Mất mạng rồi có lại, theo từng thứ tự");
   await world(["a", "b"], async (w) => {
     await seed(w, w.a, w.b);

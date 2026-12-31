@@ -259,5 +259,21 @@ console.log("7. Dừng, hết lượt lúc Chrome mất mạng");
   const n = ext(R, "u", "dw", "web", { lanes: 2 });
   ok(await p === "lỗi 410" && !n.of("call").length, "lượt hết khi còn đợi nối lại: thao tác không chạy muộn", n.got);
 }
+console.log("Hoạt động gần đây");
+{
+  const R = createRelay();
+  const w = ext(R, "u", "dw", "web"), d = ext(R, "u", "dd", "desktop");
+  w.say({ t: "act", s: "web", kind: "navigate", label: "https://a.test" });
+  d.say({ t: "act", s: "task", kind: "click", label: "Gửi" });
+  let log = R.info("u").log;
+  ok(log.map((x) => `${x.s}:${x.d}:${x.label}`).join() === "task:dd:Gửi,web:dw:https://a.test", "mới nhất đứng đầu, ghi rõ làn", log);
+  for (let i = 0; i < 30; i++) w.say({ t: "act", s: "web", kind: "click", label: `n${i}` });
+  log = R.info("u").log;
+  ok(log.length === 12 && log[0].label === "n29", "chỉ giữ vài thao tác gần nhất", log.length);
+  ok(!R.info("khác").log.length, "tài khoản khác không thấy");
+  R.kick("u", "dw");
+  ok(!R.info("u").log.some((x) => x.d === "dw"), "gỡ trình duyệt thì quên luôn thao tác của nó");
+}
+
 console.log(`\n${pass} đạt, ${fail} lỗi`);
 process.exit(fail ? 1 : 0);

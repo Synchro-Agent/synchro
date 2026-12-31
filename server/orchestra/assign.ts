@@ -161,6 +161,28 @@ export function reviewerFor(pool: Member[], team: Team, staff: string[], surface
   return reviewer(all, boss, !!team.locked, best);
 }
 
+/**
+ * Người duyệt bài do chính quản lý làm: trưởng nhóm, hoặc (trưởng nhóm cũng là người làm) một thành viên đủ sức khác.
+ * null: nhóm không còn ai khác đọc được.
+ */
+export function otherReader(pool: Member[], team: Team, by: string, surface?: OrchSurface): string | null {
+  if (team.boss !== by) return team.boss;
+  const boss = pool.find((m) => m.key === by);
+  const all = pool.filter((m) => usable(m) && (surface === "code" || !m.codeOnly));
+  const k = boss && reviewer(all, boss, !!team.locked);
+  return k && k !== by ? k : null;
+}
+
+/** Trưởng nhóm không lập được kế hoạch (gói hết hạn mức, treo): model mạnh kế tiếp cùng cách trả tiền, không tự chuyển từ
+ * gói của người dùng sang khóa API chung. null: người dùng đã chọn trưởng nhóm, hoặc không còn ai đủ sức. */
+export function nextLead(pool: Member[], team: Team, o: TeamOpts = {}): Team | null {
+  const was = pool.find((m) => m.key === team.boss);
+  if (team.locked || !was) return null;
+  const rest = pool.filter((m) => m.key !== was.key && (!was.cli || (!!m.cli && m.cli !== was.cli)));
+  const next = pickTeam(rest, undefined, false, { ...o, level: was.level });
+  return next && (rest.find((m) => m.key === next.boss)?.level ?? 0) >= Math.max(1, was.level - 1) ? next : null;
+}
+
 type TaskShape = Pick<PlanTask, "needs" | "role" | "size">;
 /** Phần lớn hay khó: cần ít nhất hạng mạnh. */
 const isHard = (t: TaskShape) => BAND[t.role][t.size][0] >= 2;

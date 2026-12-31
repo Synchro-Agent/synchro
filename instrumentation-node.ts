@@ -97,7 +97,8 @@ function primaryDuties(noteBoot: (detail?: string) => void, onDrain: (f: () => v
       });
       // Giọng của tài khoản đã xóa mà lần xóa trên ElevenLabs bị lỗi: thử lại mỗi giờ.
       let voicePurgeAt = 0;
-      onTick("voice-purge", (now) => { if (now - voicePurgeAt < 3_600_000) return; voicePurgeAt = now; void import("./server/speechapi").then((m) => m.retryVoicePurges()).catch((e) => console.error("[speech]", e)); });
+      onTick("voice-purge", (now) => { if (now - voicePurgeAt < 3_600_000) return; voicePurgeAt = now; void import("./server/speechapi").then((m) => m.retryVoicePurges()).catch((e) => console.error("[speech]", e));
+        void import("./server/speechdict").then((m) => m.retryDictPurges()).catch((e) => console.error("[speech]", e)); });
       // Bộ nhớ của máy chủ: một dòng [timing] mem mỗi 30 phút (cả lần đầu ngay khi khởi động) để thấy nó có lớn dần không.
       const { sampleMem } = await import("./server/memstat");
       let memAt = 0;

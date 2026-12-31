@@ -6,6 +6,7 @@ import "server-only";
 import fs from "node:fs";
 import path from "node:path";
 import type { PluginDef } from "./plugins";
+import { conceptsIn, HAS_VI, isFiller, looksVi, VI_SYLLABLE } from "./skillroute";
 
 // closed: giấy phép đóng, không cài; alt: thư viện mở thay thế (id trong danh mục). github: repo mở thêm từ GitHub để thay thư viện đóng (altFor).
 // studios: D4 — mục Artifacts (docs/slides/design) do bộ phân loại bằng model xếp sẵn lúc đồng bộ (sync-claude-directory.mjs), theo tên skill.
@@ -119,28 +120,90 @@ const VI_TERMS: [string, string[]][] = [
   ["nhan su", ["hr", "human resources"]], ["tuyen dung", ["recruit", "hiring"]], ["ban hang", ["sales"]], ["tiep thi", ["marketing"]], ["khach hang", ["customer"]], ["du lieu", ["data"]],
   ["lap trinh", ["code", "coding", "programming"]], ["kiem thu", ["test"]], ["bao mat", ["security"]], ["dich thuat", ["translat"]], ["am thanh", ["audio"]], ["giong noi", ["voice", "speech"]],
   ["hoc tap", ["learning", "study"]], ["giao duc", ["education"]], ["y te", ["health", "medical"]], ["nghien cuu", ["research"]], ["lich", ["calendar", "schedule"]], ["cuoc hop", ["meeting"]], ["bien ban", ["meeting minutes", "minutes"]],
+  ["thoi tiet", ["weather"]], ["mau", ["template", "sample", "mau"]],
+  ["quan ly kho", ["inventory", "warehouse", "stock"]], ["kho hang", ["inventory", "warehouse", "stock"]],
+  ["tieng anh", ["english"]], ["tieng nhat", ["japanese"]], ["tieng trung", ["chinese", "mandarin"]],
+  ["tieng han", ["korean"]], ["tieng phap", ["french"]], ["tieng viet", ["vietnamese"]],
 ];
 const foldVi = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d");
+// Chữ người tìm hay gõ thêm mà không giúp phân biệt thư viện nào với thư viện nào.
+const FILLER = new Set("skill skills thu vien tim kiem xin hay nhat tot tu dong nhanh free mien phi".split(" "));
 /** Câu tìm thành các nhóm từ: mỗi nhóm khớp một trong các cách viết. Có dấu hay không đều như nhau. */
 export function searchTerms(q: string): string[][] {
-  let rest = foldVi(q.toLowerCase());
+  let rest = foldVi(q.toLowerCase()).replace(/[^\p{L}\p{N}+#.-]+/gu, " ");
   const out: string[][] = [];
-  for (const [vi, en] of VI_TERMS) {
-    const re = new RegExp(`(?:^|\\s)${vi}(?=\\s|$)`);
-    if (re.test(rest)) { rest = rest.replace(re, " "); out.push(en); }
+  const cut = (phrase: string) => {
+    const re = new RegExp(`(?:^|\\s)${phrase}(?=\\s|$)`);
+    if (!re.test(rest)) return false;
+    rest = rest.replace(re, " ");
+    return true;
+  };
+  for (const [vi, en] of VI_TERMS) if (cut(vi)) out.push(en);
+  // Việc không có trong bảng ngắn ở trên: dùng chung bảng khái niệm với việc tự chọn skill. Câu tiếng Anh thì giữ đúng
+  // chữ người dùng gõ ("invoice" không mở rộng thành "billing").
+  const vi = HAS_VI.test(q) || looksVi(q) || out.length > 0;
+  for (const c of vi ? conceptsIn(q) : []) {
+    const said = c.said.filter((p) => !c.words.includes(p)).sort((a, b) => b.length - a.length).filter(cut);
+    if (said.length) out.push([...said, ...c.words]);
   }
-  for (const w of rest.split(/\s+/).filter(Boolean)) out.push([w]);
-  return out;
+  const left = rest.split(/\s+/).filter(Boolean), vital = left.filter((w) => !isFiller(w) && !FILLER.has(w));
+  // Âm tiết tiếng Việt còn lại không có trong danh mục viết bằng tiếng Anh: đã hiểu được phần khác thì bỏ qua chúng.
+  const known = vital.filter((w) => !VI_SYLLABLE.test(w));
+  const keep = vi && (out.length || known.length) ? known : vital.length ? vital : left;
+  return [...out, ...keep.map((w) => [w])];
+}
+// Từ khóa của ta khớp từ đầu một chữ ("recruit" thấy "recruiting"), từ rất ngắn phải khớp cả chữ ("ui" không khớp
+// "build").
+const wordRe = new Map<string, RegExp>();
+function inText(text: string, w: string): boolean {
+  let re = wordRe.get(w);
+  if (!re) {
+    if (wordRe.size > 4000) wordRe.clear();
+    const lit = w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    wordRe.set(w, (re = new RegExp(`(?<![a-z0-9])${lit}${w.length < 4 ? "(?![a-z0-9])" : ""}`)));
+  }
+  return re.test(text);
+}
+/** Điểm của một thư viện với từng nhóm từ: tên nặng nhất, rồi tên skill, rồi mô tả. 0: nhóm đó không khớp. */
+function groupScore(p: DirEntry, text: string, g: string[]): number {
+  // Một chữ người dùng gõ: khớp cả khi mới gõ nửa chừng.
+  if (g.length === 1) return text.includes(g[0]) ? (p.name.toLowerCase().includes(g[0]) ? 4 : 1) : 0;
+  let best = 0;
+  g.forEach((w, i) => {
+    if (!inText(text, w)) return;
+    const at = inText(p.name.toLowerCase(), w) ? 4 : inText(p.skills.join(" ").toLowerCase(), w) ? 2 : 1;
+    best = Math.max(best, at * (i < 4 ? 1 : 0.6));
+  });
+  return best;
+}
+/** Thư viện khớp mọi nhóm từ, đúng việc nhất đứng trước; không thư viện nào khớp hết thì lấy các thư viện khớp nhiều
+ *  nhóm nhất. */
+function searchDir(list: DirEntry[], text: Map<string, string>, groups: string[][]): DirEntry[] {
+  if (!groups.length) return list;
+  const rows = list.map((p) => {
+    const s = groups.map((g) => groupScore(p, text.get(p.id)!, g));
+    return { p, n: s.filter(Boolean).length, s: s.reduce((a, b) => a + b, 0) };
+  }).filter((r) => r.n > 0);
+  const most = rows.reduce((m, r) => Math.max(m, r.n), 0);
+  return rows.filter((r) => r.n === most).sort((a, b) => b.s - a.s).map((r) => r.p);
 }
 
+type DirQuery = {
+  cat?: string; q?: string; page?: number; size?: number; status?: (id: string) => string | undefined;
+  avail?: (id: string) => boolean; only?: "installed" | "missing" | "unavailable";
+};
 /** Một trang của danh mục: lọc theo mục và từ khóa (tên, mô tả, tác giả, tên skill). */
-export function dirPage(o: { cat?: string; q?: string; page?: number; size?: number; status?: (id: string) => string | undefined; avail?: (id: string) => boolean; only?: "installed" | "missing" | "unavailable" }) {
+export function dirPage(o: DirQuery) {
   const c = load();
   if (!c) return { items: [], total: 0, page: 0, pages: 0 };
-  const words = searchTerms(o.q ?? "");
   const size = Math.min(Math.max(o.size ?? 24, 1), 100);
-  const all = c.data.plugins.filter((p) => (!o.cat || p.cats.includes(o.cat)) && words.every((g) => g.some((w) => c.text.get(p.id)!.includes(w)))
-    && (!o.only || (o.only === "installed" ? !!o.status?.(CD + p.id) : !o.status?.(CD + p.id) && (o.avail?.(CD + p.id) ?? true) === (o.only === "missing"))));
+  const kept = (id: string) => {
+    if (!o.only) return true;
+    const got = !!o.status?.(CD + id);
+    return o.only === "installed" ? got : !got && (o.avail?.(CD + id) ?? true) === (o.only === "missing");
+  };
+  const list = c.data.plugins.filter((p) => (!o.cat || p.cats.includes(o.cat)) && kept(p.id));
+  const all = searchDir(list, c.text, searchTerms(o.q ?? ""));
   const pages = Math.ceil(all.length / size), page = Math.min(Math.max(o.page ?? 0, 0), Math.max(pages - 1, 0));
   return { items: all.slice(page * size, page * size + size), total: all.length, page, pages };
 }

@@ -19,6 +19,9 @@ export const SPEECH_VI2EN: Record<string, string> = {
   "Tạo giọng mới từ một câu mô tả": "Create a new voice from a description", "Nhân bản giọng": "Voice Cloning",
   "Nhanh từ 1 phút, chuyên sâu từ 30 phút": "Instant from 1 minute, professional from 30", "Tiếng động": "Sound Effects",
   "Hiệu ứng âm thanh từ mô tả, tới 30 giây": "Sound effects from a description, up to 30 s", "Lọc tạp âm": "Voice Isolator",
+  // Nút tạo là một động từ, tên công cụ thì không: hướng dẫn viết "Press Transcribe", nút phải đúng chữ đó.
+  "Đổi giọng ‹nút tạo›": "Change voice", "Chép lời ‹nút tạo›": "Transcribe",
+  "Lồng tiếng ‹nút tạo›": "Dub", "Lọc tạp âm ‹nút tạo›": "Isolate voice",
   "Tách giọng khỏi nhạc và tiếng ồn": "Separate voice from music and noise", "Đổi giọng": "Voice Changer",
   "Giữ cảm xúc, đổi sang giọng khác": "Keep the emotion, switch the voice", "Lồng tiếng": "Dubbing",
   "Dịch video sang 90+ ngôn ngữ": "Translate videos into 90+ languages", "Sách nói": "Audiobooks",
@@ -390,7 +393,6 @@ SPEECH_RULES_EN.push(
   // Hạn mức giọng AI riêng của người dùng (tài khoản không phải chủ sở hữu) và ước tính nhạc.
   [/^([\d.]+) credit hôm nay$/, (m) => `${m[1].replace(/\./g, ",")} credits today`],
   [/^Hạn mức giọng AI của bạn hôm nay: còn ([\d.]+) \/ ([\d.]+) credit · đặt lại lúc nửa đêm \(giờ UTC\)$/, (m) => `Your AI voice limit today: ${m[1].replace(/\./g, ",")} / ${m[2].replace(/\./g, ",")} credits left · resets at midnight (UTC)`],
-  [/^≈ ([\d.]+) credit · ước tính theo thời lượng$/, (m) => `≈ ${m[1].replace(/\./g, ",")} credits · estimated by length`],
   // Lỗi độ dài âm thanh dịch sang tiếng Việt (kiểm khi chọn tệp hoặc do ElevenLabs trả về).
   [/^Âm thanh dài (.+) giây, dưới mức tối thiểu (.+) giây để đổi giọng\. Hãy chọn tệp dài hơn\.$/, (m) => `The audio is ${m[1].replace(",", ".")} seconds, below the ${m[2].replace(",", ".")}-second minimum for voice changing. Please pick a longer file.`],
   [/^Âm thanh dài (.+) giây, dưới mức tối thiểu (.+) giây\. Hãy chọn tệp dài hơn\.$/, (m) => `The audio is ${m[1].replace(",", ".")} seconds, below the ${m[2].replace(",", ".")}-second minimum. Please pick a longer file.`],
@@ -425,7 +427,8 @@ Object.assign(SPEECH_VI2EN, {
   "Thẻ cảm xúc viết bằng tiếng Anh trong ngoặc vuông và chỉ chạy với Eleven v3 / v4.": "Emotion tags are English words in square brackets and only work with Eleven v3 / v4.",
   "Dấu chấm, dấu phẩy và xuống dòng giúp giọng ngắt nghỉ tự nhiên hơn.": "Periods, commas and line breaks help the voice pause naturally.",
   "Hiệu ứng âm thanh (radio cũ, điện thoại, hội trường…) nằm cuối bảng Cài đặt.": "Audio effects (old radio, phone, hall…) are at the bottom of Settings.",
-  "Khoảng 1 credit mỗi ký tự; Flash và Turbo chỉ tốn một nửa": "About 1 credit per character; Flash and Turbo cost half",
+  "Mỗi ký tự: Eleven v4 tốn 0,4 credit, Flash và Turbo 0,5, các model khác 1":
+    "Per character: Eleven v4 costs 0.4 credits, Flash and Turbo 0.5, other models 1",
   "Thu âm hoặc tải lên giọng nói của bạn, AI đổi sang giọng khác nhưng giữ nguyên cách bạn nhấn nhá, cảm xúc và nhịp nói. Hợp để lồng tiếng nhân vật hay đổi giọng cho video.": "Record or upload your voice and the AI switches it to another voice while keeping your delivery, emotion and pacing. Great for character voices or re-voicing videos.",
   "Thả tệp âm thanh (tối đa 5 phút) hoặc bấm Ghi âm": "Drop an audio file (up to 5 minutes) or press Record",
   "Chọn giọng muốn đổi sang trong Cài đặt": "Pick the target voice in Settings",
@@ -433,7 +436,8 @@ Object.assign(SPEECH_VI2EN, {
   "Thu ở nơi yên tĩnh, nói rõ ràng để kết quả tốt nhất.": "Record somewhere quiet and speak clearly for the best result.",
   "Bật “Lọc tạp âm nền” nếu bản thu có tiếng ồn.": "Turn on “Remove background noise” if the recording is noisy.",
   "Tăng Độ giống nếu muốn nghe giống giọng đích hơn.": "Raise Similarity to sound closer to the target voice.",
-  "Tính theo thời lượng âm thanh": "Billed by audio duration",
+  "1.000 credit mỗi phút âm thanh": "1,000 credits per minute of audio",
+  "330 credit mỗi phút âm thanh": "330 credits per minute of audio",
   "Một trợ lý nói chuyện bằng giọng nói: bạn nói, agent nghe, suy nghĩ rồi trả lời bằng giọng AI, tự nhận lượt nói và cho phép ngắt lời. Dùng để thử tổng đài, lễ tân, gia sư ngoại ngữ…": "An assistant you talk to: you speak, the agent listens, thinks and answers in an AI voice, handles turn-taking and lets you interrupt. Try it as a support line, receptionist, language tutor…",
   "Chọn một mẫu agent hoặc tự viết Hướng dẫn hệ thống": "Pick an agent template or write your own system instructions",
   "Chọn giọng và lời chào đầu": "Choose a voice and a greeting",
@@ -441,7 +445,8 @@ Object.assign(SPEECH_VI2EN, {
   "Agent tự nhận ngôn ngữ bạn nói.": "The agent detects the language you speak.",
   "Hướng dẫn càng cụ thể (vai trò, giọng điệu, cần hỏi gì) thì agent càng đúng ý.": "The more specific the instructions (role, tone, what to ask), the better the agent behaves.",
   "Lời thoại mỗi cuộc gọi được lưu ở tab Lịch sử.": "Every call's transcript is saved in the History tab.",
-  "Tính theo phút trò chuyện": "Billed per conversation minute",
+  "Tính theo thời lượng cuộc gọi, trừ khi gọi xong":
+    "Billed by call length, after the call",
   "Nơi chứa mọi giọng bạn dùng được: giọng có sẵn của ElevenLabs và giọng bạn đã nhân bản hoặc thiết kế. Gói trả phí có thêm thư viện cộng đồng hàng nghìn giọng.": "Every voice you can use: ElevenLabs premade voices and the voices you cloned or designed. Paid plans add a community library of thousands of voices.",
   "Bấm vào quả cầu để nghe thử giọng": "Click the orb to preview a voice",
   "Lọc theo ngôn ngữ, giới tính, độ tuổi để tìm nhanh": "Filter by language, gender and age to find one fast",
@@ -474,7 +479,8 @@ Object.assign(SPEECH_VI2EN, {
   "Thử trước một đoạn ngắn (Tùy chọn nâng cao → Cắt đoạn) để tiết kiệm credit.": "Try a short clip first (Advanced options → start/end) to save credits.",
   "Giữ nhạc nền để video nghe tự nhiên.": "Keep the background audio so the video sounds natural.",
   "Gói thấp có watermark trên bản lồng tiếng.": "Lower plans add a watermark to dubs.",
-  "Tính theo phút video": "Billed per video minute",
+  "2.000 credit mỗi phút có watermark, 3.000 không watermark":
+    "2,000 credits per minute with a watermark, 3,000 without",
   "Sáng tác nhạc hoàn chỉnh từ một câu mô tả: có lời hoặc không lời, mọi thể loại, dài tới 5 phút. Còn làm nhạc nền khớp video và tách bài hát thành giọng hát, trống, bass…": "Compose full tracks from a description: with or without vocals, any genre, up to 5 minutes. It can also score a video and split songs into vocals, drums, bass…",
   "Mô tả bản nhạc: thể loại, tâm trạng, nhạc cụ (bấm gợi ý để thêm nhanh)": "Describe the track: genre, mood, instruments (click suggestions to add them)",
   "Chọn có lời hay không lời, độ dài": "Choose vocals or instrumental, and the length",
@@ -482,7 +488,8 @@ Object.assign(SPEECH_VI2EN, {
   "Tự viết lời ở mục Lời bài hát để AI hát đúng lời bạn.": "Write your own lyrics under Lyrics and the AI sings exactly those.",
   "Nhạc cho video: AI xem video rồi làm nhạc khớp cảnh.": "Video to music: the AI watches the video and scores it scene by scene.",
   "Tách stem để lấy riêng beat hoặc giọng hát.": "Use stem separation to get just the beat or the vocals.",
-  "Tính theo độ dài bản nhạc": "Billed by track length",
+  "Khoảng 750 credit mỗi phút nhạc":
+    "About 750 credits per minute of music",
   "Tạo tiếng động, hiệu ứng âm thanh từ mô tả: tiếng mưa, bước chân, cửa kẽo kẹt, tiếng nổ, âm thanh giao diện… dài tới 30 giây, có thể lặp liền mạch làm âm nền.": "Create sound effects from a description: rain, footsteps, creaky doors, explosions, UI sounds… up to 30 seconds, with seamless loops for ambience.",
   "Mô tả âm thanh, hoặc chọn một danh mục để lấy gợi ý": "Describe the sound, or pick a category for ideas",
   "Chỉnh độ dài, bật Lặp nếu cần âm nền": "Set the length; turn on Loop for ambience",
@@ -490,7 +497,8 @@ Object.assign(SPEECH_VI2EN, {
   "Mô tả bằng tiếng Anh cho kết quả chính xác nhất (gợi ý có sẵn bản tiếng Anh).": "English descriptions give the most accurate results (suggestions are already in English).",
   "Tả cả không gian và khoảng cách: “sấm rền xa trong thung lũng”.": "Describe the space and distance too: “distant thunder rolling through a valley”.",
   "Bám sát mô tả càng cao thì càng ít sáng tạo.": "Higher prompt influence means less creativity.",
-  "Tính theo độ dài âm thanh": "Billed by audio length",
+  "200 credit mỗi lần; tự đặt độ dài thì 40 credit mỗi giây":
+    "200 credits each; 40 credits per second when you set the length",
   "Tách giọng nói ra khỏi nhạc nền, tiếng gió, tiếng xe, tiếng vang phòng… cho bản thu sạch như phòng thu. Dùng cho podcast, phỏng vấn, video quay ngoài trời.": "Pull speech out of background music, wind, traffic and room echo for studio-clean audio. Great for podcasts, interviews and outdoor videos.",
   "Thả tệp âm thanh hoặc video, hoặc bấm Ghi âm": "Drop an audio or video file, or press Record",
   "Bấm Lọc tạp âm": "Press Isolate voice",
@@ -513,7 +521,8 @@ Object.assign(SPEECH_VI2EN, {
   "Mã nhúng chạy trên mọi trang cho chèn HTML (WordPress, Ghost, Webflow…).": "The embed works anywhere you can add HTML (WordPress, Ghost, Webflow…).",
   "Bài dài cần vài phút để chuyển thành giọng nói.": "Long articles take a few minutes to convert.",
   "Nghe thử ngay ở đây khi trình phát đã sẵn sàng.": "Listen here as soon as the player is ready.",
-  "Khoảng 1 credit mỗi ký tự của bài": "About 1 credit per character of the article",
+  "Tính theo số ký tự của bài và model đã chọn":
+    "Billed by article length and the chosen model",
   "Biến bài báo, tài liệu hay đường link thành podcast hai người dẫn trò chuyện; chuyển cả cuốn sách (EPUB, PDF, DOCX) thành sách nói theo chương.": "Turn articles, documents or links into a two-host podcast; convert whole books (EPUB, PDF, DOCX) into chaptered audiobooks.",
   "Chọn Podcast hoặc Sách nói": "Choose Podcast or Audiobook",
   "Dán liên kết / văn bản, hoặc tải sách lên; chọn giọng": "Paste a link / text or upload a book; pick voices",
@@ -521,7 +530,8 @@ Object.assign(SPEECH_VI2EN, {
   "Podcast hai người nghe sinh động hơn một người bình luận.": "Two-host podcasts sound livelier than a single commentator.",
   "Ô Hướng nội dung giúp podcast tập trung vào điều bạn quan tâm.": "The Focus field keeps the podcast on what you care about.",
   "Chất lượng càng cao tốn càng nhiều credit.": "Higher quality uses more credits.",
-  "Khoảng 1 credit mỗi ký tự": "About 1 credit per character",
+  "Giữ trước 3.000 credit, tính lại theo số ký tự đã đọc khi xong":
+    "3,000 credits are held, then adjusted to the characters read when done",
   "Ẩn hướng dẫn": "Hide guide", "Xem hướng dẫn": "Show guide", "Mở lại bằng nút Xem hướng dẫn": "Reopen it with the Show guide button", "Cách dùng": "How to use", "Mẹo hay": "Tips", "Chi phí": "Cost", "Xem mẹo và chi phí": "Show tips and cost", "Ẩn mẹo": "Hide tips", "Ẩn hướng dẫn (mở lại bằng nút Hướng dẫn)": "Hide guide (reopen it with the Instructions button)", "Đóng bảng": "Close panel",
 
   // thẻ cảm xúc
@@ -703,7 +713,11 @@ Object.assign(SPEECH_VI2EN, {
 
   // G6.5: tiêu đề do Synchro đặt dựng theo ngôn ngữ giao diện, số nhiều, định dạng tải xuống (dấu chấm thập phân), hướng dẫn Tạo giọng theo gói, micro, tiến độ
   "Tách {n} stem · {name}": "{n} stem · {name}|{n} stems · {name}", "Nhạc cho {name}": "Music for {name}", "{n} quy tắc": "{n} rule|{n} rules", "{n} bản": "{n} item|{n} items",
-  "≈ {n} credit · ước tính theo thời lượng": "≈ {n} credit · estimated by length", "Ghi âm {time}": "Recording {time}",
+  "≈ {n} credit": "≈ {n} credit|≈ {n} credits", "{n} credit mỗi phút": "{n} credits per minute",
+  "· tính lại khi xong": "· adjusted when done",
+  "Không tìm thấy từ điển này. Có thể nó đã được lưu trữ.": "This dictionary was not found. It may have been archived.",
+  "Máy chủ hết mức hôm nay": "Server limit reached today",
+  "Ghi âm {time}": "Recording {time}",
   "MP3 44,1 kHz · 128 kbps": "MP3 44.1 kHz · 128 kbps", "MP3 44,1 kHz · 192 kbps": "MP3 44.1 kHz · 192 kbps", "WAV 44,1 kHz": "WAV 44.1 kHz",
   "nhân bản nhanh từ vài phút ghi âm": "instant cloning from a few minutes of audio", "nhân bản chuyên sâu giống thật nhất": "professional cloning for the most lifelike result",
   "thiết kế giọng từ một câu mô tả": "voice design from a description", "remix một giọng sẵn có": "remixing an existing voice", "{a} hoặc {b}": "{a} or {b}",

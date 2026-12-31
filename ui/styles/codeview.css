@@ -223,11 +223,14 @@
 /* Mức dùng ngữ cảnh trong bảng nhỏ của vòng tròn ở Code. */
 @container extlinks (max-width:380px){
   .ext-lnk-h {flex-wrap:wrap;row-gap:8px}
-  .ext-lnk-stop {order:1;margin-left:44px;flex:1 0 calc(100% - 44px);justify-content:center}
+  .ext-lnk-h>.btn {order:1;margin-left:44px;flex:1 0 calc(100% - 44px);justify-content:center}
+  .ext-here {white-space:nowrap}
   .ext-lnk-tab {flex-direction:column;align-items:flex-start;gap:0}
   .ext-lnk-tab>* {max-width:100%}
   .ext-lnk>.ext-row {display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:0 8px;padding:2px 0}
-  .ext-row-s {grid-column:2;grid-row:2;margin-left:0}
+  .ext-lnk>.ext-row>:not(.ext-row-s) {grid-row:1}
+  .ext-lnk>.ext-row>.ext-row-s {grid-column:2/span 3;grid-row:2;margin-left:0;white-space:normal}
+  .ext-lnk>.ext-row:has(.ext-name) {display:flex;flex-wrap:wrap;justify-content:flex-end;margin-left:0}
   .ext-lnk-s {align-items:baseline}
   .ext-links .ext-lnk-s>span,.ext-links .ext-row>span:not(.ext-row-s) {white-space:normal;overflow-wrap:anywhere}
 }

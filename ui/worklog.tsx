@@ -25,7 +25,8 @@ const PermLine = lazyView(() => import("./desktop/permline").then((m) => m.PermL
 // at / end: lúc bắt đầu, lúc có kết quả (giờ máy chủ) — đồng hồ giây của công cụ đang chạy và thời gian đã chạy khi xong.
 // c: connector của công cụ (logo cạnh tên công cụ), từ sự kiện "tconn" ngay sau sự kiện "tool".
 export type ToolConn = { name: string; logo?: string; color?: string; icon?: string; site?: string };
-// perm: công cụ của máy Mac không chạy được vì macOS chưa cho quyền (có dòng "Mở Cài đặt"): không tính là lỗi đỏ.
+// perm: công cụ không chạy vì chưa được phép: người dùng từ chối trên thẻ duyệt, hay macOS chưa cho quyền (có dòng
+// "Mở Cài đặt"). Không tính là lỗi đỏ.
 export type ToolItem = {
   seq: number; label: string; name?: string; ok?: boolean; perm?: boolean; sum?: string; args?: string; at?: number;
   end?: number; c?: ToolConn;
@@ -200,6 +201,7 @@ function ToolGroup({ items, all, live, failed, stopped }: {
         <span data-notr={items.length === 1 ? true : undefined}>{label}</span>
         {note && <em className={note.tone === "soft" ? "soft" : undefined}>{tr(note.text)}</em>}
         {bad === 1 && items.length === 1 && items[0].sum ? <small className="wl-fail" data-notr title={tr(items[0].sum)}>{tr(items[0].sum)}</small> : null}
+        {items.length === 1 && items[0].perm && items[0].sum ? <em className="soft">{tr(items[0].sum)}</em> : null}
         {cur ? <span className="wl-tsec" aria-hidden="true">{secs(runMs)}</span> : null}
         <I.ChevronR size={13} />
       </button>
@@ -343,16 +345,19 @@ export function WorkSummary({ parts, plan, ms, stopped, failed, fresh, render }:
   // Xét theo từng lỗi: lỗi đã được gọi lại thành công là "đã thử lại" (màu thường); lỗi còn lại tô đỏ, kể cả khi lượt kết thúc bình thường.
   const note = toolErrNote(allTools, allTools, { failed, stopped });
   if (!steps && !total && !(parts ?? []).length) return null;
+  // Lượt lỗi giữa chừng: thẻ lỗi ngay dưới nói câu trả lời chưa xong, dòng này không được nói ngược lại.
+  const half = !!failed || (total > 0 && ok < total);
   const bits = [
-    total ? tf("Xong {ok}/{total} việc", { ok, total }) : stopped ? tr("Đã dừng") : trc("Đã xong", "nhật ký công việc"),
+    total ? tf("Xong {ok}/{total} việc", { ok, total }) : stopped ? tr("Đã dừng")
+      : failed ? tr("Chưa xong") : trc("Đã xong", "nhật ký công việc"),
     steps ? tf("{n} bước", { n: steps }) : "",
     ms && ms >= 1000 ? dur(ms) : "",
   ].filter(Boolean);
   return (
     <div className={`wl-sum ${open ? "open" : ""}${fresh ? " fresh" : ""}`}>
       <button className="wl-sum-h" aria-expanded={open} onClick={toggle}>
-        <span className={`wl-sum-ic ${stopped || (total && ok < total) ? "part" : ""}`}>
-          {stopped ? <I.Stop size={10} /> : <Tick />}</span>
+        <span className={`wl-sum-ic ${stopped || half ? "part" : ""}`}>
+          {stopped ? <I.Stop size={10} /> : half ? <I.Minus size={10} /> : <Tick />}</span>
         <span>{bits.join(" · ")}</span>
         {note && <em className={note.tone === "soft" ? "soft" : undefined}>{tr(note.text)}</em>}
         <span className="wl-sum-more">{tr(open ? "Ẩn các bước" : "Xem các bước")}</span>
@@ -401,7 +406,9 @@ export function WorkStatus(
 export type Queued = {
   id: number; chat: number; text: string; mode: "steer" | "later"; late?: boolean; meant?: boolean;
 };
-export function QueueChips({ items, onCancel }: { items: Queued[]; onCancel: (id: number) => void }) {
+export function QueueChips({ items, onCancel, onEdit }: {
+  items: Queued[]; onCancel: (id: number) => void; onEdit: (id: number) => void;
+}) {
   if (!items.length) return null;
   return (
     <div className="wl-queue">
@@ -410,7 +417,12 @@ export function QueueChips({ items, onCancel }: { items: Queued[]; onCancel: (id
           {q.mode === "steer" ? <Spinner className="wl-spin" /> : <I.Clock size={12} />}
           <span className="wl-q-t" data-notr>{q.text}</span>
           <em>{q.mode === "steer" ? tr("Đang ghép vào việc đang làm") : tr("Gửi sau khi xong")}</em>
-          {q.mode === "later" && <button className="icon-btn" aria-label={tr("Bỏ tin chờ gửi")} onClick={() => onCancel(q.id)}><I.X size={12} /></button>}
+          {q.mode === "later" && <>
+            <button className="icon-btn" aria-label={tr("Sửa tin chờ gửi")} data-tip={tr("Sửa")}
+              onClick={() => onEdit(q.id)}><I.Pencil size={12} /></button>
+            <button className="icon-btn" aria-label={tr("Bỏ tin chờ gửi")} data-tip={tr("Bỏ")}
+              onClick={() => onCancel(q.id)}><I.X size={12} /></button>
+          </>}
         </div>
       ))}
     </div>

@@ -5,6 +5,7 @@ import * as I from "./icons";
 import { locale, tr } from "./i18n";
 import type { Chat } from "./store";
 import { Spinner } from "./spinner";
+import { copySay, copyText } from "./copytext";
 
 export type ShareInfo = { token: string; conv: string; title: string; size: number; createdAt: number; updatedAt: number };
 const urlOf = (token: string) => `${location.origin}/share/${token}`;
@@ -14,7 +15,6 @@ const send = async (method: string, url: string, body?: unknown) => {
   if (!r.ok) throw new Error(j.error || tr("Không kết nối được tới máy chủ."));
   return j;
 };
-const copyText = (t: string) => navigator.clipboard?.writeText(t).then(() => true, () => false) ?? Promise.resolve(false);
 
 export function ShareModal({ chat, onClose, say }: { chat: Chat; onClose: () => void; say: (m: string) => void }) {
   const [cur, setCur] = useState<ShareInfo | null | undefined>(undefined);
@@ -57,7 +57,7 @@ export function ShareModal({ chat, onClose, say }: { chat: Chat; onClose: () => 
             ? <p className="sh-hint"><Spinner className="art-spin sm" /></p> : cur ? (<>
             <p className="sh-hint"><I.Globe size={16} /> Bất kỳ ai có liên kết đều xem được bản chụp này, không cần đăng nhập. Tin nhắn sau thời điểm chụp không tự thêm vào.</p>
             <div className="sh-link"><input readOnly aria-label="Liên kết chia sẻ" value={urlOf(cur.token)} onFocus={(e) => e.target.select()} data-notr />
-              <button className="btn" onClick={() => copyText(urlOf(cur.token)).then((ok) => say(ok ? "Đã sao chép liên kết" : "Không sao chép được, hãy chép tay"))}>Sao chép</button></div>
+              <button className="btn" onClick={() => void copySay(urlOf(cur.token), say, "Đã sao chép liên kết")}>Sao chép</button></div>
             <p className="sh-at">Bản chụp lúc <span data-notr>{new Date(cur.updatedAt).toLocaleString(locale(), { dateStyle: "medium", timeStyle: "short" })}</span></p>
           </>) : (
             <p className="sh-hint"><I.Lock size={16} /> Đoạn chat này đang riêng tư. Tạo liên kết sẽ lưu một bản chụp trên máy chủ: chữ và artifact bản mới nhất. Tệp đính kèm, công cụ đã dùng và thông tin tài khoản của bạn không đi kèm.</p>
@@ -91,7 +91,7 @@ export function SharedChats({ say, confirm }: { say: (m: string) => void; confir
   return <>{list.map((s) => (
     <div key={s.token} className="item-row sh-row">
       <span className="sh-row-t"><a href={`/share/${s.token}`} target="_blank" rel="noopener noreferrer" data-notr>{s.title}</a><em data-notr>{new Date(s.updatedAt).toLocaleString(locale(), { dateStyle: "medium", timeStyle: "short" })}</em></span>
-      <button className="btn" style={{ height: 26 }} onClick={() => copyText(urlOf(s.token)).then((ok) => say(ok ? "Đã sao chép liên kết" : "Không sao chép được, hãy chép tay"))}>Sao chép</button>
+      <button className="btn" style={{ height: 26 }} onClick={() => void copySay(urlOf(s.token), say, "Đã sao chép liên kết")}>Sao chép</button>
       <button className="btn danger" style={{ height: 26 }} onClick={() => stop(s)}>Stop sharing</button>
     </div>
   ))}</>;

@@ -4,12 +4,14 @@
 // - Tính vào hạn mức giọng nói trong ngày của người dùng; hết hạn mức thì từ chối kèm lý do (giống đọc to / trò chuyện giọng nói).
 import "server-only";
 import { FileError, MAX_FILE_BYTES } from "../../shared/fileproc/types";
-import { el, hasKey, checkBudget, spent, spender, need, SpeechErr } from "../speechapi";
+import { STT_CREDIT_PER_MIN, estMinCredits } from "../../shared/speech/data";
+import { blobSecOf, el, hasKey, checkBudget, spent, spender, need, SpeechErr } from "../speechapi";
 import { getUser } from "../authstore";
 
 const AUDIO_MAX = MAX_FILE_BYTES;
 
-type Sttt = { text?: string; language_code?: string; words?: { text: string; start?: number; type?: string }[] };
+type Sttt = { text?: string; language_code?: string; audio_duration_secs?: number;
+  words?: { text: string; start?: number; end?: number; type?: string }[] };
 
 function formatTranscript(name: string, j: Sttt): string {
   const words = (j.words ?? []).filter((w) => w.type !== "spacing" && w.text);
@@ -57,7 +59,8 @@ export async function transcribeAudio(src: Buffer | Blob, name: string, uid?: st
     return await spender.run(uid ?? "", async () => {
       const r = await el("/v1/speech-to-text", { method: "POST", body: fd, feat: "stt", timeout: 290_000 });
       const j = (await r.json()) as Sttt;
-      spent(r, Math.ceil(audio.size / 1000));
+      const heard = j.audio_duration_secs || j.words?.at(-1)?.end || await blobSecOf(audio);
+      spent(r, estMinCredits(heard, STT_CREDIT_PER_MIN));
       return formatTranscript(name, j);
     });
   } catch (e) {

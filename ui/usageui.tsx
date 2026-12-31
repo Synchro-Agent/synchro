@@ -2,11 +2,12 @@
 import "./styles/settings.css";
 // - UsageSettings: trang Cài đặt → Mức dùng: thẻ hạn mức của từng hãng đã kết nối (usagecard.tsx).
 // - UsageAdmin: quản trị viên đặt hạn mức (USD), hạn mức riêng từng người và bảng giá model.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { apiFetch } from "./apierr";
 import { locale, tf, tr, trc } from "./i18n";
 import * as I from "./icons";
 import { PageBar, usePage } from "./pager";
+import { useFitPlaceholder } from "./phfit";
 import { Dropdown } from "./listbox";
 import { ModelLogo } from "./brands";
 import { UsageCards, UsageError, UsageLoading, money } from "./usagecard";
@@ -68,9 +69,12 @@ async function adm(method: string, body?: unknown): Promise<AdminData> {
 // Ô nhập hạn mức USD; để trống = không giới hạn.
 function Money({ value, onSave, placeholder = "No limit", label, disabled }: { value: number | null | undefined; onSave: (v: number | null) => void; placeholder?: string; label: string; disabled?: boolean }) {
   const [v, setV] = useState(value === null || value === undefined ? "" : String(value));
+  const box = useRef<HTMLInputElement>(null);
+  const ph = useFitPlaceholder(box, [placeholder, "—"]);
   useEffect(() => { setV(value === null || value === undefined ? "" : String(value)); }, [value]);
   const save = () => { const n = v.trim() === "" ? null : Number(v.replace(",", ".")); if (n === null || (isFinite(n) && n >= 0)) { if (n !== (value ?? null)) onSave(n); } else setV(value == null ? "" : String(value)); };
-  return <span className={`us-money ${disabled ? "off" : ""}`}><i>$</i><input inputMode="decimal" aria-label={label} disabled={disabled} value={v} placeholder={placeholder} onChange={(e) => setV(e.target.value)} onBlur={save} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} /></span>;
+  return <span className={`us-money ${disabled ? "off" : ""}`}><i>$</i><input ref={box} inputMode="decimal" aria-label={label} disabled={disabled} value={v} placeholder={ph}
+    onChange={(e) => setV(e.target.value)} onBlur={save} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} /></span>;
 }
 
 // Hạng model cao nhất tài khoản thường được chạy trên khóa API chung (server/auth/sharedkey.ts). Mặc định tới hạng cân bằng: không Opus.

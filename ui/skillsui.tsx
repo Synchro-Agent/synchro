@@ -14,6 +14,7 @@ import { slimSkillZip, tooLarge } from "./skillzip";
 import { PageBar, usePage } from "./pager";
 import { Spinner } from "./spinner";
 import { useSending } from "./sending";
+import { useBack } from "./useback";
 
 // studio: mục ở trang Artifacts (Tài liệu / Trình bày / Thiết kế) mà Synchro tự xếp skill vào (src: bộ luật / model / người dùng tự chọn).
 type Kind = "docs" | "slides" | "design";
@@ -23,7 +24,7 @@ const KINDS: Kind[] = ["docs", "slides", "design"];
 const KIND_NAME: Record<Kind, string> = { docs: "Docs", slides: "Slides", design: "Design" };
 type FileInfo = { path: string; size: number; kind: string };
 type Preview = { name: string; description: string; body: string; files: FileInfo[]; warnings: string[]; tokens: number; exists: boolean; version: number; source?: string; generated?: boolean };
-type Choice = { dir: string; name: string; description: string; error?: string; exists: boolean };
+type Choice = { dir: string; name: string; description: string; error?: string; exists: boolean; added?: boolean };
 // Nguồn của skill đang thêm: file tải lên hoặc link GitHub; pick = thư mục skill khi gói có nhiều skill.
 type Src = { kind: "file"; file: File; pick?: string } | { kind: "github"; url: string; pick?: string };
 // patches: bản tự sửa script (skillheal.ts), kèm bản gốc hiện tại để xem khác biệt.
@@ -70,6 +71,15 @@ async function send(src: Src, dry: boolean, onWait?: () => void): Promise<{ prev
   const { stageForm } = await import("./chunkup");
   return api("/api/skills", { method: "POST", body: await stageForm(fd, "skills") });
 }
+/** Thêm nhiều skill của một gói trong một yêu cầu (tính là một lượt tải lên). */
+async function sendAll(file: File, dirs: string[]) {
+  const fd = new FormData(); fd.append("file", await slimSkillZip(file, SKILL_ZIP_MAX));
+  for (const d of dirs) fd.append("all", d);
+  const { stageForm } = await import("./chunkup");
+  return await api("/api/skills", { method: "POST", body: await stageForm(fd, "skills") }) as {
+    saved: { name: string }[]; failed: { name: string; error: string }[];
+  };
+}
 /** Kiểm tra (không lưu) rồi trả bản xem trước để người dùng duyệt trước khi bật. */
 export async function dryRunSkill(f: File): Promise<Preview> {
   const j = await send({ kind: "file", file: f }, true);
@@ -86,7 +96,7 @@ export async function inspectGithub(url: string, onWait?: () => void): Promise<F
   const j = await send(src, true, onWait);
   if (j.preview) return { kind: "skill", src: { ...src, pick: (j.preview as Preview & { pick?: string }).pick }, pv: j.preview };
   const ok = (j.choices ?? []).filter((c) => !c.error);
-  if (!ok.length) throw new Error(j.choices?.length ? j.choices.map((c) => `${c.name || c.dir}: ${c.error}`).join("\n") : "No SKILL.md found at this link.");
+  if (!ok.length) throw new Error(j.choices?.length ? j.choices.map((c) => `${c.name || c.dir}: ${tr(c.error ?? "")}`).join("\n") : "No SKILL.md found at this link.");
   // Cài thành thư viện (plugin) hiện chỉ cho repo GitHub; nơi khác thì dán link tới thư mục của một skill.
   if (ok.length > 1 && !onGithub(url)) throw new Error(tf("Repo có {n} skill ({names}). Hãy dán link tới thư mục của skill cần thêm.", { n: ok.length, names: ok.map((c) => c.name || c.dir).slice(0, 6).join(", ") }));
   if (ok.length > 1) return { kind: "bundle", count: ok.length };
@@ -201,13 +211,17 @@ export function ScoreBadge({ s }: { s?: SkillScore }) {
   );
 }
 
-export function SkillsPanel({ q, Toggle }: { q: string; Toggle: ComponentType<{ on: boolean; set: (v: boolean) => void; label?: string }> }) {
+/** libs: số thư viện đang hiện ở trên, để biết câu tìm có kết quả nào trong cả trang hay không. */
+export function SkillsPanel({ q, Toggle, libs, onDiscover }: {
+  q: string; libs: number; onDiscover: () => void;
+  Toggle: ComponentType<{ on: boolean; set: (v: boolean) => void; label?: string }>;
+}) {
   const app = useApp();
   const [list, setList] = useState<Item[] | null>(null);
   const [loadErr, setLoadErr] = useState("");
   const [pending, setPending] = useState<{ src: Src; pv: Preview } | null>(null);
-  const [choose, setChoose] = useState<{ src: Src; choices: Choice[] } | null>(null);
-  const [bulk, setBulk] = useState<{ done: number; total: number } | null>(null);
+  const [choose, setChoose] = useState<{ file: File; choices: Choice[] } | null>(null);
+  const [bulk, setBulk] = useState(false);
   const [checking, setChecking] = useState(false), sending = useSending("skills");
   const [err, setErr] = useState("");
   const [detail, setDetail] = useState<Detail | null>(null);
@@ -223,8 +237,9 @@ export function SkillsPanel({ q, Toggle }: { q: string; Toggle: ComponentType<{ 
       setList(j.skills); setLoadErr("");
       if (j.refining && polls.current < 12) { polls.current++; setTimeout(() => { void load(); window.dispatchEvent(new Event(SKILL_STUDIOS)); }, 2500); }
       else polls.current = 0;
-    } catch (e) { setLoadErr((e as Error).message); setList([]); }
+    } catch (e) { setLoadErr((e as Error).message); setList((l) => l ?? []); }
   }, []);
+  useBack(load);
   useEffect(() => { load(); const h = () => load(); window.addEventListener(SKILLS_CHANGED, h); return () => window.removeEventListener(SKILLS_CHANGED, h); }, [load]);
 
   useEffect(() => { const h = () => verRef.current?.click(); window.addEventListener(SKILLS_UPLOAD, h); return () => window.removeEventListener(SKILLS_UPLOAD, h); }, []);
@@ -233,28 +248,39 @@ export function SkillsPanel({ q, Toggle }: { q: string; Toggle: ComponentType<{ 
     setErr(""); setDetail(null); setChecking(true);
     try {
       const j = await send(src, true);
-      if (j.choices) setChoose({ src, choices: j.choices });
-      else if (j.preview) { setChoose(null); setPending({ src: { ...src, pick: (j.preview as Preview & { pick?: string }).pick ?? src.pick }, pv: j.preview }); }
+      if (j.choices && src.kind === "file") setChoose({ file: src.file, choices: j.choices });
+      // Đang xem một skill của gói nhiều skill: giữ danh sách để đóng bản xem trước là quay lại chọn tiếp.
+      else if (j.preview) { if (src.pick === undefined) setChoose(null); setPending({ src: { ...src, pick: (j.preview as Preview & { pick?: string }).pick ?? src.pick }, pv: j.preview }); }
     } catch (e) { setErr((e as Error).message); } finally { setChecking(false); }
   };
   const pick = (f: File) => check({ kind: "file", file: f });
-  // Thêm lần lượt mọi skill hợp lệ trong gói; skill lỗi được bỏ qua và báo lại.
+  const left = choose?.choices.filter((c) => !c.error && !c.added) ?? [];
+  // Thêm mọi skill hợp lệ còn lại trong gói; skill lỗi được bỏ qua và báo lại.
   const addAll = async () => {
     if (!choose) return;
-    const ok = choose.choices.filter((c) => !c.error);
-    const failed: string[] = [];
-    setBulk({ done: 0, total: ok.length });
-    for (let i = 0; i < ok.length; i++) {
-      try { await send({ ...choose.src, pick: ok[i].dir }, false); } catch (e) { failed.push(`${ok[i].name}: ${(e as Error).message}`); }
-      setBulk({ done: i + 1, total: ok.length });
-    }
-    setBulk(null); setChoose(null); await load();
-    app.say(`Đã thêm ${ok.length - failed.length} skill`);
-    if (failed.length) setErr(failed.join("\n"));
+    setBulk(true);
+    try {
+      const { saved, failed } = await sendAll(choose.file, left.map((c) => c.dir));
+      app.say(`Đã thêm ${saved.length} skill`);
+      setErr(failed.map((f) => `${f.name}: ${tr(f.error)}`).join("\n"));
+      setChoose(null);
+      window.dispatchEvent(new Event(SKILLS_CHANGED));
+    } catch (e) { setErr((e as Error).message); } finally { setBulk(false); }
+  };
+  // Thêm xong một skill xem trước: còn skill khác trong gói thì quay lại danh sách.
+  const added = () => {
+    const dir = pending?.src.pick;
+    setPending(null);
+    setChoose((c) => {
+      const choices = c?.choices.map((x) => (x.dir === dir ? { ...x, added: true } : x)) ?? [];
+      return c && choices.some((x) => !x.error && !x.added) ? { ...c, choices } : null;
+    });
   };
   const toggle = async (n: string, enabled: boolean) => {
-    setList((l) => l && l.map((s) => (s.name === n ? { ...s, enabled } : s)));
-    try { await api(`/api/skills/${n}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ enabled }) }); } catch (e) { setErr((e as Error).message); load(); }
+    const put = (v: boolean) => setList((l) => l && l.map((s) => (s.name === n ? { ...s, enabled: v } : s)));
+    put(enabled);
+    try { await api(`/api/skills/${n}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ enabled }) }); }
+    catch (e) { put(!enabled); setErr((e as Error).message); load(); }
   };
   const del = (n: string) => app.confirm(`Delete skill "${n}"?`, "All versions of this skill and its files will be deleted. This can't be undone.", "Delete", async () => {
     try { await api(`/api/skills/${n}`, { method: "DELETE" }); setDetail(null); app.say(`Đã xóa ${n}`); load(); } catch (e) { setErr((e as Error).message); }
@@ -273,7 +299,7 @@ export function SkillsPanel({ q, Toggle }: { q: string; Toggle: ComponentType<{ 
     try { const j = await api(`/api/skills/${n}/file?path=${encodeURIComponent(path)}`); setFileView({ path, text: j.binary ? "(binary file)" : j.text + (j.truncated ? "\n…" : "") }); } catch (e) { setErr((e as Error).message); }
   };
 
-  const shown = (list ?? []).filter((s) => (s.name + " " + s.description).toLowerCase().includes(q.toLowerCase()))
+  const shown = (list ?? []).filter((s) => (s.name + " " + s.description).toLowerCase().includes(q.trim().toLowerCase()))
     .sort((a, b) => +new Date(b.updated_at) - +new Date(a.updated_at));
   const on = (list ?? []).filter((s) => s.enabled).length;
   // Chọn hàng loạt: bật / tắt, xuất .zip, xóa nhiều skill cùng lúc.
@@ -285,18 +311,22 @@ export function SkillsPanel({ q, Toggle }: { q: string; Toggle: ComponentType<{ 
     { id: "export", label: "Xuất .zip", icon: <I.Download size={16} />, stay: true, run: (l) => each(l, (x) => exportZip(x.name)) },
     { id: "del", label: "Xóa", icon: <I.Trash size={16} />, danger: true,
       confirm: (l) => ({ title: `${tr("Xóa")} ${l.length} skill?`, text: tr("Mọi phiên bản và tệp của các skill này sẽ bị xóa, không hoàn tác được."), ok: "Xóa" }),
-      run: async (l) => { await each(l, (x) => api(`/api/skills/${x.name}`, { method: "DELETE" })); app.say(`${tr("Đã xóa")} ${l.length} skill`); setDetail(null); await load(); window.dispatchEvent(new Event(SKILLS_CHANGED)); } },
+      run: async (l) => { await each(l, (x) => api(`/api/skills/${x.name}`, { method: "DELETE" }), async () => { setDetail(null); await load(); window.dispatchEvent(new Event(SKILLS_CHANGED)); }); app.say(`${tr("Đã xóa")} ${l.length} skill`); } },
   ];
 
   return (
     <>
-      {(list === null || list.length > 0 || !q) && <div className="pl-sec">Your skills <i>{list?.length ?? 0}</i>{list
+      {(list === null || shown.length > 0 || !q.trim()) && <div className="pl-sec">Your skills <i>{list?.length ?? 0}</i>{list
         && list.length > 0 && <span className="pl-sec-d">{`${on} enabled`}</span>}{checking
         && <><Spinner className="art-spin sm" /><span className="pl-sec-d" role="status">{sending}</span></>}<span
         className="pl-sec-r"><BulkButton b={bs} compact /></span></div>}
       {err && <div className="sk-err" role="alert"><span>{err}</span><button className="icon-btn" aria-label={tr("Đóng")} style={{ width: 22, height: 22 }} onClick={() => setErr("")}><I.X size={14} /></button></div>}
-      {loadErr && <div className="sk-err">{loadErr}</div>}
-      {list !== null && !list.length && !q && <div className="hub-empty"><I.Scroll size={18} /><span>Single skills you add show up here. Paste a GitHub link above, or drop a .zip skill folder or a SKILL.md anywhere on this page.</span></div>}
+      {loadErr && <div className="sk-err" role="alert"><span>{loadErr}</span>
+        <button className="btn sm" onClick={load}>{tr("Thử lại")}</button></div>}
+      {list !== null && !list.length && !q && !loadErr && <div className="hub-empty"><I.Scroll size={18} /><span>Single skills you add show up here. Paste a GitHub link above, or drop a .zip skill folder or a SKILL.md anywhere on this page.</span></div>}
+      {list !== null && !!q.trim() && !shown.length && !libs && <div className="hub-empty" role="status"><I.Search size={18} />
+        <span>{tf("Không có skill hay thư viện nào của bạn khớp “{q}”.", { q: q.trim() })}</span>
+        <button className="btn sm" onClick={onDiscover}>{tr("Tìm ở Khám phá")}</button></div>}
       <div className="pl-rows2">
         {pgS.items.map((s) => (
           <div key={s.name} className={`pl-row2 ${s.enabled ? "" : "off"}`} onClick={() => open(s.name)} {...bulkRow(bs, s)}>
@@ -315,29 +345,35 @@ export function SkillsPanel({ q, Toggle }: { q: string; Toggle: ComponentType<{ 
       <BulkBar b={bs} acts={skActs} noun="skill" />
       <input ref={verRef} type="file" hidden accept=".zip,.md" onChange={(e) => { const f = e.target.files?.[0]; if (f) pick(f); e.target.value = ""; }} />
 
-      {choose && portal(
+      {choose && !pending && portal(
         <div className="overlay sk-mask" onMouseDown={(e) => e.target === e.currentTarget && !bulk && setChoose(null)}>
           <div className="sk-modal">
-            <div className="sk-mh"><b>Choose skills to add</b><span className="muted" style={{ fontSize: "var(--fs-1)" }}>{`${choose.choices.length} found`}</span><span style={{ flex: 1 }} /><button className="icon-btn" aria-label="Close" style={{ width: 24, height: 24 }} disabled={!!bulk} onClick={() => setChoose(null)}><I.X size={16} /></button></div>
+            <div className="sk-mh"><b>Choose skills to add</b><span className="muted" style={{ fontSize: "var(--fs-1)" }}>{`${choose.choices.length} found`}</span><span style={{ flex: 1 }} /><button className="icon-btn" aria-label="Close" style={{ width: 24, height: 24 }} disabled={bulk} onClick={() => setChoose(null)}><I.X size={16} /></button></div>
             <p className="d" style={{ margin: "0 0 10px" }}>This package contains several skills. Preview one to check it before adding, or add every valid skill at once.</p>
             <div className="sk-choices">
               {choose.choices.map((c) => (
                 <div key={c.dir} className="sk-choice">
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div><b data-notr>{c.name || c.dir.split("/").pop()}</b>{c.exists && <span className="sk-tag">Installed · will update</span>}</div>
+                    <div><b data-notr>{c.name || c.dir.split("/").pop()}</b>
+                      {c.added ? <span className="sk-tag active">{tr("Đã thêm")}</span>
+                        : c.exists && <span className="sk-tag">Installed · will update</span>}</div>
                     <div className="muted sk-desc">{c.error ? <span className="sk-bad">{c.error}</span> : <span data-notr>{c.description}</span>}</div>
                   </div>
-                  <button className="btn" style={{ height: 26 }} disabled={!!c.error || checking || !!bulk} onClick={() => check({ ...choose.src, pick: c.dir })}>Preview</button>
+                  <button className="btn" style={{ height: 26 }} disabled={!!c.error || checking || bulk} onClick={() => check({ kind: "file", file: choose.file, pick: c.dir })}>Preview</button>
                 </div>
               ))}
             </div>
             <div className="sk-note" style={{ marginTop: 12 }}>Skills are instructions the model will follow. Only add skills from sources you trust.</div>
-            <div className="sk-actions"><button className="btn" disabled={!!bulk} onClick={() => setChoose(null)}>Cancel</button><button className="btn dark" disabled={!!bulk || !choose.choices.some((c) => !c.error)} onClick={addAll}>{bulk ? `Adding ${bulk.done}/${bulk.total}…` : `Add all (${choose.choices.filter((c) => !c.error).length})`}</button></div>
+            {err && <div className="sk-err" role="alert"><span>{err}</span></div>}
+            <div className="sk-actions"><button className="btn" disabled={bulk} onClick={() => setChoose(null)}>Cancel</button>
+              <button className="btn dark" disabled={bulk || checking || !left.length} onClick={addAll}>
+                {bulk ? <><Spinner className="art-spin sm" />{sending || tf("Đang thêm {n} skill…", { n: left.length })}</>
+                  : `Add all (${left.length})`}</button></div>
           </div>
         </div>
       )}
 
-      {pending && portal(<SkillAddModal src={pending.src} pv={pending.pv} onClose={() => setPending(null)} onDone={() => setPending(null)} />)}
+      {pending && portal(<SkillAddModal src={pending.src} pv={pending.pv} onClose={() => setPending(null)} onDone={added} />)}
 
       {detail && portal(
         <div className="overlay sk-mask" onMouseDown={(e) => e.target === e.currentTarget && setDetail(null)}>
