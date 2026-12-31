@@ -52,6 +52,10 @@ try {
       [c, btn]);
     ok(Math.abs(first.l - c.l - (c.r - last.r)) <= 2, `${w}px: hai đầu hàng cách mép ô bằng nhau`, [c, first, last]);
     ok(btn.every((b, i) => !i || b.l >= btn[i - 1].r - 0.5), `${w}px: không nút nào đè nút khác`, btn);
+    // Tên model dài mới rút gọn; tên thường ("Claude Sonnet 5.5") từng cụt ở 390px chỉ vì thiếu một điểm ảnh.
+    const name = await t.ev(`(() => { const e = document.querySelector(".hero .mp-t");
+      return { text: e.textContent, cut: e.scrollWidth - e.clientWidth }; })()`);
+    ok(w < 390 || name.text.length > 17 || name.cut <= 0, `${w}px: tên model hiện trọn`, name);
     await t.shot(`home-${w}`);
   }
   await size(390);

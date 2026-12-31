@@ -536,6 +536,7 @@ html body .composer .model{display:flex;align-items:center;gap:4px}
 @media (max-width:480px){
   html body .hero .composer{padding:14px 8px 8px}
   .hero .composer textarea{padding-inline:10px}
+  .comp-row .model-btn{padding-inline:8px}
 }
 html body .composer .vm-open{width:32px;height:32px;border-radius:var(--r-pill)}
 html body button.send.send:not(.auth-root *){width:32px;height:32px;border-radius:var(--r-pill);background:var(--ds-inv);color:var(--ds-inv-fg)}
