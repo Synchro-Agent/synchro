@@ -73,7 +73,7 @@ const vendorGot = async (mark) => {
   let hit;
   for (let i = 0; i < 60 && !hit; i++) {
     const h = await (await fetch(`${M}/_debug/hist`)).json();
-    hit = Object.values(h).flat().map((b) => JSON.stringify(b)).findLast((b) => b.includes(mark));
+    hit = Object.values(h).flat().map((b) => JSON.stringify(b)).findLast((b) => b.includes(mark) && !b.includes("<brain_rerank>"));
     if (!hit) await sleep(500);
   }
   return hit ?? "";
