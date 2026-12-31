@@ -6,12 +6,14 @@
 // 3200).
 import { mkdirSync, writeFileSync } from "node:fs";
 import os from "node:os";
-import { login, openChrome, sleep } from "../lib/cdp.mjs";
+import { openChrome, sleep } from "../lib/cdp.mjs";
+import { tempUser } from "../lib/tempuser.mjs";
 
 const B = process.env.SYNCHRO_URL ?? "http://localhost:3200";
 const SHOTS = process.env.LEVITATE_SHOTS ?? `${os.tmpdir()}/synchro-ui/levitate-composer`;
 mkdirSync(SHOTS, { recursive: true });
-const { cookie } = await login(B);
+// Tài khoản riêng: hạn mức 5 giờ của tài khoản quản trị dùng chung hay hết sau vài bộ kiểm.
+const user = await tempUser(B, "lvcomposer", { verified: true }), { cookie } = user;
 const api = (method, p, body) => fetch(B + p, { method,
   headers: { "content-type": "application/json", origin: B, cookie },
   body: body === undefined ? undefined : JSON.stringify(body),
@@ -432,6 +434,7 @@ try {
   await shot("loi").catch((x) => console.log("không chụp được ảnh lỗi:", x.message));
 } finally {
   t.close();
+  await user.remove();
 }
 console.log(`\n${pass} đạt, ${fail} lỗi · ảnh ở ${SHOTS}`);
 process.exit(fail ? 1 : 0);
