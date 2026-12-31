@@ -131,14 +131,16 @@ if (vc) await member("DELETE", `/api/plugins/${vc.id}`);
 console.log("5. Cập nhật và gỡ");
 r = await member("POST", `/api/plugins/${mine.id}`, { action: "check" });
 ok(r.s === 200 && Array.isArray(r.j.changed) && r.j.changed.length === 0, "kiểm tra cập nhật: đang là bản mới nhất", JSON.stringify(r.j).slice(0, 200));
-r = await member("PATCH", `/api/plugins/${mine.id}`, { skills: { animate: false }, everywhere: true });
-ok(r.j.plugin.skills.find((s) => s.name === "animate").enabled === false && r.j.plugin.mine.everywhere, "tắt từng skill, bật dùng trong mọi cuộc trò chuyện");
+// Repo thật đổi tên skill theo thời gian: lấy một skill đang có thay vì ghi cứng tên.
+const one = mine.skills[0].name;
+r = await member("PATCH", `/api/plugins/${mine.id}`, { skills: { [one]: false }, everywhere: true });
+ok(r.j.plugin.skills.find((s) => s.name === one).enabled === false && r.j.plugin.mine.everywhere, "tắt từng skill, bật dùng trong mọi cuộc trò chuyện");
 // Xóa skill khỏi thư viện (Quét skill rác → Xóa): xóa hẳn, cập nhật lại từ repo không thêm lại; xóa hết thì gỡ cả thư viện.
-r = await member("POST", `/api/plugins/${mine.id}`, { action: "remove-skills", names: ["animate"] });
-ok(r.s === 200 && r.j.removed?.join() === "animate" && !r.j.uninstalled && !r.j.plugin.skills.some((s) => s.name === "animate") && r.j.plugin.skills.length === total - 2, "xóa một skill khỏi thư viện", JSON.stringify(r.j).slice(0, 300));
+r = await member("POST", `/api/plugins/${mine.id}`, { action: "remove-skills", names: [one] });
+ok(r.s === 200 && r.j.removed?.join() === one && !r.j.uninstalled && !r.j.plugin.skills.some((s) => s.name === one) && r.j.plugin.skills.length === total - 2, "xóa một skill khỏi thư viện", JSON.stringify(r.j).slice(0, 300));
 r = await member("POST", `/api/plugins/${mine.id}`, { action: "update" });
-ok(r.s === 200 && !r.j.plugin.skills.some((s) => s.name === "animate") && r.j.plugin.skills.length === total - 2, "cập nhật lại từ repo: skill đã xóa không quay lại", JSON.stringify(r.j.plugin?.skills?.map((s) => s.name)));
-r = await admin("POST", `/api/plugins/${mine.id}`, { action: "remove-skills", names: ["animate"] });
+ok(r.s === 200 && !r.j.plugin.skills.some((s) => s.name === one) && r.j.plugin.skills.length === total - 2, "cập nhật lại từ repo: skill đã xóa không quay lại", JSON.stringify(r.j.plugin?.skills?.map((s) => s.name)));
+r = await admin("POST", `/api/plugins/${mine.id}`, { action: "remove-skills", names: [one] });
 ok(r.s === 404, "tài khoản khác không xóa được skill trong thư viện của người này");
 r = await member("POST", `/api/plugins/${ds.id}`, { action: "remove-skills", names: [ds.skills[0].name] });
 ok(r.s === 403, "người thường không xóa được skill trong thư viện của tổ chức");

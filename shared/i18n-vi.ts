@@ -733,6 +733,15 @@ Object.assign(EN2VI, {
   "Use claude.ai sign-in instead": "Đăng nhập bằng tài khoản claude.ai", "Copy code": "Sao chép mã", "Copied": "Đã sao chép",
   "Enter this code": "Nhập mã này", "It expires in 15 minutes. Never share it with anyone.": "Mã hết hạn sau 15 phút. Không chia sẻ mã cho bất kỳ ai.",
   "Waiting for you to approve…": "Đang chờ bạn cho phép…", "Paste the code here": "Dán mã vào đây", "Paste the code from the sign-in page": "Dán mã từ trang đăng nhập",
+  "Verify your Google account": "Xác minh tài khoản Google",
+  "Your code is correct, but Google wants to confirm that this account is yours before Gemini can use it. Open the page, use the same Google account and follow the steps there.":
+    "Mã của bạn đúng, nhưng Google cần xác nhận tài khoản này là của bạn trước khi cho dùng Gemini. Hãy mở trang, dùng đúng tài khoản Google đó và làm theo các bước.",
+  "Open verification page": "Mở trang xác minh", "Come back here when you're done": "Xong thì quay lại đây",
+  "Synchro then asks Google again and finishes signing you in. The link only works for a few minutes; checking again also gets you a new one.":
+    "Synchro sẽ hỏi lại Google rồi đăng nhập nốt cho bạn. Link chỉ dùng được vài phút; bấm kiểm tra lại cũng sẽ có link mới.",
+  "I've verified it": "Tôi đã xác minh",
+  "Google hasn't confirmed this account yet. Open the page again, finish every step, then check once more.":
+    "Google chưa xác nhận tài khoản này. Hãy mở lại trang, làm hết các bước rồi kiểm tra lần nữa.",
   "Sign in to ChatGPT, then enter the one-time code below.": "Đăng nhập ChatGPT, rồi nhập mã một lần bên dưới.",
   "Claude Code creates a long-lived sign-in token for this account. Synchro stores it encrypted and only hands it to Claude Code.": "Claude Code tạo token đăng nhập dài hạn cho tài khoản này. Synchro lưu token đã mã hóa và chỉ trao cho Claude Code.",
   "Sign-in failed.": "Đăng nhập không thành công.", "The code was not accepted.": "Mã không được chấp nhận.", "Install failed.": "Cài đặt không thành công.",
