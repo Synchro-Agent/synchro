@@ -183,7 +183,10 @@ function ingestBig(f: File, key: string, onError: Say | undefined, o: { raw?: bo
     try {
       const j = await uploadBig<Reply>(f, { raw: o.raw }, {
         signal: stop.signal, maxMs: AV_TIMEOUT_MS,
-        onProgress: (n) => { if (mine()) set(key, { state: "uploading", pct: Math.min(95, Math.round((n / f.size) * 95)) }); },
+        onProgress: (n) => {
+          const pct = Math.min(95, Math.round((n / f.size) * 95));
+          if (mine()) set(key, { state: "uploading", pct, note: `${pct}%` });
+        },
         onReading: () => {
           if (!mine()) return;
           set(key, { state: "uploading", pct: 95, note: READING });

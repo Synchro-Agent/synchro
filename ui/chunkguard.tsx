@@ -12,6 +12,8 @@ export function ChunkGuard() {
     const on = (e: ErrorEvent | PromiseRejectionEvent) => {
       const r = "reason" in e ? e.reason : e.error ?? e.message;
       if (!CHUNK.test(`${r?.name ?? ""} ${r?.message ?? r ?? ""}`)) { reportError(r, "window"); return; }
+      // Mất mạng: tải lại chỉ đổi trang đang dùng lấy trang lỗi của trình duyệt, tệp lớn đang gửi cũng mất theo.
+      if (navigator.onLine === false) return;
       try {
         const k = "synchro:chunk-reload", last = Number(sessionStorage.getItem(k) ?? 0);
         if (Date.now() - last < 60_000) return;
