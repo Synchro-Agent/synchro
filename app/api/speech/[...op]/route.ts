@@ -12,7 +12,7 @@ import {
     spendDay,
   spender, spent, spentMeasured, spentOn, spentToday, updateItem, usageNow, voiceHidden, voiceOut, voiceOwner,
     VOICE_ORPHAN,
-  VOICE_PURGE, VOICE_SHARED, type Feat, type Plan, type VoiceRaw,
+  VOICE_PURGE, VOICE_SHARED, type Feat, type Item, type Plan, type VoiceRaw,
 } from "../../../../server/speechapi";
 import { callTool, withQuery, type Picked } from "../../../../server/speechcall";
 import { catalog, followRev, speechOpened } from "../../../../server/speechfollow";
@@ -756,12 +756,25 @@ function settle(u: UserRow, id: string, real: number | null): Record<string, unk
   updateItem(u, id, { meta: { settled: true, cost } });
   return { settled: true, cost };
 }
+/** Hỏi trạng thái một việc lâu. ElevenLabs không còn việc đó (đã xóa ở trang của họ, đổi sang tài khoản khác) thì mục
+ *  được ghi là hỏng: để nguyên thì nó mãi "đang chạy", và trang hỏi lại không ngừng. */
+async function askJob<T>(u: UserRow, id: string, path: string, feat: Feat): Promise<{ job: T } | { item: Item | null }> {
+  try { return { job: await elJson<T>(path, { feat }) }; } catch (e) {
+    if (!(e instanceof SpeechErr) || e.code !== "missing") throw e;
+    console.warn("[speech] việc không còn ở ElevenLabs:", id, path);
+    settle(u, id, 0);
+    return { item: updateItem(u, id, { meta: { status: "failed", error: "ElevenLabs không còn giữ việc này." } }) };
+  }
+}
 async function dubStatus(u: UserRow, id: string) {
   const it = getItem(u, id);
   if (!it || it.kind !== "dub") throw new SpeechErr("Không tìm thấy dự án lồng tiếng.", 404);
   const m = it.meta as { dubbingId: string; target: string; status: string };
   if (m.status === "dubbed" && it.url) return Response.json({ item: it });
-  const j = await elJson<{ status: string; error?: string | null; media_metadata?: { duration?: number } | null }>(`/v1/dubbing/${encodeURIComponent(m.dubbingId)}`, { feat: "dub" });
+  const got = await askJob<{ status: string; error?: string | null; media_metadata?: { duration?: number } | null }>(
+    u, id, `/v1/dubbing/${encodeURIComponent(m.dubbingId)}`, "dub");
+  if ("item" in got) return Response.json(got);
+  const j = got.job;
   if (j.status === "dubbed") {
     const r = await el(`/v1/dubbing/${encodeURIComponent(m.dubbingId)}/audio/${encodeURIComponent(m.target)}`, { feat: "dub", timeout: 290_000 });
     const a = await audioOf(r);
@@ -829,7 +842,10 @@ async function projectStatus(u: UserRow, id: string) {
   if (m.status === "done" && it.url) return Response.json({ item: it });
   const feat: Feat = it.kind === "book" ? "book" : "podcast";
   const pid = encodeURIComponent(m.projectId);
-  const j = await elJson<{ state?: string; can_be_downloaded?: boolean; chapters?: { name: string; state?: string; statistics?: { characters_converted?: number } | null }[] }>(`/v1/studio/projects/${pid}`, { feat });
+  const got = await askJob<{ state?: string; can_be_downloaded?: boolean; chapters?: { name: string; state?: string;
+    statistics?: { characters_converted?: number } | null }[] }>(u, id, `/v1/studio/projects/${pid}`, feat);
+  if ("item" in got) return Response.json(got);
+  const j = got.job;
   const snaps = await elJson<{ snapshots: { project_snapshot_id: string }[] }>(`/v1/studio/projects/${pid}/snapshots`, { feat }).catch(() => ({ snapshots: [] }));
   const chapters = (j.chapters ?? []).map((c) => ({ name: c.name, state: c.state ?? "" }));
   if (snaps.snapshots.length && j.state !== "converting") {
@@ -928,7 +944,10 @@ async function nativeStatus(u: UserRow, id: string) {
   if (!it || it.kind !== "native") throw new SpeechErr("Không tìm thấy trình phát Audio Native.", 404);
   const m = it.meta as { projectId: string; status: string };
   if (m.status === "ready") return Response.json({ item: it });
-  const j = await elJson<{ enabled: boolean; settings?: { status?: string; audio_url?: string | null } | null }>(`/v1/audio-native/${encodeURIComponent(m.projectId)}/settings`, { feat: "native" });
+  const got = await askJob<{ enabled: boolean; settings?: { status?: string; audio_url?: string | null } | null }>(
+    u, id, `/v1/audio-native/${encodeURIComponent(m.projectId)}/settings`, "native");
+  if ("item" in got) return Response.json(got);
+  const j = got.job;
   const st = String(j.settings?.status ?? "").toLowerCase();
   const ready = !!j.settings?.audio_url || /ready|done|complete|converted/.test(st);
   return Response.json({ item: updateItem(u, id, { meta: { status: /fail|error/.test(st) ? "failed" : ready ? "ready" : "converting", audioUrl: j.settings?.audio_url ?? null } }) });
