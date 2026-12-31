@@ -20,7 +20,7 @@ export function Said({ n, failed, view }: { n: number | null; failed: boolean; v
       // Chỉ có lần đang chạy hay đã dừng: danh sách bên dưới có dòng của nó nên không nói là chưa chạy.
       : runs.length ? tr("Hôm nay chưa có lần nào chạy xong") : tr("Hôm nay chưa có lần chạy nào");
   return <div className="au-say" aria-live="polite">
-    <h2>{n === null ? tr("Hôm nay") : n ? tf("{n} việc chờ bạn", { n }) : tr("Không có gì chờ bạn")}</h2>
+    <h2>{n === null ? tr("Chưa tải đủ") : n ? tf("{n} việc chờ bạn", { n }) : tr("Không có gì chờ bạn")}</h2>
     {view && <p>{ran}</p>}</div>;
 }
 

@@ -119,5 +119,7 @@ export const AUTOJOB_VI2EN: Record<string, string> = {
   "Trong 7 ngày tới chưa có lần nào": "No runs in the next 7 days",
   "Mục này đã xử lý xong": "This has already been dealt with",
   "Việc này không còn": "This job no longer exists",
+  "Việc có thể đã bị xóa ở máy khác.": "It may have been deleted on another device.",
+  "Kết quả có thể đã được gỡ khỏi danh sách.": "It may have been removed from the list.",
   "Kết quả này không còn trong Autopilot": "This result is no longer in Autopilot",
 };

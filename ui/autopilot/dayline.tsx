@@ -109,6 +109,8 @@ export function DayLine({ tasks, view, now, sel, low, onGo, bind }: {
   const n = (st: MarkState) => ticks.filter((t) => t.st === st).length, next = ticks.find((t) => t.st === "next");
   const sum = [tf("{n} lần xong", { n: n("done") }), n("error") && tf("{n} lần chưa xong", { n: n("error") }),
     next && tf("lần tới {t}", { t: whenAt(next.at) })].filter(Boolean).join(", ");
+  // Chồng vạch sát giờ hiện tại đã cao tới chỗ chữ thì nhường chỗ cho vạch, và bỏ cả hai chữ: một chữ thì cụt ý.
+  const named = w > 0 && !put.some((p) => p.lv > 1 && Math.abs(p.x - w / 2) < 84);
   // Vạch chỉ rộng 6px: chạm vào khoảng gần đó thì lấy vạch gần nhất.
   const near = (e: React.MouseEvent) => {
     const b = ref.current!.getBoundingClientRect(), x = e.clientX - b.left, y = b.height - 4 - (e.clientY - b.top);
@@ -125,6 +127,8 @@ export function DayLine({ tasks, view, now, sel, low, onGo, bind }: {
       onPointerEnter={(e) => { if (e.pointerType === "mouse") setLit(p.t.task); }} onPointerLeave={() => setLit(null)}
       onClick={(e) => { e.stopPropagation(); onGo(p.t.go); }} />)}</div>
     <i className="au-now" />
+    {named && <><span className="au-side was" aria-hidden>{trc("đã chạy", "đường ngày")}</span>
+      <span className="au-side soon" aria-hidden>{trc("sắp chạy", "đường ngày")}</span></>}
     <div className="au-hrs au-num" aria-hidden>{hoursOf(w, from, to).map((h) => <span key={h.at}
       className={h.mid ? "mid" : ""} style={{ left: h.x }}>{h.mid ? midText(h.at) : hm(h.at)}</span>)}<em>{hm(now)}</em>
     </div>

@@ -661,7 +661,40 @@ async function quiet() {
   ok(S.gets === h, "tab ẩn: không hỏi máy chủ", [h, S.gets]);
 }
 
-const PARTS = [enter, needs, today, making, axis, reading, finding, keys, board, quiet, look];
+/** Chữ không cụt, tín hiệu không lẫn: những chỗ người mới nhìn lần đầu dễ vấp. */
+async function plain() {
+  await phone(false);
+  await open();
+  const cap = await texts(".au-side");
+  ok(J(cap) === J(["đã chạy", "sắp chạy"]), "đường ngày: hai chữ hai bên giờ hiện tại", cap);
+  const hit = await t.ev(`(() => { const m = [...document.querySelectorAll(".au-dm")].map((e) => e.getBoundingClientRect());
+    return [...document.querySelectorAll(".au-side")].filter((e) => { const b = e.getBoundingClientRect();
+      return m.some((r) => r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top); }).length; })()`);
+  ok(hit === 0, "đường ngày: chữ không đè lên vạch nào", hit);
+  await open({ demo: "many" });
+  ok((await texts(".au-side")).length !== 1, "ngày rất dày: có đủ hai chữ hoặc không chữ nào");
+
+  await open();
+  await STATES["33b-chon-ket-qua"].do();
+  const cut = await t.ev(`[...document.querySelectorAll(".au-ft.pick button>span")]
+    .filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent)`);
+  ok(cut.length === 0, "chọn nhiều ở cột hẹp: chữ trên các nút đầy đủ", cut);
+
+  await open({ demo: "dead" });
+  const st = await t.ev(`[document.querySelectorAll(".au-st .btn").length, document.querySelectorAll(".au-read").length,
+    document.querySelector(".au-st b")?.textContent]`);
+  ok(st[0] === 1 && st[1] === 0, "không tải được gì: một lời, một nút Thử lại, không cột trống", st);
+
+  await open();
+  await jobs();
+  await click(q1(`[data-go="job:stock"]`));
+  await click(q1(".auj-runs button"), "lần chạy gần nhất");
+  await t.until(`!!document.querySelector(".au-read .au-rh")`, 5000);
+  const lit = await t.ev(`document.querySelector('[data-go="job:stock"]')?.closest(".au-jr")?.className ?? ""`);
+  ok(/\bon\b/.test(lit), "Mọi việc: đang đọc một lần chạy thì dòng của việc vẫn sáng", lit);
+}
+
+const PARTS = [enter, needs, today, making, axis, reading, finding, keys, board, plain, quiet, look];
 try {
   for (const f of PARTS) {
     if (process.env.PART && !process.env.PART.split(",").includes(f.name)) continue;

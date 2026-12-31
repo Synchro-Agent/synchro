@@ -114,7 +114,8 @@ export function ProposalPane({ p, task, say, go, pos, onClose, onDone, onFail }:
         .map(([k, v]) => [k, <span key={k} className="auj-pre" data-notr>{show(v)}</span>] as [string, ReactNode]),
     ] : [];
   return <Pane onClose={onClose} acts={pos} title={p.title}
-    over={<>{p.taskTitle && <><JobLink task={task} title={p.taskTitle} go={go} />, </>}{asked}</>}
+    over={p.taskTitle ? <><JobLink task={task} title={p.taskTitle} go={go} />
+      <span className="when">, {asked}</span></> : asked}
     foot={open ? <>
       <button type="button" className="btn dark" disabled={!!busy || ((p.kind === "skill" || p.kind === "action")
         && !draft.trim())} aria-busy={busy === "approve"} onClick={() => void decide("approve")}>
@@ -127,7 +128,8 @@ export function ProposalPane({ p, task, say, go, pos, onClose, onDone, onFail }:
     {STATE[p.status] && <p className={`auj-note${p.status === "failed" ? " bad" : ""}`}>
       {p.status === "running" && <Spinner className="art-spin sm" />}{tr(STATE[p.status])}</p>}
     {result && <p className={`auj-cons${open ? " bad" : ""}`} data-notr>{result.slice(0, 600)}</p>}
-    {p.kind === "skill" ? pl.description && <p className="auj-cons" data-notr>{pl.description}</p>
+    {p.kind === "skill" ? pl.description && (p.summary === pl.description || !p.summary?.startsWith(pl.description))
+      && <p className="auj-cons" data-notr>{pl.description}</p>
       : open && <p className="auj-cons">{tr(CONS[p.kind])}</p>}
     {(p.kind === "action" || (p.kind === "skill" && p.summary !== pl.description)) && p.summary
       && <article className="mdx auj-md auj-box"><Markdown text={p.summary} say={say} /></article>}

@@ -81,7 +81,7 @@ export function JobPane({ t, runs, ask, sending, say, part, onRun, onStop, onFli
   return <Pane onClose={onClose} title={<Title value={d.title} onChange={(title) => set({ title })} />}
     meta={<span data-notr>{jobLine(t)}</span>}
     acts={<><span className="auj-swl"><span>{tr(on ? "Đang bật" : "Đang tắt")}</span>
-      <button type="button" className={`toggle${on ? " on" : ""}`} role="switch" aria-checked={on}
+      <button type="button" className={`toggle sm${on ? " on" : ""}`} role="switch" aria-checked={on}
         aria-label={tr("Chạy theo lịch")} data-tip={on ? tr("Tạm dừng") : trc("Bật lại", "autopilot")}
         onClick={onFlip} /></span>{menu}</>}
     foot={dirty ? <>

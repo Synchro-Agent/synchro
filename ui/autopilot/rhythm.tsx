@@ -14,7 +14,7 @@ export function Rhythm({ runs, cur, onGo, wide }: {
   if (l.length < 2) return null;
   const took = l.filter((r) => r.end).map((r) => r.end! - r.at);
   const avg = took.length ? took.reduce((a, b) => a + b, 0) / took.length : 0;
-  const tall = (r: RunLine) => (r.end && avg ? Math.round(Math.min(100, Math.max(22, (r.end - r.at) / avg * 56))) : 40);
+  const tall = (r: RunLine) => (r.end && avg ? Math.round(Math.min(100, Math.max(22, (r.end - r.at) / avg * 68))) : 48);
   const i = l.findIndex((r) => r.run === cur), bad = l.filter((r) => r.status === "error").length;
   const say = (r: RunLine) => `${dm(r.at)} ${hm(r.at)}${r.status === "error"
     ? `, ${trc("Chưa xong", "autopilot").toLowerCase()}`

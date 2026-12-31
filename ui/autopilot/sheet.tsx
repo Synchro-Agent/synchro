@@ -67,7 +67,7 @@ export function Sheet({ d, set, open, onOpen, init, plan, say }: Props) {
   const locked = d.engine === "chat" && d.browser === "user" && !chrome;
   return <div className="auj-sheet">
     <Row name={trc("Làm gì", "autopilot")} {...row("prompt")} value={d.prompt.trim()
-      ? <span className="auj-clamp" data-notr>{d.prompt}</span>
+      ? <span className="auj-clamp" data-notr>{d.prompt.replace(/\s+/g, " ")}</span>
       : <span className="auj-none">{tr("Viết việc cần làm ở đây")}</span>}>
       <textarea className="field" value={d.prompt} maxLength={8000} rows={6} data-notr
         aria-label={trc("Làm gì", "autopilot")}

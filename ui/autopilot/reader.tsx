@@ -92,13 +92,15 @@ export function Reader({ sel, data, act, onSel }: ReaderProps) {
   if (sel.k === "need") return <NeedView {...p} id={sel.id} need={data.needs.find((n) => n.id === sel.id)} />;
   if (sel.k === "job") {
     const t = data.tasks.find((x) => x.id === sel.id);
-    return t ? <JobView {...p} t={t} part={sel.part} /> : <Pane onClose={p.onClose} title={tr("Việc này không còn")} />;
+    return t ? <JobView {...p} t={t} part={sel.part} /> : <Pane onClose={p.onClose} title={tr("Việc này không còn")}
+      meta={tr("Việc có thể đã bị xóa ở máy khác.")} />;
   }
   if (data.run) return <RunView {...p} x={data.run} />;
   if (data.again) {
     return <Pane onClose={p.onClose} title={tr("Chưa tải được kết quả")}
       foot={<button type="button" className="btn dark" onClick={data.again}>{tr("Thử lại")}</button>} />;
   }
-  return data.run === null ? <Pane onClose={p.onClose} title={tr("Kết quả này không còn trong Autopilot")} />
+  return data.run === null ? <Pane onClose={p.onClose} title={tr("Kết quả này không còn trong Autopilot")}
+    meta={tr("Kết quả có thể đã được gỡ khỏi danh sách.")} />
     : <Pane onClose={p.onClose} title=""><div className="au-sk" aria-busy><i /><i /><i /></div></Pane>;
 }

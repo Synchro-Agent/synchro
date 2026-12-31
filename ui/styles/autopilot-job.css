@@ -67,7 +67,11 @@
 /* Dòng nhắc, bảng tên và giá trị */
 .auj-ask{display:flex;align-items:center;gap:10px;margin:0 0 20px;padding:10px 12px;border-radius:var(--r-card);
   background:var(--ds-hover);font-size:var(--fs-3);line-height:20px}
-.auj-ask+.auj-ask{margin-top:-12px}
+/* Nhiều dòng nhắc liền nhau là một thẻ chia bằng nét mảnh, không phải một chồng thẻ. */
+.auj-ask:has(+.auj-ask){margin-bottom:0;border-bottom:1px solid var(--ds-line);
+  border-radius:var(--r-card) var(--r-card) 0 0}
+.auj-ask+.auj-ask{border-radius:0 0 var(--r-card) var(--r-card)}
+.auj-ask+.auj-ask:has(+.auj-ask){border-radius:0}
 .auj-ask .au-tx{flex:1}
 .auj-kv{display:grid;grid-template-columns:148px minmax(0,1fr);margin:0;border-top:1px solid var(--ds-line);
   font-size:var(--fs-3);line-height:20px}
@@ -106,7 +110,7 @@
 .auj-v{min-width:0;color:var(--ds-ink);overflow-wrap:anywhere}
 .auj-v em{margin-left:10px;color:var(--ds-muted);font-style:normal}
 .auj-v small{display:block;color:var(--ds-muted);font-size:var(--fs-label);line-height:19px}
-.auj-clamp{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:3;white-space:pre-line}
+.auj-clamp{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:3}
 .auj-row.open .auj-clamp{-webkit-line-clamp:1}
 .auj-none{color:var(--ds-muted)}
 .auj-ed{padding:2px 0 18px 128px}
@@ -141,7 +145,9 @@
   line-height:18px}
 .auj-wk>div{padding-left:8px;border-left:1px solid var(--ds-line);white-space:nowrap}
 .auj-wk>div>div{position:relative;height:22px;margin:2px 8px 2px 0}
-.auj-wk i{position:absolute;top:5px;width:4px;height:12px;border-radius:2px;box-shadow:inset 0 0 0 1.2px var(--ds-ink)}
+/* Cùng dấu "sắp chạy" với đường ngày: đặc và nhạt. Rỗng ruột thì ở cỡ này đọc thành số 0. */
+.auj-wk i{position:absolute;top:4px;width:5px;height:14px;border-radius:3px;
+  background:color-mix(in srgb,var(--ds-ink) 48%,var(--au-solid))}
 .auj-wk b{display:block;height:18px;color:var(--ds-ink);font-weight:inherit;font-variant-numeric:tabular-nums}
 .auj-wk .has span{color:var(--ds-ink-2)}
 .auj-nxt{margin:12px 0 18px;color:var(--ds-muted);font-size:var(--fs-label);line-height:20px;
@@ -197,6 +203,7 @@
   .auj-ops button{align-items:center;min-height:44px}
   .auj-chs button{height:40px;padding:0 14px}
   .auj-kv{grid-template-columns:112px minmax(0,1fr)}
+  .auj-ask .au-tx b{white-space:normal;text-wrap:pretty}
   .auj-kv dd:has(.auj-chs){padding:2px 0}
   .auj-trust>button{min-height:50px}
   .auj-tt{padding:8px 0;line-height:20px;white-space:normal}

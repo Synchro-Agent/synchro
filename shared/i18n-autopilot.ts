@@ -12,6 +12,8 @@ export const AUTOP_VI2EN: Record<string, string> = {
   "Cần bạn": "Needs you", "Chờ Chrome ‹autopilot›": "Waiting for Chrome", "Sẽ chạy ‹autopilot›": "Will run",
   "Chưa xong ‹autopilot›": "Did not finish", "Ký hiệu trên đường ngày": "Signs on the day line",
   "và {n} việc nữa": "and {n} more", "Hẹn {t}": "Planned {t}", "Chờ từ {t}": "Waiting since {t}",
+  "đã chạy ‹đường ngày›": "ran", "sắp chạy ‹đường ngày›": "coming up", "Chưa tải đủ": "Not everything loaded",
+  "Chưa tải được Autopilot": "Autopilot could not be loaded",
   "Đường ngày ‹autopilot›": "Day line", "{n} lần chưa xong": "{n} did not finish",
   "{n} lần xong": "{n} run finished|{n} runs finished", "lần tới {t}": "next run {t}",
   // Danh sách

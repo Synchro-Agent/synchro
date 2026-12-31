@@ -5,6 +5,7 @@ import { memo, type ReactNode } from "react";
 import { isExpired } from "../../shared/taskerr";
 import { BulkCheck, type Bulk } from "../bulk";
 import { tf, tr, trc } from "../i18n";
+import * as I from "../icons";
 import { fold } from "../listbox";
 import { useEvent } from "../useevent";
 import { dayName, dm, dur, hm, rest } from "./clock";
@@ -84,7 +85,7 @@ export const Failed = ({ title, retry }: { title: string; retry: () => void }) =
     <p>{tr("Máy chủ chưa trả lời. Các việc vẫn chạy theo lịch.")}</p>
     <button type="button" className="btn" onClick={retry}>{tr("Thử lại")}</button></div>);
 export const Skeleton = ({ n }: { n: number }) => <div className="au-sk" aria-busy="true" aria-label={tr("Đang tải")}>
-  {Array.from({ length: n }, (_, i) => <i key={i} />)}</div>;
+  {Array.from({ length: n }, (_, i) => <i key={i} style={{ "--n": i } as React.CSSProperties}><s /></i>)}</div>;
 
 const NEEDS = 5, NEEDS_PHONE = 3, COMING_MAX = 60;
 export function Feed(o: {
@@ -105,6 +106,8 @@ export function Feed(o: {
   });
   const row = ({ x, n }: Day["rows"][number]) => <Row key={x.run} x={x} n={n} on={o.sel === x.run} pick={pick}
     now={isLive(x) ? o.now : 0} picked={pick && bulk.has(x)} onOpen={openRow} />;
+  // Không danh sách nào tải được: nói một lần, một nút.
+  if (o.failed && o.needsFailed) return <Failed title={tr("Chưa tải được Autopilot")} retry={o.onRetry} />;
   return <>
     {o.needsFailed && !pick && <div className="au-warn" role="alert">{tr("Chưa tải được việc cần bạn")}
       <button type="button" className="au-lk" onClick={o.onRetry}>{tr("Thử lại")}</button></div>}
@@ -117,7 +120,7 @@ export function Feed(o: {
     {(only || pick ? live.length > 0 : live.length + coming.length > 0) && <>
       <Head side={!only && !pick && coming.length > 1 && <button type="button" className="au-lk"
         aria-expanded={o.allComing} onClick={o.onAllComing}>{o.allComing ? trc("Thu gọn", "autopilot")
-          : tf("{n} lần nữa trong 18 giờ tới", { n: coming.length - 1 })}</button>}>
+          : tf("{n} lần nữa trong 18 giờ tới", { n: coming.length - 1 })}<I.Chevron size={12} /></button>}>
         {live.length ? trc("Lúc này", "autopilot") : trc("Sắp tới", "autopilot")}</Head>
       {live.map((x) => row({ x, n: 1 }))}
       {!only && !pick && near.map((c, i) => {

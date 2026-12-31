@@ -8,7 +8,10 @@
   flex:1;flex-direction:column;min-width:0;min-height:0;padding:0 10px 10px 12px;color:var(--ds-ink);
   font-size:var(--fs-3);font-weight:var(--fw-body);line-height:20px}
 /* Danh mục gắn vào <body>, ngoài .au. */
-:is(.au,.au-menu){--au-ask:var(--ds-ask)}
+/* "Dec 25" rộng hơn "25/12". */
+html[lang=en] .au{--au-tm:50px}
+:is(.au,.au-menu){--au-ask:var(--ds-ask);--au-next:color-mix(in srgb,var(--ds-ink) 13%,transparent);
+  --au-next-line:color-mix(in srgb,var(--ds-ink) 34%,transparent)}
 html[data-theme=dark] .au{--au-solid:color-mix(in srgb,var(--ds-plate) 96%,var(--bg))}
 .au :is(b,h2,h3){font-weight:inherit}
 .au time,.au-num{font-variant-numeric:tabular-nums;letter-spacing:0;word-spacing:-.12em}
@@ -34,6 +37,8 @@ html[data-theme=dark] .au{--au-solid:color-mix(in srgb,var(--ds-plate) 96%,var(-
 .au-find .icon-btn{flex:none;width:28px;height:28px}
 .au-top>.icon-btn{margin-right:-10px}
 
+/* Dải nhắc (xác minh email, mất mạng) là một thẻ riêng, không dính vào tấm kính như một mảng xám vuông. */
+.au>.verify-banner{flex:none;margin:0 0 10px;padding:6px 8px 6px 20px;border:0;border-radius:var(--r-plate)}
 /* Một mặt kính, chia bằng nét mảnh */
 .au-panel{display:flex;flex:1;flex-direction:column;min-height:0;overflow:hidden;border-radius:var(--r-panel);
   background:color-mix(in srgb,var(--ds-plate) 78%,transparent);-webkit-backdrop-filter:blur(24px) saturate(1.3);
@@ -41,6 +46,8 @@ html[data-theme=dark] .au{--au-solid:color-mix(in srgb,var(--ds-plate) 96%,var(-
 :root:not([data-theme=dark]) .au-panel{background:rgba(252,252,252,.86)}
 .au-cols{display:grid;flex:1;grid-template-columns:minmax(0,1fr);min-height:0}
 .au[data-split] .today .au-cols{grid-template-columns:392px minmax(0,1fr)}
+.au[data-split] .lost .au-cols{grid-template-columns:minmax(0,1fr)}
+.lost .au-ls{display:flex}
 .au[data-split] .jobs.det .au-cols{grid-template-columns:minmax(0,1fr) 540px}
 .au-list,.au-read{display:flex;flex-direction:column;min-width:0;min-height:0}
 .au-read{border-left:1px solid var(--ds-line)}
@@ -54,20 +61,21 @@ html[data-theme=dark] .au{--au-solid:color-mix(in srgb,var(--ds-plate) 96%,var(-
 .au-say h2{margin:0;overflow:hidden;font-size:var(--fs-7);font-weight:var(--fw-display);letter-spacing:-.02em;
   line-height:34px;text-overflow:ellipsis;white-space:nowrap}
 .au-say p{margin:3px 0 0;color:var(--ds-muted)}
-.au-say i{display:block;width:180px;height:24px;border-radius:var(--r-plate);background:var(--ds-hover)}
-.au-say i+i{width:120px;height:14px;margin-top:10px}
+.au-say i{display:block;width:190px;height:22px;border-radius:var(--r-pill);background:var(--ds-hover)}
+.au-say i+i{width:130px;height:10px;margin-top:14px}
 
 /* Đường ngày: 18 giờ trước, 18 giờ sau, bây giờ ở chính giữa */
 .au-day{position:relative;height:104px;margin:0 var(--au-pad)}
 .au-marks{position:absolute;inset:0 0 auto;height:74px}
 .au-marks::after{position:absolute;right:0;bottom:0;left:0;height:1px;content:"";background:linear-gradient(90deg,
   transparent,var(--ds-ink) 12%,var(--ds-ink) 50%,var(--ds-line-2) 50%,var(--ds-line-2) 88%,transparent)}
-.au-dm{position:absolute;bottom:4px;left:-3px;width:6px;height:13px;padding:0;border:0;border-radius:2px;
+.au-dm{position:absolute;bottom:4px;left:-3px;width:6px;height:13px;padding:0;border:0;border-radius:3px;
   background:var(--ds-ink);cursor:pointer}
 .au-dm::before{position:absolute;inset:-2px -3px;content:""}
 .au-dm.error,.au-tk.error{background:linear-gradient(var(--ds-bad) 0 42%,transparent 42% 58%,var(--ds-bad) 58%)}
 .au-dm.wait{background:none;box-shadow:inset 0 0 0 1.3px var(--au-ask)}
-.au-dm.next{background:none;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ds-ink) 44%,transparent)}
+/* Lần sắp chạy: viên nhạt có viền, không rỗng ruột (ô rỗng nhỏ trông như chữ thiếu phông). */
+.au-dm.next{background:var(--au-next);box-shadow:inset 0 0 0 1px var(--au-next-line)}
 .au-dm.stopped{background:color-mix(in srgb,var(--ds-ink) 36%,transparent)}
 .au-dm.pile{border-top-left-radius:4px;border-top-right-radius:4px}
 .au-dm.sel::after{position:absolute;top:-8px;left:.5px;width:5px;height:5px;border-radius:50%;content:"";
@@ -77,6 +85,11 @@ html[data-theme=dark] .au{--au-solid:color-mix(in srgb,var(--ds-plate) 96%,var(-
 .au-marks.dim .au-dm{opacity:.2}
 .au-marks.dim .au-dm.hot{opacity:1}
 .au-now{position:absolute;top:14px;left:50%;width:1px;height:60px;background:var(--ds-ink)}
+/* Hai chữ hai bên vạch "bây giờ": người mới nhìn là biết trái đã qua, phải sắp tới. */
+.au-side{position:absolute;top:12px;color:var(--ds-muted);font-size:var(--fs-1);line-height:16px;white-space:nowrap;
+  pointer-events:none}
+.au-side.was{right:calc(50% + 10px)}
+.au-side.soon{left:calc(50% + 11px)}
 .au-hrs{position:absolute;top:79px;right:0;left:0;height:16px;color:var(--ds-faint);font-size:var(--fs-1);
   line-height:16px;white-space:nowrap}
 .au-hrs span{position:absolute;left:0;transform:translateX(-50%)}
@@ -92,7 +105,9 @@ html[data-theme=dark] .au{--au-solid:color-mix(in srgb,var(--ds-plate) 96%,var(-
 .au-ls>.au-gr:first-child{height:38px;padding-top:12px}
 .au-gr>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .au-gr em{color:var(--ds-faint);font-style:normal;font-variant-numeric:tabular-nums}
-.au-gr>.au-lk{margin-left:auto;white-space:nowrap}
+.au-gr>.au-lk{display:inline-flex;align-items:center;gap:6px;margin-left:auto;white-space:nowrap}
+.au-gr>.au-lk>svg{transition:transform var(--sy-dur-2) var(--sy-ease-out)}
+.au-gr>.au-lk[aria-expanded=true]>svg{transform:rotate(180deg)}
 .au-gr>.au-lk+.au-gt{margin-left:0}
 .au-gt{display:flex;flex:none;margin:0 -8px 0 auto}
 .au-gt .icon-btn.lit{background:var(--ds-hover);color:var(--ds-ink)}
@@ -145,11 +160,17 @@ html[data-theme=dark] .au{--au-solid:color-mix(in srgb,var(--ds-plate) 96%,var(-
 .au-ft button{min-width:0}
 .au-ft button>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .au-ft .warn{flex:none;color:var(--ds-warn)}
-.au-ft.pick{height:52px;padding-left:20px;font-size:var(--fs-label)}
+.au-ft.pick{flex-wrap:wrap;height:auto;padding:9px 12px 9px 20px;container-type:inline-size;font-size:var(--fs-label)}
 .au-ft.pick>b{white-space:nowrap}
 .au-ft.pick button{height:32px;color:var(--ds-ink);font-size:var(--fs-label)}
 .au-ft.pick button:disabled{cursor:default;opacity:.4}
 .au-ft.pick :is(.all,.fin){flex:none;color:var(--ds-muted)}
+/* Cột hẹp: hàng trên là số đã chọn và lối ra, hàng dưới là các việc làm được với chữ đầy đủ. */
+@container (max-width:560px){
+  .au-ft.pick>.fin{margin-left:auto}
+  .au-ft.pick>.au-gap{flex:0 0 100%;order:1}
+  .au-ft.pick>button:not(.all,.fin){flex:1 0 auto;order:2;justify-content:center}
+}
 
 /* Mọi việc: mỗi việc một làn trên cùng trục giờ */
 .au-bar{display:flex;flex:none;align-items:center;gap:8px;height:52px;padding:0 12px 0 20px}
@@ -163,10 +184,17 @@ html[data-theme=dark] .au{--au-solid:color-mix(in srgb,var(--ds-plate) 96%,var(-
   40px;column-gap:12px;align-items:center}
 .nar :is(.au-bh,.au-jr){grid-template-columns:26px minmax(150px,1fr) minmax(140px,1fr) 108px}
 .au-bh{position:sticky;top:0;z-index:4;height:32px;padding:0 20px;border-bottom:1px solid var(--ds-line);
-  background:var(--au-solid);color:var(--ds-muted);font-size:var(--fs-1)}
+  color:var(--ds-muted);font-size:var(--fs-1)}
+/* Nền đục chỉ cần khi có dòng cuộn phía dưới: ở đầu bảng thì để nguyên mặt kính, không thành một dải khác màu. Chừa
+   1px hai bên cho viền của tấm. */
+.au-bh::before{position:absolute;inset:0 1px;z-index:-1;content:"";background:var(--au-solid)}
+@supports (animation-timeline:scroll()){
+  .au-bh::before{animation:au-solid linear both;animation-timeline:scroll(nearest);animation-range:0 20px}
+}
 .au-bh>span{overflow:hidden;white-space:nowrap}
 .au-bh .r{text-align:right}
 .au-bh .au-hrs{position:relative;top:auto;height:16px}
+.jobs:not(.nar) :is(.au-bh>.au-hrs,.au-jr>.au-lane){margin-right:14px}
 .nar .au-bh .au-hrs .h{display:none}
 .au-bb{padding:0 8px}
 .au-jr{height:50px;padding:0 12px;border-radius:var(--r-plate);cursor:pointer;content-visibility:auto;
@@ -181,8 +209,8 @@ html[data-theme=dark] .au{--au-solid:color-mix(in srgb,var(--ds-plate) 96%,var(-
 .au-tk.error{opacity:1}
 .au-tk.stopped{opacity:.35}
 .au-tk.running{z-index:3}
-.au-tk.next{background:var(--ds-plate);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ds-ink) 44%,transparent);
-  opacity:1}
+/* Ở làn chỉ rộng 4px: viền sẽ lại thành ô rỗng, nên tô đặc một màu nhạt. */
+.au-tk.next{background:color-mix(in srgb,var(--ds-ink) 36%,var(--au-solid));opacity:1}
 .au-tk.wait{top:calc(50% - 1.5px);height:3px;margin:0;border-radius:0;opacity:1;
   background:repeating-linear-gradient(90deg,var(--au-ask) 0 3px,transparent 3px 6px)}
 .au-lane.week{background:linear-gradient(90deg,var(--ds-line) 1px,transparent 1px) 0 0/14.2857% 100%}
@@ -196,7 +224,9 @@ html[data-theme=dark] .au{--au-solid:color-mix(in srgb,var(--ds-plate) 96%,var(-
 @container (max-width:280px){.au-hrs.week s{display:none}}
 @container (max-width:360px){html[lang=en] .au-hrs.week s{display:none}}
 .au-hrs.week s{text-decoration:none}
-.au-jr.off :is(.au-tx,.au-lane,.au-nx,.au-res){opacity:.6}
+/* Việc tạm dừng lùi lại bằng màu chữ, không bằng độ mờ: mờ thì chữ dưới 4,5:1. */
+.au-jr.off :is(.au-tx>*,.au-nx,.au-res){color:var(--ds-faint)}
+.au-jr.off .au-lane{opacity:.5}
 .au-res{overflow:hidden;color:var(--ds-muted);font-size:var(--fs-label);line-height:18px;text-overflow:ellipsis;
   white-space:nowrap}
 .au-res.bad{color:var(--ds-bad)}
@@ -204,6 +234,7 @@ html[data-theme=dark] .au{--au-solid:color-mix(in srgb,var(--ds-plate) 96%,var(-
 .au-nx>*{display:block}
 .au-nx b{color:var(--ds-ink-2);font-size:var(--fs-label);line-height:18px}
 .au-jr>.toggle{justify-self:end;margin:0}
+.au .toggle::before{position:absolute;inset:-7px -6px;content:""}
 
 /* Vỏ khung đọc */
 .au-pane{display:flex;flex:1;flex-direction:column;min-height:0}
@@ -250,12 +281,30 @@ html[data-theme=dark] .au{--au-solid:color-mix(in srgb,var(--ds-plate) 96%,var(-
 .au-warn{display:flex;align-items:center;gap:12px;margin:10px 12px 0;padding-bottom:10px;
   border-bottom:1px solid var(--ds-line);color:var(--ds-warn);font-size:var(--fs-label)}
 .au-warn .au-lk{color:var(--ds-ink);text-decoration:underline;text-underline-offset:3px}
-.au-st{display:flex;flex-direction:column;align-items:center;gap:6px;max-width:320px;margin:auto;padding:40px 32px;
+.au-st{display:flex;flex-direction:column;align-items:center;gap:6px;max-width:400px;margin:auto;padding:40px 32px;
   color:var(--ds-muted);text-align:center}
 .au-st b{color:var(--ds-ink)}
-.au-st p{margin:0 0 10px;font-size:var(--fs-label);line-height:20px}
-.au-sk{padding:14px 12px}
-.au-sk i{display:block;height:38px;margin-bottom:14px;border-radius:var(--r-plate);background:var(--ds-hover)}
+.au-st p{margin:0 0 10px;font-size:var(--fs-label);line-height:20px;text-wrap:balance}
+/* Đang tải: đúng dáng một dòng thật (giờ, câu đầu, tên việc), dài ngắn khác nhau, để lúc dữ liệu về không gì nhảy. */
+.au-sk{padding:38px 12px 0}
+.au-sk i{position:relative;display:block;height:52px;opacity:calc(1 - var(--n,0)*.09)}
+.au-sk i::before,.au-sk i::after{position:absolute;left:calc(var(--au-tm) + var(--au-mk));height:10px;
+  border-radius:var(--r-pill);content:"";background:var(--ds-hover)}
+.au-sk i::before{top:12px;width:62%}
+.au-sk i::after{top:31px;width:38%}
+.au-sk i:nth-child(3n+2)::before{width:48%}
+.au-sk i:nth-child(3n)::before{width:70%}
+.au-sk i:nth-child(even)::after{width:30%}
+.au-sk i>s{position:absolute;top:12px;left:0;width:34px;height:10px;border-radius:var(--r-pill);
+  background:var(--ds-hover)}
+.jobs .au-sk{padding:16px 20px 0}
+.jobs .au-sk i::before{max-width:220px}
+.jobs .au-sk i::after{max-width:130px}
+.jobs .au-sk i>s{width:16px}
+.jobs .au-sk i::before,.jobs .au-sk i::after{left:38px}
+.au-pane .au-sk{padding:0}
+.au-pane .au-sk i::before,.au-pane .au-sk i::after{left:0}
+.au-pane .au-sk i::before{width:86%}
 
 /* Danh mục nổi của Autopilot, gắn vào <body> */
 .menu.au-menu{position:fixed;z-index:calc(var(--z-menu) + 1);min-width:220px;max-width:320px;overflow-y:auto}
@@ -272,6 +321,7 @@ html[data-theme=dark] .au{--au-solid:color-mix(in srgb,var(--ds-plate) 96%,var(-
 
 /* Chuyển động: chỉ độ mờ, và không có gì khi đã bật Giảm chuyển động (hệ điều hành hay trong Cài đặt) */
 @keyframes au-fade{from{opacity:.25}}
+@keyframes au-solid{from{opacity:0}}
 @keyframes au-breath{50%{opacity:.35}}
 @media (prefers-reduced-motion:no-preference){
   html:not([data-motion=reduced]) :is(.au-pane>:is(.au-dh,.au-db,.au-df),.au-in>*){
@@ -287,6 +337,7 @@ html[data-theme=dark] .au{--au-solid:color-mix(in srgb,var(--ds-plate) 96%,var(-
 .au:not([data-split]) .au-day{height:92px;margin:0 20px}
 .au:not([data-split]) .au-marks{height:62px}
 .au:not([data-split]) .au-now{top:6px;height:56px}
+.au:not([data-split]) .au-side{top:3px}
 .au:not([data-split]) .au-day .au-hrs{top:67px}
 @media (min-width:761px){
   .cover .au-dc{max-width:740px;padding-left:60px}
@@ -311,6 +362,7 @@ html[data-theme=dark] .au{--au-solid:color-mix(in srgb,var(--ds-plate) 96%,var(-
   .au-find{flex:1;height:40px;margin:0}
   .au-find .icon-btn{width:36px;height:36px}
   .au-find input,.au-mfi input{font-size:var(--fs-4)}
+  .au>.verify-banner{flex-wrap:nowrap;margin:0 12px 10px;padding:4px 4px 4px 14px}
   .au-panel{border-radius:var(--r-panel) var(--r-panel) 0 0}
   .au[data-open]>:is(.au-top,.verify-banner){display:none}
   .au[data-open] .au-panel{padding-top:env(safe-area-inset-top);border-radius:0}
@@ -356,7 +408,7 @@ html[data-theme=dark] .au{--au-solid:color-mix(in srgb,var(--ds-plate) 96%,var(-
   .au-pane.au-dock .au-df>.au-dc{flex-wrap:nowrap}
   .au-df .btn{flex:1 1 auto}
   .au-pane.au-dock .au-df .btn{flex:none}
-  .au-df .au-gap{display:none}
+  .au-df .au-gap,.au-ov .when{display:none}
   .au-bars button{width:7px;padding:0 1px}
   .au-rh{margin:0 -8px 18px -14px}
   .au-rh .au-bars{flex:1}
@@ -376,6 +428,10 @@ html[data-theme=dark] .au{--au-solid:color-mix(in srgb,var(--ds-plate) 96%,var(-
 @layer syn-over {
 /* Danh mục đang mở: chữ gợi ý của nút không ló ra sau nó. */
 .au .icon-btn[aria-expanded=true]:not(.auth-root *)::after{content:none}
+/* Công tắc đang tắt, và đang khóa, vẫn phải nhìn ra là công tắc. */
+.au .toggle:not(.on,.auth-root *){box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ds-ink) 38%,transparent)}
+.au .toggle:not(.on,.auth-root *)::after{background:var(--ds-muted);box-shadow:none}
+.au .toggle:not(.auth-root *):disabled{opacity:.6}
 .au-rw>.btn:not(.auth-root *){position:absolute;top:12px;right:10px;z-index:2}
 .au-rw>.btn.sm:not(.auth-root *){height:28px;padding:0 12px}
 @media (max-width:760px){

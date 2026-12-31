@@ -202,6 +202,9 @@ export function AutopilotPage({ say, onOpenChat, workbar, lead, notice, sideOpen
     },
   });
 
+  // Khung đọc đang mở việc này, hay một lần chạy hay mục cần quyết của nó: dòng của việc vẫn sáng.
+  const shownJob = (opened?.k === "job" ? opened.id : opened?.k === "run" ? run?.task
+    : opened?.k === "need" ? needs.find((n) => n.id === opened.id)?.task?.id : "") ?? "";
   const wide = view === "jobs" && panel - (opened && split ? JOB_COL : 0) >= WIDE;
   const noChrome = (t?: Task) => !!t && t.browser === "user" && t.engine === "chat" && !t.wait_since
     && !!ap.chrome?.allowed && !ap.chrome.connected;
@@ -219,8 +222,10 @@ export function AutopilotPage({ say, onOpenChat, workbar, lead, notice, sideOpen
       onSel={(s) => go(s)} /></PanePlace.Provider>;
   const tab = (v: "today" | "jobs", label: string) => <button type="button" role="tab" aria-selected={view === v}
     className={view === v ? "on" : ""} onClick={() => { if (view !== v) show(v); }}>{label}</button>;
-  const cls = ["au-panel au-in", view, cover && "cover", opened && "det", view === "jobs" && !wide && "nar",
-    tasks.length > MANY && "many"].filter(Boolean).join(" ");
+  // Không danh sách nào về được: cả tấm chỉ nói một điều, không chừa cột đọc trống bên cạnh.
+  const down = view === "today" && !opened && settledLoad && !ap.page.data && (!ap.props.data || !ap.tasks.data);
+  const cls = ["au-panel au-in", view, down && "lost", cover && "cover", opened && "det",
+    view === "jobs" && !wide && "nar", tasks.length > MANY && "many"].filter(Boolean).join(" ");
 
   return <div className="au" ref={box} data-split={split || undefined} data-open={cover || undefined}>
     <header className="au-top">
@@ -245,7 +250,7 @@ export function AutopilotPage({ say, onOpenChat, workbar, lead, notice, sideOpen
     {notice}
     <div key={view} className={cls}>
       {fresh ? <div className="au-first"><FirstRun say={say} onMade={act.made} /></div> : <>
-        {view === "today" && !cover && <div className="au-band">
+        {view === "today" && !cover && !down && <div className="au-band">
           <Said n={known ? waiting(needs) : null} failed={settledLoad} view={ap.view.data} />
           {ap.view.data && ap.tasks.data && <DayLine tasks={tasks} view={ap.view.data} now={now} low={!split} bind={dim}
             sel={opened && "id" in opened ? opened.id : undefined} onGo={(s) => go(s)} />}</div>}
@@ -262,7 +267,7 @@ export function AutopilotPage({ say, onOpenChat, workbar, lead, notice, sideOpen
               }}>
               {view === "jobs" ? (ap.tasks.data
                 ? tasks.length ? <Board tasks={jobs} needs={needs} view={ap.view.data} now={now} range={range}
-                  wide={wide} bulk={bulkJobs} sel={opened?.k === "job" ? opened.id : ""} onFlip={flip}
+                  wide={wide} bulk={bulkJobs} sel={shownJob} onFlip={flip}
                   onOpen={openJob} />
                   : <div className="au-st"><b>{tr("Chưa có việc tự động nào")}</b></div>
                 : ap.tasks.err ? <Failed title={tr("Chưa tải được danh sách việc")} retry={() => void ap.load()} />
@@ -285,7 +290,8 @@ export function AutopilotPage({ say, onOpenChat, workbar, lead, notice, sideOpen
               : view === "jobs" && bulkJobs.on ? <PickBar b={bulkJobs} acts={jobActs} />
               : <Foot tasks={tasks} chrome={ap.chrome} caps={ap.caps} />}
           </section>}
-          {(split ? view === "today" || opened : cover) && <section className="au-read" aria-label={tr("Xem")}>
+          {(split ? (view === "today" && !down) || opened : cover) && <section
+            className="au-read" aria-label={tr("Xem")}>
             {reader ?? (settledLoad && all.length + needs.length > 0 && <div className="au-st">
               <b>{tr("Chọn một dòng để xem")}</b><p>{tr("Hoặc dùng phím mũi tên lên, xuống.")}</p></div>)}</section>}
         </div></>}
