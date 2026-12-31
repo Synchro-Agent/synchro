@@ -9,6 +9,7 @@ import * as I from "../icons";
 import { tf, tr } from "../i18n";
 import type { TreeUp } from "../codepanes";
 import { stageForm } from "../chunkup";
+import { WAIT_NET } from "../sending";
 import { json } from "../wsclient";
 import { MAX_FILE_BYTES } from "../../shared/fileproc/types";
 import { readEntry, type Entry } from "./attach";
@@ -18,7 +19,7 @@ type Job = { sid: number; dir: string; name: string; file: File; say: Say };
 
 /** Một tệp vào thư mục dir của phiên; name gồm cả thư mục con khi thả nguyên một thư mục. Trả đường dẫn đã đặt. */
 export async function sendToSession(sid: number, dir: string, name: string, file: File,
-  o: { signal?: AbortSignal; onProgress?: (sent: number) => void } = {}): Promise<string> {
+  o: { signal?: AbortSignal; onProgress?: (sent: number) => void; onWait?: () => void } = {}): Promise<string> {
   if (file.size > MAX_FILE_BYTES) throw new Error(tr("Tệp quá lớn (tối đa 100 MB)."));
   const fd = new FormData();
   for (const [k, v] of Object.entries({ sid: String(sid), dir, name })) fd.append(k, v);
@@ -27,7 +28,10 @@ export async function sendToSession(sid: number, dir: string, name: string, file
   return (await json<{ path: string }>(await fetch("/api/ws/upload", { method: "POST", body, signal: o.signal }))).path;
 }
 
-type Now = { sid: number; name: string; at: number; of: number; pct: number };
+/** Vài tên đầu, phần còn lại gộp thành số. */
+const some = (l: string[]) => l.slice(0, 3).join(", ") + (l.length > 3 ? ` +${l.length - 3}` : "");
+
+type Now = { sid: number; name: string; at: number; of: number; pct: number; off?: boolean };
 /** now: tệp đang gửi. landed: tăng mỗi khi một tệp đã vào cây, để cây đọc lại. */
 const useUp = create<{ now: Now | null; landed: number }>(() => ({ now: null, landed: 0 }));
 const line: Job[] = [];
@@ -42,10 +46,11 @@ async function pump() {
     const { sid, name, file } = j;
     say = j.say; at++;
     const show = (sent: number) => useUp.setState({ now: { sid, name, at, of: at + line.length,
-      pct: file.size ? Math.round((sent / file.size) * 100) : 100 } });
+      pct: file.size ? Math.floor((sent / file.size) * 100) : 100 } });
+    const onWait = () => useUp.setState(({ now }) => ({ now: now && { ...now, off: true } }));
     show(0);
     try {
-      await sendToSession(sid, j.dir, name, file, { signal, onProgress: show });
+      await sendToSession(sid, j.dir, name, file, { signal, onProgress: show, onWait });
       done++;
       useUp.setState((s) => ({ landed: s.landed + 1 }));
     } catch (e) {
@@ -58,8 +63,7 @@ async function pump() {
   stop = null;
   useUp.setState({ now: null });
   if (bad.length) {
-    say?.(tf("Chưa đưa lên được {names}: {why}", { why: tr(why),
-      names: bad.slice(0, 3).join(", ") + (bad.length > 3 ? ` +${bad.length - 3}` : "") }));
+    say?.(tf("Chưa đưa lên được {names}: {why}", { why: tr(why), names: some(bad) }));
   } else if (done) say?.(tf("Đã đưa lên {n} tệp", { n: done }));
 }
 
@@ -77,7 +81,7 @@ async function dropped(d: DataTransfer): Promise<Entry[]> {
 function Sending({ sid }: { sid: number }) {
   const now = useUp((s) => s.now);
   if (now?.sid !== sid) return null;
-  const step = now.pct < 100 ? `${now.pct}%` : tr("Đang lưu vào phiên…");
+  const step = now.off ? tr(WAIT_NET) : now.pct < 100 ? `${now.pct}%` : tr("Đang lưu vào phiên…");
   return (
     <div className="fp-up" role="status" data-testid="cs-tree-up">
       <span className="cv-ell" data-notr>{now.name}</span>
@@ -94,8 +98,14 @@ export function useTreeUp(sid: number | null, say: Say): TreeUp | undefined {
   const pick = useRef<HTMLInputElement>(null);
   if (sid === null) return undefined;
   const add = (dir: string, list: Entry[]) => {
-    if (!list.length) return;
-    line.push(...list.map((x) => ({ sid, dir, name: x.path, file: x.file, say })));
+    // Tệp quá lớn thì nói ngay: để tới lượt nó mới nói thì có khi đã sau vài phút.
+    const big = list.filter((x) => x.file.size > MAX_FILE_BYTES), fit = list.filter((x) => !big.includes(x));
+    if (big.length) {
+      say(tf("Chưa đưa lên được {names}: {why}", { why: tr("Tệp quá lớn (tối đa 100 MB)."),
+        names: some(big.map((x) => x.path)) }));
+    }
+    if (!fit.length) return;
+    line.push(...fit.map((x) => ({ sid, dir, name: x.path, file: x.file, say })));
     void pump();
   };
   return {
