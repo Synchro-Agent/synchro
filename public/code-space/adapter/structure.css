@@ -860,6 +860,10 @@ html[data-code-space]:not(#_) :is(.cs-pal,.cs-menu[role="dialog"]){border-radius
   html[data-code-space]:not(#_) .ag-cs-home-panel{overflow:clip;overflow-clip-margin:border-box}
   html[data-code-space]:not(#_) :is(.ag-cs-home-panel,.cs-plan,.cs-ovw)>.ag-cs-prism-rim-cv{inset:-1px!important;
     width:calc(100% + 2px)!important;height:calc(100% + 2px)!important}
+  /* Bảng model chỉ có viền ở nền tối, và cắt tràn hai cạnh bên; ở nền sáng canvas đã nằm đúng mép. */
+  html[data-code-space][data-ag-cs-theme="dark"]:not(#_) .cs-overlay{overflow-clip-margin:border-box}
+  html[data-code-space][data-ag-cs-theme="dark"]:not(#_) .cs-overlay>.ag-cs-prism-rim-cv{inset:-1px!important;
+    width:calc(100% + 2px)!important;height:calc(100% + 2px)!important}
 }
 /* Vạch màu của thẻ gợi ý và lời báo: Prism dán nó vào cạnh trái, hai đầu cụt ngay chỗ thẻ bắt đầu cong. Lùi vào giữa
    lề, cách đều cạnh thẻ và chữ như vạch chọn trong menu. */
