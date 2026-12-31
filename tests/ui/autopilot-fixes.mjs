@@ -7,6 +7,7 @@
 // - Cho phép một công cụ mà công cụ báo lỗi: dòng thông báo nói lỗi, không nói "Đã cho phép" trống không.
 // - Không model nào lên được kế hoạch: tờ việc nói rõ lịch là phỏng đoán, ngày chưa rõ thì để trống.
 // - Đăng nhập Composio bị từ chối: thẻ Composio còn ghi lý do sau khi tải lại trang.
+// - Danh mục lọc và tên việc đang lọc đọc được ở mọi bề rộng từ 320px, luôn có lối bỏ lọc.
 // - Kết quả có trang web hiện thẻ như trong đoạn chat, không đổ mã HTML ra; bấm thẻ mở khung xem.
 // Những trạng thái máy chủ khó dựng (chờ Chrome, hành động đã duyệt, công cụ lỗi, lý do từ chối) do trang giả đóng vai
 // câu trả lời của API; tờ việc, dừng và xóa chạy trên máy chủ thật của bản giả lập. Việc của bài này bị xóa khi xong.
@@ -249,6 +250,39 @@ const resultFakes = () => fakes(`{
   "GET /api/autopilot": (j) => ({ ...j, more: false, stuck: [], items: ${JSON.stringify([WEB])} }),
   "POST /api/autopilot": () => ({ ok: true }),
 }`);
+async function filterWidth() {
+  console.log("Lọc kết quả ở mọi bề rộng");
+  const off = await resultFakes();
+  await openPage("loc");
+  if (!(await until(`!!(${resultRow(WEB.title)})`, 60000))) throw new Error("danh sách kết quả không về");
+  const item = (name) => byText(".au-menu .menu-item", name), clear = byText(".au-gr .au-lk", "Bỏ lọc");
+  for (const w of [320, 360, 390, 430, 600, 768, 1024, 1440]) {
+    await t.size(w, 844, w < 700);
+    // Qua mốc 1024px thanh bên trượt ra: chờ hết nhịp trượt rồi mới đo.
+    await sleep(900);
+    await click(`document.querySelector(".au-gt .icon-btn")`, "nút lọc");
+    await until(`!!(${item("Tất cả kết quả")})`, 5000);
+    await sleep(250);
+    const m = await ev(`(() => { const n = document.querySelector(".au-menu"), b = n.getBoundingClientRect();
+      return { out: b.left < 0 || b.right > innerWidth || b.top < 0 || b.bottom > innerHeight,
+        cut: [...n.querySelectorAll(".menu-item>span")].filter((e) => e.scrollWidth > e.clientWidth + 1).length }; })()`);
+    ok(!m.out && !m.cut, `${w}px: danh mục lọc hiện đủ chữ, nằm trọn trong màn hình`, m);
+    await click(item(TASK.title), "lọc theo việc");
+    ok(await until(`!!(${clear})`, 5000), `${w}px: có nút bỏ lọc`);
+    const r = await ev(`(() => { const h = (${clear}).closest(".au-gr"), n = h.querySelector("[data-notr]");
+      const box = document.querySelector(".au-list").getBoundingClientRect();
+      const all = [...h.children].map((e) => e.getBoundingClientRect()).sort((a, b) => a.left - b.left);
+      return { name: n.textContent, cut: n.parentElement.scrollWidth - n.parentElement.clientWidth,
+        out: all.filter((b) => b.width && (b.right > box.right + 1 || b.left < box.left - 1)).length,
+        over: all.some((b, i) => i && b.left < all[i - 1].right - 1) }; })()`);
+    ok(r.name === TASK.title && r.cut <= 0 && !r.out && !r.over, `${w}px: tên việc đang lọc đủ chữ, không gì tràn`, r);
+    if (w === 320) await shot("11-loc");
+    await click(clear, "Bỏ lọc");
+    ok(await until(`!(${clear})`, 5000), `${w}px: bỏ lọc được`);
+  }
+  await t.size(1440, 900, false);
+  await off();
+}
 
 async function resultCard() {
   console.log("Kết quả có trang web");
@@ -286,7 +320,7 @@ try {
   await P("Network.setCookie", { name: "synchro_session", value: cookie.split("=")[1], url: B });
   await t.size(1440, 900, false);
   await t.theme("light");
-  for (const part of [emptyDate, stopRunning, faked, resultCard, composio]) {
+  for (const part of [emptyDate, stopRunning, faked, filterWidth, resultCard, composio]) {
     try { await part(); } catch (e) {
       fail++;
       console.log("  ✗", e.message);

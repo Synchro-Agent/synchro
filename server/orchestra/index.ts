@@ -12,6 +12,7 @@ import { vendorOf } from "../../shared/vendor";
 import { billsCredit, type RouteInput } from "../router";
 import { resolveModel } from "../providers";
 import { chatOnce } from "../llmcall";
+import { aside } from "../tracing";
 import { overLimit, priceOf, usageScope } from "../usage";
 import { agentBlock, BG_MAX, BUSY, helperRoom, subCli, subTurn } from "../ai/subs";
 import { progress, quickLimit, turnSignal, turnsTotal } from "../runs";
@@ -193,8 +194,8 @@ async function callModel(user: UserRow, c: CallIn, bg: boolean, signal?: AbortSi
     let tok = 0, usd = 0;
     const tap = (n: number, cost: number) => { tok += n; usd += cost; };
     const ask = [{ role: "user" as const, content: c.prompt }];
-    const text = await usageScope.run({ uid: user.id, feature: "chat", tap, ...link },
-      () => chatOnce(t, c.system, ask, c.maxTokens, ctl.signal, effort));
+    const text = await aside(() => usageScope.run({ uid: user.id, feature: "chat", tap, ...link },
+      () => chatOnce(t, c.system, ask, c.maxTokens, ctl.signal, effort)));
     return { text, tokens: tok || estTokens(c.system + c.prompt) + estTokens(text), usd };
   } catch (e) {
     if (late) throw new Error(`Quá ${Math.round(c.timeoutMs / 1000)} giây chưa xong.`);

@@ -71,6 +71,10 @@ export function renewCut(s: string, cut: IdxRow["cut"], keep: readonly string[] 
   const next = { ...c, msgs: [...msgs] };
   return { s: serialChat(next), old: cutSince(userKeys(c.msgs), next) };
 }
+// Tin k bị bỏ lúc nào: lúc nhắn tin đầu tiên sau nó còn trong c, vì sửa tin là bỏ tin cũ ngay khi gửi tin mới. Lần lưu
+// đến muộn hơn vài trăm ms (máy bận thì lâu hơn), mà thẻ kia có thể đã cho chạy lại tin đó trong khoảng ấy.
+const cutTime = (c: Chat, k: string, now: number) =>
+  Math.min(now, ...c.msgs.map((m) => (m.role === "user" && !m.steer && m.time! > Number(k) ? m.time! : now)));
 /** Danh sách tin đã bỏ sau khi ghi thân s: thêm tin vừa bỏ (more), quên tin đã quay lại (hoàn tác), trừ lượt đang chạy
  * dở (rescue để yên nó, chạy xong mới bỏ). Giữ 40 tin gần nhất: chỉ cần cho thẻ chưa kịp đồng bộ. */
 export function cutAfter(old: IdxRow["cut"], more: readonly string[], s: string, live: boolean, now = Date.now()) {
@@ -78,7 +82,7 @@ export function cutAfter(old: IdxRow["cut"], more: readonly string[], s: string,
   const c = JSON.parse(s) as Chat, here = new Set(userKeys(c.msgs));
   const flowing = live ? lastTurn(c) : undefined;
   if (flowing) here.delete(flowing);
-  const all = { ...Object.fromEntries(more.map((k) => [k, now])), ...old };
+  const all = { ...Object.fromEntries(more.map((k) => [k, cutTime(c, k, now)])), ...old };
   const left = Object.entries(all).filter(([k]) => !here.has(k)).sort((a, b) => a[1] - b[1]).slice(-40);
   return left.length ? Object.fromEntries(left) : undefined;
 }

@@ -79,7 +79,8 @@ export async function openChrome({ base, port = 9360, name = "r9", shots, args =
   const chrome = spawn(process.env.CHROME_PATH ?? (process.platform === "darwin" ? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" : "google-chrome"),
     ["--headless=new", `--remote-debugging-port=${port}`, `--user-data-dir=${PROF}`, "--window-size=1440,900", "--no-first-run", "--no-default-browser-check", "--hide-scrollbars",
       ...args], { stdio: "ignore" });
-  let ver; for (let i = 0; i < 60 && !ver; i++) { await sleep(200); ver = await fetch(`http://127.0.0.1:${port}/json/version`).then((r) => r.json()).catch(() => null); }
+  // Máy đang bận thì Chrome mở mất vài chục giây: chờ tới một phút rồi mới coi là hỏng.
+  let ver; for (let i = 0; i < 300 && !ver; i++) { await sleep(200); ver = await fetch(`http://127.0.0.1:${port}/json/version`).then((r) => r.json()).catch(() => null); }
   if (!ver) { chrome.kill(); throw new Error("Chrome không mở được"); }
   const ws = new WebSocket(ver.webSocketDebuggerUrl);
   await new Promise((r) => ws.addEventListener("open", r));

@@ -376,8 +376,9 @@ export function historyTexts(messages: unknown, base?: unknown): string[] {
 // phẩm mới có thêm 3 mẫu thật (server/designrefs.ts chọn, mỗi mẫu một vai), một khối CSS trộn sẵn để dán, và luật hình
 // chủ đạo. Khối không bao giờ ghi địa chỉ hay tên trang nguồn: model không thể "làm giống hãng X".
 export const REFS_BUDGET = 3072;
-/** Trần cả phần thiết kế của một lượt (khối quy tắc + khối mẫu). */
-export const DESIGN_TEXT_MAX = 12288;
+/** Trần cả phần thiết kế của một lượt (khối quy tắc + khối mẫu). Mẫu được chọn ngẫu nhiên nên lời giải thích dài ngắn
+ *  tới 500 byte: trần này giữ cả lời nhắc (kèm lời dặn tìm ảnh) dưới 15 nghìn token với mọi mẫu, không chỉ mẫu ngắn. */
+export const DESIGN_TEXT_MAX = 11904;
 
 // Cách nói "không ảnh AI": "không (dùng | sử dụng) (ảnh | hình ảnh | hình) (do | tạo bằng) AI", "đừng / tránh /
 // cấm dùng ảnh AI", "no AI-generated imagery", "without generative AI images". "Đừng" đổi thành "không" trước khi bỏ

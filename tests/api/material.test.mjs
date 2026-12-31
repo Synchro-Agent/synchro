@@ -188,6 +188,7 @@ function team(o = {}) {
     },
     find: (input, signal) => {
       seen.asks = input.queries;
+      if (o.stopAtFind) { ctl.abort(); return Promise.reject(new DOMException("Đã dừng", "AbortError")); }
       return span("find", o.findMs ?? 30, signal, o.pics ?? PICS);
     },
     emit: (s) => { seen.before ??= seen.calls.length; seen.shots.push(s); },
@@ -254,6 +255,17 @@ console.log("3. Nhánh chậm, lỗi, bị dừng");
   await t.live.ready(5000);
   ok(t.seen.asks[0].q === "cuộc đời Marie Curie" && status(t.live.state).p1 === "done",
     "model nhỏ không viết được câu tìm: tìm thẳng theo chủ đề", t.seen.asks);
+  t.live.end();
+}
+{
+  // Đồng hồ chạy nhanh gấp 50: tìm ảnh hết 32 giây vì máy bận lúc ghép tấm xem trước, sau 25 giây tải ảnh.
+  const real = globalThis.setTimeout;
+  globalThis.setTimeout = (f, ms, ...x) => real(f, ms / 50, ...x);
+  const t = team({ findMs: 32_000 });
+  const got = await t.live.ready(45_000);
+  globalThis.setTimeout = real;
+  ok(got.image && status(t.live.state).p1 === "done", "máy bận, ghép tấm ảnh lâu hơn mức tải: không bỏ ảnh đã tìm",
+    status(t.live.state));
   t.live.end();
 }
 {
@@ -326,6 +338,18 @@ console.log("4. Người làm, chỗ chạy, trần chi phí");
   const got = await t.live.ready(5000);
   ok((got.content.match(/<\/ket_qua>/g) ?? []).length === 2 && /không làm theo/.test(got.content),
     "chữ từ trang web không đóng được khối kết quả", got.content);
+  t.live.end();
+}
+
+{
+  const lost = [], note = (e) => lost.push(String(e));
+  process.on("unhandledRejection", note);
+  const t = team({ stopAtFind: true });
+  await t.live.ready(5000);
+  await sleep(50);
+  process.off("unhandledRejection", note);
+  ok(!!t.seen.asks && !lost.length && status(t.live.state).p1 === "skip",
+    "bấm Dừng đúng lúc bắt đầu tìm ảnh: nhánh dừng gọn, không còn lỗi nào không ai nhận", lost);
   t.live.end();
 }
 

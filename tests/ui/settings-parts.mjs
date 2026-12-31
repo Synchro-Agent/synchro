@@ -137,6 +137,14 @@ try {
   const gapY = (a, b) => t.ev(`Math.round(document.querySelector("${b}").getBoundingClientRect().top
     - document.querySelector("${a}").getBoundingClientRect().bottom)`);
   ok((await gapY(".adm-head .d", ".api-list")) >= 12, "Nhà cung cấp: lời dẫn cách thẻ đầu", await gapY(".adm-head .d", ".api-list"));
+  // Dòng nói đăng nhập bằng gì, nhãn và nút Đăng xuất chung một hàng: điện thoại thiếu chỗ thì xuống hàng, không tràn thẻ.
+  for (const lang of ["en", "vi"]) {
+    await openCard({ admin: 0, lang, w: 390 });
+    const [sub, over] = await t.ev(`(() => { const c = ${card}, r = c.getBoundingClientRect().right;
+      return [c.querySelector(".pv-pane-h .api-sub").getBoundingClientRect().width,
+        [...c.querySelectorAll(".pv-pane-h *")].filter((e) => e.getBoundingClientRect().right > r).length]; })()`);
+    ok(sub > 150 && over === 0, `${lang} 390px: thấy cách đăng nhập, nút Đăng xuất nằm trọn trong thẻ`, { sub, over });
+  }
   await openCard({ admin: 1, lang: "en", th: "dark", w: 390 });
   ok(/Sign out/.test(await body()), "quản trị viên, tiếng Anh, 390px: cũng vậy", await body());
   await t.shot("provider-in-admin-390");

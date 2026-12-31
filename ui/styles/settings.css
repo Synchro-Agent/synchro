@@ -136,6 +136,7 @@
 .pv-code{display:inline-flex;align-items:center;gap:6px;margin:4px 0 2px;padding:6px 6px 6px 14px;border-radius:var(--r-pill);background:var(--pill);box-shadow:inset 0 0 0 .5px var(--border-strong)}
 .pv-wait{display:inline-flex;align-items:center;gap:8px;font-size:var(--fs-label);color:var(--text-3)}
 .pv-paste{display:flex;gap:8px;width:100%;margin-top:4px}
+.pv-steps .pv-still{margin-top:4px;color:var(--text)}
 .pv-alt{align-self:center}
 .pv-how{margin-top:14px}
 .pv-shared-d{margin:-4px 0 12px;font-size:var(--fs-label);color:var(--text-3)}
@@ -156,7 +157,8 @@
 .pv-hint{font-size:var(--fs-1)}
 .pv-mode{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px;padding:8px 10px;border-radius:var(--r-plate);background:var(--hover);font-size:var(--fs-label);color:var(--text-2)}
 @media (max-width:640px){.pv-note{margin-left:0}}
-@media (max-width:640px){.pv-paste{flex-wrap:wrap}}
+@media (max-width:640px){.pv-paste,.pv-pane-h{flex-wrap:wrap}.pv-pane-h .api-meta{flex-basis:100%}
+  .pv-pane-h .api-sub{white-space:normal}.pv-pane-h .api-badge{margin-left:0}}
 .adm-perm-pname{display:flex;flex-direction:column;gap:4px;width:96px}
 .adm-provall{font-size:var(--fs-1);color:var(--link);text-align:left;padding:0}
 .adm-provall:hover{text-decoration:underline}

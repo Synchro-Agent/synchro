@@ -115,6 +115,15 @@ async function lab(name, act, o = {}) {
   await act({ action: "type", ref: await ref("Nội dung thư", "textbox"), text: "Chào anh, em gửi báo giá." });
   r = await act({ action: "eval", expression: "document.getElementById('rich').innerText.trim()" });
   ok(JSON.parse(r.value) === "Chào anh, em gửi báo giá.", "ô soạn thư (contenteditable) như Gmail", r.value);
+  await act({ action: "eval", expression: `document.body.insertAdjacentHTML("afterbegin",
+    '<input type="password" id="pw" aria-label="Mã bí mật thử">')` });
+  await act({ action: "type", ref: await ref("Mã bí mật thử"), text: "Mat-khau-thu-9" });
+  r = await act({ action: "eval", expression: "document.getElementById('pw').value" });
+  // Trình duyệt của Synchro không ghi nhật ký; tiện ích thì mục Hoạt động gần đây đọc đúng nhật ký này.
+  const log = (await api("GET", "/api/browser/ext")).j?.log ?? [];
+  ok(JSON.parse(r.value) === "Mat-khau-thu-9" && !JSON.stringify(log).includes("Mat-khau"),
+    "ô mật khẩu: gõ đủ chữ, nhật ký thao tác không ghi mật khẩu", { v: r.value, log: log.slice(0, 2) });
+  await act({ action: "eval", expression: "document.getElementById('pw').remove()" });
   await act({ action: "click", ref: await ref("Ô 1", "textbox") });
   await act({ action: "key", key: "Tab" });
   s = await st();

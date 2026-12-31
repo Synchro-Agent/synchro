@@ -87,6 +87,8 @@ try {
   await t.size(1440, 900);
   await t.P("Page.navigate", { url: base });
   await t.until("window.ready");
+  await t.ev(`window.__drawn = new Set(); addEventListener("message", (e) => {
+    if (e.data?.t === "slides") window.__drawn.add(e.source); })`);
   console.log("1. Slide hiện lúc đang viết");
   await art(`${deck(1)}<section class="slide">Đang vi`);
   let s = await look();
@@ -116,9 +118,19 @@ try {
   ok((await look()).code, "tab Mã vẫn mở được lúc đang viết");
   await t.ev(`document.querySelector(".art-tabs button").click()`);
   await sleep(200);
+  // Khung nhìn thấy phải luôn là khung đã vẽ xong (đã báo số slide), kể cả lúc chuyển sang bản đầy đủ.
+  await t.until(seen, 12000);
+  await t.ev(`window.__blank = 0; window.__on = true; (function f() {
+    const b = document.querySelector(".deck-stage").getBoundingClientRect();
+    const e = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2);
+    if (e?.tagName !== "IFRAME" || !window.__drawn.has(e.contentWindow)) window.__blank++;
+    if (window.__on) requestAnimationFrame(f); })()`);
   await art(`${deck(5)}</body></html>`, true, false);
   ok(await t.until(`document.querySelector(".deck-count")?.textContent.replace(/\\s+/g, " ").includes("2 / 5")`, 15000),
     "viết xong: bản đầy đủ mở đúng slide đang xem", await look());
+  await sleep(500);
+  const blank = await t.ev("window.__on = false, window.__blank");
+  ok(blank === 0, "viết xong: không lúc nào lộ khung chưa vẽ", blank);
   await art(deck(3), false, false);
   await t.until(seen, 12000);
   ok((await look()).say === "Đã có 3 slide · chưa viết xong", "đã dừng giữa chừng: nói chưa viết xong", await look());

@@ -930,7 +930,14 @@ export function createActor(env) {
         // Ô ngày / giờ / màu của trình duyệt: đặt giá trị như browser_select (gõ phím vào ô ngày phụ thuộc định dạng ngày của từng máy).
         const k = await evaluate(c, call(`kind(${hasRef ? L.ref : "null"})`), 5000, L.sid).catch(() => null);
         if (k?.tag === "input" && PICKERS[k.itype] && (hasRef || k.ref)) return act(u, { action: "select", ref: hasRef ? a.ref : k.ref, value: text });
-        if (hasRef) { const p = await point(u, c, a); emit(u, { t: "agent", kind: "type", x: p.x, y: p.y, label: text.slice(0, 80) }); await mouseClick(c, p.x, p.y); }
+        if (hasRef) {
+          const p = await point(u, c, a);
+          // Chữ đang gõ hiện ở khung trình duyệt và mục Hoạt động gần đây: ô mật khẩu thì chỉ hiện chấm.
+          // Không đọc được loại ô thì cũng che.
+          const shown = !k || k.itype === "password" ? "••••••" : text.slice(0, 80);
+          emit(u, { t: "agent", kind: "type", x: p.x, y: p.y, label: shown });
+          await mouseClick(c, p.x, p.y);
+        }
         await evaluate(c, call(`focus(${hasRef ? L.ref : "null"}, ${a.clear ? "true" : "false"})`), 15_000, L.sid).catch(() => {});
         if (a.clear) await pressKey(c, "Backspace");
         if (text && (a.paste || a.html)) {

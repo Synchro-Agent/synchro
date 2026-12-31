@@ -3,7 +3,7 @@
 // Các việc này chạy lâu ở ElevenLabs: tạo xong thì Synchro tự hỏi lại trạng thái tới khi có âm thanh.
 import { useEffect, useState } from "react";
 import * as I from "../icons";
-import { tr } from "../i18n";
+import { tr, trc } from "../i18n";
 import { DUB_CREDIT_PER_MIN, DUB_LANGS, PROJECT_HOLD, estMinCredits } from "../../shared/speech/data";
 import { LANGS, ago, del, fmtDur, langLabel, on, running, usePoll, post, postForm, useItems, useMyVoices, usePlan, type Item, type Voice } from "./client";
 import { Cost, Drop, ErrBox, Field, Player, Seg, Select, Spin, Tabs, Toggle, VoiceChip, VoicePicker, useFileSec } from "./parts";
@@ -128,7 +128,7 @@ function Dub({ say }: { say: (m: string) => void }) {
             <Toggle checked={noClone} onChange={setNoClone} label="Không nhân bản giọng gốc" hint="Dùng giọng có sẵn thay vì giọng người nói trong video" />
           </>
         )}
-        <div className="sp-gen"><Cost n={estMinCredits(sec, perMin)} perMin={perMin} /><button className="btn dark sp-go" style={{ marginLeft: "auto" }} disabled={(!file && !/^https?:\/\//.test(url.trim())) || busy} onClick={go}>{busy ? <Spin /> : <I.Globe size={16} />}Lồng tiếng</button></div>
+        <div className="sp-gen"><Cost n={estMinCredits(sec, perMin)} perMin={perMin} /><button className="btn dark sp-go" style={{ marginLeft: "auto" }} disabled={(!file && !/^https?:\/\//.test(url.trim())) || busy} onClick={go}>{busy ? <Spin /> : <I.Globe size={16} />}<span data-notr>{trc("Lồng tiếng", "nút tạo")}</span></button></div>
         <ErrBox msg={err} />
       </div>
       <Projects items={items} setItems={setItems} say={say} kind="dub" />

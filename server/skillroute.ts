@@ -413,8 +413,10 @@ export function suggest(q: string, cands: Candidate[], max = 4): Hit[] {
   // niệm chuyên môn (thiết kế, báo cáo) thì một từ là đủ.
   const said = [...literal].filter((w) => !weak.has(w));
   const sure = ({ skill }: Hit) => {
-    const { name, body, folded } = docOf(skill);
+    const { name, body, folded, vi } = docOf(skill);
     if (hasPhrase(fold(q), folded)) return true;
+    // Skill người dùng tự viết bằng tiếng Việt chỉ có âm tiết để khớp ("hợp", "đồng"): hai âm tiết trùng là trùng thật.
+    if (vi && [...literal].filter((w) => name.has(w) || body.has(w)).length > 1) return true;
     if (groups.some((g) => !everyday.has(g) && g.some((w) => name.has(w) || body.has(w)))) return true;
     const words = [...said.flatMap((w) => [w, otherForm(w)]), ...groups.flat()];
     return words.some((w) => name.has(w)) || new Set(words.filter((w) => body.has(w))).size > 1;

@@ -25,7 +25,7 @@ type Health = {
   mail: { sent24: number; sent7: number; failed24: number; failed7: number; lastOkAt: number | null; lastFailAt: number | null; smtp: boolean; failures: { at: number; source: string; detail: string; n: number }[] };
   dns: { domain: string; spf: boolean; dkim: boolean; dmarc: boolean } | null;
   media?: MediaCaps | null;
-  skillPick?: { meaning: boolean; n: number };
+  skillPick?: { key: boolean; n: number };
   cli: { source: string; users24: number; users7: number; n24: number; n7: number; last: number }[]; cliRecent: { at: number; source: string; n: number; email: string | null }[];
   csp: { at: number; source: string; detail: string; n: number }[];
   backup: BackupStatus | null; watchdog: WatchdogState | null; wdEvents: { at: number; event: string; detail?: string }[];
@@ -35,9 +35,11 @@ type Health = {
   loop?: (LoopSample & { live: boolean }) | null;
 };
 // Bộ đệm lớn trong bộ nhớ máy chủ (server/memstat.ts): tên dễ hiểu cho quản trị viên.
-const CACHE: Record<string, string> = { skillIndex: "Skill index", brainRecall: "Brain recall index", codeRuns: "Levitate runs kept", pluginZips: "Downloaded plugin packages", artImages: "Artifact images", d2Svgs: "D2 diagrams", approvals: "Replies waiting for approval", vectors: "Semantic search vectors" };
+const CACHE: Record<string, string> = { skillIndex: "Skill index", brainRecall: "Brain recall index", codeRuns: "Levitate runs kept", pluginZips: "Downloaded plugin packages", artImages: "Artifact images", d2Svgs: "D2 diagrams", approvals: "Replies waiting for approval", vectors: "Semantic search vectors",
+  claudeImages: "Images sent to models", pictures: "Picture searches kept", renders: "Page captures kept",
+  skillBases: "Prepared skill sets" };
 // Đơn vị của từng số đếm trong bộ nhớ đệm: mẫu "{n} …" dịch bằng tf (MB, KB giữ nguyên).
-const UNIT: Record<string, string> = { skills: "{n} skill", words: "{n} từ", vocab: "{n} từ", building: "{n} đang dựng", n: "{n} mục", users: "{n} người", docs: "{n} ghi chú", pending: "{n} đang chờ", runs: "{n} lượt", sets: "{n} bộ đang nạp", vectors: "{n} vector", embedded: "{n} mục đã embed", calls: "{n} lần gọi API", skippedCap: "{n} lần dừng vì hạn mức", errors: "{n} lỗi", rejected: "{n} mục bị hãng từ chối", queryTimeouts: "{n} câu hỏi quá thời gian", queued: "{n} đang xếp hàng" };
+const UNIT: Record<string, string> = { skills: "{n} skill", words: "{n} từ", vocab: "{n} từ", building: "{n} đang dựng", n: "{n} mục", cells: "{n} ô ảnh", users: "{n} người", docs: "{n} ghi chú", pending: "{n} đang chờ", runs: "{n} lượt", sets: "{n} bộ đang nạp", vectors: "{n} vector", embedded: "{n} mục đã embed", calls: "{n} lần gọi API", skippedCap: "{n} lần dừng vì hạn mức", errors: "{n} lỗi", rejected: "{n} mục bị hãng từ chối", queryTimeouts: "{n} câu hỏi quá thời gian", queued: "{n} đang xếp hàng" };
 const UNIT_SAME: Record<string, string> = { MB: "MB", kb: "KB" };
 // Dấu · dính vào chữ trước (khoảng trắng không ngắt): giá trị xuống dòng (768px, nhãn giữ tới 45% hàng) thì dấu · không đứng đầu dòng mới.
 const cacheText = (v: Record<string, number>) => Object.entries(v).map(([a, b]) => (UNIT[a] ? tf(UNIT[a], { n: b.toLocaleString(locale()) }) : `${b.toLocaleString(locale())} ${UNIT_SAME[a] ?? a}`)).join("\u00a0· ");
@@ -126,18 +128,20 @@ function MediaRow({ t, d, cap }: { t: string; d: string; cap: MediaCap }) {
 }
 
 // Không có khóa embedding thì việc tự chọn skill lùi về bảng từ khóa: trước đây chỉ có một dòng trong nhật ký máy chủ.
-function SkillPick({ s }: { s: { meaning: boolean; n: number } }) {
+function SkillPick({ s }: { s: { key: boolean; n: number } }) {
+  const meaning = s.key && s.n > 0;
   return (
     <div className="row" data-notr>
       <div>
         <div className="t">{tr("Tự chọn skill")}</div>
-        <div className="d">{s.meaning
+        <div className="d">{meaning
           ? tf("Synchro so nghĩa của yêu cầu với {n} skill đã lập chỉ mục.", { n: s.n.toLocaleString(locale()) })
+          : s.key ? tr("Có khóa embedding nhưng chưa skill nào được lập chỉ mục, nên đang chọn theo bảng từ khóa.")
           : trs("Chưa có khóa embedding nên Synchro chọn skill theo bảng từ khóa, dễ sót cách diễn đạt lạ.",
             "Thêm khóa OpenAI hoặc Gemini ở Cài đặt → Providers để chọn theo nghĩa.")}</div>
       </div>
-      <span className={`s-badge ${s.meaning ? "ok" : ""}`}>
-        {s.meaning ? trc("Theo nghĩa", "chọn skill") : trc("Theo từ khóa", "chọn skill")}</span>
+      <span className={`s-badge ${meaning ? "ok" : ""}`}>
+        {meaning ? trc("Theo nghĩa", "chọn skill") : trc("Theo từ khóa", "chọn skill")}</span>
     </div>
   );
 }

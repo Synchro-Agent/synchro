@@ -114,10 +114,11 @@ export function saveArtifacts(uid: string, conv: string, list: (ArtInput | null)
   if (err) throw err;
   return ids;
 }
+const countArts = (uid: string) =>
+  (init().prepare("SELECT COUNT(*) AS n FROM artifacts WHERE user_id = ?").get(uid) as { n: number }).n;
 function addArtifact(uid: string, conv: string, a: ArtInput, versions: ArtVersion[]): string {
   const d = init();
-  const n = (d.prepare("SELECT COUNT(*) AS n FROM artifacts WHERE user_id = ?").get(uid) as { n: number }).n;
-  if (n >= ART_LIMITS.perUser) throw new AuthError(MANY, 413);
+  if (countArts(uid) >= ART_LIMITS.perUser) throw new AuthError(MANY, 413);
   const id = randomToken(12);
   d.prepare(`INSERT INTO artifacts (id, user_id, conv, ident, title, type, lang, versions, created_at, updated_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
@@ -140,6 +141,8 @@ export function fillArtifact(uid: string, conv: string, a: ArtInput, versions: A
   if (!cur && (d.prepare("SELECT 1 FROM artifacts_gone WHERE user_id = ? AND conv = ? AND ident = ?")
     .get(uid, conv, a.ident) || d.prepare(`SELECT 1 FROM artifacts WHERE user_id = ? AND ident = ?
       AND json_extract(versions, '$[#-1].content') = ? LIMIT 1`).get(uid, a.ident, last.content))) return false;
+  // Trang đã đầy: chỉ mở một đoạn chat cũ thì không thêm và cũng không báo lỗi, vì người dùng không lưu gì mới.
+  if (!cur && countArts(uid) >= ART_LIMITS.perUser) return false;
   const put = (cur ? [last] : versions).slice(-ART_LIMITS.versions);
   const size = put.reduce((n, v) => n + v.content.length, 0), used = artBytes(uid);
   needDisk();

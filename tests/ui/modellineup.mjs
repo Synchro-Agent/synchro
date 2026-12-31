@@ -28,7 +28,7 @@ const chrome = spawn(chromeBin, ["--headless=new", `--remote-debugging-port=${CD
   "--window-size=1440,900", "--no-first-run", "--no-default-browser-check", "about:blank"], { stdio: "ignore" });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let ver;
-for (let i = 0; i < 50 && !ver; i++) {
+for (let i = 0; i < 300 && !ver; i++) {
   await sleep(200);
   // Chrome chưa mở xong cổng gỡ lỗi thì lần hỏi này lỗi: chờ rồi hỏi lại.
   ver = await fetch(`http://127.0.0.1:${CDP}/json/version`).then((r) => r.json()).catch(() => null);
@@ -167,7 +167,12 @@ const openPicker = async () => {
   await sleep(250);
 };
 const showProv = async (name) => { await hover(provRow(name), name); await sleep(450); return ev(rows); };
-const expand = async () => { await click(`${openSub}.querySelector(".mall")`, "Xem tất cả model"); await sleep(400); };
+const expand = async () => {
+  // Chụp ảnh ở cỡ điện thoại làm con trỏ giả rời trang trong chớp mắt: menu con khép rồi mở lại, đợi nó mở hẳn.
+  await until(`!!${openSub}`, 5000, "menu con");
+  await click(`${openSub}.querySelector(".mall")`, "Xem tất cả model");
+  await sleep(400);
+};
 const app = `!!document.querySelector("textarea") && !!document.querySelector(".model-btn")`;
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 

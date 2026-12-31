@@ -184,9 +184,9 @@ html[data-ag-cs-style] .cs-row>.cs-spin{border:0}
 .cs-turn .markdown-alert>p{margin:0}
 .cs-turn .markdown-alert>.markdown-alert-title{margin-bottom:4px;font-size:.92em;letter-spacing:.01em}
 .cs-scroll{flex:1;min-height:0;overflow-y:auto}
-/* Linh vật của Prism đứng trên mép ô soạn, dấu "z" và biểu cảm của chúng bay tới 49px trên mép đó: cuộn hết cỡ thì dòng
-   cuối đứng trên khoảng này. */
-html[data-ag-cs-has-crab="1"] .cs-col{padding-bottom:48px}
+/* Linh vật của Prism đứng trên mép ô soạn, dấu "z" và biểu cảm của chúng bay tới 49px trên mép đó. Ô vẽ của chúng còn
+   cao hơn hình 19px và bắt chuột cả phần trống: cuộn hết cỡ thì dòng cuối đứng trên trọn ô đó, nút vẫn bấm được. */
+html[data-ag-cs-has-crab="1"] .cs-col{padding-bottom:68px}
 /* Lề 28px: nút mục lục Prism đặt ở mép trái khung rộng tới 24px, chữ phải đứng ngoài nó. */
 .cs-col{max-width:784px;margin:0 auto;padding:8px 28px 32px;display:flex;flex-direction:column;gap:14px}
 .cs-turn{display:flex;flex-direction:column;gap:14px}
@@ -859,6 +859,10 @@ html[data-code-space]:not(#_) :is(.cs-pal,.cs-menu[role="dialog"]){border-radius
 @supports (overflow-clip-margin:border-box){
   html[data-code-space]:not(#_) .ag-cs-home-panel{overflow:clip;overflow-clip-margin:border-box}
   html[data-code-space]:not(#_) :is(.ag-cs-home-panel,.cs-plan,.cs-ovw)>.ag-cs-prism-rim-cv{inset:-1px!important;
+    width:calc(100% + 2px)!important;height:calc(100% + 2px)!important}
+  /* Bảng model chỉ có viền ở nền tối, và cắt tràn hai cạnh bên; ở nền sáng canvas đã nằm đúng mép. */
+  html[data-code-space][data-ag-cs-theme="dark"]:not(#_) .cs-overlay{overflow-clip-margin:border-box}
+  html[data-code-space][data-ag-cs-theme="dark"]:not(#_) .cs-overlay>.ag-cs-prism-rim-cv{inset:-1px!important;
     width:calc(100% + 2px)!important;height:calc(100% + 2px)!important}
 }
 /* Vạch màu của thẻ gợi ý và lời báo: Prism dán nó vào cạnh trái, hai đầu cụt ngay chỗ thẻ bắt đầu cong. Lùi vào giữa
