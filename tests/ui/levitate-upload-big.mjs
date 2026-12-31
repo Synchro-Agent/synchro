@@ -167,6 +167,8 @@ try {
   await t.until(`!${tid("cs-tree-up")}`, 20_000);
 
   console.log("4. Mở tệp 100 MB");
+  // Chỉ kiểm khung xem hiện ra và trang không đứng: phim.mp4 là dữ liệu ngẫu nhiên nên không phát được, còn PDF thì
+  // Chrome chặn trong khung sandbox của trình xem, tệp nhỏ cũng vậy.
   const doc = tid("cs-files");
   for (const [p, want] of [["don-hang.csv", "2 MB"], ["mot-dong.json", "2 MB"], ["goi.zip", ""], ["khao-sat.pdf", ""],
     ["phim.mp4", ""]].map(([p, w]) => [p === "goi.zip" ? "data/goi.zip" : p, w])) {
@@ -178,7 +180,7 @@ try {
     const ms = Date.now() - t0;
     await sleep(3000);
     const g = await gap();
-    ok(up, `mở ${p}`, await ev(`${doc}?.innerText.slice(0, 300)`));
+    ok(up, `mở ${p}: khung xem hiện`, await ev(`${doc}?.innerText.slice(0, 300)`));
     ok(g < STALL, `mở ${p}: trang không đứng`, g);
     console.log(`    ${p}: hiện sau ${ms} ms, trang đứng lâu nhất ${g} ms`);
     await t.shot(`4-${path.basename(p)}`);
