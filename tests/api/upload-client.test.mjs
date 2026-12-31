@@ -131,8 +131,8 @@ srv.rate = 30 * MB;
 const pcts = [], form = new FormData();
 form.append("file", file("bieu-mau.bin", 12));
 await U.stageForm(form, "skills", { onProgress: (n, of) => pcts.push(n / of) });
-ok(pcts.length > 3 && pcts.every((n, i) => n <= 1 && (!i || n >= pcts[i - 1])), "tăng dần tới hết, không quá 100%",
-  pcts);
+ok(pcts.length > 3 && pcts.every((n, i) => n <= 1 && (!i || n >= pcts[i - 1])),
+  "tăng dần tới hết, không quá 100%", pcts);
 srv.rate = Infinity;
 let waits = 0, down = 2;
 const online = globalThis.fetch;
