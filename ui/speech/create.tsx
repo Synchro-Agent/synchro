@@ -284,7 +284,8 @@ type Prev = { id: string; audio: string; dur: number };
 const kept: Record<"design" | "remix", { text: string; list: Prev[]; of: string }> = {
   design: { text: "", list: [], of: "" }, remix: { text: "", list: [], of: "" } };
 function Draft({ way, say, go, setSub, voice, back }: Sub & { way: "design" | "remix" }) {
-  const remix = way === "remix", { phone } = useFrameInfo(), m = useModel(way), job = useJob(way, say), slots = useSlots();
+  const { phone } = useFrameInfo();
+  const remix = way === "remix", m = useModel(way), job = useJob(way, say), slots = useSlots();
   const [text, setText0] = useState(kept[way].text), [list, setList] = useState(kept[way].list),
     [of, setOf] = useState(kept[way].of);
   const [active, setActive] = useState(""), [name, setName] = useState(""), [saving, setSaving] = useState(0);

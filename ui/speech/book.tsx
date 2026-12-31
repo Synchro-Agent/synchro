@@ -25,7 +25,8 @@ export function BookTool({ say, go, voice, setVoice }: ToolProps) {
   const box = useVoiceBox({ label: trc("Người đọc", "Speech"), voice, onVoice: setVoice,
     onCreate: () => go("create") });
   const home = useFrameInfo().tab.k;
-  const take = (f: File) => { hush(home); job.setErr(""); all.close(); setFile(f); }, source = { accept: ACCEPT, onFile: take };
+  const take = (f: File) => { hush(home); job.setErr(""); all.close(); setFile(f); };
+  const source = { accept: ACCEPT, onFile: take };
   const run = () => void job.run(async (signal) => {
     if (!file || !voice) return;
     const fd = new FormData();
