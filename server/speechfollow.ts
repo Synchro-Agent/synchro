@@ -11,7 +11,7 @@ import { plain, type Desc } from "../shared/speech/follow/form";
 import { type Read, type SourceKey, readDocs, readLive, readModels, readSpec } from "../shared/speech/follow/parse";
 import { type Env, type Reads, type Refusal, type State, NEW_DAYS, adminModels, apply, build, controlText, costOf,
   measured, modelsOf, moveDefaults, newState, priceNews, resolve } from "../shared/speech/follow/rules";
-import { SEED_EXTRAS } from "../shared/speech/follow/seed";
+import { SEED_EXTRAS, seedOf } from "../shared/speech/follow/seed";
 import { tierName, tierRank, TIER_NAME } from "../shared/speech/follow/tiers";
 import { TOOL_KEYS, TTS_TOOLS } from "../shared/speech/follow/tools";
 import type { AdminTool, Catalog, FollowChange, ModelInfo, MoreTool, SpeechAdmin, Swap, ToolKey,
@@ -171,7 +171,12 @@ export function forgetRefusals() {
 export function learnCost(tool: ToolKey | `more:${string}`, id: string, credits: number, amount: number) {
   if (!(credits >= 10) || !(amount > 0)) return;
   const key = tool.startsWith("more:") ? tool : `${TTS_TOOLS.includes(tool as ToolKey) ? "tts" : tool}:${id}`;
-  const each = Math.round((credits / amount) * 1e4) / 1e4, list = load().kept.costs[key] ?? [];
+  const cur = load(), list = cur.kept.costs[key] ?? [];
+  // Hãng làm tròn tới một credit: 14 credit cho 35 ký tự vẫn là giá 0,4 chứ không phải 0,4286. Giá đang biết giải thích
+  // được con số ấy thì giữ giá đang biết, không thì câu ngắn kéo giá lệch dần.
+  const known = tool.startsWith("more:") ? undefined : [seedOf(id)?.cost?.[1], measured(list)]
+    .find((x) => x && Math.abs(credits - amount * x) <= 1);
+  const each = known ?? Math.round((credits / amount) * 1e4) / 1e4;
   // Giá đứng yên thì không ghi: mỗi lần đọc một câu không đáng một lần ghi đĩa.
   if (list.length >= 5 && list.every((x) => Math.abs(x - each) <= each * 0.02)) return;
   edit((m) => {

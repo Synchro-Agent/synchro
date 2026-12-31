@@ -133,6 +133,12 @@ ok(F.useModel("tts", "eleven_v5").model.id === "eleven_v5", "qua 24 giờ thì t
 for (const c of [21, 20, 20, 21, 20]) F.learnCost("tts", "eleven_v5", c, 100);
 ok(F.catalog().tools.tts.models.find((m) => m.id === "eleven_v5").cost.from === "measured",
   "giá đo được thay hệ số của hãng", F.catalog().tools.tts.models[0]);
+const v4 = () => F.costFor("tts", "eleven_v4").credits, was = v4();
+for (const [c, n] of [[14, 35], [11, 26], [29, 71], [12, 31], [14, 35]]) F.learnCost("tts", "eleven_v4", c, n);
+ok(was === 0.4 && v4() === 0.4, "câu ngắn bị làm tròn không kéo giá lệch", v4());
+for (let i = 0; i < 5; i++) F.learnCost("tts", "eleven_v4", 50, 100);
+ok(v4() === 0.5, "giá đổi thật thì vẫn học", v4());
+for (let i = 0; i < 5; i++) F.learnCost("tts", "eleven_v4", 40, 100);
 F.learnCost("sfx", "eleven_text_to_sound_v3", 3, 1);
 ok(!kept().costs["sfx:eleven_text_to_sound_v3"], "số quá nhỏ thì không học");
 
