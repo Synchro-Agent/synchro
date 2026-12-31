@@ -222,14 +222,17 @@ try {
     [{ status: 503, json: { code: 14, reason: "backend" } }, /đang gặp sự cố/],
     [bad(529, "Overloaded"), /đang quá tải/], [bad(500, "Internal server error"), /đang gặp sự cố/],
     [bad(400, "messages.3.content.0: Input should be a valid dictionary"), /không nhận yêu cầu này \(mã 400\)/],
-    [{ status: 403, json: { blocked: true } }, /^Khóa API bị từ chối \(403\): Forbidden$/],
+    [{ status: 403, json: { blocked: true } }, /^Khóa API của hãng này bị từ chối\. /],
+    [bad(429, "Rate limit reached for org-abc123 on tokens per min."), /^Hãng của model này đang giới hạn lượt gọi/],
+    [bad(402, "Insufficient balance"), /đã hết số dư/],
   ]) {
     script(s);
     r = await run(api, { model: pick, text: TASK });
     const raw = JSON.stringify(s.json);
     const shown = E.chatError(r.j.error);
-    ok(r.status === "error" && want.test(r.j.error) && r.j.detail === raw && !/[{<]/.test(shown.text)
-      && !VI.test(en(r.j.error)), `${s.status} ${raw.slice(0, 50)}`, r.j);
+    ok(r.status === "error" && want.test(r.j.error) && r.j.detail === raw
+      && !/[{<]|Rate limit|org-|balance/.test(shown.text) && !VI.test(en(r.j.error)),
+    `${s.status} ${raw.slice(0, 50)}`, r.j);
   }
   const gate = LM.vendorSay(new LM.HttpErr(502, html, { kind: "vendor" }));
   ok(/đang gặp sự cố/.test(gate), "trang HTML của cổng trung gian", gate);

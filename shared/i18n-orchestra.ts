@@ -34,11 +34,26 @@ export const ORCH_VI2EN: Record<string, string> = {
   [C("Chưa áp")]: "Not applied", "Bản vá chưa kiểm được": "Patch not checked",
   "Bản vá chưa có trong workspace": "Patch isn't in the workspace",
   "Gói chưa có agent / model này": "Your plan doesn't include this agent / model",
+  // Nhóm chuẩn bị chất liệu chạy song song (server/orchestra/material.ts).
+  "Đang thiết kế": "Designing", "Đang viết sản phẩm": "Writing the piece",
+  "Dữ kiện và nguồn": "Facts and sources", "Ảnh có giấy phép": "Licensed pictures",
+  "Mốc thời gian và số liệu": "Timeline and figures", "Bối cảnh và con người": "Context and people",
+  "{n} dữ kiện": "{n} fact|{n} facts", "{n} nguồn": "{n} source|{n} sources",
+  "Trưởng nhóm đã bắt đầu viết": "The lead has started writing",
+  // Bộ slide hiện dần trong khung xem lúc đang viết (ui/artifactui.tsx).
+  "Đã có {n} slide · đang viết tiếp": "{n} slide ready · still writing|{n} slides ready · still writing",
+  "Đã có {n} slide · chưa viết xong": "{n} slide ready · not finished|{n} slides ready · not finished",
+  "Hết ngân sách của việc này": "This task's budget is used up",
+  "Không tìm được ảnh có giấy phép": "No licensed pictures found",
 };
 export const ORCH_RULES_EN: [RegExp, (m: RegExpMatchArray) => string][] = [
   [
     /^Orchestra · (\d+) model · trưởng nhóm (.+) viết câu trả lời$/,
     (m) => `Orchestra · ${m[1]} models · ${m[2]} writes the answer`,
+  ],
+  [
+    /^Orchestra · (\d+) model · trưởng nhóm (.+) thiết kế và viết$/,
+    (m) => `Orchestra · ${m[1]} models · ${m[2]} designs and writes`,
   ],
   [/^Quá (\d+) giây chưa xong\.$/, (m) => `Not done after ${m[1]} seconds.`],
   [/^Gói trả lỗi (\d+)\.$/, (m) => `The plan returned error ${m[1]}.`],

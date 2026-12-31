@@ -17,7 +17,7 @@ import { chatError, isForeign } from "../shared/chaterror";
 import { ModelLogo } from "./brands";
 import { lazyView } from "./lazy";
 import { answerAsk } from "./codesync";
-import { ConnCards, PlanCard, stepsOf, Tick, WorkParts, WorkStatus, WorkSummary } from "./worklog";
+import { ConnCards, doing, PlanCard, stepsOf, Tick, WorkParts, WorkStatus, WorkSummary } from "./worklog";
 import { CiteCtx, SourceChips } from "./cites";
 import { keepMoney, Markdown, OutsCtx } from "./md";
 import type { ApprovalAnswer, ApprovalCall, LibUse, OutFile } from "./llm";
@@ -32,7 +32,7 @@ import { ArtPanelSkeleton, ThreadSkeleton } from "./skeleton";
 import { resolveArt, type ArtVersion } from "../shared/vfs";
 import { gapSay } from "../shared/gap";
 import { criticKey, type Finding } from "../shared/critic";
-import { ArtifactCard, OutputFiles } from "./artifactcard";
+import { ArtifactCard, fillArtifacts, OutputFiles } from "./artifactcard";
 import type { Product } from "./filepreview";
 import { rowHeight } from "./rowsize";
 import { selectCurChat, useChatState, useChatStore, usePanelUi, type ArtSel } from "./chatstore.client";
@@ -218,17 +218,17 @@ const HEAVY = {
   plan: "{name} mạnh hơn nhưng dùng hết hạn mức của gói nhanh hơn.",
   api: "{name} mạnh hơn nhưng mỗi lượt tốn nhiều tiền API hơn.",
 };
-function ErrCard({ raw, sw, onRetry, onProviders }: {
-  raw?: string; sw?: ErrSwitch; onRetry?: () => void; onProviders: () => void;
+function ErrCard({ raw, why, sw, onRetry, onProviders }: {
+  raw?: string; why?: string; sw?: ErrSwitch; onRetry?: () => void; onProviders: () => void;
 }) {
   // Thẻ nằm trong .ai-msg (bộ dịch trang bỏ qua) và trong dòng tin đã memo: tự vẽ lại khi từ điển về / đổi ngôn ngữ, không kẹt chữ tiếng Việt.
   useLangReady();
-  const e = chatError(raw, (s) => isForeign(s, tr(s), getLang()));
+  const e = chatError(raw, (s) => isForeign(s, tr(s), getLang())), detail = e.detail ?? why;
   return (
     <div className="msg-err" role="alert">
       <div className="msg-err-h"><I.M icon="Alert" size={16} /><b>{tr("Câu trả lời chưa hoàn thành")}</b></div>
       <p>{tr(e.text)}</p>
-      {e.detail && <details><summary>{tr("Chi tiết kỹ thuật")}</summary><code data-notr>{e.detail}</code></details>}
+      {detail && <details><summary>{tr("Chi tiết kỹ thuật")}</summary><code data-notr>{detail}</code></details>}
       {(onRetry || sw || e.act) && (
         <div className="msg-err-a">
           {sw && (
@@ -346,14 +346,15 @@ const MsgRow = memo(function MsgRow({ m: raw, i, last, busy, mark, art, inl, fil
         })()) : <Markdown text={hasArtifacts(m.text) ? artifactsAsCode(m.text)
           : m.done ? m.text : dropOpenTag(m.text)} say={say} viz={inl}
           live={m.done && last && !busy} streaming={!m.done} />) : null}
-        {m.failed ? <ErrCard raw={m.err} sw={swap} onRetry={last && !busy ? () => cx.current!.retry() : undefined}
+        {m.failed ? <ErrCard raw={m.err} why={m.notice?.why} sw={swap}
+          onRetry={last && !busy ? () => cx.current!.retry() : undefined}
           onProviders={() => cx.current!.openProviders()} /> : null}
         {m.done && last ? <ConnCards parts={m.parts} text={m.text} /> : null}
         {!m.done && pending?.length ? <PendingSteer items={pending} fm={cx.current!.fm} /> : null}
         {!m.done && m.plan?.length ? <PlanCard plan={m.plan} live /> : null}
         {!m.done ? <WorkStatus
-          label={m.parts?.some((p) => p.k === "ask" && p.state === "wait") ? tr("Đang chờ bạn duyệt") : m.prog}
-          since={m.time} steps={stepsOf(m.parts)} /> : null}
+          label={m.parts?.some((p) => p.k === "ask" && p.state === "wait") ? tr("Đang chờ bạn duyệt") : doing(m)}
+          since={m.time} steps={stepsOf(m.parts)} tokens={m.tok} /> : null}
         {m.outs?.length ? <OutputFiles files={m.outs} onOpen={(f) => cx.current!.openFile(f)} active={fileActive} />
           : null}</div></OutsCtx.Provider></CiteCtx.Provider>
         {m.done && m.stopped && <div className="msg-stopped"><I.Stop size={12} />{tr("Đã dừng · giữ lại phần đã viết")}</div>}
@@ -465,6 +466,8 @@ export const ChatThread = memo(function ChatThread({ busy, copied, speaking, mod
   const arts = useMemo(() => artsOf(chat?.msgs, !!caps.art), [chat?.msgs, caps.art]);
   // Đoạn chat có artifact: tải sẵn khung xem để bấm thẻ là mở ngay.
   useEffect(() => { if (arts.map.size) ArtifactPanel.preload(); }, [arts.map.size]);
+  const toFill = chat && !chat.inc && !busy && arts.map.size ? chat.id : null;
+  useEffect(() => { if (toFill !== null) fillArtifacts(toFill); }, [toFill]);
   const artVersions = artSel && chat && artSel.chat === chat.id ? arts.map.get(artSel.ident) ?? null : null;
   const artIndex = artVersions ? (artSel!.follow ? artVersions.length - 1 : Math.min(artSel!.v, artVersions.length - 1)) : 0;
   // Tin nhắn thêm chưa ghép của đoạn chat này. Câu trả lời đang chạy là tin cuối: tin chờ nằm trong nó (sau phần đã

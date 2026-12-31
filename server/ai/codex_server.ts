@@ -297,6 +297,8 @@ export async function* codexServerTurn(req: TurnRequest, prompt: string, cwd: st
           return;
         }
         if (/^item\//.test(method)) yield { kind: "activity" };
+        if (method === "turn/started") yield { kind: "stage", p: "sent" };
+        else if (method === "item/started" && itype === "reasoning") yield { kind: "stage", p: "think" };
         if (method === "item/started" && (itype === "mcpToolCall" || itype === "webSearch")) tools = true;
         if ((method === "item/started" || method === "item/completed") && itype === "webSearch") {
           const qy = str(item.query) || str(obj(item.action).query), url = str(obj(item.action).url);

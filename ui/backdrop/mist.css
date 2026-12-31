@@ -1,8 +1,8 @@
 @layer properties, theme, base, components, utilities, syn, syn-over;
 @layer syn {
 /* Phông "Sương lưới" (ui/backdrop/mist.ts): bốn vùng màu mềm trôi chậm, lưới chấm mảnh ở mép, lớp hạt tĩnh. Không có
-   WebGL; cũng là phông dự phòng khi WebGL thiếu hay chậm. Bước trôi do mã đặt ở nhịp thấp (một hoạt ảnh CSS chạy mãi
-   buộc trình duyệt vẽ lại mọi khung hình của màn hình). Khung bắt đầu bên phải tấm thanh bên như canvas của các phông
+   WebGL; cũng là phông dự phòng khi WebGL thiếu hay chậm. Bước trôi do mã đặt, giảm được theo máy
+   và dừng hẳn được khi không ai nhìn. Khung bắt đầu bên phải tấm thanh bên như canvas của các phông
    WebGL; dưới tấm kính là một dải chuyển màu đứng yên. */
 .sy-bd-d,.sy-bd-dplate{position:fixed;top:0;bottom:0;z-index:-1;pointer-events:none;contain:strict;overflow:hidden}
 .sy-bd-d{left:var(--bd-left,0px);right:0;opacity:0;transition:opacity .6s var(--sy-ease-out)}

@@ -50,13 +50,12 @@ float calmSilk(vec2 p){
   return mix(uCalmK, 1.0, smoothstep(10.0, 170.0, dpx)) * footCalm(p);
 }
 
-void main(){
-  vec2 p = winPos();
-  float uT = localT(p.x);
+// màu của tấm vải (OKLab) tại p ở thời điểm at, dưới nguồn sáng lp
+vec3 cloth(vec2 p, float at, vec3 lp){
   // cỡ nếp theo cửa sổ: điện thoại vẫn thấy vài nếp, màn hình lớn không thành nhiều nếp vụn
   float fs = 900.0 * clamp(max(uView.x, uView.y) / 1440.0, 0.62, 1.3);
   vec2 q = p / fs;
-  float t = uT * 0.004;
+  float t = at * 0.004;
   // mặt vải: các nếp dài chạy chéo, uốn nhẹ hai lần nên cong như lụa buông chứ không vụn như mây
   vec3 a1 = fbmD(q * 0.9 + vec2(0.0, t), 2);
   vec3 a2 = fbmD(q * 0.9 + vec2(5.2, 1.3) - vec2(t * 0.8, 0.0), 2);
@@ -73,9 +72,9 @@ void main(){
   float ang = atan(dq.y, -dq.x);
   vec2 gAng = vec2(dq.y, -dq.x) / dot(dq, dq);
   vec2 gA2 = vec2(J1[0][1], J1[1][1]);                  // đạo hàm của a2 theo q
-  float phase = ang * 28.0 + b.x * 5.5 + w1.x * 1.8 - uT * 0.035;
+  float phase = ang * 28.0 + b.x * 5.5 + w1.x * 1.8 - at * 0.035;
   vec2 gPh = 28.0 * gAng + 5.5 * gw2 + 1.8 * vec2(J1[0][0], J1[1][0]);
-  float ph2 = ang * 71.0 - b.x * 4.0 + w1.y * 3.0 + uT * 0.02;
+  float ph2 = ang * 71.0 - b.x * 4.0 + w1.y * 3.0 + at * 0.02;
   vec2 gP2 = 71.0 * gAng - 4.0 * gw2 + 3.0 * gA2;
   // mặt cắt hơi lệch: một sườn dốc hơn sườn kia, như vải rủ
   float sk = phase + 0.3 * sin(phase);
@@ -102,8 +101,6 @@ void main(){
   // pháp tuyến; nguồn sáng là một điểm đi vòng chậm phía trên cửa sổ, nên lúc nào cũng có những nếp đón sáng và
   // vùng sáng nhất trôi quanh màn hình; người nhìn thẳng từ trên xuống
   vec3 n = normalize(vec3(-gh * uFold * (1.0 + 0.4 * sweep), 1.0));
-  // sát thanh bên, nguồn sáng lùi về vị trí lúc chụp bản tĩnh (như thời gian), nên hai lớp gặp nhau không thấy nối
-  vec3 lp = mix(uLight0, uLight, freezeK(p.x));
   vec3 L = normalize(vec3(lp.xy - p, lp.z));
   float pool = 1.0 / (1.0 + dot(lp.xy - p, lp.xy - p) / (lp.z * lp.z * 2.2));
   vec3 Hh = normalize(L + vec3(0.0, 0.0, 1.0));
@@ -152,6 +149,14 @@ void main(){
     lab.yz = c * k * uTint * max(1.0 - 1.4 * spc * k, 0.15);
   }
   lab.yz *= uSat;
+  return lab;
+}
+
+void main(){
+  vec2 p = winPos();
+  float k = freezeK(p.x);
+  vec3 lab = k > 0.0 ? cloth(p, uT, uLight) : vec3(0.0);
+  if (k < 1.0) lab = mix(cloth(p, uPlateT, uLight0), lab, k);
   outColor = vec4(lab2srgb(lab) + dither(), 1.0);
 }`;
 
@@ -160,7 +165,7 @@ export async function create(gl: WebGL2RenderingContext): Promise<Variant> {
   return {
     plate: true,
     scale: () => 1 / 3,
-    fps: { burst: 30, stream: 16, typing: 10, idle: 5, rest: 3 },
+    fps: { burst: 60, stream: 60, typing: 60, idle: 60, rest: 30 },
     box: (G) => ({ x: G.left, y: 0, w: G.W - G.left, h: G.H }),
     calmK: (G) => (G.scene === "chat" ? 0.25 : G.scene === "home" ? 0.22 : 0.45),
     flow: (S) => 1 + 0.4 * S.stream,

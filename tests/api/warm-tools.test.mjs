@@ -315,7 +315,8 @@ try {
     const base = mk("cap");
     for (const c of ["cap-1", "cap-2"]) { const b = bridge(c, T1, `${c}:`); await run(eng, { ...base, prompt: "#tool=dem", mcp: mcpOf(b) }); b.close(); }
     const one = CP.poolToolIdle();
-    ok(one === 1, `hai cuộc trò chuyện có công cụ của một tài khoản: chỉ giữ một tiến trình rảnh (${one})`, one);
+    ok(one <= 2 && CP.poolSpare(base.env.CLAUDE_CONFIG_DIR),
+      `hai cuộc trò chuyện có công cụ của một tài khoản: giữ một tiến trình rảnh và một bản đợi sẵn (${one})`, one);
     for (const n of ["cap-b", "cap-c", "cap-d"]) { const b = bridge(`${n}-1`, T1, `${n}:`); await run(eng, { ...mk(n), prompt: "#tool=dem", mcp: mcpOf(b) }); b.close(); }
     ok(CP.poolToolIdle() <= 2, `nhiều tài khoản: tiến trình rảnh của lượt có công cụ không quá nửa hồ (${CP.poolToolIdle()} / 4)`, CP.poolToolIdle());
   }

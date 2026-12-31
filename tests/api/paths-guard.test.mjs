@@ -43,9 +43,9 @@ const ALLOW = [
   [/^tests\/api\/synchro-video\.test\.mjs$/, /^tools\/make\.py$/],          // tệp bên trong dự án video thử
   // Dòng đầu của workspace/charts/synchro-charts.js do script này sinh ra: tệp đó nằm trong mã băm image sandbox (ops/setup.sh), sửa chữ
   // ở đây thì phải sinh lại và dựng lại image. Giữ nguyên cho tới lần sửa chú thích workspace/ (cùng lúc với các chú thích cũ khác trong workspace/).
-  // Kiểm thử của Levitate chạy hay đối chiếu mã trong repo upstream của Obsidian Prism (bản sao ngoài repo này):
+  // Kiểm thử của Levitate và script đóng gói tiếng Việt chạy mã trong repo upstream của Obsidian Prism (bản sao ngoài):
   // đường dẫn tính từ gốc repo đó.
-  [/^tests\/(api\/code-prism-[\w-]+\.test\.mjs|prism-[\w-]+\/.+\.mjs)$/,
+  [/^(tests\/(api\/code-prism-[\w-]+\.test|prism-[\w-]+\/.+)|tools\/prism-vi\/build)\.mjs$/,
     /^(tools\/install-plugin\.cjs|scripts\/(build-[\w-]+|profile-live-perf)\.mjs)$/],
   // Tệp giả bài thử đặt vào bản xuất, và lệnh chạy trong repo công khai (gốc của repo đó là tools/levitate/public).
   [/^tests\/api\/levitate-boundary\.test\.mjs$/,

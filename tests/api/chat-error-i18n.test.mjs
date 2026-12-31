@@ -27,8 +27,8 @@ const friendly = [
 ].map((m) => ER.friendlyError(m, "Grok"));
 const ERRS = [
   ...friendly, LC.NET_LOST, ST.EMPTY_ERR, LC.REFUSED,
-  ...[[400, "bad"], [413, "x"], [503, "down"], [529, "Overloaded"]].map(([s, m]) =>
-    LC.vendorSay(new LC.HttpErr(s, m, { kind: "vendor" }))),
+  ...[[400, "bad"], [401, "x"], [402, "x"], [404, "x"], [413, "x"], [429, "slow down"], [503, "down"],
+    [529, "Overloaded"]].map(([s, m]) => LC.vendorSay(new LC.HttpErr(s, m, { kind: "vendor" }))),
   ST.deniedError(["mcp_synchro_run_code", "mcp_tool"]), ST.deniedError(["run_command"]),
   ...each((p) => `Gói ${p} của bạn chưa có Claude Code.`),
   ...each((p) => `Gói ${p} của bạn đã hết hạn mức.`),

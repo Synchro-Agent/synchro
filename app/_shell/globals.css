@@ -360,7 +360,7 @@ input,textarea{font:inherit;color:inherit;outline:0}
 .group button.on{background:var(--active);color:var(--text);box-shadow:0 0 0 .5px var(--border-strong)}
 [data-theme="light"] .group button.on{background:#fff}
 .toggle{width:36px;height:20px;border-radius:var(--r-pill);background:var(--border-strong);position:relative;transition:background .2s;flex:none}
-/* Núm công tắc trượt với độ vọt nhẹ (--sy-ease-soft), cùng nhịp với vệt chọn trượt của nút chọn đoạn. */
+/* Núm công tắc trượt với độ vọt nhẹ (--sy-ease-soft). */
 .toggle::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;
   transition:transform var(--sy-dur-3) var(--sy-ease-soft)}
 .toggle.on{background:var(--toggle-on)}
@@ -2687,6 +2687,10 @@ html body .menu.art-style-menu{--gl-fill:var(--card);background:var(--card);min-
 
 /* Bản trình bày: khung 16:9, thanh điều khiển, ảnh thu nhỏ, trình chiếu toàn màn hình. */
 .art-body.is-deck{background:var(--bg-2,var(--hover))}
+.deck-up{display:contents}
+.deck-under{position:absolute;inset:0}
+.deck-under.wait{visibility:hidden}
+.deck-hold{position:relative;z-index:1;height:100%;background:inherit}
 .deck{display:flex;flex-direction:column;gap:10px;padding:14px;height:100%;box-sizing:border-box;overflow:auto}
 .deck-stage{position:relative;width:100%;aspect-ratio:16/9;border-radius:var(--r-card);overflow:hidden;background:#000;flex:none;box-shadow:0 1px 2px rgba(0,0,0,.08),0 8px 28px rgba(0,0,0,.12)}
 .art-panel.full .deck-stage{width:min(100%,calc((100vh - 270px) * 16 / 9));margin:0 auto}
@@ -3301,9 +3305,8 @@ button.tk-pill:hover{color:var(--text)}
 .sp-anprev b{font-size:var(--fs-chat);font-weight:var(--fw-strong);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sp-anprev small{font-size:var(--fs-1);opacity:.7}
 .sp-code pre{margin:0;width:100%;max-height:calc(10.5em + 20px);overflow:auto;padding:10px;border-radius:var(--r-plate);background:var(--sp-soft);font-size:var(--fs-1);line-height:1.5;white-space:pre-wrap;word-break:break-all;font-family:var(--font-mono,ui-monospace,monospace)}
 @media(max-width:768px){
-  .sp-bottom-r .sp-go{flex:1;justify-content:center;height:40px}
+  :is(.sp-bottom-r,.sp-ed-bar) .sp-go{flex:1;justify-content:center;height:40px}
 }
-@media(max-width:768px){.sp-ed-bar .sp-go{flex:1;justify-content:center;height:40px}}
 @media(max-width:480px){.sp-credit b{display:none}}
 /* đoạn văn đọc to khi ghi âm mẫu nhân bản giọng */
 .sp-script-h b{display:flex;align-items:center;gap:6px;font-size:var(--fs-2);font-weight:var(--fw-strong);margin-right:auto}
@@ -3668,6 +3671,8 @@ html[data-tw="wide"]{--thread-w:1040px}
 .ft-tag{position:absolute;left:10px;bottom:8px;height:18px;padding:0 5px;border-radius:var(--r-pill);background:var(--ft-tag);font-size:var(--fs-1);line-height:18px;font-weight:var(--fw-ui);color:var(--ft-mute);text-transform:uppercase;box-shadow:0 0 0 .5px var(--ft-ring)}
 .ft-x{position:absolute;top:-8px;right:-8px;z-index:2;width:20px;height:20px;padding:0;border:0;border-radius:50%;display:grid;place-items:center;background:var(--ft-x);color:var(--ft-mute);box-shadow:0 0 0 .5px var(--ft-ring),0 1px 2px rgba(0,0,0,.08);opacity:0;transition:opacity .15s;cursor:pointer}
 .ft:hover .ft-x,.ft:focus-within .ft-x{opacity:1}
+/* Màn cảm ứng không rê chuột được: nút gỡ tệp luôn hiện, vùng bấm rộng hơn hình tròn 20px. */
+@media (hover:none){.ft-x{opacity:1}.ft-x::after{content:"";position:absolute;inset:-10px}}
 .ft-x:hover{color:var(--text)}
 /* Đang tải lên: một đường 2px sát mép dưới thẻ, phần đã tải tô mực nhạt (trung tính, không dải màu); đủ 100% thì
    đường mờ đi trước khi thẻ bỏ thanh tải (phần đã tải ghi thẳng bề rộng trong thuộc tính style). */
@@ -4152,6 +4157,11 @@ html body .sk-user .sk-txt{background:color-mix(in srgb,var(--ds-inv-fg,#fff) 22
 @layer syn-over{
 /* Màn cảm ứng không có bàn phím (điện thoại, máy tính bảng): bỏ gợi ý phím tắt (⌘U, ⇧⌘,, ⌘ Enter…) và mục Phím tắt.
    Ở lớp này vì mục menu có display riêng với độ ưu tiên cao hơn. */
+/* Safari trên iPhone tự phóng to trang khi bấm vào ô có chữ dưới 16px rồi không thu lại. Ở lớp này để thắng cỡ chữ
+   riêng của từng màn, trên điện thoại cả dọc lẫn ngang. */
+@media (hover:none) and (pointer:coarse) and (max-width:640px),(hover:none) and (pointer:coarse) and (max-height:500px){
+  :is(input,textarea,select,[contenteditable]:not([contenteditable="false"])){font-size:max(16px,1em)}
+}
 @media (hover:none) and (pointer:coarse){.kbd-hint,.kbd-only,.pal-k,.pal-foot,.sy-kbd{display:none}}
 @media (max-width:640px){.kbd-hint{display:none}}
 /* B5: khai báo trước đây mang !important chỉ để thắng thứ tự. Lớp syn-over đứng sau syn nên các luật này thắng mọi luật thường của syn bất kể specificity; giữa chúng với nhau vẫn theo specificity rồi thứ tự. Sửa một luật ở trên thì tìm cùng selector ở đây. */

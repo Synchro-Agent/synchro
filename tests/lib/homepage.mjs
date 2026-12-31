@@ -60,6 +60,8 @@ async function fakeServer(dir, css) {
       r.step("steer", text);
       if (meta.files || meta.pick) r.step("added", s({ ref: r.events.length, ...meta }));
     };
+    /** Giai đoạn chờ (shared/stage.ts): khung không có id, không lưu vào các bước. */
+    r.stage = (d) => emit(frame("stage", d));
     r.write = (t) => {
       r.text += t;
       emit(frame("delta", { s: 0, text: r.text, reset: true }));

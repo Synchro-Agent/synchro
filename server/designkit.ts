@@ -376,8 +376,9 @@ export function historyTexts(messages: unknown, base?: unknown): string[] {
 // phẩm mới có thêm 3 mẫu thật (server/designrefs.ts chọn, mỗi mẫu một vai), một khối CSS trộn sẵn để dán, và luật hình
 // chủ đạo. Khối không bao giờ ghi địa chỉ hay tên trang nguồn: model không thể "làm giống hãng X".
 export const REFS_BUDGET = 3072;
-/** Trần cả phần thiết kế của một lượt (khối quy tắc + khối mẫu). */
-export const DESIGN_TEXT_MAX = 12288;
+/** Trần cả phần thiết kế của một lượt (khối quy tắc + khối mẫu). Mẫu được chọn ngẫu nhiên nên lời giải thích dài ngắn
+ *  tới 500 byte: trần này giữ cả lời nhắc (kèm lời dặn tìm ảnh) dưới 15 nghìn token với mọi mẫu, không chỉ mẫu ngắn. */
+export const DESIGN_TEXT_MAX = 11904;
 
 // Cách nói "không ảnh AI": "không (dùng | sử dụng) (ảnh | hình ảnh | hình) (do | tạo bằng) AI", "đừng / tránh /
 // cấm dùng ảnh AI", "no AI-generated imagery", "without generative AI images". "Đừng" đổi thành "không" trước khi bỏ
@@ -455,7 +456,10 @@ export function heroPrompt(mix: StyleMix, subject = "<subject from the brief>"):
   return parts.filter(Boolean).join(" ");
 }
 
-export type HeroCaps = { image: boolean; forbid: boolean; domain: HeroDomain | null; mix: StyleMix | null };
+// find: lượt có công cụ find_images.
+export type HeroCaps = {
+  image: boolean; forbid: boolean; domain: HeroDomain | null; mix: StyleMix | null; find?: boolean;
+};
 /** Luật hình chủ đạo cho lượt làm web, slide, poster (rỗng với định dạng khác). */
 export function heroRule(h: HeroCaps): string {
   if (!h.domain) return "";
@@ -469,7 +473,9 @@ export function heroRule(h: HeroCaps): string {
     ? ` Tạo bằng generate_image (aspect_ratio ${heroAspect(h.domain)}) rồi đặt đúng địa chỉ công cụ trả về.${prompt}`
       + " Công cụ báo lỗi hay hết lượt thì theo thứ tự:"
     : " Đề bài không dùng ảnh AI (hoặc không có công cụ ảnh), theo thứ tự:";
-  const other = " ảnh https thật từ images.unsplash.com hoặc upload.wikimedia.org (ghi nguồn);"
+  const real = h.find ? " ảnh thật lấy bằng find_images (ghi tác giả, giấy phép);"
+    : " ảnh https thật từ images.unsplash.com hoặc upload.wikimedia.org (ghi nguồn);";
+  const other = real
     + ` nền 3D của bộ (<div class="sx-shader" data-sx-shader="silk">); minh họa SVG dựng có chủ đích.`;
   return `${head}${how}${other}`;
 }

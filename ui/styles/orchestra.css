@@ -86,6 +86,7 @@
 .orc-t.fail .orc-t-n{color:var(--ds-bad)}
 .orc-t-m{display:flex;flex-wrap:wrap;gap:2px 10px;font-size:var(--fs-1);color:var(--ds-faint)}
 .orc-t-m span{white-space:nowrap}
+.orc-t-m .orc-got{color:var(--ds-ink-2)}
 .orc-tag{flex:none;font-size:var(--fs-1);padding:0 6px;border-radius:var(--r-pill,999px);background:var(--ds-hover);
   color:var(--ds-ink-2)}
 .orc-tag.warn{color:var(--ds-warn)}

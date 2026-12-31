@@ -127,7 +127,18 @@ html body .st .st-go svg{transition:transform var(--ds-mid) var(--ds-ease)}
 .dd.tk-filter{max-width:200px}.tk-more.on svg{transform:rotate(180deg)}
 @media (max-width:640px){
   .tk-tabs .pl-seg button{padding:0 10px}
-  .dd.tk-filter{max-width:100%;flex:1}
+  /* Cơ sở 104px vừa chữ "Mọi việc" cùng mũi tên: flex:1 tính cơ sở là 0 nên hàng không xuống dòng mà bóp ô lọc còn
+     28px. */
+  .dd.tk-filter{max-width:100%;flex:1 1 104px}
+}
+/* Máy hẹp nhất: ba thứ không vừa một hàng thì ô lọc nhận trọn một hàng, hai nút ở hàng dưới. */
+@media (max-width:359px){.tk-page .dd.tk-filter{max-width:100%;flex-basis:100%}}
+.tk-tabs>.ds-seg{margin-right:auto}
+/* Hẹp thì nút chọn hàng loạt chỉ còn biểu tượng (như ở Kho kỹ năng) để ô lọc và hai nút vừa một hàng, nút này không rơi
+   xuống một hàng riêng. */
+@media (max-width:1100px){
+  .tk-tabs>.bk-btn:not(.on){width:var(--ds-h);padding:0;justify-content:center;margin-left:auto}
+  .tk-tabs>.bk-btn:not(.on) .bk-l{display:none}
 }
 .sk-fix-h .muted{font-size:var(--fs-1)}
 .sk-fix-m:empty{display:none}
@@ -234,7 +245,14 @@ html body .tk-page .tk-item{border-radius:0;border-top:1px solid var(--ds-line)}
 html body .tk-page .tk-item:first-child{border-top:0}
 html body .tk-page .tk-item.open{background:color-mix(in srgb,var(--ds-sunken) 55%,transparent)}
 html body .tk-page .tk-row{min-height:56px;padding:10px 16px;border-radius:0;gap:12px}
-html body .tk-page .tk-row:hover{background:var(--ds-hover)}
+/* Nền rê chuột nằm trên cả dòng (gồm nút Chạy lại) và bo theo góc thẻ: nền vuông của riêng nút dòng lòi ra ngoài góc bo
+   ở dòng đầu và dòng cuối. Đang mở thì cạnh dưới của dòng nằm giữa thẻ nên để vuông. */
+.tk-page .tk-line{border-radius:inherit}
+.tk-page .tk-item.open>.tk-line{border-bottom-left-radius:0;border-bottom-right-radius:0}
+.tk-page .tk-line:hover{background:var(--ds-hover)}
+html body .tk-page .tk-row:hover{background:transparent}
+/* 36px = lề dòng 16 + dấu trạng thái 8 + khe 12: phần mở ra thẳng cột với tên việc. */
+.tk-page .tk-body{padding-left:36px}
 .tk-page .tk-item.unread .tk-dot{background:var(--ds-ink)}
 html body .tk-page .tk-t em{color:var(--ds-muted)}
 html body .tk-page .tk-when{color:var(--ds-faint)}

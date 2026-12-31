@@ -58,6 +58,18 @@ export async function saveArtifacts(conv: string, items: ArtBlock[]) {
     .then(async (r) => { if ((r.status === 413 || r.status === 507) && typeof window !== "undefined") { const j = await r.json().catch(() => null); if (j?.error) window.dispatchEvent(new CustomEvent("synchro:notice", { detail: j.error })); } }).catch(() => {});
 }
 
+// Đoạn chat có artifact vừa mở: máy chủ thêm vào trang Artifacts những cái còn thiếu (câu trả lời xong lúc không có
+// trình duyệt nào mở, ở bản chưa lưu từ máy chủ). Mỗi đoạn chat hỏi một lần cho mỗi lần mở trang.
+const asked = new Set<number>();
+export function fillArtifacts(chat: number) {
+  if (asked.has(chat)) return;
+  asked.add(chat);
+  void fetch("/api/artifacts", { method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ conv: String(chat), opened: true }) })
+    // Mất mạng, máy chủ bận: artifact vẫn xem được trong đoạn chat, lần mở sau hỏi lại.
+    .then((r) => { if (!r.ok) asked.delete(chat); }, () => { asked.delete(chat); });
+}
+
 // ---------------------------------------------------------------- tệp code đã tạo (run_code → outputs/)
 // Bấm thẻ để xem trước trong khung bên cạnh; nút mũi tên tải thẳng về máy.
 // Video MP4 / WebM phát ngay trong tin nhắn như ảnh (chỉ tải phần đầu để lấy khung đầu và thời lượng).

@@ -202,7 +202,7 @@ export const SCENES = [
     { id: "home" },
     { id: "home-long-draft", open: (c) =>
       c.type("Viết hàm đọc tệp cấu hình.\n" + "Mỗi môi trường một tệp riêng, ".repeat(9)),
-      close: (c) => c.clear(), opts: { scope: '[data-testid="agent-input-box"]' } },
+      close: (c) => c.clear() },
     { id: "side-closed", only: wide, open: (c) => c.click(tid("sidebar-toggle"), "thu thanh bên"),
       close: (c) => c.click(tid("cs-open-side"), "mở thanh bên") },
     { id: "side", open: openSide, close: shutSide, opts: SIDE },
@@ -260,8 +260,7 @@ export const SCENES = [
     { id: "attach-paste", fresh: true, open: async (c) => {
       await c.paste("TypeError: khong doc duoc\n" + Array.from({ length: 20 }, (_, i) =>
         `  at f${i} (src/a.ts:${i})`).join("\n"));
-      await c.must(`!!${tid("attached-context-pill")}`, "thẻ log"); await c.park(); },
-        opts: { scope: ".cs-composer" } },
+      await c.must(`!!${tid("attached-context-pill")}`, "thẻ log"); await c.park(); } },
   ] },
   { name: "conv", open: (c) => c.goto(`#s=${c.sid.rich}`, `document.querySelectorAll(".cs-turn").length === 2`),
     states: [
@@ -361,7 +360,9 @@ export const SCENES = [
   { name: "guide", open: (c) => c.goto("#guide", `!!${tid("cs-guide")}`), states: [
     { id: "guide", opts: { scope: '[data-testid="cs-guide"]' } },
     ...["modes", "cmd", "keys", "run", "ctx", "safe"].map((k) => ({ id: "guide-" + k,
-      open: (c) => c.click(tid("cs-guide-" + k), k), opts: { scope: '[data-testid="cs-guide"]' } })),
+      // Dải thẻ trượt theo thẻ vừa chọn: chuột nằm lại thì thẻ bên cạnh sáng lên như cũng được chọn.
+      open: async (c) => { await c.click(tid("cs-guide-" + k), k); await c.park(); },
+      opts: { scope: '[data-testid="cs-guide"]' } })),
   ] },
   { name: "settings", open: (c) => c.goto("#settings", `!!${q(DLG)}`), states: [
     { id: "settings-appearance", opts: { scope: DLG } },

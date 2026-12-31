@@ -12,8 +12,8 @@
    1. Cấu trúc nhìn thấy được: nội dung nằm trên các tấm (plate) viền mảnh 1px, mọi thứ bám lưới 4 / 8px.
    2. Mực và giấy: thứ bậc bằng sắc độ (bàn → tấm → nổi) và độ đậm của mực; mục đang chọn đảo màu (tấm mực, chữ giấy).
    3. Một chiều cao điều khiển: 34px (nhỏ 28px, lớn 40px). Hình khối một thang (biến --r-* bên dưới): tròn ra tròn, vuông ra vuông, lồng nhau đồng tâm.
-   4. Chuyển động "lướt" (token --sy-*): vào 240–300ms, ra nhanh hơn vào (120–140ms); vệt chọn trượt giữa các mục. Rê
-      chuột chỉ đổi sắc trung tính (đến nhanh, đi chậm), không thêm màu, quầng sáng, dịch chuyển hay đổi cỡ; chỉ bề mặt
+   4. Chuyển động "lướt" (token --sy-*): vào 240–300ms, ra nhanh hơn vào (120–140ms); mục đang chọn đổi nền tại chỗ. Rê
+      chuột chỉ đổi sắc trung tính, không thêm màu, quầng sáng, dịch chuyển hay đổi cỡ; chỉ bề mặt
       đang hiện ra mới chuyển động. Vòng lặp chỉ dùng transform / opacity, không nằm dưới tấm kính nào, dừng khi không
       ai nhìn (html[data-away]) hay dưới lớp che mờ, và có bản giảm chuyển động.
    5. Nền trung tính; màu chỉ còn ở sương nền phía sau khung app (bảng màu ngọc trai --sy-p1..p3). Quanh nút, ô
@@ -80,7 +80,7 @@
   --sy-dur-0:120ms;   /* mờ dần thay chuyển động khi giảm chuyển động */
   --sy-dur-1:140ms;   /* màu / trạng thái */
   --sy-dur-2:240ms;   /* vật nhỏ hiện ra, menu */
-  --sy-dur-3:420ms;   /* gần như bố cục: vệt chọn trượt, gập mở, ngăn kéo */
+  --sy-dur-3:420ms;   /* gần như bố cục: gập mở, ngăn kéo */
   --sy-dur-4:900ms;   /* quét một lần */
   --sy-loop:2.8s;     /* vòng thở */
   --sy-stagger:16ms; --sy-stagger-max:160ms;
@@ -94,8 +94,8 @@
   --sy-tick-gap:120ms; --sy-tick-max:480ms; --sy-dur-tick:360ms;
   --sy-dur-word:340ms; --sy-dur-chunk:300ms; --sy-dur-card:500ms;
   --sy-fold-wait:1.1s;     /* nhật ký vừa xong còn mở chừng này rồi gập về dòng tổng kết */
-  /* Rê chuột: sắc trung tính đến nhanh, đi chậm (theo sau con trỏ như một vệt lướt). */
-  --sy-hover-in:70ms; --sy-hover-out:220ms;
+  /* Rê chuột: ra gần bằng vào, để sắc không còn ở lại sau con trỏ thành một vệt. */
+  --sy-hover-in:60ms; --sy-hover-out:90ms;
   /* Ngăn kéo điện thoại ra nhanh hơn vào; hàng bên trong trượt vào lần lượt từ sau một nhịp. */
   --sy-dur-drawer-out:380ms; --sy-drawer-0:60ms; --sy-drawer-gap:18ms; --sy-drawer-max:240ms;
   /* Lưới thẻ (Dự án, Artifacts, Kho kỹ năng) hiện lần lượt theo thứ tự đọc, chậm nhất 240ms. */
@@ -193,7 +193,7 @@ html[data-theme=dark] body .toggle:not(.on):not(.auth-root *)::after{background:
 html body :is(.group,.pl-seg):not(.auth-root *){display:inline-flex;align-items:center;gap:2px;height:var(--ds-h);padding:3px;border-radius:var(--ds-r);box-shadow:inset 0 0 0 1px var(--ds-line)}
 html body :is(.group,.pl-seg):not(.auth-root *)>button{height:28px!important;padding:0 13px;font-size:var(--fs-2);font-weight:var(--fw-ui);
   display:inline-flex;align-items:center;gap:6px}
-:is(.group,.pl-seg):not(.auth-root *):not([data-glide=run])>button.on{background:var(--ds-inv)!important}
+:is(.group,.pl-seg):not(.auth-root *)>button.on{background:var(--ds-inv)!important}
 /* Gợi ý khi rê chuột: tấm mực, chữ giấy. */
 html body [data-tip]:not(.auth-root *):hover::after{background:var(--ds-inv);color:var(--ds-inv-fg);font-size:var(--fs-1);font-weight:var(--fw-ui);padding:5px 9px;border-radius:var(--r-pill);box-shadow:var(--ds-lift);letter-spacing:0}
 /* Gợi ý nổi (tips.ts): một khung gắn vào body, trên mọi lớp, tự đặt chỗ trong màn hình. Khi đã bật (html[data-tips="js"]) thì tắt gợi ý ::after
@@ -435,7 +435,7 @@ html body .sidebar .user[aria-expanded="true"]{background:var(--row-active)}
 .sidebar .user>svg{flex:none;color:var(--text-3)}
 html body .sidebar .side-search{flex:none;width:32px;height:32px;color:var(--text-2)}
 .um-head{display:flex;align-items:center;gap:10px;padding:8px 12px 6px}
-.um-head>span{display:flex;flex-direction:column;min-width:0}
+.um-head>span:not(.avatar){display:flex;flex-direction:column;min-width:0}
 .um-head b{font-size:var(--fs-chat);font-weight:var(--fw-strong);color:var(--ds-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .um-head em{font-style:normal;font-size:var(--fs-1);color:var(--ds-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* Nút mở lại thanh bên ở đầu thanh trên của trang (thanh bên đang đóng): chính logo, cùng vòng tròn 36px như trong
@@ -603,8 +603,7 @@ html body .ds-head h1{margin:0;font:var(--fw-display) var(--fs-6)/30px var(--fon
 .ds-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 16px;min-height:var(--ds-h)}
 .ds-seg{display:inline-flex;align-items:center;gap:2px;height:var(--ds-h);padding:3px;border-radius:var(--r-pill);background:var(--ds-sunken);box-shadow:inset 0 0 0 1px var(--ds-line);max-width:100%;overflow-x:auto;scrollbar-width:none}
 .ds-seg::-webkit-scrollbar{display:none}
-.ds-seg>button{flex:none;display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 13px;border-radius:var(--r-pill);font-size:var(--fs-label);font-weight:var(--fw-ui);color:var(--ds-muted);white-space:nowrap;
-  transition:background-color var(--ds-mid) var(--ds-ease),color var(--ds-mid) var(--ds-ease)}
+.ds-seg>button{flex:none;display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 13px;border-radius:var(--r-pill);font-size:var(--fs-label);font-weight:var(--fw-ui);color:var(--ds-muted);white-space:nowrap;transition:none}
 .ds-seg>button:hover{color:var(--ds-ink)}
 .ds-seg>button.on{background:var(--ds-inv);color:var(--ds-inv-fg)}
 .ds-seg>button i{font-style:normal;font-size:var(--fs-1);font-weight:var(--fw-strong)}
@@ -1293,8 +1292,8 @@ html body .scan-modal .scan-tabs>button{display:inline-flex;align-items:center;g
 
 /* ---------------------------------------------------------------- đổi không gian, đổi giao diện (ui/motion.ts)
    View Transitions cùng trang. Tên chỉ gắn trong lúc chuyển (html[data-vt]) để lúc thường phần chính không thành lớp
-   chụp riêng. Đổi không gian: gốc (thanh bên, nền) không mờ chéo, ảnh cũ của gốc ẩn hẳn, không thì vệt chọn đứng ở
-   mục cũ trong ảnh cũ trong khi vệt thật đang trượt: hai vệt. Phần chính cũ mờ hẳn đi trong 120ms rồi phần chính
+   chụp riêng. Đổi không gian: gốc (thanh bên, nền) không mờ chéo, ảnh cũ của gốc ẩn hẳn, không thì nền chọn của
+   mục cũ còn trong ảnh cũ trong khi mục mới đã được chọn: hai mục cùng sáng. Phần chính cũ mờ hẳn đi trong 120ms rồi phần chính
    mới hiện và nhích lên 6px trong 300ms: hai trang không bao giờ chồng lên nhau (lời chào đè lên câu trả lời, hai ô
    soạn tin, hai tiêu đề). Ô soạn tin và tiêu đề không mang tên riêng: hai ô soạn tin khác chiều cao, kéo giãn ô này
    thành ô kia để lại bóng mờ, và một phần tử mang tên được chụp riêng nên lớp kính của nó mất nền để làm mờ. */
@@ -1363,7 +1362,7 @@ html[data-vt="theme"]::view-transition-new(root){animation:sy-reveal var(--sy-du
 /* B5: khai báo trước đây mang !important chỉ để thắng thứ tự. Lớp syn-over đứng sau syn nên các luật này thắng mọi luật thường của syn bất kể specificity; giữa chúng với nhau vẫn theo specificity rồi thứ tự. Sửa một luật ở trên thì tìm cùng selector ở đây. */
 .btn:not(.dark):not(.danger):not(.auth-root *){box-shadow:inset 0 0 0 1px var(--ds-line-2)}
 html body :is(.group,.pl-seg):not(.auth-root *){background:var(--ds-sunken);border:0}
-html body :is(.group,.pl-seg):not(.auth-root *)>button{border-radius:var(--r-pill);color:var(--ds-muted);background:transparent;box-shadow:none;transition:background-color var(--ds-mid) var(--ds-ease),color var(--ds-mid) var(--ds-ease)}
+html body :is(.group,.pl-seg):not(.auth-root *)>button{border-radius:var(--r-pill);color:var(--ds-muted);background:transparent;box-shadow:none;transition:none}
 html body :is(.group,.pl-seg):not(.auth-root *)>button:hover{color:var(--ds-ink)}
 html body :is(.group,.pl-seg):not(.auth-root *)>button.on{color:var(--ds-inv-fg)}
 html[data-tips="js"] [data-tip]:hover::after{content:none;display:none}
@@ -1377,9 +1376,8 @@ html body .sy-settings .s-nav{padding:18px 12px 16px;background:color-mix(in srg
 .sy-settings .s-group{padding:0 10px;margin:12px 0 2px;font-size:var(--fs-1);color:var(--ds-muted)}
 .sy-settings .s-search+.s-group{margin-top:0}
 html body .sy-settings .s-item{height:34px;padding:0 10px;color:var(--ds-ink-2);background:transparent;
-  transition:background-color var(--sy-hover-out) var(--sy-ease-out),color var(--sy-dur-1)}
-html body .sy-settings .s-item:hover{background:var(--ds-hover);color:var(--ds-ink);
-  transition-duration:var(--sy-hover-in)}
+  transition:none}
+html body .sy-settings .s-item:hover{background:var(--ds-hover);color:var(--ds-ink)}
 html body .sy-settings .s-item.on{background:var(--ds-inv);color:var(--ds-inv-fg)}
 .sy-settings .s-body{padding:0 32px 32px}
 .sy-sbody-h{padding:0 16px 0 32px;border-bottom:1px solid var(--ds-line)}
@@ -1475,22 +1473,6 @@ html body :is(.btn,.chip,.icon-btn,.seg button,.hero-chip,.send,.scroll-down,.cv
   outline:1.5px solid color-mix(in srgb,var(--ds-ink) 60%,transparent);outline-offset:2px}
 html body :is(.menu-item,.chat-item,.sidebar .nav-item):not(.auth-root *):focus-visible{
   outline:1.5px solid color-mix(in srgb,var(--ds-ink) 60%,transparent);outline-offset:-2px}
-/* Vệt chọn trượt (ui/glide.ts): tấm cùng màu nền mục đang chọn nằm dưới chữ của các mục (lớp -1 trong khung tách
-   lớp) và trượt từ mục cũ sang mục mới. Trong lúc trượt nền mục mới trong suốt, nền các mục không chuyển màu (mục cũ
-   tắt ngay, không để lại bóng) và chữ mục mới đổi màu sau tấm 40ms; xong thì tấm được gỡ và nền của mục mới hiện lại
-   đúng chỗ đó (data-glide=end: nền không chuyển màu). Thanh bên đúng nền --row-active, không viền như hàng đang chọn;
-   Cài đặt và nút chọn đoạn là tấm mực như hiện nay. */
-:is(.sidebar .nav,.sidebar .chat-scroll,.sy-settings .s-nav,.ds-seg,.group,.pl-seg){position:relative}
-.sy-glide{position:absolute;left:0;top:0;z-index:-1;pointer-events:none;background:var(--row-active);
-  transition:transform var(--sy-dur-3) var(--sy-ease-out),width var(--sy-dur-3) var(--sy-ease-out),
-    height var(--sy-dur-3) var(--sy-ease-out)}
-:is(.sy-settings .s-nav,.ds-seg,.group,.pl-seg)>.sy-glide{background:var(--ds-inv)}
-[data-glide]{isolation:isolate}
-.sidebar [data-glide] :is(.nav-item,.chat-item),.sy-settings .s-nav[data-glide] .s-item,
-  :is(.ds-seg,.group,.pl-seg):not(.auth-root *)[data-glide]>button{
-  transition:color var(--sy-dur-2) var(--sy-ease-out) 40ms}
-.sidebar [data-glide=run] :is(.nav-item,.chat-item).active,.sy-settings .s-nav[data-glide=run] .s-item.on,
-  :is(.ds-seg,.group,.pl-seg)[data-glide=run]>button.on{background:transparent}
 @media (prefers-reduced-motion:reduce){
   :is(.btn,.chip,.seg button,.icon-btn,.menu-item,.nav-item,.chat-item,.hero-chip,.cv-card,.art-tile,.side-mark>span){
     transition:none}

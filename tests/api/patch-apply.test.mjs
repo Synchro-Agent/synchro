@@ -171,7 +171,7 @@ console.log("4. Gửi lại đúng khối hỏng rồi ghép vào bản sửa g�
   ok(stats.ok === 1 && stats.failed === 1 && stats.rewrites === 1, "viết lại cả tệp sau bản sửa hỏng được đếm", stats);
 }
 
-console.log("5. Tự kiểm hiển thị tối đa theo đồng hồ của lượt, tính cả thời gian model giữa các lần kiểm");
+console.log("5. Tự kiểm hiển thị có trần theo số giây máy thật sự dựng, không tính thời gian model giữa các lần kiểm");
 {
   const wait = (ms) => (s) => new Promise((res) => {
     const t = setTimeout(() => res("xong"), ms);
@@ -188,21 +188,22 @@ console.log("5. Tự kiểm hiển thị tối đa theo đồng hồ của lư�
   const t1 = Date.now();
   ok((await run(wait(50))) === null && Date.now() - t1 < 20, "hết ngân sách: không chạy thêm lần kiểm nào");
   ok(CB.checkSpent(turn) >= 400 && CB.checkSpent({}) === 0, "ngân sách tính riêng cho từng lượt", CB.checkSpent(turn));
-  // Kiểu "tự kiểm từng trang": mỗi lần dựng nhanh, phần lớn thời gian là model đọc ảnh rồi viết giữa hai lần gọi.
-  const slow = {}, calls = [];
-  for (let k = 0; k < 8; k++) {
-    calls.push(await CB.withinCheckBudget(slow, undefined, wait(20), 400));
-    await pause(120);
+  // Bộ slide lớn: model đọc kết quả rồi viết bản sửa mất vài phút, lần kiểm bản sửa vẫn phải được chạy.
+  const slow = {}, calls = [], t2 = Date.now();
+  for (let k = 0; k < 4; k++) {
+    calls.push(await CB.withinCheckBudget(slow, undefined, wait(20), 1500));
+    await pause(500);
   }
-  const done = calls.filter((c) => c === "xong").length;
-  ok(done >= 2 && done <= 4 && calls.at(-1) === null, "8 lần kiểm cách nhau bởi thời gian model: dừng sau ngân sách",
-    `${done} ${calls}`);
+  ok(calls.every((c) => c === "xong") && Date.now() - t2 > 1500 && CB.checkSpent(slow) < 1500,
+    "bốn lần kiểm trong lượt dài hơn ngân sách: đều chạy, chỉ tính giây máy chạy", `${calls} ${CB.checkSpent(slow)}`);
+  await CB.withinCheckBudget(slow, undefined, wait(5000), CB.checkSpent(slow) + 300);
   const stop = new AbortController();
   setTimeout(() => stop.abort(), 50);
   ok((await run(wait(1000), stop.signal, {})) === "bị cắt", "người dùng bấm Dừng: trả kết quả của lần kiểm");
   ok(CB.SELF_CHECK_MS === 120_000 && /2 phút/.test(CB.SELF_CHECK_SPENT), "mặc định 2 phút mỗi lượt");
   const auto = await CB.withinAutoCheck(slow, undefined, wait(20));
-  ok(auto === "xong" && CB.AUTO_CHECK_MS === 30_000, "model đã dùng hết giờ: lần tự đo trước khi giao vẫn chạy (30 giây)");
+  ok(auto === "xong" && CB.AUTO_CHECK_MS === 60_000, "model đã dùng hết giờ: lần tự đo trước khi giao vẫn chạy (60 giây)");
+  ok((await CB.withinCheckBudget(slow, undefined, wait(1), CB.checkSpent(slow))) === null, "giờ của model vẫn hết");
   ok((await CB.withinAutoCheck(slow, undefined, wait(20))) === "xong", "lần tự đo không làm hụt giờ của model");
   // Lần kiểm của model bị cắt giữa chừng: model chưa thấy kết quả, bản đó chưa tính là đã kiểm.
   const deck = { ident: "d", title: "D", type: "html", lang: null, content: DECK, complete: true, v: 1 };

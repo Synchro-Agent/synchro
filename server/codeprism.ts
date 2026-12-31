@@ -43,9 +43,9 @@ const CALL_MS = 15_000;
 const HEAP_MB = Number(process.env.SYNCHRO_PRISM_HEAP_MB) || 384;
 
 // Tệp và thư mục daemon tự ghi trong thư mục cài (rootDir): cấu hình, bộ đệm bundle, nhật ký, khóa pid, bản sao lưu,
-// gói tải thêm, bộ đệm cảnh. Mọi thứ khác là liên kết tới cây vendored.
+// gói tải thêm, bộ đệm cảnh, gói cài sẵn (dist, xem ensurePacks). Mọi thứ khác là liên kết tới cây vendored.
 const OWN_FILES = new Set(["config.json", ".bundle-cache.json", ".bundle-cache", "daemon.log", "daemon.log.1",
-  ".daemon.pid", "backups", "dlc", ".cache", ".git", ".prism-ch1-view"]);
+  ".daemon.pid", "backups", "dlc", ".cache", ".git", ".prism-ch1-view", "dist"]);
 
 /**
  * Thư mục cài trong thư mục của tài khoản: đúng chỗ bộ cài upstream đặt plugin trong thư mục nhà. Không đặt chỗ khác
@@ -82,6 +82,27 @@ export function ensureInstallView(acctDir: string, tree: string) {
     fs.symlinkSync(target, p);
   }
   ensureCh1View(tree, path.join(root, "config.json"));
+  ensurePacks(root, tree);
+}
+
+/**
+ * Gói bàn phím 3D của bảng chọn mô hình. Upstream tải nó từ mạng; daemon ở đây không gọi mạng ra ngoài, và khi không
+ * tải được thì chính upstream (installPack) dùng gói nằm ở <thư mục cài>/dist/dlc. Gói để cạnh cây vendored
+ * (<cây>-dlc), dựng từ mã của kho Prism (tools/prism-vi/build.mjs). Phải là tệp thật: upstream từ chối gói nằm sau liên
+ * kết mềm hay liên kết cứng. Người dùng vẫn tự bấm Cài trong Dock, và upstream vẫn kiểm mã băm từng tệp.
+ */
+function ensurePacks(root: string, tree: string) {
+  const from = `${tree}-dlc`, to = path.join(root, "dist", "dlc");
+  if (!fs.existsSync(from)) return;
+  fs.mkdirSync(to, { recursive: true, mode: 0o700 });
+  const packs = fs.readdirSync(from).filter((n) => n.endsWith(".zip"));
+  for (const n of fs.readdirSync(to)) if (!packs.includes(n)) fs.rmSync(path.join(to, n), { recursive: true });
+  for (const n of packs) {
+    const src = fs.readFileSync(path.join(from, n)), dst = path.join(to, n);
+    if (fs.existsSync(dst) && fs.readFileSync(dst).equals(src)) continue;
+    fs.writeFileSync(`${dst}.tmp`, src, { mode: 0o600 });
+    fs.renameSync(`${dst}.tmp`, dst);
+  }
 }
 
 const real = (p: string) => {

@@ -14,7 +14,7 @@ process.env.SYNCHRO_DEFAULT_PLUGINS = "0";
 fs.mkdirSync(process.env.DATA_DIR, { recursive: true });
 
 try {
-  const { plugins: P, authstore: AS } = await loadTs(["plugins", "authstore"]);
+  const { plugins: P, authstore: AS, skillstudio: ST } = await loadTs(["plugins", "authstore", "skillstudio"]);
   const u = AS.createUser({ email: "bench@studio.test", name: "Bench", verified: true });
   P.listPlugins(u.id); // tạo bảng
   const d = AS.db();
@@ -36,7 +36,7 @@ try {
       }
     }
   })();
-  P.setBulk(false); // dữ liệu ghi thẳng vào bảng: bỏ bộ đệm thư viện để lần gọi đầu dựng lại
+  ST.bumpTags(); // dữ liệu ghi thẳng vào bảng: báo kho đã đổi để lần gọi đầu dựng lại
   const t0 = performance.now();
   const first = P.studioSummary(u.id);
   const cold = performance.now() - t0;

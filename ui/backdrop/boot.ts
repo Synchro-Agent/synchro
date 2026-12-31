@@ -1,12 +1,13 @@
 // Phông nền sau toàn bộ khung app (Cài đặt → Chung → Giao diện → Phông nền). Tải lười lúc rảnh từ ui/homehooks.ts,
-// không vào gói JS tải đầu; mỗi phông là một phần mã riêng. Một bộ điều nhịp cho mọi phông WebGL: vẽ nhanh ngay sau
-// khi gửi / xong / lỗi, vừa phải khi đang trả lời hay đang gõ, rất chậm khi để yên, và 0 khung hình khi không ai nhìn,
-// dưới lớp che, lúc thanh bên đang trượt. Thời gian của hình là đồng hồ thật nên bớt khung hình chỉ bớt độ mượt,
-// không đổi dáng hình. Hai lớp: canvas sống bắt đầu bên phải tấm thanh bên, và một bản tĩnh dưới tấm kính thanh bên
-// (chụp lại khi đổi cỡ, đổi giao diện, đổi trang), nên lớp kính gần như không bao giờ phải làm mờ lại một hình đang
-// động. Không có WebGL2, máy yếu (html[data-perf=lite]) hay vẽ chậm kéo dài: dùng phông CSS "Sương lưới" (mist.ts).
+// không vào gói JS tải đầu; mỗi phông là một phần mã riêng. Một bộ điều nhịp cho mọi phông WebGL: theo nhịp màn hình
+// (tới 60 khung mỗi giây) khi có người dùng, nửa nhịp khi để yên lâu, và 0 khung hình khi không ai nhìn, dưới lớp che,
+// lúc thanh bên đang trượt. Máy không theo kịp thì tự xuống bậc (pace.ts). Hai lớp: canvas sống bắt đầu bên phải tấm
+// thanh bên, và một bản tĩnh dưới tấm kính thanh bên (chụp lại khi đổi cỡ, đổi giao diện, đổi trang), nên lớp kính gần
+// như không bao giờ phải làm mờ lại một hình đang động. Không có WebGL2 hay máy ít bộ nhớ (html[data-perf=lite]): dùng
+// phông CSS "Sương lưới" (mist.ts).
 import "./backdrop.css";
 import { makeGL, prime, readPalette, type Prog } from "./gl";
+import { devicePace } from "./pace";
 import { clearLeft, geometry, pageEvents, setLeft, type Ev, type Geo } from "./page";
 import type { Box, Frame, State, Variant, VariantModule } from "./types";
 
@@ -25,9 +26,16 @@ const FADE_OUT_MS = 420;
 // có (Safari, Firefox, nhiều máy Android) thì đo bằng hàng rào GPU, hỏi bằng hẹn giờ, nên số đo gồm thêm độ trễ gửi
 // lệnh và nhịp hẹn giờ (2 – 5ms ở máy nhanh): ngưỡng cao hơn tương ứng.
 const SLOW_GPU_MS = 6, SLOW_FENCE_MS = 12;
-// Khoảng cách lớn nhất giữa hai khung hình mà đồng hồ của hình vẫn chạy đủ: trên nhịp chậm nhất của mọi phông (3 khung
-// mỗi giây, 333ms), nên để yên lâu hình vẫn đi đúng tốc độ; dừng hẳn (0 khung hình) rồi chạy lại thì hình không nhảy.
-const MAX_DT_S = 0.5;
+// Đo một khung trong chừng này khung: đủ mẫu sau vài giây mà việc đo không tốn thêm gì đáng kể ở 60 khung mỗi giây.
+const GPU_EVERY = 8;
+// Khoảng cách lớn nhất giữa hai khung hình mà đồng hồ của hình vẫn chạy đủ: máy khựng một lúc thì hình vẫn đi đúng tốc
+// độ, dừng hẳn (0 khung hình) rồi chạy lại thì hình không nhảy.
+const MAX_DT_S = 0.25;
+// Khung hình của trình duyệt đến lệch vài phần nghìn giây: cho sớm chừng này, không thì màn 60Hz thỉnh thoảng bỏ một
+// khung và chuyển động thành nhịp không đều.
+const EARLY_MS = 4;
+// Trang vừa mở, vừa đổi: mã đang dựng trang nên khung hình trễ không nói lên máy yếu.
+const SETTLE_START_MS = 4000, SETTLE_SCENE_MS = 1500;
 
 type Stats = {
   kind: string; frames: number; fps: number; state: string; scale: number; degrade: number; gpuMs: number[];
@@ -122,8 +130,10 @@ async function runGL(kind: string, load: () => Promise<VariantModule>, fallback:
   const calmNow: { box: number[] | null; shape: number } = { box: null, shape: -1 };
   let box: Box = { x: 0, y: 0, w: 1, h: 1 };
   const scale = V.scale(devicePixelRatio || 1);
-  let scaleMul = 1, plateKey = "", plateT: number | null = null, flowT = 0, lastNow = performance.now();
-  let streamEase = 0, lastFrame = 0, timer: ReturnType<typeof setTimeout> | 0 = 0, raf = 0;
+  const pace = devicePace();
+  pace.skip(performance.now(), SETTLE_START_MS);
+  let plateKey = "", plateT: number | null = null, flowT = 0, lastNow = performance.now();
+  let streamEase = 0, lastFrame = 0, raf = 0;
   let disposed = false, lost = 0, isLost = false, stillDone = false, need = true;
   let plateTimer: ReturnType<typeof setTimeout> | undefined, slideTimer: ReturnType<typeof setTimeout> | undefined;
   let plateDue = 0, fence: WebGLSync | null = null, fenceTimer: ReturnType<typeof setTimeout> | undefined;
@@ -133,7 +143,7 @@ async function runGL(kind: string, load: () => Promise<VariantModule>, fallback:
   // Trang chủ) thì bản tĩnh cũng chỉ hiện từ mép trên của dải, cùng độ mờ dần: phía trên, cả hai bên đều là ảnh tĩnh
   // của CSS, không có mép đứng nơi bản tĩnh gặp lớp sống.
   const place = (b: Box, live = true) => {
-    const s = scale * scaleMul;
+    const s = scale * pace.now.px;
     let w = Math.max(1, Math.round(b.w * s)), h = Math.max(1, Math.round(b.h * s));
     if (V.maxPx) {
       const k = Math.min(1, V.maxPx[0] / w, V.maxPx[1] / h);
@@ -203,14 +213,19 @@ async function runGL(kind: string, load: () => Promise<VariantModule>, fallback:
   };
   const draw = () => {
     gl.viewport(0, 0, canvas.width, canvas.height);
-    const q = tq && st.frames % 2 === 0 ? gl.createQuery() : null;
+    const q = tq && st.frames % GPU_EVERY === 0 ? gl.createQuery() : null;
     if (q && tq) gl.beginQuery(tq.TIME_ELAPSED_EXT, q);
     V.render(S, common, box);
     if (q && tq) { gl.endQuery(tq.TIME_ELAPSED_EXT); queries.push(q); }
-    else if (!tq && !fence && st.frames % 2 === 0) timeFence();
+    else if (!tq && !fence && st.frames % GPU_EVERY === 0) timeFence();
   };
 
-  // Tự hạ chất lượng: 20 mẫu có trung vị trên ngưỡng thì vẽ nửa số điểm ảnh một lần, vẫn chậm thì sang phông CSS.
+  // Đổi bậc: cỡ bộ đệm theo bậc mới. Từ bậc nửa nhịp trở xuống, lớp che của hộp thoại cũng thôi làm mờ (glass.css).
+  const onTier = () => {
+    st.degrade = pace.tier; st.gpuMs.length = 0; stillDone = false; need = true;
+    document.documentElement.toggleAttribute("data-slow", pace.now.fps < 60);
+    layout();
+  };
   const pollQueries = () => {
     while (tq && queries.length) {
       const q = queries[0];
@@ -219,12 +234,9 @@ async function runGL(kind: string, load: () => Promise<VariantModule>, fallback:
       if (!gl.getParameter(tq.GPU_DISJOINT_EXT)) sample(gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6);
       gl.deleteQuery(q);
     }
-    if (st.gpuMs.length >= 20 && st.frames % 20 === 0) {
-      const m = st.gpuMs.slice(-20).sort((a, b) => a - b)[10];
-      if (m <= (tq ? SLOW_GPU_MS : SLOW_FENCE_MS)) return;
-      if (scaleMul === 1) { scaleMul = 0.5; st.degrade = 1; st.gpuMs.length = 0; layout(); }
-      else fallback();
-    }
+    if (st.gpuMs.length < 20 || st.frames % 20) return;
+    const m = st.gpuMs.slice(-20).sort((a, b) => a - b)[10];
+    if (m > (tq ? SLOW_GPU_MS : SLOW_FENCE_MS) && pace.gpuSlow()) { onTier(); draw(); }
   };
 
   // Bản tĩnh dưới tấm kính thanh bên: vẽ dải bên trái một lần, chép sang canvas 2D, rồi trả canvas sống về chỗ cũ.
@@ -269,6 +281,7 @@ async function runGL(kind: string, load: () => Promise<VariantModule>, fallback:
   const state = (now: number): State => {
     if (E.reduced()) return "still";
     if (E.off()) return "off";
+    if (!pace.now.fps) return "still";
     if (now - Math.max(E.sendAt, E.doneAt, E.errAt) < 1800) return "burst";
     if (E.streaming && E.scene === "chat") return "stream";
     if (now - E.typeAt < 1500) return "typing";
@@ -276,7 +289,7 @@ async function runGL(kind: string, load: () => Promise<VariantModule>, fallback:
     if (now - E.inputAt > (E.scene === "page" ? 10_000 : 60_000)) return "rest";
     return "idle";
   };
-  const fpsOf = (s: State) => (s === "still" || s === "off" ? 0 : V.fps[s]);
+  const fpsOf = (s: State) => (s === "still" || s === "off" ? 0 : Math.min(V.fps[s], pace.now.fps));
 
   const frame = (s: State) => {
     const now = performance.now();
@@ -286,7 +299,8 @@ async function runGL(kind: string, load: () => Promise<VariantModule>, fallback:
     streamEase += (target - streamEase) * (1 - Math.exp(-dt / 0.6));
     S.stream = streamEase;
     flowT += dt * V.flow(S);
-    S.t = s === "still" ? 37 : flowT + 40;
+    // Giảm chuyển động: luôn một dáng hình. Máy yếu dừng ở bậc cuối: đứng yên đúng dáng đang có, không nhảy hình.
+    S.t = E.reduced() ? 37 : flowT + 40;
     // vùng đọc chữ dịch dần về chỗ mới trong chừng 600ms
     if (G.calm) {
       if (!calmNow.box || calmNow.shape !== G.calm.shape) {
@@ -309,28 +323,27 @@ async function runGL(kind: string, load: () => Promise<VariantModule>, fallback:
   const tick = (t: number) => {
     raf = 0;
     if (disposed || isLost) return;
-    const s = state(performance.now());
-    st.state = s;
-    if (s === "off" && !need) return;
-    if (s === "still") { if (stillDone && !need) return; stillDone = true; } else stillDone = false;
-    need = false;
-    frame(s); lastFrame = t;
-    schedule();
-  };
-  const schedule = () => {
-    if (disposed || isLost || timer || raf) return;
-    const now = performance.now();
-    const s = state(now), fps = fpsOf(s);
+    const s = state(performance.now()), fps = fpsOf(s);
     st.state = s; st.fps = fps;
     if (!fps) {
-      // Không ai nhìn / giảm chuyển động: chỉ vẽ khi có việc phải vẽ (mới bật, đổi giao diện, đổi cỡ).
-      if (need || (s === "still" && !stillDone)) raf = requestAnimationFrame(tick);
+      // Không ai nhìn / đứng yên: chỉ vẽ khi có việc phải vẽ (mới bật, đổi giao diện, đổi cỡ).
+      const due = need || (s === "still" && !stillDone);
+      stillDone = s === "still"; need = false;
+      if (due) { frame(s); lastFrame = t; }
       return;
     }
-    const delay = Math.max(0, lastFrame + 1000 / fps - now - 3);
-    timer = setTimeout(() => { timer = 0; raf = requestAnimationFrame(tick); }, delay);
+    stillDone = false;
+    if (pace.frame(t)) onTier();
+    if (need || t - lastFrame >= 1000 / fps - EARLY_MS) { need = false; frame(s); lastFrame = t; }
+    raf = requestAnimationFrame(tick);
   };
-  const kick = () => { if (timer) { clearTimeout(timer); timer = 0; } schedule(); };
+  const kick = () => {
+    if (disposed || isLost || raf) return;
+    // Vừa dừng rồi chạy lại: khoảng hở đó không phải là một khung hình trễ.
+    pace.skip(performance.now(), 0);
+    if (pace.retry()) onTier();
+    raf = requestAnimationFrame(tick);
+  };
   const redraw = () => { need = true; kick(); };
 
   // ---- phản ứng với trang
@@ -358,6 +371,7 @@ async function runGL(kind: string, load: () => Promise<VariantModule>, fallback:
       requestAnimationFrame(() => { if (disposed) return; pal = readPalette(); refreshPlate(true); redraw(); });
       return;
     }
+    if (k === "scene") { need = true; pace.skip(performance.now(), SETTLE_SCENE_MS); }
     if (k === "scene" || k === "state") requestAnimationFrame(() => { if (!disposed) { relayout(); kick(); } });
     // Chỉ lần đổi trang mới hẹn lại lần chụp: "state" đến ngay sau "scene" (khối soạn tin của trang mới) và trước đây
     // xóa mất hẹn giờ này, nên bản tĩnh giữ hình của trang cũ.
@@ -381,9 +395,8 @@ async function runGL(kind: string, load: () => Promise<VariantModule>, fallback:
   // Trả lại mà vẫn lỗi, hay mất lần thứ ba: dùng phông CSS cho hết phiên.
   const onLost = (e: Event) => {
     e.preventDefault(); lost++; isLost = true;
-    if (timer) clearTimeout(timer);
     if (raf) cancelAnimationFrame(raf);
-    timer = raf = 0;
+    raf = 0;
     canvas.classList.add("lost"); queries.length = 0;
     fence = null; clearTimeout(fenceTimer);    // đối tượng GL của ngữ cảnh đã mất không còn dùng được
     if (lost >= 3) fallback();
@@ -408,18 +421,19 @@ async function runGL(kind: string, load: () => Promise<VariantModule>, fallback:
   layout();
   S.t = flowT + 40; S.now = performance.now();
   refreshPlate(true);
-  st.scale = scale;
+  st.scale = scale; st.degrade = pace.tier;
+  document.documentElement.toggleAttribute("data-slow", pace.now.fps < 60);
   kick();
 
   return () => {
     if (disposed) return;
     disposed = true;
-    if (timer) clearTimeout(timer);
     if (raf) cancelAnimationFrame(raf);
     clearTimeout(plateTimer); clearTimeout(slideTimer); clearTimeout(fenceTimer);
     if (fence && !isLost) gl.deleteSync(fence);
     fence = null;
     ro.disconnect(); removeEventListener("resize", onResize); E.dispose();
+    document.documentElement.removeAttribute("data-slow");
     canvas.removeEventListener("webglcontextlost", onLost);
     canvas.removeEventListener("webglcontextrestored", onRestored);
     // Đổi phông: canvas cũ mờ dần trên canvas mới (canvas mới chèn trước nó trong <body>) rồi mới trả ngữ cảnh GL.

@@ -22,8 +22,11 @@ import type { TurnRequest } from "./engine";
 import { spawnCli, TURN_HOME_PREFIX, turnHomeBase } from "./cli_runtime";
 
 export type HomeCli = "agy" | "grok";
-/** Tệp riêng của lượt: write = ghi nguyên văn; json-mcp = mcp_config.json của tài khoản + mục name; toml-drop = config.toml của tài khoản bỏ bảng mcp_servers.name. */
-export type OwnFile = { mode: "write"; text: string } | { mode: "json-mcp"; name: string; entry: Record<string, unknown> } | { mode: "toml-drop"; name: string };
+/** Tệp riêng của lượt: write = ghi nguyên văn; json-mcp = mcp_config.json của tài khoản + mục name; toml-drop =
+ *  config.toml của tài khoản bỏ bảng mcp_servers.name, rồi nối thêm add. */
+export type OwnFile = { mode: "write"; text: string }
+  | { mode: "json-mcp"; name: string; entry: Record<string, unknown> }
+  | { mode: "toml-drop"; name: string; add?: string };
 type Layout = { real: string[]; ensure: string[] };
 // ensure: thư mục phải có sẵn trong thư mục đăng nhập để thành liên kết: CLI tạo trong HOME của lượt thì hai lượt song song tạo hai bản (phiên, ảnh, đăng nhập của agy).
 const LAYOUT: Record<HomeCli, Layout> = {
@@ -51,12 +54,23 @@ function main(p) {
   if (!inproc) process.umask(0o077);
   if (p.op === "drop") { fs.rmSync(p.turn, { recursive: true, force: true }); return {}; }
   if (p.op === "open") return open(p);
+  if (p.op === "learn") return learn(p);
   return locked(p, () => (p.op === "sync" ? sync(p) : merge(p)));
 }
 function dropToml(text, name) {
   const head = new RegExp("^\\s*\\[\\s*mcp_servers\\.(\"" + name + "\"|" + name + ")\\s*(\\]|\\.)"), dotted = new RegExp("^\\s*mcp_servers\\.(\"" + name + "\"|" + name + ")\\.");
   let skip = false;
   return text.split("\n").filter((l) => { if (/^\s*\[/.test(l)) skip = head.test(l); return !skip && !dotted.test(l); }).join("\n");
+}
+// Bảng mcp_servers.<tên> CLI vừa tự ghi vào config.toml của lượt; rỗng nếu CLI còn sửa chỗ khác của tệp.
+function learn(p) {
+  const rel = Object.keys(p.own)[0], name = p.own[rel].name;
+  const read = (d) => { try { return fs.readFileSync(path.join(d, rel), "utf8"); } catch { return ""; } };
+  const flat = (t) => t.split("\n").map((l) => l.trim()).filter(Boolean);
+  const all = flat(read(p.turn)), rest = flat(dropToml(all.join("\n"), name));
+  if (flat(dropToml(read(p.base), name)).join("\n") !== rest.join("\n")) return {};
+  let i = 0;
+  return { section: all.filter((l) => (l === rest[i] ? (i++, false) : true)).join("\n") };
 }
 function writeOwn(p, rel, o) {
   const dst = path.join(p.turn, rel), src = path.join(p.base, rel);
@@ -71,6 +85,7 @@ function writeOwn(p, rel, o) {
     text = JSON.stringify({ ...j, mcpServers: servers }, null, 2);
   } else if (o.mode === "toml-drop") {
     try { text = dropToml(fs.readFileSync(src, "utf8"), o.name); } catch {}
+    if (o.add) text = (text.trim() ? text.replace(/\s*$/, "\n\n") : "") + o.add + "\n";
   }
   fs.writeFileSync(dst, text, { mode: 0o600 });
 }
@@ -213,8 +228,13 @@ type Core = (f: typeof fs, p: typeof path, c: typeof crypto, op: Op, inproc: boo
 let coreFn: Core | null = null;
 const core = (): Core => (coreFn ??= new Function("fs", "path", "crypto", "p", "inproc", TURN_HOME_CORE) as unknown as Core);
 
-export type TurnHome = { dir: string; base: string; env: Record<string, string>; info: { copied: number; linked: number }; close: () => Promise<void> };
-type Op = { op: "open" | "sync" | "merge" | "drop"; base: string; turn: string; prefix: string; copy: boolean; real: string[]; ensure: string[]; own: Record<string, OwnFile | true>; snap?: Record<string, string | null>; links?: string[] };
+export type TurnHome = { dir: string; base: string; env: Record<string, string>;
+  info: { copied: number; linked: number };
+  /** after: CLI của lượt còn đang thoát, đợi nó ghi xong mới đưa tệp về. Lượt sau của tài khoản thấy ngay là đang đợi. */
+  close: (after?: Promise<unknown>) => Promise<void>;
+  /** Bảng cấu hình mà CLI vừa tự thêm vào tệp toml-drop của lượt ("" nếu không rõ). */
+  learn: () => Promise<string> };
+type Op = { op: "open" | "sync" | "merge" | "drop" | "learn"; base: string; turn: string; prefix: string; copy: boolean; real: string[]; ensure: string[]; own: Record<string, OwnFile | true>; snap?: Record<string, string | null>; links?: string[] };
 
 /** Chạy TURN_HOME_JS bằng user của engine (spawnCli: sudo / bwrap như CLI); không có user riêng thì chạy ngay trong tiến trình (vài thao tác tệp, dưới 5 ms). */
 async function runOp(env: Record<string, string>, o: Op): Promise<Record<string, unknown>> {
@@ -276,12 +296,12 @@ export async function openTurnHome(cli: HomeCli, req: Pick<TurnRequest, "env">, 
   }, syncMs()) : null;
   tick?.unref?.();
   let closed: Promise<void> | null = null;
-  const close = () => {
+  const close = (after?: Promise<unknown>) => {
     if (closed) return closed;
     stop = true;
     if (tick) clearInterval(tick);
     const prev = merging.get(base) ?? Promise.resolve();
-    closed = Promise.all([prev, chain]).then(async () => {
+    closed = Promise.all([prev, chain, after]).then(async () => {
       try { note(cli, "đưa về", await runOp(benv, { ...op, op: "merge", own: marks, snap, links })); }
       catch (e) { console.warn(`[turnhome] ${cli}: không đưa được tệp của lượt về thư mục đăng nhập: ${(e as Error).message.slice(0, 200)}`); }
     });
@@ -291,5 +311,6 @@ export async function openTurnHome(cli: HomeCli, req: Pick<TurnRequest, "env">, 
     return mine;
   };
   const tenv: Record<string, string> = { ...env, HOME: dir, ...(cli === "grok" ? { GROK_HOME: path.join(dir, ".grok") } : {}) };
-  return { dir, base, env: tenv, info: { copied: Number(r.copied) || 0, linked: Number(r.linked) || 0 }, close };
+  return { dir, base, env: tenv, info: { copied: Number(r.copied) || 0, linked: Number(r.linked) || 0 }, close,
+    learn: async () => String((await runOp(benv, { ...op, op: "learn" })).section ?? "") };
 }

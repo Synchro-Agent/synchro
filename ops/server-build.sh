@@ -235,6 +235,7 @@ if [ "$BG" = 1 ]; then
   sync_code
   bg_start "$APP" "$NEW" || fail "pm2 không bật được $NEWPM2"
   bg_healthy "$NEWPORT" "$NEWID" || fail "kiểm tra sức khỏe ở cổng $NEWPORT"
+  bg_ready "$NEWPORT"
   bg_switch_upstream "$NEWPORT" || fail "nginx -t / reload"
   if ! bg_via_nginx "$NEWID"; then
     bg_switch_upstream "$OLDPORT" || echo "CẢNH BÁO: không trả được nginx về cổng $OLDPORT, cần xem tay ngay." >&2

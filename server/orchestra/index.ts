@@ -12,6 +12,7 @@ import { vendorOf } from "../../shared/vendor";
 import { billsCredit, type RouteInput } from "../router";
 import { resolveModel } from "../providers";
 import { chatOnce } from "../llmcall";
+import { aside } from "../tracing";
 import { overLimit, priceOf, usageScope } from "../usage";
 import { agentBlock, BG_MAX, BUSY, helperRoom, subCli, subTurn } from "../ai/subs";
 import { progress, quickLimit, turnSignal, turnsTotal } from "../runs";
@@ -21,7 +22,9 @@ import { baseCaps, capsOf, levelOf, noteStat, type Learned, type Skill } from ".
 import { pickTeam, type Member } from "./assign";
 import { contextOf, estTokens, orchestrate, teamBlock, type Budget, type CallIn, type CallOut } from "./engine";
 export { finishState, pauseState, resumeState, stopState, withTeam } from "./engine";
-import { leadLevel, shouldSplit } from "./decide";
+import { leadLevel, shouldSplit, subjectOf } from "./decide";
+import { startTeam, TEAM_JOB, type LiveTeam } from "./material";
+import { findImages } from "../pictures";
 export { orchOk, shouldSplit } from "./decide";
 import { lineupFor, type CodeSet } from "./lineup";
 import { patchOf, type PatchCheck } from "./patches";
@@ -95,7 +98,8 @@ export function memberOf(user: UserRow, key: string, l: Learned = learned(), aut
 
 // Chờ chỗ chạy CLI tối đa chừng này. Lập kế hoạch chờ ngắn: máy đang đầy thì thôi chia, lượt chạy một model ngay
 // (người dùng đang chờ). Thành viên chờ lâu hơn (đã có kế hoạch); Autopilot không ai chờ nên được lâu nhất.
-const WAIT_MS = { plan: 15_000, work: 60_000, bg: 5 * 60_000 };
+// team: nhóm chạy song song với trưởng nhóm, máy đầy thì bỏ nhánh ngay để trưởng nhóm tự làm phần đó.
+const WAIT_MS = { plan: 15_000, work: 60_000, bg: 5 * 60_000, team: 5_000 };
 
 /**
  * Chỗ chạy riêng cho một lời gọi gói của thành viên. Lượt chat bao ngoài đã giữ chỗ của nó (/api/llm, RunService), nên
@@ -166,7 +170,8 @@ async function callModel(user: UserRow, c: CallIn, bg: boolean, signal?: AbortSi
   const link = outer?.sid ? { sid: outer.sid, turn: outer.turn, sub: `${outer.turn ?? 0}:${c.job}:${c.model}` } : {};
   try {
     if (subCli(c.model)) {
-      const wait = bg ? WAIT_MS.bg : c.job === "orchestra-plan" ? WAIT_MS.plan : WAIT_MS.work;
+      const wait = bg ? WAIT_MS.bg : c.job === "orchestra-plan" ? WAIT_MS.plan
+        : c.job === TEAM_JOB ? WAIT_MS.team : WAIT_MS.work;
       const slot = await slotFor(user, ctl.signal, bg, Math.min(wait, c.timeoutMs));
       const turnIn = () => subTurn({
         user, model: c.model, system: c.system, messages: [{ role: "user", content: c.prompt }], effort: c.effort,
@@ -189,8 +194,8 @@ async function callModel(user: UserRow, c: CallIn, bg: boolean, signal?: AbortSi
     let tok = 0, usd = 0;
     const tap = (n: number, cost: number) => { tok += n; usd += cost; };
     const ask = [{ role: "user" as const, content: c.prompt }];
-    const text = await usageScope.run({ uid: user.id, feature: "chat", tap, ...link },
-      () => chatOnce(t, c.system, ask, c.maxTokens, ctl.signal, effort));
+    const text = await aside(() => usageScope.run({ uid: user.id, feature: "chat", tap, ...link },
+      () => chatOnce(t, c.system, ask, c.maxTokens, ctl.signal, effort)));
     return { text, tokens: tok || estTokens(c.system + c.prompt) + estTokens(text), usd };
   } catch (e) {
     if (late) throw new Error(`Quá ${Math.round(c.timeoutMs / 1000)} giây chưa xong.`);
@@ -219,6 +224,8 @@ export const projectRules = (system: string) =>
 export type OrchTurn = {
   boss: string; block: string; state: OrchState; models: number; api: string[]; untrusted: boolean;
   patches: { id: string; diff: string }[]; report: (s: OrchState) => void;
+  /** Nhóm còn đang chuẩn bị chất liệu song song với trưởng nhóm (material.ts); state và api của nó còn đổi. */
+  live?: LiveTeam;
 };
 
 // Số lần một việc chạy nền (Autopilot, tự sửa pull request) được chia cho nhóm mỗi ngày: việc chạy mỗi giờ mà lần nào
@@ -285,6 +292,8 @@ export type TurnIn = {
   web?: boolean;
   /** Thành viên chỉ là model của gói subscription: không gọi khóa API chung cho việc người dùng không nhờ trực tiếp. */
   plansOnly?: boolean;
+  /** Nơi gọi đưa được nhóm đang chạy cho trưởng nhóm (khung chat, có người theo dõi): cho phép nhóm chất liệu. */
+  live?: boolean;
   /** Nơi nhóm chạy cho danh sách việc trên mọi thiết bị ("<mã đoạn chat>", "code:<phiên>", "autopilot:<việc>"). */
   where?: string;
   /**
@@ -300,7 +309,8 @@ export async function orchestraTurn(o: TurnIn): Promise<OrchTurn | "cancelled" |
   const surface = o.surface ?? "chat";
   const images = o.q.images ?? 0;
   // Luật chia chạy trước khi đọc gì thêm: câu đơn giản không chờ đọc đội hình.
-  if (!shouldSplit(o.q, { pool: 2, autopilot }).split) return null;
+  const material = !!o.live && surface === "chat" && o.web !== false;
+  if (!shouldSplit(o.q, { pool: 2, autopilot, material }).split) return null;
   const lineupOf = o.lineup ?? surface;
   const picked = o.lock ? o.routed : undefined;
   const lineup = await lineupFor(o.user, lineupOf, o.pool, picked, o.code);
@@ -308,7 +318,7 @@ export async function orchestraTurn(o: TurnIn): Promise<OrchTurn | "cancelled" |
     && (!orchestratorOnly(k) || k === picked));
   // Chọn tay model (hay model của lượt Code): model đó phải ở trong đội hình, không thì lượt chạy đúng nó như trước.
   if (o.lock && o.routed && !pool.includes(o.routed)) return null;
-  const dec = shouldSplit(o.q, { pool: pool.length, autopilot });
+  const dec = shouldSplit(o.q, { pool: pool.length, autopilot, material });
   if (!dec.split) return null;
   const l = learned();
   const members = pool.map((k) => memberOf(o.user, k, l, autopilot));
@@ -331,6 +341,29 @@ export async function orchestraTurn(o: TurnIn): Promise<OrchTurn | "cancelled" |
     ...(apiLead
       ? { maxUsd: Math.min(b.maxUsd, API_LEAD.maxUsd), maxCalls: Math.min(b.maxCalls, API_LEAD.maxCalls) } : {}),
   };
+  const api = new Set<string>();
+  const where = o.where ?? (o.task ? `autopilot:${o.task}` : "chat");
+  const send = o.emit ?? ((s: OrchState) => { progress("orch", JSON.stringify(s)); });
+  // Mọi bản chụp (cả bản cuối nơi gọi gửi qua report) cũng ghi vào danh sách việc của tài khoản ở máy chủ.
+  const report = (s: OrchState) => {
+    noteServerFlow(o.user.id, where, s);
+    send(s);
+  };
+  if (dec.material) {
+    const live = startTeam({ ask: o.q.text, subject: subjectOf(o.q), pool: members, team, budget, rules: o.rules }, {
+      call: (c, signal) => {
+        if (!subCli(c.model)) api.add(c.model);
+        return callModel(o.user, c, false, signal);
+      },
+      find: (input, signal) => findImages(input, { uid: o.user.id, signal }),
+      emit: report, name: o.name, learn, signal: o.signal ?? turnSignal(),
+    });
+    if (!live) return null;
+    return {
+      boss: team.boss, block: "", live, get state() { return live.state; }, get api() { return [...api]; },
+      models: new Set(live.state.members.map((m) => m.model)).size, untrusted: true, patches: [], report,
+    };
+  }
   const src = typeof o.src === "function"
     ? await o.src().catch((e: Error) => {
       console.warn("[orchestra] chưa đọc được mã nguồn cho thành viên:", e.message);
@@ -342,15 +375,7 @@ export async function orchestraTurn(o: TurnIn): Promise<OrchTurn | "cancelled" |
     ask: o.q.text, context: contextOf(o.messages), pool: members, team, budget, surface, rules: o.rules,
     studio: o.studio, src, web: o.web !== false, images, patches,
   };
-  const api = new Set<string>();
   const signal = () => o.signal ?? turnSignal();
-  const where = o.where ?? (o.task ? `autopilot:${o.task}` : "chat");
-  const send = o.emit ?? ((s: OrchState) => { progress("orch", JSON.stringify(s)); });
-  // Mọi bản chụp (cả bản cuối nơi gọi gửi qua report) cũng ghi vào danh sách việc của tài khoản ở máy chủ.
-  const report = (s: OrchState) => {
-    noteServerFlow(o.user.id, where, s);
-    send(s);
-  };
   const out = await orchestrate(job, {
     call: async (c) => {
       const one = (x: CallIn) => callModel(o.user, x, autopilot, o.signal);

@@ -43,3 +43,5 @@ Một tệp mà mọi thứ nó khai đã có sẵn thì bộ chạy chỉ ghi `
   đoạn chat, phần đổi giữa hai lượt đưa cho model.
 - `013_plan_limits.sql`: hạn mức của gói đăng nhập (`plan_limits`) và lần hãng từ chối vì hết hạn mức (`plan_blocks`),
   theo người dùng và hãng, để khởi động lại không mất số và không thử lại gói đang bị chặn.
+- `014_artifacts_gone.sql`: artifact người dùng đã xóa ở trang Artifacts trong khi đoạn chat vẫn còn (`artifacts_gone`),
+  để mở đoạn chat không đưa nó trở lại.

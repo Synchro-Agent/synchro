@@ -2,7 +2,8 @@
 @layer syn {
 /* Trang xem đoạn chat được chia sẻ và hộp thoại chia sẻ (shareview.tsx, shareui.tsx) */
 .sh-page{max-width:820px;margin:0 auto;padding:28px 20px 64px;min-height:100%;box-sizing:border-box;color:var(--text);overflow-wrap:anywhere}
-html:has(.sh-page),html:has(.sh-page) body{height:auto;overflow:auto}
+/* :not đứng trước: trang /code khỏi dò cả trang tìm .sh-page mỗi khi Prism chèn một nút. */
+html:not(:where([data-code-space])):has(.sh-page),html:not(:where([data-code-space])):has(.sh-page) body{height:auto;overflow:auto}
 .sh-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:32px}
 .sh-head a{color:var(--text);text-decoration:none;display:inline-flex}
 .sh-tag{font-size:var(--fs-label);color:var(--text-2);border:1px solid var(--border);border-radius:999px;padding:3px 10px}

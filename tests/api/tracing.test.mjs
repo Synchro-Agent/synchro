@@ -37,8 +37,41 @@ try {
   ok(["auth", "history", "routing", "prompt", "provider_ttfb", "first_token", "total"].every((s) => s in st), "có đủ các chặng", T.stageDurations(t));
   ok(st.auth === 4 && st.prompt >= 7 && st.provider_ttfb >= 19 && st.first_token >= st.provider_ttfb && st.total >= st.first_token, "thời lượng hợp lý: kiểm tra phiên, dựng lời nhắc, TTFB, chữ đầu, tổng", st);
   ok(T.stageDurations(t).filter(([s]) => s === "tool").length === 2 && T.stageDurations(t).filter(([s]) => s === "retrieval").length === 2, "mỗi lần chạy công cụ, mỗi lần tra cứu là một mẫu riêng");
+  {
+    // Tìm skill và nhớ lại chạy cùng lúc: thời gian tra cứu là phần người dùng thật sự chờ, không cộng đôi.
+    const x = T.beginTrace("chat", { at: 0, authMs: 0 });
+    x.spans.push({ name: "skills", stage: "retrieval", start: 100, end: 300 },
+      { name: "brain recall", stage: "retrieval", start: 100, end: 600 },
+      { name: "nearest", stage: "retrieval", start: 700, end: 750 });
+    const got = T.stageDurations(x).filter(([s]) => s === "retrieval").map(([, ms]) => ms).join();
+    ok(got === "500,50", "hai bước tra cứu chồng nhau chỉ tính một lần", got);
+  }
   ok(T.stageDurations(t).filter(([s]) => s === "provider_ttfb").length === 1 && t.spans.filter((s) => s.name.startsWith("provider.call")).length === 2, "TTFB chỉ tính lần gọi đầu; lần gọi nào cũng có span con");
   ok(t.provider === "anthropic" && t.model === "anthropic/claude-sonnet-5-5", "ghi hãng và model");
+  {
+    // Bước thiết kế và nhóm Orchestra chạy cùng lúc với dựng lời nhắc: lời gọi phụ trả lời xong sau khi lời nhắc bắt
+    // đầu dựng, hay bắt đầu ngay trong lúc đó, đều không phải lần gọi hãng của câu trả lời.
+    const x = T.beginTrace("chat", { at: Date.now(), authMs: 0 });
+    let main = 0;
+    await T.withTrace(x, async () => {
+      const early = T.aside(async () => {
+        const s = Date.now(); await sleep(30); T.noteProviderResponse("google", s, 200);
+      });
+      await sleep(10);
+      T.markPrompt();
+      const mid = T.aside(async () => {
+        const s = Date.now(); await sleep(25); T.noteProviderResponse("google", s, 200);
+      });
+      await Promise.all([early, mid]);
+      await sleep(15);
+      main = Date.now(); await sleep(20); T.noteProviderResponse("anthropic", main, 200);
+      T.noteFirstToken();
+    });
+    const one = (n) => x.spans.filter((s) => s.stage === n);
+    ok(one("prompt").length === 1 && one("prompt")[0].end === main && one("provider_ttfb").length === 1
+      && one("provider_ttfb")[0].start === main && x.spans.filter((s) => s.name === "provider.call google").length === 2,
+    "lời gọi phụ chạy cùng lúc không khép chặng prompt và provider_ttfb, vẫn có span riêng", x.spans);
+  }
   ok(T.currentTrace() === undefined, "ngoài lượt: không có ngữ cảnh đo");
   const n0 = t.spans.length;
   await T.span("ngoài", "tool", () => 1); T.noteFirstToken(); T.noteProviderResponse("x", Date.now(), 200);

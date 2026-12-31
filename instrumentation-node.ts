@@ -39,11 +39,17 @@ export async function registerNode() {
       // Cô lập engine (bwrap) trên production: mặc định chỉ cảnh báo, chỉ chặn khởi động khi SYNCHRO_REQUIRE_BWRAP=1.
       // Ở mọi tiến trình: secondary cũng chạy CLI cho lượt của người dùng ngay khi nginx chuyển sang nó.
       (await import("./server/ai/cli_runtime")).assertSandboxReady();
+      // Kho skill, đăng nhập gói của người có lượt đang dở: xong trước khi chạy lại lượt của họ (primaryDuties), và ở
+      // deploy xanh/lam là trước khi nginx chuyển sang bản này.
+      await (await import("./server/bootready")).bootReady();
     } catch (e) { console.error("[runs]", e); }
+    // Kiểm tra sẵn trạng thái đăng nhập gói (Claude, ChatGPT, Gemini, Grok) của mọi người, ai dùng gần đây trước: người
+    // mở trang đầu tiên sau deploy không phải chờ CLI mới thấy danh sách model. Chỉ đọc, chạy ở mọi tiến trình.
+    try {
+      const { recentUsers } = await import("./server/bootready");
+      await (await import("./server/ai/cli_auth")).warmStatuses(recentUsers());
+    } catch (e) { console.error("[engines]", e); }
   }, 1500);
-  // Kiểm tra sẵn trạng thái đăng nhập gói (Claude, ChatGPT, Gemini, Grok): người mở trang đầu tiên sau deploy không phải chờ CLI mới
-  // thấy danh sách model. Chỉ đọc, chạy ở mọi tiến trình.
-  setTimeout(() => { import("./server/ai/cli_auth").then((m) => m.warmStatuses()).catch((e) => console.error("[engines]", e)); }, 2000);
   startRole(() => primaryDuties(ops.noteBoot, onDrain));
 }
 
@@ -61,11 +67,16 @@ function primaryDuties(noteBoot: (detail?: string) => void, onDrain: (f: () => v
       const orphans = (await import("./server/ai/cli_runtime")).sweepOrphanClis();
       if (orphans) console.log(`[cli] đã dừng ${orphans} CLI mồ côi`);
       const { resumeInterrupted } = await import("./server/runs");
-      const n = resumeInterrupted();
+      const ready = (await import("./server/bootready")).bootReady();
+      const n = resumeInterrupted(ready);
       if (n) console.log(`[runs] chạy lại ${n} lượt bị gián đoạn`);
       // Bộ hẹn giờ tác vụ nền (mỗi 30 giây xem tác vụ nào đến hạn). Tắt êm thì dừng ngay: không mở việc tự động mới trong lúc chờ.
       const tasks = await import("./server/tasks");
-      tasks.startScheduler(Number(process.env.SYNCHRO_TASK_TICK_MS) || 30_000);
+      // Việc đến hạn đúng lúc khởi động cũng chờ máy nóng.
+      const { isStopping } = await import("./server/drain");
+      void ready.then(() => {
+        if (!isStopping()) tasks.startScheduler(Number(process.env.SYNCHRO_TASK_TICK_MS) || 30_000);
+      });
       onDrain(tasks.stopScheduler);
       // Bộ não tổng hợp: chưng cất đoạn chat theo nhịp của bộ hẹn giờ.
       await import("./server/brain");

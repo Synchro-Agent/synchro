@@ -19,6 +19,14 @@ export function deltaSink(mine: () => boolean, write: (t: string) => void) {
     push: (t: string) => { pend = t; if (!raf) raf = requestAnimationFrame(flush); },
     drop: () => { pend = null; },
     pending: () => pend,
+    // Vẽ ngay mẩu đang chờ. Lần vẽ chữ nào cũng xóa dòng trạng thái: dòng tới sau mẩu chữ thì phải hiện sau nó.
+    now: () => {
+      if (pend === null || !mine()) return;
+      const t = pend;
+      pend = null;
+      lastPaint = performance.now();
+      write(t);
+    },
     cancel: () => { if (raf) cancelAnimationFrame(raf); raf = 0; },
   };
 }

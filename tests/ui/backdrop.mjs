@@ -8,9 +8,12 @@
 //    sang đoạn chat thì bản tĩnh dưới thanh bên được chụp lại theo trang mới.
 // 5. Dự phòng: không có WebGL2 thì Sương lưới và không tải phần mã của phông WebGL; chế độ nhẹ bật lúc đang chạy thì
 //    sang Sương lưới, tắt thì về lại; không có bộ đếm thời GPU thì vẫn đo được thời gian vẽ (hàng rào GPU).
+//    Máy không theo kịp (mỗi khung hình bị chiếm 45ms): tự xuống tới một hình đứng yên, nhớ khi tải lại; máy khoẻ vẽ
+//    theo nhịp màn hình, không có khoảng dừng thấy được.
 // 6. Tắt: không còn lớp nào, không để lại --bd-left. Điện thoại 390px: phông chạy, ngăn kéo mở thì dừng.
 //    Không có phông ở không gian Code (/code).
 // Chạy: node tests/ui/backdrop.mjs   (CDP_PORT mặc định 9440)
+import sharp from "sharp";
 import { mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -115,6 +118,15 @@ try {
   ok(glass.comp.bf === "none", "ô soạn tin đặc, không làm mờ phông", glass.comp);
   if (glass.scroll) ok(glass.scroll.bf === "none", "nút cuộn xuống không làm mờ phông", glass.scroll);
   await t.shot("chat-silk");
+
+  await t.ev(`new Promise((y) => setTimeout(y, 1500))`);
+  const pacing = await t.ev(`new Promise((y) => { const a = [window.__bdStats.frames]; const t0 = performance.now();
+    const step = () => { a.push(window.__bdStats.frames);
+      if (performance.now() - t0 < 2000) requestAnimationFrame(step); else y({ fps: window.__bdStats.fps,
+        shown: a.length - 1, drawn: a.at(-1) - a[0], tier: window.__bdStats.degrade }); };
+    requestAnimationFrame(step); })`);
+  ok(pacing.fps === 60 && pacing.tier === 0 && pacing.drawn > 40 && pacing.drawn >= pacing.shown * 0.45,
+    "máy khoẻ: phông vẽ theo nhịp màn hình", pacing);
 
   console.log("━━ 2. Thu rồi mở lại thanh bên: bản tĩnh hiện lại");
   // Đổi cỡ canvas là xóa hình: phải có lần vẽ trước khung hình kế tiếp, không thì màn chớp đen.
@@ -223,6 +235,55 @@ try {
   await t.ev(`delete document.documentElement.dataset.perf`);
   ok(await until(`s.bg === "silk" && s.kind === "silk" && s.live`, 20_000), "tắt chế độ nhẹ: về Lụa ngọc trai",
     await st());
+
+  const PACE = `localStorage.getItem("sy:bd-pace")`;
+  await t.ev(`(() => { const burn = () => { const t0 = performance.now(); while (performance.now() - t0 < 45);
+    if (!window.__fast) requestAnimationFrame(burn); }; requestAnimationFrame(burn); })()`);
+  ok(await until(`s.degrade === 3 && s.state === "still"`, 60_000), "máy không theo kịp: xuống tới một hình đứng yên",
+    await st());
+  ok(await t.ev(`document.documentElement.hasAttribute("data-slow")`), "lớp che của hộp thoại thôi làm mờ");
+  await t.ev("window.__fast = true"); await sleep(300);
+  ok(await framesOver(1500) === 0, "đứng yên: 0 khung hình", await st());
+  await open();
+  ok(await until(`s.kind === "silk" && s.live && s.degrade === 3`), "tải lại: máy này vẫn ở bậc đã chọn", await st());
+  const saved = JSON.parse(await t.ev(PACE));
+  await t.ev(`localStorage.setItem("sy:bd-pace", ${JSON.stringify(JSON.stringify({ ...saved, at: 0 }))})`);
+  await open();
+  await until(`s.kind === "silk" && s.live`);
+  ok((await st()).degrade === 2 && await framesOver(1500) > 0, "đã lâu: thử lên lại một bậc", await st());
+  await t.ev(`localStorage.removeItem("sy:bd-pace")`);
+
+  console.log("━━ 5b. Để yên một giờ: dải cạnh thanh bên vẫn là hình mềm");
+  // Tua nhanh đồng hồ của phông (uniform uT) thay vì chờ. Nét ngang = chênh sáng giữa hai điểm cách nhau 2px, tính trên
+  // 200px sát thanh bên: sọc dọc và đốm sáng làm số này tăng gấp nhiều lần, vải mềm thì không.
+  await t.P("Page.addScriptToEvaluateOnNewDocument", { source: `(() => {
+    const G = WebGL2RenderingContext.prototype, loc = G.getUniformLocation, u1 = G.uniform1f, names = new WeakMap();
+    window.__later = 0;
+    G.getUniformLocation = function (p, n) { const l = loc.call(this, p, n); if (l) names.set(l, n); return l; };
+    G.uniform1f = function (l, v) { return u1.call(this, l, l && names.get(l) === "uT" ? v + window.__later : v); };
+  })();` });
+  const detail = async (later) => {
+    await t.ev(`window.__later = ${later}`); await sleep(900);
+    const x = Math.round(await t.ev(`document.querySelector(".app>aside.sidebar").getBoundingClientRect().right`)) + 8;
+    const clip = { x, y: 80, width: 200, height: 380, scale: 1 };
+    const { data } = await t.P("Page.captureScreenshot", { format: "png", clip });
+    const { data: px, info } = await sharp(Buffer.from(data, "base64")).greyscale().raw()
+      .toBuffer({ resolveWithObject: true });
+    let sum = 0, n = 0;
+    for (let y = 0; y < info.height; y++) for (let i = 2; i < info.width; i++, n++) {
+      sum += Math.abs(px[(y * info.width + i) * info.channels] - px[(y * info.width + i - 2) * info.channels]);
+    }
+    return sum / n;
+  };
+  for (const kind of ["silk", "horizon"]) {
+    await setBg(kind);
+    await open();
+    await until(`s.kind === "${kind}" && s.live`);
+    const now = await detail(0), hour = Math.max(await detail(3600), await detail(5400));
+    ok(hour < Math.max(now * 2.5, 1.2), `${kind}: sau một giờ không có sọc cạnh thanh bên`,
+      { now: +now.toFixed(2), hour: +hour.toFixed(2) });
+  }
+  await setBg("silk");
 
   console.log("━━ 6. Tắt, điện thoại, /code");
   await setBg("off");

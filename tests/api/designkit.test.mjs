@@ -228,7 +228,7 @@ const shas = [...dock.matchAll(/'([0-9a-f]{64}) ofl\//g)].map((m) => m[1]);
 // 9 phông của bộ thiết kế + Be Vietnam Pro ExtraBold / Black cho phụ đề video (Remotion).
 ok(shas.length === 11 && /google\/fonts\/[0-9a-f]{40}\//.test(dock) && /sha256sum -c/.test(dock) && /fc-cache/.test(dock), `phông ghim commit và mã băm (${shas.length} tệp)`);
 ok(/DM Mono/.test(JSON.stringify(FONT_SPEC)) === false, "không dùng phông thiếu dấu tiếng Việt (DM Mono)");
-const probe = readFileSync("server/artcheck.ts", "utf8");
+const probe = readFileSync("server/rendercheck.ts", "utf8");
 ok(probe.includes("${DESIGN_PROBE}") && !/tự thu nhỏ/.test(probe), "check_artifact có phép đo mới, chỉ báo chứ không tự sửa");
 
 console.log("6b. Mẫu tham chiếu, bộ phông, hình chủ đạo");
@@ -325,8 +325,8 @@ console.log("6b. Mẫu tham chiếu, bộ phông, hình chủ đạo");
   const roomy = K.designRefsBlock(st, { sees: false, agy: false, hero: rule, room: 8000 });
   const tight = K.designRefsBlock(st, { sees: false, agy: false, hero: rule, room: 0 });
   ok(K.designBytes(roomy) > K.designBytes(tight) && K.designBytes(roomy) <= 8000,
-    "còn chỗ trong trần 12 KB: lời giải thích dài hơn", `${K.designBytes(tight)} → ${K.designBytes(roomy)}`);
-  // Trần 12 KB của cả phần thiết kế, với khối CSS trộn cỡ thật (đủ biến, bóng nhiều lớp) và model chỉ đọc chữ (luôn giữ
+    "còn chỗ trong trần: lời giải thích dài hơn", `${K.designBytes(tight)} → ${K.designBytes(roomy)}`);
+  // Trần của cả phần thiết kế, với khối CSS trộn cỡ thật (đủ biến, bóng nhiều lớp) và model chỉ đọc chữ (luôn giữ
   // lời giải thích của mẫu): bỏ thực đơn mẫu điền sẵn trước, giữ luật định dạng và bộ lớp sx-….
   const vars = Array.from({ length: 25 }, (_, i) => `--sx-v${i}:#0e0f0c`).join(";");
   const bigCss = `<style data-sx-mix="m-3f9a01c2" data-sx-fonts="fraunces,inter,jetbrains-mono">`
@@ -341,7 +341,7 @@ console.log("6b. Mẫu tham chiếu, bộ phông, hình chủ đạo");
     const fit = K.fitMixed(deck, big.mix, full, refsB);
     const total = K.designBytes([fit.block, refsB].join("\n\n"));
     ok(total <= K.DESIGN_TEXT_MAX && fit.block.includes("Bộ CSS sẵn trong khung artifact")
-      && fit.block.includes('<section class="slide">'), `${sees ? "có mắt" : "chỉ đọc chữ"}: cả phần thiết kế ≤ 12 KB,`
+      && fit.block.includes('<section class="slide">'), `${sees ? "có mắt" : "chỉ đọc chữ"}: cả phần thiết kế vừa trần,`
       + " giữ luật slide và bộ lớp sx-…", { total, kit: fit.bytes, refs: K.designBytes(refsB) });
   }
   const small = K.designRefsBlock(st, { sees: true, agy: false, hero: "", room: 3072 });

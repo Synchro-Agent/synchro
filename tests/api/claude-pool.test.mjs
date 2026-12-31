@@ -120,6 +120,18 @@ try {
     ok(PO.poolSize() === 0, "tiến trình của lượt lỗi không được giữ lại", PO.poolSize());
   }
 
+  console.log("7b. Lượt không có câu kế tiếp (ẩn danh): tiến trình thoát hẳn, bản cho đoạn chat sau vẫn đợi sẵn");
+  {
+    PO.dropAll();
+    const r = await run({ ...base, prompt: "#pid ẩn danh", once: true });
+    let live = true;
+    try { process.kill(pid(r), 0); } catch { live = false; }
+    ok(r.final && pid(r) && !live, "xong lượt là tiến trình đã thoát, không giữ đoạn chat trong bộ nhớ", JSON.stringify(r));
+    await sleep(START_MS + 300);
+    const next = await run({ ...base, prompt: "#pid đoạn chat sau" });
+    ok(next.state === "hit" && pid(next) !== pid(r) && /lượt 1/.test(next.final), "đoạn chat sau vẫn có tiến trình đợi sẵn, không thấy gì từ lượt ẩn danh", JSON.stringify(next));
+  }
+
   console.log("8. CLI chỉ in init ở lượt đầu: mã phiên vẫn có");
   {
     cfg({ initOnce: true });

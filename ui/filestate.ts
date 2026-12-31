@@ -95,6 +95,9 @@ async function pdfThumb(f: File): Promise<string | undefined> {
   return c.toDataURL("image/jpeg", 0.85);
 }
 
+/** Số dòng của một tệp chữ: dấu xuống dòng ở cuối tệp kết thúc dòng cuối, không mở thêm một dòng trống. */
+export const lineCount = (t: string) => (t ? t.split("\n").length - (t.endsWith("\n") ? 1 : 0) : 0);
+
 /**
  * Tải tệp lên server (có thanh tiến trình). Server kiểm tra magic bytes, trích nội dung, lưu cache.
  * raw: nhận mọi loại tệp (Synchro Code chép nguyên tệp vào workspace), tệp không đọc được chữ vẫn được giữ.
@@ -112,7 +115,9 @@ export function ingestFile(f: File, onError?: (m: string) => void, o: { raw?: bo
   meta.set(key, { thumb, folder: o.folder || undefined, count: o.count });
   // Kiểm tra dung lượng TRƯỚC khi dựng ảnh thu nhỏ: khỏi phải đọc hết một tệp PDF nặng rồi mới từ chối vì quá cỡ.
   if (f.size > MAX_FILE_BYTES) { const m = `"${key}" vượt quá giới hạn ${MAX_FILE_BYTES / 1048576}MB${o.folder ? " (sau khi nén)" : ""}`; set(key, { state: "error", pct: 0, error: m }); onError?.(m); return; }
-  if (!o.folder && LINES_RE.test(f.name) && f.size <= 5 * 1048576) f.text().then((t) => addMeta(key, { lines: t.split("\n").length })).catch(() => {});
+  if (!o.folder && LINES_RE.test(f.name) && f.size <= 5 * 1048576) {
+    f.text().then((t) => addMeta(key, { lines: lineCount(t) })).catch(() => {});
+  }
   if (!o.folder && (/\.pdf$/i.test(f.name) || f.type === "application/pdf")) pdfThumb(f).then((u) => u && addMeta(key, { thumb: u, pdf: true })).catch(() => addMeta(key, { pdf: true }));
   set(key, { state: "uploading", pct: 0 });
   pending.set(key, new Promise<void>((resolve) => {
