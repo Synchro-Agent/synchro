@@ -113,6 +113,18 @@ try {
   ok(!alive(again) && (await T.existingHost(a.uid)) === null, "có daemon rảnh thì dừng nó để nhường chỗ");
   ok(alive(sb.daemon.pid) && alive(pids.at(-1)), "daemon đang có tab và daemon mới cùng chạy");
 
+  // Đổi ngôn ngữ: trang đang nối thì giữ daemon; trang vừa đi để tải lại (còn giữ chỗ) thì daemon nhận ngôn ngữ mới.
+  const d = { uid: "u-daemon-d", acctDir: path.join(tmp, "d") }, w = () => {};
+  const vi = await T.hostFor({ ...d, localeHint: "vi-VN", tree: TREE });
+  pids.push((await T.transportState(d.uid))?.daemon?.pid);
+  const tD = tab(vi, "doc-dddddddd1", w).target;
+  ok((await T.hostFor({ ...d, localeHint: "en-US", tree: TREE })) === vi, "trang đang mở: không đổi daemon dưới chân nó");
+  tD.disconnectDoc("doc-dddddddd1", w);
+  ok((await T.hostFor({ ...d, localeHint: "vi-VN", tree: TREE })) === vi, "tải lại, cùng ngôn ngữ: vẫn daemon cũ");
+  const en = await T.hostFor({ ...d, localeHint: "en-US", tree: TREE });
+  pids.push((await T.transportState(d.uid))?.daemon?.pid);
+  ok(en !== vi && en.localeHint === "en-US" && !alive(pids.at(-2)), "tải lại với ngôn ngữ mới: daemon theo ngôn ngữ mới");
+
   console.log("5. đổi bản (tắt êm): daemon thoát rồi trang mới được nối lại");
   await D.drain({ busy: () => 0 });
   for (let i = 0; i < 150 && !ends.length; i++) await new Promise((r) => setTimeout(r, 100));
@@ -125,7 +137,7 @@ try {
   await T.stopAllHosts();
   const t0 = Date.now();
   while (pids.some((p) => p && alive(p)) && Date.now() - t0 < 10000) await new Promise((r) => setTimeout(r, 100));
-  ok(pids.length === 4 && pids.every((p) => p && !alive(p)), "các tiến trình daemon đã thoát", JSON.stringify(pids));
+  ok(pids.length === 6 && pids.every((p) => p && !alive(p)), "các tiến trình daemon đã thoát", JSON.stringify(pids));
   ok(fs.readdirSync(TREE).sort().join() === vendorBefore, "cây vendored không có tệp mới");
   fs.rmSync(tmp, { recursive: true, force: true });
 }

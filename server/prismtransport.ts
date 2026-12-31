@@ -512,6 +512,8 @@ class Host {
   }
   nextCtx() { return ++this.ctxSeq; }
   liveTabs() { return [...this.targets.values()].filter((t) => !t.closed).length; }
+  /** Có trang đang nối thật: không tính tab vừa đi hay đang tải lại (còn giữ chỗ NAV_GRACE_MS). */
+  hasPage() { return [...this.targets.values()].some((t) => !t.closed && t.doc); }
 
   /** Tin từ tiến trình daemon: phiên CDP mở / gửi lệnh / đóng. */
   private wire(d: AccountDaemon) {
@@ -691,7 +693,8 @@ async function makeRoom(max: number) {
   await idle.stop().catch((e: unknown) => console.error("[prism] dừng daemon hỏng", e));
 }
 
-/** Thể hiện daemon của tài khoản (tạo khi tab đầu tiên mở). Ngôn ngữ gợi ý và origin chỉ đổi khi chưa tab nào mở. */
+/** Thể hiện daemon của tài khoản (tạo khi tab đầu tiên mở). Ngôn ngữ gợi ý và origin chỉ đổi khi không trang nào đang
+ *  nối: đổi ngôn ngữ Synchro rồi tải lại trang là Prism vẽ chữ mới. */
 export async function hostFor(o: {
   uid: string; acctDir: string; localeHint?: string; tree?: string; origin?: string; max?: number;
 }): Promise<Host> {
@@ -700,7 +703,7 @@ export async function hostFor(o: {
   const cur = S.hosts.get(o.uid);
   if (cur) {
     const h = await cur.catch(() => null);
-    if (h && !h.daemon.exited && ((h.localeHint === localeHint && h.origin === origin) || h.liveTabs() > 0)) return h;
+    if (h && !h.daemon.exited && ((h.localeHint === localeHint && h.origin === origin) || h.hasPage())) return h;
     if (h) {
       S.hosts.delete(o.uid);
       await h.stop().catch((e: unknown) => console.error("[prism] dừng daemon hỏng", e));
