@@ -151,6 +151,8 @@ try {
 } finally {
   await u.remove(); await v.remove();
   fs.rmSync(tmp, { recursive: true, force: true });
+  // Chạy code tại chỗ giữ bản chép của 4 tệp (400 MB) thêm 24 giờ ở đây: tài khoản thử đã xóa thì xóa luôn.
+  if (u.uid) fs.rmSync(path.join(os.tmpdir(), "synchro-keep", u.uid), { recursive: true, force: true });
 }
 console.log(`\nKết quả: ${pass} đạt, ${fail} lỗi`);
 process.exit(fail ? 1 : 0);
