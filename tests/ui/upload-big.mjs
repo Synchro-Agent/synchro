@@ -17,7 +17,7 @@ const ok = (c, n, x = "") => {
 };
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "synchro-big-ui-"));
 const big = makeBig(tmp), UP = path.join(process.cwd(), ".cache", "uploads");
-const open = () => fs.readdirSync(UP).filter((n) => !n.endsWith(".bo"));
+const open = () => (fs.existsSync(UP) ? fs.readdirSync(UP) : []).filter((n) => !n.endsWith(".bo"));
 const u = await tempUser(B, "upload-big", { fullPerms: true, verified: true });
 let t = null;
 const CARD = `(() => { const c = document.querySelector(".attach .ft"); return c && { cls: c.className, text: c.innerText,
