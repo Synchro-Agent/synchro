@@ -88,7 +88,9 @@ function useNew({ say, onMade }: NewProps) {
       onMade(task, ran);
     } catch (e) { say(tr((e as Error).message)); setBusy(""); }
   };
-  return { text, setText, now, setNow, busy, plan, save, drop, manual: () => setNow({ d: blank() }) };
+  // Câu đã gõ ở ô giao việc theo sang tờ, không bắt viết lại.
+  const manual = () => setNow({ d: { ...blank(), prompt: text.trim() } });
+  return { text, setText, now, setNow, busy, plan, save, drop, manual };
 }
 type State = ReturnType<typeof useNew>;
 
@@ -131,7 +133,7 @@ function Writer({ s, focus }: { s: State; focus?: boolean }) {
 }
 
 function PlanPane({ s, now, say, onClose }: { s: State; now: Doing; say: NewProps["say"]; onClose?: () => void }) {
-  const [open, setOpen] = useState<Part | null>(now.d.prompt ? null : "prompt");
+  const [open, setOpen] = useState<Part | null>(now.d.title && now.d.prompt ? null : "prompt");
   const { d } = now, set = (x: Partial<JobDraft>) => s.setNow({ ...now, kept: false, d: { ...d, ...x } });
   const lack = !d.title.trim() || !d.prompt.trim(), off = !!s.busy || lack;
   const again = d.kind !== "once" && d.kind !== "at";

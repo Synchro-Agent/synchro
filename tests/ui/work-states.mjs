@@ -274,6 +274,10 @@ part("4. Việc mới đang gõ dở", async () => {
   ok(await see(inside(PANE, "h2", "Việc mới")), "bỏ được để bắt đầu lại");
   await tab(0); await tab(1); await open();
   ok(await see(inside(PANE, "h2", "Việc mới")) && !(await t.ev(`!!(${NAME})`)), "bỏ là mất thật");
+  await fill(`${PANE}?.querySelector("textarea")`, "Gom số liệu bán hàng"); await sleep(200);
+  await click(inside(PANE, "button", "Tự điền từng mục"), "Tự điền từng mục");
+  ok(await see(NAME) && await value(ASK) === "Gom số liệu bán hàng", "câu đã gõ ở ô giao việc theo sang tờ",
+    await value(ASK));
 });
 
 part("5. Gửi email khi email chưa xác minh", async () => {
