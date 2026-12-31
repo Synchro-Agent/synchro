@@ -2,12 +2,12 @@
 // thẳng, tệp 100 MB đã tới theo khúc, trùng tên, đường dẫn thoát ra ngoài, mã phiên tải lên của người khác, tài khoản
 // không có Levitate, ngắt giữa chừng, và bộ nhớ máy chủ khi hai tệp 100 MB tới cùng lúc.
 // MOCK_DATA: thư mục dữ liệu của máy chủ giả lập, mặc định data-mock.
-import { execFileSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { BIG, bigMp4, bigZip, sha1File } from "../lib/bigfiles.mjs";
+import { memMB, serverPid } from "../lib/servermem.mjs";
 import { tempUser } from "../lib/tempuser.mjs";
 import { sleep, waitFor } from "../lib/wait.mjs";
 
@@ -51,9 +51,7 @@ const send = (who, { dir = ".", name, text, id, sid = SID }, o) => {
 const at = (p) => path.join(DATA, "ws", u.uid, `s${SID}`, p);
 const text = (p) => fs.readFileSync(at(p), "utf8");
 const temps = () => fs.readdirSync(at(".synchro/uploads")).filter((f) => f.startsWith(".tai-len"));
-const pid = execFileSync("lsof", ["-t", `-iTCP:${new URL(B).port}`, "-sTCP:LISTEN"], { encoding: "utf8" })
-  .trim().split("\n")[0];
-const rss = () => Math.round(Number(execFileSync("ps", ["-o", "rss=", "-p", pid], { encoding: "utf8" })) / 1024);
+const pid = serverPid(B), mem = async () => (pid ? Math.round(await memMB(pid)) : 0);
 
 try {
   let r = await send(u, { name: "a.txt", text: "một" });
@@ -80,13 +78,13 @@ try {
   ok(r.s === 200 && sha1File(at("data/goi.zip")) === sha1File(zip), "100 MB giống bản gốc từng byte", r);
   ok((await send(u, { name: "goi.zip", id: theirs })).s === 404, "dùng xong thì phần tải lên đã xóa");
 
-  const ids = [await stage(u, zip), await stage(u, mp4)], before = rss();
+  const ids = [await stage(u, zip), await stage(u, mp4)], before = await mem();
   let top = before;
-  const watch = setInterval(() => { top = Math.max(top, rss()); }, 250), t0 = Date.now();
+  const watch = setInterval(async () => { const now = await mem(); top = Math.max(top, now); }, 250), t0 = Date.now();
   const two = await Promise.all(ids.map((id, i) => send(u, { dir: "hai", name: `${i}.bin`, id })));
   clearInterval(watch);
   ok(two.every((x) => x.s === 200) && sha1File(at("hai/1.bin")) === sha1File(mp4), "hai tệp 100 MB cùng lúc", two);
-  console.log(`    ${((Date.now() - t0) / 1000).toFixed(1)} giây; RSS máy chủ ${before} → cao nhất ${top} MB`);
+  console.log(`    ${((Date.now() - t0) / 1000).toFixed(1)} giây; bộ nhớ máy chủ ${before} → cao nhất ${top} MB`);
 
   const cut = new AbortController(), id = await stage(u, mp4);
   const going = send(u, { name: "huy.mp4", id }, { signal: cut.signal }).catch((e) => e.name);

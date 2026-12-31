@@ -1,22 +1,27 @@
-// Tệp 100 MB thật qua máy chủ giả lập (npm run dev:mock:fast với MOCK_CODE_RUN=workspace): gửi theo khúc như trình
-// duyệt, chat
-// với PDF, CSV, ZIP, video; xem đúng thứ đã gửi cho hãng, bản gốc tới thư mục chạy code giống từng byte, và bộ nhớ máy
-// chủ.
-import { execFile, execFileSync } from "node:child_process";
+// Tệp 100 MB thật qua máy chủ giả lập (npm run dev:mock:fast): gửi theo khúc như trình duyệt, chat với PDF, CSV, ZIP,
+// video; xem đúng thứ đã gửi cho hãng, bản gốc tới thư mục chạy code giống từng byte, và bộ nhớ máy chủ.
+// Máy CI không có Python đọc PDF và không chạy code được (CODE_RUN=local chỉ có trên macOS): bài thử nói rõ phần bỏ
+// qua.
+// Đủ mọi phần: PYTHON_BIN và MOCK_CODE_RUN=workspace cho máy chủ giả lập.
+import { spawnSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { promisify } from "node:util";
 import { BIG, makeBig, sha1File } from "../lib/bigfiles.mjs";
+import { memMB, serverPid } from "../lib/servermem.mjs";
 import { tempUser } from "../lib/tempuser.mjs";
 
 const B = process.env.SYNCHRO_URL ?? "http://localhost:3200", M = process.env.MOCK_URL ?? "http://127.0.0.1:4010";
-const PART = 8 * 1048576, run = promisify(execFile);
+const PART = 8 * 1048576;
 let pass = 0, fail = 0;
 const ok = (c, n, x = "") => {
   if (c) pass++; else fail++;
   console.log(c ? "  ✓" : "  ✗", n, c ? "" : String(typeof x === "string" ? x : JSON.stringify(x)).slice(0, 700));
+};
+const hasPython = () => {
+  const py = process.env.PYTHON_BIN || path.join(process.cwd(), ".mkvenv", "bin", "python");
+  return spawnSync(py, ["-c", "import pdfplumber, pypdfium2"], { stdio: "ignore" }).status === 0;
 };
 const sleep = (ms) => new Promise((r) => { setTimeout(r, ms); });
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "synchro-100-"));
@@ -54,15 +59,7 @@ async function upload(who, file, o) {
   }
   return finish(who, s.j.id);
 }
-const pid = execFileSync("lsof", ["-t", `-iTCP:${new URL(B).port}`, "-sTCP:LISTEN"],
-  { encoding: "utf8" }).trim().split("\n")[0];
-// macOS: bộ nhớ thật của tiến trình kể cả phần đã nén / ra đĩa. RSS không tính phần đó nên thấp giả khi máy thiếu RAM.
-const mem = async () => {
-  if (process.platform !== "darwin") return Number((await run("ps", ["-o", "rss=", "-p", pid])).stdout) / 1024;
-  const m = /(\d+)([KMG])/.exec((await run("top", ["-l", "1", "-pid", pid, "-stats",
-    "mem"])).stdout.trim().split("\n").at(-1));
-  return Number(m[1]) * { K: 1 / 1024, M: 1, G: 1024 }[m[2]];
-};
+const pid = serverPid(B), mem = async () => (pid ? memMB(pid) : 0);
 
 try {
   console.log("1. Ba tệp 100 MB tới cùng lúc: bộ nhớ máy chủ");
@@ -70,13 +67,19 @@ try {
   const watching = (async () => { while (watch) { peak = Math.max(peak, await mem()); await sleep(100); } })();
   const [pdf, csv, zip] = await Promise.all([big.pdf, big.csvFile, big.zip].map((f) => upload(u, f)));
   watch = false; await watching;
-  console.log(`  Bộ nhớ máy chủ: trước ${before.toFixed(0)} MB, cao nhất ${peak.toFixed(0)} MB (+${(peak - before).toFixed(0)} MB)`);
+  console.log(`  Bộ nhớ máy chủ: trước ${before.toFixed(0)} MB, cao nhất ${peak.toFixed(0)} MB `
+    + `(+${(peak - before).toFixed(0)} MB)`);
   ok([pdf, csv, zip].every((r) => r.s === 200 && /^[a-f0-9]{40}$/.test(r.j.id)), "cả ba tệp tải lên và đọc xong",
     [pdf, csv, zip]);
-  ok(peak - before < 200, "không giữ các tệp trong bộ nhớ (tăng dưới 200 MB)", peak - before);
+  // Giữ nội dung trong bộ nhớ thì tăng ít nhất bằng cả ba tệp, thường gấp đôi (biểu mẫu rồi Buffer).
+  if (pid) ok(peak - before < 300, "không giữ các tệp trong bộ nhớ (tăng dưới 300 MB)", peak - before);
+  else console.log("  (bỏ qua phép đo bộ nhớ: máy này không có lsof hay ss để tìm máy chủ)");
   ok(pdf.j.id === sha1File(big.pdf) && csv.j.id === sha1File(big.csvFile) && zip.j.id === sha1File(big.zip),
     "mã tệp đúng là sha1 bản gốc");
-  ok(/quá nặng để gửi nguyên tệp/.test(pdf.j.note ?? ""), "PDF: báo thật phần model đọc được", pdf.j);
+  // Máy chủ thiếu Python thì PDF vẫn được giữ, không trích được chữ, và người dùng được báo đúng như vậy.
+  const unread = /quá lớn để đọc nội dung ngay/.test(pdf.j.note ?? "") && !hasPython();
+  ok(unread || /quá nặng để gửi nguyên tệp/.test(pdf.j.note ?? ""), "PDF: báo thật phần model đọc được", pdf.j);
+  if (unread) console.log("  (máy này không có Python kèm pdfplumber: không kiểm chữ trích từ PDF)");
   const mp4 = await upload(u, big.mp4);
   const heard = (await (await fetch(`${M}/_debug/el`)).json()).last?.stt?.bytes;
   ok(mp4.s === 200 && heard === BIG, "video 100 MB: hãng chép lời nhận đủ từng byte", { mp4, heard });
@@ -109,10 +112,12 @@ try {
     const h = (await (await fetch(`${M}/_debug/hist`)).json())[vendor] ?? [];
     return [...h].reverse().find((b) => re.test(JSON.stringify(b)));
   };
-  const code = "import hashlib,os\nfor n in sorted(os.listdir('inputs')):\n  print('SHA', hashlib.sha1(open('inputs/'+n,'rb').read()).hexdigest(), n)";
+  const code = "import hashlib,os\nfor n in sorted(os.listdir('inputs')):\n"
+    + "  print('SHA', hashlib.sha1(open('inputs/'+n,'rb').read()).hexdigest(), n)";
   const hash = ` #tool=run_code #args=${JSON.stringify({ language: "python", code })}`;
   for (const [what, up, file, sees] of [
-    ["PDF", pdf, big.pdf, /Page 40 of the survey: total for region 40 is 44440/],
+    ["PDF", pdf, big.pdf, unread ? /Synchro chưa đọc hết nội dung. Tệp gốc còn nguyên/
+      : /Page 40 of the survey: total for region 40 is 44440/],
     ["CSV", csv, big.csvFile, new RegExp(`${big.csv.rows.toLocaleString("vi-VN").replaceAll(".", "\\.")} dòng dữ liệu`)],
     ["ZIP", zip, big.zip, /hoa-sen-42/],
     ["video", mp4, big.mp4, /Bản phiên âm tệp .*Đà Nẵng/]]) {
@@ -129,6 +134,11 @@ try {
     const conv = `up100-${Date.now()}`;
     ask.messages[0].content[1].text += hash;
     const r = await json(u, "POST", "/api/llm", { ...ask, conv, skills: true, model: "anthropic/claude-haiku-5-5" });
+    const told = JSON.stringify(await last("anthropic", new RegExp(tag)) ?? {});
+    if (/CODE_RUN=local chỉ chạy được trên macOS/.test(told)) {
+      console.log(`  (${what}: bỏ qua bản gốc trong inputs/, máy này không chạy code được; xem run-big-inputs)`);
+      continue;
+    }
     const out = JSON.stringify(await last("anthropic", new RegExp(`${tag}.*SHA [a-f0-9]{40}`)) ?? {});
     ok(out.includes(`SHA ${sha1File(file)} ${name}`), `${what}: bản gốc trong inputs/ giống từng byte`,
       r.j.error ?? out.slice(-600));
