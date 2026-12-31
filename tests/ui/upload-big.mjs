@@ -1,5 +1,5 @@
-// Tệp 100 MB ở khung soạn, bằng Chrome ẩn trên npm run dev:mock:fast: phần trăm thật, rớt mạng rồi gửi tiếp, gỡ thẻ là xóa
-// dữ liệu trên máy chủ, trang không đứng, gửi tin thì model nhận được nội dung.
+// Tệp 100 MB ở khung soạn, bằng Chrome ẩn trên npm run dev:mock:fast: phần trăm thật, rớt mạng rồi gửi tiếp, gỡ thẻ là
+// xóa dữ liệu trên máy chủ, trang không đứng, gửi tin thì model nhận được nội dung.
 // Chạy trong đúng thư mục mã của máy chủ (đọc .cache/uploads): node tests/ui/upload-big.mjs. Ảnh: SHOTS.
 import fs from "node:fs";
 import os from "node:os";
@@ -45,7 +45,8 @@ try {
   await net(12);
   await pick(big.csvFile);
   const seen = [];
-  ok(await waitFor(async () => { const p = await pct(); if (p && p !== seen.at(-1)) seen.push(p); return p >= 30; }, 90_000),
+  ok(await waitFor(async () => { const p = await pct(); if (p && p !== seen.at(-1)) seen.push(p); return p >= 30; },
+    90_000),
     "phần trăm tăng dần", await t.ev(CARD));
   ok(seen.length >= 3 && seen.every((p, i) => !i || p >= seen[i - 1]), "phần trăm đi từng nấc, không lùi", seen);
   await t.shot("1-dang-gui");
@@ -56,10 +57,12 @@ try {
   ok(!/ft-err/.test((await t.ev(CARD)).cls), "mất mạng: thẻ vẫn chờ, không báo lỗi", await t.ev(CARD));
   await net(-1);
   await t.ev(`window.dispatchEvent(new Event("online"))`);
-  ok(await waitFor(async () => /Đang đọc tệp/.test((await t.ev(CARD)).text), 60_000), "có mạng lại: gửi tiếp tới hết, rồi báo đang đọc",
+  ok(await waitFor(async () => /Đang đọc tệp/.test((await t.ev(CARD)).text), 60_000),
+    "có mạng lại: gửi tiếp tới hết, rồi báo đang đọc",
     { stuck, now: await t.ev(CARD) });
   await t.shot("2-dang-doc");
-  ok(await waitFor(async () => { const c = await t.ev(CARD); return !/ft-err/.test(c.cls) && c.pct === null; }, 240_000),
+  ok(await waitFor(async () => { const c = await t.ev(CARD); return !/ft-err/.test(c.cls) && c.pct === null; },
+    240_000),
     "đọc xong, thẻ sẵn sàng", await t.ev(CARD));
   await t.shot("3-xong");
   const gap = await t.ev(`Math.round(window.__gap)`);
@@ -73,7 +76,8 @@ try {
   await t.key("Enter", "Enter", 13);
   const got = await waitFor(async () => {
     const h = await (await fetch(`${M}/_debug/hist`)).json();
-    return Object.values(h).flat().map((b) => JSON.stringify(b)).find((x) => x.includes("giao-dien-100") && x.includes("don-hang.csv"));
+    return Object.values(h).flat().map((b) => JSON.stringify(b)).find((x) =>
+      x.includes("giao-dien-100") && x.includes("don-hang.csv"));
   }, 90_000);
   ok(!!got && got.includes("dòng dữ liệu"), "yêu cầu tới hãng có phần đọc của tệp", String(got).slice(0, 400));
 
@@ -82,7 +86,8 @@ try {
   await t.until(`!!document.querySelector("input[type=file][multiple]")`, 60_000);
   await net(6);
   await pick(big.zip);
-  ok(await waitFor(async () => await pct() >= 10 && open().length === before + 1, 60_000), "đang gửi, có một phiên", open());
+  ok(await waitFor(async () => await pct() >= 10 && open().length === before + 1, 60_000), "đang gửi, có một phiên",
+    open());
   await t.ev(`document.querySelector(".attach .ft .ft-x").click()`);
   ok(await waitFor(() => open().length === before, 15_000), "gỡ thẻ: dữ liệu trên máy chủ bị xóa ngay", open());
   ok(!(await t.ev(CARD)), "thẻ biến mất");

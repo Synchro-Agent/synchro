@@ -15,8 +15,9 @@ export const UPLOAD_ACCEPT = [
 ].join(",");
 /** Như Claude: tối đa 20 tệp mỗi tin nhắn (đủ cho một bộ đề nhiều trang chụp màn hình). */
 export const MAX_FILES_PER_MESSAGE = 20;
-/** Tổng dung lượng tệp gốc của một tin: năm tệp cỡ lớn nhất, một phần tư hạn mức tải lên của tài khoản (2000 MB). Trần này
- *  giữ cho lần chép vào thư mục chạy code và số tệp phải đọc cùng lúc ở mức chịu được, không phải trần của hãng model. */
+/** Tổng dung lượng tệp gốc của một tin: năm tệp cỡ lớn nhất, một phần tư hạn mức tải lên của tài khoản (2000 MB). Trần
+ *  này giữ cho lần chép vào thư mục chạy code và số tệp phải đọc cùng lúc ở mức chịu được, không phải trần của hãng
+ *  model. */
 export const MAX_MESSAGE_BYTES = 500 * 1024 * 1024;
 /** Phần gửi nguyên dạng cho model trong một tin (ảnh, PDF; tính theo base64). Hãng chặt nhất nhận 50 MB cho mọi tệp của
  *  một yêu cầu, và các tin trước còn dùng tới 20 MB; phần vượt đi bằng chữ. */

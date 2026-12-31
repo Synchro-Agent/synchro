@@ -7,8 +7,8 @@ import { diskFile, runner, type RunFile } from "./coderun";
 import { MAX_MESSAGE_BYTES } from "../shared/fileproc/types";
 import { outputByName } from "./outputs";
 
-// Dịch vụ workspace nhận tối đa 160 MB JSON một lần chạy, base64 làm to thêm 1/3. Có thư mục giữ lại thì tệp đi thành nhiều
-// đợt (coderun.ts), trần khi đó là tổng tệp của một tin.
+// Dịch vụ workspace nhận tối đa 160 MB JSON một lần chạy, base64 làm to thêm 1/3. Có thư mục giữ lại thì tệp đi thành
+// nhiều đợt (coderun.ts), trần khi đó là tổng tệp của một tin.
 export const INPUTS_MAX = 100 * 1048576;
 /** Tệp trên mức này: hỏi thư mục giữ lại đã có đúng bản đó chưa trước khi chép lại mỗi lượt. */
 const ASK_BYTES = 30 * 1048576;

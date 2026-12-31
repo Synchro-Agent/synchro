@@ -41,7 +41,8 @@ export function sdir(sid: unknown) {
 type Posted = { status: number; text: string; json?: unknown };
 /** Thân ghi dần dần (tệp lớn đọc từ đĩa): biết trước độ dài vì dịch vụ kiểm Content-Length. */
 export type StreamBody = { length: number; chunks: AsyncIterable<string> };
-function post(path: string, data: string | StreamBody, sig: AbortSignal, onEvent?: (e: Record<string, unknown>) => void) {
+function post(path: string, data: string | StreamBody, sig: AbortSignal,
+  onEvent?: (e: Record<string, unknown>) => void) {
   const u = new URL(AGENT + path);
   return new Promise<Posted>((ok, no) => {
     const req = (u.protocol === "https:" ? https : http).request(u, { method: "POST", agent: false, signal: sig, headers: { Authorization: `Bearer ${SECRET}`, "Content-Type": "application/json", "Content-Length": typeof data === "string" ? Buffer.byteLength(data) : data.length } }, (res) => {
@@ -81,7 +82,8 @@ export async function agent<T = Record<string, unknown>>(path: string, body: Rec
   const limit = AbortSignal.timeout(timeoutMs);
   let r: Posted;
   try {
-    r = await post(path, isStream(body) ? body : JSON.stringify(body), signal ? AbortSignal.any([limit, signal]) : limit, onEvent);
+    r = await post(path, isStream(body) ? body : JSON.stringify(body),
+      signal ? AbortSignal.any([limit, signal]) : limit, onEvent);
   } catch (e) {
     if (signal?.aborted) throw new DOMException("Đã dừng", "AbortError");
     throw new AuthError(limit.aborted ? "Workspace phản hồi quá lâu." : "Không kết nối được workspace.", 502);

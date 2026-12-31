@@ -36,12 +36,14 @@ export function encodingOf(head: Buffer): string {
   if (u16 && utf16LooksText(head, u16)) return u16;
   // Bỏ vài byte cuối: đoạn đầu có thể cắt ngang một ký tự nhiều byte.
   for (let cut = 0; cut < 4; cut++) {
-    try { new TextDecoder("utf-8", { fatal: true }).decode(head.subarray(0, head.length - cut)); return "utf-8"; } catch {
+    try { new TextDecoder("utf-8", { fatal: true }).decode(head.subarray(0, head.length - cut)); return "utf-8";
+    } catch {
       // Cắt thêm một byte rồi thử lại; hết bốn lần thì không phải UTF-8.
     }
   }
   const seen = decodeText(head);
-  for (const l of [normLabel(jschardet.detect(head.toString("binary")).encoding || ""), "windows-1258", "windows-1252"]) {
+  for (const l of [normLabel(jschardet.detect(head.toString("binary")).encoding || ""), "windows-1258",
+    "windows-1252"]) {
     try { if (l && new TextDecoder(l).decode(head).normalize("NFC") === seen.normalize("NFC")) return l; } catch {
       // Nhãn Node không biết: thử nhãn sau.
     }
@@ -103,7 +105,8 @@ export async function readBig(file: string, ctx: Ctx, known?: string): Promise<B
   }
   if (kind === "text" || kind === "csv") {
     const enc = encodingOf(await readHead(file)), { size } = await stat(file);
-    const got = await parseInWorker(kind === "csv" ? "bigcsv" : "bigtext", file, name, uid, signal, [enc, String(size)]);
+    const got = await parseInWorker(kind === "csv" ? "bigcsv" : "bigtext", file, name, uid, signal,
+      [enc, String(size)]);
     return {
       kind, blocks: text(got),
       note: `"${name}" rất dài: model đọc phần đầu, mục lục và phần cuối, cần thêm thì mở bản gốc bằng code.`,
@@ -124,7 +127,8 @@ export async function readBig(file: string, ctx: Ctx, known?: string): Promise<B
       if (e instanceof FileError) throw e;
       throw new FileError(`Ảnh "${name}" quá lớn hoặc bị hỏng nên không xử lý được (giới hạn ~40 triệu điểm ảnh).`);
     });
-    return { kind, blocks: await pickExtractor("image/png", name).run(small, { name, kind: "image/png", uid, signal }) };
+    return { kind, blocks: await pickExtractor("image/png", name).run(small,
+      { name, kind: "image/png", uid, signal }) };
   }
   return bigOffice(kind, file, ctx);
 }

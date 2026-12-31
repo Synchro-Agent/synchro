@@ -290,9 +290,12 @@ try {
   const big = kind === "bigtext" || kind === "bigcsv";
   // Tệp chữ rất lớn đi qua từng đoạn, không gom vào bộ nhớ.
   const buf = big ? null : await all();
-  const text = big ? await bigText(process.stdin, { csv: kind === "bigcsv", enc, size: Number(size), name, toNum: csvNum })
+  const text = big ? await bigText(process.stdin, { csv: kind === "bigcsv", enc, size: Number(size), name,
+    toNum: csvNum })
     : kind === "xlsxhead" ? await sheetHeads(buf)
-    : kind === "docx" ? await docx(buf) : kind === "xlsx" || kind === "csv" ? await sheet(buf, kind) : kind === "pptx" ? await pptx(buf) : kind === "zip" ? await zip(buf, name) : null;
+    : kind === "docx" ? await docx(buf) : kind === "xlsx" ||
+      kind === "csv" ? await sheet(buf, kind) : kind === "pptx" ? await pptx(buf) : kind === "zip" ? await zip(buf,
+      name) : null;
   if (text === null) await send({ error: "bad" });
   else await send({ text: text.length > TEXT_MAX ? `${text.slice(0, TEXT_MAX)}\n…[đã cắt]` : text });
 } catch (e) {

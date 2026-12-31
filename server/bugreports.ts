@@ -195,7 +195,8 @@ const inFlight = new Map<string, number>();
 
 async function insertReport(u: UserRow, b: NewReport, body: string, files: Upload[]): Promise<BugReport> {
   const cleaned: (CleanImage & { name: string })[] = [];
-  for (const f of files) cleaned.push({ ...(await cleanImage(await f.read(), f.name)), name: oneLine(f.name, 120) || "image" });
+  for (const f of files) cleaned.push({ ...(await cleanImage(await f.read(), f.name)),
+    name: oneLine(f.name, 120) || "image" });
   const title = oneLine(b.title, BUG_LIMITS.titleMax) || oneLine(body.split("\n")[0], 80);
   const id = crypto.randomBytes(9).toString("base64url");
   const now = Date.now();

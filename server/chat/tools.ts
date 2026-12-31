@@ -36,7 +36,8 @@ import { foldFix, foldPatches } from "../../shared/turnfold";
 import { typedText } from "../router";
 import { recordPluginUse } from "../plugins";
 import { markConvUntrusted, markDeskTaint } from "../convtrust";
-import { execRun, keptInputs, LANGS, queueNote, queueReporter, runner, RUN_LIMITS, type Lang, type RecalcReport, type RunOutput } from "../coderun";
+import { execRun, keptInputs, LANGS, queueNote, queueReporter, runner, RUN_LIMITS, type Lang, type RecalcReport,
+  type RunOutput } from "../coderun";
 import { plainSummary, runBlocks } from "../../shared/runtext";
 import { markGenFailed, OUTPUT_QUOTA_MB, outputByName, outputRoom, outputsFull, readOutput, removeOutput, replaceOutput, saveOutputs, type OutFile } from "../outputs";
 import { mergeOuts, previewNote, previewOf } from "../runpreview";
@@ -378,7 +379,8 @@ function noteSkipped(x: Exec, list: string[]) {
     if (!x.outs.some((o) => o.skipped && o.name === name)) x.outs.push({ id: `skip-${name}`, name, size: Number(mb ?? 0) * 1048576, mime: "", skipped: true });
   }
 }
-const inputsNote = (i: Pick<Inputs, "names" | "over" | "max">) => (i.names.length || i.over.length ? `\n<inputs>\n${i.names.length ? `Bản gốc tệp của đoạn chat đã có trong inputs/: ${i.names.join(", ")}.` : ""}${i.over.length ? ` Quá lớn nên không chép được (tổng ${i.max / 1048576} MB một lần chạy): ${i.over.join(", ")}; phải nói rõ với người dùng nếu cần tới các tệp này.` : ""}\n</inputs>` : "");
+const inputsNote = (i: Pick<Inputs, "names" | "over" | "max">) =>
+  (i.names.length || i.over.length ? `\n<inputs>\n${i.names.length ? `Bản gốc tệp của đoạn chat đã có trong inputs/: ${i.names.join(", ")}.` : ""}${i.over.length ? ` Quá lớn nên không chép được (tổng ${i.max / 1048576} MB một lần chạy): ${i.over.join(", ")}; phải nói rõ với người dùng nếu cần tới các tệp này.` : ""}\n</inputs>` : "");
 async function runCode(x: Exec, input: Record<string, unknown>): Promise<Run> {
   const lang = (typeof input.language === "string" && input.language in LANGS ? input.language : "python") as Lang;
   const used = { kind: "code" as const, name: lang };

@@ -23,8 +23,8 @@ export function checkMarkdown(uid: string) {
   limit("markitdown:" + uid, 30, 3_600_000);
 }
 
-// Ưu tiên thấp và không có biến môi trường bí mật: chương trình Python đọc tệp người dùng không làm chậm web, lỗi của nó
-// cũng không đọc được khóa của máy chủ.
+// Ưu tiên thấp và không có biến môi trường bí mật: chương trình Python đọc tệp người dùng không làm chậm web, lỗi của
+// nó cũng không đọc được khóa của máy chủ.
 function convert(file: string, args: string[], timeout: number, signal: AbortSignal) {
   const p = run(file, args, { maxBuffer: 64 * 1024 * 1024, timeout, killSignal: "SIGKILL", env: parserEnv(), signal });
   lowPriority(p.child.pid);

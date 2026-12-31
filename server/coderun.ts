@@ -19,8 +19,8 @@ import { PREVIEW_MAX } from "./runpreview";
 import { clipOut, clipSink, tidyLog } from "../shared/runtext";
 import { agent, wsConfigured } from "./workspace";
 
-/** file, size: tệp nằm sẵn trên đĩa (tệp người dùng tải lên), chép dần dần thay vì đọc cả vào bộ nhớ; data khi đó chỉ đọc khi
- *  có nơi cần tới. */
+/** file, size: tệp nằm sẵn trên đĩa (tệp người dùng tải lên), chép dần dần thay vì đọc cả vào bộ nhớ; data khi đó chỉ
+ * đọc khi có nơi cần tới. */
 export type RunFile = { path: string; data: Buffer; file?: string; size?: number };
 export const diskFile = (to: string, file: string, size: number): RunFile =>
   ({ path: to, file, size, get data() { return fs.readFileSync(file); } });
@@ -97,12 +97,14 @@ export async function execRun(i: RunInput): Promise<RunOutput> {
   return { ...out, stdout: cut(out.stdout), stderr: cut(out.stderr) };
 }
 
-/** Mã sha1 của các tệp đang có trong inputs/ của thư mục giữ lại: tệp 100 MB đã chép ở lượt trước thì không chép lại. */
+/** Mã sha1 của các tệp đang có trong inputs/ của thư mục giữ lại: tệp 100 MB đã chép ở lượt trước thì không chép
+ * lại. */
 export async function keptInputs(uid: string, keep: string, signal?: AbortSignal): Promise<Map<string, string>> {
   const cmd = "[ -d inputs ] || exit 0; command -v sha1sum >/dev/null && s=sha1sum || s='shasum -a 1'; "
     + "find inputs -maxdepth 1 -type f -size +20000k -exec $s {} +";
   const r = await execRun({ uid, keep, signal, files: [], argv: ["bash", "-c", cmd], net: false, timeout: 60 })
-    .catch((e) => { console.warn("[run] không hỏi được tệp đang có, sẽ chép lại:", (e as Error).message); return null; });
+    .catch((e) => { console.warn("[run] không hỏi được tệp đang có, sẽ chép lại:", (e as Error).message); return null;
+    });
   const rows = [...(r?.stdout ?? "").matchAll(/^([a-f0-9]{40}) [ *]inputs\/(.+)$/gm)];
   return new Map(rows.map((m) => [m[2], m[1]]));
 }
@@ -219,8 +221,8 @@ function collect(dir: string, skipped: string[] = []): RunFile[] {
 }
 
 // ---------------------------------------------------------------- container dùng một lần trên VPS
-/** Mỗi yêu cầu chở chừng này byte tệp gốc: base64 thành 154 triệu byte, dưới trần 160 triệu của dịch vụ; tệp 100 MB vẫn đi
- *  cùng một chuyến với mã cần chạy. */
+/** Mỗi yêu cầu chở chừng này byte tệp gốc: base64 thành 154 triệu byte, dưới trần 160 triệu của dịch vụ; tệp 100 MB
+ * vẫn đi cùng một chuyến với mã cần chạy. */
 const SHIP_BYTES = 110 * 1048576;
 /** Bước đọc chia hết cho 3 để base64 của các đoạn nối lại đúng bằng base64 của cả tệp. */
 const B64_STEP = 3 * 256 * 1024;
@@ -270,7 +272,8 @@ async function runWorkspace(i: RunInput, timeout: number): Promise<RunOutput> {
   // Thêm 150 giây cho bước tính lại công thức (giới hạn riêng 120 giây ở dịch vụ workspace).
   const r = await agent<{ code: number; out: string; err: string; timedOut?: boolean; files?: { path: string; b64: string }[]; recalc?: RecalcReport; skipped?: string[]; queue?: RunQueue }>("/run", runBody({
     u: i.uid, argv: i.argv, stdin: i.stdin ?? null, net: i.net, web: !!i.web, keep: i.keep ?? null, timeout, recalc: !!i.recalc, progress: !!i.onQueue,
-  }, loads[loads.length - 1]), (timeout + 90 + (i.recalc ? 150 : 0) + RUN_QUEUE_ALLOW_SEC) * 1000, i.signal, i.onQueue ? (e) => {
+  }, loads[loads.length - 1]), (timeout + 90 + (i.recalc ? 150 : 0) + RUN_QUEUE_ALLOW_SEC) * 1000, i.signal,
+    i.onQueue ? (e) => {
     const kind = e.kind === "media" || e.kind === "mem" || e.kind === "run" ? e.kind : null, pos = Number(e.pos);
     if (e.t === "queue" && kind && Number.isInteger(pos) && pos > 0) i.onQueue?.({ kind, pos });
   } : undefined);

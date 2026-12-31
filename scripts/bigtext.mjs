@@ -1,5 +1,5 @@
-// Đọc một tệp chữ hay CSV rất lớn mà không giữ nó trong bộ nhớ: phần đầu nguyên văn, mục lục theo số dòng, phần cuối, và
-// thống kê cột của cả bảng. Model đọc chừng đó để biết tệp có gì; phần còn lại thì mở bản gốc bằng code.
+// Đọc một tệp chữ hay CSV rất lớn mà không giữ nó trong bộ nhớ: phần đầu nguyên văn, mục lục theo số dòng, phần cuối,
+// và thống kê cột của cả bảng. Model đọc chừng đó để biết tệp có gì; phần còn lại thì mở bản gốc bằng code.
 const HEAD = 60_000, TAIL = 2_000, LINE = 160, SAMPLES = 100, HEADINGS = 300;
 /** Một dòng dài hơn mức này (JSON một dòng) chỉ giữ phần đầu, không gom cả dòng vào bộ nhớ. */
 const LINE_MAX = 1_000_000;
@@ -34,7 +34,8 @@ export function splitCsv(line, sep) {
     }
   }
 }
-export const sepOf = (line) => [",", ";", "\t", "|"].map((s) => [s, line.split(s).length]).sort((a, b) => b[1] - a[1])[0][0];
+export const sepOf = (line) => [",", ";", "\t", "|"].map((s) => [s, line.split(s).length]).sort((a, b) =>
+  b[1] - a[1])[0][0];
 const num = (n) => n.toLocaleString("vi-VN");
 
 /**
@@ -59,7 +60,8 @@ export async function bigText(src, { csv, enc, size, name, toNum }) {
     const line = raw.endsWith("\r") ? raw.slice(0, -1) : raw;
     lines++;
     if (bytes >= due && line.trim()) { samples.push([lines, short(line)]); due += size / SAMPLES; }
-    if (!csv && headings.length < HEADINGS && line.length < 200 && HEADING.test(line)) headings.push([lines, line.trim()]);
+    if (!csv && headings.length < HEADINGS && line.length < 200 &&
+      HEADING.test(line)) headings.push([lines, line.trim()]);
     if (!csv || !line) return;
     if (!names) sep = sepOf(line);
     const c = cells(line);

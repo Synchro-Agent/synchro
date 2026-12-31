@@ -317,7 +317,9 @@ const pdfExtractor: Extractor = {
       });
       // Dài quá giới hạn số trang của API (lỗi cả lượt, có thể cả các lượt sau của phiên): gửi phần chữ, các lượt hỏi về tệp vẫn tìm được đoạn liên quan.
       // Nặng quá phần gửi nguyên dạng của một tin cũng vậy: đi bằng chữ và ảnh trang.
-      if (!fb || (fb.total <= PDF_NATIVE_PAGES && buf.length <= PDF_NATIVE_BYTES)) return [{ type: "document", media_type: "application/pdf", data: buf.toString("base64"), name, fallbackText: fb?.text, fallbackImages: fb?.images }];
+      if (!fb || (fb.total <= PDF_NATIVE_PAGES && buf.length <= PDF_NATIVE_BYTES)) return [{ type: "document",
+        media_type: "application/pdf", data: buf.toString("base64"), name, fallbackText: fb?.text,
+        fallbackImages: fb?.images }];
       return textBlocks(fb);
     }
     const fb = await pdfFallback(buf, uid, signal).catch((e) => {

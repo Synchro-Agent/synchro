@@ -331,9 +331,10 @@ type RefBlock = { type: "text"; text: string } | { type: "file_ref"; id: string;
 type Blocks = Exclude<LLMMsg["content"], string>;
 
 /**
- * Các tệp đính kèm cho lượt gửi, dưới dạng thẻ tham chiếu: nội dung (có thể tới hàng trăm MB) không đi vòng qua trình duyệt.
- * rejected: thẻ tệp báo lỗi (loại chưa hỗ trợ, tệp hỏng, quá lớn…) — vẫn gửi lượt cho model kèm danh sách này để câu trả lời
- * nói rõ tệp nào không đọc được và vì sao. failed: có tệp mà không tệp nào gửi được, cũng không có lý do để nói với model.
+ * Các tệp đính kèm cho lượt gửi, dưới dạng thẻ tham chiếu: nội dung (có thể tới hàng trăm MB) không đi vòng qua trình
+ * duyệt. rejected: thẻ tệp báo lỗi (loại chưa hỗ trợ, tệp hỏng, quá lớn…) — vẫn gửi lượt cho model kèm danh sách này
+ * để câu trả lời nói rõ tệp nào không đọc được và vì sao. failed: có tệp mà không tệp nào gửi được, cũng không có lý
+ * do để nói với model.
  */
 export async function fileContext(names: string[]): Promise<{ blocks: Blocks; errors: string[]; rejected: Rejected[];
   failed?: boolean }> {
@@ -352,8 +353,8 @@ export async function fileContext(names: string[]): Promise<{ blocks: Blocks; er
     const size = blobs.get(n)?.size ?? 0;
     if (/\.pdf$/i.test(n) && size <= PDF_NATIVE_BYTES) pdf += size;
   }
-  // Mỗi PDF gửi nguyên được, nhưng cộng lại thì vượt phần hãng model nhận trong một yêu cầu: máy chủ gửi phần chữ của các
-  // tệp sau. Nói trước để người dùng biết model không thấy hình của chúng.
+  // Mỗi PDF gửi nguyên được, nhưng cộng lại thì vượt phần hãng model nhận trong một yêu cầu: máy chủ gửi phần chữ của
+  // các tệp sau. Nói trước để người dùng biết model không thấy hình của chúng.
   if (pdf > PDF_NATIVE_BYTES) errors.push("Các PDF của tin này cộng lại quá nặng để gửi nguyên: model đọc phần chữ của một số tệp.");
   return { blocks: out as unknown as Blocks, errors, rejected };
 }

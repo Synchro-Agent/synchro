@@ -144,7 +144,8 @@ test("inlinePlan: không đọc quá 100 MB một tệp hay quá tổng của m�
   assert.equal(plan.filter(Boolean).length, 5);
   assert.equal(INLINE_BUDGET, 500 * MB);
   // Tệp nhỏ sau tệp lớn vẫn vào được nếu còn chỗ.
-  assert.deepEqual(inlinePlan([...Array(4).fill(100 * MB), 60 * MB, 60 * MB, 40 * MB]), [...Array(5).fill(true), false, true]);
+  assert.deepEqual(inlinePlan([...Array(4).fill(100 * MB), 60 * MB, 60 * MB, 40 * MB]),
+    [...Array(5).fill(true), false, true]);
 });
 
 // Bảng fuse là tệp CommonJS của electron-builder (scripts/), nạp lúc chạy từ dist-test/shell như chính hook đóng gói.

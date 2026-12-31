@@ -1,5 +1,7 @@
-// Tệp 100 MB thật qua máy chủ giả lập (npm run dev:mock:fast với MOCK_CODE_RUN=workspace): gửi theo khúc như trình duyệt, chat
-// với PDF, CSV, ZIP, video; xem đúng thứ đã gửi cho hãng, bản gốc tới thư mục chạy code giống từng byte, và bộ nhớ máy chủ.
+// Tệp 100 MB thật qua máy chủ giả lập (npm run dev:mock:fast với MOCK_CODE_RUN=workspace): gửi theo khúc như trình
+// duyệt, chat
+// với PDF, CSV, ZIP, video; xem đúng thứ đã gửi cho hãng, bản gốc tới thư mục chạy code giống từng byte, và bộ nhớ máy
+// chủ.
 import { execFile, execFileSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -34,10 +36,12 @@ const slice = (file, n) => {
 const open = (who, file, o = {}) =>
   json(who, "POST", "/api/files/upload", { name: path.basename(file), size: BIG, type: "", mtime: 1, ...o });
 const put = (who, id, n, b) => call(who, "PUT", `/api/files/upload/${id}?n=${n}`, b,
-  { "x-chunk-sha256": crypto.createHash("sha256").update(b).digest("hex"), "content-type": "application/octet-stream" });
+  { "x-chunk-sha256": crypto.createHash("sha256").update(b).digest("hex"),
+    "content-type": "application/octet-stream" });
 async function finish(who, id, q = "") {
   let r = await call(who, "POST", `/api/files/upload/${id}${q}`);
-  while (r.s === 200 && r.j.state === "run") { await sleep(500); r = await call(who, "GET", `/api/files/upload/${id}`); }
+  while (r.s === 200 && r.j.state === "run") { await sleep(500); r = await call(who, "GET", `/api/files/upload/${id}`);
+  }
   await call(who, "DELETE", `/api/files/upload/${id}`);
   return r.j.state === "done" ? { s: 200, j: r.j.result } : { s: r.j.status ?? r.s, j: r.j };
 }
@@ -50,11 +54,13 @@ async function upload(who, file, o) {
   }
   return finish(who, s.j.id);
 }
-const pid = execFileSync("lsof", ["-t", `-iTCP:${new URL(B).port}`, "-sTCP:LISTEN"], { encoding: "utf8" }).trim().split("\n")[0];
+const pid = execFileSync("lsof", ["-t", `-iTCP:${new URL(B).port}`, "-sTCP:LISTEN"],
+  { encoding: "utf8" }).trim().split("\n")[0];
 // macOS: bộ nhớ thật của tiến trình kể cả phần đã nén / ra đĩa. RSS không tính phần đó nên thấp giả khi máy thiếu RAM.
 const mem = async () => {
   if (process.platform !== "darwin") return Number((await run("ps", ["-o", "rss=", "-p", pid])).stdout) / 1024;
-  const m = /(\d+)([KMG])/.exec((await run("top", ["-l", "1", "-pid", pid, "-stats", "mem"])).stdout.trim().split("\n").at(-1));
+  const m = /(\d+)([KMG])/.exec((await run("top", ["-l", "1", "-pid", pid, "-stats",
+    "mem"])).stdout.trim().split("\n").at(-1));
   return Number(m[1]) * { K: 1 / 1024, M: 1, G: 1024 }[m[2]];
 };
 
@@ -65,9 +71,11 @@ try {
   const [pdf, csv, zip] = await Promise.all([big.pdf, big.csvFile, big.zip].map((f) => upload(u, f)));
   watch = false; await watching;
   console.log(`  Bộ nhớ máy chủ: trước ${before.toFixed(0)} MB, cao nhất ${peak.toFixed(0)} MB (+${(peak - before).toFixed(0)} MB)`);
-  ok([pdf, csv, zip].every((r) => r.s === 200 && /^[a-f0-9]{40}$/.test(r.j.id)), "cả ba tệp tải lên và đọc xong", [pdf, csv, zip]);
+  ok([pdf, csv, zip].every((r) => r.s === 200 && /^[a-f0-9]{40}$/.test(r.j.id)), "cả ba tệp tải lên và đọc xong",
+    [pdf, csv, zip]);
   ok(peak - before < 200, "không giữ các tệp trong bộ nhớ (tăng dưới 200 MB)", peak - before);
-  ok(pdf.j.id === sha1File(big.pdf) && csv.j.id === sha1File(big.csvFile) && zip.j.id === sha1File(big.zip), "mã tệp đúng là sha1 bản gốc");
+  ok(pdf.j.id === sha1File(big.pdf) && csv.j.id === sha1File(big.csvFile) && zip.j.id === sha1File(big.zip),
+    "mã tệp đúng là sha1 bản gốc");
   ok(/quá nặng để gửi nguyên tệp/.test(pdf.j.note ?? ""), "PDF: báo thật phần model đọc được", pdf.j);
   const mp4 = await upload(u, big.mp4);
   const heard = (await (await fetch(`${M}/_debug/el`)).json()).last?.stt?.bytes;
@@ -77,8 +85,10 @@ try {
   const s = await open(u, big.zip, { raw: true, mtime: 2 }), id = s.j.id;
   await put(u, id, 0, slice(big.zip, 0));
   const ac = new AbortController();
-  const half = new ReadableStream({ async pull(c) { c.enqueue(slice(big.zip, 1).subarray(0, 1048576)); await sleep(200); ac.abort(); } });
-  const cut = await fetch(`${B}/api/files/upload/${id}?n=1`, { method: "PUT", headers: hdr(u), body: half, duplex: "half", signal: ac.signal })
+  const half = new ReadableStream({ async pull(c) { c.enqueue(slice(big.zip, 1).subarray(0, 1048576)); await sleep(200);
+  ac.abort(); } });
+  const cut = await fetch(`${B}/api/files/upload/${id}?n=1`,
+    { method: "PUT", headers: hdr(u), body: half, duplex: "half", signal: ac.signal })
     .then((r) => r.status, (e) => e.name);
   ok(cut === "AbortError", "kết nối đứt giữa khúc", cut);
   await sleep(300);
@@ -107,18 +117,21 @@ try {
     ["ZIP", zip, big.zip, /hoa-sen-42/],
     ["video", mp4, big.mp4, /Bản phiên âm tệp .*Đà Nẵng/]]) {
     const name = path.basename(file), tag = `thu-${what}-${Date.now()}`;
-    const ask = { system: "", messages: [{ role: "user", content: [{ type: "file_ref", id: up.j.id, name }, { type: "text", text: `Xem tệp ${tag}` }] }] };
+    const ask = { system: "", messages: [{ role: "user",
+      content: [{ type: "file_ref", id: up.j.id, name }, { type: "text", text: `Xem tệp ${tag}` }] }] };
     for (const [vendor, model] of [["anthropic", "anthropic/claude-haiku-5-5"], ["openai", "openai/gpt-6-luna"]]) {
       const r = await json(u, "POST", "/api/llm", { ...ask, model });
       const sent = JSON.stringify(await last(vendor, new RegExp(tag)) ?? {});
-      ok(r.s === 200 && sees.test(sent) && !/file_ref/.test(sent), `${what} → ${vendor}: nội dung tệp tới model`, r.j.error ?? sent.slice(0, 600));
+      ok(r.s === 200 && sees.test(sent) && !/file_ref/.test(sent), `${what} → ${vendor}: nội dung tệp tới model`,
+        r.j.error ?? sent.slice(0, 600));
       ok(sent.length < 32 * 1048576, `${what} → ${vendor}: yêu cầu ${(sent.length / 1048576).toFixed(1)} MB, dưới trần của hãng`);
     }
     const conv = `up100-${Date.now()}`;
     ask.messages[0].content[1].text += hash;
     const r = await json(u, "POST", "/api/llm", { ...ask, conv, skills: true, model: "anthropic/claude-haiku-5-5" });
     const out = JSON.stringify(await last("anthropic", new RegExp(`${tag}.*SHA [a-f0-9]{40}`)) ?? {});
-    ok(out.includes(`SHA ${sha1File(file)} ${name}`), `${what}: bản gốc trong inputs/ giống từng byte`, r.j.error ?? out.slice(-600));
+    ok(out.includes(`SHA ${sha1File(file)} ${name}`), `${what}: bản gốc trong inputs/ giống từng byte`,
+      r.j.error ?? out.slice(-600));
   }
 
   console.log("4. Hạn mức và số phiên");

@@ -1,5 +1,5 @@
-// Tệp mẫu đúng 100 MB cho các bài thử tải lên: PDF nhiều trang có ảnh nặng, CSV, ZIP, MP4. Ghi dần xuống đĩa nên bài thử
-// không tốn bộ nhớ; nội dung cố định theo tên nên mã băm so được.
+// Tệp mẫu đúng 100 MB cho các bài thử tải lên: PDF nhiều trang có ảnh nặng, CSV, ZIP, MP4. Ghi dần xuống đĩa nên bài
+// thử không tốn bộ nhớ; nội dung cố định theo tên nên mã băm so được.
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -11,7 +11,8 @@ const noise = (seed, n) => crypto.createCipheriv("aes-128-ctr", crypto.createHas
 const writer = (file) => {
   const fd = fs.openSync(file, "w");
   let at = 0;
-  return { at: () => at, add: (b) => { const x = Buffer.isBuffer(b) ? b : Buffer.from(b, "latin1"); fs.writeSync(fd, x); at += x.length; },
+  return { at: () => at, add: (b) => { const x = Buffer.isBuffer(b) ? b : Buffer.from(b, "latin1"); fs.writeSync(fd, x);
+  at += x.length; },
     end: () => fs.closeSync(fd) };
 };
 
@@ -71,7 +72,8 @@ export function bigZip(file) {
   const rest = 22 + dir.reduce((n, d) => n + d.length, 0) + 30 + 46 + 2 * "data/raw.bin".length;
   add("data/raw.bin", noise("zip", BIG - w.at() - rest));
   const at = w.at(), cd = Buffer.concat(dir), e = Buffer.alloc(22);
-  e.writeUInt32LE(0x06054b50, 0); e.writeUInt16LE(3, 8); e.writeUInt16LE(3, 10); e.writeUInt32LE(cd.length, 12); e.writeUInt32LE(at, 16);
+  e.writeUInt32LE(0x06054b50, 0); e.writeUInt16LE(3, 8); e.writeUInt16LE(3, 10); e.writeUInt32LE(cd.length, 12);
+  e.writeUInt32LE(at, 16);
   w.add(cd); w.add(e); w.end();
 }
 export function bigMp4(file) {

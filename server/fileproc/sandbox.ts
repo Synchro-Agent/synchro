@@ -118,8 +118,8 @@ export function permArgs(root: string) {
   return [flag, ...[...new Set(dirs)].map((d) => `--allow-fs-read=${d}${path.sep}*`), `--allow-fs-read=${path.join(root, "package.json")}`];
 }
 
-/** Đọc tệp trong tiến trình riêng (scripts/extract-worker.mjs), trả về chữ trích được. src: nội dung, hay đường dẫn của tệp
- *  lớn (đưa vào ống dần dần, không đọc cả tệp vào bộ nhớ máy chủ web). extra: tham số riêng của loại đó. */
+/** Đọc tệp trong tiến trình riêng (scripts/extract-worker.mjs), trả về chữ trích được. src: nội dung, hay đường dẫn
+ * của tệp lớn (đưa vào ống dần dần, không đọc cả tệp vào bộ nhớ máy chủ web). extra: tham số riêng của loại đó. */
 export function parseInWorker(kind: string, src: Buffer | string, name: string, uid?: string, signal?: AbortSignal,
   extra: string[] = []) {
   return withParseSlot(uid, () => new Promise<string>((ok, no) => {

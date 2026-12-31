@@ -224,8 +224,8 @@ function format(name: string, r: R): BrowserOut {
 }
 
 export type BrowserTarget = "synchro" | "user";
-/** Tệp người dùng tải lên nằm trên đĩa (file, sha1 là mã tệp): data chỉ đọc khi có nơi thật sự cần nội dung, nên danh sách
- *  tệp của đoạn chat không kéo mấy trăm MB vào bộ nhớ. */
+/** Tệp người dùng tải lên nằm trên đĩa (file, sha1 là mã tệp): data chỉ đọc khi có nơi thật sự cần nội dung, nên danh
+ * sách tệp của đoạn chat không kéo mấy trăm MB vào bộ nhớ. */
 export type ChatFile = { name: string; mime: string; size: number; data: Buffer; file?: string; sha1?: string };
 const inMemory = (o: { name: string; mime: string; data: Buffer }): ChatFile =>
   ({ name: o.name, mime: o.mime, data: o.data, size: o.data.length });

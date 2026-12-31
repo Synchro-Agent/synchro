@@ -2,7 +2,8 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { copyFile, link, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { type ContentBlock, FileError, IN_MEMORY_BYTES, LARGE_TOKENS, MAX_ATTACH_BYTES, MAX_FILE_BYTES, estTokens } from "../../shared/fileproc/types";
+import { type ContentBlock, FileError, IN_MEMORY_BYTES, LARGE_TOKENS, MAX_ATTACH_BYTES, MAX_FILE_BYTES,
+  estTokens } from "../../shared/fileproc/types";
 import { bigKind, readBig } from "./bigfile";
 import { detectKind } from "./detect";
 import { pickExtractor } from "./extractors";
@@ -15,7 +16,8 @@ import { distinctName } from "../../shared/fileproc/names";
 
 const DIR = path.join(process.cwd(), ".cache", "files");
 
-/** big: đọc theo lối của tệp lớn (bigfile.ts). raw: tệp không đọc được nội dung (nhị phân lạ, hỏng) nhưng vẫn giữ tệp gốc cho Synchro Code; err là lý do để báo khi khung chat đòi đọc nội dung. */
+/** big: đọc theo lối của tệp lớn (bigfile.ts). raw: tệp không đọc được nội dung (nhị phân lạ, hỏng) nhưng vẫn giữ tệp
+ * gốc cho Synchro Code; err là lý do để báo khi khung chat đòi đọc nội dung. */
 export type Stored = { id: string; name: string; kind: string; tokens: number; large: boolean; blocks: ContentBlock[]; raw?: boolean; err?: string; note?: string; v?: number; big?: boolean };
 // Bản cách đọc: kết quả trích được lưu mãi theo nội dung tệp, nên sửa bộ đọc bảng tính thì tệp đã tải lên vẫn mang bản cũ sai (mất cột, ngày thành số). Tăng số này là các tệp đó được đọc lại khi dùng tới.
 const EXTRACT_V = 3; // 3: CSV giải mã bằng decodeText dùng chung (UTF-16 không BOM, Windows-1258 + NFC), không còn bản cũ đầy byte 0 / "Cittā".
@@ -128,7 +130,8 @@ async function extractAndStore(src: Src, name: string, uid: string, o: Opts): Pr
   }
   const tokens = tokensOf(blocks);
   // PDF không gửi nguyên được (quá dài): báo ngay lúc tải lên để người dùng biết model chỉ đọc phần chữ.
-  const note = big ? big.note : kind === "application/pdf" && !blocks.some((b) => b.type === "document") ? `"${name}" quá dài để gửi nguyên tệp nên model sẽ đọc phần chữ, không thấy hình và bố cục.` : undefined;
+  const note = big ? big.note : kind === "application/pdf" &&
+    !blocks.some((b) => b.type === "document") ? `"${name}" quá dài để gửi nguyên tệp nên model sẽ đọc phần chữ, không thấy hình và bố cục.` : undefined;
   const rec: Stored = { id, name, kind, tokens, large: tokens > LARGE_TOKENS, blocks, v: EXTRACT_V, ...(note ? { note } : {}), ...(big ? { big: true } : {}) };
   await keep(src);
   await writeFile(path.join(DIR, id + ".json"), JSON.stringify(rec));
@@ -146,8 +149,8 @@ export async function storedRec(id: string, uid: string): Promise<Stored | null>
   }
 }
 
-/** Đường dẫn và cỡ của tệp gốc (Synchro Code chép nguyên tệp vào workspace, run_code, browser_upload), không đọc nội dung:
- *  tệp 100 MB chỉ được đọc lúc thật sự chép đi. */
+/** Đường dẫn và cỡ của tệp gốc (Synchro Code chép nguyên tệp vào workspace, run_code, browser_upload), không đọc nội
+ * dung: tệp 100 MB chỉ được đọc lúc thật sự chép đi. */
 export async function storedPath(id: string, uid: string): Promise<{ file: string; size: number } | null> {
   if (!safeId(id) || !mayUse(uid, id)) return null;
   const file = path.join(DIR, id + ".bin");
@@ -233,9 +236,9 @@ export async function buildContext(ids: string[], names: Record<string, string>,
 }
 
 /**
- * Tệp đính kèm của tin vừa gửi và các lượt trước (thẻ { type: "file_ref", id, name }): dựng lại nội dung để model trả lời lượt sau, kể cả
- * model khác vừa được chế độ Tự động chọn, vẫn thấy đúng tài liệu đoạn chat đang bàn. Ảnh / PDF của 3 lượt có tệp gần nhất gửi nguyên
- * dạng (tối đa ~20 MB); cũ hơn thì giữ phần chữ (ảnh thành dòng ghi chú) để ngữ cảnh không phình mãi.
+ * Tệp đính kèm của tin vừa gửi và các lượt trước (thẻ { type: "file_ref", id, name }): dựng lại nội dung để model trả
+ * lời lượt sau, kể cả model khác vừa được chế độ Tự động chọn, vẫn thấy đúng tài liệu đoạn chat đang bàn. Ảnh / PDF
+ * của 3 lượt có tệp gần nhất gửi nguyên dạng (tối đa ~20 MB); cũ hơn thì giữ phần chữ (ảnh thành dòng ghi chú) để ngữ cảnh không phình mãi.
  */
 type Ref = { type?: string; id?: unknown; name?: unknown };
 export async function expandFileRefs(messages: unknown, query: string, uid: string): Promise<unknown> {

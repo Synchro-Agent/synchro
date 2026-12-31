@@ -7,8 +7,8 @@ import { FEATURES } from "../../../../shared/catalog";
 export const runtime = "nodejs";
 
 /**
- * Mở phiên gửi tệp theo khúc: { name, type, size, mtime, raw, use, feature } → { id, have, full }. have: các khúc máy chủ
- * đã có và mã băm. use "form": tệp của một biểu mẫu khác (skill, Speech…), feature là tính năng của biểu mẫu đó.
+ * Mở phiên gửi tệp theo khúc: { name, type, size, mtime, raw, use, feature } → { id, have, full }. have: các khúc máy
+ * chủ đã có và mã băm. use "form": tệp của một biểu mẫu khác (skill, Speech…), feature là tính năng của biểu mẫu đó.
  */
 export const POST = route({ json: true }, async ({ req, user }) => {
   const b = await bodyOf(req);
@@ -16,7 +16,8 @@ export const POST = route({ json: true }, async ({ req, user }) => {
   const feature = use === "file" ? "files" : FEATURES.find((f) => f.key === b.feature)?.key;
   const denied = feature && featureGate(req, feature);
   if (denied) return denied;
-  // Biểu mẫu không thuộc tính năng nào (báo lỗi): tài khoản chưa xác minh email không gửi được tệp, như ở chính biểu mẫu đó.
+  // Biểu mẫu không thuộc tính năng nào (báo lỗi): tài khoản chưa xác minh email không gửi được tệp, như ở chính biểu
+  // mẫu đó.
   if (!feature && verifyLocked(user)) throw new AuthError(IMAGES_VERIFY, 403);
   limit("upload:" + user.id, 300, 3_600_000);
   return Response.json(await openInTurn(user.id, {

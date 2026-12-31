@@ -36,7 +36,8 @@ export function audioPrecheck(uid?: string) {
 }
 
 /** src: nội dung, hay tệp trên đĩa (openAsBlob: gửi đi dần dần, không đọc cả tệp vào bộ nhớ). */
-export async function transcribeAudio(src: Buffer | Blob, name: string, uid?: string, signal?: AbortSignal): Promise<string> {
+export async function transcribeAudio(src: Buffer | Blob, name: string, uid?: string,
+  signal?: AbortSignal): Promise<string> {
   if (!hasKey()) throw new FileError(`Chưa bật phiên âm giọng nói nên Synchro chưa đọc được tệp âm thanh / video "${name}". Hãy kết nối ElevenLabs trong Cài đặt rồi tải lại.`);
   const audio = src instanceof Blob ? src : new Blob([new Uint8Array(src)]);
   if (audio.size > AUDIO_MAX) throw new FileError(`Tệp âm thanh / video "${name}" lớn hơn ${AUDIO_MAX / 1048576}MB nên chưa phiên âm được. Hãy cắt ngắn rồi tải lên lại.`);

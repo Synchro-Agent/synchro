@@ -1,6 +1,7 @@
-// Gửi tệp lớn theo khúc (server/fileproc/staged.ts). Khúc lỗi thì chỉ khúc đó gửi lại; mất mạng thì chờ rồi gửi tiếp từ chỗ
-// dở, kể cả sau khi tải lại trang và kéo lại đúng tệp đó.
-import { ONE_SHOT_BYTES, PART_BYTES, partCount, partSize, STAGED_FIELD, type JobState } from "../shared/fileproc/chunks";
+// Gửi tệp lớn theo khúc (server/fileproc/staged.ts). Khúc lỗi thì chỉ khúc đó gửi lại; mất mạng thì chờ rồi gửi tiếp
+// từ chỗ dở, kể cả sau khi tải lại trang và kéo lại đúng tệp đó.
+import { ONE_SHOT_BYTES, PART_BYTES, partCount, partSize, STAGED_FIELD,
+  type JobState } from "../shared/fileproc/chunks";
 import { NO_SERVER, statusText } from "./apierr";
 import { tf } from "./i18n";
 import { postTurn } from "./turnretry";
@@ -80,7 +81,8 @@ export type BigOpts = { signal?: AbortSignal; onProgress?: (sent: number) => voi
 type Ask = { raw?: boolean; use?: "form"; feature?: string; to?: "markdown" };
 /** Gửi hết các khúc, trả mã phiên. */
 async function sendParts(f: File, ask: Ask, o: BigOpts): Promise<string> {
-  const { id, have, full } = await patient(() => call<{ id: string; have: [number, string][]; full?: boolean }>("POST", URL_,
+  const { id, have, full } = await patient(() => call<{ id: string; have: [number, string][]; full?: boolean }>("POST",
+    URL_,
     { name: f.name, type: f.type, size: f.size, mtime: f.lastModified, ...ask }, o.signal), o.signal);
   if (full) return id;
   const kept = new Map(have), sent = new Map<number, number>(), total = partCount(f.size);
@@ -93,7 +95,8 @@ async function sendParts(f: File, ask: Ask, o: BigOpts): Promise<string> {
       try { sha = await sha256(b); } catch (e) {
         // Tệp trên máy vừa bị sửa hoặc xóa: trình duyệt không đọc tiếp được, gửi lại cũng vậy.
         console.warn("[upload] không đọc được tệp", e);
-        throw fail(tf("Không đọc được \"{name}\" trên máy của bạn. Tệp có thể vừa bị sửa hoặc xóa.", { name: f.name }), 400);
+        throw fail(tf("Không đọc được \"{name}\" trên máy của bạn. Tệp có thể vừa bị sửa hoặc xóa.", { name: f.name }),
+          400);
       }
       if (!sha || kept.get(n) !== sha) {
         await patient(() => putPart(`${URL_}/${id}?n=${n}`, b, sha, (k) => { sent.set(n, Math.min(k, size)); tell(); },
@@ -138,7 +141,8 @@ async function finish<T>(id: string, ask: Ask, o: BigOpts & { onReading?: () => 
   let st = await start();
   o.onReading?.();
   while (st.state === "run" || st.state === "lost") {
-    if (Date.now() > until) throw fail(tf("Máy chủ đọc tệp quá lâu (quá {n} phút). Hãy thử lại.", { n: o.maxMs / 60_000 }));
+    if (Date.now() > until) throw fail(tf("Máy chủ đọc tệp quá lâu (quá {n} phút). Hãy thử lại.",
+      { n: o.maxMs / 60_000 }));
     // lost: tiến trình đang đọc đã dừng vì đổi phiên bản; bản ghép còn trên đĩa nên không phải gửi lại.
     if (st.state === "lost") { st = await start(); continue; }
     await pause(POLL_MS, o.signal);
@@ -167,8 +171,9 @@ export async function toMarkdown(f: File, o: BigOpts = {}): Promise<string> {
 /** Tệp nhỏ còn đi chung một yêu cầu tới mức này (nginx nhận 40 MB). */
 const FORM_INLINE = 24 * 1024 * 1024;
 /**
- * Biểu mẫu có tệp lớn (gói skill, bản ghi âm…): gửi trước từng tệp trên 8 MB theo khúc rồi thay bằng mã, để cả biểu mẫu lọt
- * giới hạn mỗi yêu cầu; nhiều tệp nhỏ cộng lại quá mức đó thì phần dư cũng đi theo khúc. Máy chủ đọc lại bằng stagedForm.
+ * Biểu mẫu có tệp lớn (gói skill, bản ghi âm…): gửi trước từng tệp trên 8 MB theo khúc rồi thay bằng mã, để cả biểu
+ * mẫu lọt giới hạn mỗi yêu cầu; nhiều tệp nhỏ cộng lại quá mức đó thì phần dư cũng đi theo khúc. Máy chủ đọc lại bằng
+ * stagedForm.
  */
 export async function stageForm(fd: FormData, feature: string | null, o: BigOpts = {}): Promise<FormData> {
   let inline = 0;

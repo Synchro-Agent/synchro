@@ -84,7 +84,8 @@ try {
   for (const u of S.uploads.splice(0)) u.go();
   S.holdUploads = false;
   r = await next(n);
-  ok(r && /"type":"file_ref","id":"f\d+","name":"sau\.txt"/.test(s(r.body.messages)), "tin đã gửi còn chờ tệp: tệp vẫn tới model",
+  ok(r && /"type":"file_ref","id":"f\d+","name":"sau\.txt"/.test(s(r.body.messages)),
+    "tin đã gửi còn chờ tệp: tệp vẫn tới model",
     r?.body);
   r?.done();
 
