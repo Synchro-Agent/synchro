@@ -121,6 +121,9 @@ function nextCron(c: Cron, tz: string, after: number): number | null {
     const day = new Date(Date.UTC(now.y, now.mo, now.d + add));
     if (!c.mon.has(day.getUTCMonth() + 1) || !dayOk(c, day.getUTCDate(), day.getUTCDay())) continue;
     for (const h of c.hour) {
+      // Giờ đã qua của hôm nay thì khỏi đổi múi giờ (tốn nhất ở đây: trục giờ hỏi hàng trăm lần cho việc chạy mỗi giờ).
+      // Chừa một giờ cho đêm đổi giờ mùa hè.
+      if (!add && h < now.h - 1) continue;
       const t = localToUtc(tz, day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate(), h, c.min[0]);
       if (t > after) return t;
     }
