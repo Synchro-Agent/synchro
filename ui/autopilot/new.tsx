@@ -115,7 +115,9 @@ function Writer({ s, focus }: { s: State; focus?: boolean }) {
           if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void s.plan(); }
         }} />
       <div className="auj-wr-b">
-        <button type="button" className="btn ghost" onClick={s.manual}>{tr("Tự điền từng mục")}</button>
+        {/* Đang lên kế hoạch: tờ tự điền sẽ bị kế hoạch về sau đè mất. */}
+        <button type="button" className="btn ghost" disabled={!!s.busy} onClick={s.manual}>
+          {tr("Tự điền từng mục")}</button>
         <button type="button" className="btn dark" disabled={!s.text.trim() || !!s.busy} aria-busy={s.busy === "plan"}
           onClick={() => void s.plan()}>{s.busy === "plan"
             ? <><Spinner className="art-spin sm" />{tr("Đang đọc yêu cầu")}</> : tr("Lên kế hoạch")}</button>
