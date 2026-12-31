@@ -7,7 +7,7 @@ import { locale, tf, tr, trc } from "../i18n";
 import { Spinner } from "../spinner";
 import type { AdminTool, FollowChange, FollowSource, SpeechAdmin, SpeechAdminAction,
   ToolKey } from "../../shared/types/speechfollow";
-import { ago, fmtNum } from "./client";
+import { ago, fmtNum, reloadVoices } from "./client";
 import { Line, Option, Row, Seg, Toggle, H2 } from "./controls";
 import { reloadCatalog } from "./follow";
 import { useFrameInfo } from "./frame";
@@ -69,6 +69,8 @@ export function ChangesTool({ say }: ToolProps) {
       setD(j);
       if (a.action === "check") say(tr(j.changed ? "Đã đọc xong, có thay đổi mới" : "Không có gì mới"));
       void reloadCatalog();
+      // Máy chủ vừa đọc lại cả giọng: trang đang mở lấy luôn, không đợi vòng hỏi sau.
+      if (a.action === "check") void reloadVoices();
     } catch (e) { say((e as Error).message); } finally { setBusy(""); }
   };
   const checking = busy === "check" || !!d?.state.running;

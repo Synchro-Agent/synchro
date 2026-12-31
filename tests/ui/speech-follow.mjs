@@ -134,8 +134,13 @@ try {
     await sleep(300);
     ok(seen.some((x) => x.action === "tool" && x.id === "lipsync" && x.state === "open"), "mở công cụ cho mọi người",
       seen);
+    let asked = 0;
+    over["GET voices"] = () => { asked++; return { voices: state.voices }; };
     await lab.main();
-    ok(seen.some((x) => x.action === "check"), "Kiểm tra ngay", seen);
+    await sleep(400);
+    ok(seen.some((x) => x.action === "check") && asked === 1, "Kiểm tra ngay: giọng của trang đang mở cũng mới theo",
+      [seen, asked]);
+    delete over["GET voices"];
   });
 
   await step("9. Chép lời: gửi đủ lựa chọn, đặt tên người nói, che tên, mở lại từ Đã tạo", async () => {
