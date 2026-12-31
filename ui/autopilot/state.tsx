@@ -1,7 +1,7 @@
 "use client";
 // Lý do lỗi và trạng thái việc của Autopilot.
 import { isForeign } from "../../shared/chaterror";
-import { failInfo, failLine } from "../../shared/taskerr";
+import { failInfo, failLine, rawCode } from "../../shared/taskerr";
 import { getLang, tr, trKey } from "../i18n";
 import { useApp } from "../store";
 import type { Task } from "./types";
@@ -11,8 +11,8 @@ export const noticeText = (x: { kind?: string }, s: string) => (x.kind === "noti
 // Đoạn nhiều câu dịch từng câu (từ điển tra theo cả câu), rồi ghép lại bằng một khoảng trắng.
 export const trs = (...l: string[]) => l.map((x) => tr(x)).join(" ");
 // Lỗi nguyên văn tiếng Anh của hãng trên giao diện tiếng Việt (hay ngược lại): câu chung, nguyên văn để ở phần chi tiết
-// (như thẻ lỗi của chat).
-export const foreign = (s: string) => isForeign(s, tr(s), getLang());
+// (như thẻ lỗi của chat). Mã máy ("529 overloaded_error: …") thì ngôn ngữ nào cũng không phải câu cho người đọc.
+export const foreign = (s: string) => rawCode(s) || isForeign(s, tr(s), getLang());
 /** Lý do lỗi một dòng cho dòng kết quả (đã dịch). */
 export const failReason = (raw?: string) => failLine(tr(failInfo(raw, foreign).text));
 /** Gói bị hãng từ chối đăng nhập: mở đúng chỗ đăng nhập lại. */

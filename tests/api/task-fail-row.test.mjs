@@ -22,6 +22,10 @@ ok(info.detail?.includes("TypeError") && !/TypeError/.test(info.text), "lỗi l�
 ok(T.failInfo("Credit balance is too low", (s) => E.isForeign(s, s, "vi")).text === E.FOREIGN_ERR, "lỗi tiếng Anh của hãng trên giao diện tiếng Việt: câu chung");
 for (const raw of ["fetch failed", "spawn claude ENOENT", "", "CLI killed by SIGKILL", "TypeError: x"])
   ok(!/[ăâđêôơư]/i.test(T.failLine(en(T.failInfo(raw).text))), `có bản tiếng Anh: ${raw || "(trống)"}`, en(T.failInfo(raw).text));
+for (const raw of ["529 overloaded_error: Overloaded.", "API: rate_limit_error", "503 Service Unavailable"])
+  ok(T.rawCode(raw), "mã máy không làm tiêu đề, kể cả trên giao diện tiếng Anh: " + raw);
+for (const s of ["Credit balance is too low", quota, "The model stopped after 529 steps."])
+  ok(!T.rawCode(s), "câu đọc được thì giữ: " + s);
 
 console.log("2. Kết quả đang mở: khi nào có nút Chạy lại");
 // Lần chưa xong nào còn cần người dùng thì máy chủ quyết (stuckRuns, tests/api/autopilot-needs.test.mjs).

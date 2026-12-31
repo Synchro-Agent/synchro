@@ -203,7 +203,7 @@
   .auj-ops button{align-items:center;min-height:44px}
   .auj-chs button{height:40px;padding:0 14px}
   .auj-kv{grid-template-columns:112px minmax(0,1fr)}
-  .auj-ask .au-tx b{white-space:normal;text-wrap:pretty}
+  .auj-ask .au-tx b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal}
   .auj-kv dd:has(.auj-chs){padding:2px 0}
   .auj-trust>button{min-height:50px}
   .auj-tt{padding:8px 0;line-height:20px;white-space:normal}

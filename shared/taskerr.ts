@@ -13,6 +13,9 @@ export const NO_REASON = "Lần chạy này không hoàn thành nhưng không gh
 /** Lỗi thô của lần chạy → câu người dùng đọc được (cùng cách thẻ lỗi của chat) và lỗi thô để ở phần chi tiết. */
 export const failInfo = (raw: string | undefined, foreign?: (s: string) => boolean): ChatErr => ((raw ?? "").trim() ? chatError(raw, foreign) : { text: NO_REASON });
 
+/** Lỗi thô của máy: mở đầu bằng mã trạng thái HTTP hay mang tên lỗi kiểu overloaded_error. */
+export const rawCode = (s: string) => /^\s*[45]\d\d\b|\b[a-z]+(?:_[a-z]+)*_error\b/.test(s);
+
 /** Một dòng lý do cho dòng kết quả của Autopilot: câu đầu của lời giải thích (đã dịch), tối đa max ký tự. */
 export function failLine(text: string, max = 120): string {
   const t = text.replace(/\s+/g, " ").trim();
