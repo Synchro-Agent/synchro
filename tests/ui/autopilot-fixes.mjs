@@ -136,7 +136,8 @@ async function emptyDate() {
 async function stopRunning() {
   console.log("Dừng và xóa việc đang chạy");
   const make = () => api("/api/tasks", { title: LONG, prompt: "#streamslow Viết thật dài về lịch sử Hà Nội.",
-    schedule: { kind: "once", tz: "Asia/Ho_Chi_Minh" } });
+    // Chỉ model qua khóa API mới chảy chậm; Tự động có thể chọn gói giả lập, xong trong một giây.
+    model: "anthropic/claude-haiku-5-5", schedule: { kind: "once", tz: "Asia/Ho_Chi_Minh" } });
   const running = async () => {
     for (let i = 0; i < 60; i++) {
       const j = (await jobs(LONG))[0];
@@ -199,9 +200,9 @@ async function faked() {
     "GET /api/tasks": (j) => ({ ...j, tasks: [${JSON.stringify(TASK)}] }),
     "PATCH /api/tasks/gia": () => { window.__sent = true; return { task: ${JSON.stringify(TASK)} }; },
     "GET /api/autopilot": (j) => ({ ...j, items: [${JSON.stringify(ITEM)}], stuck: [], more: false }),
-    "GET /api/autopilot/proposals": (j) => ({ ...j, proposals: [${JSON.stringify(PROP)}] }),
-    "POST /api/autopilot/proposals": () => ({ proposal: { ...${JSON.stringify(PROP)}, status: "failed",
-      result: "Không có ghi chú này." } }),
+    "GET /api/autopilot/proposals": (j) => ({ ...j, proposals: [window.__told ?? ${JSON.stringify(PROP)}] }),
+    "POST /api/autopilot/proposals": () => ({ proposal: window.__told = { ...${JSON.stringify(PROP)},
+      status: "failed", decidedAt: Date.now(), result: "Không có ghi chú này." } }),
     "POST /api/tasks/plan": () => ({ model: null, plan: { title: "Nhắc họp", prompt: "Nhắc họp.", browser: "auto",
       schedule: { kind: "once", at: "", tz: "Asia/Ho_Chi_Minh" }, engine: "chat", approvals: [], needs: [] } }),
   }`);
