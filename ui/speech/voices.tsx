@@ -106,8 +106,8 @@ const pitchOf = (s: StrokeVoice["stroke"]) => {
   return n < 33 ? trc("Trầm", "Speech") : n < 66 ? "Vừa" : "Cao";
 };
 function Facts({ v, lib, kept, say, admin, canDel, onDelete, onRemix }: {
-  v: Voice; lib: boolean; kept: boolean; say: (m: string) => void; admin: boolean; canDel: boolean; onDelete: () => void;
-    onRemix?: () => void;
+  v: Voice; lib: boolean; kept: boolean; say: (m: string) => void; admin: boolean; canDel: boolean;
+  onDelete: () => void; onRemix?: () => void;
 }) {
   const own = admin && !!v.holder && v.holder !== "purge";
   return (
