@@ -92,10 +92,11 @@ export function saveArtifact(uid: string, conv: string, a: ArtInput, opts?: { ma
   d.prepare("DELETE FROM artifacts_gone WHERE user_id = ? AND conv = ? AND ident = ?").run(uid, conv, a.ident);
   return addArtifact(uid, conv, a, [{ content: a.content, at: now }]);
 }
+const countArts = (uid: string) =>
+  (init().prepare("SELECT COUNT(*) AS n FROM artifacts WHERE user_id = ?").get(uid) as { n: number }).n;
 function addArtifact(uid: string, conv: string, a: ArtInput, versions: ArtVersion[]): string {
   const d = init();
-  const n = (d.prepare("SELECT COUNT(*) AS n FROM artifacts WHERE user_id = ?").get(uid) as { n: number }).n;
-  if (n >= ART_LIMITS.perUser) {
+  if (countArts(uid) >= ART_LIMITS.perUser) {
     const old = d.prepare("SELECT id FROM artifacts WHERE user_id = ? ORDER BY updated_at ASC LIMIT 1").get(uid) as { id: string } | undefined;
     if (old) d.prepare("DELETE FROM artifacts WHERE id = ?").run(old.id);
   }
@@ -121,6 +122,8 @@ export function fillArtifact(uid: string, conv: string, a: ArtInput, versions: A
   if (!cur && (d.prepare("SELECT 1 FROM artifacts_gone WHERE user_id = ? AND conv = ? AND ident = ?")
     .get(uid, conv, a.ident) || d.prepare(`SELECT 1 FROM artifacts WHERE user_id = ? AND ident = ?
       AND json_extract(versions, '$[#-1].content') = ? LIMIT 1`).get(uid, a.ident, last.content))) return false;
+  // Trang đã đầy: thêm một artifact cũ là đẩy một cái đang có (thường mới hơn) ra khỏi trang.
+  if (!cur && countArts(uid) >= ART_LIMITS.perUser) return false;
   const put = (cur ? [last] : versions).slice(-ART_LIMITS.versions);
   const size = put.reduce((n, v) => n + v.content.length, 0), used = artBytes(uid);
   needDisk();
