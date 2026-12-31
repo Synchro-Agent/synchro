@@ -35,7 +35,7 @@ html[data-theme=dark] .au{--au-solid:color-mix(in srgb,var(--ds-plate) 96%,var(-
 .au-find input{flex:1;min-width:0;border:0;outline:0;background:none;color:var(--ds-ink);font:inherit}
 .au-find:focus-within{box-shadow:inset 0 0 0 1px var(--ds-line-2)}
 .au-find .icon-btn{flex:none;width:28px;height:28px}
-.au-top>.icon-btn{margin-right:-10px}
+.au-top>.icon-btn{width:var(--ds-h);height:var(--ds-h);margin-right:-10px}
 
 /* Dải nhắc (xác minh email, mất mạng) là một thẻ riêng, không dính vào tấm kính như một mảng xám vuông. */
 .au>.verify-banner{flex:none;margin:0 0 10px;padding:6px 8px 6px 20px;border:0;border-radius:var(--r-plate)}
