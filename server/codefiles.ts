@@ -24,6 +24,16 @@ const hash = (x) => crypto.createHash("sha256").update(x).digest("hex").slice(0,
 const binary = (x) => x.subarray(0, 8000).includes(0);
 const load = () => { try { return fs.readFileSync(p); } catch (e) { if (e.code === "ENOENT") return null; throw e; } };
 const inRoot = (x) => x.startsWith(root + path.sep);
+// Repo lấy về có thể mang sẵn liên kết trỏ ra ngoài: xét đường thật, của chính nó hay của thư mục gần nhất đã có.
+function outside(x) {
+  const top = fs.realpathSync(root);
+  for (let at = x; ; at = path.dirname(at)) {
+    try {
+      const to = fs.realpathSync(at);
+      return to !== top && !to.startsWith(top + path.sep);
+    } catch (e) { if (e.code !== "ENOENT") throw e; }
+  }
+}
 const fold = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D")
   .toLowerCase();
 const gz = (x) => zlib.gzipSync(x).toString("base64");
@@ -70,6 +80,9 @@ function tree() {
 }
 try {
   if (p !== root && !inRoot(p)) fail("Đường dẫn nằm ngoài thư mục làm việc");
+  // Chuyển một liên kết thì chính nó đổi chỗ, nơi nó trỏ tới còn nguyên: chỉ xét thư mục chứa nó.
+  const at = op === "move" ? path.dirname(p) : p;
+  if (["save", "new", "move", "untag"].includes(op) && outside(at)) fail("Tệp này nối tới nơi ngoài thư mục làm việc");
   if (op === "read") {
     if (fs.statSync(p).isDirectory()) fail("Đây là thư mục");
     out(view(fs.readFileSync(p), Number(a)));
@@ -90,6 +103,7 @@ try {
   } else if (op === "move") {
     const to = path.resolve(root, a);
     if (p === root || !inRoot(to)) fail("Đích nằm ngoài thư mục làm việc");
+    if (outside(path.dirname(to))) fail("Đích nằm ngoài thư mục làm việc");
     if (to === p || to.startsWith(p + path.sep)) fail("Không chuyển được một thư mục vào chính nó");
     // Chỉ đổi hoa / thường: trên ổ không phân biệt hoa thường thì "đích đã có" chính là tệp này.
     const same = fs.existsSync(to) && fs.statSync(to).ino === fs.statSync(p).ino;

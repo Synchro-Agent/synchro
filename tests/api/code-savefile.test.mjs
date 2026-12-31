@@ -59,5 +59,23 @@ ok(s.get("chạy.sh") === "mới" && inode() !== was, "bản mới thế chỗ m
 ok(/^lrwx/.test(s.sh("ls -l nối")) && /^-rwxr-xr-x/.test(s.sh("ls -l 'chạy.sh'")), "liên kết và quyền chạy còn nguyên",
   s.sh("ls -l"));
 ok(!s.sh("ls -A").includes(".tmp"), "không để lại tệp tạm", s.sh("ls -A"));
+console.log("Liên kết trỏ ra ngoài thư mục phiên: không ghi theo");
+const far = lab.session(202);
+far.put("giữ.txt", "nguyên");
+s.sh("ln -s ../s202 ra && ln -s ../s202/giữ.txt ra.txt && ln -s ../s202/chưa-có.txt treo.txt");
+const out = [
+  ["lưu qua tệp", () => F.saveFile(U, D, "ra.txt", "x")],
+  ["lưu qua thư mục", () => F.saveFile(U, D, "ra/giữ.txt", "x")],
+  ["tạo mới", () => F.newPath(U, D, "ra/mới.txt", false)],
+  ["chuyển ra", () => F.movePath(U, D, "ghi.md", "ra/ghi.md")],
+  ["chuyển vào", () => F.movePath(U, D, "ra/giữ.txt", "lấy.txt")],
+  ["điền khóa", () => F.untagFile(U, D, "ra.txt", {})],
+  ["tải lên", () => F.uploadFile(U, D, "ra", "lên.txt", Buffer.from("x"))],
+];
+for (const [name, p] of out) ok((await fails(p()))?.status === 400, `${name}: bị từ chối`);
+ok(far.sh("ls -A").trim() === "giữ.txt" && far.get("giữ.txt") === "nguyên", "nơi ngoài không đổi gì", far.sh("ls -A"));
+await F.saveFile(U, D, "treo.txt", "trong");
+ok(far.get("chưa-có.txt") === null && s.get("treo.txt") === "trong", "liên kết treo: ghi ngay tại chỗ, không ra ngoài");
+ok((await F.movePath(U, D, "ra.txt", "nối-khác.txt")).ok, "đổi tên chính liên kết thì được");
 lab.close();
 end();
