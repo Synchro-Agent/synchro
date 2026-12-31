@@ -123,13 +123,12 @@ export function pairDevice(
 // Nonce đã dùng trong 2 phút gần đây: chữ ký kết nối chép lại không dùng được lần hai.
 const nonces = ((globalThis as { __synchroDeskNonces?: Map<string, number> }).__synchroDeskNonces ??= new Map());
 
-/** Máy Mac xin vé kết nối bằng chữ ký Ed25519 (không cần cookie). */
-export function connectDevice(req: Request, b: { deviceId?: unknown; ts?: unknown; nonce?: unknown; sig?: unknown }) {
-  if (!desktopConfigured()) throw new AuthError("Máy chủ Synchro này chưa bật Synchro Desktop.", 501);
+/** Thiết bị và tài khoản của một yêu cầu app ký bằng khóa riêng của máy (không cookie). message: chuỗi app đã ký. */
+export function signedDevice(
+  b: { deviceId?: unknown; ts?: unknown; nonce?: unknown; sig?: unknown },
+  message: (id: string, ts: number, nonce: string) => string,
+) {
   const id = String(b.deviceId ?? "");
-  // Mỗi lần nối lại (ngủ dậy, đổi mạng) xin một vé; giới hạn chặn kẻ dò chữ ký theo IP hay theo một máy.
-  limit(`desk-connect:${clientIp(req)}`, 30, 10 * 60_000);
-  limit(`desk-connect-d:${id.slice(0, 64)}`, 30, 10 * 60_000);
   const ts = Number(b.ts);
   const nonce = String(b.nonce ?? "");
   if (!/^dk_[\w-]{10,40}$/.test(id) || !/^[\w-]{8,64}$/.test(nonce)) throw new AuthError("Yêu cầu không hợp lệ.", 400);
@@ -145,7 +144,7 @@ export function connectDevice(req: Request, b: { deviceId?: unknown; ts?: unknow
   try {
     ok = crypto.verify(
       null,
-      Buffer.from(connectMessage(id, ts, nonce)),
+      Buffer.from(message(id, ts, nonce)),
       edKey(r.pubkey),
       Buffer.from(String(b.sig ?? ""), "base64url"),
     );
@@ -159,8 +158,19 @@ export function connectDevice(req: Request, b: { deviceId?: unknown; ts?: unknow
   const user = getUser(r.user_id);
   if (!user || user.status !== "active") throw new AuthError("Tài khoản không còn dùng được.", 401);
   if (!can(user, "desktop")) throw new AuthError(DESKTOP_LOCKED, 403);
+  return { id, user };
+}
+
+/** Máy Mac xin vé kết nối bằng chữ ký Ed25519 (không cần cookie). */
+export function connectDevice(req: Request, b: { deviceId?: unknown; ts?: unknown; nonce?: unknown; sig?: unknown }) {
+  if (!desktopConfigured()) throw new AuthError("Máy chủ Synchro này chưa bật Synchro Desktop.", 501);
+  const id = String(b.deviceId ?? "");
+  // Mỗi lần nối lại (ngủ dậy, đổi mạng) xin một vé; giới hạn chặn kẻ dò chữ ký theo IP hay theo một máy.
+  limit(`desk-connect:${clientIp(req)}`, 30, 10 * 60_000);
+  limit(`desk-connect-d:${id.slice(0, 64)}`, 30, 10 * 60_000);
+  const { user } = signedDevice(b, connectMessage);
   // iat lưu ở last_seen: tiến trình Next nào cũng tính lại được callKey của kết nối hiện tại.
-  const iat = now;
+  const iat = Date.now();
   db().prepare("UPDATE desktop_devices SET last_seen = ? WHERE id = ?").run(iat, id);
   return {
     url: ticket(req, user.id, id, "desk"),
