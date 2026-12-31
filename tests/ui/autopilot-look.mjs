@@ -157,6 +157,8 @@ function world(kind = "") {
       ? SC.nextRun(s, NOW) : null, last: last ? { run: last.run, at: last.at, status: last.status, chat: 7 } : null });
   }
   if (seed.length > 10) w.items.push({ ...NOTICE });
+  if (kind === "notice") w.items = [{ ...NOTICE, run: "n2", at: clock(), title: "Đã cập nhật CLI",
+    text: "Kết quả lần cập nhật CLI bạn vừa chạy:\n\n- **Codex** đã cập nhật lên bản mới." }];
   w.items.sort((a, b) => b.at - a.at);
   return w;
 }
@@ -684,6 +686,12 @@ async function plain() {
   const st = await t.ev(`[document.querySelectorAll(".au-st .btn").length, document.querySelectorAll(".au-read").length,
     document.querySelector(".au-st b")?.textContent]`);
   ok(st[0] === 1 && st[1] === 0, "không tải được gì: một lời, một nút Thử lại, không cột trống", st);
+
+  await open({ demo: "notice" });
+  const day = await t.ev(`[document.querySelector("section>.au-gr")?.textContent,
+    document.querySelector('[data-k="n2"] .au-tx>span')?.textContent]`);
+  ok(J(day) === J(["Hôm nay", "Codex đã cập nhật lên bản mới."]),
+    "ngày chỉ có thông báo: không nói đã chạy, dòng dưới là nội dung chứ không phải câu dẫn", day);
 
   await open();
   await jobs();

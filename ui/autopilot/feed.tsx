@@ -48,13 +48,22 @@ type Open = (s: NonNullable<Sel>, key: boolean) => void;
 const Head = ({ children, side }: { children: ReactNode; side?: ReactNode }) => (
   <h3 className="au-gr"><span>{children}</span>{side}</h3>);
 
+/** Dòng dưới của thông báo: câu đầu có nội dung. Câu dẫn kết bằng dấu hai chấm thì lấy dòng ngay sau nó. */
+export const gist = (s: string) => {
+  const l = s.split("\n").map((x) => x.replace(/^\s*[-*•]\s+/, "").replace(/\*\*/g, "").trim()).filter(Boolean);
+  return l.find((x) => !x.endsWith(":")) ?? l[0] ?? "";
+};
+/** Đầu mục của một ngày. Hôm nay mới chỉ có thông báo thì không nói là đã chạy. */
+const dayHead = (d: Day) => (d.day === dayOf(Date.now()) && d.rows.some(({ x }) => x.kind !== "notice")
+  ? tr("Đã chạy hôm nay") : dayName(d.day));
+
 /** now: chỉ dòng đang chạy cần, để số phút tự tăng. */
 const Row = memo(function Row({ x, n, on, now, pick, picked, onOpen }: {
   x: Item; n: number; on: boolean; now: number; pick: boolean; picked: boolean;
   onOpen: (x: Item, e: React.MouseEvent) => void;
 }) {
   const live = x.status === "running", unread = !x.read && !live, notice = x.kind === "notice";
-  const under = live ? "" : notice ? noticeText(x, x.text).split("\n")[0] : x.title;
+  const under = live ? "" : notice ? gist(noticeText(x, x.text)) : x.title;
   return <button type="button" className={`au-row${on ? " on" : ""}${unread ? " new" : ""}${under ? "" : " one"}`}
     data-k={x.run} data-go={`run:${x.run}`} data-j={x.task || undefined} aria-current={on || undefined}
     aria-pressed={pick ? picked : undefined} disabled={pick && live} onClick={(e) => onOpen(x, e)}>
@@ -140,7 +149,7 @@ export function Feed(o: {
         <button type="button" className="au-lk" onClick={o.onClear}>{trc("Bỏ lọc", "autopilot")}</button>
         {o.tools}</>}><span data-notr>{name}</span></Head>}
       {days.map((d, i) => <section key={d.day}><Head side={!i && !name && o.tools}>
-        {d.day === dayOf(Date.now()) ? tr("Đã chạy hôm nay") : dayName(d.day)}</Head>{d.rows.map(row)}</section>)}
+        {dayHead(d)}</Head>{d.rows.map(row)}</section>)}
       {!days.length && !name && !only && <Head side={o.tools}>{tr("Đã chạy hôm nay")}</Head>}
       {!days.length && !live.length && only && !(needs.length && !name) && <Empty />}
       {o.older && <button type="button" className="btn au-old" disabled={o.olderBusy} aria-busy={o.olderBusy}
