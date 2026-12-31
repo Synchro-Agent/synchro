@@ -1689,7 +1689,6 @@ addNew(VI2EN, {
   "Cần duyệt": "To approve", "Việc tự động": "Automations", "Thứ Hai – thứ Sáu lúc": "Monday – Friday at", "Mọi việc": "All automations",
   "Giao một việc ở ô phía trên (ví dụ giá cổ phiếu mỗi sáng, repo GitHub hay mỗi ngày). Synchro tự chạy và gửi kết quả vào đây.": "Hand off a job in the box above (e.g. stock prices every morning, great GitHub repos every day). Synchro runs it and sends the results here.",
   "đề xuất": "proposals",
-  "Chưa có việc tự động nào": "No automations yet",
   "đang chờ Chrome": "waiting for Chrome", "Lần gần nhất": "Last run", "chờ duyệt": "to approve",
   "Giá cổ phiếu mỗi sáng": "Stock prices every morning", "Bản tin AI buổi sáng": "Morning AI briefing", "Theo dõi giá sản phẩm": "Track a product's price",
   "Trình duyệt của Synchro": "Synchro's browser", "Chrome của bạn": "Your Chrome",

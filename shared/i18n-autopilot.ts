@@ -2,6 +2,8 @@
 // trong khung đọc ở i18n-autopilot-job.ts. Khóa có ‹autopilot› là chữ đã có nghĩa khác ở nơi khác của Synchro.
 export const AUTOP_VI2EN: Record<string, string> = {
   // Đầu trang
+  "Chưa có việc nào ‹autopilot›": "No jobs yet",
+  "Bấm Việc mới để giao việc đầu tiên. ‹autopilot›": "Press New job to give Synchro its first one.",
   "Mọi việc ‹autopilot›": "All jobs", "Tên việc hay nội dung kết quả": "Job name or result text",
   "{n} việc chờ bạn": "{n} thing needs you|{n} things need you", "Không có gì chờ bạn": "Nothing needs you",
   "Hôm nay {n} lần xong": "{n} run finished today|{n} runs finished today", ", {b} lần chưa xong": ", {b} did not",

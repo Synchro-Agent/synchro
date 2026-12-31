@@ -269,7 +269,8 @@ export function AutopilotPage({ say, onOpenChat, workbar, lead, notice, sideOpen
                 ? tasks.length ? <Board tasks={jobs} needs={needs} view={ap.view.data} now={now} range={range}
                   wide={wide} bulk={bulkJobs} sel={shownJob} onFlip={flip}
                   onOpen={openJob} />
-                  : <div className="au-st"><b>{tr("Chưa có việc tự động nào")}</b></div>
+                  : <div className="au-st"><b>{trc("Chưa có việc nào", "autopilot")}</b>
+                    <p>{trc("Bấm Việc mới để giao việc đầu tiên.", "autopilot")}</p></div>
                 : ap.tasks.err ? <Failed title={tr("Chưa tải được danh sách việc")} retry={() => void ap.load()} />
                   : <Skeleton n={11} />)
                 : filter === "decided" ? <Decided list={decided} sel={opened?.k === "need" ? opened.id : ""} onOpen={go}
