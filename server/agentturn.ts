@@ -35,6 +35,7 @@ import { cloudReader, codeTeam, missingPatches, readOnlyMode } from "./agentteam
 import { finishState, projectRules, stopState, withTeam } from "./orchestra";
 import { followupBlock } from "./chat/clisteer";
 import { answer, localPage } from "./approvals";
+import { fetchesWeb } from "./readcmd";
 import { macSystem, macTools, type MacTarget } from "./desktop/codeturn";
 import { machineFor } from "./agentmachine";
 import { ORCH_LOG_MAX, type OrchState } from "../shared/orchestra";
@@ -280,7 +281,15 @@ export async function runAgentTurn(o: {
       gateExtra: (name, input) => machine.chromeGate(name, input, bctx),
     });
     // Trang web ngoài vừa mở có thể chứa lời dặn nhắm vào model: đánh dấu phiên trước khi model đọc kết quả.
-    const gate1 = { ...gate0, seen: (url?: string) => { gate0.seen(url); if (url && !localPage(url)) pow.taint(url); } };
+    // Lệnh trong workspace tải nội dung từ mạng cũng vậy: cùng phiên có thể có Chrome và công cụ của máy Mac.
+    const gate1: typeof gate0 = {
+      check: async (name, input) => {
+        const no = await gate0.check(name, input);
+        if (!no && name === "bash" && fetchesWeb(String(input.command ?? ""))) pow.taint("lệnh tải nội dung từ mạng");
+        return no;
+      },
+      seen: (url) => { gate0.seen(url); if (url && !localPage(url)) pow.taint(url); },
+    };
     const gate = mac ? mac.gate(gate1) : machine.gate(snap ? snap.guard(gate1) : gate1);
     let msgs = o.messages.slice(-30);
     const ask = agentAsk(msgs, (o.files ?? []).length, mediaOf(o.files));

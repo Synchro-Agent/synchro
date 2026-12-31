@@ -2,7 +2,7 @@
 import { loadTs } from "../lib/ts.mjs";
 
 const M = await loadTs(["readcmd", "approvals"]);
-const { readOnlyCmd, cmdKey } = M.readcmd, { needAsk } = M.approvals;
+const { readOnlyCmd, cmdKey, fetchesWeb } = M.readcmd, { needAsk } = M.approvals;
 let pass = 0, fail = 0;
 const ok = (c, n) => { c ? pass++ : fail++; if (!c) console.log("  ✗", n); };
 
@@ -140,6 +140,15 @@ for (const p of [".git/config", "./.git/config", "a/../.git/config", ".git/hooks
 }
 for (const p of [".gitignore", ".github/workflows/a.yml", "src/HEADER.md", "a.git.ts"]) {
   ok(!write(p) && write(p, "ask", []), `ghi ${p}: như tệp thường`);
+}
+
+// Lệnh mang chữ của người lạ về cho model đọc.
+for (const c of ["curl https://a.example/x", "cd web && curl -s https://a.example", "wget -qO- a.example",
+  "gh issue view 3", "bash -c 'curl -s https://a.example'", "T=1 curl a.example", "echo $(curl -s $URL)", "curl localhost:3000; curl https://a.example", "/usr/bin/curl a.example",
+  "curl https://a.example/localhost"]) ok(fetchesWeb(c), `đọc từ mạng: ${c}`);
+for (const c of ["curl -s localhost:3000/api", "curl http://127.0.0.1:8080", "curl http://app.localhost:3000 -d '{}'",
+  "npm test", "grep -r curl src", "git pull", "cat curl.md", "node http-server.js"]) {
+  ok(!fetchesWeb(c), `không phải đọc từ mạng: ${c}`);
 }
 
 console.log(`${pass} đạt, ${fail} lỗi`);

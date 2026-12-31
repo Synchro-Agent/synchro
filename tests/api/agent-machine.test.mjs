@@ -149,6 +149,18 @@ console.log("\n4. Sau khi đọc nội dung bên ngoài");
   mac({ full: true });
   x = await go("505", CLICK, "ask", { ...app, body: FREE });
   ok(!x.asks.length && x.web.includes("click"), "máy Mac đã bật Toàn quyền: không hỏi", x);
+  mac();
+  for (const [sid, command, n] of [["507", "curl -s https://vi-du.test/", 1], ["508", "curl -s localhost:3000", 0]]) {
+    const body = { ...FREE, perm: { mode: "auto", allow: [] } };
+    await L.turn({ sid, text: tool("bash", { command, description: "tải" }), body, ...app });
+    live.calls.length = 0;
+    await L.turn({ sid, text: tool("mac_notes", { op: "list" }), body, ...app });
+    const r = await L.turn({ sid, text: CLICK, body, on: yes, ...app });
+    ok(r.of("ask").length === n && !!live.calls[0]?.taint === !!n,
+      `${command}: ${n ? "Chrome hỏi lại, máy Mac biết là đã đọc nội dung ngoài" : "không tính là nội dung ngoài"}`,
+      [r.of("ask"), live.calls]);
+  }
+  mac({ full: true });
   const C = L.m["server/connectors"];
   const probe = new C.ConnectorSession(uid, { pol: L.m["shared/catalog"].FULL_CONN });
   const fq = (n) => probe.tools.find((k) => k.fq.endsWith(n)).fq;
