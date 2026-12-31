@@ -27,7 +27,7 @@ const NAMES: [SendKey, RegExp][] = [
   ["body", new RegExp("^(body|html_?body|text_?body|message|message_?(body|text)|text|content|markdown(_text)?|html"
     + "|comment|commentary|description|caption|status|tweet|note)$")],
   ["files", /^(attachments?|attachment_?(url|id)s?|files?|file_?(url|path|id)s?|media(_?(url|id)s?)?|images?)$/],
-  ["when", /^(start|end|start_?(time|date|datetime)|end_?(time|date|datetime)|event_?duration.*|due_?(date|on)|time_?zone)$/],
+  ["when", /^((start|end)(_?(time|date|datetime))?|event_?duration.*|due_?(date|on)|time_?zone)$/],
 ];
 const ORDER = ["to", "cc", "bcc", "subject", "when", "body", "files", ""];
 const obj = (v: unknown): Rec | null => (v && typeof v === "object" && !Array.isArray(v) ? (v as Rec) : null);

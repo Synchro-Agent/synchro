@@ -1,5 +1,5 @@
-// Chạy một lời gọi mà khóa gửi của Autopilot đã giữ (sendlock.ts), sau khi người dùng bấm Gửi. Không có model nào ở đây:
-// tham số lấy từ mục đã duyệt (hay bản người dùng vừa sửa), gọi đúng một lần, không tự gọi lại.
+// Chạy một lời gọi mà khóa gửi của Autopilot đã giữ (sendlock.ts), sau khi người dùng bấm Gửi. Không có model nào ở
+// đây: tham số lấy từ mục đã duyệt (hay bản người dùng vừa sửa), gọi đúng một lần, không tự gọi lại.
 import "server-only";
 import { AuthError, permsOf, type UserRow } from "./authstore";
 import { capsState } from "./caps";
@@ -22,7 +22,8 @@ const isObj = (x: unknown): x is R => !!x && typeof x === "object" && !Array.isA
 const kind = (v: unknown) => (Array.isArray(v) ? "array" : v === null ? "null" : typeof v);
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 const MAX_INPUT = 100_000;
-const AS_IS = "Chỉ sửa được nội dung gửi, không đổi được công cụ hay tài khoản. Muốn khác thì bấm Bỏ rồi giao lại việc.";
+const AS_IS =
+  "Chỉ sửa được nội dung gửi, không đổi được công cụ hay tài khoản. Muốn khác thì bấm Bỏ rồi giao lại việc.";
 
 /** Tham số người dùng vừa sửa. Sửa nội dung thì được, đổi sang thao tác hay ứng dụng khác thì không: thứ được duyệt là
  *  thao tác đang hiện trên màn hình. */
@@ -55,7 +56,9 @@ export function prepareHeld(user: UserRow, call: HeldCall, edit: unknown): HeldC
     try {
       const ct = sess.get(call.tool);
       if (!ct) throw new TaskError("Công cụ này không còn (connector đã gỡ hoặc tắt).", 410);
-      if (sess.perm(call.tool, input) === "block") throw new TaskError("Bạn đã chặn công cụ này trong Connectors.", 403);
+      if (sess.perm(call.tool, input) === "block") {
+        throw new TaskError("Bạn đã chặn công cụ này trong Connectors.", 403);
+      }
       const schema = ct.tool.inputSchema ?? {};
       const bad = edit === undefined ? [] : validateArgs(schema, coerceArgs(schema, input));
       if (bad.length) throw new TaskError(`Chưa gửi được: ${bad.slice(0, 5).join("; ")}`);

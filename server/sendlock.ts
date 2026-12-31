@@ -65,7 +65,8 @@ const LOOK = new Set([
 ]);
 const opens = (url: unknown) => typeof url !== "string" || !url.trim() || !/^\s*[a-z][a-z0-9+.-]*:/i.test(url)
   || /^\s*(https?:|about:blank\s*$)/i.test(url) || /^\s*(localhost|[\w-]+(\.[\w-]+)+):\d+(\/|\s*$)/i.test(url);
-const looks = (action: string, a: R) => LOOK.has(action) && opens(a.url) && !(action === "dialog" && a.accept !== false);
+const looks = (action: string, a: R) =>
+  LOOK.has(action) && opens(a.url) && !(action === "dialog" && a.accept !== false);
 const stepsOf = (name: string, input: R): { action: string; a: R }[] => {
   if (name !== "browser_batch") return [{ action: name.slice("browser_".length), a: input }];
   return Array.isArray(input.actions) ? input.actions.map((x) => {
@@ -107,8 +108,8 @@ export async function holdBrowser(uid: string, t: Pick<TaskCtx, "id">, name: str
 }
 
 // ---------------------------------------------------------------- máy Mac của người dùng
-// Danh sách đóng: chỉ những công cụ có sẵn chắc chắn không gửi gì. Lệnh shell, điều khiển màn hình, AppleScript, máy chủ
-// MCP cục bộ và công cụ thêm sau này đều phải chờ duyệt.
+// Danh sách đóng: chỉ những công cụ có sẵn chắc chắn không gửi gì. Lệnh shell, điều khiển màn hình, AppleScript, máy
+// chủ MCP cục bộ và công cụ thêm sau này đều phải chờ duyệt.
 const DESK_OK = new Set([
   "fs_list", "fs_read", "fs_search", "fs_write", "fs_edit", "fs_move", "fs_delete", "fs_convert", "shell_read",
   "shell_tabs", "shell_hosts", "shell_kill", "localmcp_find", "mac_spotlight", "mac_photos", "mac_music", "mac_notes",
@@ -123,8 +124,8 @@ export const deskSafe = (name: string, input: R) =>
 
 // ---------------------------------------------------------------- Levitate chạy nền
 /** Lệnh, đẩy code, mở pull request của việc chạy bằng Levitate. null: được làm. Lệnh trong workspace có mạng và chạy
- *  được chương trình bất kỳ, nên chỉ lệnh chắc chắn chỉ đọc được chạy ngay. Việc không bị khóa vẫn dừng ở đây khi chế độ
- *  quyền của Levitate bảo phải hỏi, như từ trước tới nay. */
+ *  được chương trình bất kỳ, nên chỉ lệnh chắc chắn chỉ đọc được chạy ngay. Việc không bị khóa vẫn dừng ở đây khi chế
+ *  độ quyền của Levitate bảo phải hỏi, như từ trước tới nay. */
 async function holdCode(uid: string, t: Pick<TaskCtx, "id">, sid: string, perm: Perm, name: string, input: R):
 Promise<string | null> {
   const git = name === "git_push" || name === "create_pull_request";

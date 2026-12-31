@@ -1,6 +1,6 @@
 "use client";
-// Một lời gọi đang bị khóa gửi giữ lại: gửi cho ai, tiêu đề, nội dung, tệp kèm; sửa ngay tại chỗ. Máy chủ gửi đúng những
-// gì hiện ở đây.
+// Một lời gọi đang bị khóa gửi giữ lại: gửi cho ai, tiêu đề, nội dung, tệp kèm; sửa ngay tại chỗ. Máy chủ gửi đúng
+// những gì hiện ở đây.
 import { Fragment, type ReactNode } from "react";
 import { sendParts, withField, type HeldCall, type SendField } from "../../shared/sendcard";
 import { tf, tr, trc } from "../i18n";

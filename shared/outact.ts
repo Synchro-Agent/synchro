@@ -8,7 +8,8 @@ export const actWords = (s: string): string[] =>
 
 const MAKE = new Set(["CREATE", "UPDATE", "SAVE", "WRITE", "MAKE", "ADD", "EDIT", "COMPOSE", "PREPARE", "DRAFT"]);
 const OUT = new Set([
-  "SEND", "SENT", "SHARE", "PUBLISH", "POST", "FORWARD", "SUBMIT", "SCHEDULE", "DELIVER", "DISPATCH", "NOTIFY", "INVITE",
+  "SEND", "SENT", "SHARE", "PUBLISH", "POST", "FORWARD", "SUBMIT", "SCHEDULE", "DELIVER", "DISPATCH", "NOTIFY",
+  "INVITE",
   "DELETE", "REMOVE", "TRASH", "AND", "OR", "THEN", "RELEASE", "MERGE", "APPROVE",
 ]);
 const MAIL = new Set(["EMAIL", "MAIL", "MESSAGE", "REPLY"]);
