@@ -366,6 +366,11 @@ const CHECK = `(() => {
     if (e.matches("h1,h2,h3,button,.btn,.au-gr>span,.au-lk") && e.scrollWidth > e.clientWidth + 1
       && css.overflowX !== "visible" && css.textOverflow !== "ellipsis") out.push("cắt: " + e.textContent);
   }
+  // Chữ dưới icon của thanh chọn nhiều không được rộng hơn nút: hộp nút không đè nhau mà chữ vẫn đè.
+  for (const s of root.querySelectorAll(".au-ft.pick button>span")) {
+    if (seen(s) && s.getBoundingClientRect().width > s.parentElement.getBoundingClientRect().width + 1)
+      over.push("chữ rộng hơn nút: " + s.textContent);
+  }
   // Nút của dòng phải nằm trong dòng, không đẩy dòng cao lên.
   for (const b of root.querySelectorAll(".au-rw>.btn")) {
     if (seen(b) && b.getBoundingClientRect().bottom

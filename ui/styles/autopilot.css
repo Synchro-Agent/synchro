@@ -418,9 +418,11 @@ html[data-theme=dark] .au{--au-solid:color-mix(in srgb,var(--ds-plate) 96%,var(-
   .au-ft.pick{flex-wrap:wrap;gap:0;height:auto;padding:6px 8px max(8px,env(safe-area-inset-bottom))}
   .au-ft.pick>b{padding-left:12px}
   .au-ft.pick>.all{height:40px;margin-right:auto;padding:0 12px}
-  .au-ft.pick>.au-gap{display:none}
-  .au-ft.pick>.fin{order:1;height:40px;padding:0 14px}
-  .au-ft.pick>button:not(.all,.fin){flex:1;flex-direction:column;order:2;justify-content:center;gap:3px;height:48px;
+  /* Khoảng trống chiếm cả hàng, nút có bề rộng tối thiểu: các việc làm được xuống hàng dưới. Thiếu một trong hai thì
+     bốn nút co lại cạnh Xong và chữ đè nhau. */
+  .au-ft.pick>.au-gap{flex:0 0 100%;order:1}
+  .au-ft.pick>.fin{height:40px;padding:0 14px}
+  .au-ft.pick>button:not(.all,.fin){flex:1;min-width:22%;flex-direction:column;order:2;justify-content:center;gap:3px;height:48px;
     padding:4px 0;font-size:var(--fs-1)}
   .au-mfi{height:44px}
 }
