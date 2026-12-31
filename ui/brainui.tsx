@@ -21,6 +21,7 @@ import { type Chat, useApp, usePref } from "./store";
 import { keepDraft, readDraft } from "./formdraft";
 import { getLang, locale, tf, tr, trc } from "./i18n";
 import { useFitPlaceholder } from "./phfit";
+import { repelAll } from "./brainforce";
 import { brainFrameEn } from "../shared/brainframe";
 import { modelName } from "./models";
 import { maxW } from "./breakpoints";
@@ -244,24 +245,7 @@ export function BrainGraph({ data, gs, onOpen, focus, height = 420, active, cuto
     s.alpha += (s.target - s.alpha) * ALPHA_DECAY;
     const a = s.alpha, P0 = pos.current;
     const list = nodes.map((n) => [n, P0.get(n.id)!] as const).filter(([, p]) => p);
-    const charge = -28 * gs.repel;
-    const cell = 220, grid = new Map<string, (typeof list)[number][]>();
-    const big = list.length > 350;
-    if (big) for (const it of list) { const k = `${Math.floor(it[1].x / cell)},${Math.floor(it[1].y / cell)}`; (grid.get(k) ?? grid.set(k, []).get(k)!).push(it); }
-    const repel = (p: P, o: P, rp: number, ro: number) => {
-      let dx = o.x - p.x, dy = o.y - p.y, d2 = dx * dx + dy * dy;
-      if (d2 < 1e-6) { dx = (Math.random() - 0.5) * 1e-3; dy = (Math.random() - 0.5) * 1e-3; d2 = dx * dx + dy * dy; }
-      const d2c = Math.max(d2, 25), f = (charge * a) / d2c;
-      p.vx += dx * f; p.vy += dy * f; o.vx -= dx * f; o.vy -= dy * f;
-      const min = rp + ro + 3, d = Math.sqrt(d2);
-      if (d < min) { const push = ((min - d) / d) * 0.35; p.vx -= dx * push; p.vy -= dy * push; o.vx += dx * push; o.vy += dy * push; }
-    };
-    if (big) {
-      for (const [n, p] of list) {
-        const cx = Math.floor(p.x / cell), cy = Math.floor(p.y / cell);
-        for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const [m, o] of grid.get(`${cx + i},${cy + j}`) ?? []) if (m.id > n.id) repel(p, o, radius(n), radius(m));
-      }
-    } else for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) repel(list[i][1], list[j][1], radius(list[i][0]), radius(list[j][0]));
+    repelAll(list.map(([n, p]) => ({ p, r: radius(n) })), -28 * gs.repel * a);
     const count = new Map<string, number>();
     for (const e of edges) { count.set(e.s, (count.get(e.s) ?? 0) + 1); count.set(e.t, (count.get(e.t) ?? 0) + 1); }
     for (const e of edges) {
