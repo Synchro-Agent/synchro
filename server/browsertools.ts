@@ -318,8 +318,11 @@ async function placeForBrowser(u: string, files: ChatFile[]): Promise<string[]> 
     "-rf", "{}", "+"], timeout: 60 });
   const out: string[] = [];
   for (const f of files) {
-    const rel = `${crypto.randomUUID()}/${inputName(f.name)}`;
-    await putFile(u, UPLOAD_DIR, rel, f.file!);
+    // Tên thư mục là mã tệp: model tải cùng một tệp lên nhiều lần thì chỉ có một bản, không thêm 100 MB mỗi lần gọi.
+    const dir = f.sha1 ?? crypto.randomUUID(), rel = `${dir}/${inputName(f.name)}`;
+    const has = await exec(u, UPLOAD_DIR, { argv: ["find", rel, "-size", `${f.size}c`, "-print", "-exec", "touch", dir,
+      ";"], timeout: 30 });
+    if (!has.out.trim()) await putFile(u, UPLOAD_DIR, rel, f.file!);
     out.push(`${WORK}/${UPLOAD_DIR}/${rel}`);
   }
   return out;
