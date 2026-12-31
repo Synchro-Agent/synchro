@@ -6,12 +6,10 @@ import { STARTERS, type SpeechTool } from "../../shared/speech/data";
 import type { Feat } from "../../shared/types/speech";
 import { tr, trc } from "../i18n";
 import { PhIcon } from "../phicon";
-import { fmtDur, itemTitle, on, useItems, usePlan, type Item } from "./client";
+import { itemTitle, on, useItems, usePlan, type Item } from "./client";
 import { useFrameInfo } from "./frame";
-import { Mini, stamp, tabOfKind } from "./history";
-import { secOfItem } from "./made";
+import { Lasts, Mini, stamp, tabOfKind } from "./history";
 import { give } from "./place";
-import type { Peaks } from "./wave";
 
 const FIRST = 5, REST = 3;
 const OTHERS: { feat: Feat; tool: SpeechTool; sub?: string; icon: string; name: string }[] = [
@@ -45,14 +43,14 @@ export function Start({ onSample, go }: { onSample: (i: number) => void; go: Go 
   );
 }
 function Again({ it }: { it: Item }) {
-  const { open } = useFrameInfo(), sec = secOfItem(it), peaks = it.meta.peaks as Peaks | undefined;
+  const { open } = useFrameInfo();
   return (
     <button type="button" className="sx-hr" onClick={() => open(it)}><PhIcon ph={tabOfKind(it.kind)?.icon ?? "sparkle"}
       size={16} />
       <span className="cut" data-notr>{itemTitle(it)}</span><small className="cut" data-notr>
         {String(it.meta.voiceName ?? "")}</small>
-      {peaks?.length ? <Mini peaks={peaks} sec={sec ?? 0} /> : <span />}
-      <small className="num">{sec ? fmtDur(sec) : ""}</small><small className="num">{stamp(it.createdAt)}</small>
+      <Mini it={it} cell />
+      <Lasts it={it} /><small className="num">{stamp(it.createdAt)}</small>
         </button>
   );
 }

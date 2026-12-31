@@ -3,6 +3,7 @@
 // khung cắt, khung và mực dời ngược nhau nên chỉ đổi transform.
 import { useEffect, useState } from "react";
 import { WAVE_MAX_BYTES, WAVE_MAX_SEC, decodePeaks } from "../audioplayer";
+import { keepWave } from "./wavekeep";
 
 export type Peaks = ArrayLike<number>;
 export const PEAKS = 640;
@@ -76,6 +77,7 @@ export function usePeaks(src?: string, given?: Peaks, sec = 0): { peaks: Peaks |
     decodePeaks(src, PEAKS, WAVE_MAX_BYTES).then((r) => {
       const x = { peaks: raw(r.peaks), sec: r.dur };
       kept.set(src, x);
+      keepWave(src, x.peaks, x.sec);
       if (live) setGot({ src, ...x });
     }).catch((e: Error) => {
       console.debug("[speech] không vẽ được sóng:", e.message);

@@ -8,18 +8,18 @@ import { PhIcon } from "../phicon";
 import { useApp } from "../store";
 import { userScope } from "../userscope";
 import { ago, api, del, fmtDur, itemTitle, langLabel, useItems, type Item } from "./client";
-import { fmtClockOf } from "../../shared/speech/fmt";
-import type { ItemExtra } from "../../shared/types/speechfollow";
 import type { DeckProps, Lane } from "./deck";
 import { useFrameInfo } from "./frame";
-import { Mini } from "./history";
+import { Lasts, Mini } from "./history";
 import { hush, player } from "./player";
 import { OtherFile, SourceRow, fits, sizeText, useSourceFile, type SourceProps } from "./source";
 import type { Peaks } from "./wave";
+import { knownWave } from "./wavekeep";
 import type { Words } from "./words";
 
-/** Tiếng động ghi độ dài ở duration, nhạc ở seconds, còn lại ở dur. */
-export const secOfItem = (it: Item) => Number(it.meta.dur ?? it.meta.seconds ?? it.meta.duration ?? 0) || undefined;
+/** Tiếng động ghi độ dài ở duration, nhạc ở seconds, còn lại ở dur; máy chủ không ghi thì theo lần đã giải mã. */
+export const secOfItem = (it: Item) => Number(it.meta.dur ?? it.meta.seconds ?? it.meta.duration ?? 0)
+  || knownWave(it.url)?.sec;
 const plays = (it: Item) => !!it.url && /^(audio|video)\//.test(it.mime ?? "");
 export function itemLane(it: Item, o: Partial<Lane> & { name: string }): Lane {
   const m = it.meta as { peaks?: Peaks; words?: Words; text?: string };
@@ -84,8 +84,6 @@ const when = (t: number) => {
     ? d.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
     : d.toLocaleDateString(locale(), { day: "numeric", month: "numeric" });
 };
-/** Dưới một giây thì ghi cả phần mười, để tiếng động ngắn không thành 0:00 hay 0:01. */
-const lasts = (sec?: number) => (!sec ? "" : sec < 1 ? fmtClockOf(sec, sec, locale()) : fmtDur(sec));
 /** Điều đáng biết nhất về một bản, ngoài tên: giọng, số người nói, thứ tiếng, số phần. */
 const gist = ({ meta: m }: Item) => (m.voiceName ? String(m.voiceName)
   : Array.isArray(m.speakers) && m.speakers.length > 1 ? tf("{n} người nói", { n: m.speakers.length })
@@ -104,9 +102,7 @@ export function Recent({ kinds, icon, title = "Gần đây", onOpen, take = 4 }:
         <button key={it.id} type="button" className="sx-hr" onClick={() => onOpen(it)}><PhIcon ph={icon} size={16} />
           <span className="cut" data-notr>{shortTitle(it)}</span>
           <small className="cut" data-notr>{gist(it)}</small>
-          {plays(it) && (it.meta as ItemExtra).peaks?.length
-            ? <Mini peaks={(it.meta as ItemExtra).peaks!} sec={secOfItem(it) ?? 0} /> : <span />}
-          <small className="num">{lasts(secOfItem(it))}</small>
+          <Mini it={it} cell /><Lasts it={it} />
           <small className="num">{when(it.createdAt)}</small></button>))}
     </>
   );

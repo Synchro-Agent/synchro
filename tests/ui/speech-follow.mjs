@@ -296,6 +296,21 @@ try {
     state.voices.shift();
   });
 
+  await step("18. Bản không kèm sóng và độ dài: đo khi hàng hiện, tải lại trang không tải tệp lần nữa", async () => {
+    const it = { ...item("khongsong", "changer", "ban-doi-giong.mp3", 9), createdAt: Date.now() };
+    it.meta = { voiceName: "Mai Anh" };
+    state.items.unshift(it);
+    const pull = () => t.ev(`performance.getEntriesByType("resource").filter((x) => x.name.includes("khongsong")).length`);
+    const line = `[...document.querySelectorAll(".sx-hr")].find((e) => e.innerText.includes("ban-doi-giong"))`;
+    await lab.open("changer");
+    ok(await t.until(`${line}?.innerText.includes("0:09") && !!${line}.querySelector("canvas")`, 8000),
+      "hàng có độ dài và sóng", await t.ev(`${line}?.innerText`));
+    await lab.open("changer", "", { stay: true }); await sleep(600);
+    ok(await t.ev(`!!${line}?.querySelector("canvas") && ${line}.innerText.includes("0:09")`) && !(await pull()),
+      "mở lại: có ngay, không tải tệp", await pull());
+    state.items.shift();
+  });
+
   await step("16. Điện thoại: tắt micro khi gọi, một nút kết thúc, đổi tệp thì tiếng cũ dừng", async () => {
     const low = () => t.ev(`[...document.querySelectorAll(".sx-low button")].map((b) => b.innerText || b.ariaLabel)`);
     await t.size(390, 844);

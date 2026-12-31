@@ -7,27 +7,37 @@ import { PhIcon } from "../phicon";
 import { useApp } from "../store";
 import { Spinner } from "../spinner";
 import { api, del, download, fmtDur, itemTitle, type Item } from "./client";
+import { fmtClockOf } from "../../shared/speech/fmt";
 import { Find, H2, Seg } from "./controls";
 import { secOfItem } from "./made";
 import { player } from "./player";
 import { nameOf } from "./help";
 import { TABS, type Tab } from "./tabs";
-import { drawWave, onTheme, type Peaks } from "./wave";
+import { drawWave, onTheme } from "./wave";
+import { useWave } from "./wavekeep";
 
 const PAGE = 40;
 export const tabOfKind = (kind: string): Tab | undefined => TABS.find((t) => t.kinds?.includes(kind));
 const plain = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/gi, "d").toLowerCase();
 
-export function Mini({ peaks, sec }: { peaks: Peaks; sec: number }) {
-  const ref = useRef<HTMLCanvasElement>(null);
+/** Sóng nhỏ của một bản. Chưa biết mà đo được thì giữ sẵn chỗ, để hàng không nhảy khi sóng tới. */
+export function Mini({ it, cell }: { it: Item; cell?: boolean }) {
+  const ref = useRef<HTMLCanvasElement>(null), box = useRef<HTMLSpanElement>(null);
+  const { peaks, sec, can } = useWave(it, secOfItem(it), box);
   useEffect(() => {
     const c = ref.current;
-    if (!c) return;
+    if (!c || !peaks) return;
     const paint = () => drawWave(c, peaks, 1, getComputedStyle(c).getPropertyValue("--sx-wave"), { sec });
     paint();
     return onTheme(paint);
   }, [peaks, sec]);
-  return <span className="sx-mini"><canvas ref={ref} /></span>;
+  if (!peaks && !can) return cell ? <span /> : null;
+  return <span className="sx-mini" ref={box}>{peaks && <canvas ref={ref} />}</span>;
+}
+/** Độ dài của một bản. Dưới một giây thì ghi cả phần mười, để tiếng động ngắn không thành 0:00 hay 0:01. */
+export function Lasts({ it }: { it: Item }) {
+  const { sec } = useWave(it, secOfItem(it));
+  return <small className="num">{!sec ? "" : sec < 1 ? fmtClockOf(sec, sec, locale()) : fmtDur(sec)}</small>;
 }
 function dayOf(t: number): string {
   const d = new Date(t), today = new Date(), last = new Date(Date.now() - 86_400_000);
@@ -123,7 +133,7 @@ export function useHistory({ on, sheet, tab, say, onOpen }: {
         const d = dayOf(x.createdAt), head = d !== day ? <h2 className="sx-day">{d}</h2> : null,
           on1 = !!pick?.has(x.id);
         day = d;
-        const sec = secOfItem(x), peaks = x.meta.peaks as Peaks | undefined, t = tabOfKind(x.kind);
+        const t = tabOfKind(x.kind);
         const what = [x.meta.voiceName ? String(x.meta.voiceName) : t ? nameOf(t) : "", clock(x.createdAt)];
         return (
           <div key={x.id}>{head}
@@ -131,9 +141,9 @@ export function useHistory({ on, sheet, tab, say, onOpen }: {
               onClick={() => (pick ? flip(x.id) : onOpen(x))}>
               {pick ? <i className={`sx-ck ${on1 ? "on" : ""}`}>{on1 && <PhIcon ph="check" size={14} />}</i>
                 : <PhIcon ph={t?.icon ?? "sparkle"} />}
-              <b className="cut" data-notr>{itemTitle(x)}</b><small className="num">{sec ? fmtDur(sec) : ""}</small>
+              <b className="cut" data-notr>{itemTitle(x)}</b><Lasts it={x} />
               <small className="cut" data-notr>{what.filter(Boolean).join(" · ")}</small>
-              {!!peaks?.length && <Mini peaks={peaks} sec={sec ?? 0} />}
+              <Mini it={x} />
             </button></div>
         );
       })}
