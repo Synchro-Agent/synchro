@@ -48,7 +48,7 @@ export async function openChrome({ home, profile, log, extraArgs = [] }) {
   const env = { ...process.env, HOME: home };
   delete env.AG_CDP_PORT;
   const proc = launch(CHROME, [
-    "--headless=new", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "--window-size=1440,900",
+    "--headless=new", "--mute-audio", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "--window-size=1440,900",
     "--no-first-run", "--no-default-browser-check", "--hide-scrollbars", "--use-mock-keychain",
     "--password-store=basic", "--disable-background-networking", "--disable-component-update",
     "--disable-sync", "--metrics-recording-only", "--disable-features=Translate,OptimizationHints", ...extraArgs,

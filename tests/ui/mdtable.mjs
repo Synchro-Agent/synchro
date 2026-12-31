@@ -26,7 +26,7 @@ document.getElementById("out").textContent = JSON.stringify([...document.querySe
 </script>`;
 const file = join(dir, "t.html");
 writeFileSync(file, html);
-const out = await new Promise((y, n) => execFile(process.env.CHROME_PATH ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", ["--headless=new", `--user-data-dir=${join(dir, "prof")}`, "--no-first-run", "--no-default-browser-check", "--window-size=1200,900", "--virtual-time-budget=1500", "--dump-dom", "file://" + file], { maxBuffer: 1 << 26, timeout: 60000 }, (e, so) => (e ? n(e) : y(so))));
+const out = await new Promise((y, n) => execFile(process.env.CHROME_PATH ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", ["--headless=new", "--mute-audio", `--user-data-dir=${join(dir, "prof")}`, "--no-first-run", "--no-default-browser-check", "--window-size=1200,900", "--virtual-time-budget=1500", "--dump-dom", "file://" + file], { maxBuffer: 1 << 26, timeout: 60000 }, (e, so) => (e ? n(e) : y(so))));
 const m = /<pre id="out">(.*?)<\/pre>/s.exec(out);
 if (!m) throw new Error("không đọc được kết quả đo");
 const res = JSON.parse(m[1].replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&"));

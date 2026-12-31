@@ -157,7 +157,7 @@ const B = `http://127.0.0.1:${srv.address().port}`;
 const PROF = path.join(os.tmpdir(), "synchro-ui", "chrome-prof-officeview");
 fs.rmSync(PROF, { recursive: true, force: true }); fs.mkdirSync(PROF, { recursive: true });
 const PORT = 9361;
-const chrome = spawn(process.env.CHROME_PATH ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", ["--headless=new", `--remote-debugging-port=${PORT}`, `--user-data-dir=${PROF}`, "--no-first-run", "--no-default-browser-check", "about:blank"], { stdio: "ignore" });
+const chrome = spawn(process.env.CHROME_PATH ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", ["--headless=new", "--mute-audio", `--remote-debugging-port=${PORT}`, `--user-data-dir=${PROF}`, "--no-first-run", "--no-default-browser-check", "about:blank"], { stdio: "ignore" });
 const quit = (c) => { chrome.kill(); srv.close(); console.log(`\nKết quả: ${pass} đạt, ${fail} lỗi`); process.exit(c); };
 chrome.on("error", () => { console.log("  (bỏ qua: máy không có Chrome)"); srv.close(); process.exit(0); });
 let ver; for (let i = 0; i < 50 && !ver; i++) { await sleep(200); ver = await fetch(`http://127.0.0.1:${PORT}/json/version`).then((r) => r.json()).catch(() => null); }
