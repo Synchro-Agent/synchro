@@ -44,6 +44,8 @@ await me("POST", "/api/auth/login", { email: EMAIL, password: "Member-pass-123" 
 // Bắt đầu sạch: gỡ trình duyệt còn lại của lần chạy trước, dùng trình duyệt của Synchro làm mặc định.
 for (const d of (await me("GET", "/api/browser/ext")).j?.devices ?? []) await me("POST", "/api/browser/ext", { op: "remove", id: d.id });
 await me("PATCH", "/api/caps", { browse: true, mine: false });
+// Lượt Levitate của lần chạy trước dạy Brain câu "trên Chrome của tôi"; nhắc lại câu đó là đổi trình duyệt model chọn.
+await me("DELETE", "/api/brain");
 const last = async () => (await fetch(`${MOCK}/_debug/last`)).json();
 const ask = (model, text, extra = {}) => me("POST", "/api/llm", { system: "", model, skills: true, messages: [{ role: "user", content: text }], ...extra });
 const MINE = `#browser mở ${PAGE} trên Chrome của tôi rồi làm bài giúp mình`;

@@ -173,8 +173,8 @@ try {
   // Chỉ kiểm khung xem hiện ra và trang không đứng: phim.mp4 là dữ liệu ngẫu nhiên nên không phát được, còn PDF thì
   // Chrome chặn trong khung sandbox của trình xem, tệp nhỏ cũng vậy.
   const doc = tid("cs-files");
-  for (const [p, want] of [["don-hang.csv", "2 MB"], ["mot-dong.json", "2 MB"], ["goi.zip", ""], ["khao-sat.pdf", ""],
-    ["phim.mp4", ""]].map(([p, w]) => [p === "goi.zip" ? "data/goi.zip" : p, w])) {
+  for (const [p, want] of [["don-hang.csv", "phần đầu"], ["mot-dong.json", "phần đầu"], ["goi.zip", ""],
+    ["khao-sat.pdf", ""], ["phim.mp4", ""]].map(([p, w]) => [p === "goi.zip" ? "data/goi.zip" : p, w])) {
     await click(tid("cs-pane-tab-files")); await sleep(500);
     await gapReset(); t0 = Date.now();
     await click(row(p));

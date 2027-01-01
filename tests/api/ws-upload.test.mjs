@@ -80,7 +80,13 @@ try {
 
   const ids = [await stage(u, zip), await stage(u, mp4)], before = await mem();
   let top = before;
-  const watch = setInterval(async () => { const now = await mem(); top = Math.max(top, now); }, 250), t0 = Date.now();
+  // Mỗi lần đo mở một lệnh top, máy bận thì nó lâu hơn nhịp đo: còn lần trước chưa xong thì bỏ nhịp này.
+  let asking = false;
+  const watch = setInterval(async () => {
+    if (asking) return;
+    asking = true;
+    try { top = Math.max(top, await mem()); } finally { asking = false; }
+  }, 250), t0 = Date.now();
   const two = await Promise.all(ids.map((id, i) => send(u, { dir: "hai", name: `${i}.bin`, id })));
   clearInterval(watch);
   ok(two.every((x) => x.s === 200) && sha1File(at("hai/1.bin")) === sha1File(mp4), "hai tệp 100 MB cùng lúc", two);
