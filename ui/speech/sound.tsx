@@ -70,7 +70,8 @@ function Music({ say }: ToolProps) {
     picks={<><PickOne label={trc("Lời", "Speech")} value={lyr} options={songs} onChange={setLyr} />
       <PickMenu label={trc("Độ dài", "Speech")} pad width={280} value={auto ? trc("AI chọn", "Speech") : long(at)}
         menu={() => <><Toggle label="Để AI chọn độ dài" checked={auto} onChange={setAuto} />
-          {!auto && <Slider label="Độ dài" min={Math.max(10, m.limits.minSec ?? 10)} max={max} step={5} value={at}
+          {!auto && <Slider label={trc("Độ dài", "Speech")} max={max} step={5} value={at}
+            min={Math.max(10, m.limits.minSec ?? 10)}
             show={long(at)} onChange={setSec} />}</>} /></>}
     set={{ sound: m.formatRow, more: (m.row || m.extras) && <>{m.row}{m.extras}</> }}
     changed={m.changed} isNew={m.isNew} onReset={m.reset}
@@ -115,7 +116,7 @@ export function SfxTool({ say }: ToolProps) {
     picks={<PickMenu label={trc("Độ dài", "Speech")} pad width={280} value={<>{auto ? trc("AI chọn", "Speech")
       : long(sec)}{loop && <>{" · "}{trc("lặp liền", "Speech")}</>}</>}
       menu={() => <><Toggle label="Để AI chọn độ dài" checked={auto} onChange={setAuto} />
-        {!auto && <Slider label="Độ dài" min={lo} max={hi} step={0.5} value={sec} show={long(sec)}
+        {!auto && <Slider label={trc("Độ dài", "Speech")} min={lo} max={hi} step={0.5} value={sec} show={long(sec)}
           onChange={setSec} />}
         <Toggle label="Lặp liền mạch" checked={loop} onChange={setLoop} /></>} />}
     set={{ say: <Slider label="Bám sát lời tả" min={0} max={100} step={1} value={near} show={pct(near)}

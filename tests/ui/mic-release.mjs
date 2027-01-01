@@ -152,7 +152,7 @@ const tool = async (k) => {
 };
 const chat = () => click(".nav-item", "Mới");
 /** Nút chính ở chân thẻ: Bật micro, Dừng và lưu. Trong lúc nghe, bàn nghe có thêm nút tròn đỏ. */
-const MIC = ".sx-act .sx-btn.big", LISTENING = `!!document.querySelector(".sx-deck .sx-play.rec")`;
+const MIC = ".sx-act .sx-btn.big", LISTENING = `/Dừng và lưu/.test(document.querySelector(".sx-act")?.innerText ?? "")`;
 const live = async () => {
   await tool("live");
   await need(`!!${at(MIC)}`, "Chép lời trực tiếp");
