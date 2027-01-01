@@ -68,7 +68,8 @@ html:not(:where([data-code-space])):has(.sh-page),html:not(:where([data-code-spa
   .sh-tag{order:3}
 }
 /* Hộp xem ảnh dùng cơ chế hộp thoại chung (.overlay); synchro-ds.css đổi nền của .overlay nên phải giữ lại nền tối ở đây */
-html body .overlay.ft-lightbox:not(.auth-root *){background:rgba(0,0,0,.72)}
+/* Lớp viết hai lần: luật lớp phủ của giao diện tối cùng mức ưu tiên và nạp sau, nếu không sẽ thắng. */
+html body .overlay.ft-lightbox.ft-lightbox:not(.auth-root *){background:rgba(0,0,0,.72)}
 /* Ô số trong Quản trị (credit giọng AI mỗi ngày) */
 /* Quy tắc chung của ô nhập (rộng 100%) không được thắng: ô số giữ bề rộng cố định, phần chữ chiếm phần còn lại. */
 
