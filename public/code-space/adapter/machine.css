@@ -12,7 +12,10 @@
 /* Prism tô đậm cả hàng đang chọn; phần giải thích giữ nét mảnh như các hàng khác. */
 .cs-perm-t em{font-weight:350}
 .cs-perm-note{margin:0;padding:0 10px 6px 36px;font-size:11px;line-height:15px;color:var(--muted-foreground)}
-.cs-perm-note a{color:var(--foreground);text-underline-offset:2px}
+/* Liên kết cuối một câu (Tải về, Tải ứng dụng) phải nhìn ra là liên kết, không như chữ rơi lại của câu. */
+:is(.cs-perm-note,.cs-setdlg-row-t,.cs-g-card p) a{color:var(--foreground);text-decoration:underline;
+  text-decoration-color:color-mix(in srgb,currentColor 35%,transparent);text-underline-offset:3px;
+  &:hover{text-decoration-color:currentColor}}
 
 /* Dòng trạng thái khi agent đang điều khiển: một hàng cao cố định ngay trên ô soạn, chữ đổi mà không gì xê dịch. */
 .cs-dock{display:flex;flex-direction:column}
@@ -95,7 +98,6 @@
 .cs-ext-l{flex-wrap:nowrap!important;font-size:12.5px;min-height:34px!important;padding-block:6px!important}
 .cs-ext-l>.cs-ell{flex:1}
 .cs-ext-l>.cs-muted{flex:none;font-size:11.5px;font-variant-numeric:tabular-nums}
-.cs-setdlg-row-t a{color:var(--foreground);text-underline-offset:2px}
 
 @media (max-width:600px),(pointer:coarse){
   .cs-live{height:44px;padding-left:10px}

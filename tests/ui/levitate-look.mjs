@@ -224,7 +224,7 @@ async function states(snap, { narrow, desk }) {
   await go("#settings");
   await until(`!!${q("#ag-cs-settings-sec")}`, 60000, "thẻ cài đặt của Prism");
   await sleep(500); await snap("cài đặt: giao diện");
-  for (const k of ["sessions", "perm", "browser", "github", "editor", "run"]) {
+  for (const k of ["sessions", "perm", "browser", "ext", "github", "editor", "run"]) {
     await click(tid("cs-set-tab-" + k), "mục " + k); await sleep(500); await snap("cài đặt: " + k);
   }
   await go("#guide");

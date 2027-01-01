@@ -277,7 +277,8 @@ c.commit()`], { cwd: db });
   const [gx, gy] = await ev(`(() => { const b = ${id("dg-grid")}.getBoundingClientRect();
     return [b.x + 120, b.y + 60]; })()`);
   await t.click(gx, gy);
-  await until(`!!${id("dg-row")}`);
+  // Chân bảng trượt vào: đo khi đã nằm yên.
+  await until(`${id("dg-row")}?.getBoundingClientRect().right <= 384`);
   const edge = await ev(`${id("dg-row")}?.getBoundingClientRect().right ?? 999`);
   ok(edge <= 384, "390: chọn một ô, đủ ba nút ở chân bảng trong màn", edge);
   await t.shot("data-chon-390");
