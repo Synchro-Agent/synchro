@@ -1,18 +1,19 @@
 import { oneItem } from "../../../server/apview";
 import { bodyOf, handle, requireUser, sameOrigin } from "../../../server/authstore";
-import { inbox, inboxCount, markRead, markUnread, removeItems } from "../../../server/tasks";
+import { inbox, inboxCount, markRead, markUnread, notices, removeItems } from "../../../server/tasks";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 // Autopilot: kết quả các lần chạy (và thông báo không cần model), theo trang (?before=<mốc>&limit=). ?count=1: chỉ số
-// đếm cho thanh bên, không có nội dung. ?run=<mã lượt>: đúng một kết quả { item } (null khi không còn). POST { read:
-// [mã lượt] | "all" } đánh dấu đã đọc; { unread: [...] } chưa đọc; { remove: [...] } gỡ khỏi danh sách (việc và lịch
+// đếm cho thanh bên, không có nội dung. ?notices=1: riêng thông báo của Synchro, cho nút chuông. ?run=<mã lượt>: đúng
+// một kết quả { item } (null khi không còn). POST { read: [mã lượt] | "all" } đánh dấu đã đọc; { unread: [...] } chưa đọc; { remove: [...] } gỡ khỏi danh sách (việc và lịch
 // giữ nguyên). Địa chỉ cũ /api/inbox xuất lại đúng các hàm này.
 export const GET = handle(async (req: Request) => {
   const { user } = requireUser(req);
   const q = new URL(req.url).searchParams;
   if (q.get("count")) return Response.json(inboxCount(user.id));
+  if (q.get("notices")) return Response.json({ items: notices(user.id) });
   const run = q.get("run");
   if (run) return Response.json({ item: oneItem(user.id, run) });
   const before = Number(q.get("before")) || undefined, max = Number(q.get("limit")) || undefined;

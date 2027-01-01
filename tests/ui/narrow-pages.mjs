@@ -85,6 +85,9 @@ try {
     await sleep(700);
     const r = await t.ev(OVERLAP(".bw-top button, .bw-top .bw-find, .bw-top .bw-failed, .bw-top .bw-status, .bw-brand"));
     ok(r.n > 5 && !r.out.length, `${w}px: thanh trên không đè nhau`, r);
+    await t.ev(`[...document.querySelectorAll(".bw-views [role=tab]")].at(-1).click(); 1`);
+    await must(`!!document.querySelector(".bw-count")`, 20000, "đồ thị");
+    await sleep(500);
     const g = await t.ev(OVERLAP(".bw-graph .bn-zoom button, .bw-count"));
     ok(g.n > 2 && !g.out.length, `${w}px: ô số liệu không đè nút phóng`, g);
     ok(await t.ev(`/2/.test(document.querySelector(".bw-failed").dataset.tip)`), `${w}px: gợi ý nói đủ số đoạn chat`);
@@ -125,17 +128,18 @@ try {
     } return out; })()`);
   ok(!icons.length, "mục đang chọn: icon cùng màu với chữ", icons);
   // Danh mục thu lại còn icon thì chỉ ô tìm của danh mục ẩn đi; ô tìm trong từng mục (người dùng, Kho kỹ năng) còn đó.
-  for (const w of [768, 390]) for (const [tab, sel] of [["Administrator", ".adm-bar"], ["Skill Hub", ".pl-top"]]) {
+  for (const w of [768, 390]) for (const [tab, sel] of [["Administrator", ".sy-settings .adm-bar"],
+    ["Skill Hub", ".cz-page .pl-top"]]) {
     await t.size(w, 900, w < 500);
     await go("/#s=" + encodeURIComponent(tab));
-    await must(`!!document.querySelector(".sy-settings ${sel} .s-search")`, 60000, tab);
+    await must(`!!document.querySelector("${sel} .s-search")`, 60000, tab);
     await sleep(500);
-    const box = await t.ev(`(() => { const e = document.querySelector(".sy-settings ${sel} .s-search"),
+    const box = await t.ev(`(() => { const e = document.querySelector("${sel} .s-search"),
       r = e.getBoundingClientRect(); return { w: r.width, r: r.right, see: e.checkVisibility() }; })()`);
     ok(box.see && box.w >= 120 && box.r <= w, `${w}px: ${tab} còn ô tìm`, box);
     // Ô tìm hiện lại thì chật thêm: hai thẻ của Kho kỹ năng vẫn một dòng chữ, nút Thêm không đứng lẻ một hàng.
-    if (sel !== ".pl-top") continue;
-    const top = await t.ev(`(() => { const q = (s) => document.querySelector(".sy-settings .pl-top " + s),
+    if (tab !== "Skill Hub") continue;
+    const top = await t.ev(`(() => { const q = (s) => document.querySelector(".cz-page .pl-top " + s),
       y = (e) => { const r = e.getBoundingClientRect(); return (r.top + r.bottom) / 2; };
       return { tabs: [...q(".pl-seg").children].map((b) => b.scrollHeight - b.clientHeight),
         add: Math.abs(y(q(".pl-addw")) - y(q(".pl-search"))) }; })()`);

@@ -8,7 +8,7 @@ import { lazyView } from "../lazy";
 import { AUTO, modelName } from "../models";
 import { dayName, dur, hm, zoneWhen } from "./clock";
 import { Pane } from "./pane";
-import { Asks, Facts, JobLink, Note, Past, SAID_IN_FACTS, Send, tries, triesOf } from "./parts";
+import { Asks, Facts, JobLink, Note, SAID_IN_FACTS, Send, tries, triesOf } from "./parts";
 import type { RunPaneProps } from "./run";
 import { useRunLog, useRunOrch } from "./runlog";
 import { foreign, SignIn } from "./state";
@@ -40,7 +40,6 @@ export function ErrorPane({
         onClick={() => go.job(task.id, "model")}>{trc("Đổi model", "autopilot")}</button>}
       {onSkip && <><span className="au-gap" /><Send ghost label={tr("Bỏ qua")} onSend={onSkip} /></>}
     </>}>
-    <Past runs={runs} cur={x.run} go={go} />
     <Asks asks={asks} go={go} />
     <Note x={x} skip={SAID_IN_FACTS} />
     {more && <p className="auj-cons" data-notr>{more}</p>}

@@ -182,7 +182,8 @@ export function SourceButtons(p: SourceProps) {
           e.target.value = "";
           if (f) giveFile(p, f, say);
         }} />
-        <button type="button" className="sx-btn big" onClick={() => pick.current?.click()}><PhIcon ph="upload-simple" />
+        <button type="button" className="sx-btn big ink" onClick={() => pick.current?.click()}>
+          <PhIcon ph="upload-simple" />
           <span>{tr(label)}</span></button>
         {record && <button type="button" className="sx-btn big" onClick={() => { void rec.start(); }}><PhIcon
           ph="microphone" />
@@ -195,15 +196,14 @@ export function SourceButtons(p: SourceProps) {
     </>
   );
 }
-/** Trang trống của công cụ nhận tệp dùng cùng tên với bảng thành phần. */
-export const Source = SourceButtons;
-
-/** Nút Tệp khác ở đầu bàn nghe: bàn nghe đã ghi tên tệp nên trang không cần thêm một hàng nguồn. */
-export function OtherFile({ onOther, source }: { onOther: () => void; source: Taker }) {
-  useTaker(source);
-  return <button type="button" className="sx-btn" onClick={onOther}>{trc("Tệp khác", "Speech")}</button>;
+/** Thẻ khi chưa có nguồn: nói đưa gì vào, giới hạn của gói, và các cách đưa vào. */
+export function SourceDrop({ title, note, icon = "upload-simple", ...source }: SourceProps & {
+  title: string; note: React.ReactNode; icon?: string;
+}) {
+  return <div className="sx-in sx-dz"><PhIcon ph={icon} size={28} /><h2>{title}</h2><p>{note}</p>
+    <SourceButtons {...source} /></div>;
 }
-/** Hàng nguồn ở đầu trang khi đã có tệp: tên, dài bao nhiêu, và Tệp khác. */
+/** Hàng nguồn trong thẻ khi đã có tệp: tên, dài bao nhiêu, và Tệp khác. */
 export function SourceRow({ name, info, onOther, source, children }: {
   name: string; info?: React.ReactNode; onOther: () => void;
   /** Thả tệp khác vào trang thì thay tệp này. */

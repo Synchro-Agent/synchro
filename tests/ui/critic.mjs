@@ -78,7 +78,7 @@ try {
   await P("Page.navigate", { url: B + "/" });
   await until(`!!document.querySelector("textarea")`, 30000, "app");
   await sleep(1200);
-  await click(byText(".nav-item", "Mới"), "new chat"); await sleep(600);
+  await click(byText(".nav-item", "Đoạn chat mới"), "new chat"); await sleep(600);
   await ask("#artbug");
   await until(`document.querySelectorAll(".art-card:not(.busy)").length > 0 && !document.querySelector(".thinking") && !!document.querySelector(".art-panel")`, 60000, "reply");
   let seenRun = false;
@@ -117,7 +117,7 @@ try {
 
   // Tắt trong Cài đặt → Khả năng: sản phẩm mới không tự phản biện, bấm nút khiên thì chạy.
   await api("PATCH", "/api/caps", { crit: false });
-  await click(byText(".nav-item", "Mới"), "new chat 2"); await sleep(600);
+  await click(byText(".nav-item", "Đoạn chat mới"), "new chat 2"); await sleep(600);
   await P("Page.reload"); await until(`!!document.querySelector("textarea")`, 30000, "reload"); await sleep(1200);
   await ask("Làm ứng dụng todo");
   await until(`document.querySelectorAll(".art-card:not(.busy)").length > 0 && !document.querySelector(".thinking") && !!document.querySelector(".art-panel")`, 60000, "todo");

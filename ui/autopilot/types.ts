@@ -64,10 +64,10 @@ export type Act = {
   run: (t: Task) => Promise<void>; stop: (run: string) => Promise<void>; flip: (t: Task) => Promise<void>;
   del: (t: Task) => void;
   /** Trả về máy chủ đã ghi chưa. */
-  read: (runs: string[], on?: boolean) => Promise<boolean>; remove: (runs: string[]) => Promise<void>;
+  read: (runs: string[]) => Promise<boolean>; remove: (runs: string[]) => Promise<void>;
   openChat: (x: Item, art?: string) => void;
-  /** Chỉ hiện kết quả của một việc ở danh sách. */
-  only: (task: string) => void;
+  /** Mở danh sách đoạn chat ở thẻ Autopilot: nơi giữ mọi kết quả. */
+  results: () => void;
   /** Đã quyết xong một mục: mở lượt vừa chạy, không có thì mở mục kế. */
   settled: (id: string, run?: string) => void;
   /** Đã tạo việc mới. ran: lượt đầu đang chạy. */

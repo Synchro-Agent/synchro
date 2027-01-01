@@ -123,7 +123,7 @@ export const FX_VI2EN: Record<string, string> = {
   // Các trang của Bộ não, cột bảng, lịch sử, tìm
   "Đồ thị ‹trang bộ não›": "Graph",
   "Ghi chú ‹trang bộ não›": "Note",
-  "Bảng ‹trang bộ não›": "Tables",
+  "Danh sách ‹trang bộ não›": "List",
   "Hoạt động ‹trang bộ não›": "Activity",
   "Quan trọng ‹cột bảng›": "Importance",
   "Việc dở ‹cột bảng›": "Open",
@@ -262,7 +262,7 @@ export const FX_VI2EN: Record<string, string> = {
   "Từ những gì bộ não biết về bạn (thói quen, chuyên ngành, cách bạn muốn được trả lời), Synchro tự viết lại phần hướng dẫn ở Cài đặt → Tài khoản. Bản bạn tự viết luôn được giữ ý; các bản cũ nằm trong lịch sử để quay lại.": "From what the brain knows about you (habits, fields, how you like answers), Synchro rewrites your instructions in Settings → Account. What you wrote yourself is always kept; older versions stay in the history.",
   "Cập nhật {date}": "Updated {date}",
   "Chưa học được {n} đoạn chat": "Couldn't learn {n} chat|Couldn't learn {n} chats",
-  "Về bạn ‹lối vào bộ não›": "About you",
+  "Về bạn ‹lối vào bộ não›": "About you", "Trang đầu ‹lối vào bộ não›": "Start page",
   "Mục lục ‹lối vào bộ não›": "Index",
   "Hoạt động bộ não": "Brain activity",
   "Bản đồ · {name}": "Map · {name}",

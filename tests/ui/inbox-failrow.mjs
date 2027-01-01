@@ -1,7 +1,6 @@
-// Trên app thật (Chrome ẩn, npm run dev:mock): lần chạy chưa xong nằm trong "Cần bạn" với lý do đọc được và nút "Chạy
-// lại" cạnh dòng (không lồng nút, không tràn), điện thoại nút vẫn có chữ và đủ cao để chạm; dòng quá cũ không phải lỗi,
-// không nút; mở ra thấy "Xem nguyên văn lỗi"; bấm Chạy lại thì lần lỗi cũ rời "Cần bạn" và không bị bộ hẹn giờ tự chạy
-// lại (retried = 2).
+// Trên app thật (Chrome ẩn, npm run dev:mock): việc có lần chưa xong nằm trong "Cần bạn", dòng của nó ghi lý do đọc được
+// và không tràn, điện thoại đủ cao để chạm; mở ra có dòng nhắc, rồi "Chạy lại" và "Xem nguyên văn lỗi"; lần quá cũ chỉ ở
+// lịch sử chạy, không phải lỗi. Bấm Chạy lại thì việc rời "Cần bạn" và không bị bộ hẹn giờ tự chạy lại (retried = 2).
 // Chạy tay: node tests/ui/inbox-failrow.mjs   (ONLY=sang-chay-lai chỉ chạy một phần; BASE=http://localhost:3200, MOCK_DB=data-mock/synchro.db, CDP_PORT=9341; ảnh ở <tmp>/synchro-ui/failrow-*.png)
 import { spawn } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
@@ -92,45 +91,36 @@ async function session(theme, view) {
     await side();
     await click(byText(".nav-item", "Autopilot"), "inbox");
     await until(`!!document.querySelector(".au-top")`, 120000, "inbox open");
-    // Nút Chạy lại nằm ở "Cần bạn": danh sách việc và kết quả tải song song, chờ cả hai.
-    await until(`document.querySelectorAll('.au-rw [data-go^="need:"]').length >= 2
-      && !!document.querySelector('[data-go="run:${R3}"]')`, 60000, "seeded rows");
+    // Danh sách việc và các lần chưa xong tải song song, chờ cả hai.
+    await until(`document.querySelectorAll('section[aria-label="Cần bạn"] .au-jr').length >= 2`, 60000, "seeded rows");
     await sleep(800);
   };
   return { P, ev, until, click, byText, shot, side, open, errs, close: async () => { ws.close(); chrome.kill(); await new Promise((r) => (chrome.exitCode !== null ? r() : chrome.once("exit", r))); } };
 }
 
-// Đo dòng: lý do, dấu, nút, tràn khung.
+// Đo dòng của việc: lý do, dấu, tràn khung.
 const MEASURE = `(() => {
-  const pick = (go) => { const row = document.querySelector('[data-go="' + go + '"]'); if (!row) return null;
-    const wrap = row.closest(".au-rw") ?? row, btn = wrap.querySelector(".btn"), box = wrap.getBoundingClientRect();
-    const b = btn?.getBoundingClientRect(), text = row.querySelector(".au-tx");
-    return { name: text.querySelector("b").textContent, line: text.querySelector("b + span")?.textContent ?? "",
-      bad: !!row.querySelector(".au-mk.error"), btn: btn?.innerText.trim() ?? "", nested: !!row.querySelector("button"),
-      open: row.classList.contains("on"), inside: b ? b.left >= box.left - 0.5 && b.right <= box.right + 0.5 && b.top >= box.top - 0.5
-        && b.bottom <= box.bottom + 0.5 : null, bh: b ? Math.round(b.height) : 0,
+  const pick = (id) => { const row = document.querySelector('[data-go="job:' + id + '"]'); if (!row) return null;
+    const box = row.closest(".au-list").getBoundingClientRect(), b = row.getBoundingClientRect(),
+      say = row.querySelector(".au-say"), text = row.querySelector(".au-tx");
+    return { name: text.querySelector("b").textContent, line: say?.textContent ?? "",
+      bad: !!say?.classList.contains("error"), nested: !!row.querySelector("button"),
+      inside: b.left >= box.left - 0.5 && b.right <= box.right + 0.5, h: Math.round(b.height),
       textW: Math.round(text.getBoundingClientRect().width) }; };
-  return { r1: pick("need:${R1}"), r2: pick("need:${R2}"), r3: pick("run:${R3}"),
-    hscroll: document.documentElement.scrollWidth > innerWidth + 1 };
+  return { r1: pick("${t1}"), r2: pick("${t2}"), hscroll: document.documentElement.scrollWidth > innerWidth + 1 };
 })()`;
 const DESK = { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false }, PHONE = { width: 390, height: 844, deviceScaleFactor: 2, mobile: true };
 
 function checkRows(tag, m, phone) {
-  const { r1, r2, r3 } = m;
-  ok(r1?.name === TITLE1 && r1.line === "Chưa xong: Mất kết nối tới model." && r1.bad, `${tag}: dòng ghi lý do`,
+  const { r1, r2 } = m;
+  ok(r1?.name === TITLE1 && r1.line === "Mất kết nối tới model." && r1.bad, `${tag}: dòng ghi lý do`,
     JSON.stringify(r1));
-  ok(r2?.line === "Chưa xong: Lần chạy này không hoàn thành nhưng không ghi lại lý do.",
+  ok(r2?.line === "Lần chạy này không hoàn thành nhưng không ghi lại lý do.",
     `${tag}: lỗi không lý do ghi câu trung tính`, r2?.line);
-  // Mục đang mở ở khung đọc thì nút nằm ở đó, trên dòng ẩn đi.
-  ok([r1, r2].every((r) => r?.btn === "Chạy lại" && !r.nested && (r.inside || (r.open && !phone)))
-    && [r1, r2].some((r) => r.inside),
-    `${tag}: nút Chạy lại cạnh dòng, không lồng, nằm trong khung dòng`, JSON.stringify([r1, r2]));
-  ok(r3 && !r3.btn && !r3.bad && r3.name === "Kết quả đã quá cũ, không còn lưu",
-    `${tag}: dòng quá cũ không phải lỗi, không nút`, JSON.stringify(r3));
+  ok([r1, r2].every((r) => r?.inside && !r.nested), `${tag}: dòng nằm trong khung, không lồng nút`,
+    JSON.stringify([r1, r2]));
   ok(!m.hscroll, `${tag}: không cuộn ngang`);
-  if (phone) {
-    ok(r1?.bh >= 40 && r1.textW >= 170, `${tag}: nút cao ${r1?.bh}px, chữ còn ${r1?.textW}px`, JSON.stringify(r1));
-  }
+  if (phone) ok(r1?.h >= 44 && r1.textW >= 170, `${tag}: dòng cao ${r1?.h}px, chữ còn ${r1?.textW}px`, JSON.stringify(r1));
 }
 
 try {
@@ -147,7 +137,9 @@ try {
       checkRows(name, await s.ev(MEASURE), view.mobile);
       await s.shot(name);
       if (name === "sang-may-tinh") {
-        await s.click(`document.querySelector('[data-go="need:${R1}"]')`, "open r1");
+        await s.click(`document.querySelector('[data-go="job:${t1}"]')`, "việc 1");
+        await s.until(`!!document.querySelector(".au-read .auj-ask .btn")`, 10000, "dòng nhắc");
+        await s.click(`document.querySelector(".au-read .auj-ask .btn")`, "Xem");
         await s.until(`!!document.querySelector(".au-read .auj-raw")`, 10000, "details");
         await s.click(`document.querySelector(".au-read .auj-raw")`, "nguyên văn lỗi");
         await sleep(300);
@@ -156,18 +148,25 @@ try {
         ok(/^Mất kết nối tới model/.test(d.text) && d.raw === "fetch failed",
           "mở dòng lỗi: câu đọc được làm tiêu đề, lỗi thô nằm trong Xem nguyên văn lỗi", JSON.stringify(d));
         await s.shot("sang-mo-dong-loi");
-        await s.click(`document.querySelector('[data-go="run:${R3}"]')`, "open expired");
+        await s.click(`document.querySelector('[data-go="job:${t2}"]')`, "việc 2");
+        await s.until(`!!document.querySelector(".au-read .auj-trust>button")`, 10000, "lịch sử chạy");
+        await s.click(`document.querySelector(".au-read .auj-trust>button")`, "Lịch sử chạy");
+        await s.until(`document.querySelectorAll(".au-read .auj-runs>button").length >= 2`, 10000, "hai lần chạy");
+        await s.click(`document.querySelectorAll(".au-read .auj-runs>button")[1]`, "lần quá cũ");
         await sleep(600);
         const old = await s.ev(`document.querySelector(".au-read")?.innerText ?? ""`);
-        ok(old.includes("quá cũ") && !old.includes("nguyên văn lỗi"), "mở dòng quá cũ: nói đã quá cũ, không phải lỗi", old);
+        ok(old.includes("quá cũ") && !old.includes("nguyên văn lỗi"), "mở lần quá cũ: nói đã quá cũ, không phải lỗi", old);
       }
       // Bước cuối (đổi dữ liệu): bấm Chạy lại trên dòng lỗi R1.
       if (name === "sang-chay-lai") {
         ok(db.prepare("SELECT retried FROM task_runs WHERE run_id = ?").get(R1).retried === 0, "trước khi bấm: lần lỗi còn chờ bộ hẹn giờ tự chạy lại");
-        await s.click(`document.querySelector('[data-go="need:${R2}"]')`, "mở dòng khác");
-        await sleep(400);
-        await s.click(`document.querySelector('[data-go="need:${R1}"]').closest(".au-rw").querySelector(".btn")`, "rerun");
-        await s.until(`!document.querySelector('[data-go="need:${R1}"]')`, 60000, "lần lỗi cũ rời Cần bạn");
+        await s.click(`document.querySelector('[data-go="job:${t1}"]')`, "việc 1");
+        await s.until(`!!document.querySelector(".au-read .auj-ask .btn")`, 10000, "dòng nhắc");
+        await s.click(`document.querySelector(".au-read .auj-ask .btn")`, "Xem");
+        await s.until(`!!${s.byText(".au-read .au-df .btn", "Chạy lại")}`, 10000, "nút Chạy lại");
+        await s.click(s.byText(".au-read .au-df .btn", "Chạy lại"), "rerun");
+        await s.until(`![...document.querySelectorAll('section[aria-label="Cần bạn"] .au-row')]
+          .some((e) => e.dataset.go === "job:${t1}")`, 60000, "việc rời Cần bạn");
         await sleep(800);
         const again = db.prepare("SELECT COUNT(*) n FROM task_runs WHERE task_id = ? AND kind = 'run'").get(t1).n;
         ok(again === 2 && await s.ev(`!!document.querySelector(".au-read")`),

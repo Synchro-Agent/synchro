@@ -15,6 +15,11 @@ const dubs = (l) => {
 };
 /** tên: [công cụ, mục con, việc làm sau khi mở, việc làm trước khi mở] */
 export const STATES = {
+  "cong-cu": ["home"],
+  "da-tao": ["made", "", (l) => l.t.until(`document.querySelectorAll(".sx-it").length > 3`, 5000)],
+  doc: ["tts"],
+  "tuy-chinh": ["tts", "single", (l) => l.rack()],
+  "cach-dung": ["tts", "single", (l) => l.hit(".sx-head>.sx-tb")],
   "chep-vao": ["stt", "file"],
   "chep-san-sang": ["stt", "file", (l) => l.file(MEET, 18)],
   "chep-dang": ["stt", "file", async (l) => { l.over["POST stt"] = never; await l.file(MEET, 18); await go(l); }],
@@ -49,8 +54,8 @@ export const STATES = {
   "tro-chuyen": ["agent"],
   giong: ["voices", "mine"],
   "thu-vien": ["voices", "lib"],
-  "chon-giong": ["changer", "", (l) => l.t.ev(`document.querySelector(".sx-vb .sx-lk").click()`)],
-  "loc-them": ["voices", "lib", (l) => l.t.ev(`document.querySelector(".sx-fil [aria-haspopup]").click()`)],
+  "chon-giong": ["tts", "single", (l) => l.hit(".sx-pick.v>button:last-child")],
+  "loc-them": ["voices", "lib", (l) => l.hit(".sx-seek .sx-tb")],
   "ma-can-goi": ["voices", "mine", async (l) => { await l.type(".sx-find input", "ongbaAAAAAAAAAAAAAAA");
     await sleep(900); }],
   "ma-khong-co": ["voices", "mine", async (l) => { await l.type(".sx-find input", "zzzzAAAAAAAAAAAAAAAA");

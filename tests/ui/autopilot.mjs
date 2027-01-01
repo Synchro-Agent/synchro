@@ -1,9 +1,9 @@
 // Autopilot trên npm run dev:mock (Chrome ẩn; BASE=… đổi máy, SHOTS=<thư mục> chụp ảnh), máy tính 1440 px và điện thoại
 // 375 px, sáng và tối:
-// - Địa chỉ cũ #v=inbox mở trang Autopilot và đổi sang #v=autopilot; đầu trang có hai góc nhìn và thanh công cụ.
+// - Địa chỉ cũ #v=inbox mở trang Autopilot và đổi sang #v=autopilot; trang chỉ có một đầu trang, kèm thanh công cụ.
 // - Việc mới, tự điền từng mục: lịch cron có ô biểu thức và lời giải thích, múi giờ mặc định Việt Nam, công tắc gửi
 //   email; tờ việc nằm trọn trong màn hình, không cuộn ngang. Cron chạy mỗi phút bị từ chối kèm lý do.
-// - Lưu cron hợp lệ: bảng "Mọi việc" ghi lịch và lần tới theo múi giờ của việc dù máy ở New York; tắt rồi bật được.
+// - Lưu cron hợp lệ: danh sách việc ghi lịch và lần tới theo múi giờ của việc dù máy ở New York; tắt rồi bật được.
 // - Đổi việc sang một lần: hiện ô ngày và giờ. Sửa yêu cầu rồi lưu (lịch giữ nguyên) thì lưu được. Bộ lên kế hoạch nhận
 //   đúng múi giờ tờ việc sẽ lưu, không phải múi giờ của trình duyệt.
 // - Việc chạy xong trên máy chủ khi người dùng đang ở chỗ khác: dòng thông báo "Autopilot đã xong" có nút "Mở đoạn
@@ -80,7 +80,6 @@ const GEOM = `(() => { const m = ${READ}; if (!m) return null; const q = m.getBo
 const fits = (g) => g && g.l >= 0 && g.r <= g.w && g.page && g.wide === 0;
 const toast = `document.querySelector(".toast")?.textContent ?? ""`;
 const job = byText(".au-jr", TITLE), jobText = `(${job})?.innerText.replace(/\\s+/g, " ") ?? ""`;
-const tab = (i) => click(`document.querySelectorAll(".au-top [role=tab]")[${i}]`, "góc nhìn " + i);
 const part = async (i) => { await click(`${READ}.querySelectorAll(".auj-row>button")[${i}]`, "mục " + i); await sleep(250); };
 const kind = async (name) => {
   await click(`[...${READ}.querySelectorAll(".auj-chs button")].find((b) => b.textContent.trim() === "${name}")`, name);
@@ -90,7 +89,7 @@ const mail = `${READ}.querySelector('[role=switch][aria-label="Gửi thêm email
 /** Màn hẹp: khung đọc phủ lên danh sách, bấm quay lại để thấy bảng. */
 const back = async () => {
   if (await ev(`!!document.querySelector(".au-back")`)) await click(`document.querySelector(".au-back")`, "quay lại");
-  await until(`!!document.querySelector(".au-top [role=tab]") && !!document.querySelector(".au-list")`, 4000);
+  await until(`!!document.querySelector(".au-list")`, 4000);
   await sleep(300);
 };
 const manual = async () => {
@@ -249,7 +248,7 @@ try {
         await fill(cron, CRON);
         await click(mail, "Gửi thêm email");
         await click(inRead(".au-df .btn", "Lên lịch"), "Lên lịch");
-        ok(await until(`!!document.querySelector(".auj-hist")`, 8000), "lưu cron hợp lệ: mở luôn việc vừa tạo");
+        ok(await until(`!document.querySelector(".auj-wr") && !!document.querySelector(".au-read .au-da [role=switch]")`, 8000), "lưu cron hợp lệ: mở luôn việc vừa tạo");
         const saved = ((await api("/api/tasks")).tasks ?? []).find((x) => x.title === TITLE);
         const s = saved?.schedule;
         ok(s?.kind === "cron" && s.cron === CRON && s.tz === HCM && saved.email === true,
@@ -260,12 +259,11 @@ try {
       }
       await back();
 
-      await tab(1);
-      ok(await until(`!!${job}`, 8000), `${tag}: việc có trong Mọi việc`);
+      ok(await until(`!!${job}`, 8000), `${tag}: việc có trong danh sách`);
       // Dòng dùng content-visibility: chữ chỉ đọc được sau lần vẽ đầu tiên của nó.
       await until(`(${jobText}) !== ""`, 5000);
       const line = await ev(jobText);
-      ok(line.includes(`Ngày ${DUE} hằng tháng lúc 09:00`) && line.includes(`09:00 ${String(DUE).padStart(2, "0")}/`),
+      ok(line.includes(`Ngày ${DUE} hằng tháng lúc 09:00`) && line.includes(`lần tới ${String(DUE).padStart(2, "0")}/`),
         `${tag}: dòng việc ghi lịch và lần tới 09:00 theo múi giờ của việc (máy ở New York)`, line);
       await shot(`${tag}-3-viec`);
       await click(job, "mở việc");

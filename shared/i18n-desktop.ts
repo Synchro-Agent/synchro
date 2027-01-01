@@ -80,8 +80,8 @@ export const DESK_VI2EN: Record<string, string> = {
   "Tệp ‹khung›": "Files",
   "Thêm ‹menu›": "More",
   "Máy chủ MCP trên máy": "MCP servers on this Mac",
-  "Chưa có máy chủ MCP trên máy. Thêm ở Cài đặt → Connectors.":
-    "No MCP servers on this Mac yet. Add one in Settings → Connectors.",
+  "Chưa có máy chủ MCP trên máy. Thêm ở Kho kỹ năng → Connectors.":
+    "No MCP servers on this Mac yet. Add one in Skill Hub → Connectors.",
   // Hàng thư mục dưới ô soạn tin (ui/desktop/folderbar.tsx): thư mục kết nối bền theo đoạn chat.
   "Thư mục của đoạn chat": "Chat folders",
   "Nơi Synchro làm việc": "Where Synchro works",

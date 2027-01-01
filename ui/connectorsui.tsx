@@ -1,6 +1,6 @@
 "use client";
 import "./styles/settings.css";
-// Cài đặt → Connectors: kết nối Synchro với ứng dụng khác qua MCP (giống Connectors của Claude).
+// Kho kỹ năng → Connectors: kết nối Synchro với ứng dụng khác qua MCP (giống Connectors của Claude).
 // Phần chính là "Composio của bạn" (có sẵn cho mọi tài khoản: bấm Liên kết Composio để đăng nhập tài khoản Composio riêng, ứng dụng liên kết trên trang Composio);
 // phần riêng cho người tự thêm connector bằng địa chỉ máy chủ MCP, đăng nhập OAuth trong cửa sổ bật lên,
 // bật/tắt từng connector và đặt quyền từng công cụ (luôn cho phép / hỏi trước / chặn). Kèm thẻ duyệt công cụ dùng trong chat.
@@ -218,8 +218,8 @@ export function ReconnectCard({ c, done }: { c: { id: string; name: string; logo
         && <div className="ag-ask-a"><button className="btn dark" disabled={state === "busy"} onClick={waiting
         ? f.reopen : go}>{state === "busy" ? <Spinner className="api-spin" /> : null}{tr(waiting
         ? "Mở lại cửa sổ đăng nhập" : err ? "Thử lại" : c.link ? "Liên kết Composio" : "Kết nối lại")}</button>
-        {/* Chưa liên kết Composio (thường gặp khi hỏi Google Docs, Gmail… mà chưa có connector): lối thẳng tới Cài đặt → Connectors để xem và quản lý mọi connector. */}
-        {c.link && !waiting && openSettings && <button type="button" className="btn" onClick={() => openSettings("Connectors")}>{tr("Mở Cài đặt → Connectors")}</button>}</div>}
+        {/* Chưa liên kết Composio (thường gặp khi hỏi Google Docs, Gmail… mà chưa có connector): lối thẳng tới Kho kỹ năng → Connectors để xem và quản lý mọi connector. */}
+        {c.link && !waiting && openSettings && <button type="button" className="btn" onClick={() => openSettings("Connectors")}>{tr("Mở trang Connectors")}</button>}</div>}
     </div>
   );
 }

@@ -16,7 +16,7 @@ html body .sy-settings .bn-stats b{line-height:24px;color:var(--ds-ink);font-var
    một dòng, thiếu chỗ thì nút xuống hàng. Trên điện thoại nút chỉ còn biểu tượng như nút Quét skill rác. */
 
 
-.bw-bk{margin:0 0 6px;justify-content:flex-start}
+.bw-bk{margin:6px 0 0;justify-content:flex-start}
 /* Hết phần chuyển từ synchro-ds.css. */
 /* Chuyển từ globals.css (B5 bước 10, tools/css-move.mjs): luật chỉ trúng phần tử của màn này, giữ thứ tự cũ (đứng trước luật riêng của tệp). */
 .bn-table tr:hover td{background:color-mix(in srgb,var(--text) 3%,transparent)}
@@ -454,4 +454,17 @@ html body .sy-settings .bn-stats>span{display:flex;padding:12px 9px 12px 11px;bo
 .bw-graph .bn-graph{height:100%}
 /* Bộ não đang tải. */
 .us-empty{display:grid;place-items:center;padding:18px 0}
+/* Chạm tay: hàng ghi chú và tab cao 44px. Hàng trên của điện thoại chật (lời báo Học lại chiếm thêm chỗ) thì biểu
+   tượng trang nhường chỗ, để nút kính lúp không đè lên hai nút lùi, tiến. */
+@media (pointer:coarse){
+  html body .bw-item{min-height:44px}
+  .bw-views button,.bw-grp-h button{position:relative}
+  .bw-views button::after{content:"";position:absolute;inset:-9px 0}
+  .bw-grp-h button::after{content:"";position:absolute;inset:-9px 0}
+}
+@media (pointer:coarse) and (max-width:480px){
+  .bw-brand,.bw-nav::before{display:none}
+  .bw-nav{padding-left:0}
+  html body .bw-nav .icon-btn{width:34px;min-width:34px}
+}
 }

@@ -6,6 +6,8 @@ export const AUTOJOB_VI2EN: Record<string, string> = {
   "vài giây ‹autopilot›": "a few seconds",
   "còn {t}": "in {t}", "{n} lần": "{n} run|{n} runs", "Nay ‹autopilot›": "Today",
   // Một lần chạy
+  "Kết quả nằm trong đoạn chat của lần chạy này, ở danh sách đoạn chat.":
+    "The result is in this run's chat, in your chat list.",
   "Hỏi tiếp ‹autopilot›": "Ask more", "Mở việc ‹autopilot›": "Open job", "xong sau {t}": "finished in {t}",
   "dừng sau {t}": "stopped after {t}", "bạn đã dừng sau {t}": "you stopped it after {t}",
   "Bạn đã dừng việc này, phần đã làm vẫn còn.": "You stopped this run. What it had done is kept.",
@@ -79,12 +81,16 @@ export const AUTOJOB_VI2EN: Record<string, string> = {
   "Phút, giờ, ngày, tháng, thứ. Mỗi giờ chạy tối đa một lần.":
     "Minute, hour, day, month, weekday. At most one run per hour.",
   // Một việc
+  "Lịch sử chạy": "Run history", "Mở kết quả gần nhất": "Open latest result", "Xem các lần cũ hơn": "Show older runs",
+  "Bạn đã quyết": "Your decisions", "Lần chạy gần nhất chưa xong": "The latest run did not finish",
+  "Lần chạy này không còn": "This run is no longer here", "Chưa tải được lần chạy này": "This run could not be loaded",
+  "Việc của nó có thể đã bị xóa. Đoạn chat kết quả vẫn ở danh sách đoạn chat.":
+    "Its job may have been deleted. The result chat is still in your chat list.",
   "Lần tới {t}": "Next run {t}",
   "Tạm dừng, chờ đăng nhập lại gói {name}": "Paused until you sign in to the {name} plan again",
   "Đang tạm dừng, chưa hẹn lần nào": "Paused, no runs scheduled", "Đang chạy từ {t}": "Running since {t}",
   "Chờ Chrome của bạn từ {t}": "Waiting for your Chrome since {t}", "Đã chạy xong": "Finished",
-  "{a} trên {n} lần gần nhất xong": "{a} of the last {n} runs finished", ", mỗi lần khoảng {t}": ", about {t} each",
-  "Các lần chạy": "Runs", "Chưa chạy lần nào": "No runs yet", "Xem cả {n} lần": "Show all {n} runs",
+  "Các lần chạy": "Runs",
   "Lưu thay đổi": "Save changes", "Xem đang làm gì": "See what it is doing", "Kết quả gần nhất": "Latest result",
   "Đã lưu, dùng từ lần chạy tới": "Saved, used from the next run",
   "Đã lưu, Synchro bắt đầu trong vòng một phút": "Saved, Synchro starts within a minute",
@@ -119,8 +125,6 @@ export const AUTOJOB_VI2EN: Record<string, string> = {
   "Mục này đã xử lý xong": "This has already been dealt with",
   "Việc này không còn": "This job no longer exists",
   "Việc có thể đã bị xóa ở máy khác.": "It may have been deleted on another device.",
-  "Kết quả có thể đã được gỡ khỏi danh sách.": "It may have been removed from the list.",
-  "Kết quả này không còn trong Autopilot": "This result is no longer in Autopilot",
   // Lời gọi bị khóa gửi giữ lại
   "Gửi tới ‹autopilot›": "To", "Đồng gửi Cc ‹autopilot›": "Cc", "Gửi ẩn Bcc ‹autopilot›": "Bcc",
   "Tiêu đề ‹autopilot›": "Subject", "Nội dung ‹autopilot›": "Message", "Tệp kèm ‹autopilot›": "Attachments",

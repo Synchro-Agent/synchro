@@ -1,7 +1,8 @@
 // Hằng số của mục Speech (ElevenLabs). Giọng, model và tính năng đều lấy thật từ tài khoản ElevenLabs qua /api/speech; tệp
 // này giữ khóa công cụ, mẫu bắt đầu, thẻ cảm xúc, gợi ý và bảng ước tính credit. Tên công cụ: ui/speech/tabs.ts.
-const TOOLS = ["home", "tts", "changer", "voices", "create", "stt", "dub", "agent", "music", "sfx", "isolate", "dict",
-  "native", "studio", "more", "changes"] as const;
+/** home: trang Công cụ. made: trang Đã tạo. voices: trang Giọng. Còn lại là màn của từng công cụ. */
+const TOOLS = ["home", "made", "tts", "changer", "voices", "create", "stt", "dub", "agent", "music", "sfx", "isolate",
+  "dict", "native", "studio", "more", "changes"] as const;
 export type SpeechTool = (typeof TOOLS)[number];
 /** Công cụ đã lưu từ bản trước (audio = âm thanh gộp) hoặc lạ → công cụ hiện có. */
 export const normTool = (k: string): SpeechTool => TOOLS.find((t) => t === k) ?? (k === "audio" ? "sfx" : "home");

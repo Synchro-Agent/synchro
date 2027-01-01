@@ -129,9 +129,7 @@ try {
     }
     await t.size(1440, 900);
     state.items = [item("r9", "tts", "Bản đọc dài", 30, { meta: { text: "Bản đọc dài", voice: "bacsau" } })];
-    await lab.open("tts", "single"); await lab.press("Đã tạo");
-    await t.until(`document.querySelectorAll(".sx-hi").length > 0`, 5000);
-    await t.ev(`document.querySelector(".sx-hi").click()`); await sleep(400);
+    await lab.open("tts", "single"); await lab.made("Bản đọc dài");
     await t.ev(`document.querySelector(".sx-deck .sx-play").click()`); await t.until("__player.now().playing", 5000);
     await lab.file("goc.wav", 15);
     await lab.open("changer", "", { keep: true });
@@ -170,9 +168,7 @@ try {
     await lab.open("more", "lipsync");
     ok(await t.until(`document.querySelector("video.sx-vid")?.src.includes("/snd/v2.wav")`, 5000), "hiện hình của bản mới",
       await t.ev(`document.querySelector("video.sx-vid")?.src`));
-    await lab.open("tts", "single", { keep: true }); await lab.press("Đã tạo");
-    await t.until(`document.querySelectorAll(".sx-hi").length === 2`, 5000);
-    await t.ev(`[...document.querySelectorAll(".sx-hi")].find((x) => x.innerText.includes("Phim cũ")).click()`);
+    await lab.made("Phim cũ");
     ok(await t.until(`document.querySelector("video.sx-vid")?.src.includes("/snd/v1.wav")`, 5000),
       "bấm bản cũ trong Đã tạo: mở đúng bản đó", await t.ev(`document.querySelector("video.sx-vid")?.src`));
     if (process.env.SHOTS) await t.shot("khop-moi");

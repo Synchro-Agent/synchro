@@ -1,7 +1,7 @@
 "use client";
 // SPDX-License-Identifier: GPL-3.0-only (phần nối của Levitate với Obsidian Prism, xem ui/codespace/README.md)
 // Máy chủ MCP cục bộ của phiên, bật tắt theo từng phiên: một phần của menu "Máy Mac này" ở thanh ngữ cảnh. Cài và gỡ máy
-// chủ vẫn ở Cài đặt → Connectors.
+// chủ vẫn ở Kho kỹ năng → Connectors.
 import { useCallback, useEffect, useState } from "react";
 import * as I from "../../icons";
 import { tf, tr } from "../../i18n";
@@ -33,7 +33,7 @@ export function MacMenu({ chat, say }: { chat: string | null; say: (m: string) =
   return (
     <div className="cdk-part">
       <div className="cdk-info">{!list ? tr("Đang tải…") : list.length ? tr("Máy chủ MCP trên máy")
-        : tr("Chưa có máy chủ MCP trên máy. Thêm ở Cài đặt → Connectors.")}</div>
+        : tr("Chưa có máy chủ MCP trên máy. Thêm ở Kho kỹ năng → Connectors.")}</div>
       {list?.map((p) => (
         <button key={p.id} type="button" role="menuitemcheckbox" aria-checked={p.on} className="cdk-item cdk-plug"
           title={p.error} onClick={() => flip(p)}>

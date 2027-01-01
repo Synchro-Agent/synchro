@@ -1,6 +1,6 @@
 // Khung đọc của Autopilot không cần máy chủ Synchro: thành phần giao diện THẬT đóng gói bằng webpack
 // (tests/lib/uibundle.mjs) trong Chrome ẩn, API do bài kiểm đóng vai và ghi lại mọi yêu cầu.
-// - Mỗi trạng thái (kết quả, đang chạy, chưa xong, quá cũ, thông báo, bốn loại đề xuất, chờ Chrome, đăng nhập lại, tờ
+// - Mỗi trạng thái (kết quả, đang chạy, chưa xong, quá cũ, bốn loại đề xuất, chờ Chrome, đăng nhập lại, tờ
 //   việc, việc mới, lần đầu) ở 1440, 1024 và 390px, sáng và tối, hai ngôn ngữ: không gì tràn ngang, không chữ tiếng
 //   Việt nào lọt vào bản tiếng Anh, trên điện thoại nút nào cũng chạm được.
 // - Kết quả: câu đầu đã làm tiêu đề không lặp lại bên dưới. Lần chưa xong nói rõ đã làm gì ra ngoài.
@@ -114,7 +114,7 @@ const TOLD = ["Mình sẽ tìm trong kho skill xem có công cụ hỗ trợ h�
   "Mình chưa thấy skill chuyên biệt nào cho bộ từ vựng này, nên mình sẽ kiểm tra thêm trang chủ "
   + "đề và nhật ký hai ngày gần đây.", "Mình sẽ đọc nhanh nhật ký ngày 29/12 và 30/12 để xem chi tiết các từ đã học."];
 const R = {
-  stock: item("r-stock", "stock", { line: "FPT giữ xu hướng tăng, VNM đi ngang.", chat: 7,
+  stock: item("r-stock", "stock", { line: "FPT giữ xu hướng tăng, VNM đi ngang.",
     text: `FPT giữ xu hướng tăng, VNM đi ngang.\n\n${TABLE}\n\n#### Gợi ý\n\nCó thể mua thêm FPT quanh 144.000 đến 145.000, cắt lỗ `
       + "dưới 140.500. Với VNM chưa có lý do để thêm.\n\n#### Rủi ro\n\n- Khối lượng FPT cao hơn trung bình 20 phiên 1,4 lần.\n"
       + "- Tin về đơn hàng Nhật chưa được công ty xác nhận.",
@@ -140,8 +140,6 @@ const R = {
   old: item("r-old", "stock", { status: "error", error: "Kết quả này đã quá cũ nên không còn lưu.", text: "",
     model: undefined,
     end: undefined }),
-  note: item("r-note", "", { kind: "notice", title: "Autopilot cần bạn đăng nhập lại gói Grok", text: "Đăng nhập lại.",
-    link: "settings:Providers", model: undefined }),
 };
 const prop = (id, kind, title, payload, o = {}) => ({ id, kind, title, payload, task: "stock", taskTitle: T.stock.title,
   run: "r-stock", summary: "", status: "pending", result: null, at: NOW - 40 * MIN, decidedAt: null, ...o });
@@ -206,6 +204,7 @@ const orch = (live) => ({ v: 1, title: LONG, surface: "chat", phase: live ? "wor
 const run = (x, o) => ({ sel: { k: "run", id: x.run }, data: data({ run: x, proposals: [], ...o }) });
 const STATES = {
   "02-ket-qua": run(R.stock), "02e-loi-ke": run(R.told),
+  "02g-co-doan-chat": run({ ...R.stock, chat: 7 }),
   "02c-ket-qua-dang-hoi": run({ ...R.stock }, { proposals: [P.action] }),
   "02d-dai-co-nhom": run({ ...R.stock, title: LONG, line: `${LONG}, kèm việc cần bạn quyết trước thứ Sáu.`,
     orch: orch() },
@@ -238,7 +237,7 @@ const STATES = {
   "42f-bam-trang": { sel: { k: "need", id: "p-click" }, data: data({ needs: [need(P.click)] }) },
   "38b-da-quyet": { sel: { k: "need", id: "p-site" }, data: data({ needs: [], proposals: [{ ...P.site, status: "done",
     decidedAt: NOW }] }) },
-  "39-thong-bao": run(R.note), "39b-da-dung": run(R.stopped), "40-qua-cu": run(R.old),
+  "39b-da-dung": run(R.stopped), "40-qua-cu": run(R.old),
   "41-khong-con": { sel: { k: "run", id: "x" }, data: data({ run: null }) },
 };
 // Trạng thái phải bấm vài cái mới tới. Tìm nút theo chỗ đứng chứ không theo chữ, để dùng được cho cả hai ngôn ngữ.
@@ -460,6 +459,12 @@ async function results() {
   ok(J(await acted("run")) === J([["run", "stock"]]), "bấm đúp Chạy lại chỉ gửi một lần", await acted("run"));
   await btn("Hỏi tiếp");
   ok((await acted("openChat"))[0]?.[1] === "r-stock", "Hỏi tiếp mở đoạn chat của kết quả");
+  await load("02g-co-doan-chat");
+  const slim = await text();
+  ok(!slim.includes("FPT giữ") && slim.includes("Kết quả nằm trong đoạn chat"),
+    "lần có đoạn chat: không chép lại chữ kết quả, chỉ đường tới đoạn chat", slim);
+  await btn("Mở đoạn chat kết quả");
+  ok((await acted("openChat"))[0]?.[1] === "r-stock", "mở đúng đoạn chat của lần đó");
   await load("02e-loi-ke");
   const told = await text();
   ok(!told.includes("Mình sẽ") && told.includes("Nhóm 1")
@@ -568,6 +573,11 @@ async function sheet() {
   await load("12-mot-viec", { keep: true });
   ok(await sees("Đã mở lại phần bạn đang gõ dở.") && (await text()).includes("Chỉ tra giá FPT."),
     "đi khỏi rồi quay lại còn chữ", await text());
+  await fill(box(".auj-ttl"), "");
+  await btn("Lưu thay đổi"); await sleep(300);
+  ok(!sent("PATCH", "/api/tasks/stock").length && (await said()).includes("Hãy đặt tên cho việc."),
+    "xóa trống tên: nút vẫn bấm được và nói thiếu gì", await said());
+  await fill(box(".auj-ttl"), T.stock.title);
   await row(1); await chip(1);
   await fill(box(".auj-date"), "");
   await btn("Lưu thay đổi"); await sleep(300);

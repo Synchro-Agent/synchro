@@ -228,7 +228,8 @@ const CHECK = `(() => {
     } }
   // Dải tab / bộ chọn đoạn / hàng thẻ cuộn ngang mà vẫn hiện thanh cuộn (Windows: thanh cổ điển có mũi tên) hay cuộn dọc vì tràn lẻ px.
   { let k = 0;
-    for (const el of document.querySelectorAll("[role=tablist], [role=group], .sx-seg, .sx-tabl, .sx-verbs, .ds-seg, .ds-tabs, .pl-seg, .group, .hstrip")) {
+    for (const el of document.querySelectorAll("[role=tablist], [role=group], .sx-seg, .sx-pls, " +
+      ".ds-seg, .ds-tabs, .pl-seg, .group, .hstrip")) {
       if (k > 4 || !vis(el)) continue; const cs = getComputedStyle(el);
       const sx = /(auto|scroll)/.test(cs.overflowX), sy = /(auto|scroll)/.test(cs.overflowY);
       if ((sx || sy) && cs.scrollbarWidth !== "none") { out.push("dải cuộn còn thanh cuộn (scrollbar-width " + cs.scrollbarWidth + "): " + name(el)); k++; continue; }
@@ -454,7 +455,7 @@ for (const theme of THEMES) for (const size of SIZES) {
     await click(`document.querySelector(".side-toggle")`, "expand"); await sleep(700);
   });
   await step0("bang-lenh", async () => { await key("k", "KeyK", 75, 4); await sleep(600); await shot("bang-lenh"); await esc(); await sleep(300); });
-  await step0("artifacts", async () => { await nav("Artifacts"); await shot("artifacts"); await click(byText("button", "Ứng dụng"), "apps tab").catch(() => {}); await ready(); await shot("ung-dung"); });
+  await step0("artifacts", async () => { await nav("Artifacts"); await shot("artifacts"); await click(byText("button", "Đã xuất bản"), "apps tab").catch(() => {}); await ready(); await shot("ung-dung"); });
   await step0("du-an", async () => { await nav("Dự án"); await shot("du-an"); });
   await step0("hop-thu", async () => { await nav("Autopilot"); await shot("hop-thu"); });
   // Tờ việc tự động: ô Làm gì nhiều dòng (gõ nội dung dài như người dùng).

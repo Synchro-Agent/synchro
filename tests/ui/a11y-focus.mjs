@@ -63,22 +63,18 @@ try {
   const r = JSON.parse(await ev(`JSON.stringify({ thumbs: document.querySelectorAll(".art-thumb").length, live: [...document.querySelectorAll(".art-thumb")].filter((t) => !t.inert).length, nested: document.querySelectorAll(".art-tile[role=button] button").length })`));
   ok(r.live === 0 && r.nested === 0, "ảnh thu nhỏ đều inert, không còn nút lồng", r);
   console.log("4. Nhóm thẻ báo trạng thái");
-  // Hai góc nhìn chỉ có khi tài khoản có việc; chưa có thì trang là ô giao việc đầu tiên.
+  // Danh sách chỉ có khi tài khoản có việc; chưa có thì trang là ô giao việc đầu tiên.
   const made = await fetch(B + "/api/tasks", { method: "POST", headers: { ...H, cookie }, body: JSON.stringify({
     title: "Việc thử thẻ đang chọn", prompt: "Không chạy.",
     schedule: { kind: "weekly", weekday: 1, time: "03:00", tz: "Asia/Ho_Chi_Minh" } }) }).then((r) => r.json());
-  await nav("autopilot"); await until(`!!document.querySelector(".au-top [role=tab]")`, 8000);
-  ok(await ev(`document.querySelectorAll(".au-top [role=tab][aria-selected=true]").length === 1`),
-    "Autopilot có đúng một thẻ đang chọn");
+  await nav("autopilot"); await until(`!!document.querySelector(".au-row[aria-current=true]")`, 8000);
+  ok(await ev(`document.querySelectorAll(".au-row[aria-current=true]").length === 1`),
+    "Autopilot báo đúng một việc đang mở");
   await fetch(`${B}/api/tasks/${made.task.id}`, { method: "DELETE", headers: { ...H, cookie } });
   console.log("5. Tiếng Anh");
   await P("Page.addScriptToEvaluateOnNewDocument", { source: `try { localStorage.setItem("p:uilang", '"en"'); } catch {}` });
   await P("Page.navigate", { url: B + "/terms" });
   ok(await until(`document.title.includes("Terms")`, 15000), "tiêu đề /terms theo tiếng Anh", await ev(`document.title`));
-  await P("Page.navigate", { url: B + "/" });
-  await until(`!!document.querySelector("[data-nav=artifacts]")`); await sleep(800);
-  await nav("artifacts");
-  ok(await until(`!!document.querySelector(".st-tag") && [...document.querySelectorAll(".st-tag")].filter((e) => e.textContent.trim()).every((e) => /^\\d[\\d.,]* skills?$/.test(e.textContent.trim()) && !/^(\\d*[02-9]|\\d+\\d) skill$/.test(e.textContent.trim()))`, 15000), "số nhiều trên thẻ Artifacts", await ev(`[...document.querySelectorAll(".st-tag")].map((e) => e.textContent)`));
 } finally { chrome.kill(); }
 console.log(`\n${pass} đúng, ${fail} sai`);
 process.exit(fail ? 1 : 0);

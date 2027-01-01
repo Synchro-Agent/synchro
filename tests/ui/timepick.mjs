@@ -71,8 +71,6 @@ try {
   await sleep(800);
   await ev(`[...document.querySelectorAll(".nav-item")].find((e) => ` +
     `e.textContent.trim().startsWith("Autopilot"))?.click(), 1`);
-  await until(`!!document.querySelectorAll(".au-top [role=tab]")[1]`, 15000, "Mọi việc");
-  await ev(`document.querySelectorAll(".au-top [role=tab]")[1].click(), 1`);
   const job = `[...document.querySelectorAll(".au-jr")].find((e) => e.textContent.includes(${JSON.stringify(TITLE)}))`;
   await until(`!!${job}`, 15000, "việc của bài này");
   await click(job, "việc của bài này");

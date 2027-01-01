@@ -1,23 +1,22 @@
 "use client";
-// Tạo giọng: giọng của chính mình (nhanh, hoặc giống nhất qua huấn luyện), tả bằng lời, phối từ giọng đã có. Mẫu ghi
-// và bản nháp nằm trên bàn nghe như mọi bản khác.
+// Tạo giọng mới: giọng của chính mình (nhanh, hoặc giống nhất qua huấn luyện), tả bằng lời, biến đổi một giọng có sẵn.
+// Mẫu ghi và bản nháp nằm trên bàn nghe như mọi bản khác.
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { fileDuration } from "../audioplayer";
 import { getLang, tf, tr, trc } from "../i18n";
 import { PhIcon } from "../phicon";
 import { DESIGN_PRESETS, REMIX_IDEAS } from "../../shared/speech/data";
 import { api, on, post, postForm, reloadVoices, usePlan, type Voice } from "./client";
-import { Area, Field, H2, LangRow, Line, Row, Slider, Toggle } from "./controls";
-import { priceFor, useModel, useVoiceBox } from "./choose";
+import { Area, Field, H2, LangRow, Row, Slider, Toggle } from "./controls";
+import { priceFor, useModel, useVoicePick } from "./choose";
 import type { DeckProps, Lane } from "./deck";
-import { useFrameInfo } from "./frame";
 import { Failed, jobLane, sendJson, takeClone, useJob } from "./made";
 import { Paper } from "./script";
-import { In, Screen, type ActProps } from "./shell";
+import { In, MenuButton, MenuItem, Screen, type ActProps, type Groups } from "./shell";
 import { KeptRecording, fits, giveFile, useRecorder, useTaker, type RecorderState } from "./source";
 import type { ToolProps } from "./view";
 import { useSlots } from "./voices";
-import { Group, Words, addWord } from "./wordlist";
+import { Words, addWord } from "./wordlist";
 
 type Way = "clone" | "pvc" | "design" | "remix";
 const WAYS: { k: Way; feat: "ivc" | "pvc" | "design" | "remix"; icon: string; name: string; note: () => string }[] = [
@@ -26,35 +25,27 @@ const WAYS: { k: Way; feat: "ivc" | "pvc" | "design" | "remix"; icon: string; na
   { k: "pvc", feat: "pvc", icon: "user-sound", name: "Giọng của tôi, giống nhất",
     note: () => tf("Từ {n} phút ghi âm, huấn luyện vài giờ", { n: 10 }) },
   { k: "design", feat: "design", icon: "magic-wand", name: "Tả bằng lời", note: () => tr("Ra ba bản để chọn") },
-  { k: "remix", feat: "remix", icon: "arrows-left-right", name: "Phối từ giọng đã có",
+  { k: "remix", feat: "remix", icon: "arrows-left-right", name: "Biến đổi một giọng có sẵn",
     note: () => tr("Trẻ hơn, trầm hơn, đổi vùng") },
 ];
 const OLD: Record<string, Way> = { ivc: "clone" };
 
 export function CreateTool(p: ToolProps) {
-  const plan = usePlan(), slots = useSlots(), { phone } = useFrameInfo();
+  const plan = usePlan(), slots = useSlots();
   const want = OLD[p.sub] ?? p.sub, open = WAYS.filter((w) => on(plan, w.feat)),
     way = open.find((w) => w.k === want)?.k;
-  const back = !phone && <button type="button" className="sx-btn" onClick={() => p.setSub("")}>
-    {trc("Cách khác", "Speech")}</button>;
-  if (way === "clone") return <Clone {...p} back={back} />;
-  if (way === "pvc") return <Pro {...p} back={back} />;
-  if (way === "design" || way === "remix") return <Draft key={way} {...p} way={way} back={back} />;
-  return <Screen tools={!phone && <span className="mut num sx-slot">{slots.text}</span>} page={<In>
-    <h1>Giọng mới từ đâu?</h1>
+  if (way === "clone") return <Clone {...p} />;
+  if (way === "pvc") return <Pro {...p} />;
+  if (way === "design" || way === "remix") return <Draft key={way} {...p} way={way} />;
+  return <Screen page={<In>
+    {slots.text && <p className="sx-p num">{slots.text}</p>}
     {open.map((w) => (
       <button key={w.k} type="button" className="sx-bl" onClick={() => p.setSub(w.k)}><PhIcon ph={w.icon} size={22} />
         <b className="cut">{w.name}</b><small className="cut">{w.note()}</small><PhIcon ph="caret-right" size={16} />
           </button>))}
   </In>} />;
 }
-type Sub = ToolProps & { back: React.ReactNode };
-/** Điện thoại không có nút "Cách khác" ở hàng tên, nên nó đứng đầu tấm cài đặt. */
-function Other({ setSub }: { setSub: (s: string) => void }) {
-  return useFrameInfo().phone ? <section><Line label={trc("Cách khác", "Speech")} icon="arrow-left"
-    onClick={() => setSub("")} />
-    </section> : null;
-}
+const nameOfWay = (k: Way) => tr(WAYS.find((w) => w.k === k)!.name);
 
 // ---- mẫu giọng ----
 type Sample = { id: string; f: File; sec: number; url: string };
@@ -166,7 +157,7 @@ const Consent = ({ on: ok, set }: { on: boolean; set: (v: boolean) => void }) =>
 );
 
 // ---- giọng của tôi, nhanh ----
-function Clone({ say, go, setSub, back }: Sub) {
+function Clone({ say, go }: ToolProps) {
   const s = useSamples("clone"), job = useJob("clone", say), slots = useSlots(), text = usePassage(say);
   const [name, setName] = useState(""), [clean, setClean] = useState(true), [mine, setMine] = useState(false);
   const rec = useRecorder({ key: "Ghi âm và đọc", max: 180, say, onDone: (f) => { void s.add([f]); text.next(); } });
@@ -189,24 +180,24 @@ function Clone({ say, go, setSub, back }: Sub) {
         price: tr("Miễn phí"),
         note: slots.full ? "Đã hết chỗ lưu giọng của gói. Xóa bớt một giọng rồi thêm." : undefined,
         busy: job.busy && { since: job.busy.since } };
-  return <Screen tools={back} act={act} deck={sampleDeck(s, rec, true)}
+  return <Screen title={nameOfWay("clone")} act={act} deck={sampleDeck(s, rec, true)}
     foot={<PassageFoot p={text} max={MB_EACH} say={say} onFiles={(f) => void s.add(f)} />}
-    rack={<><Other setSub={setSub} />
-      <Recorded sec={s.total} need={10} best={180} text={(ok) => (ok
-        ? tf("Đủ để tạo. Tới {n} phút thì giống hơn.", { n: 3 })
-        : tf("Cần thêm {n} giây nữa.", { n: Math.ceil(10 - s.total) }))} />
-      <section><Field label="Tên giọng" value={name} onChange={setName} placeholder={tr("Giọng của tôi")}
-        maxLength={100} />
-        <Toggle label="Lọc tạp âm trong mẫu" checked={clean} onChange={setClean} /></section>
-      <section><Consent on={mine} set={setMine} /></section></>}
     page={<In><p className="sx-lead">Đọc to đoạn này, tự nhiên như đang kể.</p>
       {job.err && <Failed text={job.err} />}
-      <Passage p={text} /><KeptRecording rec={rec} /></In>} />;
+      <Passage p={text} /><KeptRecording rec={rec} />
+      <div className="sx-form">
+        <Recorded sec={s.total} need={10} best={180} text={(ok) => (ok
+          ? tf("Đủ để tạo. Tới {n} phút thì giống hơn.", { n: 3 })
+          : tf("Cần thêm {n} giây nữa.", { n: Math.ceil(10 - s.total) }))} />
+        <div><Field label="Tên giọng" value={name} onChange={setName} placeholder={tr("Giọng của tôi")}
+          maxLength={100} />
+          <Toggle label="Lọc tạp âm trong mẫu" checked={clean} onChange={setClean} />
+          <Consent on={mine} set={setMine} /></div></div></In>} />;
 }
 
 // ---- giọng của tôi, giống nhất: mẫu, xác minh, huấn luyện ----
 type Proof = { text?: string; image?: string };
-function Pro({ say, go, setSub, back }: Sub) {
+function Pro({ say, go }: ToolProps) {
   const s = useSamples("pvc"), job = useJob("pvc", say), slots = useSlots(), text = usePassage(say);
   const [name, setName] = useState(""), [lang, setLang] = useState(getLang() === "en" ? "en" : "vi");
   const [clean, setClean] = useState(true), [mine, setMine] = useState(false);
@@ -257,17 +248,10 @@ function Pro({ say, go, setSub, back }: Sub) {
       : tf("Từ {n} phút là bắt đầu được. Tới {m} giờ thì giống nhất.", { n: 10, m: 2 })],
     ["Xác minh là bạn", "Đọc to một câu hiện trên màn hình"],
     [trc("Huấn luyện", "Speech"), "Vài giờ. Xong thì có tin trong chuông."]];
-  return <Screen tools={back} act={act} deck={live === oath ? sampleDeck(s, oath, false)
+  return <Screen title={nameOfWay("pvc")} act={act} deck={live === oath ? sampleDeck(s, oath, false)
     : sampleDeck(s, rec, step === 0)}
     foot={step === 0 ? <PassageFoot p={text} max={40} say={say} onFiles={(f) => void s.add(f)} /> : null}
-    rack={step > 0 ? null : <><Other setSub={setSub} />
-      <Recorded sec={s.total} need={600} best={7200} text={() => tr("Không tốn credit, giữ một chỗ lưu giọng.")} />
-      <section><Field label="Tên giọng" value={name} onChange={setName} placeholder={tr("Giọng của tôi")}
-        maxLength={100} />
-        <LangRow value={lang} onChange={setLang} auto={false} />
-        <Toggle label="Lọc tạp âm trong mẫu" checked={clean} onChange={setClean} /></section>
-      <section><Consent on={mine} set={setMine} /></section></>}
-    page={<In><h1>Giọng của bạn, giống nhất</h1>
+    page={<In>
       {job.err && <Failed text={job.err} />}
       {steps.map(([n, d], i) => (
         <div key={i} className={`sx-stp ${i > step ? "wait" : ""}`} aria-current={i === step ? "step" : undefined}>
@@ -276,25 +260,29 @@ function Pro({ say, go, setSub, back }: Sub) {
             {i === 0 && step === 0 && <><Passage p={text} fold /><KeptRecording rec={rec} /></>}
             {i === 1 && step === 1 && proof && (proof.image ? <img src={proof.image} alt={tr("Câu xác minh")} />
               : <blockquote data-notr>{proof.text}</blockquote>)}</span></div>))}
+      {step === 0 && <div className="sx-form">
+        <Recorded sec={s.total} need={600} best={7200} text={() => tr("Không tốn credit, giữ một chỗ lưu giọng.")} />
+        <div><Field label="Tên giọng" value={name} onChange={setName} placeholder={tr("Giọng của tôi")}
+          maxLength={100} />
+          <LangRow value={lang} onChange={setLang} auto={false} />
+          <Toggle label="Lọc tạp âm trong mẫu" checked={clean} onChange={setClean} />
+          <Consent on={mine} set={setMine} /></div></div>}
     </In>} />;
 }
 
-// ---- tả bằng lời, và phối từ giọng đã có: đều ra ba bản nháp để chọn ----
+// ---- tả bằng lời, và biến đổi một giọng có sẵn: đều ra ba bản nháp để chọn ----
 type Prev = { id: string; audio: string; dur: number };
 const kept: Record<"design" | "remix", { text: string; list: Prev[]; of: string }> = {
   design: { text: "", list: [], of: "" }, remix: { text: "", list: [], of: "" } };
-function Draft({ way, say, go, setSub, voice, back }: Sub & { way: "design" | "remix" }) {
-  const { phone } = useFrameInfo();
+function Draft({ way, say, go, voice }: ToolProps & { way: "design" | "remix" }) {
   const remix = way === "remix", m = useModel(way), job = useJob(way, say), slots = useSlots();
   const [text, setText0] = useState(kept[way].text), [list, setList] = useState(kept[way].list),
     [of, setOf] = useState(kept[way].of);
   const [active, setActive] = useState(""), [name, setName] = useState(""), [saving, setSaving] = useState(0);
   const [near, setNear] = useState(remix ? 50 : 30), [rich, setRich] = useState(false), [line, setLine] = useState("");
-  const [src, setSrc] = useState<Voice | null>(voice && voice.category !== "premade" ? voice : null),
-    [shift, setShift] = useState(0);
+  const [src, setSrc] = useState<Voice | null>(voice && voice.category !== "premade" ? voice : null);
   const own = (v: Voice) => v.category !== "premade" && !v.lib;
-  const from = useVoiceBox({ label: trc("Phối từ", "Speech"), voice: src, onVoice: setSrc, only: own,
-    onCreate: () => setSub("") });
+  const from = useVoicePick({ label: trc("Biến đổi từ", "Speech"), voice: src, onVoice: setSrc, only: own });
   const setText = (v: string) => { kept[way].text = v; setText0(v); };
   const least = m.limits.minChars ?? (remix ? 5 : 20), shortLine = !!line.trim() && line.trim().length < 100;
   const ready = text.trim().length >= least && (remix ? !!src : !shortLine);
@@ -326,42 +314,37 @@ function Draft({ way, say, go, setSub, voice, back }: Sub & { way: "design" | "r
     ...list.map((p, k) => ({ id: p.id, voice: p.id, name: tf("Giọng {n}", { n: k + 1 }), title: of, src: p.audio,
       sec: p.dur || undefined,
       dl: { url: p.audio, name: `${tf("Giọng {n}", { n: k + 1 })}.mp3` } }))];
-  const ideas = Array.from({ length: 4 }, (_, k) => DESIGN_PRESETS[(shift + k) % DESIGN_PRESETS.length]);
   const act: ActProps = done
     ? { label: "Lưu giọng này", icon: "check", run: () => void save(), disabled: slots.full,
       busy: saving ? { since: saving } : null,
       note: slots.full ? "Đã hết chỗ lưu giọng của gói. Xóa bớt một giọng rồi thêm." : undefined }
-    : { label: remix ? trc("Phối giọng", "Speech") : "Ra ba bản", icon: "magic-wand", run: () => void make(),
-      disabled: !ready, note: remix && !src && (phone || text.trim()) ? "Chọn giọng gốc ở Tùy chỉnh trước." : undefined,
+    : { label: "Ra ba bản", icon: "magic-wand", run: () => void make(),
+      disabled: !ready, note: remix && !src && text.trim() ? "Chọn giọng gốc trước." : undefined,
       price: ready ? price : undefined, busy: job.busy };
-  const rack = <>
-    <Other setSub={setSub} />
-    {remix && from.box}
-    <section>
-      <Slider label={remix ? "Đổi bao nhiêu" : "Bám sát lời tả"} min={0} max={100} step={1} value={near}
-        show={`${near}%`}
-        onChange={setNear} />
-      {!remix && <Toggle label="AI viết lời tả kỹ hơn" checked={rich} onChange={setRich} />}
-      <Field label={remix ? "Tên giọng mới" : "Tên giọng"} value={name} onChange={setName} placeholder={auto}
-        maxLength={100} />
-    </section>
-    {(!remix || m.info.models.length > 1 || m.extras) && <section>{m.row}{m.extras}
-      {!remix && <Row id="line" label="Câu nghe thử" value={line.trim() ? <span data-notr>{line}</span>
-        : trc("AI tự viết", "Speech")}>
-        <Area label={trc("Câu", "Speech")} value={line} onChange={setLine} maxLength={1000} rows={4}
-          placeholder={tf("Từ {n} ký tự", { n: 100 })} /></Row>}</section>}
-    {done && <section><Line label="Ba bản khác" icon="arrow-clockwise" onClick={() => void make()} /></section>}
-  </>;
-  return <Screen tools={back} voice={remix ? src : undefined} act={from.bare ? null : act} rack={from.bare ? null : rack} page={from.page ?? <In>
-    {!text && !lanes.length && <h1>{remix ? "Đổi giọng có sẵn thành giọng mới" : "Giọng bạn cần nghe thế nào?"}</h1>}
-    <Paper value={text} onChange={setText} maxLength={m.limits.chars ?? 1000} label="Lời tả giọng"
-      placeholder={remix ? "Tả điều cần đổi: trẻ hơn, trầm hơn" : "Tả tuổi, vùng, chất giọng, cách nói"} />
-    {remix ? <Words text={text} groups={[[trc("Ý tưởng", "Speech"), REMIX_IDEAS]]}
-      onPick={(w) => setText(addWord(text, w))} />
-      : <><div className="sx-words"><Group name={trc("Mẫu", "Speech")}>{ideas.map(([n, v]) => (
-        <button key={n} type="button" onClick={() => setText(tr(v))}>{n}</button>))}</Group></div>
-      <button type="button" className="sx-btn sx-gap" onClick={() => setShift(shift + 4)}>
-        {trc("Mẫu khác", "Speech")}</button></>}
-  </In>} deck={from.page || !lanes.length ? null
+  const words = line.trim();
+  const set: Groups = { say: !remix && <><Toggle label="AI viết lời tả kỹ hơn" checked={rich} onChange={setRich} />
+    <Row id="line" label="Câu nghe thử" value={words ? <span data-notr>{line}</span> : trc("AI tự viết", "Speech")}>
+      <Area label={trc("Câu", "Speech")} value={line} onChange={setLine} maxLength={1000} rows={4}
+        placeholder={tf("Từ {n} ký tự", { n: 100 })} /></Row></>,
+    more: (m.row || m.extras) && <>{m.row}{m.extras}</> };
+  return <Screen title={nameOfWay(way)} picks={remix && from.pick} sides={[from.side]} act={act} notes={m.notes}
+    set={set} isNew={m.isNew} changed={m.changed + (rich ? 1 : 0) + (words && !remix ? 1 : 0)}
+    onReset={() => { m.reset(); setRich(false); setLine(""); }}
+    foot={<>{!remix && <MenuButton width={250} menu={(close) => DESIGN_PRESETS.map(([n, v]) => (
+      <MenuItem key={n} label={n} onClick={() => { close(); setText(tr(v)); }} />))}><PhIcon ph="sparkle" />
+      <span>{trc("Thử một mẫu", "Speech")}</span></MenuButton>}
+      {done && <button type="button" className="sx-tb" onClick={() => void make()}><PhIcon ph="arrow-clockwise" />
+        <span>Ba bản khác</span></button>}</>}
+    page={<In>
+      <Paper value={text} onChange={setText} maxLength={m.limits.chars ?? 1000} label="Lời tả giọng"
+        placeholder={remix ? "Tả điều cần đổi: trẻ hơn, trầm hơn" : "Tả tuổi, vùng, chất giọng, cách nói"} />
+      {remix && <Words text={text} groups={[[trc("Ý tưởng", "Speech"), REMIX_IDEAS]]}
+        onPick={(w) => setText(addWord(text, w))} />}
+      <div className="sx-form">
+        <Slider label={remix ? "Đổi bao nhiêu" : "Bám sát lời tả"} min={0} max={100} step={1} value={near}
+          show={`${near}%`} onChange={setNear} />
+        <Field label={remix ? "Tên giọng mới" : "Tên giọng"} value={name} onChange={setName} placeholder={auto}
+          maxLength={100} /></div>
+    </In>} deck={!lanes.length ? null
     : { lanes, active: active || lanes[0].id, onActive: setActive, keep: "none" }} />;
 }

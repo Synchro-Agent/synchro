@@ -122,7 +122,7 @@ const waitBody = async (n) => {
   return bodies.length > n;
 };
 const newChat = async () => {
-  await click(byText(".nav-item", "Mới"), "Mới");
+  await click(byText(".nav-item", "Đoạn chat mới"), "Mới");
   await sleep(700);
 };
 

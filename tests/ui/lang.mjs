@@ -144,17 +144,21 @@ for (const lang of LANGS) {
     await look(v); });
   await step("skill hub · connectors", async () => { await click(`[...document.querySelectorAll("button, [role=tab]")].find((e) => /^(Connectors|Kết nối)$/.test(e.textContent.trim()))`, "connectors tab"); await sleep(1200); await look("skill hub · connectors"); });
   // Bộ não: đồ thị, ô tìm nhanh, một ghi chú (kèm cột liên kết), Bảng, Hoạt động.
-  await step("bộ não", async () => { await nav("brain"); await sleep(1500); await look("bộ não · đồ thị"); });
+  await step("bộ não", async () => { await nav("brain"); await sleep(1500); await look("bộ não · mở đầu");
+    await click(`[...document.querySelectorAll(".bw-views [role=tab]")].at(-1)`, "graph tab"); await sleep(1200); await look("bộ não · đồ thị"); });
   await step("bộ não · tìm", async () => { await click(`document.querySelector(".bw-find input")`, "brain search"); await sleep(600); await look("bộ não · tìm"); await esc(); });
   await step("bộ não · ghi chú", async () => { await click(`document.querySelector(".bw-entry .bw-item")`, "brain note"); await sleep(2000); await look("bộ não · ghi chú"); });
   for (const [i, name] of [[2, "bảng"], [3, "hoạt động"]]) await step(`bộ não · ${name}`, async () => { await click(`document.querySelectorAll(".bw-views button")[${i}]`, name); await sleep(1800); await look(`bộ não · ${name}`); });
   await step("speech", async () => { await nav("speech"); await look("speech"); });
-  // Công cụ Speech nằm trong nhóm gập dưới mục Speech, chỉ dựng nút khi nhóm mở: mở nhóm trước khi liệt kê.
-  if (await ev(`!!document.querySelector(".nav-chev:not(.open)")`).catch(() => false)) {
-    await click(`document.querySelector(".nav-chev")`, "mở nhóm Speech").catch(() => {}); await sleep(450);
-  }
-  const spTools = await ev(`[...document.querySelectorAll('[data-nav^="sp-"]')].map((e) => e.dataset.nav)`).catch(() => []);
-  for (const t of spTools) await step(t, async () => { await nav(t); await look(t); });
+  // Ba trang của Speech, rồi từng công cụ trong danh sách: bấm mục Speech ở thanh bên là về danh sách.
+  for (const i of [1, 2]) await step(`speech · trang ${i + 1}`, async () => {
+    await click(`document.querySelectorAll(".sx-pls .sx-pl")[${i}]`, "trang Speech"); await sleep(600);
+    await look(`speech · trang ${i + 1}`); });
+  await nav("speech").catch(() => {});
+  const spTools = await ev(`[...document.querySelectorAll(".sx-way")].map((e) => e.dataset.tool)`).catch(() => []);
+  for (const t of spTools) await step(`speech · ${t}`, async () => { await nav("speech");
+    await click(`document.querySelector('.sx-way[data-tool="${t}"]')`, t); await sleep(600);
+    await look(`speech · ${t}`); });
   await step("menu người dùng", async () => { await click(`document.querySelector(".sidebar .user")`, "user");
     await sleep(500); await look("menu người dùng"); });
   await step("cài đặt", async () => {

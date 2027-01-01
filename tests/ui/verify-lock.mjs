@@ -51,6 +51,14 @@ const WAYS = {
 };
 const size = (t, width, height, mobile = false) =>
   t.P("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile });
+/** Gõ vào ô tìm của Cài đặt. */
+const seek = async (t, x) => {
+  await t.until(`!!document.querySelector(".s-search input")`);
+  await t.ev(`(() => { const e = document.querySelector(".s-search input");
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(e, ${JSON.stringify(x)});
+    e.dispatchEvent(new Event("input", { bubbles: true })); })()`);
+  await sleep(200);
+};
 const theme = (t, x) => t.ev(`document.documentElement.dataset.theme = "${x}"; 1`);
 const part = async (title, f) => {
   console.log(title);
@@ -103,7 +111,7 @@ await part("1. Chưa xác minh: mục còn đó, có ổ khóa, bấm thì mời
   await shut(t);
 });
 
-await part("1b. Chưa xác minh: Connectors ở Kho kỹ năng và Cài đặt cũng có ổ khóa", async (t) => {
+await part("1b. Chưa xác minh: Connectors ở Kho kỹ năng và ô tìm của Cài đặt có ổ khóa", async (t) => {
   await size(t, 1440, 900);
   await t.load("#v=skills");
   const tab = `[...document.querySelectorAll(".cz-page [role=tab]")].find((b) => b.innerText.includes("Connectors"))`;
@@ -116,22 +124,19 @@ await part("1b. Chưa xác minh: Connectors ở Kho kỹ năng và Cài đặt c
   await t.load("#s=General");
   const nav = `[...document.querySelectorAll(".sy-settings .s-item")].find((b) => b.innerText.includes("Connectors")
     || (b.title === "${ASK}"))`;
-  ok(await t.until(lockOf(nav)), "Cài đặt: mục Connectors có ổ khóa");
+  ok(await t.until(`!!document.querySelector(".sy-settings .s-item")`) && !(await t.ev(`!!${nav}`)),
+    "Cài đặt không còn mục Connectors");
+  await seek(t, "mcp");
+  ok(await t.until(lockOf(nav)), "tìm \"mcp\" trong Cài đặt: ra Connectors kèm ổ khóa");
   await t.shot("1b-cai-dat");
   await t.click(nav);
-  ok(await dialog(t), "bấm mục đó: hộp mời xác minh, nằm trên hộp Cài đặt");
+  ok(await dialog(t), "bấm dòng đó: hộp mời xác minh");
   await t.shot("1b-cai-dat-hop");
   await shut(t);
-  await size(t, 390, 844, true);
-  await sleep(300);
-  await t.shot("1b-cai-dat-390");
-  ok(await t.ev(`${nav}.getBoundingClientRect().height >= 44 && document.documentElement.scrollWidth <= innerWidth`),
-    "390px: mục đủ cỡ, không tràn");
-  await size(t, 1440, 900);
   await t.load("#s=Connectors");
-  ok(await t.until(`document.querySelector(".sy-settings h2")?.innerText.trim() === "Chung"`),
-    "mở thẳng #s=Connectors: về mục chung",
-    await t.ev(`document.querySelector(".sy-settings h2")?.innerText`));
+  ok(await dialog(t) && !(await t.ev(`!!document.querySelector(".sy-settings, .cn-bar")`)),
+    "mở thẳng #s=Connectors: mời xác minh, không mở Cài đặt");
+  await shut(t);
 });
 
 await part("2. Chưa xác minh: mọi lối đính kèm theo cùng một quyền", async (t) => {
@@ -163,8 +168,9 @@ await part("4. Quản trị viên đã tắt: nói là quản trị viên, khôn
     "mục đã tắt thì không bày ra");
   await t.load("#s=General");
   await t.until(`!!document.querySelector(".sy-settings .s-item")`);
+  await seek(t, "mcp");
   ok(await t.ev(`![...document.querySelectorAll(".sy-settings .s-item")].some((b) => /Connectors/.test(b.title))
-    && !document.querySelector(".s-lock")`), "Cài đặt cũng không có mục Connectors");
+    && !document.querySelector(".s-lock")`), "ô tìm của Cài đặt cũng không ra Connectors");
   for (const [name, go] of Object.entries(WAYS)) {
     await t.load();
     await go(t);
@@ -178,7 +184,8 @@ await part("5. Thành viên dùng đủ tính năng, máy chủ chưa có khóa 
   await size(t, 1440, 900);
   ok(await t.ev(`!document.querySelector(".nav-lock, .verify-banner")`), "không còn ổ khóa nào");
   await t.click(`document.querySelector('.sidebar [data-nav="speech"]')`);
-  ok(await t.until(`document.querySelector(".sx-page h1")?.innerText === "Speech chưa sẵn sàng"`), "Speech mở được, nói chưa sẵn sàng");
+  ok(await t.until(`document.querySelector(".sx-app h1")?.innerText === "Speech chưa sẵn sàng"`),
+    "Speech mở được, nói chưa sẵn sàng");
   ok(await t.until(`document.body.innerText.includes("Đọc bằng giọng trình duyệt")`), "vẫn nghe được bằng giọng trình duyệt");
   await t.shot("5-speech");
   await size(t, 390, 844, true);
@@ -189,7 +196,8 @@ await part("5. Thành viên dùng đủ tính năng, máy chủ chưa có khóa 
   await t.ev(`location.href = "/?thang=1#v=speech"; 1`);
   await sleep(300);
   ok(await t.until(`document.readyState === "complete" && location.search === "?thang=1"
-    && document.querySelector(".sx-page h1")?.innerText === "Speech chưa sẵn sàng"`, 20_000), "mở thẳng #v=speech cũng vậy");
+    && document.querySelector(".sx-app h1")?.innerText === "Speech chưa sẵn sàng"`, 20_000),
+    "mở thẳng #v=speech cũng vậy");
   await t.load();
   await WAYS["dán"](t);
   ok(await t.until(`document.querySelectorAll(".composer .ft").length === 1`), "dán tệp như thường");

@@ -950,7 +950,9 @@ function needsCount(d: ReturnType<typeof init>, uid: string) {
   return props + waits + plans + stuckRuns(d, uid).length;
 }
 /** Số trên thanh bên: chỉ đếm và vài dòng mới nhất để báo thông báo, không gửi nội dung kết quả. */
-export function inboxCount(uid: string): { unread: number; pending: number; needs: number; fresh: Fresh[] } {
+export function inboxCount(uid: string): {
+  unread: number; pending: number; needs: number; notes: number; fresh: Fresh[];
+} {
   keepFinished(uid);
   const d = init(), unread = unreadCount(uid);
   const sql = `SELECT run_id, title, at, kind, result FROM task_runs WHERE ${UNREAD_RUNS} UNION ALL`
@@ -968,7 +970,19 @@ export function inboxCount(uid: string): { unread: number; pending: number; need
       ...(k?.chat ? { chat: k.chat } : {}),
     };
   });
-  return { unread, pending: pendingCount(uid), needs: needsCount(d, uid), fresh };
+  const notes = (d.prepare("SELECT COUNT(*) AS n FROM notices WHERE owner = ? AND read = 0").get(uid) as { n: number }).n;
+  return { unread, pending: pendingCount(uid), needs: needsCount(d, uid), notes, fresh };
+}
+
+type NoticeRow = { id: string; title: string; text: string; link: string | null; at: number; read: number };
+const noticeItem = (n: NoticeRow): InboxItem => ({
+  run: n.id, task: "", title: n.title, at: n.at, read: !!n.read, status: "done", text: n.text, kind: "notice",
+  ...(n.link ? { link: n.link } : {}),
+});
+/** Thông báo của Synchro, mới nhất trước: nút chuông ở thanh bên đọc riêng, không lẫn với việc hay kết quả. */
+export function notices(uid: string, max = 50): InboxItem[] {
+  const rows = init().prepare("SELECT * FROM notices WHERE owner = ? ORDER BY at DESC LIMIT ?").all(uid, max);
+  return (rows as NoticeRow[]).map(noticeItem);
 }
 
 type Page = {
@@ -1007,8 +1021,8 @@ export function inbox(uid: string, o: { limit?: number; before?: number } = {}):
     };
   };
   const items = rows.map(itemOf);
-  const notes = (d.prepare("SELECT * FROM notices WHERE owner = ? AND at < ? AND at >= ?").all(uid, before, cut) as { id: string; title: string; text: string; link: string | null; at: number; read: number }[])
-    .map((n): InboxItem => ({ run: n.id, task: "", title: n.title, at: n.at, read: !!n.read, status: "done", text: n.text, kind: "notice", ...(n.link ? { link: n.link } : {}) }));
+  const notes = (d.prepare("SELECT * FROM notices WHERE owner = ? AND at < ? AND at >= ?")
+    .all(uid, before, cut) as NoticeRow[]).map(noticeItem);
   // Việc đang chờ Chrome của người dùng kết nối lại: hiện như một dòng "đang chờ" ở đầu Autopilot (chỉ ở trang đầu).
   const waits = o.before ? [] : (d.prepare("SELECT id, title, wait_since FROM tasks WHERE owner = ? AND wait_since IS NOT NULL").all(uid) as { id: string; title: string; wait_since: number }[])
     .map((t): InboxItem => ({ run: `wait_${t.id}`, task: t.id, title: t.title, at: t.wait_since, read: true, status: "waiting", text: "", kind: "task" }));
@@ -1020,6 +1034,8 @@ export function inbox(uid: string, o: { limit?: number; before?: number } = {}):
 }
 export type TaskRun = {
   run: string; at: number; end?: number; status: string; line?: string; error?: string; read: boolean;
+  /** Đoạn chat giữ kết quả của lần này. */
+  chat?: number;
 };
 /** Các lần chạy gần đây của một việc, mới nhất trước: không gửi cả chữ kết quả. */
 export function taskRuns(uid: string, id: string, limit = 30): TaskRun[] {
@@ -1031,7 +1047,7 @@ export function taskRuns(uid: string, id: string, limit = 30): TaskRun[] {
     const line = k?.text ? firstLine(k.text) : "";
     return {
       run: r.run_id, at: r.at, read: !!r.read, status: k?.error === TOO_OLD ? "expired" : k?.status ?? "running",
-      ...(line ? { line } : {}), ...(k?.end ? { end: k.end } : {}),
+      ...(line ? { line } : {}), ...(k?.end ? { end: k.end } : {}), ...(k?.chat ? { chat: k.chat } : {}),
       ...(k?.error && k.error !== TOO_OLD ? { error: k.error.slice(0, 400) } : {}),
     };
   });

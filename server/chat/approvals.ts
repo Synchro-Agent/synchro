@@ -118,7 +118,7 @@ export async function askConnector(x: Exec, c: Call): Promise<Decision> {
     if (!needsAsk(x, c)) return "allow";
     // Tin nhắn thêm chưa tới model (vừa gửi, hay thẻ trước vừa khép vì nó): model chưa biết người dùng muốn gì thì chưa hỏi duyệt tiếp.
     if (inboxWaiting()) return deny(TYPED);
-    if (!currentRun()) return deny("Công cụ này cần người dùng duyệt nhưng lượt này không có khung chat để hỏi nên chưa chạy. Hãy báo người dùng nhắc lại yêu cầu trong khung chat để Synchro hỏi, hoặc đổi quyền công cụ thành \"Luôn cho phép\" trong Cài đặt → Connectors.");
+    if (!currentRun()) return deny("Công cụ này cần người dùng duyệt nhưng lượt này không có khung chat để hỏi nên chưa chạy. Hãy báo người dùng nhắc lại yêu cầu trong khung chat để Synchro hỏi, hoặc đổi quyền công cụ thành \"Luôn cho phép\" trong Kho kỹ năng → Connectors.");
     // Lời gọi của CLI gồm cả lúc chờ duyệt: chừa đủ thời gian để công cụ còn chạy được trước khi CLI tự cắt (nhiều thẻ song song thì thẻ sau còn ít thời gian hơn).
     const room = meta ? BRIDGE_CALL_MAX - (Date.now() - meta.at) - TOOL_MIN : ASK_WAIT;
     if (room <= 0) return deny("Lời gọi này đã chờ quá lâu nên công cụ chưa chạy. Hãy gọi lại nếu vẫn cần.");

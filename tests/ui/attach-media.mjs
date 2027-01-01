@@ -106,7 +106,7 @@ try {
   await until(`!document.querySelector(".ai-msg.ai-streaming")`, 60000);
 
   console.log("2. Ảnh HEIC");
-  await click(`[...document.querySelectorAll(".nav-item")].find((e) => e.textContent.trim().startsWith("Mới"))`, "Mới");
+  await click(`[...document.querySelectorAll(".nav-item")].find((e) => e.textContent.trim().startsWith("Đoạn chat mới"))`, "Mới");
   await sleep(800);
   await clearChips();
   await attach([heic]);

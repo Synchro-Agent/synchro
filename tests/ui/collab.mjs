@@ -126,7 +126,7 @@ try {
   await pa.until(`!!document.querySelector(".actions.in") && document.querySelectorAll(".ai-msg").length >= 2 && !document.querySelector(".thinking")`, 60000, "build after answer");
   ok(await waitFor(() => pa.ev(`document.querySelector(".ask-card").classList.contains("off") && !document.querySelector(".ask-card .ask-other")`), 5000), "thẻ cũ chuyển sang chỉ xem, không bấm lại được");
   ok(await pa.ev(`document.querySelectorAll(".ask-card").length === 1`), "trả lời xong thì làm luôn, không hỏi lại");
-  await pa.click(byText(".nav-item", "Mới"), "new"); await sleep(700);
+  await pa.click(byText(".nav-item", "Đoạn chat mới"), "new"); await sleep(700);
   await ask(pa, "Tạo một bài thuyết trình");
   await pa.until(`!!document.querySelector(".ask-card")`, 5000, "ask card 2");
   await pa.click(`document.querySelector(".ask-f .lnk")`, "skip");
@@ -134,7 +134,7 @@ try {
   ok(true, "\"Bỏ qua, cứ làm đi\" → gửi lời nhờ tự chọn");
 
   console.log("2. Bảng tương tác");
-  await pa.click(byText(".nav-item", "Mới"), "new"); await sleep(700);
+  await pa.click(byText(".nav-item", "Đoạn chat mới"), "new"); await sleep(700);
   await ask(pa, "So sánh các model");
   const col = (i) => pa.ev(`[...[...document.querySelectorAll(".md-tbl")].at(-1).querySelectorAll("tbody tr")].map((r) => r.cells[${i}].textContent)`);
   const before = await col(0);

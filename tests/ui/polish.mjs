@@ -32,10 +32,10 @@ const LANG = { light: "vi", dark: "en" };
 
 // Lỗi được phép: mỗi dòng một mẫu (so với "bước: nội dung lỗi") và lý do. Không thêm dòng nào khi chưa viết được lý do cụ thể.
 const ALLOW = [
-  { re: /speech-1-[23]: bo viên thuốc trên phần tử nhiều dòng .*: div\.sx-do “(Giữ trước|Holds|[\d.,]+ credit)/,
-    why: "thanh giá của Podcast và Sách nói cao 66px, bo 26px như mọi tấm kính của Speech; giá dài xuống hai hàng ngắn. "
+  { re: /speech-1-[234]: bo viên thuốc trên phần tử nhiều dòng .*: div\.sx-do “(Giữ trước|Holds|[\d.,]+ credit)/,
+    why: "thanh giá của Podcast, Sách nói, Nhúng web cao 66px, bo 26px như mọi tấm kính của Speech; giá dài xuống hai hàng. "
       + "Chữ cách mép trái 18px, mép trên 16px: cách tâm góc bo 13px trong khi góc bo 26px, không chữ nào chạm đường cong" },
-  { re: /\/artifacts[^:]*: bố cục tự nhảy \d+px khi không ai chạm: (button\.btn\.dark|button\.st-cap\.st-capb|span\.st-capt)$/,
+  { re: /\/artifacts[^:]*: bố cục tự nhảy \d+px khi không ai chạm: button\.btn\.dark$/,
     why: "khối Tạo mới ở Artifacts tự chuyển Tài liệu → Trang trình bày → Thiết kế (có thanh tiến độ dưới thẻ đang chọn, dừng khi rê chuột); nút cuối khối đổi nhãn theo thẻ (Tạo tài liệu / Tạo trang trình bày) nên nút canh phải dịch ngang; dòng số skill bên trái (Tài liệu “6 skill, gồm 1 skill Synchro tự nhận diện”, Thiết kế “33 skill…”) cũng đổi chữ theo thẻ nên rộng / hẹp theo (đo 140px ở 390px). Chiều cao trang không đổi (đo 6232px suốt 12 giây ở 390px), không phải bố cục rung" },
   { re: /: khung cuộn dọc chỉ tràn \d+px mà còn thanh cuộn .*: div\.page\.ds-page /,
     why: "đây là khung cuộn của cả trang, phần tràn là đúng lề dưới 72px của trang ở tab Ứng dụng còn trống, cửa sổ cao đúng 900px (đo: nội dung kết thúc ở 834px, tràn 7px không đổi trong 14 giây). Trang nào cũng dài hơn cửa sổ vài px ở một chiều cao cửa sổ nào đó; không phải lỗi bố cục như khung con tràn lẻ px ở mọi cỡ. Cùng lý do cho khung cuộn cả trang của mọi trang (div.page.ds-page) và của công cụ Speech (div.sp-body): đo trên w10-integ, Skill Hub tiếng Anh ở 1440×900 và Lọc tạp âm có một bản đã lọc ở 768×1024 dài hơn cửa sổ 10px, tùy độ dài chữ và số mục trong lịch sử" },
@@ -418,36 +418,31 @@ for (const theme of THEMES) for (const size of SIZES) {
   // Code không còn là màn của trang chat: trang riêng Levitate (/code) có bộ kiểm riêng.
   await step0("speech", async () => {
     await go("speech"); await check("speech");
-    // Từng việc ở hàng trên (điện thoại: ở tấm mở từ tên việc), rồi từng công cụ của việc ấy.
-    const phone = await ev(`!!document.querySelector(".sx-vb1")?.checkVisibility()`);
-    const tabs = `[...document.querySelectorAll(".sx-tabl [role=tab]")]`;
-    const jobs = phone ? 6 : await ev(`document.querySelectorAll(".sx-verbs button").length`);
-    for (let j = 0; j < jobs; j++) {
+    for (const [i, name] of ["da-tao", "giong"].entries()) {
+      await click(`document.querySelectorAll(".sx-pls .sx-pl")[${i + 1}]`, name); await ready(600);
+      await check(`speech-${name}`);
+    }
+    // Từng công cụ trong danh sách. Nút quay lại có ở mọi cỡ màn; trên điện thoại nó là lối về duy nhất.
+    await click(`document.querySelector(".sx-pls .sx-pl")`, "Công cụ"); await ready(600);
+    for (const k of await ev(`[...document.querySelectorAll(".sx-way")].map((e) => e.dataset.tool)`)) {
       try {
-        if (phone) {
-          await click(`document.querySelector(".sx-vb1")`, "tên việc");
-          await until(`!!document.querySelector(".sx-sheet .sx-vg")`, 5000, "tấm việc"); await ready();
-          if (!j) await check("speech-tam-viec");
-          if (!(await ev(`!!document.querySelectorAll(".sx-sheet .sx-vg")[${j}]`))) { await esc(); break; }
-          await click(`document.querySelectorAll(".sx-sheet .sx-vg")[${j}].querySelector("p button")`, "việc " + j);
-        } else await click(`document.querySelectorAll(".sx-verbs button")[${j}]`, "việc " + j);
-        await ready(600);
-        const names = await ev(`${tabs}.map((b) => b.textContent.trim())`);
-        for (const [i, name] of names.entries()) {
-          await click(`${tabs}[${i}]`, name); await ready(600);
-          if (!(await ev(`${tabs}[${i}]?.getAttribute("aria-selected") === "true"`))) {
-            throw new Error(`bấm “${name}” nhưng công cụ đang mở không phải nó`);
-          }
-          await check(`speech-${j + 1}-${i + 1}`);
-          // Ô màu (Nhúng web): bảng màu chỉ có trong trang khi đang mở.
-          if (await ev(`!!document.querySelector(".sx-app .cp")?.checkVisibility()`)) {
-            await click(`document.querySelector(".sx-app .cp")`, "color");
-            await until(`!!document.querySelector(".cp-pop .cp-sw")`, 5000, "bảng màu"); await ready();
-            await check(`speech-${j + 1}-${i + 1}-chon-mau`); await esc();
-          }
+        if (!(await ev(`!!document.querySelector(".sx-ways")`))) {
+          await click(`document.querySelector(".sx-head>.sx-ib")`, "quay lại");
+          await until(`!!document.querySelector(".sx-ways")`, 5000, "danh sách công cụ");
+        }
+        const row = `document.querySelector('.sx-way[data-tool="${k}"]')`;
+        const name = await ev(`${row}.querySelector("b").innerText`);
+        await click(row, name); await ready(600);
+        if (!name.startsWith(await ev(`document.querySelector(".sx-head h1")?.innerText ?? "-"`))) {
+          throw new Error(`bấm “${name}” nhưng công cụ đang mở không phải nó`);
+        }
+        await check(`speech-${k.replace(":", "-")}`);
+        if (await ev(`!!document.querySelector(".sx-opts")`)) {
+          await click(`document.querySelector(".sx-opts")`, "tùy chỉnh"); await ready();
+          await check(`speech-${k.replace(":", "-")}-tuy-chinh`); await esc(); await ready();
         }
       } catch (e) {
-        note(`${tag}/speech-${j + 1}`, "không chạy được bước: " + e.message.split("\n")[0]);
+        note(`${tag}/speech-${k}`, "không chạy được bước: " + e.message.split("\n")[0]);
         await esc().catch(() => {});
       }
     }

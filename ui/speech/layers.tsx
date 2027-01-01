@@ -37,12 +37,13 @@ const FOCUS = 'button:not(:disabled),input:not(:disabled),textarea,a[href],[tabi
 const inside = (box: HTMLElement) =>
   [...box.querySelectorAll<HTMLElement>(FOCUS)].filter((x) => x.getClientRects().length > 0);
 /** Tab đi vòng trong tấm. */
-function trap(e: React.KeyboardEvent<HTMLElement>) {
+export function trap(e: React.KeyboardEvent<HTMLElement>) {
   if (e.key !== "Tab") return;
   const l = inside(e.currentTarget), at = document.activeElement;
   if (!l.length) return;
   const edge = e.shiftKey ? l[0] : l[l.length - 1];
-  if (at !== edge && e.currentTarget.contains(at)) return;
+  // Vừa mở thì tiêu điểm ở chính tấm: lùi từ đó cũng phải đi vòng, không ra trang phía sau.
+  if (at !== edge && at !== e.currentTarget && e.currentTarget.contains(at)) return;
   e.preventDefault();
   (e.shiftKey ? l[l.length - 1] : l[0]).focus();
 }

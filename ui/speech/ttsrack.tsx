@@ -32,7 +32,7 @@ export function EffectsRow({ fx, onChange, format }: { fx: Fx; onChange: (f: Fx)
     : (k === "filter" ? cat?.filters : k === "noise" ? cat?.noises : cat?.spaces) ?? []);
   const flat = !!fx.space && !!format && !/^(mp3|opus|wav)/.test(format);
   return (
-    <Row id="fx" label={trc("Hiệu ứng", "Speech")}
+    <Row id="fx" label={trc("Tiếng nền và không gian", "Speech")}
       value={used.length ? <span data-notr>{used.map(nameOf).join(", ")}</span>
       : trc("Không", "Speech")}>
       <Pills>{SCENES.map((s) => <Pill key={idOf(s)} on={same(s, fx)}
@@ -69,9 +69,9 @@ export function DictRow({ of: { all, sel, setSel }, onEdit }: { of: ReturnType<t
   const flip = (d: Chosen) => setSel(sel.some((x) => x.id === d.id) ? sel.filter((x) => x.id !== d.id)
     : [...sel, { id: d.id, version: d.version, name: d.name }]);
   return (
-    <Row id="dict" label={trc("Từ điển", "Speech")}
+    <Row id="dict" label={trc("Tên riêng", "Speech")}
       value={sel.length ? <span data-notr>{sel.map((d) => d.name).join(", ")}</span> : trc("Không", "Speech")}>
-      {all === null && <p className="sx-live" role="status"><Spinner className="sx-spin" />Đang tải</p>}
+      {all === null && <p className="sx-live" role="status"><Spinner className="sx-spin" />Đang tải…</p>}
       {all?.length === 0 && <p className="sx-p">Dạy AI đọc đúng tên riêng, chữ viết tắt.</p>}
       {all?.map((d) => {
         const on = sel.some((x) => x.id === d.id);
@@ -83,21 +83,18 @@ export function DictRow({ of: { all, sel, setSel }, onEdit }: { of: ReturnType<t
     </Row>
   );
 }
-export function NumberRow({ norm, seed, onChange }: {
-  norm: string; seed: string; onChange: (v: { norm?: string; seed?: string }) => void;
-}) {
+export function NumberRow({ norm, onChange }: { norm: string; onChange: (norm: string) => void }) {
   const ways: [string, string][] = [["auto", trc("Tự đọc", "Speech")], ["on", trc("Thành chữ", "Speech")],
     ["off", trc("Giữ nguyên", "Speech")]];
-  return (
-    <Row id="num" label={trc("Số và ký hiệu", "Speech")} value={ways.find((w) => w[0] === norm)?.[1]}>
-      <Seg label={trc("Số và ký hiệu", "Speech")} showLabel={false} value={norm} options={ways}
-        onChange={(v) => onChange({ norm: v })} />
-      <label className="sx-fld"><span>Seed, để ra lại đúng bản cũ</span>
-        <input inputMode="numeric" value={seed} placeholder={trc("Ngẫu nhiên", "Speech")}
-          onChange={(e) => onChange({ seed: e.target.value.replace(/\D/g, "").slice(0, 10) })} /></label>
-    </Row>
-  );
+  return <Row id="num" label={trc("Số và ký hiệu", "Speech")} value={ways.find((w) => w[0] === norm)?.[1]}>
+    <Seg label={trc("Số và ký hiệu", "Speech")} showLabel={false} value={norm} options={ways} onChange={onChange} />
+  </Row>;
 }
+export const SeedField = ({ seed, onChange }: { seed: string; onChange: (seed: string) => void }) => (
+  <label className="sx-fld"><span>Mã để tạo lại đúng bản cũ</span>
+    <input inputMode="numeric" value={seed} placeholder={trc("Ngẫu nhiên", "Speech")}
+      onChange={(e) => onChange(e.target.value.replace(/\D/g, "").slice(0, 10))} /></label>
+);
 
 /** Bảng thẻ cảm xúc: thẻ gửi đi là tiếng Anh, nút hiện tên theo ngôn ngữ giao diện. */
 export function Tags({ onPick }: { onPick: (tag: string) => void }) {

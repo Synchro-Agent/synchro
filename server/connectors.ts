@@ -1011,8 +1011,8 @@ export class ConnectorSession {
     if (!ct) return { content: `Không có công cụ ${name}.`, is_error: true };
     const r = rowById(ct.cid);
     const off = (): OfflineConn => ({ id: ct.cid, name: ct.cname, logo: ct.logo, color: ct.color, site: ct.site, why: "auth", auth: r ? getAuth(r).mode : undefined });
-    const refused = `${ct.cname} từ chối truy cập (lỗi 403), có thể tài khoản không có quyền với dữ liệu này hoặc quyền đã bị thu hồi. Hãy báo người dùng kiểm tra quyền của tài khoản, hoặc bấm "Kết nối lại" (ngay trong khung chat, hoặc Cài đặt → Connectors).`;
-    const needLogin = `${ct.cname} cần đăng nhập lại nên chưa dùng được, không phải do người dùng chặn. Hãy báo người dùng bấm "Kết nối lại" (ngay trong khung chat, hoặc Cài đặt → Connectors) rồi nhắc lại yêu cầu.`;
+    const refused = `${ct.cname} từ chối truy cập (lỗi 403), có thể tài khoản không có quyền với dữ liệu này hoặc quyền đã bị thu hồi. Hãy báo người dùng kiểm tra quyền của tài khoản, hoặc bấm "Kết nối lại" (ngay trong khung chat, hoặc Kho kỹ năng → Connectors).`;
+    const needLogin = `${ct.cname} cần đăng nhập lại nên chưa dùng được, không phải do người dùng chặn. Hãy báo người dùng bấm "Kết nối lại" (ngay trong khung chat, hoặc Kho kỹ năng → Connectors) rồi nhắc lại yêu cầu.`;
     // Connector mất đăng nhập giữa lượt: nói đúng lý do, đừng để model nói là người dùng đã chặn.
     if (r && r.status !== "ok") return { content: r.status === "forbidden" ? refused : needLogin, is_error: true, reconnect: off() };
     // CLI đã hủy lời gọi (hoặc bấm Dừng) ngay trước khi chạy: chưa gửi gì đi thì không được gửi nữa.
@@ -1029,7 +1029,7 @@ export class ConnectorSession {
     }
     const max = r ? settingsOf(r).maxCalls : 0;
     const n = (this.calls.get(ct.cid) ?? 0) + 1;
-    if (max > 0 && n > max) return { content: `Đã đạt giới hạn ${max} lần gọi ${ct.cname} trong một tin nhắn (người dùng đặt trong Cài đặt → Connectors). Hãy trả lời với thông tin đang có.`, is_error: true };
+    if (max > 0 && n > max) return { content: `Đã đạt giới hạn ${max} lần gọi ${ct.cname} trong một tin nhắn (người dùng đặt trong Kho kỹ năng → Connectors). Hãy trả lời với thông tin đang có.`, is_error: true };
     this.calls.set(ct.cid, n);
     let sent = false;
     const tool = once ? { ...ct.tool, annotations: { ...ct.tool.annotations, readOnlyHint: false,
@@ -1047,7 +1047,7 @@ export class ConnectorSession {
       if (e instanceof McpError && e.kind === "auth") return { content: needLogin, is_error: true, reconnect: off() };
       // Một công cụ bị 403: kiểm tra lại danh sách công cụ ở nền, cả danh sách cũng bị từ chối thì connector mới chuyển sang trạng thái bị từ chối.
       if (e instanceof McpError && e.kind === "forbidden") { syncTools(ct.cid).catch(() => {}); return { content: refused, is_error: true, reconnect: { ...off(), refused: true } }; }
-      if (e instanceof McpError && e.kind === "scope") return { content: `${ct.cname} cần thêm quyền để dùng công cụ này; các công cụ khác vẫn dùng được. Hãy báo người dùng bấm "Cấp thêm quyền" (Cài đặt → Connectors).`, is_error: true };
+      if (e instanceof McpError && e.kind === "scope") return { content: `${ct.cname} cần thêm quyền để dùng công cụ này; các công cụ khác vẫn dùng được. Hãy báo người dùng bấm "Cấp thêm quyền" (Kho kỹ năng → Connectors).`, is_error: true };
       // Công cụ không còn trên máy chủ: làm mới danh sách để lượt sau đúng.
       if (e instanceof McpError && e.kind === "rpc" && (e.code === -32602 || e.code === -32601) && /unknown tool|tool not found|no such tool|not found/i.test(e.message)) syncTools(ct.cid).catch(() => {});
       // Máy chủ đã trả lời là không làm (lỗi của công cụ, chưa đăng nhập, quá nhiều lời gọi) thì chắc chắn chưa gửi.
@@ -1106,7 +1106,7 @@ function offlineNote(s: ConnectorSession) {
   return [
     s.offline.some((c) => c.why === "link") ? COMPOSIO_LINK_PROMPT : "",
     auth.length ? `Các connector sau đã thêm nhưng đang cần kết nối lại nên chưa có công cụ: ${auth.join(", ")}. Nếu câu hỏi cần tới chúng, hãy nói rõ với người dùng và gọi ${RECONNECT_TOOL.name} để hiện nút kết nối lại ngay trong khung chat; đừng đoán dữ liệu và đừng nói là họ chưa từng kết nối.` : "",
-    vendor.length ? `Các connector sau chưa kết nối được vì nhà cung cấp chưa duyệt Synchro: ${vendor.join(", ")}. Nếu câu hỏi cần tới chúng, hãy nói rõ điều đó; người dùng có thể thử token riêng trong Cài đặt → Connectors.` : "",
+    vendor.length ? `Các connector sau chưa kết nối được vì nhà cung cấp chưa duyệt Synchro: ${vendor.join(", ")}. Nếu câu hỏi cần tới chúng, hãy nói rõ điều đó; người dùng có thể thử token riêng trong Kho kỹ năng → Connectors.` : "",
   ].filter(Boolean).join("\n");
 }
 /** Công cụ hiện nút kết nối lại trong khung chat; chỉ có khi đang có connector cần kết nối lại. */

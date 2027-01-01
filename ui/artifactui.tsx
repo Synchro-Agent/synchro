@@ -1036,11 +1036,15 @@ function Thumb({ a }: { a: Summary }) {
   );
 }
 
-export function ArtifactsGallery({ q, ai, say, onOpenChat, onUse, refreshKey, hint }: { q: string; ai: boolean; say: (m: string) => void; onOpenChat: (conv: string) => boolean;
+export function ArtifactsGallery({ q, ai, say, onOpenChat, onUse, refreshKey, hint, empty }: {
+  q: string; ai: boolean; say: (m: string) => void; onOpenChat: (conv: string) => boolean;
   /** Nút chính ở chân hộp xem: đưa artifact này vào nơi đang mở bộ sưu tập. */
   onUse?: { label: string; run: (id: string) => void }; refreshKey?: number;
   /** Lời chỉ đường khi chưa có artifact nào, cho nơi không có hàng mẫu ở trên. */
-  hint?: string }) {
+  hint?: string;
+  /** Thứ hiện phía trên lời nhắn khi chưa có artifact nào (các mẫu để bắt đầu). */
+  empty?: React.ReactNode;
+}) {
   const app = useApp();
   const [list, setList] = useState<Summary[] | null>(null);
   const casc = useCascade(!!list?.length);
@@ -1090,11 +1094,12 @@ export function ArtifactsGallery({ q, ai, say, onOpenChat, onUse, refreshKey, hi
       {loadErr && list === null ? <div className="err-box" role="alert"><b>{tr("Chưa tải được danh sách artifact")}</b><button className="btn" onClick={load}>{tr("Thử lại")}</button></div>
         : list === null ? <div className="art-grid">{[0, 1, 2].map((i) => <div key={i} className="art-tile sk" />)}</div>
         : shown.length === 0 ? (
+          <>{!list.length && empty}
           <div className="empty"><I.Shapes size={24} /><b>{q ? tr("Không tìm thấy artifact nào")
             : tr("Các artifact của bạn nằm ở đây")}</b>
-            <span>
+            {!list.length && <span>
               {hint ?? tr("Bắt đầu từ một mẫu ở trên, hoặc yêu cầu Synchro tạo thứ gì đó trong bất kỳ đoạn chat nào.")}
-            </span></div>
+            </span>}</div></>
         ) : (
           <>
           <div className="bk-head"><span className="bk-head-n">{shown.length} artifact</span><BulkButton b={bk} /></div>

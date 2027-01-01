@@ -5,21 +5,23 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { usePref } from "../store";
 import { copySay } from "../copytext";
 import { getLang, tf, tr, trc } from "../i18n";
+import { PhIcon } from "../phicon";
 import { Spinner } from "../spinner";
 import { EDIT_IDEAS, STT_CREDIT_PER_MIN } from "../../shared/speech/data";
 import { fmtDur, langLabel, post, saveText, postForm, type Item } from "./client";
-import { Area, Find, H2, LangRow, Line, Pick, Pill, Pills, Row, Seg, Slider, Toggle } from "./controls";
+import { Area, Find, Line, Pick, Pill, Pills, Row, Slider, Toggle, langOptions } from "./controls";
 import type { Lane } from "./deck";
 import { useFrameInfo } from "./frame";
 import { KeyTermsRow, useKeyTerms } from "./keyterms";
 import { lateSave } from "./latesave";
-import { Failed, Recent, fileUrl, itemLane, readItem, useFileSec, useJob, useMade } from "./made";
+import { Failed, fileUrl, itemLane, readItem, useFileSec, useJob, useMade } from "./made";
 import { perMin, priceFor, setFields, useModel } from "./choose";
+import { PickMenu, PickOne, PickPanel } from "./picks";
 import { hush, player } from "./player";
 import { useGift } from "./place";
 import { Script } from "./script";
 import { In, Screen, type ActProps } from "./shell";
-import { MAX_MB, useSourceFile, useTaker } from "./source";
+import { MAX_MB, SourceDrop, SourceRow, sizeText, useSourceFile, useTaker } from "./source";
 import { hidden, baseName, pieces, plainText, shares, srt, turnsOf, vtt, type Transcript } from "./transcript";
 import type { ToolProps } from "./view";
 import { AlignTool } from "./align";
@@ -44,7 +46,7 @@ export function STT(p: ToolProps) {
 function FileTool({ say }: ToolProps) {
   const [file, setFile] = useSourceFile(), [url, setUrl] = useState("");
   const [set, setSet] = usePref<Set>("spStt", SET), s = { ...SET, ...set };
-  const [edit, setEdit] = useState(""), [keys] = useKeyTerms();
+  const [edit, setEdit] = useState(""), [keys, setKeys] = useKeyTerms();
   const m = useModel("stt"), made = useMade("stt", say), job = useJob("stt", say), sec = useFileSec(file);
   const cur = made.items.find((x) => x.id === made.active), data = cur && texts.get(cur.id);
   const put = (x: Partial<Set>) => setSet((o) => ({ ...SET, ...o, ...x }));
@@ -64,7 +66,8 @@ function FileTool({ say }: ToolProps) {
   const fresh = () => { hush(k); setFile(null); setUrl(""); job.setErr(""); made.setActive(""); };
   const source = { accept: ACCEPT, onFile: take };
   const has = !!file || !!url, max = m.limits.keyterms ?? 100;
-  useTaker(has || cur ? source : null);
+  // Thẻ trống và hàng nguồn tự nhận tệp; ở bản chép đã mở thì tệp thả vào bắt đầu một bản mới.
+  useTaker(cur ? source : null);
 
   const run = () => job.run(async (signal) => {
     const fd = new FormData();
@@ -84,28 +87,41 @@ function FileTool({ say }: ToolProps) {
     return <Screen page={<In><p className="sx-live" role="status"><Spinner className="sx-spin" />
       Đang mở bản chép</p></In>} />;
   }
-  const speakers = m.limits.speakers ?? 32;
-  const rack = <>
-    <section>
-      <Toggle label="Tách người nói" checked={s.diar} onChange={(diar) => put({ diar })} />
-      {s.diar && <>
-        <Row id="nsp" label={trc("Số người", "Speech")}
-          value={s.nsp ? <span className="num">{s.nsp}</span> : trc("Tự đếm", "Speech")}>
-          <Slider label={trc("Số người", "Speech")} min={0} max={speakers} value={s.nsp}
-            show={s.nsp ? String(s.nsp) : trc("Tự đếm", "Speech")}
-            left={trc("Tự đếm", "Speech")} right={String(speakers)} onChange={(nsp) => put({ nsp })} /></Row>
-        <Toggle label={trc("Nhận vai", "Speech")} hint="Nhân viên, khách hàng" checked={s.roles}
-          onChange={(roles) => put({ roles })} />
+  const source3 = { ...source, record: { key: "Ghi âm để chép" },
+    link: { onLink: (u: string) => { setFile(null); setUrl(u); } } };
+  if (!has) {
+    return <Screen page={<SourceDrop title={tr("Đưa bản thu vào đây")} icon="text-align-left" {...source3}
+      note={tf("Âm thanh hoặc video, tới {n} MB. Lớn hơn thì dán liên kết.", { n: m.limits.maxMB ?? MAX_MB })} />} />;
+  }
+  const most = m.limits.speakers ?? 32, auto = trc("Tự đếm", "Speech"), people = trc("Người nói", "Speech");
+  // Đếm những gì đang khác mặc định và nằm sau Tùy chỉnh; ngôn ngữ và người nói đã thấy ngay ở chân thẻ.
+  const deep: (keyof Set)[] = [...(s.diar ? ["roles" as const, "lib" as const] : []), "gran", "events", "verb", "ents",
+    ...(s.ents ? ["redact" as const] : [])];
+  const changed = m.changed + deep.filter((x) => s[x] !== SET[x]).length + (keys.length ? 1 : 0)
+    + (edit.trim() ? 1 : 0);
+  const cost = m.model?.cost ?? perMin(STT_CREDIT_PER_MIN);
+  const act: ActProps = { label: trc("Chép lời", "Speech"), icon: "text-align-left",
+    run: () => void run(), price: priceFor(cost, { sec }), busy: job.busy };
+  const lanes: Lane[] = file ? [{ id: "src", name: tr("Tệp của bạn"), title: file.name, src: fileUrl(file), sec }] : [];
+  return <Screen act={act} notes={m.notes} deck={file ? { lanes, onActive: () => {} } : null}
+    page={<><SourceRow name={file?.name ?? url} source={source} onOther={fresh}
+      info={file ? [sec ? fmtDur(sec) : "", sizeText(file.size)].filter(Boolean).join(" · ") : tr("Liên kết đã dán")} />
+      {(job.on || job.err) && <In>{job.on && <p className="sx-live" role="status"><Spinner className="sx-spin" />
+        Tệp dài thì mất vài phút.</p>}{job.err && <Failed text={job.err} />}</In>}</>}
+    picks={<><PickOne label="Ngôn ngữ" value={s.lang} options={langOptions(m.model?.langs)}
+      onChange={(lang) => put({ lang })} />
+      <PickMenu label={people} pad width={300} value={!s.diar ? trc("Không tách", "Speech")
+        : s.nsp ? tf("{n} người", { n: s.nsp }) : auto} menu={() => <>
+        <Toggle label="Tách người nói" checked={s.diar} onChange={(diar) => put({ diar })} />
+        {s.diar && <><Slider label={trc("Số người", "Speech")} min={0} max={most} value={s.nsp}
+          show={s.nsp ? String(s.nsp) : auto} left={auto} right={String(most)} onChange={(nsp) => put({ nsp })} />
+          <p className="sx-p">Biết trước số người nói thì bản chép tách đúng hơn.</p></>}</>} /></>}
+    set={{ copy: <>
+      {s.diar && <><Toggle label="Ghi vai từng người" hint="Nhân viên, khách hàng" checked={s.roles}
+        onChange={(roles) => put({ roles })} />
         <Toggle label="Nhận người đã lưu" checked={s.lib} onChange={(lib) => put({ lib })} /></>}
-    </section>
-    <section>
-      {m.row}
-      <LangRow value={s.lang} codes={m.model?.langs} onChange={(lang) => put({ lang })} />
       <KeyTermsRow max={max} />
-      <Pick id="ts" label="Mốc thời gian" value={s.gran} onChange={(gran) => put({ gran })}
-        options={stamps()} />
-    </section>
-    <section>
+      <Pick id="ts" label="Mốc thời gian" value={s.gran} onChange={(gran) => put({ gran })} options={stamps()} />
       <Toggle label="Ghi cả tiếng cười, vỗ tay" checked={s.events} onChange={(events) => put({ events })} />
       <Toggle label="Bỏ từ đệm" checked={s.verb} onChange={(verb) => put({ verb })} />
       <Toggle label="Đánh dấu tên, địa điểm, số" checked={s.ents}
@@ -115,37 +131,17 @@ function FileTool({ say }: ToolProps) {
       <Row id="edt" label="Nhờ AI sửa" value={edit.trim() ? <span data-notr>{edit}</span> : trc("Không", "Speech")}>
         <Area label="Yêu cầu" value={edit} onChange={setEdit} maxLength={m.limits.editChars ?? 2000}
           placeholder={tr("viết lại thành biên bản")} />
-        <Pills>{EDIT_IDEAS.map((x) => <Pill key={x} onClick={() => setEdit(tr(x))}>{x}</Pill>)}</Pills></Row>
-      {m.extras}
-    </section>
-  </>;
-  const name = file?.name ?? url, cost = m.model?.cost ?? perMin(STT_CREDIT_PER_MIN);
-  const act: ActProps = { label: trc("Chép lời", "Speech"), icon: "text-align-left", disabled: !has,
-    run: () => void run(), price: has ? priceFor(cost, { sec }) : undefined, busy: job.busy };
-  const lanes: Lane[] = file ? [{ id: "src", name: tr("Tệp của bạn"), title: file.name, src: fileUrl(file), sec }] : [];
-  return <Screen rack={rack} act={act}
-    tools={has && !job.on && <button type="button" className="sx-btn" onClick={fresh}>
-      {trc("Tệp khác", "Speech")}</button>}
-    page={has ? <In>
-      <h1>{job.on ? trc("Đang chép", "Speech") : "Sẵn sàng chép"}</h1>
-      <p className="sx-lead">{job.on ? <span className="cut" data-notr>{name}</span>
-        : "Biết trước số người nói thì đặt trong Số người, bản chép tách đúng hơn."}</p>
-      {!file && !job.on && <p className="sx-p cut" data-notr>{url}</p>}
-      {job.on && <p className="sx-live" role="status"><Spinner className="sx-spin" />
-        Tệp dài thì mất vài phút.</p>}
-      {job.err && <Failed text={job.err} />}
-    </In> : null}
-    deck={has ? { lanes, onActive: () => {} } : { lanes: [], onActive: () => {}, drop: { title: tr("Chép lời từ đâu?"),
-      note: tf("Âm thanh hoặc video, tới {n} MB. Lớn hơn thì dán liên kết.", { n: m.limits.maxMB ?? MAX_MB }),
-      source: { ...source, record: { key: "Ghi âm để chép" }, link: { onLink: (u) => { setFile(null); setUrl(u); } } },
-      recent: <Recent kinds={["stt", "live"]} icon="text-align-left" title="Bản chép gần đây" onOpen={load} /> } }} />;
+        <Pills>{EDIT_IDEAS.map((x) => <Pill key={x} onClick={() => setEdit(tr(x))}>{x}</Pill>)}</Pills></Row></>,
+    more: (m.row || m.extras) && <>{m.row}{m.extras}</> }}
+    changed={changed} isNew={m.isNew}
+    onReset={() => { setSet({ ...SET, lang: s.lang, diar: s.diar, nsp: s.nsp }); setKeys([]);
+      setEdit(""); m.reset(); }} />;
 }
 
 type Fmt = "txt" | "srt" | "vtt" | "json";
 function Done({ open: { item, data }, say, onNew, onDelete }: {
   open: Open; say: (m: string) => void; onNew: () => void; onDelete: () => void;
 }) {
-  const { phone, wide } = useFrameInfo();
   const turns = useMemo(() => turnsOf(data), [data]), part = useMemo(() => shares(turns), [turns]);
   const people = [...part.keys()].filter(Boolean), timed = turns.some((t) => t.words.length);
   const [find, setFind] = useState(""), [hide, setHide] = useState(false);
@@ -188,8 +184,6 @@ function Done({ open: { item, data }, say, onNew, onDelete }: {
     player.load(item.url!, { at: t, title: item.title, home: "stt", sec: Number(item.meta.dur) || undefined });
     player.play();
   } : undefined;
-  const search = <Find value={find} onChange={setFind} placeholder="Tìm trong bản chép"
-    className={phone ? "" : "top"} />;
   const lang = langLabel(item.meta.lang, String(item.meta.langName ?? "")), sure = Number(item.meta.prob);
   const lane: Lane[] = item.url ? [itemLane(item, { name: tr("Tệp của bạn"), onDelete, words: undefined,
     ...(people.length > 1 && people.length < 5 && timed ? { who: people.map((w) => {
@@ -197,37 +191,33 @@ function Done({ open: { item, data }, say, onNew, onDelete }: {
       return { id: w, name: label(w), sub: fmtDur(l.reduce((n, t) => n + t.e - t.s, 0)),
         segs: l.map((t) => [t.s, t.e] as [number, number]) };
     }) } : {}) })] : [];
-  const rack = <>
-    {(phone || !wide) && <section>{search}
-      <Line label="Tệp mới" icon="arrow-right" onClick={onNew} /></section>}
-    {people.length > 1 && <section><H2>Người nói</H2>{people.map((w, i) => (
+  const fmts: Fmt[] = timed ? ["txt", "srt", "vtt", "json"] : ["txt", "json"], who = trc("Người nói", "Speech");
+  return <Screen deck={lane.length ? { lanes: lane, onActive: () => {}, title: item.title } : null}
+    act={{ label: "Tải bản chép", icon: "download-simple", run: save }}
+    tools={<button type="button" className="sx-tb" onClick={onNew}>Tệp mới</button>}
+    foot={<><button type="button" className="sx-tb" onClick={() => void copySay(whole, say, "Đã sao chép")}>
+      <PhIcon ph="copy" /><span>Chép toàn bộ</span></button><span className="grow" />
+      {lang && <span className="mut"><span data-notr={getLang() === "vi" || undefined}>{lang}</span>
+        {sure ? <span className="num"> {Math.round(sure * 100)}%</span> : null}</span>}</>}
+    picks={<>{people.length > 1 && <PickPanel k="people" label={who}
+      value={<span data-notr>{people.map(label).join(", ")}</span>} />}
+      <PickOne label={trc("Loại tệp", "Speech")} value={as} onChange={setFmt}
+        options={fmts.map((k) => ({ k, name: k.toUpperCase() }))} /></>}
+    sides={[people.length > 1 && { k: "people", title: who, body: people.map((w, i) => (
       <div key={w} className="sx-nm"><input value={names[w] ?? label(w)} maxLength={60} data-notr
         aria-label={`${trc("Tên người", "Speech")} ${i + 1}`} onChange={(e) => rename(w, e.target.value)}
         onBlur={() => void saver.flush()} />
-        <small className="num">{Math.round((part.get(w) ?? 0) * 100)}%</small></div>))}</section>}
-    <section>
-      <H2>{trc("Tải thành", "Speech")}</H2>
-      <Seg label={trc("Tải thành", "Speech")} showLabel={false} value={as} onChange={setFmt} options={timed
-        ? [["txt", "TXT"], ["srt", "SRT"], ["vtt", "VTT"], ["json", "JSON"]] : [["txt", "TXT"], ["json", "JSON"]]} />
-      <Line label="Chép toàn bộ" icon="copy" onClick={() => void copySay(whole, say, "Đã sao chép")} />
-    </section>
-    {(!!data.edited || !!ents.length) && <section>
+        <small className="num">{Math.round((part.get(w) ?? 0) * 100)}%</small></div>)) }]}
+    set={{ copy: <>
       {data.edited && <Toggle label="Xem bản AI đã sửa câu" checked={edited} onChange={setEdited} />}
-      {!!ents.length && <Toggle label="Che tên và số điện thoại" checked={hide} onChange={setHide} />}</section>}
-    <section>
-      {lang && <Line label="Ngôn ngữ" value={<><span data-notr={getLang() === "vi" || undefined}>{lang}</span>
-        {sure ? <span className="num"> {Math.round(sure * 100)}%</span> : null}</>} />}
-      <Line label="Xóa bản chép" bad onClick={onDelete} />
-    </section>
-  </>;
-  return <Screen rack={rack} deck={{ lanes: lane, onActive: () => {}, title: item.title }}
-    act={{ label: "Tải bản chép", icon: "download-simple", run: save }}
-    tools={wide && <>{search}<button type="button" className="sx-btn" onClick={onNew}>Tệp mới</button></>}
-    page={<In>
+      {!!ents.length && <Toggle label="Che tên và số điện thoại" checked={hide} onChange={setHide} />}
+      <Line label="Xóa bản chép" bad onClick={onDelete} /></> }}
+    page={<><div className="sx-cardtop"><Find value={find} onChange={setFind} placeholder="Tìm trong bản chép" /></div>
+      <In>
       {!item.url && <p className="sx-lead" data-notr>{item.title}</p>}
       {edited && data.edited ? <article className="sx-paper" data-z="md" data-notr>{data.edited}</article>
         : <Script lines={lines} names={Object.fromEntries(people.map((w) => [w, label(w)]))} src={item.url ?? undefined}
             onSeek={seek} onRename={rename} render={ents.length ? marked : undefined} />}
       {word && !lines.length && <p className="sx-p">Không có câu nào chứa chữ này.</p>}
-    </In>} />;
+    </In></>} />;
 }

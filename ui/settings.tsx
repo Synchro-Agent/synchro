@@ -17,6 +17,7 @@ import { Mark } from "./brand";
 import { ProvidersPanel } from "./providersui";
 import { lazyView } from "./lazy";
 import { SettingsSkeleton } from "./skeleton";
+import { ModelsPanel } from "./adminmodels";
 import { AdminPanel, call as api, fmtDate, METHOD } from "./adminui";
 import { MfaRow } from "./mfaui";
 import { PasskeyRows } from "./passkeyui";
@@ -30,13 +31,11 @@ import { UsageSettings } from "./usageui";
 import { DesktopDevices } from "./desktopdevices";
 // Tab nặng trong Cài đặt: mở tab nào tải tab đó.
 const HealthPanel = lazyView(() => import("./healthui").then((m) => m.HealthPanel), <SettingsSkeleton />);
-const ConnectorsPanel = lazyView(() => import("./connectorsui").then((m) => m.ConnectorsPanel), <SettingsSkeleton />);
 // Mục "This Mac" chỉ có trong Synchro Desktop: web thường không tải.
 const DeskSettingsPanel = lazyView(() => import("./desktop/desksettings").then((m) => m.DeskSettingsPanel),
   <SettingsSkeleton />);
 const ExtTab = lazyView(() => import("./exttab").then((m) => m.ExtTab), <SettingsSkeleton />);
 const BrainSettings = lazyView(() => import("./brainui").then((m) => m.BrainSettings), <SettingsSkeleton />);
-const SkillHub = lazyView(() => import("./pluginsui").then((m) => m.SkillHub), <SettingsSkeleton />);
 const ReportBug = lazyView(() => import("./bugreportui").then((m) => m.ReportBug), <SettingsSkeleton />);
 const BugInbox = lazyView(() => import("./buginbox").then((m) => m.BugInbox), <SettingsSkeleton />);
 import { PKG_DOMAINS, type Caps } from "../shared/catalog";
@@ -233,7 +232,7 @@ function General({ theme, setTheme }: { theme: string; setTheme: (t: string) => 
             options={voiceList.map((x) => x[1])} onChange={(l) => setVoice(voiceList.find((x) => x[1] === l)?.[0] ?? "")} />
         </Row>
       )}
-      {plan && !plan.connected && <Row t="Voice" d={app.me?.isAdmin ? "Using your browser's voice. Add an ElevenLabs key in Settings → Providers for natural AI voices." : "Using your browser's voice."}><span className="d">Browser</span></Row>}
+      {plan && !plan.connected && <Row t="Voice" d={app.me?.isAdmin ? "Using your browser's voice. Add an ElevenLabs key in Settings → Shared models and keys for natural AI voices." : "Using your browser's voice."}><span className="d">Browser</span></Row>}
       <Row t="Speed"><Select value={speed} onChange={setSpeed} options={["Slow", "Normal", "Fast"]} /></Row>
       <H>Notifications</H>
       <Row t="Response completions" d="Get notified when a response is finished. This choice is for this browser only."
@@ -776,10 +775,9 @@ export function SettingsBody({ tab, theme, setTheme, go }: { tab: string; theme:
   switch (tab) {
     case "General": return <General theme={theme} setTheme={setTheme} />;
     case "Administrator": return <AdminPanel Toggle={Toggle} />;
+    case "Shared models and keys": return <ModelsPanel Toggle={Toggle} />;
     case "Health": return <HealthPanel Toggle={Toggle} />;
     case "Providers": case "API": return <ProvidersPanel />;
-    case "Connectors": return <ConnectorsPanel />;
-    case "Skill Hub": case "Skills": case "Plugins": return <SkillHub />;
     case "Account": return <Account />;
     case "Privacy": return <Privacy go={go} />;
     case "Billing": return <Billing />;

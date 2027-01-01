@@ -146,8 +146,9 @@ try {
   console.log("1. Bảng lệnh ⌘K");
   let rows = await palette("");
   ok(rows.some((r) => r.startsWith("Đoạn chat mới")) && rows.some((r) => r.startsWith("Autopilot")),
-    "mở bằng ⌘K, chưa gõ gì thì hiện lệnh nhanh", rows.join(" | "));
+    "mở bằng ⌘K, chưa gõ gì thì có thao tác và các trang", rows.join(" | "));
   await shot("1-open");
+  ok(!rows.some((r) => r.startsWith("Lồng tiếng")), "chưa gõ gì thì không bày từng công cụ Speech", rows.join(" | "));
   ok(!rows.some((r) => /^(Tri thức|Cuộc họp)/.test(r)), "không có lệnh Tri thức, Cuộc họp", rows.join(" | "));
   rows = await palette("hop thu");
   ok(rows[0]?.startsWith("Autopilot"), "gõ không dấu \"hop thu\" → lệnh Autopilot đứng đầu", rows.join(" | "));
@@ -164,12 +165,18 @@ try {
     await key("Escape", "Escape", 27); await sleep(400);
   }
   // Speech và Levitate là hai không gian riêng: gõ tên hay việc của chúng đều ra lệnh mở.
-  for (const [q, want] of [["speech", "Speech"], ["giong noi", "Speech"], ["levitate", "Levitate"],
+  for (const [q, want] of [["speech", "Speech"], ["giong noi", "Speech"],
+    ["long tieng", "Lồng tiếng"], ["chep loi tu tep", "Chép lời từ tệp"],
+    ["tao nhac", "Tạo nhạc"], ["levitate", "Levitate"],
     ["lap trinh", "Levitate"]]) {
     rows = await palette(q);
     ok(rows.some((r) => r.startsWith(want)), `gõ "${q}" → có lệnh ${want}`, rows.join(" | "));
     await key("Escape", "Escape", 27); await sleep(400);
   }
+  rows = await palette("long tieng");
+  await key("Enter", "Enter", 13);
+  ok(await until(`document.querySelector(".sx-head h1")?.innerText === "Lồng tiếng"`, 15000, "mở công cụ")
+    .then(() => true, () => false), "Enter trên tên một công cụ Speech: mở thẳng công cụ đó");
   rows = await palette("hop thu");
   await key("Enter", "Enter", 13);
   await until(`!!document.querySelector(".au-top")`, 8000, "inbox page");
@@ -192,10 +199,10 @@ try {
   await key("Escape", "Escape", 27); await sleep(400);
 
   console.log("2. Gợi ý lưu cách làm thành skill");
-  await click(byText(".nav-item", "Mới"), "new"); await sleep(800);
+  await click(byText(".nav-item", "Đoạn chat mới"), "new"); await sleep(800);
   await ask("Kể tên ba loại cà phê phổ biến");
   ok(!(await ev(`!!document.querySelector(".ss-chip")`)), "câu hỏi thường → không gợi ý");
-  await click(byText(".nav-item", "Mới"), "new"); await sleep(800);
+  await click(byText(".nav-item", "Đoạn chat mới"), "new"); await sleep(800);
   await ask("Từ giờ luôn trả lời ngắn gọn bằng gạch đầu dòng nhé");
   await until(`!!document.querySelector(".ss-chip")`, 8000, "chip");
   ok(/lời dặn lâu dài|standing instruction/.test(await ev(`document.querySelector(".ss-chip").textContent`)), "lời dặn \"từ giờ luôn…\" → hiện gợi ý dưới câu trả lời");
@@ -215,10 +222,10 @@ try {
   await P("Page.reload"); await until(`!!document.querySelector("textarea")`, 30000, "reload"); await sleep(1500);
   ok(!(await ev(`!!document.querySelector(".ss-chip")`)), "tải lại trang, gợi ý đã xử lý không hiện lại");
   // Dặn cùng một điều ở hai đoạn chat (không có chữ "từ giờ / luôn") → gợi ý vì lặp lại.
-  await click(byText(".nav-item", "Mới"), "new"); await sleep(800);
+  await click(byText(".nav-item", "Đoạn chat mới"), "new"); await sleep(800);
   await ask("Hãy dùng bảng khi so sánh các gói sản phẩm");
   ok(!(await ev(`!!document.querySelector(".ss-chip")`)), "dặn lần đầu (không có từ chỉ lâu dài) → chưa gợi ý");
-  await click(byText(".nav-item", "Mới"), "new"); await sleep(800);
+  await click(byText(".nav-item", "Đoạn chat mới"), "new"); await sleep(800);
   await ask("Khi so sánh các gói sản phẩm hãy dùng bảng");
   await until(`!!document.querySelector(".ss-chip")`, 8000, "repeat chip");
   ok(/2 lần|2 times/.test(await ev(`document.querySelector(".ss-chip").textContent`)), "dặn lại ở đoạn chat khác → gợi ý \"đã dặn 2 lần\"");

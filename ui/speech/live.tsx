@@ -10,11 +10,12 @@ import { startScribe, type Scribe } from "../scribe";
 import { useApp } from "../store";
 import { STT_CREDIT_PER_MIN } from "../../shared/speech/data";
 import { fmtDur, micError } from "./client";
-import { LangRow } from "./controls";
+import { langOptions } from "./controls";
 import { perMin, priceFor, useModel } from "./choose";
 import { liveDraft, useLiveDraft } from "./keep";
 import { KeyTermsRow, useKeyTerms } from "./keyterms";
 import { useLevels } from "./levels";
+import { PickOne } from "./picks";
 import { In, Pearl, Screen } from "./shell";
 import { Failed, openMade } from "./made";
 import { useGift } from "./place";
@@ -24,7 +25,7 @@ type Run = { ac: AbortController; free: () => void; x?: Scribe; timer?: ReturnTy
   /** Bấm Dừng và lưu: câu cuối về rồi mới lưu. */ keep?: boolean; saved?: Promise<void> };
 
 export function LiveTool({ say, go }: ToolProps) {
-  const app = useApp(), d = useLiveDraft(), { lines, sec } = d, m = useModel("live"), [keys] = useKeyTerms();
+  const app = useApp(), d = useLiveDraft(), { lines, sec } = d, m = useModel("live"), [keys, setKeys] = useKeyTerms();
   const [st, setSt] = useState<"off" | "opening" | "on">("off"), [partial, setPartial] = useState("");
   const [lang, setLang] = useState(d.lang), [blocked, setBlocked] = useState("");
   const level = useRef(0), wave = useLevels(level, st === "on");
@@ -93,33 +94,36 @@ export function LiveTool({ say, go }: ToolProps) {
     else app.confirm("Xóa bản chép này?", "Lời đã chép chưa lưu vào Đã tạo sẽ mất.", "Xóa", liveDraft.clear);
   };
   const toClip = () => void copySay(lines.join(" "), say, "Đã sao chép");
-  const copy = <button type="button" className="sx-btn" onClick={toClip}><PhIcon ph="copy" size={16} />
-    {trc("Chép chữ", "Speech")}</button>;
   const cost = m.model?.cost ?? perMin(STT_CREDIT_PER_MIN), live = st !== "off", text = !!lines.length || !!partial;
-  return <Screen
-    rack={<section>{m.row}<LangRow value={lang} codes={m.model?.langs} onChange={setLang} />
-      <KeyTermsRow max={m.limits.keyterms ?? 50} /></section>}
+  const langs = langOptions(m.model?.langs);
+  return <Screen notes={m.notes}
+    picks={<PickOne label="Ngôn ngữ" value={lang} options={langs} onChange={setLang} />}
+    set={{ copy: <KeyTermsRow max={m.limits.keyterms ?? 50} />, more: m.row }}
+    changed={m.changed + (keys.length ? 1 : 0)} isNew={m.isNew} onReset={() => { setKeys([]); m.reset(); }}
     act={live
       ? { label: "Dừng và lưu", icon: "stop", tone: "plain", run: finish, price: sec ? priceFor(cost, { sec }) : cost }
-      : { label: blocked ? "Thử lại" : "Bắt đầu", icon: "microphone", run: () => void start(), price: cost }}
+      : { label: blocked ? "Thử lại" : trc("Bật micro", "Speech"), icon: "microphone", run: () => void start(),
+        price: cost }}
     deck={live ? { lanes: [{ id: "mic", name: "Micro", sub: "", title: tr("Đang nghe"), peaks: wave,
       live: true }],
-      onActive: () => {}, title: tr(st === "on" ? "Đang nghe" : "Đang mở micro"), actions: !!lines.length && copy,
+      onActive: () => {}, title: tr(st === "on" ? "Đang nghe" : "Đang mở micro"),
       rec: { on: true, label: trc("Dừng", "Speech"), icon: "stop", onClick: finish, time: fmtDur(sec),
         twin: true } } : null}
-    page={<>{(live || !text) && <Pearl level={level} on={st === "on"} />}<In>
-      {!text && <><h1>{blocked ? "Micro đang bị chặn" : live ? "Nói đi, đang nghe" : "Nói, chữ hiện ngay"}</h1>
-        <p className="sx-lead" role={blocked ? "alert" : undefined}>{blocked
+    foot={!!lines.length && <>
+      <button type="button" className="sx-tb" onClick={toClip}><PhIcon ph="copy" />
+        <span>{trc("Chép chữ", "Speech")}</span></button>
+      {!live && !d.saved && <button type="button" className="sx-tb" onClick={() => void save()}>
+        <PhIcon ph="check" /><span>{trc("Lưu", "Speech")}</span></button>}
+      <span className="grow" />
+      {!live && <button type="button" className="sx-tb" onClick={clear}>{trc("Xóa", "Speech")}</button>}</>}
+    page={<>{(live || !text) && <Pearl level={level} on={st === "on"} />}<In className={text ? "" : "mid"}>
+      {!text && <><h2>{blocked ? "Micro đang bị chặn" : live ? "Nói đi, đang nghe" : "Nói, chữ hiện ngay"}</h2>
+        <p role={blocked ? "alert" : undefined}>{blocked
           || "Hợp để ghi biên bản họp hay đọc nháp. Chữ được giữ lại khi bạn rời trang."}</p></>}
       {blocked && text && <Failed text={blocked} />}
       {text && <div className="sx-livet" aria-live="polite">{lines.map((t, i) => <p key={i} data-notr>
         <span>{t}</span>
         {(d.at?.[i] ?? -1) >= 0 && <small className="num" aria-hidden="true">{fmtDur(d.at![i])}</small>}</p>)}
         {partial && <p className="part" data-notr><span>{partial}</span></p>}</div>}
-      {!live && !!lines.length && <div className="sx-btns">{copy}
-        {!d.saved && <button type="button" className="sx-btn" onClick={() => void save()}>
-          <PhIcon ph="check" size={16} />Lưu vào Đã tạo</button>}
-        <button type="button" className="sx-btn" onClick={clear}><PhIcon ph="trash" size={16} />
-          Xóa chữ này</button></div>}
     </In></>} />;
 }

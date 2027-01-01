@@ -103,8 +103,6 @@ try {
   await click(`[...document.querySelectorAll(".nav-item")].find((e) => e.textContent.trim().startsWith("Autopilot"))`,
     "inbox");
   // Hộp hỏi xóa việc, mở từ danh mục của việc trong khung đọc.
-  await until(`!!document.querySelectorAll(".au-top [role=tab]")[1]`, 15000, "Mọi việc");
-  await ev(`document.querySelectorAll(".au-top [role=tab]")[1].click(), 1`);
   await until(`!!document.querySelector(".au-jr")`, 15000, "việc đầu tiên");
   await click(`document.querySelector(".au-jr")`, "việc đầu tiên");
   await until(`!!document.querySelector(".au-da [aria-haspopup=menu]")`, 10000, "danh mục của việc");

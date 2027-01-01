@@ -1,44 +1,32 @@
 "use client";
-// Đã tạo: mọi thứ Speech làm ra, thay chỗ giá cài đặt. Tìm theo chữ hoặc giọng, lọc theo công cụ đang mở, chọn nhiều để
-// tải hay xóa. Bấm một hàng thì mở nó ở đúng công cụ đã làm ra nó.
+// Trang Đã tạo: mọi thứ Speech làm ra, xếp theo ngày; việc còn đang chạy đứng trên cùng. Tìm theo chữ hoặc giọng, lọc
+// theo loại, chọn nhiều để tải hay xóa. Bấm một hàng thì mở nó ở đúng công cụ đã làm ra nó.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { locale, tf, tr, trc } from "../i18n";
 import { PhIcon } from "../phicon";
 import { useApp } from "../store";
 import { Spinner } from "../spinner";
-import { api, del, download, fmtDur, itemTitle, type Item } from "./client";
+import { api, del, download, fmtDur, itemTitle, langLabel, type Item } from "./client";
 import { fmtClockOf } from "../../shared/speech/fmt";
-import { Find, H2, Seg } from "./controls";
-import { secOfItem } from "./made";
-import { ItemMark } from "./orb";
-import { player } from "./player";
+import { Find, Option } from "./controls";
+import { dubPart } from "./dub";
+import { useFrameInfo } from "./frame";
+import { useLaneMenu } from "./lanemenu";
+import { plays, secOfItem } from "./made";
+import { player, usePlaying } from "./player";
 import { nameOf } from "./help";
+import { MenuButton, MenuItem, Stage } from "./shell";
 import { TABS, type Tab } from "./tabs";
-import { drawWave, onTheme } from "./wave";
 import { useWave } from "./wavekeep";
 
 const PAGE = 40;
 export const tabOfKind = (kind: string): Tab | undefined => TABS.find((t) => t.kinds?.includes(kind));
 const plain = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/gi, "d").toLowerCase();
 
-/** Sóng nhỏ của một bản. Chưa biết mà đo được thì giữ sẵn chỗ, để hàng không nhảy khi sóng tới. */
-export function Mini({ it, cell }: { it: Item; cell?: boolean }) {
-  const ref = useRef<HTMLCanvasElement>(null), box = useRef<HTMLSpanElement>(null);
-  const { peaks, can } = useWave(it, secOfItem(it), box);
-  useEffect(() => {
-    const c = ref.current;
-    if (!c || !peaks) return;
-    const paint = () => drawWave(c, peaks, 1);
-    paint();
-    return onTheme(paint);
-  }, [peaks]);
-  if (!peaks && !can) return cell ? <span /> : null;
-  return <span className="sx-mini" ref={box}>{peaks && <canvas ref={ref} />}</span>;
-}
 /** Độ dài của một bản. Dưới một giây thì ghi cả phần mười, để tiếng động ngắn không thành 0:00 hay 0:01. */
 export function Lasts({ it }: { it: Item }) {
-  const { sec } = useWave(it, secOfItem(it));
-  return <small className="num">{!sec ? "" : sec < 1 ? fmtClockOf(sec, sec, locale()) : fmtDur(sec)}</small>;
+  const box = useRef<HTMLElement>(null), { sec } = useWave(it, secOfItem(it), box);
+  return <small className="num" ref={box}>{!sec ? "" : sec < 1 ? fmtClockOf(sec, sec, locale()) : fmtDur(sec)}</small>;
 }
 function dayOf(t: number): string {
   const d = new Date(t), today = new Date(), last = new Date(Date.now() - 86_400_000);
@@ -47,24 +35,43 @@ function dayOf(t: number): string {
   return d.toLocaleDateString(locale(), { day: "numeric", month: "long",
     ...(d.getFullYear() === today.getFullYear() ? {} : { year: "numeric" }) });
 }
-/** Giờ trong hôm nay, ngày với bản cũ hơn: một cột hẹp là đủ. */
-export const stamp = (t: number) => (new Date(t).toDateString() === new Date().toDateString() ? clock(t)
-  : new Date(t).toLocaleDateString(locale(), { day: "numeric", month: "numeric" }));
 const clock = (t: number) => new Date(t).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit",
   hourCycle: "h23" });
 
-/** Phần thân và phần chân (tải, xóa khi đang chọn nhiều) của tấm Đã tạo. */
-export function useHistory({ on, sheet, tab, say, onOpen }: {
-  on: boolean; tab: Tab;
-  /** Nằm trong tấm kéo lên: tấm đã có tiêu đề, nút Chọn nhiều đứng ở đó. */
-  sheet: boolean; say: (m: string) => void; onOpen: (it: Item) => void;
+const WORK: Record<string, string> = { dub: "Đang lồng tiếng", podcast: "Đang làm podcast", book: "Đang đọc sách",
+  native: "Đang chuẩn bị bài đọc", more: "Công cụ mới đang chạy" };
+/** Một việc dài ở ElevenLabs: phần đã xong và còn bao lâu, khi họ báo. */
+function Running({ it, onClick }: { it: Item; onClick: () => void }) {
+  const { part: guess, left } = dubPart(it, Date.now()), told = Number(it.meta.part), part = told > 0 ? told : guess;
+  return (
+    <div className="sx-it">
+      <span className="dm"><PhIcon ph={tabOfKind(it.kind)?.icon ?? "sparkle"} /></span>
+      <button type="button" className="nm" onClick={onClick}><b className="cut" data-notr>{itemTitle(it)}</b>
+        <small className="cut">{tr(WORK[it.kind])}{it.meta.target ? ` · ${langLabel(it.meta.target)}`
+          : ""}</small></button>
+      {part !== null && <i className="sx-meter" style={{ "--p": part } as React.CSSProperties} />}
+      <small className="num tg">{left > 0 ? tf("còn {n} phút", { n: Math.max(1, Math.ceil(left / 60)) })
+        : part === null ? "" : `${Math.round(part * 100)}%`}</small>
+    </div>
+  );
+}
+function PlayItem({ it, title }: { it: Item; title: string }) {
+  const on = usePlaying(it.url);
+  return <button type="button" className="sx-play sm" aria-label={on ? tf("Dừng nghe {name}", { name: title })
+    : tf("Phát {name}", { name: title })}
+    onClick={() => player.toggle(it.url!, { title, home: "made", sec: secOfItem(it) })}>
+    <PhIcon ph={on ? "pause" : "play"} size={16} /></button>;
+}
+
+/** jobs: việc dài đang chạy, đứng trên cùng. onPick: mở trang Công cụ khi chưa có gì. */
+export function Created({ jobs, say, onOpen, onPick }: {
+  jobs: Item[]; say: (m: string) => void; onOpen: (it: Item) => void; onPick: () => void;
 }) {
-  const app = useApp();
+  const app = useApp(), { phone, other } = useFrameInfo(), extra = useLaneMenu();
   const [items, setItems] = useState<Item[] | null>(null), [more, setMore] = useState(false),
     [bad, setBad] = useState(false);
-  const [q, setQ] = useState(""), [mine, setMine] = useState<"all" | "this">("all"),
-    [pick, setPick] = useState<Set<string> | null>(null);
-  const kinds = tab.kinds ?? [], only = mine === "this" && kinds.length ? kinds.join(",") : "";
+  const [q, setQ] = useState(""), [kind, setKind] = useState(""), [pick, setPick] = useState<Set<string> | null>(null);
+  const only = TABS.find((t) => t.k === kind)?.kinds?.join(",") ?? "";
   // turn: lượt đọc mới nhất. Đổi loại giữa lúc một trang đang về thì đọc lại từ đầu, trang cũ về sau bị bỏ.
   const busy = useRef(false), turn = useRef(0);
   const load = useCallback(async (before?: number) => {
@@ -83,32 +90,35 @@ export function useHistory({ on, sheet, tab, say, onOpen }: {
       setBad(true); setItems((o) => o ?? []);
     } finally { if (t === turn.current) busy.current = false; }
   }, [only]);
-  useEffect(() => { if (on) { setItems(null); void load(); } else { setPick(null); setQ(""); } }, [on, load]);
+  // Một việc dài vừa xong thì bản của nó phải có ngay trong danh sách.
+  const up = jobs.map((x) => x.id).join();
+  useEffect(() => { void load(); }, [load, up]);
   // Cuộn tới cuối thì đọc tiếp. Đang tìm thì đọc hết dần, để kết quả không chỉ nằm trong trang đầu.
   const end = useRef<HTMLDivElement>(null);
   const last = items?.[items.length - 1]?.createdAt;
   useEffect(() => {
-    if (!on || !more || !last || !end.current) return;
+    if (!more || !last || !end.current) return;
     const o = new IntersectionObserver((l) => { if (l.some((x) => x.isIntersecting)) void load(last); },
       { rootMargin: "200px" });
     o.observe(end.current);
     return () => o.disconnect();
-  }, [on, more, last, load, q]);
+  }, [more, last, load, q]);
 
-  const words = plain(q.trim());
-  const shown = (items ?? []).filter((x) => !words
-    || plain(`${itemTitle(x)} ${String(x.meta.voiceName ?? "")}`).includes(words));
+  const words = plain(q.trim()), going = new Set(jobs.map((x) => x.id));
+  const fits = (x: Item) => !words || plain(`${itemTitle(x)} ${String(x.meta.voiceName ?? "")}`).includes(words);
+  const shown = (items ?? []).filter((x) => !going.has(x.id) && fits(x));
+  const live = jobs.filter((x) => fits(x) && (!only || only.split(",").includes(x.kind)));
   const flip = (id: string) => setPick((s) => { const n = new Set(s); if (!n.delete(id)) n.add(id); return n; });
   const chosen = (items ?? []).filter((x) => pick?.has(x.id));
-  const remove = () => app.confirm(tf("Xóa {n} bản đã chọn?", { n: chosen.length }), tr("Không lấy lại được."),
-    trc("Xóa", "Speech"), async () => {
+  const remove = (l: Item[]) => app.confirm(l.length > 1 ? tf("Xóa {n} bản đã chọn?", { n: l.length })
+    : tr("Xóa bản này?"), tr("Không lấy lại được."), trc("Xóa", "Speech"), async () => {
     const gone = new Set<string>();
     let err = "";
-    for (const x of chosen) {
+    for (const x of l) {
       try { await del("items", x.id); gone.add(x.id); if (player.now().src === x.url) player.close(); }
       catch (e) { err = (e as Error).message; }
     }
-    setItems((l) => l?.filter((x) => !gone.has(x.id)) ?? null);
+    setItems((o) => o?.filter((x) => !gone.has(x.id)) ?? null);
     setPick(null);
     say(err || tf("Đã xóa {n} bản", { n: gone.size }));
   });
@@ -118,49 +128,75 @@ export function useHistory({ on, sheet, tab, say, onOpen }: {
     l.forEach((x, i) => setTimeout(() => download(x.url!), i * 350));
     setPick(null);
   };
-  let day = "";
-  const right = !!items?.length && <button type="button" className="sx-lk"
-    onClick={() => setPick(pick ? null : new Set())}>{pick ? "Xong" : trc("Chọn nhiều", "Speech")}</button>;
-  const body = (
-    <>
-      <section>
-        {!sheet && <H2 right={right}>{trc("Đã tạo", "Speech")}</H2>}
+  const row = (x: Item) => {
+    const on = !!pick?.has(x.id), t = tabOfKind(x.kind), title = itemTitle(x), sound = plays(x);
+    const voice = x.meta.voiceName ? String(x.meta.voiceName) : x.meta.target ? langLabel(x.meta.target) : "";
+    const what = [t ? nameOf(t) : trc("Công cụ mới", "Speech"), voice, phone ? clock(x.createdAt) : ""];
+    const m = x.meta as { text?: string };
+    return (
+      <div key={x.id} className={`sx-it ${on ? "on" : ""}`}>
+        {pick ? <span className="dm none"><i className={`sx-ck ${on ? "on" : ""}`}>
+          {on && <PhIcon ph="check" size={14} />}</i></span>
+          : sound ? <PlayItem it={x} title={title} />
+            : <span className="dm"><PhIcon ph={t?.icon ?? "sparkle"} /></span>}
+        <button type="button" className="nm" aria-pressed={pick ? on : undefined}
+          onClick={() => (pick ? flip(x.id) : onOpen(x))}><b className="cut" data-notr>{title}</b>
+          <small className="cut" data-notr>{what.filter(Boolean).join(" · ")}</small></button>
+        <Lasts it={x} />
+        {!phone && <small className="num tg">{clock(x.createdAt)}</small>}
+        {!pick && <MenuButton className="sx-ib" width={250} title={trc("Thêm", "Speech")}
+          label={tf("Việc với {name}", { name: title })} menu={(close) => <>
+            {x.url && <MenuItem icon="download-simple" label="Tải về"
+              onClick={() => { close(); download(x.url!); }} />}
+            {sound && extra.menu(x, undefined, x.kind === "tts" ? m.text : undefined)(close)}
+            <MenuItem icon="trash" bad label={trc("Xóa", "Speech")} onClick={() => { close(); remove([x]); }} /></>}>
+          <PhIcon ph="dots-three" /></MenuButton>}
+      </div>
+    );
+  };
+  const days: [string, Item[]][] = [];
+  for (const x of shown) {
+    const d = dayOf(x.createdAt), at = days[days.length - 1];
+    if (at?.[0] === d) at[1].push(x); else days.push([d, [x]]);
+  }
+  const kinds = TABS.filter((t) => t.kinds), cur = kinds.find((t) => t.k === kind);
+  const blank = !!items && !bad && !shown.length && !live.length && !(more && words);
+  const empty = blank && !words && !only;
+  const option = (k: string, name: string, close: () => void) => <Option key={k} label={name} on={kind === k}
+    onClick={() => { setKind(k); setItems(null); close(); }} />;
+  return (
+    <Stage>
+      {!empty && <div className="sx-seek">
         <Find value={q} onChange={setQ} placeholder={tr("Tìm theo chữ, giọng")} />
-        {kinds.length > 0 && <Seg label={trc("Loại", "Speech")} showLabel={false} value={mine} onChange={setMine}
-          options={[["all", trc("Mọi loại", "Speech")], ["this", nameOf(tab)]]} />}
-      </section>
-      {items === null && <p className="sx-live" role="status"><Spinner className="sx-spin" />Đang tải</p>}
-      {bad && <p className="sx-p">{tr("Chưa đọc được danh sách.")}{" "}
-        <button type="button" className="sx-lk" onClick={() => void load()}>Thử lại</button></p>}
-      {items && !bad && !shown.length && !(more && words) && <p className="sx-p">{words ? "Không có bản nào khớp."
-        : "Thứ bạn tạo sẽ nằm ở đây."}</p>}
-      {shown.map((x) => {
-        const d = dayOf(x.createdAt), head = d !== day ? <h2 className="sx-day">{d}</h2> : null,
-          on1 = !!pick?.has(x.id);
-        day = d;
-        const t = tabOfKind(x.kind);
-        const what = [x.meta.voiceName ? String(x.meta.voiceName) : t ? nameOf(t) : "", clock(x.createdAt)];
-        return (
-          <div key={x.id}>{head}
-            <button type="button" className={`sx-hi ${on1 ? "on" : ""}`} aria-pressed={pick ? on1 : undefined}
-              onClick={() => (pick ? flip(x.id) : onOpen(x))}>
-              {pick ? <i className={`sx-ck ${on1 ? "on" : ""}`}>{on1 && <PhIcon ph="check" size={14} />}</i>
-                : <ItemMark it={x} icon={t?.icon ?? "sparkle"} />}
-              <b className="cut" data-notr>{itemTitle(x)}</b><Lasts it={x} />
-              <small className="cut" data-notr>{what.filter(Boolean).join(" · ")}</small>
-              <Mini it={x} />
-            </button></div>
-        );
-      })}
-      {more && <div ref={end} className="sx-end" />}
-    </>
+        <MenuButton className="sx-tb" width={270} sheet={phone && trc("Loại", "Speech")} menu={(close) => <>
+          {option("", trc("Mọi loại", "Speech"), close)}{kinds.map((t) => option(t.k, nameOf(t), close))}</>}>
+          <span className="cut">{cur ? nameOf(cur) : trc("Mọi loại", "Speech")}</span>
+          <PhIcon ph="caret-down" size={12} /></MenuButton>
+        <span className="grow" />
+        {!!items?.length && <button type="button" className="sx-tb" aria-label={pick ? "Xong"
+          : trc("Chọn nhiều", "Speech")} onClick={() => setPick(pick ? null : new Set())}>
+          {pick ? "Xong" : phone ? "Chọn" : trc("Chọn nhiều", "Speech")}</button>}</div>}
+      {empty ? <div className="sx-none"><p>{tr("Bản bạn tạo sẽ nằm ở đây.")}</p>
+        <button type="button" className="sx-btn" onClick={onPick}>{tr("Chọn một công cụ")}</button></div>
+        : <section className="sx-card sx-list" aria-label={trc("Đã tạo", "Speech")}>
+          <div className="sx-lst">
+            {live.length > 0 && <div><h2>{trc("Đang làm", "Speech")}</h2>
+              {live.map((it) => <Running key={it.id} it={it} onClick={() => onOpen(it)} />)}</div>}
+            {items === null && <p className="sx-live pad" role="status"><Spinner className="sx-spin" />Đang tải…</p>}
+            {bad && <p className="sx-p pad">{tr("Chưa đọc được danh sách.")}{" "}
+              <button type="button" className="sx-lk" onClick={() => void load()}>Thử lại</button></p>}
+            {blank && <p className="sx-p pad">Không có bản nào khớp.</p>}
+            {days.map(([d, l]) => <div key={d}><h2>{d}</h2>{l.map(row)}</div>)}
+            {more && <div ref={end} className="sx-end" />}
+          </div>
+          {pick && <div className="sx-bar"><span className="grow mut num">
+            {tf("{n} bản đã chọn", { n: chosen.length })}</span>
+            <button type="button" className="sx-btn" disabled={!chosen.some((x) => x.url)}
+              onClick={save}>{trc("Tải", "Speech")}</button>
+            <button type="button" className="sx-btn bad" disabled={!chosen.length}
+              onClick={() => remove(chosen)}>{trc("Xóa", "Speech")}</button></div>}
+        </section>}
+      {other}
+    </Stage>
   );
-  const act = pick ? (
-    <div className="sx-act"><span className="grow mut num">{tf("{n} bản đã chọn", { n: chosen.length })}</span>
-      <button type="button" className="sx-btn" disabled={!chosen.some((x) => x.url)}
-        onClick={save}>{trc("Tải", "Speech")}</button>
-      <button type="button" className="sx-btn bad" disabled={!chosen.length}
-        onClick={remove}>{trc("Xóa", "Speech")}</button></div>
-  ) : null;
-  return { body, act, right };
 }

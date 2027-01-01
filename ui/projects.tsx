@@ -127,7 +127,7 @@ export function ProjMenu({ p, open, style, pin, onPin, onEdit, onArchive, onDele
   return (
     <Menu open={open} className="down" style={{ width: 250, ...style }}>
       {pin && <button className="menu-item" onClick={onPin}>{p.pinned ? <I.M icon="PinOff" /> : <I.M icon="Pin" />}{p.pinned ? "Bỏ ghim" : "Ghim"}</button>}
-      <button className="menu-item" onClick={onEdit}><I.Pencil />Chỉnh sửa thông tin chi tiết</button>
+      <button className="menu-item" onClick={onEdit}><I.Pencil />Đổi tên và mô tả</button>
       <hr />
       <button className="menu-item" onClick={onArchive}><Archive />{p.archived ? "Bỏ lưu trữ" : "Lưu trữ"}</button>
       <button className="menu-item del" onClick={onDelete}><I.Trash />Xóa</button>
@@ -304,22 +304,6 @@ export function TextCtxModal({ pid, onClose, onSave }: {
   );
 }
 
-export function MemModal({ mem, onClose, onDelete }: { mem: { id: number; content: string }[]; onClose: () => void; onDelete: (id: number) => void }) {
-  return (
-    <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal pj-modal">
-        <h2>Bộ nhớ dự án</h2>
-        <p className="pj-hint">Synchro tự ghi nhớ thông tin bền vững từ các đoạn chat trong dự án này.
-          Bạn có thể xóa bất kỳ mục nào; đoạn chat ẩn danh không được ghi nhớ.</p>
-        {mem.length === 0 ? <p className="muted" style={{ margin: "18px 0" }}>Bộ nhớ dự án sẽ hiển thị ở đây sau vài đoạn chat.</p> : (
-          <div className="pj-memlist">{mem.map((m) => <div key={m.id} className="pj-memitem"><span>{m.content}</span><button className="icon-btn" aria-label="Xóa" onClick={() => onDelete(m.id)}><I.Trash size={16} /></button></div>)}</div>
-        )}
-        <div className="modal-foot"><button className="btn dark" onClick={onClose}>Xong</button></div>
-      </div>
-    </div>
-  );
-}
-
 type PTab = "chats" | "ins" | "mem" | "skills" | "ctx";
 export function ProjectPage({ proj, chats, composer, patch, onBack, onOpenChat, onEdit, onDelete, onChats, say }: {
   proj: Project; chats: Chat[]; composer: React.ReactNode; patch: (id: number, f: Partial<Project>) => void;
@@ -361,9 +345,11 @@ export function ProjectPage({ proj, chats, composer, patch, onBack, onOpenChat, 
   const pct = Math.min(100, Math.max(1, Math.ceil((usedChars / PROJECT_CTX_LIMIT) * 100)));
   const delCtx = (ids: number[], after?: () => void) => {
     const del = new Set(ids), one = ctx.find((x) => del.has(x.id));
-    app.confirm(ids.length > 1 ? `${tr("Xóa")} ${ids.length} ${tr("mục ngữ cảnh?")}` : `${tr("Xóa")} “${one?.name ?? ""}”?`, "Synchro sẽ không dùng nội dung này trong dự án nữa. Không hoàn tác được.", "Xóa", () => { patch(proj.id, { ctx: ctx.filter((x) => !del.has(x.id)) }); after?.(); });
+    app.confirm(ids.length > 1 ? tf("Xóa {n} tệp?", { n: ids.length }) : `${tr("Xóa")} “${one?.name ?? ""}”?`, "Synchro sẽ không dùng nội dung này trong dự án nữa. Không hoàn tác được.", "Xóa", () => { patch(proj.id, { ctx: ctx.filter((x) => !del.has(x.id)) }); after?.(); });
   };
-  const [memOpen, setMemOpen] = useState(false);
+  const delMem = (id: number) => app.confirm(tr("Xóa mục bộ nhớ này?"),
+    tr("Synchro sẽ không dùng nội dung này trong dự án nữa. Không hoàn tác được."),
+    tr("Xóa"), () => patch(proj.id, { mem: (live.current.mem ?? []).filter((m) => m.id !== id) }));
   const [tab, setTab] = useState<PTab>("chats");
   // Điện thoại: hàng thẻ dài hơn màn hình, thẻ vừa chọn phải hiện trọn.
   const tabRow = useRef<HTMLDivElement>(null);
@@ -432,7 +418,9 @@ export function ProjectPage({ proj, chats, composer, patch, onBack, onOpenChat, 
     say(tf("Đã thêm {n}/{all} tệp. Phần còn lại không vừa dung lượng dự án.", { n: added.length, all: fs.length }));
   };
   const PRESETS = ["aurora", "ember", "dusk", "glacier", "verdant"] as const;
-  const tabs: [PTab, string, number | null][] = [["chats", "Đoạn chat", mine.length], ["ins", "Hướng dẫn", null], ["mem", "Bộ nhớ", mem.length], ...(canSkills ? [["skills", trc("Skill", "tên mục"), null] as [PTab, string, null]] : []), ["ctx", "Ngữ cảnh", ctx.length]];
+  const tabs: [PTab, string, number | null][] = [["chats", "Đoạn chat", mine.length],
+    ["ctx", trc("Tệp", "dự án"), ctx.length], ["ins", "Hướng dẫn", null], ["mem", "Bộ nhớ", mem.length],
+    ...(canSkills ? [["skills", trc("Skill", "tên mục"), null] as [PTab, string, null]] : [])];
   return (
     <div className="page ds-page sy-projpage"><div className="page-in pj-in">
       <nav className="pj-crumb"><button onClick={onBack}>Dự án</button><I.ChevronR size={13} /><b data-notr>{proj.name}</b></nav>
@@ -444,8 +432,7 @@ export function ProjectPage({ proj, chats, composer, patch, onBack, onOpenChat, 
         <div className="pj-hero-t">
           <h1 data-notr>{proj.name}</h1>
           {proj.desc && <p data-notr>{proj.desc}</p>}
-          <div className="pj-facts"><span><I.Clock size={14} />{`Cập nhật ${ago(projUpd(proj, chats))}`}</span><span>{tf("{n} đoạn chat", { n: mine.length })}</span>
-            <span>{tf("{n} tệp ngữ cảnh", { n: ctx.length })}</span><span>{tf("{n} mục ghi nhớ", { n: mem.length })}</span></div>
+          <div className="pj-facts"><span><I.Clock size={14} />{`Cập nhật ${ago(projUpd(proj, chats))}`}</span></div>
         </div>
         <div className="ds-acts pj-tools">
           <button className={`icon-btn pj-pinbtn ${proj.pinned ? "on" : ""}`} data-tip={proj.pinned ? "Bỏ ghim dự án" : "Ghim dự án"} aria-label={proj.pinned ? "Bỏ ghim dự án" : "Ghim dự án"} onClick={() => { patch(proj.id, { pinned: !proj.pinned }); say(proj.pinned ? "Đã bỏ ghim dự án" : "Đã ghim dự án"); }}>{proj.pinned ? <I.M icon="PinOff" /> : <I.M icon="Pin" />}</button>
@@ -465,12 +452,12 @@ export function ProjectPage({ proj, chats, composer, patch, onBack, onOpenChat, 
         </div>
         <div className="ds-acts">
           {tab === "ins" && <button className="btn" onClick={() => setIns(true)}>{proj.ins ? <I.M icon="Pencil" size={16} /> : <I.M icon="Plus" size={16} />}{proj.ins ? "Chỉnh sửa hướng dẫn" : "Đặt hướng dẫn"}</button>}
-          {tab === "mem" && <button className="btn pj-memlink" onClick={() => setMemOpen(true)}>Xem bộ nhớ</button>}
           {tab === "ctx" && (busyCtx ? <Spinner className="pj-spin" label="Đang tải" /> : (
             <>
               {ctx.length > 0 && <button className={`icon-btn ${sq !== null ? "on" : ""}`} data-tip="Tìm kiếm tệp" aria-label="Tìm kiếm tệp" onClick={() => setSq(sq === null ? "" : null)}><I.Search size={16} /></button>}
               <div ref={aRef} style={{ position: "relative" }}>
-                <button className="btn dark" aria-label="Thêm ngữ cảnh" onClick={() => setAdd(!add)}><I.Plus size={16} />Thêm ngữ cảnh</button>
+                <button className="btn dark" aria-expanded={add} onClick={() => setAdd(!add)}>
+                  <I.Plus size={16} />{trc("Thêm tệp", "dự án")}</button>
                 <Menu open={add} className="down" style={{ top: 42, right: 0, width: 230 }}>
                   <button className="menu-item" onClick={() => { setAdd(false); setUpl(true); }}><Clipx />Tải lên từ thiết bị</button>
                   <button className="menu-item" onClick={() => { setAdd(false); setTxt(true); }}><TextIn />Thêm nội dung văn bản</button>
@@ -497,8 +484,11 @@ export function ProjectPage({ proj, chats, composer, patch, onBack, onOpenChat, 
           : <>
             <div className="bk-head">
               <span className="bk-head-n">{tf("{n} mục", { n: mem.length })}</span><BulkButton b={bkM} compact /></div>
+            <p className="pj-hint">{tr("Synchro tự ghi nhớ thông tin bền vững từ các đoạn chat trong dự án này. Bạn có thể xóa bất kỳ mục nào; đoạn chat ẩn danh không được ghi nhớ.")}</p>
             <ul className="pj-mem pj-list">{pgMem.items.map((m) => <li key={m.id} {...bulkRow(bkM, m)}>
-              {bkM.on && <BulkCheck on={bkM.has(m)} />}{m.content}</li>)}</ul>
+              {bkM.on && <BulkCheck on={bkM.has(m)} />}<span data-notr>{m.content}</span>
+              {!bkM.on && <button className="icon-btn" aria-label={tr("Xóa mục bộ nhớ này")} data-tip={tr("Xóa")}
+                onClick={() => delMem(m.id)}><I.Trash size={16} /></button>}</li>)}</ul>
             <PageBar pg={pgMem} /><BulkBar b={bkM} acts={memActs} noun="mục" />
           </>)}
         {tab === "skills" && canSkills && <ProjectSkills pid={proj.id} say={say} />}
@@ -511,8 +501,11 @@ export function ProjectPage({ proj, chats, composer, patch, onBack, onOpenChat, 
             {sq !== null && ctx.length > 0 && <input className="pj-fsearch" autoFocus placeholder="Tìm kiếm tệp..." value={sq} onChange={(e) => setSq(e.target.value)} onKeyDown={(e) => e.key === "Escape" && setSq(null)} />}
             {ctx.length > 0 && (
               <div className="pj-usage">
-                <div className="pj-bar"><i style={{ width: `${Math.max(pct, 1.5)}%` }} /></div>
-                <div className="pj-usage-t"><span>Đã dùng {pct}% dung lượng dự án</span><span className="pj-info" data-tip="Tệp và văn bản trong dự án được dùng làm ngữ cảnh cho mọi đoạn chat. Mỗi dự án chứa tối đa 2 triệu ký tự." tabIndex={0}><I.InfoCircle size={16} /></span></div>
+                <span>Đã dùng {pct}% dung lượng dự án</span>
+                <span className="pj-info" tabIndex={0} data-tip={tr("Tệp và văn bản trong dự án được dùng làm ngữ cảnh cho mọi đoạn chat. Mỗi dự án chứa tối đa 2 triệu ký tự.")}>
+                  <I.InfoCircle size={16} /></span>
+                {/* Gần đầy mới cần nhìn bằng mắt: còn rộng thì một dòng chữ là đủ. */}
+                {pct >= 70 && <div className="pj-bar"><i style={{ width: `${pct}%` }} /></div>}
               </div>
             )}
             {sel.size > 0 && (
@@ -559,7 +552,6 @@ export function ProjectPage({ proj, chats, composer, patch, onBack, onOpenChat, 
         )}
       </div>
       <Fade show={ins}><InsModal pid={proj.id} init={proj.ins ?? ""} onClose={() => setIns(false)} onSave={(t) => { patch(proj.id, { ins: t }); setIns(false); say("Đã lưu hướng dẫn"); }} /></Fade>
-      <Fade show={memOpen}><MemModal mem={mem} onClose={() => setMemOpen(false)} onDelete={(id) => patch(proj.id, { mem: mem.filter((m) => m.id !== id) })} /></Fade>
       <Fade show={txt}><TextCtxModal pid={proj.id} onClose={() => setTxt(false)} onSave={addText} /></Fade>
     </div></div>
   );

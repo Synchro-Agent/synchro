@@ -20,11 +20,16 @@ export type Rule = { word: string; type: "alias" | "phoneme"; say: string; alpha
 export type Effects = { filters: { id: string; name: string }[]; spaces: { id: string; name: string }[]; noises: { id: string; name: string }[] };
 
 // ---- giọng của tài khoản (dùng chung) ----
-let mine: Voice[] | null = null, mineLoading: Promise<void> | null = null;
+let mine: Voice[] | null = null, mineLoading: Promise<void> | null = null, mineErr = "";
 const vsubs = new Set<() => void>();
 export async function reloadVoices(fresh = false) {
   if (mineLoading && !fresh) return mineLoading;
-  mineLoading = api<{ voices: Voice[] }>(`voices${fresh ? "?fresh=1" : ""}`).then((j) => { mine = j.voices; vsubs.forEach((f) => f()); }).catch(() => { mine = mine ?? []; vsubs.forEach((f) => f()); }).finally(() => { mineLoading = null; });
+  mineLoading = api<{ voices: Voice[] }>(`voices${fresh ? "?fresh=1" : ""}`)
+    .then((j) => { mine = j.voices; mineErr = ""; }, (e: Error) => {
+      console.warn("[speech] chưa đọc được giọng của tài khoản:", e.message);
+      // Mảng mới mỗi lần: nơi đang hiện danh sách vẽ lại và thấy đúng câu lỗi vừa xảy ra.
+      mineErr = e.message; mine = [...(mine ?? [])];
+    }).finally(() => { mineLoading = null; vsubs.forEach((f) => f()); });
   return mineLoading;
 }
 export function useMyVoices(enabled = true) {
@@ -32,18 +37,22 @@ export function useMyVoices(enabled = true) {
   useEffect(() => { if (enabled && !mine) void reloadVoices(); }, [enabled]);
   return enabled ? v : null;
 }
+/** Lần đọc giọng gần nhất hỏng vì sao; trống là đọc được. */
+export const voicesError = () => mineErr;
 /** Giọng mặc định: giọng tiếng Việt đầu tiên của tài khoản, không thì giọng đầu tiên. */
 export const defaultVoice = (list: Voice[] | null) => list?.find((v) => v.langCode.startsWith("vi")) ?? list?.[0] ?? null;
 
 // ---- lịch sử sản phẩm ----
-export function useItems(kinds: string[], dep = 0) {
+/** Danh sách các bản thuộc những loại này. kinds rỗng: chưa cần nên chưa đọc. */
+export function useItems(kinds: string[]) {
   const [items, setItems] = useState<Item[] | null>(null);
   const key = kinds.join(",");
   useEffect(() => {
+    if (!key) return;
     let dead = false;
     api<{ items: Item[] }>(`items?kinds=${key}&limit=40`).then((j) => !dead && setItems(j.items)).catch(() => !dead && setItems([]));
     return () => { dead = true; };
-  }, [key, dep]);
+  }, [key]);
   return [items, setItems] as const;
 }
 
@@ -131,8 +140,11 @@ export async function checkMic(waitMs = 20_000): Promise<string | null> {
 export const hueOf = (id: string) => { let h = 0; for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) % 360; return h; };
 export const LANGS: [string, string][] = [["", "Tự nhận diện"], ["vi", "Tiếng Việt"], ["en", "Tiếng Anh"], ["ja", "Tiếng Nhật"], ["ko", "Tiếng Hàn"], ["zh", "Tiếng Trung"], ["fr", "Tiếng Pháp"],
   ["de", "Tiếng Đức"], ["es", "Tiếng Tây Ban Nha"], ["th", "Tiếng Thái"], ["id", "Tiếng Indonesia"], ["hi", "Tiếng Hindi"], ["pt", "Tiếng Bồ Đào Nha"], ["it", "Tiếng Ý"], ["ru", "Tiếng Nga"]];
-export const KIND_LABEL: Record<string, string> = { tts: "Đọc văn bản", dialogue: "Hội thoại", stt: "Chép lời", sfx: "Tiếng động", music: "Nhạc", isolate: "Lọc tạp âm", changer: "Đổi giọng",
-  align: "Căn phụ đề", dub: "Lồng tiếng", podcast: "Podcast", book: "Sách nói", call: "Cuộc gọi thử", live: "Chép lời trực tiếp", stems: "Tách stem", native: "Audio Native" };
+export const KIND_LABEL: Record<string, string> = { tts: "Đọc văn bản", dialogue: "Hội thoại",
+  stt: "Chép lời từ tệp", sfx: "Tạo tiếng động", music: "Tạo nhạc", isolate: "Lọc tạp âm", changer: "Đổi giọng",
+  align: "Làm phụ đề từ lời có sẵn", dub: "Lồng tiếng", podcast: "Làm podcast", book: "Làm sách nói",
+  call: "Gọi trợ lý giọng nói", live: "Chép lời trực tiếp", stems: "Tách giọng hát và nhạc",
+  native: "Trình đọc cho trang web" };
 export const download = (url: string) => { const a = document.createElement("a"); a.href = url + (url.includes("?") ? "&" : "?") + "dl=1"; a.rel = "noopener"; document.body.appendChild(a); a.click(); a.remove(); };
 export const saveText = (name: string, text: string, mime = "text/plain") => {
   const url = URL.createObjectURL(new Blob([text], { type: `${mime};charset=utf-8` }));

@@ -22,6 +22,7 @@ import { ERR_RULES_EN, ERR_VI2EN } from "./i18n-chaterr";
 import { PLANLOGIN_RULES_EN, PLANLOGIN_VI2EN } from "./i18n-planlogin";
 import { WORK_VI2EN } from "./i18n-work";
 import { AUTOP_VI2EN } from "./i18n-autopilot";
+import { BELL_RULES_EN, BELL_VI2EN } from "./i18n-bell";
 import { AUTOJOB_RULES_EN, AUTOJOB_VI2EN } from "./i18n-autopilot-job";
 import { CONN_RULES_EN, CONN_VI2EN } from "./i18n-connect";
 import { CX_VI2EN, cxActEn } from "./cxactions";
@@ -43,7 +44,6 @@ export const VI2EN: Record<string, string> = {
   "Trình duyệt chưa đọc được đoạn này. Hãy kiểm tra giọng đọc của máy": "The browser couldn't read this aloud. Check the voices on your device",
   "Xóa phiên code?": "Delete code session?",
   "Phiên code và lịch sử của nó sẽ bị xóa, kể cả trên máy chủ nếu đang bật đồng bộ. Không hoàn tác được.": "The code session and its history will be deleted, including on the server if syncing is on. This can't be undone.",
-  "mục ngữ cảnh?": "context items?",
   "Synchro sẽ không dùng nội dung này trong dự án nữa. Không hoàn tác được.": "Synchro will no longer use this content in the project. This can't be undone.",
   "Dự án đã đầy dung lượng ngữ cảnh. Hãy xóa bớt tệp hoặc tạo dự án mới": "This project's context is full. Delete some files or create a new project",
   "không được thêm: dự án đã đầy dung lượng ngữ cảnh": "was not added: this project's context is full",
@@ -239,7 +239,7 @@ export const VI2EN: Record<string, string> = {
   "Đang tải tài liệu…": "Loading docs…",
   "Bung đoạn code bị ẩn": "Expand hidden code",
   "Đọc văn bản": "Text to Speech", "Chép lời": "Speech to Text", "Giọng nói": "Voices", "Âm thanh": "Audio", "Lồng tiếng & Studio": "Dubbing & Studio",
-  "Mới": "New", "Dự án": "Projects", "Tùy chỉnh": "Customize", "Đoạn chat và tác vụ": "Chats and tasks", "Chưa có đoạn chat nào": "No chats yet",
+  "Mới": "New", "Dự án": "Projects", "Tùy chỉnh": "Customize", "Đoạn chat ‹nhóm thanh bên›": "Chats", "Chưa có đoạn chat nào": "No chats yet",
   "Gói Free ·": "Free plan ·", "Nâng cấp": "Upgrade", "Đoạn chat": "Chat", "Trung bình": "Medium", "Thấp": "Low", "Cao": "High", "Cao hơn": "Extra high", "Tối đa": "Max",
   "Viết": "Write", "Học tập": "Learn", "Lập trình": "Code", "Cuộc sống": "Life stuff", "Lựa chọn của Synchro": "Synchro's choice",
   "Đóng thanh bên": "Close sidebar", "Mở thanh bên": "Open sidebar", "Dự án mới": "New project", "Tìm kiếm": "Search", "Ẩn danh": "Incognito",
@@ -332,7 +332,7 @@ export const VI2EN: Record<string, string> = {
   "Tải tài liệu lên, thiết lập hướng dẫn tùy chỉnh và sắp xếp các cuộc trò chuyện ở cùng một nơi.": "Upload documents, set custom instructions and organize your conversations in one place.",
   "Dự án của bạn": "Your projects",
   "← Quay lại dự án": "← Back to projects",
-  "Chỉnh sửa thông tin chi tiết": "Edit details",
+  "Đổi tên và mô tả": "Rename and describe",
   "Lưu trữ": "Archive",
   "Bỏ lưu trữ": "Unarchive",
   "Đã bỏ ghim dự án": "Project unpinned",
@@ -363,11 +363,16 @@ export const VI2EN: Record<string, string> = {
   "Đặt hướng dẫn": "Set instructions",
   "Thêm hướng dẫn để điều chỉnh câu trả lời của Synchro": "Add instructions to tailor Synchro's responses",
   "Chỉ bạn": "Only you",
-  "Xem bộ nhớ": "View memory",
   "Bộ nhớ dự án sẽ hiển thị ở đây sau vài đoạn chat.": "Project memory will show up here after a few chats.",
   "Bộ nhớ dự án sẽ hiển thị sau vài đoạn chat": "Project memory will show up after a few chats",
   "Ngữ cảnh": "Context",
-  "Thêm ngữ cảnh": "Add context",
+  "Gần đây ‹bảng lệnh›": "Recent", "Thao tác ‹bảng lệnh›": "Actions", "Đi tới ‹bảng lệnh›": "Go to",
+  "Tạo mới ‹trang Artifacts›": "Create", "Của bạn ‹trang Artifacts›": "Yours", "Đã xuất bản ‹trang Artifacts›": "Published",
+  "Skill của từng mục": "Skills in each category",
+  "Xem, tìm, thêm hoặc bỏ skill mà Synchro dùng khi bạn tạo tài liệu, trang trình bày, thiết kế. Chỉ đổi cho riêng bạn.":
+    "View, find, add or remove the skills Synchro uses when you create documents, slides and designs. Changes apply only to you.",
+  "Thêm tệp ‹dự án›": "Add files", "Tệp ‹dự án›": "Files", "Xóa {n} tệp?": "Delete {n} files?",
+  "Xóa mục bộ nhớ này": "Delete this memory", "Xóa mục bộ nhớ này?": "Delete this memory?",
   "Tải lên từ thiết bị": "Upload from device",
   "Kết nối GitHub chưa khả dụng trong bản demo": "GitHub connection isn't available in the demo",
   "Thêm tệp PDF, tài liệu hoặc văn bản khác để tham khảo trong dự án này.": "Add PDFs, documents or other text to reference in this project.",
@@ -894,7 +899,7 @@ Object.assign(VI2EN, {
   "Đến hạn mà chưa xong, Synchro gửi lời nhắc vào Autopilot lúc 8 giờ sáng.":
     "When an item is due and not done, Synchro sends a reminder to Autopilot at 8 am.",
   "Mở cuộc họp": "Open meeting", "Đã tải biên bản": "Minutes downloaded",
-  "Máy chủ chưa có dịch vụ chép lời (cần khóa ElevenLabs hoặc OpenAI ở Cài đặt → Providers). Hãy dán nội dung cuộc họp.": "The server has no transcription service yet (needs an ElevenLabs or OpenAI key in Settings → Providers). Paste the meeting content instead.",
+  "Máy chủ chưa có dịch vụ chép lời (cần khóa ElevenLabs hoặc OpenAI ở Cài đặt → Model và khóa chung). Hãy dán nội dung cuộc họp.": "The server has no transcription service yet (needs an ElevenLabs or OpenAI key in Settings → Shared models and keys). Paste the meeting content instead.",
 });
 // Bảng lệnh ⌘K, điểm skill, lưu cách làm thành skill
 Object.assign(VI2EN, {
@@ -1378,7 +1383,7 @@ Object.assign(VI2EN, {
   "Ngữ cảnh gửi cho model": "Context sent to the model", "12 tin gần nhất": "Last 12 messages", "6 tin gần nhất": "Last 6 messages",
   "Quay lại xem trước": "Back to preview", "Xem trong mã": "View in code", "Chạy server tĩnh cho trang demo": "Run a static server for the demo page",
   "Không kết nối được tới ElevenLabs. Tạm thời dùng giọng của trình duyệt.": "Couldn't connect to ElevenLabs. Using the browser's voice for now.",
-  "Khóa ElevenLabs không còn hợp lệ. Nhà cung cấp dự phòng đang phục vụ Đọc văn bản và Chép lời; các tính năng khác tạm ẩn cho tới khi quản trị viên thay khóa ở Cài đặt → Providers.": "The ElevenLabs key is no longer valid. The backup provider is serving Text to Speech and Speech to Text; other features are hidden until an admin replaces the key in Settings → Providers.",
+  "Khóa ElevenLabs không còn hợp lệ. Nhà cung cấp dự phòng đang phục vụ Đọc văn bản và Chép lời; các tính năng khác tạm ẩn cho tới khi quản trị viên thay khóa ở Cài đặt → Model và khóa chung.": "The ElevenLabs key is no longer valid. The backup provider is serving Text to Speech and Speech to Text; other features are hidden until an admin replaces the key in Settings → Shared models and keys.",
   "Không kết nối được tới ElevenLabs. Nhà cung cấp dự phòng đang phục vụ Đọc văn bản và Chép lời; các tính năng khác tạm ẩn cho tới khi kết nối lại.": "Couldn't connect to ElevenLabs. The backup provider is serving Text to Speech and Speech to Text; other features are hidden until the connection is back.",
   "Đã thêm tài liệu vào ngữ cảnh": "Added the document to the context", "Cập nhật lần cuối:": "Last updated:", "Không kết nối được tới máy chủ.": "Couldn't connect to the server.",
   "Không kết nối được tới Synchro. Kiểm tra mạng rồi thử lại.": "Couldn't connect to Synchro. Check your network and try again.",
@@ -1540,7 +1545,7 @@ addNew(VI2EN, PLANLOGIN_VI2EN);
 RULES_EN.push(...PLANLOGIN_RULES_EN);
 addNew(VI2EN, WORK_VI2EN);
 // Autopilot.
-addNew(VI2EN, { ...AUTOJOB_VI2EN, ...AUTOP_VI2EN });
+addNew(VI2EN, { ...AUTOJOB_VI2EN, ...AUTOP_VI2EN, ...BELL_VI2EN });
 addNew(VI2EN, CONN_VI2EN);
 // Đứng trước: câu riêng của phần này phải thắng luật chung như "Không tải được …".
 RULES_EN.unshift(...CONN_RULES_EN);
@@ -1560,7 +1565,7 @@ addNew(VI2EN, {
   "Đã gửi báo cáo. Cảm ơn bạn.": "Report sent. Thank you.", "Chưa gửi được, hãy thử lại sau ít phút.": "Couldn't send it. Please try again in a few minutes.",
   "Bản chia sẻ chỉ đọc": "Read-only shared copy", "Không tìm thấy bản chia sẻ này.": "This shared copy wasn't found.",
 });
-RULES_EN.push(...UX_RULES_EN, ...AUTOJOB_RULES_EN);
+RULES_EN.push(...UX_RULES_EN, ...AUTOJOB_RULES_EN, ...BELL_RULES_EN);
 RULES_EN.push([/^(\d+) ảnh không đưa được vào bản chia sẻ nên người xem sẽ không thấy$/, (m) => `${m[1]} image(s) couldn't be included in the shared copy, so viewers won't see them`]);
 addNew(VI2EN, OPS_VI2EN);
 RULES_EN.push(...OPS_RULES_EN);
@@ -1991,7 +1996,7 @@ Object.assign(VI2EN, {
   "Mở cửa sổ đăng nhập": "Open sign-in window", "Mở lại cửa sổ đăng nhập": "Open the sign-in window again", "Đang chờ đăng nhập…": "Waiting for sign-in…", "Nhập lại token": "Update token", "Cần hãng duyệt": "Needs vendor approval",
   "Hãy nhập token hoặc API key.": "Enter a token or API key.", "Token hoặc API key không hợp lệ.": "That token or API key isn't valid.", "Tên header không hợp lệ.": "That header name isn't valid.",
   "Cho phép trong đoạn chat này": "Allow in this chat", "trang này": "this site", "Cho Synchro dùng công cụ này?": "Let Synchro use this tool?", "Đã gửi": "Sent",
-  "Connector cần thêm quyền để làm việc này. Hãy cấp thêm quyền trong Cài đặt → Connectors.": "The connector needs more access for this. Grant it in Settings → Connectors.",
+  "Connector cần thêm quyền để làm việc này. Hãy cấp thêm quyền trong Kho kỹ năng → Connectors.": "The connector needs more access for this. Grant it in Skill Hub → Connectors.",
   "Máy chủ từ chối token hoặc API key này. Hãy kiểm tra lại rồi nhập lại.": "The server rejected this token or API key. Check it and enter it again.",
   "Tham số phải là một đối tượng JSON. Công cụ chưa chạy; hãy gửi lại.": "Arguments must be a JSON object. The tool didn't run; send them again.",
   "Máy chủ này đòi đăng nhập nhưng không hỗ trợ đăng nhập OAuth tự động. Hãy kết nối bằng token hoặc API key.": "This server requires sign-in but doesn't support automatic OAuth sign-in. Connect with a token or API key.",
@@ -2164,7 +2169,7 @@ Object.assign(VI2EN, {
   // Trang đặt lại mật khẩu (reset/page.tsx): gỡ cách đăng nhập cũ khi mất thiết bị.
   "Xóa cả passkey và xác thực 2 bước cũ (nên chọn nếu bạn mất thiết bị)": "Also remove old passkeys and two-step verification (choose this if you lost your device)",
 });
-// Composio: connector chính (Cài đặt → Connectors, menu +, nút Connect Link trong khung chat, lỗi máy chủ).
+// Composio: connector chính (Kho kỹ năng → Connectors, menu +, nút Connect Link trong khung chat, lỗi máy chủ).
 SAME_WORDS.add("Composio");
 // Tên hãng ở trang Quyền riêng tư: hai thứ tiếng viết như nhau, không để thành khóa trần.
 for (const w of ["Replicate", "Zapier", "Cloudflare", "DuckDuckGo"]) SAME_WORDS.add(w);

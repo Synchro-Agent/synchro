@@ -10,6 +10,7 @@ import { Dropdown } from "./listbox";
 import { useApp } from "./store";
 import { Menu } from "./ui";
 import { useBack } from "./useback";
+import { StudioShelves } from "./studioshelf";
 import { HUB_DISCOVER, HUB_SEARCH, PLUGINS_CHANGED, useStudios } from "./studios";
 export { HUB_DISCOVER, PLUGINS_CHANGED, useStudios };
 import { locale, tf, tr, untranslated } from "./i18n";
@@ -196,6 +197,7 @@ function Detail({ p: sum, admin, onClose, onChange: up }: { p: PluginSummary; ad
             <button className={`toggle ${p.mine.everywhere ? "on" : ""}`} role="switch" aria-checked={p.mine.everywhere} aria-label="List every skill directly" onClick={() => patch(p.scope === "org" ? { mine: { everywhere: !p.mine.everywhere } } : { everywhere: !p.everywhere })} /></div>
           {manage && <div className="pl-row pl-row-sel"><div><b>Studio button</b><span>{MODE_TEXT[mode === "auto" || mode === "none" ? mode : "named"]}</span>{mode === "auto" && full?.detected && <span className="pl-det" data-notr>{detectedText(full.detected)}</span>}</div>
             <Dropdown label="Studio button" className="pl-sel" align="end" minWidth={170} value={mode} onChange={(studio) => patch({ studio })} options={[["auto", "Auto-detect"], ["none", "None"], ["design", "Design"], ["slides", "Slides"], ["docs", "Docs"]]} /></div>}
+          <StudioShelves wait={!full} only={STUDIO_ORDER.filter((k) => p.studio === k || full?.detected?.[k])} />
         </div>
         <div className="pl-src">
           {Object.entries(p.commits).map(([r, c]) => <a key={r} href={`https://github.com/${r}/tree/${c}`} target="_blank" rel="noreferrer" data-notr><I.GitHub size={14} />{r}<em>{c.slice(0, 7)}</em></a>)}
@@ -282,7 +284,7 @@ export function SkillHub() {
   useEffect(() => { const h = () => { try { sessionStorage.removeItem("hub-tab"); } catch {} setTab("discover"); }; window.addEventListener(HUB_DISCOVER, h); return () => window.removeEventListener(HUB_DISCOVER, h); }, []);
   const [pv, setPv] = useState<{ catalogId?: string; url?: string; name: string } | null>(null);
   const [addMenu, setAddMenu] = useState(false);
-  // Menu Thêm neo theo mép phải của nút; khung hẹp (Cài đặt → Kho kỹ năng) đẩy nút xuống sát mép trái thì menu mở sang phải,
+  // Menu Thêm neo theo mép phải của nút; khung hẹp đẩy nút xuống sát mép trái thì menu mở sang phải,
   // không tràn ra ngoài khung đang cắt nội dung (overflow).
   // Menu "Thêm": canh phải theo nút, nhưng luôn nằm gọn trong khung cuộn gần nhất (màn hình hẹp: thu hẹp lại và dời vào trong, không tràn ra ngoài).
   const [menuPos, setMenuPos] = useState<{ left: number; width: number } | null>(null);
@@ -450,6 +452,8 @@ export function SkillHub() {
               <I.Plugins size={24} />
             </div>
           )}
+          {/* Chưa có thư viện nào để mở chi tiết: danh mục chung vẫn góp skill, nên lối vào đứng ngay đây. */}
+          {!d.plugins.length && <div className="pl-rows"><StudioShelves /></div>}
           {org.length > 0 && <>
             <div className="pl-sec">Libraries for everyone <i>{org.length}</i>
               <span className="pl-sec-r"><BulkButton b={bk} compact /></span></div>
@@ -507,7 +511,7 @@ export function CustomizePage({ tab, setTab, connectors, feats }: { tab: CzTab; 
   const items: [CzTab, string, React.ReactNode, boolean][] = [["hub", "Skill Hub", <I.Plugins key="h" />, feats.skills],
     ["connectors", "Connectors", <I.Connectors key="c" />, feats.connectors || waits]];
   const shown = items.filter((x) => x[3]);
-  const cur: CzTab = tab === "connectors" && feats.connectors ? "connectors" : "hub";
+  const cur: CzTab = feats.connectors && (tab === "connectors" || !feats.skills) ? "connectors" : "hub";
   return (
     <div className="page ds-page cz-page"><div className="page-in cz">
       <header className="ds-head">

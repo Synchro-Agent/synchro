@@ -14,7 +14,7 @@ const en = (s: string) => trOn(s, "en");
 // Máy chủ đăng nhập của connector chuyển về đây. Trang Synchro gửi header COOP same-origin (WebContainer cần), nên khi cửa sổ đăng nhập đi qua trang của hãng thì
 // bị tách khỏi trang đã mở nó: không còn window.opener. Vì vậy báo kết quả qua BroadcastChannel (cùng nguồn, không cần opener), chờ trang chính xác nhận rồi tự đóng.
 // Không trang nào xác nhận: thử tự đóng trước (cửa sổ bật lên, trang chính đã đóng hay đã chuyển đi: nạp cả ứng dụng vào cửa sổ nhỏ này là vô ích; kết nối vẫn đã xong).
-// Vẫn còn mở sau đó tức là đây là tab thường (đăng nhập ngay trong tab vì trình duyệt chặn cửa sổ bật lên) thì quay về Cài đặt → Connectors.
+// Vẫn còn mở sau đó tức là đây là tab thường (đăng nhập ngay trong tab vì trình duyệt chặn cửa sổ bật lên) thì quay về Kho kỹ năng → Connectors.
 export const GET = timed(async (req: Request) => {
   const r = await finishAuth(req, new URL(req.url).searchParams).catch((e) => ({ ok: false, id: undefined, message: `Lỗi không mong muốn: ${(e as Error).message}` }));
   const data = { type: "synchro-connector", ok: r.ok, id: r.id ?? null, message: r.message, nonce: randomToken(12) };

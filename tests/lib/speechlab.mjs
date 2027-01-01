@@ -224,7 +224,8 @@ export async function openLab({ port, name = "speechlab", shots, api = {} }) {
         more: false } : { voices: state.voices }),
     "GET items": (q) => (q.id ? { item: state.items.find((x) => x.id === q.id),
       data: q.id === "a1" ? { lines: CALL } : transcript() }
-      : { items: state.items.filter((x) => !q.kinds || q.kinds.split(",").includes(x.kind)) }),
+      : { items: state.items.filter((x) => !q.kinds || q.kinds.split(",").includes(x.kind))
+        .sort((a, b) => b.createdAt - a.createdAt) }),
     "DELETE items": (q) => { state.items = state.items.filter((x) => x.id !== q.id); return { ok: true }; },
     "POST items/names": () => ({ ok: true }),
     "POST stt": (_q, f) => ({ ...made("stt", nameIn(f), 18, { meta: { lang: "vie", prob: .98 } }),
@@ -380,6 +381,32 @@ export async function openLab({ port, name = "speechlab", shots, api = {} }) {
         i.files = d.files; i.dispatchEvent(new Event("change", { bubbles: true })); })()`);
       await sleep(200);
     },
+    /** Bấm phần tử đầu tiên khớp, chờ nó hiện. */
+    hit: async (sel, ms = 250) => {
+      if (!(await t.until(`!!document.querySelector(${JSON.stringify(sel)})`, 5000))) {
+        throw new Error(`không thấy ${sel}`);
+      }
+      await t.ev(`document.querySelector(${JSON.stringify(sel)}).click()`); await sleep(ms);
+    },
+    /** Mở tấm Tùy chỉnh, nếu chưa mở. */
+    rack: async () => {
+      if (await t.ev(`!document.querySelector(".sx-opts[aria-expanded=true]")`)) await lab.hit(".sx-opts");
+    },
+    /** Về danh sách công cụ như người dùng, rồi mở một công cụ theo khóa của nó (ui/speech/tabs.ts). */
+    go: async (k) => {
+      for (let i = 0; i < 3 && !(await t.ev(`!!document.querySelector(".sx-ways")`)); i++) {
+        await lab.hit(await t.ev(`!!document.querySelector(".sx-pl")`) ? ".sx-pl" : ".sx-head>.sx-ib");
+      }
+      await lab.hit(`.sx-way[data-tool=${JSON.stringify(k)}]`);
+    },
+    /** Mở trang Đã tạo, bấm bản có tên này. */
+    made: async (title) => {
+      if (await t.ev(`!document.querySelector(".sx-pl")`)) await lab.hit(".sx-head>.sx-ib");
+      await lab.press("Đã tạo", ".sx-pls");
+      const at = `[...document.querySelectorAll(".sx-it")].find((x) => x.innerText.includes(${JSON.stringify(title)}))`;
+      if (!(await t.until(`!!${at}`, 5000))) throw new Error(`không thấy “${title}” trong Đã tạo`);
+      await t.ev(`${at}.querySelector(".nm").click()`); await sleep(400);
+    },
     /** Dữ liệu và câu trả lời của phòng thử về như lúc mới mở. */
     reset: () => {
       Object.assign(state, fresh());
@@ -403,30 +430,41 @@ export { dubItem };
 export const LAYOUT = `(() => { const r = [],
   V = (e) => { const b = e.getBoundingClientRect(); return b.width && b.height ? b : null; };
   if (document.documentElement.scrollWidth > innerWidth) r.push("trang tràn ngang");
-  for (const e of document.querySelectorAll(".sx button,.sx h1,.sx-lab,.sx-price,.sx-set,.sx-tog>label")) {
-    const b = V(e); if (!b || e.closest(".sx-tabs,.sx-fil,[aria-hidden]")) continue;
+  for (const e of document.querySelectorAll(".sx button,.sx h1,.sx-lab,.sx-price,.sx-set,"
+    + ".sx-tog>label,.sx-pl,.sx-way,.sx-it")) {
+    const b = V(e); if (!b || e.closest("[aria-hidden]")) continue;
     if (b.right > innerWidth + 1 || b.left < -1) r.push("ngoài màn: "
       + e.className + " " + e.textContent.slice(0, 24)); }
-  for (const c of document.querySelectorAll(".sx-top,.sx-foot,.sx-dh,.sx-act,.sx-src,.sx-vi,.sx-hr,.sx-set,.sx-sld>div,"
-    + ".sx-tog,.sx-vr,.sx-lab,.sx-opt,.sx-dzb,.sx-ft,.sx-bl,.sx-tabs,.sx-nm,.sx-dt,.sx-got,.sx-stp,.sx-kept")) {
+  for (const c of document.querySelectorAll(".sx-top,.sx-foot,.sx-dh,.sx-act,.sx-src,.sx-vi,.sx-it,.sx-set,.sx-sld>div,"
+    + ".sx-tog,.sx-lab,.sx-opt,.sx-dzb,.sx-ft,.sx-bl,.sx-kept,.sx-nm,.sx-dt,.sx-got,"
+    + ".sx-stp,.sx-head,.sx-seek,.sx-bar,.sx-picks,.sx-pick,.sx-way")) {
     if (!V(c)) continue;
     const k = [...c.children].filter((x) => V(x) && getComputedStyle(x).position !== "absolute");
     for (let i = 1; i < k.length; i++) { const a = V(k[i - 1]), b = V(k[i]);
       if (b.left < a.right - 1 && Math.abs(a.top + a.height / 2 - b.top - b.height / 2) < 12)
         r.push("đè " + c.className + ": "
           + k[i - 1].textContent.slice(0, 16) + " | " + k[i].textContent.slice(0, 16)); }
-    if (c.scrollWidth > c.clientWidth + 2 && !c.matches(".sx-tabs"))
+    if (c.scrollWidth > c.clientWidth + 2)
       r.push("tràn trong " + c.className + " " + c.textContent.slice(0, 30)); }
   for (const e of document.querySelectorAll(".sx .cut:not([data-notr])")) { const b = V(e);
-    if (b && e.scrollWidth > e.clientWidth + 1 && !e.closest(".sx-hr,.sx-hi,.sx-vr,.sx-job,.sx-src,.sx-dh"))
+    if (b && e.scrollWidth > e.clientWidth + 1 && !e.closest(".sx-it,.sx-pick,.sx-src,.sx-dh,.sx-way small"))
       r.push("chữ bị cắt: " + e.textContent.slice(0, 34)); }
-  for (const e of document.querySelectorAll(".sx-hr small"))
-    if (V(e) && e.offsetHeight > 30) r.push("hàng gần đây gãy dòng: " + e.textContent.slice(0, 24));
+  for (const e of document.querySelectorAll(".sx-it small,.sx-way small"))
+    if (V(e) && e.offsetHeight > (e.matches(".two") ? 40 : 30)) r.push("hàng gãy dòng: " + e.textContent.slice(0, 24));
   for (const e of document.querySelectorAll(".sx-deck .sx-play")) { const b = V(e); if (!b) continue;
     const at = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
     if (at && !e.contains(at)) r.push("nút phát bị phủ bởi " + (at.className || at.tagName)); }
-  const m = document.querySelector(".sx-act .sx-btn"); if (m && V(m)) { const b = V(m);
-    if (b.bottom > innerHeight || b.right > innerWidth) r.push("nút chính ngoài màn"); }
-  for (const e of document.querySelectorAll(".sx-act .sx-btn,.sx-tab,.sx-tb,.sx-seg button,.sx-verbs button,.sx-btn"))
-    if (V(e) && e.scrollHeight > e.clientHeight + 6) r.push("nhãn xuống dòng: " + e.textContent.slice(0, 24));
+  const m = document.querySelector(".sx-act .sx-btn.big"); if (m && V(m)) { const b = V(m);
+    if (b.bottom > innerHeight || b.right > innerWidth) r.push("nút chính ngoài màn");
+    // Tấm đứng cạnh thì không được che nút chính; tấm nằm trên trang có lớp mờ phía sau, đó là chuyện khác.
+    const at = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+    if (!document.querySelector(".sx-tint,.sx-sheet,.sx-full") && at && !m.contains(at)) r.push("nút chính bị phủ"); }
+  if (document.querySelectorAll(".sx-btn.ink:not(:disabled)").length > 1)
+    r.push("hai nút đen trên một màn");
+  // Đo chính chữ của nút: scrollHeight tính cả vùng bấm vô hình nới quanh nút ở điện thoại.
+  const g = document.createRange();
+  for (const e of document.querySelectorAll(".sx-pl,.sx-tb,.sx-seg button,.sx-btn")) {
+    g.selectNodeContents(e);
+    if (V(e) && g.getBoundingClientRect().height > e.clientHeight + 6)
+      r.push("nhãn xuống dòng: " + e.textContent.slice(0, 24)); }
   return [...new Set(r)]; })()`;

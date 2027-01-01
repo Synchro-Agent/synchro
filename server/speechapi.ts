@@ -1,4 +1,4 @@
-// Speech (ElevenLabs) phía máy chủ: gọi API thật bằng khóa ở Cài đặt → Providers (khóa không bao giờ rời máy chủ),
+// Speech (ElevenLabs) phía máy chủ: gọi API thật bằng khóa ở Cài đặt → Model và khóa chung (khóa không bao giờ rời máy chủ),
 // đọc gói đăng ký để bật / tắt từng tính năng, và lưu sản phẩm (âm thanh, bản chép lời) riêng cho từng người.
 // Tính năng của gói cao hơn vẫn nằm trong mã; chỉ hiện khi gói quét được cho phép.
 import "server-only";
@@ -51,7 +51,7 @@ export const speechProviders = () => {
 };
 const conn = (): SpeechProvider => {
   const list = speechProviderList();
-  if (!list.length) throw new SpeechErr("Chưa gắn khóa ElevenLabs. Quản trị viên vào Cài đặt → Providers để thêm khóa.", 503, "no_key");
+  if (!list.length) throw new SpeechErr("Chưa gắn khóa ElevenLabs. Quản trị viên vào Cài đặt → Model và khóa chung để thêm khóa.", 503, "no_key");
   return list[0];
 };
 export const hasKey = () => speechProviderList().length > 0;
@@ -190,7 +190,7 @@ export function explain(status: number, text: string, feat?: Feat, odd?: Odd): S
 function explained(status: number, text: string, feat?: Feat): SpeechErr {
   const d = detailOf(text), msg = d.message || `Lỗi ${status}`;
   const miss = elevenMissing(`${d.status} ${d.message}`);
-  if (status === 401 && /invalid_api_key|invalid api key/i.test(`${d.status} ${msg}`)) return new SpeechErr("Khóa ElevenLabs không còn hợp lệ. Quản trị viên vào Cài đặt → Providers để thay khóa.", 401, "key");
+  if (status === 401 && /invalid_api_key|invalid api key/i.test(`${d.status} ${msg}`)) return new SpeechErr("Khóa ElevenLabs không còn hợp lệ. Quản trị viên vào Cài đặt → Model và khóa chung để thay khóa.", 401, "key");
   if (miss) return new SpeechErr(`Khóa ElevenLabs chưa được cấp quyền ${miss === "?" ? "cho tính năng này" : `"${miss}"`}. Vào elevenlabs.io → API keys, sửa khóa và bật quyền này (hoặc dùng khóa không giới hạn).`, 403, "perm");
   // Giọng Thư viện với gói Free: lỗi của giọng, không phải của tính năng (không khóa tính năng).
   if (/library voices? via the api|cannot use library voices/i.test(msg)) return new SpeechErr("Giọng này lấy từ Thư viện ElevenLabs, gói Free không dùng được qua API. Hãy chọn một giọng khác.", 402, "voice");
@@ -397,7 +397,7 @@ const SPARE_TTS: ModelOut[] = ["eleven_multilingual_v2", "eleven_flash_v2_5"].fl
   boost: true }));
 const spareOnly = (e: SpeechErr): Plan => {
   const p = empty(e.code === "key"
-    ? "Khóa ElevenLabs không còn hợp lệ. Nhà cung cấp dự phòng đang phục vụ Đọc văn bản và Chép lời; các tính năng khác tạm ẩn cho tới khi quản trị viên thay khóa ở Cài đặt → Providers."
+    ? "Khóa ElevenLabs không còn hợp lệ. Nhà cung cấp dự phòng đang phục vụ Đọc văn bản và Chép lời; các tính năng khác tạm ẩn cho tới khi quản trị viên thay khóa ở Cài đặt → Model và khóa chung."
     : "Không kết nối được tới ElevenLabs. Nhà cung cấp dự phòng đang phục vụ Đọc văn bản và Chép lời; các tính năng khác tạm ẩn cho tới khi kết nối lại.");
   p.connected = true; p.spare = true; p.tier = "unknown"; p.tierName = "Chưa rõ gói";
   p.features.tts = p.features.stt = true;
@@ -730,7 +730,7 @@ export async function purgeUserVoices(uid: string) {
 export const MAX_OWN_VOICES = 3;
 export async function need(f: Feat) {
   const p = await plan();
-  if (!p.connected) throw new SpeechErr(p.note ?? "Chưa gắn khóa ElevenLabs. Quản trị viên vào Cài đặt → Providers để thêm khóa.", 503, "no_key");
+  if (!p.connected) throw new SpeechErr(p.note ?? "Chưa gắn khóa ElevenLabs. Quản trị viên vào Cài đặt → Model và khóa chung để thêm khóa.", 503, "no_key");
   if (p.perms[f]) throw new SpeechErr(`Khóa ElevenLabs chưa được cấp quyền "${p.perms[f]}" nên tính năng này đang ẩn. Vào elevenlabs.io → API keys, sửa khóa và bật quyền này.`, 403, "perm");
   // Gói miễn phí mà vẫn thiếu thì "cần gói Free trở lên" là câu vô nghĩa: nói thẳng là gói này chưa có.
   if (!p.features[f]) throw new SpeechErr(p.locked[f] || MIN[f] === "free"

@@ -1,6 +1,6 @@
 "use client";
-// Công cụ ElevenLabs vừa mở: mẫu nhập dựng từ danh mục, không viết tay. Tệp là các ô lớn, chữ dài nằm trên trang, thông
-// số còn lại nằm ở cột cài đặt. Kết quả hiện theo loại: tiếng và video thành làn, chữ thành trang, thông tin thành
+// Công cụ ElevenLabs vừa mở: mẫu nhập dựng từ danh mục, không viết tay. Tệp và chữ dài nằm trong thẻ, thông số còn lại
+// nằm trong tấm Tùy chỉnh. Kết quả hiện theo loại: tiếng và video thành làn, chữ thành trang, thông tin thành
 // bảng.
 import { useEffect, useRef, useState } from "react";
 import { getLang, locale, tf, tr, trc } from "../i18n";
@@ -30,12 +30,12 @@ export function MoreTool({ sub, go, admin }: ToolProps) {
   useEffect(() => { if (found) setLast(found); }, [found]);
   const tool = found ?? (last?.id === sub ? last : null);
   if (tool) return <Form key={tool.id} tool={tool} off={!found} go={go} admin={!!admin} />;
-  return <Screen page={<div className="sx-in">{ready ? <h1>Công cụ này vừa tắt.</h1>
-    : <p className="sx-live" role="status"><Spinner className="sx-spin" />Đang tải</p>}</div>} />;
+  return <Screen page={<div className="sx-in">{ready ? <h2>Công cụ này vừa tắt.</h2>
+    : <p className="sx-live" role="status"><Spinner className="sx-spin" />Đang tải…</p>}</div>} />;
 }
 
 function Form({ tool, off, go, admin }: { tool: Tool; off: boolean } & Pick<ToolProps, "go" | "admin">) {
-  const { announce } = useFrameInfo(), voices = useMyVoices(tool.controls.some((c) => c.kind === "voice"));
+  const { announce, setPanel } = useFrameInfo(), voices = useMyVoices(tool.controls.some((c) => c.kind === "voice"));
   const [vals, setVals] = useState<Values>({}), [files, setFiles] = useState<Record<string, File>>({});
   const [bad, setBad] = useState<{ field?: string; text: string } | null>(null);
   const [busy, setBusy] = useState(0), [facts, setFacts] = useState<MoreFact[] | null>(null);
@@ -57,7 +57,7 @@ function Form({ tool, off, go, admin }: { tool: Tool; off: boolean } & Pick<Tool
     }
     run.current = ""; setBad(null); setFiles((x) => ({ ...x, [c.name]: f }));
   };
-  // Tệp đã chọn ở công cụ khác của Chỉnh tiếng: vào sẵn ô đầu tiên nhận đúng loại.
+  // Tệp đã chọn ở công cụ khác của Speech: vào sẵn ô đầu tiên nhận đúng loại.
   const first = of("file")[0];
   useEffect(() => {
     if (!first || !from || files[first.name]) return;
@@ -125,7 +125,7 @@ function Form({ tool, off, go, admin }: { tool: Tool; off: boolean } & Pick<Tool
   const page = <>
     {tool.gives === "video" && cur?.url && <Picture key={cur.id} video={cur.url} src={cur.url} />}
     <div className="sx-in">
-      {facts && <><h1>Kết quả</h1><dl className="sx-dl">{facts.map((f) => (
+      {facts && <><h2>Kết quả</h2><dl className="sx-dl">{facts.map((f) => (
         <div key={f.name} style={{ display: "contents" }}>
           <dt data-notr>{f.name}</dt><dd data-notr>{fact(f.value)}</dd></div>))}
       </dl></>}
@@ -154,14 +154,14 @@ function Form({ tool, off, go, admin }: { tool: Tool; off: boolean } & Pick<Tool
   // Cả công cụ là mới thì từng thông số không cần dấu mới nữa.
   const side = tool.controls.filter((c) => c.kind !== "file" && c.kind !== "longText")
     .map((c) => (tool.isNew ? { ...c, isNew: false } : c));
-  const rack = side.length ? <section>{side.map((c) => <div key={c.name}>
+  const rows = side.length ? <>{side.map((c) => <div key={c.name}>
     {c.kind === "voice"
       ? <Row id={`x-${c.name}`} label={labelOf(c)} isNew={c.isNew}
           value={<span data-notr>{voices?.find((v) => v.id === vals[c.name])?.name ?? "—"}</span>}>
           {(close) => (voices ?? []).map((v) => <Option key={v.id} label={<span data-notr>{v.name}</span>} hint={v.desc}
             need={v.need} on={v.id === vals[c.name]} onClick={() => { put(c, v.id); close(); }} />)}</Row>
       : <ControlView control={c} value={vals[c.name]} onChange={(v) => put(c, v)} />}
-    {errAt(c.name)}</div>)}</section> : null;
+    {errAt(c.name)}</div>)}</> : null;
   const chars = of("longText").reduce((n, c) => n + String(vals[c.name] ?? "").length, 0);
   const cost = tool.cost && (tool.cost.per === "char" || tool.cost.per === "run")
     ? creditsFor(tool.cost, { chars }) : null;
@@ -170,7 +170,15 @@ function Form({ tool, off, go, admin }: { tool: Tool; off: boolean } & Pick<Tool
     price: cost ?? tool.cost ?? undefined,
     busy: busy ? { since: busy } : null,
     note: gone ?? (tool.cost ? undefined : "Chưa rõ giá. Trừ theo số ElevenLabs báo khi xong.") };
-  return <Screen page={page} rack={rack} act={act} deck={lanes.length
+  // Chỗ thiếu hay sai nằm trong tấm Tùy chỉnh thì mở tấm ra, để thấy ngay ô cần sửa.
+  const hidden = side.some((c) => c.name === bad?.field), show = useRef(setPanel);
+  useEffect(() => { show.current = setPanel; });
+  useEffect(() => { if (hidden) show.current("set"); }, [hidden, bad]);
+  return <Screen page={page} set={{ more: rows }} act={act}
+    changed={side.filter((c) => vals[c.name] !== undefined && vals[c.name] !== c.def).length}
+    onReset={() => { run.current = ""; setBad(null); setVals((x) => Object.fromEntries(
+      Object.entries(x).filter(([k]) => !side.some((c) => c.name === k)))); }}
+    isNew={side.some((c) => c.isNew)} deck={lanes.length
     ? { lanes, active: cur?.id, onActive: setNow } : null} />;
 }
 

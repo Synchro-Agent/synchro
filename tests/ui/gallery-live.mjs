@@ -50,8 +50,8 @@ try {
   const tabs = await t.ev(
     `[...document.querySelectorAll(".ds-art .ds-seg [role=tab]")].map((b) => b.textContent.trim())`,
   );
-  ok(tabs.join("|") === "Tất cả|Ứng dụng", "hai thẻ, không có thẻ trùng nhau", tabs);
-  for (const name of ["Tất cả"]) {
+  ok(tabs.join("|") === "Của bạn|Đã xuất bản", "hai thẻ, không có thẻ trùng nhau", tabs);
+  for (const name of ["Của bạn"]) {
     await click(".ds-art .ds-seg [role=tab]", name);
     const there = await t.until(
       `[...document.querySelectorAll(".art-tile-open")]
@@ -60,13 +60,13 @@ try {
     );
     ok(there, `${name}: có artifact vừa tạo`);
   }
-  await click(".ds-art .ds-seg [role=tab]", "Ứng dụng");
+  await click(".ds-art .ds-seg [role=tab]", "Đã xuất bản");
   await sleep(1500);
   const apps = await t.ev(`!document.querySelector(".art-tile-open")
-    && document.querySelector(".ds-seg [role=tab][aria-selected=true]").textContent.trim() === "Ứng dụng"`);
-  ok(apps, "Ứng dụng: danh sách ứng dụng, không phải danh sách artifact");
+    && document.querySelector(".ds-seg [role=tab][aria-selected=true]").textContent.trim() === "Đã xuất bản"`);
+  ok(apps, "Đã xuất bản: danh sách ứng dụng, không phải danh sách artifact");
   await t.shot("gallery-apps");
-  await click(".ds-art .ds-seg [role=tab]", "Tất cả");
+  await click(".ds-art .ds-seg [role=tab]", "Của bạn");
   await t.until(`!!document.querySelector(".art-tile-open")`, 20000);
   await click(".art-tile-open", title);
   await t.until(`!!document.querySelector(".art-modal .art-panel")`, 20000);
