@@ -1,12 +1,12 @@
 // Câu đầu của một kết quả Autopilot: dòng kết quả mở đầu bằng điều tìm được, không phải tên việc. Bỏ tiêu đề, bảng,
 // khối mã, artifact, lời chào và câu dẫn ("Dưới đây là…:"); chỉ có những thứ đó thì lấy tiêu đề đầu tiên.
 // Hàm thuần, dùng chung cho máy chủ, giao diện và kiểm thử.
-const GREET = new RegExp("^(?:(?:xin )?chào(?! (?:cờ|giá|hàng|bán))|dạ|vâng|được rồi|dưới đây|sau đây|đây là|hi\\b(?!-)|"
-  + "hello\\b|sure\\b|okay\\b|ok\\b|here(?:'s| is| are)\\b|below (?:is|are)\\b|i(?:'ve| have) (?:completed|finished))",
-    "i");
+const GREET = new RegExp("^(?:(?:xin )?chào(?! (?:cờ|giá|hàng|bán))|dạ|vâng|được rồi|dưới đây|sau đây|đây là|"
+  + "hi\\b(?!-)|hello\\b|sure\\b|okay\\b|ok\\b|here(?:'s| is| are)\\b|"
+  + "below (?:is|are)\\b|i(?:'ve| have) (?:completed|finished))", "i");
 // "Mình đã tổng hợp tin hôm nay." chỉ báo xong; có số hay thêm một vế ("…12 trang, không có gì đổi") thì là kết quả.
-const DID = new RegExp("^(?:mình|tôi|em) đã (?:hoàn|làm|tổng|xong|tìm|tra|chuẩn bị|soạn|viết|tạo|đọc|xem|rà|kiểm|lập|dựng|"
-  + "chạy)(?:[^,;:\\d]*|.*(?:đây là|dưới đây|sau đây|như sau).*)$", "i");
+const DID = new RegExp("^(?:mình|tôi|em) đã (?:hoàn|làm|tổng|xong|tìm|tra|chuẩn bị|soạn|viết|tạo|đọc|xem|rà|kiểm|lập|"
+  + "dựng|chạy)(?:[^,;:\\d]*|.*(?:đây là|dưới đây|sau đây|như sau).*)$", "i");
 // Lời chào đứng chung dòng với kết quả: "Chào bạn! Hôm nay có 5 thư."
 const HEY = new RegExp("^(?:(?:xin )?chào(?: (?:bạn|anh|chị|em|cả nhà|mọi người|quý|buổi|sếp)[^.!?,:]{0,25})?|"
   + "(?:hi|hello|hey)(?: (?:there|everyone|all))?|dạ|vâng|sure|ok|okay)[.!,]+\\s+(?=\\S)", "i");

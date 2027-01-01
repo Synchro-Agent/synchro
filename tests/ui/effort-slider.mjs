@@ -319,6 +319,37 @@ try {
   await glide(top, [top[0] + 40, top[1] + 40], 60); await sleep(400);
   ok(await shown() === 1, "đi chéo rồi dừng ở hãng khác: đổi sang hãng đó", await shown());
   await shut();
+  // Cửa sổ thấp, tay đi vòng cung: lúc đầu hướng quá mép danh sách rồi mới vòng vào.
+  await t.size(1440, 480);
+  for (const [i, fy] of [[0, 0.92], [1, 0.92], [2, 0.08]]) {
+    await t.hover(5, 5); await open("auto");
+    const a = await spot(prov(i), 0.4); await t.hover(...a); await sleep(300);
+    const b = await spot(SUB, 0.1, fy), saw = new Set();
+    for (let k = 1; k <= 24; k++) {
+      const q = k / 24, e = q * q * (3 - 2 * q), bow = Math.sin(q * Math.PI) * (fy > 0.5 ? 10 : -10);
+      await t.hover(a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e + bow);
+      await sleep(12); saw.add(await shown());
+    }
+    await sleep(300); saw.add(await shown());
+    ok([...saw].join() === String(i), `cửa sổ thấp, đường cong từ hãng ${i + 1}: không đổi hãng`, [...saw]);
+    await shut();
+  }
+  // Chạm trên máy tính bảng: không có con trỏ lướt qua, mỗi lần chạm đổi hãng ngay.
+  await t.size(1024, 768, true); await t.P("Emulation.setTouchEmulationEnabled", { enabled: true });
+  await open("auto");
+  for (const i of [0, 3, 1]) {
+    const [x, y] = await spot(prov(i));
+    await t.P("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+    await t.P("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await sleep(120);
+    ok(await shown() === i, `chạm hãng ${i + 1}: danh sách của nó hiện`, await shown());
+  }
+  await shut(); await t.P("Emulation.setTouchEmulationEnabled", { enabled: false });
+  // Bàn phím sau khi chuột đã lướt qua: hướng đi cũ của chuột không giữ lại lựa chọn.
+  await t.size(1440, 900); await open("auto");
+  await t.ev(`${prov(2)}.focus()`); await t.key(" ", "Space", 32); await sleep(120);
+  ok(await shown() === 2, "phím cách trên tên hãng: danh sách của nó hiện", await shown());
+  await shut();
   ok(!t.logs.length, "không có lỗi trong trang", t.logs);
 } finally {
   t.close(); srv.close(); bundle.remove();

@@ -7,7 +7,8 @@ type Pt = { x: number; y: number; t: number };
 const TRAIL_MS = 90;
 /** Con trỏ nghỉ trên một dòng chừng này thì dòng đó mới là ý người dùng. */
 const REST_MS = 220;
-const PAD = 12;
+/** Tay đi vòng cung: lúc đầu có thể hướng quá mép menu con chừng này mà vẫn là đang tới đó. */
+const PAD = 40;
 
 /** Đường thẳng từ a qua b có chạm cạnh gần của menu con không (menu con ở bên phải hay bên trái đều được). */
 export function towards(a: Pt, b: Pt, box: { left: number; right: number; top: number; bottom: number }) {
