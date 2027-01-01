@@ -49,8 +49,20 @@ function Switch({ name, text, note, on, off, onFlip }: {
   </div></div>;
 }
 
+// Việc chưa được tự gửi thì máy chủ giữ mọi lời gọi gửi ra ngoài lại; chữ ở đây tả đúng điều máy chủ làm.
+const SEND_ON = {
+  chat: "Thư, tin nhắn, bài đăng gửi ngay, không hỏi bạn. Công cụ để “hỏi trước” vẫn chờ bạn duyệt.",
+  code: "Lệnh và đẩy code theo chế độ quyền của Levitate, không chờ bạn duyệt từng lần nếu đang để Tự động.",
+};
+const SEND_OFF = {
+  chat: "Thư, tin nhắn, bài đăng chờ ở Cần bạn. Bạn đọc, bấm Gửi thì mới đi.",
+  code: "Lệnh và đẩy code chờ ở Cần bạn. Bạn đọc, bấm Chạy hoặc Đẩy code thì mới làm.",
+};
+const SEND_OLD = "Công cụ bạn đã đặt “Luôn cho phép” vẫn tự gửi như trước.";
+
 export function Sheet({ d, set, open, onOpen, init, plan, say }: Props) {
   const me = useApp().me, models = useModels();
+  const acts = d.acts ?? init?.acts ?? [];
   const code = !!me?.perms.features.code, chrome = me?.perms.features.chrome !== false;
   const mail = me?.emailVerified !== false;
   const row = (p: Part) => ({ open: open === p, onOpen: () => onOpen(open === p ? null : p) });
@@ -92,6 +104,14 @@ export function Sheet({ d, set, open, onOpen, init, plan, say }: Props) {
       && <em>{tf("nỗ lực {e}", { e: tr(EFFORT_NAMES[level]).toLowerCase() })}</em>}</span>}>
       <ModelEdit d={d} set={set} />
     </Row>
+    <Switch name={trc("Gửi đi", "autopilot")} text="Tự gửi ra ngoài" on={d.send === true}
+      onFlip={() => set({ send: d.send !== true })} note={<>{tr((d.send ? SEND_ON : SEND_OFF)[d.engine])}
+        {d.send === null && d.engine === "chat" && <>{" "}{tr(SEND_OLD)}</>}</>} />
+    {d.send !== true && acts.length > 0 && <Still name={trc("Được bấm", "autopilot")}>
+      {acts.map((h) => <span key={h} className="auj-act"><span data-notr>{h}</span>
+        <button type="button" className="auj-lk" aria-label={tf("Bỏ quyền bấm trên {host}", { host: h })}
+          onClick={() => set({ acts: acts.filter((x) => x !== h) })}>{trc("Gỡ", "autopilot")}</button></span>)}
+      <small>{tr("Việc này bấm và gõ được trên các trang trên, kể cả nút gửi.")}</small></Still>}
     <Switch name={trc("Trí nhớ", "autopilot")} text="Nhớ các lần trước"
       note={tr("So với lần trước, không báo lại điều đã có")} on={d.memory} onFlip={() => set({ memory: !d.memory })} />
     <Switch name={trc("Khi xong", "autopilot")} text="Gửi thêm email" on={d.email} off={!mail && !d.email}

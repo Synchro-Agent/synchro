@@ -112,6 +112,7 @@ import { INBOX_CHANGED, seedInboxCount, useInboxCount, type Fresh } from "./inbo
 import { pageBehind } from "./errorreport";
 import { useFitPlaceholder } from "./phfit";
 import type { Feature } from "../shared/catalog";
+import { enterPrefs, flushPrefs, leavePrefs, onTheme, saveTheme } from "./prefsync";
 import { adoptLegacyData, clearAccountData, ls, setUserScope, userScope } from "./userscope";
 import { useChatSync, useSyncStatus } from "./chatsync";
 import { chatsForExport, closeChats, hydrateAll, loadChats, needChats, wipeChats, writeJournal } from "./chatload";
@@ -1406,11 +1407,13 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     });
   };
   // Chuyển sang vùng dữ liệu của tài khoản u: mỗi tài khoản có chat, dự án, cài đặt, ảnh đại diện riêng.
-  const enterAccount = (u: AuthUser) => {
-    if (userScope() === u.id) return;
+  const enterAccount = (u: AuthUser, prefs?: BootData["prefs"]) => {
+    // Đăng nhập lại sau khi phiên hết hạn: lựa chọn đổi trong lúc đó giờ mới gửi được.
+    if (userScope() === u.id) { void flushPrefs(); return; }
     flushDirtyRef.current();
     setUserScope(u.id);
     if (u.isAdmin) adoptLegacyData(u.id);
+    enterPrefs(u.id, prefs);
     reloadPrefs();
     resetCodePrefs(); clearJsonCache();
     // Không để đoạn chat của tài khoản trước hiện lại trong lúc đọc kho của tài khoản này.
@@ -1423,7 +1426,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   const { bootErr, retry: bootRetry, expired, setExpired } = useBoot({ boot: bootRef.current, me, setMe, apply: (j, b) => {
     setProviders(j.providers); setSignupOpen(j.signupOpen !== false);
     if (j.user) {
-      enterAccount(j.user);
+      enterAccount(j.user, b?.prefs);
       // Gieo các kho của trang từ gói khởi động (sau enterAccount: kho nào cũng theo vùng dữ liệu của tài khoản đang mở).
       if (b) { bootSeeded.current = { uid: j.user.id, at: Date.now(), models: seedModels(b.models), caps: seedCaps(b.caps) }; seedMeta(b.studios); seedInboxCount(b.inboxCount); seedCodePrefs(b.codePrefs); }
       syncProfile(j.user);
@@ -1474,7 +1477,6 @@ export default function Home({ boot }: { boot?: BootData | null }) {
       loadPrefs();
       setLoaded(true);
     }
-    setThemeS(localStorage.getItem("theme") || "light");
     setGreet(greeting(call));
   }, []);
   useEffect(() => { if (loaded) setGreet(greeting(call)); }, [call, loaded]);
@@ -1641,8 +1643,19 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     ls.set("banner", banner ? "1" : "0");
   }, [projects, model, banner, loaded]);
 
+  // Màu đổi từ máy khác, tab khác, hay khi đổi tài khoản: theo ngay, không loang từ chỗ bấm vì không ai bấm ở đây.
+  useEffect(() => {
+    const show = () => {
+      const t = localStorage.getItem("theme") || "light";
+      const dark = t === "dark" || (t === "auto" && matchMedia("(prefers-color-scheme: dark)").matches);
+      document.documentElement.dataset.theme = dark ? "dark" : "light";
+      setThemeS(t);
+    };
+    show();
+    return onTheme(show);
+  }, []);
   const setTheme = (t: string) => {
-    localStorage.setItem("theme", t);
+    saveTheme(t);
     const r = document.documentElement;
     const next = t === "auto" ? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light") : t;
     // Đổi trạng thái cùng lúc với thuộc tính: màu thanh trình duyệt (hiệu ứng theo theme ở dưới) đọc thuộc tính này.
@@ -3030,6 +3043,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     const uid = userScope();
     // Trước khi đổi vùng lưu: lời đang chép dở phải nằm lại đúng tài khoản này.
     releaseMics("signout");
+    leavePrefs(); // trước khi xóa phiên: lựa chọn vừa đổi còn gửi được
     fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
     flushDirty();
     // Đóng kho đoạn chat (xóa thiết bị: đóng ngay vì cơ sở dữ liệu sắp bị xóa và mọi thứ đã lên máy chủ; không thì chờ lần lưu vừa rồi xong).
@@ -3402,6 +3416,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
       <Fade show={!!(modal === "logout")}><LogoutConfirm localOnly={modal === "logout" && !cpPage?.sync ? ls.keys().filter((k) => k.startsWith("codeS:")).length : 0}
         flush={async () => {
           flushDirty();
+          await flushPrefs();
           const a = await chatSync.flush() + await keepSpeech();
           if (!cpPage?.sync) return a;
           const codeIds = ls.keys().filter((k) => k.startsWith("codeS:")).map((k) => Number(k.slice(6)));

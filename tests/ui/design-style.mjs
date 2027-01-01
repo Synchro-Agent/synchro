@@ -191,7 +191,8 @@ try {
         ok(await waitBody(n0), "gửi tin: có lượt /api/llm");
         ok(bodies.at(-1)?.designStyle?.id === s1.id && bodies.at(-1)?.designStyle?.kind === "mine",
           "lượt gửi mang body.designStyle của chip", bodies.at(-1)?.designStyle);
-        await until(`!document.querySelector(".ai-msg.ai-streaming")`, 30000);
+        // Yêu cầu đi trước khi trang kịp vẽ đoạn chat: chưa có câu trả lời nào thì cũng chưa có gì "đang chảy".
+        await until(`!!document.querySelector(".ai-msg") && !document.querySelector(".ai-msg.ai-streaming")`, 30000);
         ok(/Thô mộc thử/.test(await ev(chipText)), "chip còn trên đoạn chat sau khi gửi");
         const url = await ev("location.href");
         await P("Page.navigate", { url });

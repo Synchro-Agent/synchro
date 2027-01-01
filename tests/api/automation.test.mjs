@@ -273,15 +273,16 @@ await a("PATCH", `/api/tasks/${codeJob.id}`, { prompt: `Ghi kết quả #seq=${J
 const t1 = Date.now();
 r = await a("POST", `/api/tasks/${codeJob.id}/run`);
 it = await until(async () => (await itemsOf(codeJob.id)).find((x) => x.run === r.j?.run && x.status !== "running"), 60_000);
-const pCmd = (await a("GET", "/api/autopilot/proposals")).j.proposals.find((x) => x.task === codeJob.id
-  && x.kind === "action" && (x.payload.allow ?? []).length);
-ok(it?.status === "done" && Date.now() - t1 < 40_000 && /cần người dùng duyệt trước/.test(it.text) && pCmd?.summary.includes(CMD), "chế độ Tự động tắt: lệnh cần duyệt thành đề xuất, lượt chạy không treo", JSON.stringify({ it: it?.text?.slice(0, 200), pCmd }).slice(0, 400));
-r = await a("POST", "/api/autopilot/proposals", { id: pCmd.id, decision: "approve",
-  edits: { instructions: `Chạy lệnh đã duyệt #seq=${JSON.stringify([{ tool: "bash", args: { command: CMD,
-  description: "Ghi kết quả" } }])}` } });
-it = await until(async () => (await itemsOf(codeJob.id)).find((x) => x.run === r.j?.run && x.status !== "running"), 60_000);
-const out = (await a("POST", "/api/ws", { op: "read", sid: codeJob.sid, path: "ket-qua.txt" })).j;
-ok(it?.status === "done" && it.kind === "action" && JSON.stringify(out ?? {}).includes(`xin-chao-${TAG}`), "duyệt → Synchro chạy đúng lệnh đó trong workspace của việc", JSON.stringify({ it: it?.text?.slice(0, 200), out }).slice(0, 400));
+const held = (await a("GET", "/api/autopilot/proposals")).j.proposals.find((x) => x.task === codeJob.id
+  && x.kind === "tool" && x.payload.via === "bash" && x.payload.input.command === CMD);
+const kept = async () => JSON.stringify((await a("POST", "/api/ws",
+  { op: "read", sid: codeJob.sid, path: "ket-qua.txt" })).j ?? {}).includes(`xin-chao-${TAG}`);
+ok(it?.status === "done" && Date.now() - t1 < 40_000 && /Chưa gửi/.test(it.text) && !!held && !await kept(),
+  "việc chưa được tự gửi: lệnh nằm trong Cần duyệt, chưa chạy, lượt không treo",
+  JSON.stringify({ it: it?.text?.slice(0, 200), held }).slice(0, 400));
+r = await a("POST", "/api/autopilot/proposals", { id: held?.id, decision: "approve", seen: held?.decidedAt ?? null });
+ok(r.s === 200 && r.j.proposal.status === "done" && await kept(),
+  "duyệt → máy chủ chạy đúng lệnh đó trong workspace của việc", JSON.stringify(r.j).slice(0, 400));
 await a("PATCH", "/api/code/prefs", { allowBypass: true });
 const rowB = (await admin("GET", "/api/admin")).j.users.find((x) => x.email === "auto-b@synchro.test");
 await admin("PATCH", `/api/admin/users/${rowB.id}`, { action: "set_perms", perms: { models: ["*"], features: { ...rowB.perms.features, code: false } } });

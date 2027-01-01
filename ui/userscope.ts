@@ -1,6 +1,8 @@
 // Dữ liệu lưu trong trình duyệt được tách theo tài khoản: mọi khóa localStorage của app mang tiền tố
 // "u:<userId>:", nên hai tài khoản dùng chung một trình duyệt không thấy chat, dự án, ảnh đại diện… của nhau.
-// Vài khóa là cài đặt của cả trình duyệt (giao diện sáng/tối, ngôn ngữ) thì dùng chung.
+// Giao diện sáng/tối và ngôn ngữ dùng khóa chung vì trang cần chúng trước khi biết ai đăng nhập; ui/prefsync.ts đổi hai
+// khóa đó theo người đang dùng.
+import { PREF_KEYS } from "../shared/accountprefs";
 import { dbName } from "./chatidbcore";
 const GLOBAL = new Set(["theme", "p:uilang"]);
 let scope = "anon";
@@ -37,10 +39,10 @@ export const ls = {
  *   - synchro:intro-seen:<uid> (introflag.ts): đã xem phim giới thiệu chưa (theo uid; xóa thì xem lại một lần)
  * Khi dời các khóa trên vào tiền tố u:<uid>: thì bỏ phần xử lý riêng này đi.
  */
-// Lựa chọn về giao diện, giọng đọc và thông báo: chỉ có ở trình duyệt này, máy chủ không giữ bản nào, và không có chữ nào
-// của người dùng trong đó. Xóa cùng đoạn chat thì đăng nhập lại mất hết mà không lấy lại được.
-const LOOK = new Set(["font", "uiFont", "size", "width", "threadWidth", "motion", "bg", "vlang", "vvoice", "vspeed",
-  "vmBarge", "micId", "notif", "effort", "breakH", "breakM", "qdays", "qtimes"].map((k) => `p:${k}`).concat("model"));
+// Lựa chọn về giao diện, giọng đọc và thông báo: không có chữ nào của người dùng trong đó. Vài thứ chỉ có ở trình duyệt
+// này, phần theo tài khoản (prefSync là sổ của ui/prefsync.ts) có thể còn chưa gửi được: xóa đi là mất hẳn.
+const LOOK = new Set([...PREF_KEYS, "uiFont", "width", "micId", "notif", "effort"].map((k) => `p:${k}`)
+  .concat("model", "prefSync"));
 
 export function clearAccountData(uid: string): number {
   if (!uid || uid === "anon") return 0;

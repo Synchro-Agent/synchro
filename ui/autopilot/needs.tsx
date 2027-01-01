@@ -5,6 +5,7 @@ import { failInfo } from "../../shared/taskerr";
 import { tf, tr } from "../i18n";
 import { Spinner } from "../spinner";
 import { dm, dur, hm } from "./clock";
+import { askTitle } from "./held";
 import { Mark, type MarkState } from "./marks";
 import { failReason, foreign } from "./state";
 import type { Item, Need, Proposal, Task } from "./types";
@@ -16,10 +17,12 @@ const FAILED_KEEP_MS = 3 * 86_400_000;
 export function needsOf(o: { tasks: Task[]; proposals: Proposal[]; stuck: Item[] }, now = Date.now()): Need[] {
   const byId = new Map(o.tasks.map((t) => [t.id, t])), out: Need[] = [];
   for (const p of o.proposals) {
-    const bad = p.status === "failed" && (p.decidedAt ?? p.at) > now - FAILED_KEEP_MS, busy = p.status === "running";
+    const bad = (p.status === "failed" || p.status === "unsure") && (p.decidedAt ?? p.at) > now - FAILED_KEEP_MS;
+    const busy = p.status === "running";
     if (p.status !== "pending" && !bad && !busy) continue;
-    out.push({ id: p.id, kind: p.kind, at: p.at, title: p.title, p, task: byId.get(p.task ?? ""), busy, bad,
-      line: busy ? tr("Synchro đang làm") : bad ? `${tr("Đã cho phép, công cụ báo lỗi")}. ${tr(p.result ?? "")}`.trim()
+    out.push({ id: p.id, kind: p.kind, at: p.at, title: askTitle(p), p, task: byId.get(p.task ?? ""), busy, bad,
+      line: busy ? tr("Synchro đang làm") : p.status === "unsure" ? tr("Không rõ đã gửi chưa, mở ra xem")
+        : bad ? `${tr("Đã cho phép, công cụ báo lỗi")}. ${tr(p.result ?? "")}`.trim()
         : p.taskTitle ?? "" });
   }
   const plans = new Map<string, Task[]>();

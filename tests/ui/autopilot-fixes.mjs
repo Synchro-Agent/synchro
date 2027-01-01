@@ -4,7 +4,7 @@
 //   chạy thì hộp hỏi nói rõ lượt đang chạy dừng lại.
 // - Việc một lần đang chờ Chrome: công tắc vẫn bật, gạt là thôi chờ.
 // - Kết quả của một hành động đã duyệt không có nút "Chạy lại" (nút đó chạy cả việc mẹ).
-// - Cho phép một công cụ mà công cụ báo lỗi: dòng thông báo nói lỗi, không nói "Đã cho phép" trống không.
+// - Bấm Gửi một lời gọi đang chờ mà công cụ báo lỗi: nói là chưa gửi được và ghi lý do, không nói "Đã gửi".
 // - Không model nào lên được kế hoạch: tờ việc nói rõ lịch là phỏng đoán, ngày chưa rõ thì để trống.
 // - Đăng nhập Composio bị từ chối: thẻ Composio còn ghi lý do sau khi tải lại trang.
 // - Danh mục lọc và tên việc đang lọc đọc được ở mọi bề rộng từ 320px, luôn có lối bỏ lọc.
@@ -140,7 +140,8 @@ async function emptyDate() {
 async function stopRunning() {
   console.log("Dừng và xóa việc đang chạy");
   const make = () => api("/api/tasks", { title: LONG, prompt: "#streamslow Viết thật dài về lịch sử Hà Nội.",
-    schedule: { kind: "once", tz: "Asia/Ho_Chi_Minh" } });
+    // Chỉ model qua khóa API mới chảy chậm; Tự động có thể chọn gói giả lập, xong trong một giây.
+    model: "anthropic/claude-haiku-5-5", schedule: { kind: "once", tz: "Asia/Ho_Chi_Minh" } });
   const running = async () => {
     for (let i = 0; i < 60; i++) {
       const j = (await jobs(LONG))[0];
@@ -203,9 +204,9 @@ async function faked() {
     "GET /api/tasks": (j) => ({ ...j, tasks: [${JSON.stringify(TASK)}] }),
     "PATCH /api/tasks/gia": () => { window.__sent = true; return { task: ${JSON.stringify(TASK)} }; },
     "GET /api/autopilot": (j) => ({ ...j, items: [${JSON.stringify(ITEM)}], stuck: [], more: false }),
-    "GET /api/autopilot/proposals": (j) => ({ ...j, proposals: [${JSON.stringify(PROP)}] }),
-    "POST /api/autopilot/proposals": () => ({ proposal: { ...${JSON.stringify(PROP)}, status: "failed",
-      result: "Không có ghi chú này." } }),
+    "GET /api/autopilot/proposals": (j) => ({ ...j, proposals: [window.__told ?? ${JSON.stringify(PROP)}] }),
+    "POST /api/autopilot/proposals": () => ({ proposal: window.__told = { ...${JSON.stringify(PROP)},
+      status: "failed", decidedAt: Date.now(), result: "Không có ghi chú này." } }),
     "POST /api/tasks/plan": () => ({ model: null, plan: { title: "Nhắc họp", prompt: "Nhắc họp.", browser: "auto",
       schedule: { kind: "once", at: "", tz: "Asia/Ho_Chi_Minh" }, engine: "chat", approvals: [], needs: [] } }),
   }`);
@@ -228,9 +229,10 @@ async function faked() {
 
   await tab(0);
   await click(`document.querySelector('.au-row[data-go="need:p1"]')`, "đề xuất công cụ");
-  await btn("Cho phép chạy");
-  ok(await until(`/công cụ báo lỗi: Không có ghi chú này/.test(${toast})`, 5000), "công cụ lỗi: thông báo nói rõ lý do",
+  await btn("Gửi");
+  ok(await until(`/Chưa gửi được/.test(${toast})`, 5000), "công cụ lỗi: thông báo nói là chưa gửi được",
     await ev(toast));
+  ok(await until(`/Không có ghi chú này/.test(${said})`, 5000), "mục vẫn mở, ghi rõ lý do", await ev(said));
   await shot("8-cong-cu-loi");
 
   await click(`document.querySelector(".au-top>.btn.dark")`, "Việc mới");

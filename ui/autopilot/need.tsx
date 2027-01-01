@@ -10,11 +10,13 @@ import { Spinner } from "../spinner";
 import { useApp } from "../store";
 import { api } from "./api";
 import { dur, hm, whenAt } from "./clock";
+import { askTitle, HeldBody, heldState, heldWords } from "./held";
 import { Pane } from "./pane";
 import { Facts, JobLink, Send, type Go } from "./parts";
 import { SignIn } from "./state";
 import { scheduleText } from "./time";
 import type { Proposal, Task } from "./types";
+import type { HeldCall } from "../../shared/sendcard";
 
 type Common = {
   say: (m: string) => void; go: Go;
@@ -36,23 +38,25 @@ const settled = () => { calmUntil = performance.now() + CALM_MS; };
 
 type Payload = {
   description?: string; skill_md?: string; files?: { path: string }[]; instructions?: string; source?: string;
-  host?: string; url?: string; connector?: string; tool?: string; input?: unknown; run?: string;
+  host?: string; url?: string; connector?: string; tool?: string; input?: Record<string, unknown>;
+  run?: string; act?: boolean;
 };
-const YES = { skill: "Tạo skill", action: "Cho phép làm", site: "Cho phép trang này", tool: "Cho phép chạy" };
+const YES = { skill: "Tạo skill", action: "Cho phép làm", site: "Cho phép trang này" };
 const TOLD = {
-  skill: "Đã tạo skill", action: "Đã cho phép, Synchro đang làm", site: "Đã cho phép trang này", tool: "Đã cho phép",
+  skill: "Đã tạo skill", action: "Đã cho phép, Synchro đang làm", site: "Đã cho phép trang này",
 };
 const CONS = {
   action: "Chỉ làm đúng lần này, đúng như dưới đây.",
   site: "Đồng ý thì mọi việc của bạn mở được trang này từ lần chạy tới.",
-  tool: "Công cụ này đang để chế độ hỏi trước mỗi lần dùng.",
+  // Bấm hay gõ trên trang có thể chính là gửi: nói thẳng là không tách được.
+  act: "Đồng ý thì riêng việc này bấm và gõ được trên trang này từ lần chạy tới.",
+  acts: "Synchro không phân biệt được nút nào là nút gửi, nên đồng ý cũng là cho việc này gửi và đăng ở đây.",
 };
 const STATE: Record<Proposal["status"], string> = {
   pending: "", running: "Synchro đang làm", done: "Đã duyệt", rejected: "Đã bỏ qua",
-  failed: "Đã cho phép nhưng công cụ báo lỗi",
+  failed: "Đã cho phép nhưng công cụ báo lỗi", unsure: "Không rõ đã làm xong chưa",
 };
 const bare = (url = "") => url.replace(/^https?:\/\//, "");
-const show = (v: unknown) => (typeof v === "string" ? v : JSON.stringify(v));
 
 function Fold({ label, value, mono, onEdit }: {
   label: string; value: string; mono?: boolean; onEdit?: (v: string) => void;
@@ -73,27 +77,38 @@ export function ProposalPane({ p, task, say, go, pos, onClose, onDone, onFail }:
   const text = (p.kind === "skill" ? pl.skill_md : pl.instructions) ?? "";
   const [draft, setDraft] = useState(text), [scope, setScope] = useState<Scope>("me");
   const [busy, setBusy] = useState<"" | "approve" | "reject">("");
-  const open = p.status === "pending" || p.status === "failed", again = p.status === "failed" || !!p.result;
+  // Lời gọi bị khóa gửi giữ lại: chữ của nút, và bản người dùng đang sửa (null: chưa sửa gì).
+  const held = p.kind === "tool" ? p.payload as HeldCall : null, word = held && heldWords(held);
+  const [input, setInput] = useState<Record<string, unknown> | null>(null), [editing, setEditing] = useState(false);
+  const open = ["pending", "failed", "unsure"].includes(p.status), again = p.status === "failed" || !!p.result;
   const decide = async (decision: "approve" | "reject") => {
     if (busy || calm()) return;
     setBusy(decision);
     const edits = p.kind === "skill" ? { skill_md: draft, ...(scope === "org" ? { scope } : {}) }
-      : p.kind === "action" ? { instructions: draft } : undefined;
+      : p.kind === "action" ? { instructions: draft } : held && input ? { input } : undefined;
     try {
       const { proposal, run } = await api<{ proposal: Proposal; run?: string }>("POST", "/api/autopilot/proposals",
-        { id: p.id, decision, edits });
+        { id: p.id, decision, edits, seen: p.decidedAt });
       settled();
+      if (held && !["done", "rejected"].includes(proposal.status)) {
+        // Chưa đi, không rõ, hay nội dung vừa đổi: ở lại đúng mục này với bản máy chủ vừa ghi.
+        say(proposal.status === "pending" ? tr(proposal.result ?? "") : heldState(proposal));
+        setInput(null); setEditing(false); setBusy("");
+        onFail();
+        return;
+      }
       if (proposal.status === "failed") {
         say(tf("Đã cho phép nhưng công cụ báo lỗi: {error}", { error: tr((proposal.result ?? "").slice(0, 160)) }));
         setBusy("");
         onFail();
         return;
       }
-      if (!run) say(tr(decision === "reject" ? "Đã bỏ qua" : TOLD[p.kind]));
+      if (!run) say(held ? heldState(proposal) : tr(decision === "reject" ? "Đã bỏ qua"
+        : TOLD[p.kind as keyof typeof TOLD]));
       onDone(run);
     } catch (e) { say(tr((e as Error).message)); setBusy(""); onFail(); }
   };
-  const result = p.result && (p.status !== "pending" || p.result.startsWith("Lỗi:")) ? trKey(p.result) : "";
+  const result = p.result && (p.status !== "pending" || held || p.result.startsWith("Lỗi:")) ? trKey(p.result) : "";
   const asked = tf(p.kind === "skill" ? "đề xuất lúc {t}" : "xin phép lúc {t}", { t: whenAt(p.at) });
   const rows: [string, ReactNode][] = p.kind === "skill" ? [
     ...(pl.source ? [[trc("Nguồn", "autopilot"), <a key="s" className="auj-lk" href={pl.source} target="_blank"
@@ -107,33 +122,35 @@ export function ProposalPane({ p, task, say, go, pos, onClose, onDone, onFail }:
         <button key={k} type="button" role="radio" aria-checked={scope === k} className={scope === k ? "on" : ""}
           disabled={!!busy} onClick={() => setScope(k)}>{l}</button>))}</div>] as [string, ReactNode]] : []),
   ] : p.kind === "site" ? [[trc("Trang web", "autopilot"), <span key="u" data-notr>{bare(pl.url || pl.host)}</span>]]
-    : p.kind === "tool" ? [
-      [trc("Công cụ", "autopilot"),
-        <span key="t" data-notr>{[pl.connector, pl.tool].filter(Boolean).join(", ")}</span>],
-      ...Object.entries((pl.input && typeof pl.input === "object" ? pl.input : {}) as Record<string, unknown>)
-        .map(([k, v]) => [k, <span key={k} className="auj-pre" data-notr>{show(v)}</span>] as [string, ReactNode]),
-    ] : [];
-  return <Pane onClose={onClose} acts={pos} title={p.title}
+    : [];
+  return <Pane onClose={onClose} acts={pos} title={askTitle(p)}
     over={p.taskTitle ? <><JobLink task={task} title={p.taskTitle} go={go} />
       <span className="when">, {asked}</span></> : asked}
     foot={open ? <>
       <button type="button" className="btn dark" disabled={!!busy || ((p.kind === "skill" || p.kind === "action")
         && !draft.trim())} aria-busy={busy === "approve"} onClick={() => void decide("approve")}>
-        {busy === "approve" ? <Spinner className="art-spin sm" /> : again && <I.Retry size={16} />}
-        {tr(again ? "Thử lại" : YES[p.kind])}</button>
+        {busy === "approve" ? <Spinner className="art-spin sm" /> : again && !held && <I.Retry size={16} />}
+        {word ? p.status === "pending" ? word.yes : word.again
+          : tr(again ? "Thử lại" : YES[p.kind as keyof typeof YES])}</button>
+      {held && held.via !== "git" && <button type="button" className="btn" disabled={!!busy}
+        onClick={() => { setEditing(!editing); if (editing) setInput(null); }}>
+        {editing ? trc("Bỏ sửa", "autopilot") : trc("Sửa", "autopilot")}</button>}
       <button type="button" className="btn" disabled={!!busy} aria-busy={busy === "reject"}
         onClick={() => void decide("reject")}>{busy === "reject" && <Spinner className="art-spin sm" />}
-        {tr("Bỏ qua")}</button>
+        {held ? trc("Bỏ", "autopilot") : tr("Bỏ qua")}</button>
     </> : undefined}>
-    {STATE[p.status] && <p className={`auj-note${p.status === "failed" ? " bad" : ""}`}>
-      {p.status === "running" && <Spinner className="art-spin sm" />}{tr(STATE[p.status])}</p>}
+    {p.status !== "pending" && <p className={`auj-note${open ? " bad" : ""}`}>
+      {p.status === "running" && <Spinner className="art-spin sm" />}{held ? heldState(p) : tr(STATE[p.status])}</p>}
+    {p.status === "unsure" && word && <p className="auj-cons">{word.look}</p>}
     {result && <p className={`auj-cons${open ? " bad" : ""}`} data-notr>{result.slice(0, 600)}</p>}
     {p.kind === "skill" ? pl.description && (p.summary === pl.description || !p.summary?.startsWith(pl.description))
       && <p className="auj-cons" data-notr>{pl.description}</p>
-      : open && <p className="auj-cons">{tr(CONS[p.kind])}</p>}
+      : open && !held && <p className="auj-cons">{tr(p.kind === "site" ? pl.act ? CONS.act : CONS.site : CONS.action)}
+        {pl.act && <>{" "}{tr(CONS.acts)}</>}</p>}
     {(p.kind === "action" || (p.kind === "skill" && p.summary !== pl.description)) && p.summary
       && <article className="mdx auj-md auj-box"><Markdown text={p.summary} say={say} /></article>}
-    <Facts rows={rows} />
+    {held ? <HeldBody call={held} input={input ?? pl.input ?? {}} onEdit={editing && open ? setInput : undefined} />
+      : <Facts rows={rows} />}
     {p.kind === "skill" && <Fold mono value={draft}
       label={open ? tr("Xem và sửa SKILL.md") : trc("Xem SKILL.md", "autopilot")}
       onEdit={open ? setDraft : undefined} />}

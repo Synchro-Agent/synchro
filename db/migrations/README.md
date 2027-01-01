@@ -53,3 +53,7 @@ Một tệp mà mọi thứ nó khai đã có sẵn thì bộ chạy chỉ ghi `
   thì dùng tên tiện ích tự báo.
 - `018_task_effort.columns.json`: mức nỗ lực riêng của một việc tự động (`tasks.effort`); trống là Tự động, mức theo độ khó
   của việc như trong chat.
+- `019_task_send.columns.json`: việc tự động có được tự gửi ra ngoài không (`tasks.send`): 1 là được, 0 là phải chờ
+  người dùng duyệt từng lần; trống là việc có từ trước khi có lựa chọn này.
+- `020_user_prefs.sql`: lựa chọn hiển thị và giọng đọc theo tài khoản (`user_prefs`), mỗi lựa chọn một dòng. `at` là lúc
+  người dùng đổi, để bản đổi sau thắng; 0 là lựa chọn có sẵn trên máy từ trước, chỉ ghi khi tài khoản chưa có gì.

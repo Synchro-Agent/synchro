@@ -2,6 +2,7 @@ import GlassFX from "./_shell/glass";
 import { I18n } from "./_shell/i18n";
 import { ChunkGuard } from "./_shell/chunkguard";
 import { langScript } from "../server/langdetect";
+import { PAINT_BOOT } from "../shared/accountprefs";
 import type { Metadata, Viewport } from "next";
 // Unbounded của bộ nhận diện (tự lưu trên máy chủ, đủ dấu tiếng Việt): chỉ cho logo và tiêu đề; chữ thường là Google Sans Flex (globals.css).
 import "@fontsource-variable/unbounded/wght.css";
@@ -73,6 +74,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             __html: langScript(process.env.SYNCHRO_FIXED_LANG),
           }}
         />
+        {/* Màu và ngôn ngữ của tài khoản, vừa đổi ở máy khác thì có ngay từ lần vẽ đầu (shared/accountprefs.ts). */}
+        <script dangerouslySetInnerHTML={{ __html: PAINT_BOOT }} />
         {/* Mở thẳng một đoạn chat (#c=…): màn chờ trong HTML dựng ở máy chủ hiện dạng tin nhắn ngay, trước khi trang chạy mã (globals.css, BootSkeleton). */}
         <script dangerouslySetInnerHTML={{ __html: `try{if(/^#c=/.test(location.hash))document.documentElement.setAttribute("data-boot-chat","")}catch(e){}` }} />
         {/* Không gian lập trình (/code) tải lại: xem SPACE_NEW_DOCUMENT. */}

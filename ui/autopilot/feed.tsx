@@ -83,7 +83,8 @@ export function Decided({ list, sel, onOpen, onClose }: {
     {list.map((p) => <button key={p.id} type="button" className={`au-row${sel === p.id ? " on" : ""}`} data-k={p.id}
       data-go={`need:${p.id}`} onClick={(e) => onOpen({ k: "need", id: p.id }, e.detail === 0)}>
       <time>{dm(p.decidedAt ?? p.at)}</time><span className="au-sp">
-        <Mark st={p.status === "failed" ? "error" : p.status === "rejected" ? "stopped" : "done"} /></span>
+        <Mark st={p.status === "failed" || p.status === "unsure" ? "error"
+          : p.status === "rejected" ? "stopped" : "done"} /></span>
       <span className="au-tx"><b data-notr>{p.title}</b><span data-notr>{p.status === "rejected" ? tr("Đã bỏ qua")
         : p.result ? tr(p.result).split("\n")[0] : p.taskTitle ?? ""}</span></span></button>)}
     {!list.length && <Empty />}</>;

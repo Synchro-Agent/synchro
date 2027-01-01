@@ -39,7 +39,7 @@ const ALLOW = [
   [/./, /^(app|server|ui|shared)\/zz-/],                                   // tệp giả trong phép kiểm bộ quét
   [/^tests\/api\/boot-fast\.test\.mjs$/, /^app\/api\/x\/route\.ts$/],     // route giả
   [/^tests\/api\/css-inline\.test\.mjs$/, /^app\/(a\.css|ui\.tsx)$/],     // CSS, tsx giả trong thư mục tạm
-  [/^tests\/(api|ui)\/skill[\w-]*\.(test\.)?mjs$/, /^scripts\/[\w-]+\.py$/], // tệp bên trong một skill thử, không phải scripts/ của repo
+  [/^tests\/(api|ui)\/(skill[\w-]*|sendlock)\.(test\.)?mjs$/, /^scripts\/[\w-]+\.py$/], // tệp bên trong một skill thử, không phải scripts/ của repo
   [/^tests\/api\/synchro-video\.test\.mjs$/, /^tools\/make\.py$/],          // tệp bên trong dự án video thử
   // Dòng đầu của workspace/charts/synchro-charts.js do script này sinh ra: tệp đó nằm trong mã băm image sandbox (ops/setup.sh), sửa chữ
   // ở đây thì phải sinh lại và dựng lại image. Giữ nguyên cho tới lần sửa chú thích workspace/ (cùng lúc với các chú thích cũ khác trong workspace/).
@@ -121,7 +121,7 @@ ok([...LAYOUT_SHELL, ...FIRST_CSS].every((f) => fs.existsSync(f)), "ranh giới 
 const layout = fs.readFileSync("app/layout.tsx", "utf8");
 const layoutImports = [...layout.matchAll(/^import\s+(?:[^"';]*?\s+from\s+)?["']([^"']+)["'];/gm)].map((m) => m[1]);
 const WANT_IMPORTS = ["./_shell/glass", "./_shell/i18n", "./_shell/chunkguard", "../server/langdetect",
-  "next", "@fontsource-variable/unbounded/wght.css",
+  "../shared/accountprefs", "next", "@fontsource-variable/unbounded/wght.css",
   "./_shell/unbounded-preload.css", "./_shell/globals.css", "./_shell/glass.css", "./_shell/synchro-ds.css", "./_shell/features.css"];
 ok(JSON.stringify(layoutImports) === JSON.stringify(WANT_IMPORTS), "app/layout.tsx nhập đúng các tệp đó theo đúng thứ tự (thứ tự nạp CSS ở next dev)", layoutImports.join("\n"));
 const thin = LAYOUT_SHELL.filter((f) => {

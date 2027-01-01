@@ -160,6 +160,18 @@ const P = {
     url: "https://hoanghamobile.com/dien-thoai" }),
   tool: prop("p-tool", "tool", "Đổi tên tệp trên Google Drive", { connector: "Google Drive", tool: "rename_file",
     input: { file: "HD-2026-014.pdf", name: "HD-2026-014, hết hạn 12/1.pdf" } }),
+  // Lời gọi bị khóa gửi giữ lại: thư, đẩy code, code có mạng, bấm trên trang.
+  mail: prop("p-mail", "tool", "Gmail: Gửi thư · Báo giá bộ ấm men lam", { tool: "cx__COMPOSIO_MULTI_EXECUTE_TOOL",
+    connector: "Composio", input: { tools: [{ tool_slug: "GMAIL_SEND_EMAIL", arguments: {
+      recipient_email: "minh.tran@congty-rat-dai-ten.example.com", cc: ["ke-toan@example.com", "kho@example.com"],
+      subject: "Báo giá bộ ấm men lam", body: "Chào anh Minh,\n\nEm gửi anh báo giá bộ 6 món: 1.250.000 đ.\n\nAn",
+      attachment: { name: "bao-gia-thang-1.pdf" } } }] } }),
+  push: prop("p-push", "tool", "GitHub: Đẩy code", { via: "git", tool: "git_push", connector: "GitHub",
+    act: "Đẩy code và mở pull request", input: {}, repo: "an/synchro-site", branch: "synchro/va-thu-vien",
+    head: "4f2a91c0", commits: ["4f2a91c Vá thư viện có lỗ hổng", "88b01de Cập nhật bài thử"] }),
+  code: prop("p-code", "tool", "Chạy code Python", { via: "code", tool: "run_code", act: "Chạy code Python",
+    input: { language: "python", network: true, code: "import requests\nprint(requests.get('https://x.vn').text)" } }),
+  click: prop("p-click", "site", "shopee.vn", { host: "shopee.vn", url: "https://shopee.vn/don-hang", act: true }),
 };
 const need = (p) => ({ id: p.id, kind: p.kind, at: p.at, title: p.title, line: p.taskTitle, p });
 const ALL = [need(P.action), need(P.skill),
@@ -216,6 +228,14 @@ const STATES = {
   "20-viec-moi": { sel: { k: "new" }, data: data() }, "30-lan-dau": { first: true, sel: null, data: data() },
   "37-duyet-trang": { sel: { k: "need", id: "p-site" }, data: data({ needs: [need(P.site)] }) },
   "37b-duyet-cong-cu": { sel: { k: "need", id: "p-tool" }, data: data({ needs: [need(P.tool)] }) },
+  "42-giu-thu": { sel: { k: "need", id: "p-mail" }, data: data({ needs: [need(P.mail)] }) },
+  "42c-khong-ro": { sel: { k: "need", id: "p-mail" }, data: data({ needs: [need({ ...P.mail, status: "unsure",
+    decidedAt: NOW, result: "Lần gửi bị ngắt giữa chừng." })] }) },
+  "42g-code-khong-ro": { sel: { k: "need", id: "p-code" }, data: data({ needs: [need({ ...P.code, status: "unsure",
+    decidedAt: NOW, result: "Lần chạy bị ngắt giữa chừng." })] }) },
+  "42d-day-code": { sel: { k: "need", id: "p-push" }, data: data({ needs: [need(P.push)] }) },
+  "42e-chay-code": { sel: { k: "need", id: "p-code" }, data: data({ needs: [need(P.code)] }) },
+  "42f-bam-trang": { sel: { k: "need", id: "p-click" }, data: data({ needs: [need(P.click)] }) },
   "38b-da-quyet": { sel: { k: "need", id: "p-site" }, data: data({ needs: [], proposals: [{ ...P.site, status: "done",
     decidedAt: NOW }] }) },
   "39-thong-bao": run(R.note), "39b-da-dung": run(R.stopped), "40-qua-cu": run(R.old),
@@ -231,7 +251,12 @@ const plan = async () => {
   if (!(await t.until(`!!document.querySelector(".auj-wk .has")`, 8000))) throw new Error("không có bảy ngày tới");
 };
 const JOB = { sel: { k: "job", id: "stock" }, data: data({ needs: [] }) }, NEW = { sel: { k: "new" }, data: data() };
+// Việc đã được tự gửi, và việc còn khóa nhưng có trang được bấm.
+const withSend = (send, acts) => ({ ...JOB, data: { ...JOB.data,
+  tasks: Object.values(T).map((x) => (x.id === "stock" ? { ...x, send, acts } : x)) } });
 Object.assign(STATES, {
+  "42b-sua-thu": { ...STATES["42-giu-thu"], go: () => click(`document.querySelectorAll(".au-df .btn")[1]`, "Sửa") },
+  "43-tu-gui": withSend(true, []), "43b-duoc-bam": withSend(false, ["shopee.vn", "banhang.trang-dai.example.com"]),
   "02b-nhat-ky": { ...run(R.stock), go: fold },
   // Lỗi của hãng viết bằng tiếng Anh: bản tiếng Anh hiện thẳng nguyên văn, chỉ bản tiếng Việt mới có dòng mở ra.
   "04c-nguyen-van": { ...run(R.error), vi: true, go: () => click(`document.querySelector(".auj-raw")`,
@@ -491,10 +516,32 @@ async function decide() {
   ok(sent("POST", "/api/autopilot/proposals")[1]?.id === "p-skill", "một nhịp sau thì mục kế quyết được");
   await load("37b-duyet-cong-cu");
   S.decide = { proposal: { ...P.tool, status: "failed", result: "Không có tệp này." } };
-  await btn("Cho phép chạy"); await sleep(400);
-  ok((await said()).includes("công cụ báo lỗi: Không có tệp này.")
-    && await t.ev(`!${by(".au-df button", "Bỏ qua")}.disabled`),
-    "công cụ báo lỗi: nói lý do, hai nút dùng lại được", await said());
+  await btn("Gửi"); await sleep(400);
+  ok((await said()).includes("Chưa gửi được") && await t.ev(`!${by(".au-df button", "Bỏ")}.disabled`),
+    "công cụ báo lỗi: nói chưa gửi được, các nút dùng lại được", await said());
+
+  await load("42-giu-thu");
+  const mail = await text();
+  ok(["minh.tran@congty-rat-dai-ten.example.com", "ke-toan@example.com", "Báo giá bộ ấm men lam", "1.250.000 đ",
+    "bao-gia-thang-1.pdf"].every((x) => mail.includes(x)),
+    "thư đang giữ: đủ người nhận, tiêu đề, nội dung, tệp kèm", mail);
+  await btn("Sửa");
+  await fill(`document.querySelector(".au-pane textarea")`, "Chào anh Minh, giá mới là 1.200.000 đ.");
+  await twice("Gửi"); await sleep(400);
+  const go = sent("POST", "/api/autopilot/proposals"), args = go[0]?.edits?.input?.tools?.[0];
+  ok(go.length === 1 && args?.tool_slug === "GMAIL_SEND_EMAIL" && "seen" in go[0]
+    && args.arguments.body === "Chào anh Minh, giá mới là 1.200.000 đ."
+    && args.arguments.subject === "Báo giá bộ ấm men lam", "sửa rồi gửi, bấm đúp: một yêu cầu, đúng chữ vừa sửa", go);
+  await load("42-giu-thu");
+  await btn("Bỏ"); await sleep(400);
+  ok(sent("POST", "/api/autopilot/proposals")[0]?.decision === "reject", "Bỏ: không gửi", S.sent);
+  await load("42c-khong-ro");
+  ok((await text()).includes("Không rõ đã gửi chưa") && await t.ev(`!!${by(".au-df button", "Gửi lại")}`),
+    "không rõ đã gửi: nói thẳng, chỉ gửi lại khi người dùng bấm", await text());
+
+  await load("43b-duoc-bam");
+  await click(by(".auj-act button", "Gỡ"), "Bỏ quyền bấm"); await sleep(300);
+  ok(await t.ev(`!document.querySelector(".au-panel").innerText.includes("shopee.vn")`), "bỏ quyền bấm trên một trang");
 }
 
 async function waiting() {

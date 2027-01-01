@@ -13,6 +13,7 @@ import { studioSummary, studioSummaryCached } from "./plugins";
 import { getPrefs } from "./codestore";
 import { modelsFor, prewarmLater } from "./modelslist";
 import { surfaceOf } from "./surface";
+import { readPrefs } from "./userprefs";
 import type { Surface } from "../shared/surface";
 
 /** Phần của /api/auth/me (không cần đăng nhập). */
@@ -41,7 +42,8 @@ export function within<T>(p: Promise<T>, ms: number): Promise<T | typeof TIMED_O
 type BootOpts = { fast?: boolean; deadlineMs?: number; here?: Surface };
 export async function bootOf(user: UserRow | null, o: BootOpts = {}) {
   const base = authPart(user);
-  if (!user) return { ...base, models: null, caps: null, studios: null, inboxCount: null, codePrefs: null };
+  if (!user) return { ...base, models: null, caps: null, studios: null, inboxCount: null, codePrefs: null,
+    prefs: null };
   const skills = can(user, "skills");
   const mp = modelsFor(user).catch((e: unknown) => { console.error("[bootstrap]", e); return null; });
   const m = o.fast ? await within(mp, o.deadlineMs ?? BOOT_DEADLINE_MS) : await mp;
@@ -61,6 +63,9 @@ export async function bootOf(user: UserRow | null, o: BootOpts = {}) {
     // Cài đặt Synchro Code (cùng nội dung /api/code/prefs): bật "Đồng bộ phiên" thì danh sách phiên Code đồng bộ ngay từ lúc mở trang, kể cả
     // thiết bị mới chưa có phiên nào, mà không cần thêm một lệnh hỏi (blueprint A3.5 hoãn /api/code/prefs tới khi mở Code).
     codePrefs: safe(() => getPrefs(user.id)),
+    // Lựa chọn hiển thị theo tài khoản, chỉ khi dựng trang: bản này mang giờ đọc nên sẽ làm ETag của /api/bootstrap
+    // luôn đổi.
+    prefs: o.fast ? safe(() => readPrefs(user.id)) : null,
   };
 }
 export type BootData = Awaited<ReturnType<typeof bootOf>>;

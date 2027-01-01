@@ -236,7 +236,8 @@ function General({ theme, setTheme }: { theme: string; setTheme: (t: string) => 
       {plan && !plan.connected && <Row t="Voice" d={app.me?.isAdmin ? "Using your browser's voice. Add an ElevenLabs key in Settings → Providers for natural AI voices." : "Using your browser's voice."}><span className="d">Browser</span></Row>}
       <Row t="Speed"><Select value={speed} onChange={setSpeed} options={["Slow", "Normal", "Fast"]} /></Row>
       <H>Notifications</H>
-      <Row t="Response completions" d="Get notified when Synchro has finished a response. Useful for long-running tasks." top><Toggle on={tg[0]} set={set(0)} /></Row>
+      <Row t="Response completions" d="Get notified when a response is finished. This choice is for this browser only."
+        top><Toggle on={tg[0]} set={set(0)} /></Row>
     </>
   );
 }

@@ -79,7 +79,7 @@ export function LogoutConfirm({ localOnly, flush, onCancel, onOk }: { localOnly:
       </label>
       {!clear && <p style={note}>Dữ liệu của tài khoản này vẫn được giữ trên thiết bị cho lần đăng nhập sau.</p>}
       {clear && <p style={note}>Đoạn chat, dự án và bản nháp của tài khoản này được xóa khỏi trình duyệt. Đăng nhập lại thì tải về từ máy chủ.</p>}
-      {clear && <p style={note}>Giao diện và giọng đọc bạn đã chọn được giữ lại.</p>}
+      {clear && <p style={note}>Giao diện và giọng đọc bạn đã chọn đi theo tài khoản, đăng nhập lại là có.</p>}
       {clear && localOnly > 0 && <p style={note}>
         Phiên Code chỉ lưu trên thiết bị này (chưa bật Đồng bộ phiên ở Cài đặt của Levitate) cũng sẽ bị xóa.</p>}
       {clear && left > 0 && <p role="alert" style={{ ...note, color: "var(--danger,#c4453c)" }}>Một số đoạn chat hoặc phiên Code chưa lên được máy chủ (mất mạng hoặc máy chủ lỗi). Xóa bây giờ sẽ mất phần đó. Bỏ chọn ô trên để giữ lại trên thiết bị này.</p>}

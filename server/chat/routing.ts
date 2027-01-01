@@ -56,6 +56,7 @@ import { agyOwnTool, deniedError, deniedNudge, EMPTY_ERR, EMPTY_NUDGE, MAX_NUDGE
 import { CONT_JOB } from "../ai/helperquota";
 import { onceSaid } from "../../shared/runtext";
 import { TASK_TOOL, taskBrowser, taskOf, taskRules } from "../tasktools";
+import { locked } from "../sendlock";
 import { resolveTool } from "../connproxy";
 import { getPrefs as codePrefs } from "../codestore";
 import { BROWSER_RULES, BROWSER_TOOLS, chatFiles, releaseBrowser, type BrowserCtx } from "../browsertools";
@@ -845,6 +846,8 @@ async function chatTurn(
         const browse = !!pc.browse && feature !== "artifact";
         const bst = capsState(c.user);
         const task = taskOf(body);
+        // Việc Autopilot chưa được tự gửi: code chạy không có mạng (sendlock.ts), nên hướng dẫn cũng phải nói vậy.
+        const open = !task || !locked(c.user.id, task);
         // Đọc lại / tự kiểm tra artifact (Artifacts bật): kiểm tra hiển thị cần Chromium của workspace.
         const arts = !!pc.art, check = arts && runner() === "workspace";
         // Tạo ảnh: lượt chat thường của mọi model, gói nào đăng nhập thì công cụ tự chọn (Synchro Code có cách làm việc riêng).
@@ -852,7 +855,7 @@ async function chatTurn(
         const pdocs = feature !== "code" && !!project && projectDocsLong(c.user.id, project);
         const desk = await deskStep(body, c.user, scope);
         if (desk) deskSeen.set(scope, desk.seen);
-        const tools = [...(pdocs ? [PROJECT_DOC_TOOL] : []), ...(task ? [TASK_TOOL] : []), ...(code ? [runCodeTool(pc.net, !!pc.web)] : []), ...(arts ? [READ_ARTIFACT_TOOL] : []), ...(check ? [CHECK_ARTIFACT_TOOL] : []), ...(ss.visible.length ? skillTools(ss.visible.length, code) : []), ...(sess ? connTools(sess, cli === "agy") : []), ...(refs ? [READ_REF_TOOL] : []), ...(brainOn(body, c.user) ? BRAIN_TOOLS : []), ...(browse ? BROWSER_TOOLS : []), ...(image ? [imageTool()] : []), PLAN_TOOL];
+        const tools = [...(pdocs ? [PROJECT_DOC_TOOL] : []), ...(task ? [TASK_TOOL] : []), ...(code ? [runCodeTool(pc.net && open, !!pc.web && open, !!pc.web && !open)] : []), ...(arts ? [READ_ARTIFACT_TOOL] : []), ...(check ? [CHECK_ARTIFACT_TOOL] : []), ...(ss.visible.length ? skillTools(ss.visible.length, code) : []), ...(sess ? connTools(sess, cli === "agy") : []), ...(refs ? [READ_REF_TOOL] : []), ...(brainOn(body, c.user) ? BRAIN_TOOLS : []), ...(browse ? BROWSER_TOOLS : []), ...(image ? [imageTool()] : []), PLAN_TOOL];
         const xx: Exec = { project: pdocs ? project : undefined, image, msgs: messages, toolSync: subCli(model) === "claude", list: ss.all, scripts: code, sess, uid: c.user.id, code, net: pc.net, web: !!pc.web, art: arts ? { messages, base: body.artBase } : undefined, outs: [], libs: ss.libs, studio: studio ? ss.libs[`studio-${studio}`][0] : undefined, prefer: ss.prefer, trace: [], conv: convId, untrusted: !!o.untrusted || convUntrusted(c.user.id, convId), browse, task, bctx: browse ? browserCtx(c.user.id, body, bst, convId, chatFiles(messages, c.user.id, () => xx.outs)) : undefined };
         tools.push(...buildTools(build));
         xx.build = build;
@@ -875,11 +878,11 @@ async function chatTurn(
         // Tìm web luôn bật như đường API (không còn nút tắt ở khung soạn); quản trị viên vẫn chặn được bằng quyền web.
         toolSys = [
           studio ? STUDIO_RULES(studio, ss.st!.plugins, ss.st!.skills.length) : "",
-          code ? CODE_RULES(pc.net, !!pc.web, picturesOn(build)) : "",
+          code ? CODE_RULES(pc.net && open, !!pc.web && open, picturesOn(build)) : "",
           image ? IMAGE_RULES : "", pdocs ? PROJECT_DOC_RULES : "", arts ? ARTCHECK_RULES(check) : "",
           skillsPrompt(ss.visible, code, ss.ownSuggested), sess ? connectorsPrompt(sess, connProxy(sess)) : "",
           buildRules(build), CLI_TOOLS_NOTE(cli, can(c.user, "web"), image, picturesOn(build)), NARRATE_RULES, brainOn(body, c.user) ? BRAIN_RULES : "",
-          browse ? BROWSER_RULES : "", task ? taskRules(task, browse) : "",
+          browse ? BROWSER_RULES : "", task ? taskRules(task, browse, open) : "",
         ].filter(Boolean).join("\n\n");
         if (desk) toolSys = `${desk.rules}\n\n${toolSys}`;
       }
@@ -1211,7 +1214,9 @@ async function chatTurn(
   try {
     const ss = await skillsStep(body, c.user, scope);
     const { list, visible, libs, all, known, prefer, route, ownSuggested } = ss;
-    const capSys = cs ? [QUALITY_RULES, feature !== "code" ? ASK_RULES : "", cs.caps.art ? ARTIFACT_RULES(cs.caps.ai) : "", cs.caps.inl ? VIZ_RULES : "", cs.caps.code ? CODE_RULES(cs.caps.net, cs.caps.web, picturesOn(build)) : "", image ? IMAGE_RULES : "", pdocs ? PROJECT_DOC_RULES : "", studio ? STUDIO_RULES(studio, ss.st!.plugins, ss.st!.skills.length) : ""].filter(Boolean).join("\n\n") : "";
+    const task = skills && t.kind !== "mock" ? taskOf(body) : null;
+    const open = !task || !locked(c.user.id, task);
+    const capSys = cs ? [QUALITY_RULES, feature !== "code" ? ASK_RULES : "", cs.caps.art ? ARTIFACT_RULES(cs.caps.ai) : "", cs.caps.inl ? VIZ_RULES : "", cs.caps.code ? CODE_RULES(cs.caps.net && open, cs.caps.web && open, picturesOn(build)) : "", image ? IMAGE_RULES : "", pdocs ? PROJECT_DOC_RULES : "", studio ? STUDIO_RULES(studio, ss.st!.plugins, ss.st!.skills.length) : ""].filter(Boolean).join("\n\n") : "";
     // Lịch sử theo chuẩn Synchro → tin nhắn sẵn sàng cho mọi hãng. Gợi ý skill theo câu hỏi mới nhất đổi mỗi lượt nên ở tầng động
     // (cuối prompt), không ở phần đầu: phần đầu (hướng dẫn, danh mục skill, tài liệu ghim) giữ nguyên để đọc từ bộ đệm.
     const dz = await design;
@@ -1234,7 +1239,6 @@ async function chatTurn(
     // Trình duyệt của Synchro (Cài đặt → Khả năng → Điều khiển trình duyệt): model nào cũng thao tác được trên web khi người dùng nhờ.
     // Luôn kèm khi bật, không đoán theo từng câu hỏi: công cụ nằm ở phần đầu prompt, đổi qua lại sẽ làm hỏng bộ đệm prompt.
     const browse = !!skills && t.kind !== "mock" && !!cs?.caps.browse;
-    const task = skills && t.kind !== "mock" ? taskOf(body) : null;
     // Đọc lại / tự kiểm tra artifact (Artifacts bật): kiểm tra hiển thị cần Chromium của workspace.
     const arts = !!skills && t.kind !== "mock" && !!cs?.caps.art, check = arts && runner() === "workspace";
     const desk = skills && t.kind !== "mock" ? await deskStep(body, c.user, scope) : null;
@@ -1247,9 +1251,9 @@ async function chatTurn(
       const sk = [
         capSys, desk ? desk.rules : "", arts ? ARTCHECK_RULES(check) : "", skillsPrompt(visible, scripts, ownSuggested),
         sess ? connectorsPrompt(sess, connProxy(sess)) : "", skills ? NARRATE_RULES : "", brain ? BRAIN_RULES : "",
-        browse ? BROWSER_RULES : "", task ? taskRules(task, browse) : "", build ? buildRules(build) : "", pinned,
+        browse ? BROWSER_RULES : "", task ? taskRules(task, browse, open) : "", build ? buildRules(build) : "", pinned,
       ].filter(Boolean).join("\n\n");
-      const tools = [...(pdocs ? [PROJECT_DOC_TOOL] : []), ...(code ? [runCodeTool(!!cs?.caps.net, !!cs?.caps.web)] : []), ...(arts ? [READ_ARTIFACT_TOOL] : []), ...(check ? [CHECK_ARTIFACT_TOOL] : []), ...(visible.length ? skillTools(visible.length, scripts) : []), ...(sess ? connTools(sess, t.kind === "google") : []), ...(refs ? [READ_REF_TOOL] : []), ...(brain ? BRAIN_TOOLS : []), ...(browse ? BROWSER_TOOLS : []), ...(task ? [TASK_TOOL] : []), ...(image ? [imageTool()] : []), ...(skills ? [PLAN_TOOL] : []), ...(web && synWeb ? [{ ...GEMINI_WEB_TOOL, description: t.kind === "google" ? GEMINI_WEB_TOOL.description : WEB_DESC }] : [])];
+      const tools = [...(pdocs ? [PROJECT_DOC_TOOL] : []), ...(code ? [runCodeTool(!!cs?.caps.net && open, !!cs?.caps.web && open, !!cs?.caps.web && !open)] : []), ...(arts ? [READ_ARTIFACT_TOOL] : []), ...(check ? [CHECK_ARTIFACT_TOOL] : []), ...(visible.length ? skillTools(visible.length, scripts) : []), ...(sess ? connTools(sess, t.kind === "google") : []), ...(refs ? [READ_REF_TOOL] : []), ...(brain ? BRAIN_TOOLS : []), ...(browse ? BROWSER_TOOLS : []), ...(task ? [TASK_TOOL] : []), ...(image ? [imageTool()] : []), ...(skills ? [PLAN_TOOL] : []), ...(web && synWeb ? [{ ...GEMINI_WEB_TOOL, description: t.kind === "google" ? GEMINI_WEB_TOOL.description : WEB_DESC }] : [])];
       if (build) tools.push(...buildTools(build));
       if (desk) tools.unshift(...desk.tools);
       // Phiên bản công cụ tìm web theo model (bản có lọc động cho dòng mới; model cũ dùng bản cơ bản).

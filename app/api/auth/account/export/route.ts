@@ -9,6 +9,7 @@ import { listMemory } from "../../../../../server/memory";
 import { listShares } from "../../../../../server/sharestore";
 import { listSkills } from "../../../../../server/skillstore";
 import { listTasks } from "../../../../../server/tasks";
+import { readPrefs } from "../../../../../server/userprefs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -63,6 +64,7 @@ async function* sections(u: UserRow): AsyncGenerator<string> {
   yield "]";
   const skills = await listSkills(u.id).catch(() => []);
   const plain: [string, () => unknown][] = [
+    ["preferences", () => readPrefs(u.id).items],
     ["memory", () => listMemory(u.id)], ["instructionsHistory", () => rows("SELECT at, source, text FROM instructions_history WHERE user_id = ? ORDER BY at", u.id)],
     ["apps", () => rows("SELECT id, title, type, content, visibility, conv, ident, created_at, updated_at FROM apps WHERE owner = ?", u.id)],
     ["appData", () => rows("SELECT ref, key, value, updated_at FROM app_data WHERE owner = ? OR ref LIKE ?", u.id, `art:${u.id}:%`)],

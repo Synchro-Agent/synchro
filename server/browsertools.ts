@@ -520,7 +520,7 @@ export async function runBrowserTool(u: string, name: string, input: R, ctx?: Br
         return await closeSignIn(u, ctx, svc, at, r.signin === true ? "stopped" : "closed");
       }
     }
-    return { ...format(name, r), url: typeof r.url === "string" ? r.url : undefined };
+    return { ...format(name, r), url: pageOf(r) || undefined };
   } catch (e) {
     if (quit?.aborted) return stoppedNow;
     const m = (e as Error).message || String(e);

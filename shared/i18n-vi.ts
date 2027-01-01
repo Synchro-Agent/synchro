@@ -61,7 +61,9 @@ export const EN2VI: Record<string, string> = {
   "Voice": "Giọng nói", "Language": "Ngôn ngữ", "Style": "Phong cách", "Speed": "Tốc độ", "Normal": "Bình thường", "Slow": "Chậm", "Fast": "Nhanh",
   "Buttery": "Mượt mà", "Airy": "Nhẹ nhàng", "Mellow": "Êm dịu", "Glassy": "Trong trẻo", "Rounded": "Tròn trịa",
   "English": "Tiếng Anh", "Vietnamese": "Tiếng Việt",
-  "Notifications": "Thông báo", "Response completions": "Hoàn tất phản hồi", "Get notified when Synchro has finished a response. Useful for long-running tasks.": "Nhận thông báo khi Synchro trả lời xong. Hữu ích cho các tác vụ chạy lâu.",
+  "Notifications": "Thông báo", "Response completions": "Hoàn tất phản hồi",
+  "Get notified when a response is finished. This choice is for this browser only.":
+    "Nhận thông báo khi Synchro trả lời xong. Lựa chọn này chỉ cho trình duyệt đang dùng.",
   "Mentions and replies": "Lượt nhắc và phản hồi", "Get an email when someone @mentions you on an artifact, or replies in a comment thread you're part of.": "Nhận email khi ai đó @nhắc đến bạn trong một artifact, hoặc trả lời trong chuỗi bình luận bạn tham gia.",
   "Comments on your artifacts": "Bình luận trên artifact của bạn", "Get an email when someone comments on an artifact you own, even when you're not mentioned. Follows “Mentions and replies” until you change it.": "Nhận email khi ai đó bình luận trên artifact của bạn, kể cả khi không nhắc đến bạn. Theo “Lượt nhắc và phản hồi” cho đến khi bạn thay đổi.",
   "Artifacts shared with you": "Artifact được chia sẻ với bạn", "Get an email when someone shares an artifact with you.": "Nhận email khi ai đó chia sẻ một artifact với bạn.",

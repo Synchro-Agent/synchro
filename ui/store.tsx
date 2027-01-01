@@ -79,6 +79,12 @@ function read(k: string): unknown {
   return v;
 }
 
+// Lựa chọn đi theo tài khoản cần gửi lên máy chủ sau mỗi lần đổi: ui/prefsync.ts gắn vào đây khi app đã vào tài khoản.
+let wrote: (k: string) => void = () => {};
+export const onPrefWrite = (f: (k: string) => void) => { wrote = f; };
+/** Giá trị đã lưu của khóa k vừa đổi từ bên ngoài (máy khác, tab khác): bỏ bản đã nhớ, nơi đang dùng đọc lại. */
+export const dropPref = (k: string) => { cache.delete(k); emit(); };
+
 /** Đọc cài đặt ngoài React (lúc gửi tin): giá trị đã lưu, không có thì mặc định. */
 export const readPref = <T,>(k: string, d: T): T => { const v = read(k); return v === undefined ? d : (v as T); };
 export function usePref<T>(k: string, d: T): [T, (v: T | ((o: T) => T)) => void] {
@@ -89,6 +95,7 @@ export function usePref<T>(k: string, d: T): [T, (v: T | ((o: T) => T)) => void]
     const nv = typeof n === "function" ? (n as (o: T) => T)(cur) : n;
     cache.set(k, nv);
     ls.set("p:" + k, JSON.stringify(nv));
+    wrote(k);
     emit();
   }, [k]);
   return [v, set];

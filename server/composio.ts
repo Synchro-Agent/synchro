@@ -7,6 +7,7 @@
 import "server-only";
 import type { McpTool } from "./mcp";
 import { isConnectUrl } from "../shared/cxlink";
+import { isDraftAct } from "../shared/outact";
 import { actionWords, actRest, appName, KNOWN_KITS, metaWords, slugIsRead, slugParts, type CxCard, type CxWrite, type KitHints } from "../shared/cxactions";
 export { appName };
 
@@ -106,6 +107,16 @@ export function execPlan(input: unknown, user?: string): { writes: string[] } | 
   const writes = new Set<string>();
   for (const x of list) if (!slugIsRead(x.tool_slug, x.arguments, h)) writes.add(slugParts(x.tool_slug, h).kit);
   return { writes: [...writes] };
+}
+/** Cả lời gọi MULTI_EXECUTE là đọc, soạn nháp hay gửi / ghi: theo thao tác mạnh nhất bên trong. */
+export function execKind(input: unknown, user?: string): "read" | "draft" | "send" {
+  const list = items(input), h = cxHints(user);
+  if (!list) return "send";
+  // Tham số là chuỗi không đọc ra được thì đưa nguyên chuỗi: isDraftAct không nhận đó là nháp.
+  const args = (v: unknown) => (typeof v === "string" && !Object.keys(argsOf(v)).length ? v : argsOf(v));
+  const kinds = list.map((x) => (slugIsRead(x.tool_slug, x.arguments, h) ? "read"
+    : isDraftAct(slugParts(x.tool_slug, h).rest, args(x.arguments)) ? "draft" : "send"));
+  return kinds.includes("send") ? "send" : kinds.includes("draft") ? "draft" : "read";
 }
 /** Lời gọi MULTI_EXECUTE chỉ gồm thao tác đọc (GMAIL_FETCH_EMAILS, GITHUB_LIST_…): theo quy tắc "công cụ đọc chạy luôn". Không chắc thì không. */
 export const execRead = (input: unknown, user?: string) => execPlan(input, user)?.writes.length === 0;
