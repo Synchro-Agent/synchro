@@ -356,19 +356,20 @@ try {
   await ev(`document.querySelector(".br-item.open").scrollIntoView({ block: "start" }); true`);
   await sleep(300);
   await shot("17b-nguoi-dung-doc-tra-loi");
-  // Thông báo "Synchro đã trả lời…" trong Autopilot: máy chủ lưu chữ tiếng Việt, giao diện tiếng Anh hiện tiếng Anh.
+  // Thông báo "Synchro đã trả lời…" ở nút chuông: máy chủ lưu chữ tiếng Việt, giao diện tiếng Anh hiện tiếng Anh.
   await lang("en");
-  // Tải lại để trang đọc ngôn ngữ mới, đóng Cài đặt rồi mở Autopilot.
+  // Tải lại để trang đọc ngôn ngữ mới, đóng Cài đặt rồi mở chuông.
   await P("Page.reload");
   await until(`!!document.querySelector(".sy-settings .close")`, 60000);
   await clickSel(".sy-settings .close");
   await until(`!document.querySelector(".sy-settings")`, 5000);
-  await ev(`location.hash = "#v=autopilot"; true`);
-  ok(await until(`[...document.querySelectorAll(".au-row b")]
+  await until(`!!document.querySelector(".side-bell>button")`, 60000);
+  await clickSel(".side-bell>button");
+  ok(await until(`[...document.querySelectorAll(".bell-row>span")]
     .some((b) => b.textContent === "Synchro replied to your bug report")`, 60000),
-  "Autopilot tiếng Anh: tiêu đề thông báo trả lời bằng tiếng Anh", await text(".au-row b"));
+  "chuông tiếng Anh: tiêu đề thông báo trả lời bằng tiếng Anh", await text(".bell-row>span"));
   await sleep(400);
-  await shot("17c-autopilot-thong-bao-tieng-anh");
+  await shot("17c-chuong-tieng-anh");
   await lang("vi");
 
   console.log("5. Chủ sở hữu xóa báo lỗi");

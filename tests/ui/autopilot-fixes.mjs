@@ -7,8 +7,7 @@
 // - Bấm Gửi một lời gọi đang chờ mà công cụ báo lỗi: nói là chưa gửi được và ghi lý do, không nói "Đã gửi".
 // - Không model nào lên được kế hoạch: tờ việc nói rõ lịch là phỏng đoán, ngày chưa rõ thì để trống.
 // - Đăng nhập Composio bị từ chối: thẻ Composio còn ghi lý do sau khi tải lại trang.
-// - Danh mục lọc và tên việc đang lọc đọc được ở mọi bề rộng từ 320px, luôn có lối bỏ lọc.
-// - Kết quả có trang web hiện thẻ như trong đoạn chat, không đổ mã HTML ra; bấm thẻ mở khung xem.
+// - Lần chạy chưa có đoạn chat mà có trang web thì hiện thẻ như trong đoạn chat, không đổ mã HTML ra; bấm thẻ mở khung xem.
 // Những trạng thái máy chủ khó dựng (chờ Chrome, hành động đã duyệt, công cụ lỗi, lý do từ chối) do trang giả đóng vai
 // câu trả lời của API; tờ việc, dừng và xóa chạy trên máy chủ thật của bản giả lập. Việc của bài này bị xóa khi xong.
 import os from "node:os";
@@ -96,11 +95,15 @@ const openPage = async (tag) => {
   await until(`!document.querySelector(".au-sk")`, 60000);
   await sleep(500);
 };
-/** 0 là "Hôm nay", 1 là "Mọi việc". */
-const tab = (n) => click(`document.querySelectorAll(".au-top [role=tab]")[${n}]`, "góc nhìn " + n);
 const job = (title) => byText(".au-jr", title);
-const resultRow = (title) => `[...document.querySelectorAll('.au-row[data-go^="run:"]')]
-  .find((e) => e.textContent.includes(${JSON.stringify(title)}))`;
+/** Một lần chạy mở sẵn trong Autopilot, như khi bấm dòng báo nổi: thứ đang mở nằm trong history.state. */
+const openRun = async (tag, id) => {
+  await openPage(tag);
+  await ev(`history.replaceState({ ...history.state, au: { sel: { k: "run", id: ${JSON.stringify(id)} }, n: 0 } }, "",
+    location.href)`);
+  await P("Page.reload");
+  if (!(await until(`!!document.querySelector(".au-read h2")`, 60000))) throw new Error("không mở được lần chạy");
+};
 const btn = (name) => click(inside(PANE, "button", name), name);
 const said = `${PANE}?.innerText ?? ""`;
 
@@ -152,8 +155,7 @@ async function stopRunning() {
   };
   await make();
   ok(await running(), "việc đang chạy");
-  await openPage("dung");
-  await click(resultRow(LONG), "lần đang chạy");
+  await openRun("dung", (await jobs(LONG))[0].last.run);
   ok(await until(`!!(${inside(PANE, ".btn", "Dừng")})`, 5000), "lần đang chạy có nút Dừng");
   await shot("2-dang-chay");
   await btn("Dừng");
@@ -168,7 +170,6 @@ async function stopRunning() {
   const k = await running();
   ok(k, "chạy việc lần nữa");
   await openPage("xoa");
-  await tab(1);
   await click(job(LONG), "việc đang chạy");
   ok(await until(`!!(${inside(PANE, ".btn", "Dừng")})`, 5000), "tờ việc đang chạy cũng có nút Dừng");
   await shot("4-to-viec");
@@ -210,13 +211,11 @@ async function faked() {
     "POST /api/tasks/plan": () => ({ model: null, plan: { title: "Nhắc họp", prompt: "Nhắc họp.", browser: "auto",
       schedule: { kind: "once", at: "", tz: "Asia/Ho_Chi_Minh" }, engine: "chat", approvals: [], needs: [] } }),
   }`);
-  await openPage("gia");
-  await click(resultRow(ITEM.title), "kết quả hành động đã duyệt");
+  await openRun("gia", ITEM.run);
   await until(`!!${inside(PANE, "button", "Hỏi tiếp")}`, 5000);
   ok(await ev(`!${inside(PANE, ".btn", "Chạy lại")}`), "hành động đã duyệt: không có nút Chạy lại");
   await shot("6-hanh-dong-da-duyet");
 
-  await tab(1);
   await click(job(TASK.title), "việc đang chờ Chrome");
   const sw = `${PANE}.querySelector(".toggle[role=switch]")`;
   ok(await until(`${sw}?.getAttribute("aria-checked") === "true"`, 5000), "việc đang chờ Chrome: công tắc đang bật");
@@ -227,8 +226,7 @@ async function faked() {
   ok(await until(`window.__patch?.enabled === false`, 5000), "gạt công tắc là tắt, thôi chờ",
     await ev("window.__patch ?? null"));
 
-  await tab(0);
-  await click(`document.querySelector('.au-row[data-go="need:p1"]')`, "đề xuất công cụ");
+  await click(`${PANE}.querySelector(".auj-ask .btn")`, "đề xuất công cụ");
   await btn("Gửi");
   ok(await until(`/Chưa gửi được/.test(${toast})`, 5000), "công cụ lỗi: thông báo nói là chưa gửi được",
     await ev(toast));
@@ -256,45 +254,10 @@ const resultFakes = () => fakes(`{
   "GET /api/autopilot": (j) => ({ ...j, more: false, stuck: [], items: ${JSON.stringify([WEB])} }),
   "POST /api/autopilot": () => ({ ok: true }),
 }`);
-async function filterWidth() {
-  console.log("Lọc kết quả ở mọi bề rộng");
-  const off = await resultFakes();
-  await openPage("loc");
-  if (!(await until(`!!(${resultRow(WEB.title)})`, 60000))) throw new Error("danh sách kết quả không về");
-  const item = (name) => byText(".au-menu .menu-item", name), clear = byText(".au-gr .au-lk", "Bỏ lọc");
-  for (const w of [320, 360, 390, 430, 600, 768, 1024, 1440]) {
-    await t.size(w, 844, w < 700);
-    // Qua mốc 1024px thanh bên trượt ra: chờ hết nhịp trượt rồi mới đo.
-    await sleep(900);
-    await click(`document.querySelector(".au-gt .icon-btn")`, "nút lọc");
-    await until(`!!(${item("Tất cả kết quả")})`, 5000);
-    await sleep(250);
-    const m = await ev(`(() => { const n = document.querySelector(".au-menu"), b = n.getBoundingClientRect();
-      return { out: b.left < 0 || b.right > innerWidth || b.top < 0 || b.bottom > innerHeight,
-        cut: [...n.querySelectorAll(".menu-item>span")].filter((e) => e.scrollWidth > e.clientWidth + 1).length }; })()`);
-    ok(!m.out && !m.cut, `${w}px: danh mục lọc hiện đủ chữ, nằm trọn trong màn hình`, m);
-    await click(item(TASK.title), "lọc theo việc");
-    ok(await until(`!!(${clear})`, 5000), `${w}px: có nút bỏ lọc`);
-    const r = await ev(`(() => { const h = (${clear}).closest(".au-gr"), n = h.querySelector("[data-notr]");
-      const box = document.querySelector(".au-list").getBoundingClientRect();
-      const all = [...h.children].map((e) => e.getBoundingClientRect()).sort((a, b) => a.left - b.left);
-      return { name: n.textContent, cut: n.parentElement.scrollWidth - n.parentElement.clientWidth,
-        out: all.filter((b) => b.width && (b.right > box.right + 1 || b.left < box.left - 1)).length,
-        over: all.some((b, i) => i && b.left < all[i - 1].right - 1) }; })()`);
-    ok(r.name === TASK.title && r.cut <= 0 && !r.out && !r.over, `${w}px: tên việc đang lọc đủ chữ, không gì tràn`, r);
-    if (w === 320) await shot("11-loc");
-    await click(clear, "Bỏ lọc");
-    ok(await until(`!(${clear})`, 5000), `${w}px: bỏ lọc được`);
-  }
-  await t.size(1440, 900, false);
-  await off();
-}
-
 async function resultCard() {
   console.log("Kết quả có trang web");
   const off = await resultFakes();
-  await openPage("the");
-  await click(resultRow(WEB.title), "dòng kết quả");
+  await openRun("the", WEB.run);
   const card = `${PANE}.querySelector(".auj-out>button")`;
   ok(await until(`!!${card}`, 5000), "hiện thẻ của trang web");
   const text = await ev(`${PANE}.querySelector(".mdx")?.innerText ?? ""`);
@@ -326,7 +289,7 @@ try {
   await P("Network.setCookie", { name: "synchro_session", value: cookie.split("=")[1], url: B });
   await t.size(1440, 900, false);
   await t.theme("light");
-  for (const part of [emptyDate, stopRunning, faked, filterWidth, resultCard, composio]) {
+  for (const part of [emptyDate, stopRunning, faked, resultCard, composio]) {
     try { await part(); } catch (e) {
       fail++;
       console.log("  ✗", e.message);
