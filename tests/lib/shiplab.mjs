@@ -5,8 +5,8 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { createRequire } from "node:module";
 import { openServer } from "./codelab.mjs";
+import { bundleNode } from "./uibundle.mjs";
 
 export function counter() {
   let pass = 0, fail = 0;
@@ -108,12 +108,10 @@ export async function openShip() {
     L.m["server/desktop/folders"].connectFolder(who.id, `code-${sid}`, mac.id,
       { id: "f1", name: "du-an", path: mac.root, mode: "rw" });
     mac.sign = (m) => crypto.sign(null, Buffer.from(m), privateKey).toString("base64url");
-    // Mã của app dựng bằng chính esbuild của app.
-    const need = createRequire(path.resolve("desktop/package.json"));
-    const out = path.join(L.tmp, "pack.cjs");
-    await need("esbuild").build({ entryPoints: ["desktop/src/ship/pack.ts"], bundle: true, platform: "node",
-      format: "cjs", outfile: out, external: ["electron"], logLevel: "warning" });
-    const { default: P } = await import(pathToFileURL(out).href);
+    // Đúng mã của app Mac, gom lại để chạy bằng node.
+    const packed = await bundleNode("desktop/src/ship/pack.ts");
+    const { default: P } = await import(pathToFileURL(packed.file).href);
+    packed.remove();
     const changes = { files: [], patches: {} };
     mac.changes = changes;
     mac.tools = P.shipTools({ en: () => false, device: () => ({ id: mac.id, sign: mac.sign }),
