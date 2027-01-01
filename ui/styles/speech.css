@@ -550,7 +550,7 @@ button.sx-opt:hover{background:var(--sx-hov)}
   .sx-tab{font-size:var(--sx-t4);height:44px}
   .sx-tabs .sx-ib,.sx-tabs .grow{display:none}
   .sx h1{font-size:var(--sx-t2);margin-bottom:12px}
-  .sx-in{padding:6px var(--sx-x) 20px}
+  .sx-in{padding:6px var(--sx-x) 8px}
   .sx-paper[data-z=xl]{font-size:var(--sx-t2)}
   .sx-paper[data-z=lg]{font-size:var(--fs-5)}
   .sx-paper[data-z=md]{font-size:var(--sx-t4)}
