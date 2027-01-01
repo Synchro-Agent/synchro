@@ -28,6 +28,8 @@ const outside = () => ev(`(() => { const pick = (s) => { const e = document.quer
 
 console.log("Thanh bên và địa chỉ");
 {
+  // Nền và chữ của trang chuyển màu trong 0,3 giây lúc vào: lấy mốc khi đã yên.
+  await sleep(600);
   const before = await outside();
   ok(await ev(`[...document.querySelectorAll('.cs-nav .cs-nav-i')].map((b) => b.innerText.trim()).join()`)
     === "Skill và công cụ,Brain,Dự án,Artifacts", "bốn mục, đúng thứ tự, không có Autopilot");

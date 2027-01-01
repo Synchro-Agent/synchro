@@ -255,8 +255,11 @@ c.commit()`], { cwd: db });
     if (await ev(`!!${id("dg-grid")}?.offsetWidth`)) return;
     const row = `[...document.querySelectorAll('[data-testid="dg-table"]')].find((x) => x.innerText.includes("khach"))`;
     await until(`!!${row}`);
-    await P.click(row);
-    await until(`!!${id("dg-grid")}?.innerText.includes("Trần Thị Bình")`);
+    // Bấm theo tọa độ: danh sách bảng còn đang xếp chỗ thì cú bấm đầu có thể rơi vào bảng bên trên.
+    for (let i = 0; i < 3; i++) {
+      await P.click(row);
+      if (await until(`!!${id("dg-grid")}?.innerText.includes("Trần Thị Bình")`, 4000)) break;
+    }
   };
   const query = async (sql) => {
     if (!await ev(`!!${id("dg-sql")}?.offsetWidth`)) {
