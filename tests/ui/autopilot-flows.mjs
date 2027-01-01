@@ -864,6 +864,7 @@ async function tour(who, phone, port) {
       }
       return hands(second, phone);
     };
+    await clear();
     for (const [name, part] of Object.entries(PARTS)) {
       if (ONLY.length && !ONLY.includes(name)) continue;
       where = `${who}, ${phone ? "điện thoại" : "máy tính"}, ${name}`;

@@ -32,8 +32,8 @@ const LANG = { light: "vi", dark: "en" };
 
 // Lỗi được phép: mỗi dòng một mẫu (so với "bước: nội dung lỗi") và lý do. Không thêm dòng nào khi chưa viết được lý do cụ thể.
 const ALLOW = [
-  { re: /speech-1-[23]: bo viên thuốc trên phần tử nhiều dòng .*: div\.sx-do “(Giữ trước|Holds|[\d.,]+ credit)/,
-    why: "thanh giá của Podcast và Sách nói cao 66px, bo 26px như mọi tấm kính của Speech; giá dài xuống hai hàng ngắn. "
+  { re: /speech-1-[234]: bo viên thuốc trên phần tử nhiều dòng .*: div\.sx-do “(Giữ trước|Holds|[\d.,]+ credit)/,
+    why: "thanh giá của Podcast, Sách nói, Nhúng web cao 66px, bo 26px như mọi tấm kính của Speech; giá dài xuống hai hàng. "
       + "Chữ cách mép trái 18px, mép trên 16px: cách tâm góc bo 13px trong khi góc bo 26px, không chữ nào chạm đường cong" },
   { re: /\/artifacts[^:]*: bố cục tự nhảy \d+px khi không ai chạm: (button\.btn\.dark|button\.st-cap\.st-capb|span\.st-capt)$/,
     why: "khối Tạo mới ở Artifacts tự chuyển Tài liệu → Trang trình bày → Thiết kế (có thanh tiến độ dưới thẻ đang chọn, dừng khi rê chuột); nút cuối khối đổi nhãn theo thẻ (Tạo tài liệu / Tạo trang trình bày) nên nút canh phải dịch ngang; dòng số skill bên trái (Tài liệu “6 skill, gồm 1 skill Synchro tự nhận diện”, Thiết kế “33 skill…”) cũng đổi chữ theo thẻ nên rộng / hẹp theo (đo 140px ở 390px). Chiều cao trang không đổi (đo 6232px suốt 12 giây ở 390px), không phải bố cục rung" },
