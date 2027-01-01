@@ -12,7 +12,7 @@ import { Deck, type DeckProps } from "./deck";
 import { guardAct } from "./credit";
 import { useFrameInfo } from "./frame";
 import { nameOf } from "./help";
-import { Sheet, layersOpen, useLayer } from "./layers";
+import { Sheet, layersOpen, trap, useLayer } from "./layers";
 import { locale, tf, tr, trc } from "../i18n";
 import { fmtDur, fmtNum, usePlan } from "./client";
 
@@ -83,13 +83,31 @@ export type Side = { k: string; title: string; body: React.ReactNode; right?: Re
   foot?: React.ReactNode };
 
 function Panel({ side, over, onClose }: { side: Side; over?: boolean; onClose: () => void }) {
-  const box = useRef<HTMLElement>(null);
+  const box = useRef<HTMLElement>(null), shut = useRef(onClose);
+  useEffect(() => { shut.current = onClose; });
+  // Đóng tấm thì tiêu điểm về nút đã mở nó, không rơi về đầu trang.
+  useEffect(() => {
+    const back = document.activeElement as HTMLElement | null;
+    return () => {
+      const at = document.activeElement;
+      if (back?.isConnected && (!at || at === document.body)) back.focus({ preventScroll: true });
+    };
+  }, []);
   useLayer(onClose, !!over);
-  useEffect(() => { if (over) box.current?.focus({ preventScroll: true }); }, [over, side.k]);
+  // Tấm đứng cạnh cột không phải một lớp nổi, nhưng Esc vẫn đóng nó dù tiêu điểm đang ở đâu trên trang.
+  useEffect(() => {
+    if (over) return;
+    const h = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !e.isComposing && !e.defaultPrevented && !layersOpen()) shut.current();
+    };
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  }, [over]);
+  useEffect(() => { box.current?.focus({ preventScroll: true }); }, [side.k]);
   return (
-    // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Esc đóng tấm khi đang đứng trong nó
+    // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- giữ Tab trong tấm nằm trên trang
     <aside ref={box} className={`sx-panel ${over ? "over" : ""}`} aria-label={side.title} tabIndex={-1}
-      onKeyDown={(e) => { if (e.key === "Escape" && !over) { e.stopPropagation(); onClose(); } }}>
+      onKeyDown={over ? trap : undefined}>
       <header><span className="grow">{side.title}</span>{side.right}
         <button type="button" className="sx-ib" aria-label="Đóng" onClick={onClose}><PhIcon ph="x" /></button></header>
       <div className="sx-ri" key={side.k}>{side.body}</div>
