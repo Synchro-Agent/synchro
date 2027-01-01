@@ -119,6 +119,20 @@ try {
   pids.push((await T.transportState(d.uid))?.daemon?.pid);
   const tD = tab(vi, "doc-dddddddd1", w).target;
   ok((await T.hostFor({ ...d, localeHint: "en-US", tree: TREE })) === vi, "trang đang mở: không đổi daemon dưới chân nó");
+  // Trang khác của tài khoản vẫn mở: trang mới nhất quyết định ngôn ngữ, trang cũ giữ nguyên chỗ và nối lại không lật về.
+  const old = pids.at(-1), ask = (doc, localeHint) => T.hostFor({ ...d, localeHint, tree: TREE, doc });
+  await ask("doc-dddddddd1", "vi-VN");
+  await Promise.all([ask("doc-dddddddd2", "en-US"), ask("doc-dddddddd3", "en-US")]);
+  const turned = await T.transportState(d.uid);
+  pids.push(turned.daemon.pid);
+  ok(turned.localeHint === "en-US" && turned.tabs.length === 1 && pids.at(-1) !== old && !alive(old),
+    "trang mới mở bằng ngôn ngữ khác: daemon theo nó, trang đang mở còn nguyên", JSON.stringify(turned));
+  await ask("doc-dddddddd1", "vi-VN");
+  ok((await T.transportState(d.uid)).daemon.pid === pids.at(-1), "trang cũ chỉ nối lại: không lật ngôn ngữ");
+  await ask("doc-dddddddd2", "vi-VN");
+  const back = await T.transportState(d.uid);
+  pids.push(back.daemon.pid);
+  ok(back.localeHint === "vi-VN" && back.daemon.pid !== pids.at(-2), "trang đổi ngôn ngữ khi đang mở: daemon đổi theo");
   tD.disconnectDoc("doc-dddddddd1", w);
   ok((await T.hostFor({ ...d, localeHint: "vi-VN", tree: TREE })) === vi, "tải lại, cùng ngôn ngữ: vẫn daemon cũ");
   const en = await T.hostFor({ ...d, localeHint: "en-US", tree: TREE });
@@ -137,7 +151,7 @@ try {
   await T.stopAllHosts();
   const t0 = Date.now();
   while (pids.some((p) => p && alive(p)) && Date.now() - t0 < 10000) await new Promise((r) => setTimeout(r, 100));
-  ok(pids.length === 6 && pids.every((p) => p && !alive(p)), "các tiến trình daemon đã thoát", JSON.stringify(pids));
+  ok(pids.length === 8 && pids.every((p) => p && !alive(p)), "các tiến trình daemon đã thoát", JSON.stringify(pids));
   ok(fs.readdirSync(TREE).sort().join() === vendorBefore, "cây vendored không có tệp mới");
   fs.rmSync(tmp, { recursive: true, force: true });
 }

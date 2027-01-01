@@ -7,7 +7,8 @@
 // Chỉ đổi chữ của trang đang mở: lựa chọn ngôn ngữ đã lưu của Synchro và cài đặt của Prism đều không bị ghi, nên Prism
 // về "auto" là /code trở lại đúng ngôn ngữ của Synchro.
 import { useEffect } from "react";
-import { setPageLang, type Lang } from "../i18n";
+import { setPageLang, useLangVer, type Lang } from "../i18n";
+import { relang } from "./prismhost";
 
 type Runtime = { getState?: () => { cfg?: { language?: unknown } } };
 
@@ -16,6 +17,8 @@ export const pageLangOf = (lang: unknown): Lang | null =>
   (typeof lang !== "string" || !lang || lang === "auto" ? null : lang === "vi" ? "vi" : "en");
 
 export function usePrismLang() {
+  const ver = useLangVer();
+  useEffect(() => { relang(); }, [ver]);
   useEffect(() => {
     const root = document.documentElement;
     // Prism ghi data-ag-cs-lang mỗi khi áp cấu hình; đọc lựa chọn (có thể là "auto") từ cấu hình lúc đó.

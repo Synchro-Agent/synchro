@@ -197,10 +197,14 @@ function scriptRoot() {
   return scripts;
 }
 
+/** Ngôn ngữ Synchro vừa đổi mà không tải lại trang: nối lại để daemon dựng chữ theo ngôn ngữ mới. */
+export let relang = () => {};
 /** Bật đường truyền cho tab /code này (gọi một lần; gọi lại không làm gì). onRefused: máy chủ từ chối mở, kèm lý do;
  *  chuỗi rỗng khi đã nối được. */
 export function startPrismHost(onRefused?: (reason: string) => void, onAsk?: (a: HostAsk) => void) {
-  if (started || typeof window === "undefined") return;
+  if (typeof window === "undefined") return;
+  // Rời /code rồi quay lại trong cùng tài liệu: đường truyền còn đó, chỉ ngôn ngữ có thể đã đổi.
+  if (started) { relang(); return; }
   started = true;
   // Mở /code bằng chuyển trang trong ứng dụng thì <script> đầu tài liệu không chạy: đặt ngôn ngữ chủ nhà và nhận bộ
   // đệm mức dùng của Prism cho tài khoản này ở đây (trước khi daemon gửi biểu thức nào).
@@ -252,11 +256,17 @@ export function startPrismHost(onRefused?: (reason: string) => void, onAsk?: (a:
 
   let wait = RETRY_MS, met = false, misses = 0;
   const connect = () => {
+    const lang = navigator.language || "";
     const q = new URLSearchParams({
-      tab: H.tab, doc: H.doc, lang: navigator.language || "",
+      tab: H.tab, doc: H.doc, lang,
       url: location.origin + location.pathname + location.search, title: document.title,
     });
     const es = new EventSource(`${API}?${q}`);
+    relang = () => {
+      if (es.readyState === EventSource.CLOSED || (navigator.language || "") === lang) return;
+      es.close();
+      connect();
+    };
     es.addEventListener("hello", (ev) => {
       wait = RETRY_MS; met = true;
       onRefused?.("");
