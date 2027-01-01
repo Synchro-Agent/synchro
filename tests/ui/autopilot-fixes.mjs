@@ -119,7 +119,8 @@ async function emptyDate() {
   await sleep(250);
   await fill(`${PANE}.querySelector("input[type=date]")`, "");
   await btn("Hẹn giờ");
-  ok(await until(`/Hãy chọn ngày và giờ chạy/.test(${toast})`, 5000), "nhắc chọn ngày và giờ chạy", await ev(toast));
+  const ask = `${PANE}?.querySelector(".au-meta")?.textContent ?? ""`;
+  ok(await until(`/Hãy chọn ngày và giờ chạy/.test(${ask})`, 5000), "nhắc chọn ngày và giờ chạy", await ev(ask));
   await sleep(1000);
   ok(await ev(`!!${PANE}.querySelector("input[type=date]")`), "để trống ngày: tờ việc vẫn mở, không lưu");
   ok((await jobs(TITLE)).length === 0, "không có việc nào được tạo hay chạy ngay", await jobs(TITLE));
