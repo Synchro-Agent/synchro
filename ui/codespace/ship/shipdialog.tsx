@@ -316,7 +316,7 @@ function Live({ site, sid, say, asking, ask, other, update, onDown }: {
     <>
       <div className="cs-ship-live">
         <b data-notr>{site.title}</b>
-        <LinkRow url={url} say={say} testid="cs-ship" />
+        <LinkRow url={url} say={say} testid="cs-ship" quiet={stale} />
         <p className="cs-muted">{tf("Đưa lên {when}", { when: when(site.at) })} ·{" "}
           {tf("{n} lượt mở", { n: site.opens })}</p>
       </div>

@@ -217,7 +217,7 @@ function Live({ link, sid, say, asking, ask, set, update, onStop }: {
       <div className="cs-row-btns">
         <button type="button" className="cs-chip" data-testid="cs-share-stop" onClick={() => ask(true)}>
           {tr("Ngừng chia sẻ")}</button>
-        <button type="button" className="cs-chip" data-primary data-testid="cs-share-update" onClick={update}>
+        <button type="button" className="cs-chip" data-testid="cs-share-update" onClick={update}>
           {tr("Cập nhật bản chia sẻ")}</button>
       </div>
     </>

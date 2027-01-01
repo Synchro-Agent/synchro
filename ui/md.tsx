@@ -176,6 +176,7 @@ function Code({ lang, code, say, dev, idx, closed = true }: { lang: string; code
     setTimeout(() => URL.revokeObjectURL(url), 500); say(tr("Đã tải") + " " + name);
   };
   const host = useContext(MdHostCtx);
+  const pathTip = host ? trc("Chép đường dẫn", "khối code") : tr("Sao chép đường dẫn");
   const head = (
       <div className={host ? "cb-head border-b" : "cb-head"} data-testid={host ? "code-block-header" : undefined}>
         <span className="cb-name">{dev ? name : lang || "text"}</span>
@@ -191,10 +192,16 @@ function Code({ lang, code, say, dev, idx, closed = true }: { lang: string; code
                 <I.AppWindow size={16} />{tr("Mở")}</button>
             )}
             <button title={tr("Tải về")} aria-label={tr("Tải về")} onClick={download}><I.Download size={16} /></button>
-            <button title={tr("Sao chép đường dẫn")} aria-label={tr("Sao chép đường dẫn")} onClick={() => { void copySay(name, say, tr("Đã sao chép đường dẫn:") + " " + name); }}><I.Connect size={16} /></button>
+            {/* Trong Levitate, Prism đổi mọi nút có chữ "Copy" sang hình chép: nút này gọi tên khác để không thành hai
+                hình giống hệt nhau. */}
+            <button title={pathTip} aria-label={pathTip} onClick={() => {
+              void copySay(name, say, tr("Đã sao chép đường dẫn:") + " " + name); }}><I.Connect size={16} /></button>
           </>}
           <button title={tr(ok ? "Đã chép" : "Sao chép")} onClick={() => {
-            void copySay(code, say, tr("Đã sao chép mã")).then((v) => { setOk(v); setTimeout(() => setOk(false), 1500); });
+            // Nút tự đổi thành "Đã chép"; trong Levitate thông báo chỉ dành cho lúc chép hỏng.
+            const done = tr("Đã sao chép mã");
+            void copySay(code, host ? (m) => { if (m !== done) say(m); } : say, done)
+              .then((v) => { setOk(v); setTimeout(() => setOk(false), 1500); });
           }}><I.M icon={ok ? "Check" : "Copy"} size={16} />{tr(ok ? "Đã chép" : "Sao chép")}</button>
         </div>
       </div>

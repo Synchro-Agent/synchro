@@ -17,7 +17,10 @@ export const when = (ms: number) =>
   new Date(ms).toLocaleString(locale(), { dateStyle: "short", timeStyle: "short" });
 
 /** Địa chỉ đã có: ô để bôi đen, nút chép, nút mở. */
-export function LinkRow({ url, say, testid }: { url: string; say: (m: string) => void; testid: string }) {
+/** quiet: hộp thoại đang có một việc chính khác, nút Mở đứng lùi lại. */
+export function LinkRow({ url, say, testid, quiet }: {
+  url: string; say: (m: string) => void; testid: string; quiet?: boolean;
+}) {
   return (
     <div className="cs-ship-url"><input readOnly value={url} data-testid={`${testid}-url`}
       aria-label={trc("Đường dẫn", "đưa lên web")} onFocus={(e) => e.target.select()} />
@@ -25,7 +28,7 @@ export function LinkRow({ url, say, testid }: { url: string; say: (m: string) =>
         navigator.clipboard.writeText(url).then(() => say(tr("Đã chép đường dẫn")),
           () => say(tr("Không chép được, hãy bôi đen đường dẫn rồi chép.")));
       }}><I.Copy size={14} />{trc("Chép", "đưa lên web")}</button>
-      <a className="cs-chip" data-primary href={url} target="_blank" rel="noreferrer">
+      <a className="cs-chip" data-primary={quiet ? undefined : ""} href={url} target="_blank" rel="noreferrer">
         <I.External size={14} />{tr("Mở")}</a></div>
   );
 }

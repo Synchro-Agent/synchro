@@ -232,8 +232,9 @@ export const CODESPACE_VI2EN: Record<string, string> = {
   "Trang bị chặn": "Blocked sites",
   "Chưa chặn trang nào.": "No blocked sites.",
   "Chế độ mặc định": "Default mode",
-  "Chế độ của phiên mới. Plan chỉ lập kế hoạch, Code viết code hoàn chỉnh, Debug truy nguyên nhân lỗi.":
-    "Mode for new sessions. Plan only plans, Code writes complete code, Debug traces the cause of errors.",
+  "Chép đường dẫn ‹khối code›": "Path to clipboard",
+  "Kế hoạch: chỉ phân tích. Code: viết code hoàn chỉnh. Gỡ lỗi: tìm nguyên nhân lỗi.":
+    "Plan: analysis only. Code: writes complete code. Debug: finds the cause of a bug.",
   "Luật theo bộ công cụ": "Stack rules",
   "Thêm vào mọi yêu cầu để câu trả lời theo đúng bộ công cụ của bạn.":
     "Added to every request so replies follow your stack.",
@@ -356,8 +357,8 @@ export const CODESPACE_VI2EN: Record<string, string> = {
     "Until the browser stops: cleared each time it starts again.",
   "Theo từng phiên: mỗi phiên chat hay Code bắt đầu chưa đăng nhập, không thấy đăng nhập của phiên khác.":
     "Per session: each chat or Code session starts signed out, so sessions never see each other's sign-ins.",
-  "Ở chat và Code, Synchro hỏi trước khi dùng trình duyệt trên trang chưa có trong danh sách được phép.":
-    "In chat and in Code, Synchro asks before using its browser on a site that isn't in your allowed sites.",
+  "Ở chat và Levitate, Synchro hỏi trước khi dùng trình duyệt trên trang chưa có trong danh sách được phép.":
+    "In chat and in Levitate, Synchro asks before using its browser on a site that isn't in your allowed sites.",
   "Trang bị chặn luôn bị từ chối.": "Blocked sites are always refused.",
   "Máy chủ cục bộ của workspace không hỏi.": "Your workspace's local servers never ask.",
   "Push từ một phiên Code thì Synchro mở pull request luôn, không hỏi.":
@@ -391,7 +392,7 @@ export const CODESPACE_VI2EN: Record<string, string> = {
   "Mặc định của phiên mới, đồng bộ và dữ liệu phiên Code.": "Defaults for new sessions, sync and Code session data.",
   "Agent được tự làm gì, và thông tin nào được che trước khi gửi đi.":
     "What the agent may do on its own, and what is masked before anything is sent.",
-  "Trình duyệt của Synchro mà agent dùng ở chat và Code.": "Synchro's browser that the agent uses in chat and Code.",
+  "Trình duyệt của Synchro mà agent dùng ở chat và Levitate.": "Synchro's browser that the agent uses in chat and Levitate.",
   "Nhánh và pull request Synchro tạo từ phiên Code.": "Branches and pull requests Synchro creates from Code sessions.",
   "Khung soạn mã cạnh hội thoại.": "The code editor next to the conversation.",
   "Nơi code block chạy khi bạn bấm Chạy thử.": "Where a code block runs when you press Run.",

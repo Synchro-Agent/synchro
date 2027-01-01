@@ -38,7 +38,7 @@ export const synTabLabel = (k: SynTab) => ({
 const synTabNote = (k: SynTab) => ({
   sessions: tr("Mặc định của phiên mới, đồng bộ và dữ liệu phiên Code."),
   perm: tr("Agent được tự làm gì, và thông tin nào được che trước khi gửi đi."),
-  browser: tr("Trình duyệt của Synchro mà agent dùng ở chat và Code."),
+  browser: tr("Trình duyệt của Synchro mà agent dùng ở chat và Levitate."),
   ext: tr("Tiện ích Synchro cho Chrome, Edge và Brave: chat và Levitate dùng chung một bản."),
   github: tr("Nhánh và pull request Synchro tạo từ phiên Code."),
   editor: tr("Khung soạn mã cạnh hội thoại."),
@@ -98,7 +98,7 @@ function SessionsTab({ cp, save, nSessions, onClearAll }: {
   return <>
     <Card title={tr("Mặc định")}>
       <Line t={tr("Chế độ mặc định")}
-        d={tr("Chế độ của phiên mới. Plan chỉ lập kế hoạch, Code viết code hoàn chỉnh, Debug truy nguyên nhân lỗi.")}>
+        d={tr("Kế hoạch: chỉ phân tích. Code: viết code hoàn chỉnh. Gỡ lỗi: tìm nguyên nhân lỗi.")}>
         <Choice label={tr("Chế độ mặc định")} value={mode} set={setMode}
           options={MODES.map((m) => [m.k, tr(m.short)] as [string, string])} /></Line>
       <Line stacked t={tr("Luật theo bộ công cụ")}
@@ -197,7 +197,7 @@ function BrowserTab({ cp, save, say }: { cp: CodePrefs; save: (p: Partial<CodePr
           {wiping ? trc("Đang xóa…", "codeSpace") : trc("Xóa ngay", "codeSpace")}</button></Line>
       <Line t={tr("Hỏi trước khi dùng trang mới")}
         d={trs(
-          "Ở chat và Code, Synchro hỏi trước khi dùng trình duyệt trên trang chưa có trong danh sách được phép.",
+          "Ở chat và Levitate, Synchro hỏi trước khi dùng trình duyệt trên trang chưa có trong danh sách được phép.",
           "Trang bị chặn luôn bị từ chối.",
           "Máy chủ cục bộ của workspace không hỏi.")}>
         <Toggle label={tr("Hỏi trước khi dùng trang mới")} on={cp.siteAsk} set={(v) => save({ siteAsk: v })} />
