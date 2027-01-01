@@ -91,6 +91,13 @@ export const serve = (m) => (method, u, b) => {
       stats: { notes: m.notes.length, links: 1, chats: 0, topics: 1, entities: 0, maps: 0, pending: 0, memories: 0,
         learnedAt: null, gardenAt: null } };
   }
+  // Bộ não mở ra là đọc ngay một ghi chú.
+  if (p === "/api/brain/note") {
+    const n = m.notes.find((x) => x.title === q.get("title")) ?? m.notes[0];
+    return { note: { id: "n0", title: n.title, kind: n.kind, tags: [], body: n.snippet ?? n.title, createdAt: 1,
+      updatedAt: 1, editable: true, generated: false, props: {} }, outgoing: [], backlinks: [], unlinked: [],
+      similar: [] };
+  }
   if (p === "/api/code/sessions") return q.get("project")
     ? { ids: [...m.sessions].filter(([, s]) => s.project?.id === Number(q.get("project"))).map(([id]) => id) } : {};
   return undefined;
