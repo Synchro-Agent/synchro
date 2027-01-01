@@ -252,14 +252,12 @@ c.commit()`], { cwd: db });
     await text("dg"));
   // Đổi ngôn ngữ thì trình xem dựng lại từ danh sách bảng: mở lại đúng chỗ rồi mới chụp.
   const table = async () => {
-    if (await ev(`!!${id("dg-grid")}?.offsetWidth`)) return;
-    const row = `[...document.querySelectorAll('[data-testid="dg-table"]')].find((x) => x.innerText.includes("khach"))`;
+    // Màn rộng tự mở bảng đầu danh sách (don_hang): lưới đang hiện chưa chắc là bảng khách.
+    const row = `[...document.querySelectorAll('[data-testid="dg-table"]')].find((x) => x.title === "khach")`;
+    if (await ev(`!!${id("dg-grid")}?.offsetWidth && !!${row}?.hasAttribute("aria-current")`)) return;
     await until(`!!${row}`);
-    // Bấm theo tọa độ: danh sách bảng còn đang xếp chỗ thì cú bấm đầu có thể rơi vào bảng bên trên.
-    for (let i = 0; i < 3; i++) {
-      await P.click(row);
-      if (await until(`!!${id("dg-grid")}?.innerText.includes("Trần Thị Bình")`, 4000)) break;
-    }
+    await P.click(row);
+    await until(`!!${id("dg-grid")}?.innerText.includes("Trần Thị Bình")`);
   };
   const query = async (sql) => {
     if (!await ev(`!!${id("dg-sql")}?.offsetWidth`)) {
