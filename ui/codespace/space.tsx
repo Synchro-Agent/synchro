@@ -18,6 +18,7 @@ import {
 } from "../codesync";
 import { setActiveModel } from "../llm";
 import { reloadPrefs, usePref } from "../store";
+import { enterPrefs } from "../prefsync";
 import { ls, setUserScope } from "../userscope";
 import { useDesk } from "../desktop/bridge";
 import type { CodeItem } from "../hometypes";
@@ -747,6 +748,7 @@ export default function CodeSpace({ boot }: { boot: BootData }) {
   useEffect(() => {
     if (!boot.user) return;
     setUserScope(boot.user.id);
+    enterPrefs(boot.user.id, boot.prefs);
     reloadPrefs();
     seedModels(boot.models);
     seedCaps(boot.caps);

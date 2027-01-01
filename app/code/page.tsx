@@ -9,6 +9,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { COOKIE } from "../../server/authstore";
 import { bootFor, type BootData } from "../../server/bootdata";
+import { PAINT_ID, paintData } from "../../shared/accountprefs";
 import "../../ui/styles/toprow.css";
 import CodeSpace from "../../ui/codespace/space";
 import { CODE_SPACE_NAME } from "../../ui/codespace/brand";
@@ -30,6 +31,8 @@ export default async function Page() {
   if (boot?.user && boot.user.perms.features.code === false) redirect("/#v=code");
   if (!boot?.user) redirect("/");
   return <>
+    {/* Màu và ngôn ngữ của tài khoản, vừa đổi ở máy khác thì có ngay từ lần vẽ đầu. */}
+    <script id={PAINT_ID} type="application/json" dangerouslySetInnerHTML={{ __html: paintData(boot.prefs) }} />
     {/* Màu sáng / tối đúng ngay lần vẽ đầu (ui/codespace/hostthemeboot.ts). */}
     <script dangerouslySetInnerHTML={{ __html: HOST_THEME_BOOT }} />
     {/* Phông chữ của Levitate (bản riêng, có thêm trục độ rộng và độ tròn) tải trước, để chữ không nhảy

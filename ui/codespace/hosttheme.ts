@@ -6,6 +6,7 @@
 // đọc các class đó để theo chủ nhà, và bước chặn của Prism nhận ra trang chủ nhà nhờ "theme-standalone". Cùng chỗ đó
 // chủ nhà gốc ghi data-agy-theme, data-agy-font lên <body> và lớp overlay-scrollbars lên <html> (replica.html).
 import { useLayoutEffect, useState } from "react";
+import { onTheme, saveTheme } from "../prefsync";
 import { DARK, KEY, LIGHT, SCHEME } from "./hostthemeboot";
 
 export type HostTheme = "auto" | "light" | "dark";
@@ -65,16 +66,15 @@ export function applyHostTheme(t: HostTheme = hostTheme()) {
 /** Đổi cài đặt giao diện của Synchro (như nút giao diện ở Cài đặt của trang chat) rồi áp ngay. Prism đang ép một nền
  *  thì trả nó về theo chủ nhà, không thì lựa chọn ở đây không đổi gì trên màn hình. */
 export function setHostTheme(t: HostTheme) {
-  try { localStorage.setItem(KEY, t); }
-  catch (e) { console.warn("[code-space] không lưu được cài đặt giao diện", e); }
+  saveTheme(t);
   if (prismPin() === "auto") applyHostTheme(t);
   else (window as PrismWin).__agPrismToggleTheme?.("auto");
   window.dispatchEvent(new Event(EVT));
 }
 
-/** Giữ <body> theo cài đặt giao diện: lúc mở trang, khi hệ điều hành đổi sáng / tối (chế độ auto), khi tab khác đổi
- *  cài đặt. Trả về chế độ đang có hiệu lực (nền ép trong Prism thắng cài đặt) để hàng sáng / tối của hộp thoại Cài đặt
- *  hiện đúng. */
+/** Giữ <body> theo cài đặt giao diện: lúc mở trang, khi hệ điều hành đổi sáng / tối (chế độ auto), khi tab khác hay
+ *  máy khác đổi cài đặt. Trả về chế độ đang có hiệu lực (nền ép trong Prism thắng cài đặt) để hàng sáng / tối của hộp
+ *  thoại Cài đặt hiện đúng. */
 export function useHostTheme(): HostTheme {
   const [t, setT] = useState<HostTheme>("light");
   // Ghi trước lần vẽ đầu sau khi hydrate, trước các effect khởi động Prism của trang.
@@ -90,6 +90,7 @@ export function useHostTheme(): HostTheme {
     mq.addEventListener("change", sync);
     window.addEventListener("storage", onStore);
     window.addEventListener(EVT, sync);
+    const offTheme = onTheme(sync);
     window.addEventListener(PRISM_EVT, onPrism);
     // Prism đổi nền thì data-theme đi theo; lúc Prism vừa gắn cũng là lúc biết nó có đang ép nền không.
     const o = new MutationObserver(() => { show(); paintTheme(resolve(hostTheme()) === "dark"); });
@@ -99,6 +100,7 @@ export function useHostTheme(): HostTheme {
       mq.removeEventListener("change", sync);
       window.removeEventListener("storage", onStore);
       window.removeEventListener(EVT, sync);
+      offTheme();
       window.removeEventListener(PRISM_EVT, onPrism);
     };
   }, []);

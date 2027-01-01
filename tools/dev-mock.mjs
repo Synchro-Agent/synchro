@@ -17,7 +17,9 @@ import { fetchIntro } from "./fetch-intro.mjs";
 const PORT = Number(process.env.PORT ?? 3200), MOCK_PORT = Number(process.env.MOCK_PORT ?? 4010), MCP_PORT = Number(process.env.MCP_PORT ?? 4011), WS_PORT = Number(process.env.WS_PORT ?? 4012), GH_PORT = Number(process.env.GH_PORT ?? 4013);
 // Workspace giả lập cho Synchro Code (khóa chỉ dùng trên máy này).
 const WS_SECRET = "mock-workspace-secret-for-dev-only-0123456789";
-const DATA = path.resolve("data-mock");
+// MOCK_DATA: thư mục dữ liệu khác, khi data-mock/ đang thuộc về một lần chạy khác (khóa API trong đó trỏ tới cổng của
+// nó).
+const DATA = path.resolve(process.env.MOCK_DATA ?? "data-mock");
 // Tài khoản quản trị chỉ tồn tại trong data-mock/ trên máy này.
 const ADMIN = { email: "admin@synchro.test", password: "synchro-mock-123", fullName: "Quản trị thử nghiệm" };
 const B = `http://localhost:${PORT}`, M = `http://127.0.0.1:${MOCK_PORT}`;
@@ -25,7 +27,20 @@ const B = `http://localhost:${PORT}`, M = `http://127.0.0.1:${MOCK_PORT}`;
 const GH = `http://127.0.0.1:${GH_PORT}`;
 // GITHUB_CODELOAD_URL / GIT_ALLOW_PRIVATE: Kho kỹ năng tải repo công khai từ GitHub giả lập (zip, git clone ở 127.0.0.1).
 const ghEnv = { GITHUB_CLIENT_ID: "mock-github-client", GITHUB_CLIENT_SECRET: "mock-github-secret", GITHUB_WEB_URL: GH, GITHUB_API_URL: `${GH}/api`, GITHUB_GIT_URL: `${GH}/git`, SYNCHRO_PR_TICK_MS: "3000", GITHUB_CODELOAD_URL: `${GH}/codeload`, GIT_ALLOW_PRIVATE: "1" };
-const env = { ...process.env, ...ghEnv, SYNCHRO_VERIFY_GATE_DEFAULT: "0", SYNCHRO_MIN_FREE_MB: "1", SYNCHRO_OPS_DIR: path.join(DATA, "ops"), MAIL_CAPTURE_DIR: path.join(DATA, "mail"), WS_AGENT_URL: `http://127.0.0.1:${WS_PORT}`, WS_AGENT_SECRET: WS_SECRET, WS_PUBLIC_URL: `ws://localhost:${WS_PORT}/ws-agent`, SYNCHRO_INTERNAL_URL: `http://127.0.0.1:${PORT}`, DATA_DIR: DATA, NEXT_DIST_DIR: ".next-mock", ADMIN_EMAILS: ADMIN.email, APP_URL: B, MCP_ALLOW_PRIVATE: "1", CODE_RUN: "local", SYNCHRO_DEFAULT_PLUGINS: "0", SYNCHRO_TASK_TICK_MS: "3000", SYNCHRO_TASK_RETRY_MS: "4000", SYNCHRO_CHROME_WAIT_MS: "30000", SYNCHRO_RELAX_LIMITS: "1", LLM_PROVIDER: "anthropic", LLM_API_KEY: "", ELEVENLABS_API_KEY: "", REPLICATE_API_TOKEN: "", DATA_KEY: "", SYNCHRO_ENGINE_HOME: path.join(DATA, "engine"), SYNCHRO_ENGINE_USER: "", SYNCHRO_FIXED_LANG: "vi", COMPOSIO_CONNECT_URL: `${M}/composio/mcp`, ZAPIER_MCP_URL: `${M}/zapier/mcp`, COMPOSIO_API_KEY: "", TURNSTILE_VERIFY_URL: `${M}/turnstile/v0/siteverify`, FAVICON_BASE: M, SYNCHRO_CLI_UPDATE_SOURCE: path.join(DATA, "cli-releases") };
+const env = { ...process.env, ...ghEnv, SYNCHRO_VERIFY_GATE_DEFAULT: "0", SYNCHRO_MIN_FREE_MB: "1",
+  SYNCHRO_OPS_DIR: path.join(DATA, "ops"), MAIL_CAPTURE_DIR: path.join(DATA, "mail"),
+  WS_AGENT_URL: `http://127.0.0.1:${WS_PORT}`, WS_AGENT_SECRET: WS_SECRET,
+  WS_PUBLIC_URL: `ws://localhost:${WS_PORT}/ws-agent`, SYNCHRO_INTERNAL_URL: `http://127.0.0.1:${PORT}`, DATA_DIR: DATA,
+  NEXT_DIST_DIR: ".next-mock", ADMIN_EMAILS: ADMIN.email, APP_URL: B, MCP_ALLOW_PRIVATE: "1", CODE_RUN: "local",
+  SYNCHRO_DEFAULT_PLUGINS: "0", SYNCHRO_TASK_TICK_MS: "3000", SYNCHRO_TASK_RETRY_MS: "4000",
+  SYNCHRO_CHROME_WAIT_MS: "30000", SYNCHRO_RELAX_LIMITS: "1", SPEECH_FOLLOW_SPEC: `${M}/elevenlabs-web/openapi.json`,
+  SPEECH_FOLLOW_DOCS: `${M}/elevenlabs-web/docs/overview/models.md`,
+  SPEECH_FOLLOW_LIVE: `${M}/elevenlabs-web/docs/asyncapi/api-reference-2.json`, LLM_PROVIDER: "anthropic",
+  LLM_API_KEY: "", ELEVENLABS_API_KEY: "", REPLICATE_API_TOKEN: "", DATA_KEY: "",
+  SYNCHRO_ENGINE_HOME: path.join(DATA, "engine"), SYNCHRO_ENGINE_USER: "", SYNCHRO_FIXED_LANG: "vi",
+  COMPOSIO_CONNECT_URL: `${M}/composio/mcp`, ZAPIER_MCP_URL: `${M}/zapier/mcp`, COMPOSIO_API_KEY: "",
+  TURNSTILE_VERIFY_URL: `${M}/turnstile/v0/siteverify`, FAVICON_BASE: M,
+  SYNCHRO_CLI_UPDATE_SOURCE: path.join(DATA, "cli-releases") };
 // MOCK_CODE_RUN=workspace: code chạy qua /run của workspace giả lập (check_artifact, vòng so với mẫu, đọc phong cách
 // từ liên kết dựng trang thật trong Chrome của máy này; cần MOCK_RUN_NODE_PATH trỏ tới node_modules có puppeteer-core).
 if (process.env.MOCK_CODE_RUN === "workspace") env.CODE_RUN = "workspace";
@@ -100,7 +115,10 @@ if (login.status !== 200) { console.error("Không đăng nhập được tài kh
 if (!login.j?.user?.profile?.fullName) await call("POST", "/api/auth/profile", { fullName: ADMIN.fullName, birthDate: "2000-01-01" });
 
 const state = (await call("GET", "/api/admin/apikeys")).j;
-const has = (id) => state?.providers?.find((p) => p.id === id)?.configured;
+// Khóa nhập từ lần chạy trước trỏ tới máy giả lập ở cổng khi đó. Lần này chạy cổng khác thì cổng cũ không còn ai nghe,
+// mọi lượt chat "Mất kết nối tới model": nhập lại với địa chỉ của lần này. Địa chỉ bạn tự đặt thì giữ nguyên.
+const stale = (u) => /^http:\/\/127\.0\.0\.1:\d+\//.test(u ?? "") && !u.startsWith(`${M}/`);
+const has = (id) => state?.providers?.some((p) => p.id === id && p.configured && !stale(p.baseUrl));
 const add = [
   ["anthropic", { id: "anthropic", key: MOCK_KEYS.anthropic, baseUrl: `${M}/anthropic` }],
   ["openai", { id: "openai", key: MOCK_KEYS.openai, baseUrl: `${M}/openai/v1` }],
@@ -224,7 +242,7 @@ console.log(`
   │             "Đếm số nguyên tố dưới 1 triệu", "Cài thư viện humanize bằng pip", "Thử truy cập mạng"
   │ Plugins:    ${plugins.map((p) => `${p.name} (${p.skills.length} skill${p.studio ? `, nút ${p.studio === "design" ? "Thiết kế" : p.studio === "slides" ? "Trình bày" : "Tài liệu"}` : ""})`).join(", ") || "chưa có"}
   │   Thử:     Artifacts → bấm "Thiết kế" rồi gõ "Làm trang web cho quán cà phê"; "Trang trình bày" → "Báo cáo quý"; "Tài liệu" → "Viết đề xuất"
-  │ Chrome:     Cài đặt → Khả năng → Trình duyệt của bạn → Ghép nối, rồi một trong hai:
+  │ Chrome:     Cài đặt → Extension → Ghép nối, rồi một trong hai:
   │   - tiện ích giả lập (Chrome thật, cửa sổ riêng): node tools/mock-extension.mjs --code <mã>
   │   - tiện ích thật trong Chrome của bạn: chrome://extensions → Developer mode → Load unpacked → ${path.relative(process.cwd(), EXT_DIR)}
   │   Thử:     "#browser mở ${M}/_fixture/browser-quiz trên Chrome của tôi rồi làm bài giúp mình"

@@ -16,6 +16,12 @@
 .menu-item.cv-opt.is-sel{background:color-mix(in srgb,var(--accent) 10%,transparent)}
 .fp-row svg{flex:none}
 .fp-row[aria-current="true"]{background:var(--hover);color:var(--text)}
+/* Tệp từ máy đang gửi vào cây tệp của phiên. */
+.fp-up{display:flex;align-items:center;gap:8px;margin:0 8px 6px;padding:0 4px 0 10px;height:28px;font-size:var(--fs-1);
+  color:var(--text-2)}
+.fp-up>span:first-child{flex:1;min-width:0}
+.fp-up>span+span{flex:none;color:var(--text-3);font-variant-numeric:tabular-nums}
+.fp-up .icon-btn{width:24px;height:24px}
 
 /* Session rail kiểu Claude: thẻ thu gọn được, hàng có biểu tượng, bảng ngữ cảnh nhiều màu */
 .sr section.sr-sec{margin:0 0 8px;padding:11px 14px 12px;border:.5px solid var(--border-strong);border-radius:var(--r-card);background:var(--card)}

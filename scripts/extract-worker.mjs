@@ -1,11 +1,12 @@
 // Đọc tệp văn phòng và tệp nén trong tiến trình riêng (server/fileproc/extractors.ts gọi): tệp người dùng tải lên là dữ liệu không tin được.
 // - Zip bomb hay bảng tính khổng lồ chỉ làm chết tiến trình này (giới hạn bộ nhớ, thời gian ở phía gọi), không kéo sập máy chủ web đang giữ luồng trả lời của mọi người.
 // - Lỗi prototype pollution của thư viện xlsx 0.18.5 mất theo tiến trình, không lọt vào máy chủ web.
-// Cách gọi: node scripts/extract-worker.mjs <docx|xlsx|csv|pptx|zip> <tên tệp>; nội dung tệp vào stdin, stdout là JSON { text } hoặc { error: "too_big" | "bad" }.
+// Cách gọi: node scripts/extract-worker.mjs <docx|xlsx|csv|pptx|zip|xlsxhead|bigtext|bigcsv> <tên tệp> [bảng mã] [cỡ]; nội dung tệp vào stdin, stdout là JSON { text } hoặc { error: "too_big" | "bad" }.
 import JSZip from "jszip";
 import jschardet from "jschardet";
 import mammoth from "mammoth";
 import * as XLSX from "xlsx";
+import { bigText } from "./bigtext.mjs";
 import { measureZip, readCapped, ZipTooBig, ZIP_MAX_BYTES } from "./zipguard.mjs";
 
 // Bản ESM của thư viện không xuất SSF ở tên riêng, chỉ có trong default.
@@ -247,13 +248,54 @@ async function zip(buf, name) {
   return parts.join("\n\n");
 }
 
-const [kind, name = "tệp"] = process.argv.slice(2);
-const chunks = [];
-for await (const c of process.stdin) chunks.push(c);
-const buf = Buffer.concat(chunks);
+/**
+ * Bảng tính quá lớn để mở (giải nén trên 200 MB, hay thư viện hết bộ nhớ): danh sách sheet và vài chục hàng đầu của mỗi
+ * sheet, đọc từ đoạn đầu của từng phần XML, để model biết tệp có gì trước khi mở bằng code.
+ */
+async function sheetHeads(buf) {
+  const z = await JSZip.loadAsync(buf), budget = { left: ZIP_MAX_BYTES };
+  const part = async (f, cap) => (z.file(f) ? (await readCapped(z.file(f), cap, budget)).data.toString("utf8") : "");
+  const dec = (s) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
+  const texts = (x) => dec([...x.matchAll(/<t\b[^>]*>([^<]*)<\/t>/g)].map((m) => m[1]).join(""));
+  const attr = (tag, a) => new RegExp(`\\s${a}="([^"]*)"`).exec(tag)?.[1] ?? "";
+  const rels = new Map([...(await part("xl/_rels/workbook.xml.rels", 1048576)).matchAll(/<Relationship\b[^>]*>/g)]
+    .map((m) => [attr(m[0], "Id"), attr(m[0], "Target").replace(/^\/?(xl\/)?/, "xl/")]));
+  const sheets = [...(await part("xl/workbook.xml", 1048576)).matchAll(/<sheet\b[^>]*>/g)]
+    .map((m) => ({ name: dec(attr(m[0], "name")), file: rels.get(attr(m[0], "r:id")) }));
+  const shared = [...(await part("xl/sharedStrings.xml", 8 * 1048576)).matchAll(/<si>([\s\S]*?)<\/si>/g)]
+    .map((m) => texts(m[1]));
+  const out = [`Bảng tính có ${sheets.length} sheet: ${sheets.map((s) => s.name).join(", ").slice(0, 2_000)}`];
+  for (const s of sheets.slice(0, 12)) {
+    if (!s.file) continue;
+    const xml = await part(s.file, 512 * 1024);
+    const rows = [...xml.matchAll(/<row\b[^>]*>([\s\S]*?)<\/row>/g)].slice(0, 30).map((r) => [...r[1]
+      .matchAll(/<c\b([^>]*)>([\s\S]*?)<\/c>/g)].map(([, a, body]) => {
+      const v = /<v>([^<]*)<\/v>/.exec(body)?.[1] ?? "";
+      return attr(a, "t") === "s" ? shared[Number(v)] ?? "…" : attr(a, "t") === "inlineStr" ? texts(body) : dec(v);
+    }).join(" | "));
+    const dim = attr(/<dimension\b[^>]*>/.exec(xml)?.[0] ?? "", "ref");
+    out.push(`## Sheet: ${s.name}${dim ? ` (vùng ${dim})` : ""}\n${rows.join("\n")}`);
+  }
+  return out.join("\n\n");
+}
+
+const [kind, name = "tệp", enc = "utf-8", size = "0"] = process.argv.slice(2);
 const send = (o) => new Promise((ok) => process.stdout.write(JSON.stringify(o), () => ok()));
+const all = async () => {
+  const chunks = [];
+  for await (const c of process.stdin) chunks.push(c);
+  return Buffer.concat(chunks);
+};
 try {
-  const text = kind === "docx" ? await docx(buf) : kind === "xlsx" || kind === "csv" ? await sheet(buf, kind) : kind === "pptx" ? await pptx(buf) : kind === "zip" ? await zip(buf, name) : null;
+  const big = kind === "bigtext" || kind === "bigcsv";
+  // Tệp chữ rất lớn đi qua từng đoạn, không gom vào bộ nhớ.
+  const buf = big ? null : await all();
+  const text = big ? await bigText(process.stdin, { csv: kind === "bigcsv", enc, size: Number(size), name,
+    toNum: csvNum })
+    : kind === "xlsxhead" ? await sheetHeads(buf)
+    : kind === "docx" ? await docx(buf) : kind === "xlsx" ||
+      kind === "csv" ? await sheet(buf, kind) : kind === "pptx" ? await pptx(buf) : kind === "zip" ? await zip(buf,
+      name) : null;
   if (text === null) await send({ error: "bad" });
   else await send({ text: text.length > TEXT_MAX ? `${text.slice(0, TEXT_MAX)}\n…[đã cắt]` : text });
 } catch (e) {

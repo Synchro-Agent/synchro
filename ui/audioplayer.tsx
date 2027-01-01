@@ -220,6 +220,11 @@ function Wave({ peaks, n, dur, t, onSeek, playedRef }: WaveProps) {
 
 // Mỗi lúc chỉ một trình phát chạy: bấm phát bản khác thì bản đang phát dừng.
 let playingEl: HTMLAudioElement | null = null;
+/** Thẻ này bắt đầu phát: dừng thẻ đang phát trước đó. */
+export function playOnly(a: HTMLAudioElement) {
+  if (playingEl && playingEl !== a) playingEl.pause();
+  playingEl = a;
+}
 
 export type AudioPlayerProps = {
   src: string | null; title?: string; dl?: string | null;
@@ -311,8 +316,7 @@ export function AudioPlayer({ src, title, dl, name, seekTo, onTime, noWave, onPl
       if (a.paused) paint(a.currentTime);
     };
     a.onplay = () => {
-      if (playingEl && playingEl !== a) playingEl.pause();
-      playingEl = a;
+      playOnly(a);
       setPlay(true);
       cb.current.onPlay?.(a);
       cancelAnimationFrame(raf);

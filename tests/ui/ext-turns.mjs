@@ -17,7 +17,8 @@ const ok = (c, n, x = "") => {
   console.log(c ? "  ✓" : "  ✗", n, c ? "" : JSON.stringify(x ?? null).slice(0, 900));
 };
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "synchro-extturns-"));
-const PORT = 5800 + Math.floor(Math.random() * 300);
+// Dải cổng này không chứa cổng nào fetch từ chối gọi (6000: "bad port").
+const PORT = 5800 + Math.floor(Math.random() * 190);
 Object.assign(process.env, {
   DATA_DIR: path.join(tmp, "data"), DATA_KEY: "ext-turns-key", WS_AGENT_SECRET: "x".repeat(40), CODE_RUN: "local",
   SYNCHRO_ENGINE_HOME: path.join(tmp, "engine"), SYNCHRO_MODEL_CHECK: "0", SYNCHRO_ORCHESTRA: "0",
@@ -54,7 +55,7 @@ try {
   L = await openExtLab({ name: "extturns", page });
   process.env.WS_AGENT_URL = L.SYN;
   const M = await loadTs(["chatengine", "authstore", "providers", "runs", "browserext", "tasks", "agentturn",
-    "skillstudio", "server/approvals"], { lazy: true });
+    "skillstudio", "server/approvals", "server/automate"], { lazy: true });
   const { authstore: AU, browserext: X, runs: RN, tasks: T, agentturn: AT } = M;
   M.skillstudio.getTag("x");
   const V = await flakyVendor(`http://127.0.0.1:${PORT}`);
@@ -130,9 +131,16 @@ try {
     script(open("task"), tool("read", {}), press(2), { text: "Báo cáo sáng." });
     const task = T.createTask(uid, { title: "Tin sáng", prompt: "Bấm nút trên trang đếm", model: "auto",
       browser: "user", schedule: { kind: "daily", time: "08:00", tz: "Asia/Ho_Chi_Minh" } });
-    const r = await ended(await T.runNow(uid, task.id));
-    ok(r.status === "done" && await n("task") === 2 && via("task"), "việc tự động: làm ở nhóm tab Autopilot",
-      [r.status, r.result, await n("task"), sent.map((b) => b.s), told()]);
+    let r = await ended((await T.runNow(uid, task.id)).run);
+    const asks = T.listProposals(uid, { all: true }).filter((p) => p.kind === "site" && p.payload.act);
+    ok(r.status === "done" && await n("task") === 0 && via("task") && asks.length === 1,
+      "việc tự động chưa được tự gửi: mở và đọc ở nhóm tab Autopilot, không bấm, xin phép đúng một lần",
+      [r.status, r.result, await n("task"), sent.map((b) => b.s), asks.length]);
+    await M["server/automate"].decideProposal(me(), asks[0].id, "approve", {}, asks[0].decidedAt);
+    script(open("task2"), tool("read", {}), press(1), { text: "Báo cáo sáng." });
+    r = await ended((await T.runNow(uid, task.id)).run);
+    ok(r.status === "done" && await n("task2") === 1 && via("task"), "đã cho phép trang: lần sau bấm được ở đó",
+      [r.status, r.result, await n("task2"), sent.map((b) => b.s), told()]);
   }
   const code = async (surface, signal, onStop) => {
     const messages = [{ role: "user", content: "Mở trang đếm trong Chrome của tôi rồi bấm nút" }];
@@ -198,9 +206,9 @@ try {
     limit = 0;
     script(open("sang"), tool("read", {}), press(1), broken, tool("read", {}),
       { text: "Báo cáo phần đã có." });
-    const task = T.createTask(uid, { title: "Tin chiều", prompt: "Đọc trang đếm", model: "auto", browser: "user",
+    const task = T.createTask(uid, { title: "Tin chiều", prompt: "Đọc trang đếm", model: "auto", browser: "user", send: true,
       schedule: { kind: "daily", time: "17:00", tz: "Asia/Ho_Chi_Minh" } });
-    const r = await ended(await T.runNow(uid, task.id)), reads = sent.filter((b) => b.a.action === "read").length;
+    const r = await ended((await T.runNow(uid, task.id)).run), reads = sent.filter((b) => b.a.action === "read").length;
     ok(r.status === "done" && /Báo cáo phần đã có/.test(r.result.text) && reads === 1
       && /không hỏi được người dùng/.test(JSON.stringify(V.seen.at(-1).body)),
     "việc tự động: vẫn có kết quả, model được báo thật là không hỏi được", [r.status, r.result, reads, told()]);

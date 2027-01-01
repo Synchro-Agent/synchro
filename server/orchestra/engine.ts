@@ -5,11 +5,11 @@
 // hết giờ, duyệt) nằm ở đây.
 import "server-only";
 import { parsePlan, layers, jsonOf, MAX_FILES, type Plan, type PlanTask } from "./plan";
-import { assign, missing, outranked, reviewerFor, seats, type Member, type Team } from "./assign";
+import { assign, missing, outranked, nextLead, otherReader, reviewerFor, seats, type Member, type Team } from "./assign";
 import { SKILLS, type Skill } from "./profile";
 import { patchOf, type PatchCheck } from "./patches";
 import {
-  ORCH_LOG_MAX, ORCH_PLAN_REFUSED, ORCH_TAG, ROLE_LABEL, type OrchLog, type OrchMember, type OrchRole, type OrchState,
+  ORCH_LEAD_BUSY, ORCH_LOG_MAX, ORCH_PLAN_REFUSED, ORCH_TAG, ROLE_LABEL, type OrchLog, type OrchMember, type OrchRole, type OrchState,
   type OrchSurface, type OrchTaskView,
 } from "../../shared/orchestra";
 
@@ -70,6 +70,8 @@ export type OrchOut =
 type Worker = Exclude<OrchRole, "boss">;
 
 const DONE_TEXT_MAX = 6000;
+// Trưởng nhóm hỏng sau chừng này thì không thử người khác nữa: người dùng đã chờ đủ lâu.
+const REPLAN_MS = 45_000;
 export const trim = (s: string, n: number) => (s.length > n ? `${s.slice(0, n)}\n…(đã cắt bớt)` : s);
 export const estTokens = (s: string) => Math.ceil(s.length / 3.5);
 // Thẻ khung Orchestra dùng để gói chữ cho model. Chữ của thành viên (có thể chép nguyên từ trang web) mà chứa
@@ -367,6 +369,7 @@ export async function orchestrate(inp: Job, d: Deps): Promise<OrchOut> {
   // Không chia (trưởng nhóm thấy một nhánh, không lập được kế hoạch): thẻ đã hiện lúc lập kế hoạch thì ẩn đi.
   const drop = (why: "nosplit" | "noplan" | "noteam"): OrchOut => {
     state.off = true; state.ended = now();
+    if (why === "noplan") state.why = "noplan";
     push();
     return { ok: false, why, state };
   };
@@ -418,7 +421,7 @@ export async function orchestrate(inp: Job, d: Deps): Promise<OrchOut> {
 
   // 1. Trưởng nhóm lập kế hoạch (viết lại một lần nếu JSON hỏng). Thẻ hiện ngay từ lúc này (ô trưởng nhóm đang chạy,
   // chưa có nhánh): lập kế hoạch có thể mất cả phút, người dùng cần thấy nhóm đã bắt đầu.
-  const boss = member("boss", team.boss);
+  let boss = member("boss", team.boss);
   boss.status = "working";
   d.status?.("Trưởng nhóm đang chia việc");
   push();
@@ -434,6 +437,7 @@ export async function orchestrate(inp: Job, d: Deps): Promise<OrchOut> {
   const planSystem = [PLAN_SYSTEM, ...rulesLine(inp.rules)].join("\n");
   let prompt = firstPrompt;
   let plan: Plan | null = null;
+  let changed = false;
   for (let k = 0; k < 2 && !plan; k++) {
     if (d.aborted()) return stopped();
     const ticket = afford(team.boss, prompt, 1500);
@@ -454,10 +458,19 @@ export async function orchestrate(inp: Job, d: Deps): Promise<OrchOut> {
         prompt = `${firstPrompt}\n\nKế hoạch vừa rồi không dùng được: ${r.why} Viết lại đúng định dạng JSON.`;
       }
     } catch (e) {
-      // Trưởng nhóm lỗi khi lập kế hoạch: không chia việc, lượt chạy một model như thường (đường dự phòng của chế độ
-      // Tự động lo phần lỗi).
       console.warn("[orchestra] lập kế hoạch lỗi:", errText(e));
-      break;
+      // Hỏng nhanh (gói hết hạn mức, đăng nhập hỏng): nhờ model mạnh kế tiếp một lần. Đã chờ lâu thì thôi, lượt chạy
+      // một model như thường (đường dự phòng của chế độ Tự động lo phần lỗi).
+      const next = changed || now() - t0 > REPLAN_MS || d.aborted() ? null
+        : nextLead(inp.pool, team, { surface: inp.surface, images: images > 0 });
+      if (!next) break;
+      changed = true; k = -1; prompt = firstPrompt;
+      team = next;
+      state.members = [];
+      boss = member("boss", team.boss);
+      boss.status = "working";
+      note("alt", undefined, d.name(team.boss), ORCH_LEAD_BUSY);
+      push();
     }
   }
   boss.status = "idle";
@@ -607,35 +620,47 @@ export async function orchestrate(inp: Job, d: Deps): Promise<OrchOut> {
   // 4. Quản lý duyệt một lần; nhánh chưa đạt được trả về làm lại đúng một lần.
   const passed = new Set(doneIds);
   const mgr = member(team.manager === team.boss ? "boss" : "manager", team.manager);
-  const rp = reviewPrompt(ask, doneIds.map((id) => ({ t: byId.get(id)!, text: said.get(id)! })));
-  const rk = afford(team.manager, rp, 1200);
-  if (rk) {
-    state.phase = "review"; mgr.status = "working";
-    note("review", undefined, d.name(team.manager));
+  // Quản lý không tự chấm bài của mình: phần đó đưa người khác đọc.
+  const own = doneIds.filter((id) => by.get(id) === team.manager);
+  const second = own.length ? otherReader(inp.pool, team, team.manager, inp.surface) : null;
+  const rounds: { who: OrchMember; ids: string[] }[] = second
+    ? [{ who: mgr, ids: doneIds.filter((id) => !own.includes(id)) },
+      { who: member(second === team.boss ? "boss" : "manager", second), ids: own }]
+    : [{ who: mgr, ids: doneIds }];
+  const read = async ({ who, ids }: { who: OrchMember; ids: string[] }): Promise<Map<string, string>> => {
+    const bad = new Map<string, string>();
+    if (!ids.length) return bad;
+    const rp = reviewPrompt(ask, ids.map((id) => ({ t: byId.get(id)!, text: said.get(id)! })));
+    const rk = afford(who.model, rp, 1200);
+    if (!rk) return bad;
+    state.phase = "review"; who.status = "working";
+    note("review", undefined, who.name);
     d.status?.("Quản lý đang duyệt");
     push();
     try {
       const out = await run({
-        model: team.manager, system: REVIEW_SYSTEM, prompt: rp, effort: "medium", web: false, maxTokens: 1200,
+        model: who.model, system: REVIEW_SYSTEM, prompt: rp, effort: "medium", web: false, maxTokens: 1200,
         timeoutMs: 150_000, job: "orchestra-review",
-      }, rk, mgr);
-      const verdict = parseReviews(out.text, doneIds);
-      const redo = doneIds.filter((id) => verdict.get(id)?.ok === false);
-      for (const id of redo) passed.delete(id);
-      mgr.status = "done";
-      if (redo.length) {
-        for (const id of redo) {
-          view(id).note = verdict.get(id)!.fix!.slice(0, 140);
-          note("redo", id, undefined, view(id).note);
-        }
-        push();
-        await pool(redo, budget.parallel, (id) => work(id, { said: said.get(id)!, note: verdict.get(id)!.fix! }));
-      }
+      }, rk, who);
+      for (const [id, v] of parseReviews(out.text, ids)) if (!v.ok && v.fix) bad.set(id, v.fix);
+      who.status = who === boss ? "idle" : "done";
     } catch (e) {
       // Bước duyệt lỗi không chặn việc: trưởng nhóm vẫn kiểm lại khi viết câu trả lời cuối.
       console.warn("[orchestra] bước duyệt lỗi:", errText(e));
-      mgr.status = "failed";
+      who.status = "failed";
     }
+    return bad;
+  };
+  const fixes = new Map((await Promise.all(rounds.map(read))).flatMap((m) => [...m]));
+  const redo = d.aborted() ? [] : doneIds.filter((id) => fixes.has(id));
+  if (redo.length) {
+    for (const id of redo) {
+      passed.delete(id);
+      view(id).note = fixes.get(id)!.slice(0, 140);
+      note("redo", id, undefined, view(id).note);
+    }
+    push();
+    await pool(redo, budget.parallel, (id) => work(id, { said: said.get(id)!, note: fixes.get(id)! }));
   }
   if (d.aborted()) return stopped();
   // Ghi kết quả để học: qua được bước duyệt ngay lần đầu là đạt.

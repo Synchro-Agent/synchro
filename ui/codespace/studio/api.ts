@@ -4,6 +4,7 @@
 import type { Project, Pick } from "../../../shared/visualedit/types";
 import type { Store } from "../../../shared/visualedit/engine";
 import { json, WsError, wsOp, type FileNow } from "../../wsclient";
+import { sendToSession } from "../treeup";
 
 export type Page = { path: string; at: number; size: number };
 export type Dev = { dir: string; cmd: string };
@@ -33,9 +34,7 @@ export const siteApi = {
     site(sid, "shot", { id, side, jpeg: jpeg.slice(jpeg.indexOf(",") + 1) }),
   shots: (sid: number, id: string) => site<{ before: string; after: string }>(sid, "shots", { id }),
   turns: (sid: number) => wsOp<{ turns: number[] }>("snap.turns", sid).then((r) => r.turns),
-  upload: async (sid: number, dir: string, f: File | Blob, name: string) => json<{ path: string }>(await fetch(
-    `/api/ws/file?${new URLSearchParams({ sid: String(sid), dir: dir || ".", name })}`, { method: "POST", body: f }))
-    .then((r) => r.path),
+  upload: (sid: number, dir: string, f: File, name: string) => sendToSession(sid, dir || ".", name, f),
 };
 export const pathUrl = (base: string, path: string) => base + path.split("/").map(encodeURIComponent).join("/");
 

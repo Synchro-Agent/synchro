@@ -8,7 +8,7 @@ import { AuthError, db } from "../authstore";
 import { diskLow } from "../diskfloor";
 
 const DIR = path.join(process.cwd(), ".cache", "files");
-// Hạn mức tệp tải lên của mỗi tài khoản: một người không lấp đầy đĩa của mọi người (tệp đã giới hạn 30 MB mỗi tệp, số tệp thì chưa).
+// Hạn mức tệp tải lên của mỗi tài khoản: một người không lấp đầy đĩa của mọi người (tệp đã giới hạn 100 MB mỗi tệp, số tệp thì chưa).
 const QUOTA_MB = () => Number(process.env.SYNCHRO_UPLOAD_QUOTA_MB) || 2000;
 
 // Bảng file_owners: db/migrations/001_baseline.sql, 002_reconcile.columns.json (cột name: tên do chính người này đặt, cùng nội dung có thể mang tên khác ở

@@ -7,7 +7,7 @@ const { settingsindex: S } = await loadTs(["settingsindex"]);
 const src = readFileSync("ui/settings.tsx", "utf8");
 const tabOf = { General: "General", Account: "Account", Privacy: "Privacy", Capabilities: "Capabilities",
   Memory: "Brain",
-  BrowserData: "Capabilities" };
+  BrowserData: "Extension" };
 const fns = [...src.matchAll(/^(?:export )?function (\w+)\(/gm)];
 const missing = [];
 fns.forEach((f, i) => {

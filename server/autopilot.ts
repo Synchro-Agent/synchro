@@ -53,6 +53,15 @@ function freeId(uid: string, at: number) {
   return id;
 }
 const dd = (tz: string, t: number) => localTime(tz, t).split(" ").pop()!.slice(0, 5);
+/** Tên đoạn chat kết quả: "Tên việc · 25/12"; từ lần thứ hai trong ngày thêm giờ chạy, để các lần không trùng tên trên
+ *  thanh bên. Tên việc dài thì cắt tên, không cắt ngày giờ. */
+function chatTitle(o: Delivery, tz: string) {
+  const day = dd(tz, o.at), at = localTime(tz, o.at).slice(0, 5);
+  const near = o.task ? db().prepare(`SELECT at FROM task_runs WHERE task_id = ? AND run_id != ? AND at <= ?
+    AND at > ?`).all(o.task.id, o.run, o.at, o.at - 26 * 3600_000) as { at: number }[] : [];
+  const tail = ` · ${near.some((x) => dd(tz, x.at) === day) ? `${at} ` : ""}${day}`;
+  return `${(o.task?.title ?? o.title).slice(0, 80 - tail.length).trimEnd()}${tail}`;
+}
 
 /** Câu trả lời của lượt (kết quả JSON của chatPost) → tin nhắn "ai" đúng dạng trình duyệt lưu sau một lượt chat
  *  (ui/home.tsx streamReply). */
@@ -86,7 +95,7 @@ function writeChat(o: Delivery): number | null {
   // Lần chạy theo lịch thì tin của người dùng là yêu cầu của việc; việc đã duyệt (action) thì là tên việc đã duyệt.
   const ask = o.kind === "run" && o.task ? o.task.prompt : o.title;
   const chat = {
-    id, title: `${o.task?.title ?? o.title} · ${dd(tz, o.at)}`.slice(0, 80), named: true, tags: [AUTOPILOT_TAG],
+    id, title: chatTitle(o, tz), named: true, tags: [AUTOPILOT_TAG],
     msgs: [{ role: "user", text: ask, time: o.at }, aiMessage(o.result, end, Math.max(0, end - o.at))],
   };
   const r = pushItems(o.uid, [{ kind: "chat", id: String(id), upd: end, data: JSON.stringify(chat) }],

@@ -7,10 +7,12 @@
 import { spawn } from "node:child_process";
 import { rmSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { freshPrefs } from "../lib/cdp.mjs";
 import { loadTs } from "../lib/ts.mjs";
 import { FLASH_READ, flashProbe } from "../lib/flashprobe.mjs";
 
 const B = process.env.BASE ?? "http://localhost:3200";
+const CDP = Number(process.env.CDP_PORT ?? 9341);
 const LANGS = process.argv[2] ? [process.argv[2]] : process.env.LANGS ? process.env.LANGS.split(",") : ["vi", "en"];
 const STRICT = process.env.STRICT === "1" || process.argv.includes("--strict");
 const PROF = tmpdir() + "/synchro-ui/chrome-prof-lang";
@@ -24,6 +26,7 @@ let cookie = "";
   for (const c of r.headers.getSetCookie?.() ?? []) if (c.startsWith("synchro_session=")) cookie = c.split(";")[0];
   if (!cookie) throw new Error("login failed");
 }
+const { user } = await (await fetch(B + "/api/auth/me", { headers: { cookie } })).json();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Gom chữ sai ngôn ngữ đang hiện trên trang (chữ và các thuộc tính placeholder / title / aria-label / data-tip).
@@ -73,10 +76,12 @@ const report = new Map();
 const flashes = new Map();
 for (const lang of LANGS) {
   console.log(`\n━━ ${lang}`);
+  // Ngôn ngữ đi theo tài khoản: vòng tiếng Việt đã ghi lại thì vòng tiếng Anh, mở như một máy mới, sẽ nhận tiếng Việt.
+  freshPrefs(user.id);
   rmSync(PROF, { recursive: true, force: true });
   const chrome = spawn(process.env.CHROME_PATH ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-    ["--headless=new", "--mute-audio", "--remote-debugging-port=9341", `--user-data-dir=${PROF}`, "--window-size=1440,900", "--no-first-run", "--no-default-browser-check", "about:blank"], { stdio: "ignore" });
-  let ver; for (let i = 0; i < 50 && !ver; i++) { await sleep(200); ver = await fetch("http://127.0.0.1:9341/json/version").then((r) => r.json()).catch(() => null); }
+    ["--headless=new", "--mute-audio", `--remote-debugging-port=${CDP}`, `--user-data-dir=${PROF}`, "--window-size=1440,900", "--no-first-run", "--no-default-browser-check", "about:blank"], { stdio: "ignore" });
+  let ver; for (let i = 0; i < 300 && !ver; i++) { await sleep(200); ver = await fetch(`http://127.0.0.1:${CDP}/json/version`).then((r) => r.json()).catch(() => null); }
   const ws = new WebSocket(ver.webSocketDebuggerUrl);
   await new Promise((r) => ws.addEventListener("open", r));
   let seq = 0; const waits = new Map();

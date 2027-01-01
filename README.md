@@ -56,7 +56,7 @@ npm run dev:mock:fast   # như trên nhưng build bản production một lần r
 | `shared/` | Mã thuần, cả hai phía dùng chung: từ điển dịch (`i18n-*.ts`), `mdparse.ts`, catalog, dữ liệu thiết kế, kiểu dữ liệu (`shared/types/`). Không import `server/` và không import `ui/`. |
 | `db/` | `migrate.mjs` và `migrations/NNN_*.sql` / `*.columns.json`, áp dụng theo `PRAGMA user_version` khi mở cơ sở dữ liệu. Quy tắc nằm trong `db/migrations/README.md`: chỉ thêm, không sửa, không bỏ, vì bản cũ và bản mới dùng chung một cơ sở dữ liệu lúc deploy. `schema.sql` không còn được đọc và sẽ bị xóa ở lần phát hành sau. |
 | `ops/` | Script vận hành trên máy chủ, chạy bằng root: `server-build.sh` (deploy), `bluegreen-*.sh`, `setup.sh` (workspace, systemd, nginx, lịch sao lưu), `watchdog.sh`, `backup.sh`, `backup-offsite.sh`, `create-admin.mjs`, `uptime-worker/` (Cloudflare Worker). |
-| `scripts/` | Tệp mà máy chủ chạy lúc phục vụ: `extract-worker.mjs`, `ocr.py`, `pdf_extract.py`, `zipguard.mjs`. Các `*.sh` / `create-admin.mjs` còn ở đây chỉ là lớp chuyển tiếp sang `ops/`, giữ một bản phát hành rồi xóa. |
+| `scripts/` | Tệp mà máy chủ chạy lúc phục vụ: `extract-worker.mjs`, `bigtext.mjs`, `ocr.py`, `pdf_extract.py`, `zipguard.mjs`. Các `*.sh` / `create-admin.mjs` còn ở đây chỉ là lớp chuyển tiếp sang `ops/`, giữ một bản phát hành rồi xóa. |
 | `tools/` | Công cụ dev: `dev-mock.mjs` và các `mock-*`, `qa.mjs`, `lint.mjs`, `budget.mjs`, các `css-*.mjs`, các bộ sinh (icon, vendor 3D, chart preset, danh mục skill Claude). |
 | `tests/` | `api/*.test.mjs` (bộ API), `ui/*.mjs` (bộ giao diện chạy bằng Chrome ẩn qua CDP), `lib/` (`ts.mjs` dịch TS cho test, `srcroots.mjs`, `cdp.mjs`…), `fixtures/`, `evals/`. |
 | `workspace/` | Dịch vụ workspace của Synchro Code: `Dockerfile`, `agent.mjs`, trình duyệt dùng chung (`browser-*.mjs`), mẫu tài liệu, Remotion, biểu đồ. |
@@ -184,7 +184,7 @@ với mọi model.
 - `extension/`: tiện ích Manifest V3. `control.js` chạy thao tác bằng `chrome.debugger` với đúng lõi thao tác của trình duyệt Synchro
   (`workspace/browser-act.mjs`, chép vào tiện ích thành `act.js`); `link.js` giữ kết nối tới Synchro; `overlay.js` là dải "Synchro đang điều khiển tab này" + nút Dừng.
   Mặc định toàn quyền (mọi tab); người dùng chọn "Chỉ nhóm tab Synchro" trong cửa sổ tiện ích. Không bao giờ điều khiển chính trang Synchro.
-- Người dùng tải bản đóng gói ở **Cài đặt → Khả năng → Trình duyệt của bạn** (`/api/browser/ext/download`, gắn sẵn địa chỉ máy chủ), cài bằng Developer mode → Load unpacked
+- Người dùng tải bản đóng gói ở **Cài đặt → Extension** (`/api/browser/ext/download`, gắn sẵn địa chỉ máy chủ), cài bằng Developer mode → Load unpacked
   (hướng dẫn trong app và trong `extension/README.md`), rồi ghép nối bằng mã 8 ký tự dùng một lần. Mỗi tài khoản ghép nối trình duyệt của mình; máy chủ chỉ giữ bản băm của khóa.
 - Đường đi: tiện ích xin vé (`/api/browser/ext/connect`) → WebSocket `/ws-agent/ext` của dịch vụ workspace (`workspace/ext-relay.mjs`, nginx mở thêm đường này)
   → máy chủ Next gửi lệnh `browser_*` qua HTTP `/ext`. Model chọn trình duyệt bằng tham số `browser` ("user" khi người dùng nói "Chrome của tôi"); không nói thì theo lựa chọn ở khung trình duyệt.

@@ -35,6 +35,11 @@ type Ops = {
   pair?: () => void;
 };
 
+/** Tên thao tác cho dòng nhật ký: chỉ có chữ trên trang ("true", "12A2") thì không rõ Synchro đã làm gì. */
+export const DID: Record<string, string> = {
+  navigate: "Mở trang", click: "Bấm", type: "Gõ", key: "Nhấn phím", select: "Chọn", hover: "Rê chuột", drag: "Kéo thả",
+  upload: "Tải tệp",
+};
 export const hostOf = (u: string) => { try { return new URL(u).host || u; } catch { return u; } };
 export const hereOf = (st: ExtState | null): Surface => st?.here ?? "web";
 const NONE: ExtSurface = {

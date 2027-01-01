@@ -12,6 +12,7 @@ import { propose, TaskError, type BrowserPref, type TaskCtx } from "./tasks";
 import { isBrowserTool } from "./browsertools";
 import type { Ask } from "./approvals";
 import { readOnlyCmd } from "./readcmd";
+import { onlyLooks } from "./sendlock";
 
 // Lệnh chỉ đụng tới workspace của việc (cài gói, kiểm thử, biên dịch, git ở máy, chép tệp): làm lại không hại gì.
 const PM = "(?:npm|pnpm|yarn|bun)";
@@ -31,18 +32,13 @@ const bare = (cmd: string) => cmd.replace(/'[^']*'|"(?:[^"\\]|\\.)*"/g, (q) => (
  *  một lá thư hai lần. */
 export function outsideWork(name: string, input: Record<string, unknown>): boolean {
   if (name === "git_push" || name === "create_pull_request") return true;
-  if (isBrowserTool(name)) return !READ_PAGE.has(name);
+  if (isBrowserTool(name)) return !onlyLooks(name, input);
   if (name !== "bash") return false;
   const cmd = bare(String(input.command ?? ""));
   if (/\$\(|`|<\(|\/dev\/tcp/.test(cmd)) return true;
   return cmd.split(/&&|\|\||[;|&\n]/).map((x) => x.replace(/\d?>&?\d?/g, " ").trim()).filter(Boolean)
     .some((x) => !readOnlyCmd(x) && !LOCAL_CMD.test(x));
 }
-// Thao tác trình duyệt chỉ mở và đọc trang.
-const READ_PAGE = new Set([
-  "browser_navigate", "browser_read", "browser_text", "browser_find", "browser_screenshot", "browser_scroll",
-  "browser_wait", "browser_tabs", "browser_console", "browser_downloads",
-]);
 /** Khóa chống đề xuất trùng tính trên toàn bộ nội dung: hai thư cùng người nhận và cùng lời mở đầu vẫn là hai thư. */
 const digest = (s: string) => crypto.createHash("sha256").update(s).digest("hex");
 
@@ -60,9 +56,10 @@ export const TASK_TOOL = {
   name: "autopilot_propose",
   description: "Gửi một đề xuất vào mục Cần duyệt của Autopilot để người dùng duyệt (việc tự động chạy nền không hỏi " +
     "người dùng giữa chừng được). Dùng cho việc cần người dùng đồng ý trước: kind=\"skill\" tạo skill mới cho người " +
-    "dùng (kèm skill_md hoàn chỉnh và source); kind=\"action\" một hành động có tác động ra bên ngoài hoặc khó hoàn " +
-    "tác (gửi tin / email, đăng bài, mua bán, đặt lệnh, xóa / sửa dữ liệu của người dùng…) kèm instructions để " +
-    "Synchro làm sau khi được duyệt. Không tự làm những việc đó trong lượt này. Mỗi lần gọi là một đề xuất.",
+    "dùng (kèm skill_md hoàn chỉnh và source); kind=\"action\" một việc khó hoàn tác mà không có công cụ nào làm " +
+    "thẳng được (mua bán, đặt lệnh, xóa dữ liệu của người dùng…) kèm instructions để Synchro làm sau khi được duyệt. " +
+    "Gửi thư, nhắn tin, đăng bài bằng một công cụ có sẵn thì gọi thẳng công cụ đó: Synchro tự giữ lại chờ duyệt khi " +
+    "cần, người dùng thấy đúng nội dung sẽ gửi. Mỗi lần gọi là một đề xuất.",
   input_schema: {
     type: "object",
     properties: {
@@ -78,7 +75,7 @@ export const TASK_TOOL = {
   },
 };
 
-export function taskRules(t: TaskCtx, browse: boolean) {
+export function taskRules(t: TaskCtx, browse: boolean, free: boolean) {
   const chrome = t.chrome ? "đang kết nối" : "không kết nối (máy người dùng tắt hoặc Chrome đang đóng)";
   const b = !browse ? "" : t.browser === "synchro"
     ? "- Trình duyệt: chỉ dùng trình duyệt của Synchro (browser=\"synchro\", chạy trên máy chủ). Việc này không dùng Chrome của người dùng."
@@ -93,7 +90,10 @@ export function taskRules(t: TaskCtx, browse: boolean) {
 (name chữ thường-gạch-ngang, description nói rõ làm gì và khi nào dùng, phần thân là hướng dẫn cụ thể kèm ví dụ), \
 source là liên kết nguồn. Đề xuất đã có (đang chờ hay đã duyệt) thì không gửi lại.
 - Trang web chưa được phép hay công cụ để "hỏi trước": Synchro tự gửi yêu cầu duyệt vào mục Cần duyệt của Autopilot và \
-báo lại cho bạn; dùng nguồn khác và ghi rõ trong kết quả.
+báo lại cho bạn; dùng nguồn khác và ghi rõ trong kết quả.${free ? "" : `
+- Việc này chưa được tự gửi. Bấm và gõ trên trang web phải chờ người dùng cho phép từng trang; mở và đọc trang thì \
+không. run_code chạy không có mạng: dữ liệu trên web lấy bằng công cụ tìm web hoặc trình duyệt; code bắt buộc phải ra \
+mạng thì đặt network=true, Synchro giữ lại chờ duyệt rồi chạy đúng code đó.`}
 - Tìm trên web hay API đủ dữ liệu thì không cần mở trình duyệt (nhanh hơn).
 ${b}
 </automation_tools>`.replace(/\n\n<\/automation_tools>/, "\n</automation_tools>");
@@ -164,17 +164,4 @@ export function queueAsk(uid: string, t: TaskCtx, a: Ask) {
       summary: a.kind === "bash" ? `\`${a.detail.split("\n")[0].slice(0, 300)}\`` : a.title,
       payload: { instructions: `${what}\n\nLàm đúng việc trên rồi báo kết quả.`, allow: [a.key] } });
   } catch {}
-}
-/** Công cụ connector để "hỏi trước mỗi lần" trong lượt chạy nền: ghi đề xuất "tool" (người dùng duyệt thì Synchro gọi đúng công cụ đó với đúng tham số). */
-export function queueTool(uid: string, t: TaskCtx, c: { name: string; input: R }, meta: { connector: string; title: string }) {
-  const input = JSON.stringify(c.input ?? {});
-  try {
-    const r = propose(uid, { task: t.id, run: currentRun(), kind: "tool", key: `tool:${c.name}:${digest(input)}`,
-      title: `${meta.connector}: ${meta.title}`, summary: input.length > 1500 ? input.slice(0, 1500) + "…" : input,
-      payload: { tool: c.name, input: c.input ?? {}, connector: meta.connector } });
-    if (r.dup) return "Đề xuất dùng công cụ này với đúng tham số đó đã có trong mục Cần duyệt của Autopilot.";
-    return "Công cụ này để chế độ hỏi trước mỗi lần dùng. Synchro đã gửi yêu cầu duyệt vào mục Cần duyệt của Autopilot"
-      + " (người dùng duyệt thì Synchro gọi công cụ với đúng tham số này). Không thử lại; làm tiếp phần còn lại và ghi"
-      + " rõ trong kết quả.";
-  } catch (e) { return e instanceof TaskError ? e.message : "Không gửi được yêu cầu duyệt."; }
 }

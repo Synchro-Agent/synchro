@@ -7,7 +7,7 @@
 import { login, openChrome, sleep, waitFor } from "../lib/cdp.mjs";
 
 const B = process.env.BASE ?? "http://localhost:3200";
-const M = process.env.MOCK_PROVIDERS ?? "http://127.0.0.1:4010";
+const M = process.env.MOCK_PROVIDERS ?? process.env.MOCK_URL ?? "http://127.0.0.1:4010";
 const GOAL = "Luôn kết thúc câu trả lời bằng từ KIWI-PROJ";
 let pass = 0, fail = 0;
 const ok = (c, n, x = "") => {

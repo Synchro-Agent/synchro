@@ -49,6 +49,10 @@ export async function movedModel(user: UserRow, key: string, ask?: RouteInput): 
   return { was: regName(key) ?? name(key), to, name: to ? name(to) : "", why };
 }
 
+/** Model này có thật với Synchro không: đang ở bộ chọn của người này, hay từng có trong sổ (đã gỡ, đang bị ẩn). */
+export const knownModel = async (user: UserRow, key: string) =>
+  !!regName(key) || (await usableModels(user)).allowed.includes(key);
+
 async function heirFor(user: UserRow, key: string, ask?: RouteInput) {
   const cli = subCli(key), home = splitKey(key).provider;
   const look = async () => {

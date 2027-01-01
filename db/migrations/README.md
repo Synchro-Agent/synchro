@@ -45,14 +45,24 @@ Một tệp mà mọi thứ nó khai đã có sẵn thì bộ chạy chỉ ghi `
   theo người dùng và hãng, để khởi động lại không mất số và không thử lại gói đang bị chặn.
 - `014_artifacts_gone.sql`: artifact người dùng đã xóa ở trang Artifacts trong khi đoạn chat vẫn còn (`artifacts_gone`),
   để mở đoạn chat không đưa nó trở lại.
-- `015_app_files.sql`: tệp của trang đưa lên web từ Levitate (`app_files`), mỗi lần cập nhật một bản.
-- `016_ship.columns.json`: trang nhiều tệp trong `apps` (`kind`, `rev`, `rev_at`, `entry`, `source`, `draft`: bản đang
+- `015_speech_owner.sql`: người tạo từng từ điển phát âm (`speech_dict_owner`) và khoản credit tạm giữ của phiên nói trực
+  tiếp, tính lại theo thời lượng khi đóng (`speech_holds`).
+- `016_task_hold.columns.json`: việc tự động ghim một gói mà hãng đã từ chối phiên đăng nhập (`tasks.hold`): số lần bị từ
+  chối, và việc đã tự tạm dừng vì thế để đăng nhập lại là chạy tiếp.
+- `017_ext_label.columns.json`: tên người dùng tự đặt cho một trình duyệt đã ghép nối (`browser_devices.label`); trống
+  thì dùng tên tiện ích tự báo.
+- `018_task_effort.columns.json`: mức nỗ lực riêng của một việc tự động (`tasks.effort`); trống là Tự động, mức theo độ khó
+  của việc như trong chat.
+- `019_task_send.columns.json`: việc tự động có được tự gửi ra ngoài không (`tasks.send`): 1 là được, 0 là phải chờ
+  người dùng duyệt từng lần; trống là việc có từ trước khi có lựa chọn này.
+- `020_user_prefs.sql`: lựa chọn hiển thị và giọng đọc theo tài khoản (`user_prefs`), mỗi lựa chọn một dòng. `at` là lúc
+  người dùng đổi, để bản đổi sau thắng; 0 là lựa chọn có sẵn trên máy từ trước, chỉ ghi khi tài khoản chưa có gì.
+- `021_app_files.sql`: tệp của trang đưa lên web từ Levitate (`app_files`), mỗi lần cập nhật một bản.
+- `022_ship.columns.json`: trang nhiều tệp trong `apps` (`kind`, `rev`, `rev_at`, `entry`, `source`, `draft`: bản đang
   xem trước chưa công khai, `blocked_at`: quản trị viên đã gỡ), hạn và số lượt xem của liên kết chia sẻ (`shares`), loại
   của báo cáo (`share_reports.kind`, trống là phiên chia sẻ).
-- `017_pr_watch.columns.json`: việc trông một pull request (`code_prs`): bình luận và nhận xét đã đọc tới đâu
+- `023_pr_watch.columns.json`: việc trông một pull request (`code_prs`): bình luận và nhận xét đã đọc tới đâu
   (`seen_issue`, `seen_line`, `seen_review`), số lượt sửa hỏng liền nhau (`fails`) và lúc thử lại
   (`retry_at`).
-- `018_ext_label.columns.json`: tên người dùng tự đặt cho một trình duyệt đã ghép nối (`browser_devices.label`); trống
-  thì dùng tên tiện ích tự báo.
-- `019_ship_hash.columns.json`: mã của danh sách tệp nguồn lúc đưa lên web (`apps.source_hash`), để biết dự án đã đổi
+- `024_ship_hash.columns.json`: mã của danh sách tệp nguồn lúc đưa lên web (`apps.source_hash`), để biết dự án đã đổi
   sau lần đó chưa; trống là không so được.

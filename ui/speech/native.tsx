@@ -1,89 +1,97 @@
 "use client";
-// Audio Native: trình phát nhúng vào website, đọc bài viết cho người xem bằng giọng ElevenLabs. Synchro gửi nội dung bài,
-// ElevenLabs chuyển thành giọng nói (vài phút) và trả mã nhúng; Synchro tự hỏi lại trạng thái tới khi sẵn sàng.
+// Nhúng web: trình phát đặt vào trang của người dùng, đọc bài viết bằng một giọng ElevenLabs. Gửi bài đi, nhận mã nhúng
+// ngay; tiếng sẵn sàng sau vài phút.
 import { useState } from "react";
-import * as I from "../icons";
 import { ColorField } from "../colorpick";
-import { MODEL_NOTE } from "../../shared/speech/data";
-import { ago, del, fmtNum, post, useItems, usePoll, usePlan, type Item, type Voice } from "./client";
-import { ErrBox, Field, Player, Select, Spin, VoiceAvatar, VoicePicker } from "./parts";
-import { Head, Wide } from "./shell";
+import { copySay } from "../copytext";
+import { useTextDraft } from "../formdraft";
+import { tf, tr, trc } from "../i18n";
+import { PhIcon } from "../phicon";
+import { ago, fmtNum, itemTitle, running, type Item } from "./client";
+import { priceFor, useModel, useVoiceBox } from "./choose";
+import { Field, H2, Row } from "./controls";
+import { Failed, Recent, sendJson, useJob } from "./made";
+import { player, usePlaying } from "./player";
+import { projectLane, useProjects } from "./projects";
+import { Paper } from "./script";
+import { In, Screen } from "./shell";
 import type { ToolProps } from "./view";
 
-export function NativeTool({ say, voice: shared }: ToolProps) {
-  const plan = usePlan();
-  const [title, setTitle] = useState("");
-  const [author, setAuthor] = useState("");
-  const [text, setText] = useState("");
-  const [voice, setVoice] = useState<Voice | null>(null);
-  const [pick, setPick] = useState(false);
-  const [model, setModel] = useState("");
-  const [fg, setFg] = useState("#111111");
-  const [bg, setBg] = useState("#ffffff");
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState("");
-  const [items, setItems] = useItems(["native"]);
-  const v = voice ?? shared;
-  // Hỏi lại trạng thái các trình phát đang chuyển giọng (cùng vòng hỏi với Lồng tiếng: một lần hỏi lỗi không làm dừng vòng hỏi).
-  usePoll(items, setItems, "native", 12_000);
-  const go = async () => {
-    setBusy(true); setErr("");
-    try {
-      const j = await post<{ item: Item }>("native", { title, author, text, voice: v?.id, voiceName: v?.name, model, textColor: fg, bgColor: bg });
-      setItems((l) => [j.item, ...(l ?? [])]); setText(""); setTitle(""); say("Đã gửi bài sang ElevenLabs, trình phát sẽ sẵn sàng sau vài phút");
-    } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
-  };
-  const remove = (it: Item) => { del("items", it.id).then(() => setItems((l) => l?.filter((x) => x.id !== it.id) ?? null)).catch((e: Error) => say(e.message)); };
-  const copy = (s: string) => navigator.clipboard?.writeText(s).then(() => say("Đã sao chép mã nhúng"));
+const INK = "#111111", PAPER = "#ffffff", MOST = 200_000;
+/** Đúng những gì người đọc web sẽ thấy: màu, tiêu đề và giọng đang chọn. */
+function Embed({ title, voice, src, ink = INK, paper = PAPER }: {
+  title: string; voice: string; src?: string | null; ink?: string; paper?: string;
+}) {
+  const on = usePlaying(src);
   return (
-    <Wide>
-      <Head tool="native" />
-      <div className="sp-two">
-        <div className="sp-card">
-          <Field label="Tiêu đề bài viết" htmlFor="an-t"><input id="an-t" className="sp-input" value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} placeholder="Ví dụ: 5 mẹo pha cà phê ngon tại nhà" /></Field>
-          <Field label="Tác giả" hint="Không bắt buộc" htmlFor="an-a"><input id="an-a" className="sp-input" value={author} maxLength={100} onChange={(e) => setAuthor(e.target.value)} /></Field>
-          <Field label="Nội dung bài viết" hint={`${fmtNum(text.length)} ký tự`} htmlFor="an-x"><textarea id="an-x" className="sp-input ta" rows={9} value={text} onChange={(e) => setText(e.target.value)} placeholder="Dán nội dung bài viết. Mỗi đoạn cách nhau một dòng trống." /></Field>
-          <div className="sp-two flat">
-            <Field label="Giọng đọc"><button className="sp-vbig" onClick={() => setPick(true)}><VoiceAvatar v={v} size={26} /><span><b data-notr>{v?.name ?? "Mặc định"}</b><small>{v?.lang || "Giọng trong tài khoản"}</small></span><I.Chevron size={14} /></button></Field>
-            <Select id="an-m" label="Model" value={model} options={[["", "Mặc định của ElevenLabs"], ...(plan?.tts ?? []).map((m) => [m.id, `${m.name}${MODEL_NOTE[m.id] ? ` · ${MODEL_NOTE[m.id]}` : ""}`] as [string, string])]} onChange={setModel} />
-          </div>
-          <div className="sp-colors">
-            <ColorField label="Màu chữ" value={fg} onChange={setFg} />
-            <ColorField label="Màu nền" value={bg} onChange={setBg} />
-          </div>
-          <Field label="Xem trước trình phát">
-            <div className="sp-anprev" style={{ color: fg, background: bg }}>
-              <span className="sp-anplay" style={{ background: fg, color: bg }}><I.Play size={12} /></span>
-              <span>{title ? <b data-notr>{title}</b> : <b>Nghe bài viết này</b>}<small>{v?.name ? `Giọng ${v.name}` : "Giọng AI"} · ElevenLabs</small></span>
-            </div>
-          </Field>
-          <div className="sp-gen"><span className="sp-muted">≈ {fmtNum(text.length)} credit</span><button className="btn dark sp-go" style={{ marginLeft: "auto" }} disabled={!text.trim() || busy} onClick={go}>{busy ? <Spin /> : <I.Sparkle size={16} />}{busy ? "Đang gửi…" : "Tạo trình phát"}</button></div>
-          <ErrBox msg={err} />
-        </div>
-        <div className="sp-card">
-          <div className="sp-card-h">Trình phát đã tạo</div>
-          {items === null && <div className="sp-empty"><Spin /></div>}
-          {items?.length === 0 && <div className="sp-empty">Mã nhúng của trình phát sẽ hiện ở đây để bạn sao chép.</div>}
-          {items?.map((it) => {
-            const m = it.meta as { status?: string; snippet?: string; audioUrl?: string | null; voiceName?: string; chars?: number };
-            return (
-              <div key={it.id} className="sp-proj">
-                <div className="sp-proj-t"><I.Globe size={16} /><b data-notr>{it.title}</b>
-                  <span className={`sp-pill ${m.status === "ready" ? "ok" : m.status === "failed" ? "bad" : ""}`}>{m.status === "ready" ? "Sẵn sàng" : m.status === "failed" ? "Lỗi" : "Đang chuyển giọng…"}</span>
-                  <span className="sp-muted">{ago(it.createdAt)}</span><button className="icon-btn" aria-label="Xóa" onClick={() => remove(it)}><I.Trash size={16} /></button></div>
-                {m.audioUrl && <Player src={m.audioUrl} label={it.title} />}
-                {m.snippet && (
-                  <div className="sp-code">
-                    <pre data-notr>{m.snippet}</pre>
-                    <button className="btn" onClick={() => copy(m.snippet!)}><I.Copy size={16} />Sao chép mã nhúng</button>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </div>
-      {pick && <VoicePicker value={v?.id} onPick={setVoice} onClose={() => setPick(false)} say={say} />}
-    </Wide>
+    <div className="sx-embed" style={{ ["--ink" as string]: ink, ["--paper" as string]: paper }}>
+      <button type="button" className="sx-play sm" disabled={!src}
+        aria-label={on ? tr("Tạm dừng") : tr("Nghe thử")}
+        onClick={() => player.toggle(src!, { title: title || voice, home: "hear" })}><PhIcon ph={on ? "pause" : "play"}
+          size={16} /></button>
+      <span className="grow"><b className="cut" data-notr={title ? true : undefined}>{title || "Nghe bài viết này"}</b>
+        <small className="cut" data-notr>{[voice, "ElevenLabs"].filter(Boolean).join(" · ")}</small></span>
+    </div>
   );
+}
+
+export function NativeTool({ say, go, voice, setVoice }: ToolProps) {
+  const all = useProjects("native", say), job = useJob("native", say), m = useModel("tts");
+  const [text, setText] = useTextDraft("native", ""), [title, setTitle] = useState(""),
+    [author, setAuthor] = useState("");
+  const [ink, setInk] = useState(INK), [paper, setPaper] = useState(PAPER);
+  const box = useVoiceBox({ label: tr("Giọng"), voice, onVoice: setVoice, note: m.note("voice"),
+    onCreate: () => go("create") });
+  const run = () => void job.run(async (signal) => {
+    const j = await sendJson<{ item: Item }>("native", { title, author, text, voice: voice?.id, voiceName: voice?.name,
+      model: m.id,
+      textColor: ink, bgColor: paper }, signal);
+    setText(""); setTitle(""); all.open(j.item);
+  });
+  const cur = all.cur;
+  if (cur) {
+    const d = cur.meta as { snippet?: string; audioUrl?: string | null; voiceName?: string; preview?: string;
+      status?: string };
+    const lane = projectLane(cur, { name: d.voiceName || tr("Giọng AI"),
+      note: tr("Mã dùng được ngay, tiếng có sau vài phút."),
+      fail: tr("ElevenLabs không đọc được bài này."), onDelete: () => all.remove(cur) });
+    return <Screen page={<In><h1 data-notr>{itemTitle(cur)}</h1><p className="sx-lead">{ago(cur.createdAt)}</p>
+      <div className="sx-col"><H2 right={d.snippet && <button type="button" className="sx-lk"
+        onClick={() => void copySay(d.snippet!, say, "Đã chép mã nhúng")}>
+        {trc("Chép", "Speech")}</button>}>{trc("Mã nhúng", "Speech")}</H2>
+      {d.snippet && <pre className="sx-code" data-notr>{d.snippet}</pre>}
+      <p className="sx-p">Dán mã này vào chỗ muốn hiện trình phát trên trang của bạn.</p></div>
+      <h2 className="sx-gap">Người đọc web thấy</h2>
+      <Embed title={itemTitle(cur)} voice={d.voiceName ?? ""} src={d.audioUrl} />
+      <p className="sx-next"><button type="button" className="sx-btn" onClick={all.close}>
+        <PhIcon ph="plus" size={16} />{trc("Bài khác", "Speech")}</button></p></In>}
+      deck={running(cur) || d.status === "failed" || d.audioUrl
+        ? { lanes: [{ ...lane, ...(d.audioUrl ? { src: d.audioUrl } : {}) }], active: lane.id, onActive: () => {} }
+        : null} />;
+  }
+  const cost = m.model?.cost, colours = ink === INK && paper === PAPER;
+  return <Screen
+    page={box.page || <In><h1>Bài viết đọc được trên web của bạn</h1>
+      <Paper value={text} onChange={setText} placeholder="Dán bài viết vào đây" label={trc("Bài viết", "Speech")}
+        fixed="md"
+        maxLength={MOST} />
+      <h2 className="sx-gap">Người đọc web thấy</h2><Embed title={title} voice={voice?.name ?? ""} src={voice?.preview}
+        ink={ink} paper={paper} />
+      {job.err && <Failed text={job.err} />}
+      {!text.trim() && <div className="sx-rec"><Recent kinds={["native"]} icon="browser"
+        onOpen={all.open} /></div>}</In>}
+    foot={!box.page && !!text && <><span className="grow" /><span className="mut num">
+      {tf("{n} ký tự", { n: fmtNum(text.length) })}</span>
+      <button type="button" className="sx-tb" onClick={() => setText("")}>{trc("Xóa hết", "Speech")}</button></>}
+    voice={box.bare ? null : voice} rack={box.bare ? null : <>{box.box}
+      <section><Field label={trc("Tiêu đề", "Speech")} value={title} onChange={setTitle} maxLength={200} />
+        <Field label={trc("Tác giả", "Speech")} value={author} onChange={setAuthor} maxLength={100} /></section>
+      <section>{m.row}<Row id="colour" label="Màu trình phát" value={colours ? "Mực trên giấy"
+        : trc("Tự chọn", "Speech")}>
+        <ColorField label={trc("Nền", "Speech")} value={paper} onChange={setPaper} /><ColorField label="Chữ và nút"
+          value={ink}
+          onChange={setInk} /></Row></section></>}
+    act={box.bare ? null : { label: trc("Tạo mã", "Speech"), icon: "browser", run, busy: job.busy,
+      disabled: !text.trim(),
+      price: text.trim() ? priceFor(cost, { chars: text.length }) : cost }} />;
 }

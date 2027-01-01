@@ -93,5 +93,8 @@ ok(r.ok && !r.stubbed.has("chat:1"), "mục vừa sửa (chưa lên máy chủ) 
 const st = C.stubOf({ id: 1, title: "t", msgs: [{}], pins: [1], pinned: true, project: 2 });
 ok(st.msgs.length === 0 && st.stub && st.title === "t" && st.pinned && st.project === 2 && !st.pins, "bản rút gọn còn đủ để hiện ở thanh bên");
 
+ok(C.pollGap(0) <= 5000 && C.pollGap(14 * 60_000) <= 5000, "đang có người dùng: hỏi vài giây một lần");
+ok(C.pollGap(16 * 60_000) >= 30_000, "để đó lâu: hỏi thưa lại");
+
 console.log(`\n${pass} đạt, ${fail} lỗi`);
 process.exit(fail ? 1 : 0);

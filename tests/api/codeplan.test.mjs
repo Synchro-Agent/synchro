@@ -31,6 +31,10 @@ const turn = async (model, text, sid, o = {}) => {
 };
 
 for (const cli of ["claude", "codex", "agy"]) await api("POST", `/api/engines/${cli}/logout`);
+// Bộ chạy trước có thể để tài khoản ở quyền "Tự sửa tệp": lệnh khi đó chờ người duyệt và bài này treo tới hết giờ.
+const prefs0 = (await api("GET", "/api/code/prefs")).j;
+await api("PATCH", "/api/code/prefs", { allowBypass: true, permMode: "auto" });
+
 console.log("1. Đăng nhập gói");
 await api("POST", "/api/engines/claude/login/start", {});
 ok((await api("POST", "/api/engines/claude/login/code", { code: await codeOf("claude") })).j?.state === "done", "Claude: đã đăng nhập gói");
@@ -68,5 +72,6 @@ const st = r.events.find((e) => e.t === "steer");
 ok(st?.text === "Thêm một tệp README nữa nhé" && r.events.indexOf(st) > r.events.findIndex((e) => e.t === "result") && /user_followup/.test(r.done?.text ?? ""), "tin nhắn thêm ghép vào kết quả công cụ, model đọc ngay ở bước kế tiếp (không ngắt việc)", JSON.stringify({ ev: r.events.map((e) => e.t), done: r.done?.text }).slice(0, 500));
 
 for (const cli of ["claude", "codex", "agy"]) await api("POST", `/api/engines/${cli}/logout`);
+if (prefs0) await api("PATCH", "/api/code/prefs", { allowBypass: prefs0.allowBypass, permMode: prefs0.permMode });
 console.log(`\nKết quả: ${pass} đạt, ${fail} lỗi`);
 process.exit(fail ? 1 : 0);

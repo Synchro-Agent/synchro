@@ -30,7 +30,7 @@ async function fakeServer(dir, css) {
   const own = A.publicUser(A.getUser(user.id));
   const me = { ...own, needsProfile: false, profile: { ...own.profile, fullName: "An", instructions: "" } };
   // me: tài khoản trả cho trang; bài kiểm sửa quyền của nó trước khi mở trang.
-  const S = { me, runs: [], uploads: [], asks: [], files: new Map(), holdUploads: false, contextError: "", lang: "vi",
+  const S = { me, runs: [], uploads: [], asks: [], files: new Map(), holdUploads: false, lang: "vi",
     // Nhóm Orchestra của tài khoản (/api/orchestra) và trình duyệt của Synchro (/api/browser).
     flows: [], browser: { available: false } };
   const frame = (event, data, id) => `${id !== undefined ? `id: ${id}\n` : ""}event: ${event}\ndata: ${s(data)}\n\n`;
@@ -142,7 +142,6 @@ async function fakeServer(dir, css) {
       return { queued: true, ...(S.steerLate ? { late: true } : {}) };
     }
     if (p === "/api/files/context") {
-      if (S.contextError) return { status: 500, error: S.contextError };
       return { blocks: j.ids.map((id) => ({ type: "text", text: `<file name="${j.names?.[id]}">nội dung</file>` })) };
     }
     if (p === "/api/files" && m === "POST") {

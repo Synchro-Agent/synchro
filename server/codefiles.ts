@@ -1,14 +1,13 @@
 // Tệp trong thư mục của phiên Levitate: đọc kèm mã băm, ghi không đè lên bản mà người khác vừa sửa, tìm theo tên trong
-// cả cây, tạo / đổi tên không ghi đè, tải lên và tải về. Phần chạy trong workspace là một đoạn node gửi kèm lệnh (không
+// cả cây, tạo / đổi tên không ghi đè, tải về (tải lên: server/wsupload.ts). Phần chạy trong workspace là một đoạn node gửi kèm lệnh (không
 // nằm trong image của container), nên máy chủ mới dùng được ngay với container cũ.
 import "server-only";
 import { gunzipSync } from "node:zlib";
 import { AuthError } from "./authstore";
-import { cleanPath, exec, putFile } from "./workspace";
+import { cleanPath, exec } from "./workspace";
 
 const READ_MAX = 2_000_000;
 export const WRITE_MAX = 5_000_000;
-export const UPLOAD_MAX = 100 * 1048576;
 const FIND_MAX = 300;
 // Một lần đọc khi tải về: dưới giới hạn 2 MB mỗi câu trả lời của dịch vụ workspace, kể cả khi đã mã hóa base64.
 const CHUNK = 1_350_000;
@@ -216,23 +215,6 @@ export function untagFile(u: string, d: string, path: unknown, values: unknown) 
   return run<{ ok: true }>(u, d, ["untag", own(path)], JSON.stringify(Object.fromEntries(v)));
 }
 
-/** Tải lên: tên đã có thì thêm số vào sau, không đè lên tệp của người dùng. */
-export async function uploadFile(u: string, d: string, dir: unknown, name: string, buf: Buffer): Promise<string> {
-  if (buf.length > UPLOAD_MAX) throw new AuthError("Tệp quá lớn (tối đa 100 MB).", 413);
-  const clean = cleanPath(name), at = clean.lastIndexOf("/") + 1, dot = clean.lastIndexOf(".");
-  const cut = dot > at ? dot : clean.length;
-  for (let i = 1; i <= 50; i++) {
-    const p = own(`${cleanPath(dir)}/${i === 1 ? clean : `${clean.slice(0, cut)} (${i})${clean.slice(cut)}`}`);
-    const free = await newPath(u, d, p, false).then(() => true, (e: AuthError) => {
-      if (e.message === "Tên này đã có") return false;
-      throw e;
-    });
-    if (!free) continue;
-    await putFile(u, d, p, buf);
-    return p;
-  }
-  throw new AuthError("Đã có quá nhiều tệp trùng tên này.", 409);
-}
 /** Tải về theo từng khúc, không giữ cả tệp trong bộ nhớ máy chủ. */
 export async function downloadFile(u: string, d: string, path: unknown) {
   const p = own(path);

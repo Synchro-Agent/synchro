@@ -265,6 +265,19 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
     read();
   };
 
+  // Tệp thả ra ngoài ô soạn cũng vào ô soạn. Không ai nhận thì trình duyệt rời trang để mở chính tệp đó, mất bản nháp.
+  const dropped = useRef(a.onDrop); dropped.current = a.onDrop;
+  useEffect(() => {
+    const over = (e: DragEvent) => { if (e.dataTransfer?.types.includes("Files")) e.preventDefault(); };
+    const drop = (e: DragEvent) => {
+      const d = e.dataTransfer;
+      if (e.defaultPrevented || !d?.types.includes("Files")) return;
+      void dropped.current({ preventDefault: () => e.preventDefault(), dataTransfer: d });
+    };
+    window.addEventListener("dragover", over); window.addEventListener("drop", drop);
+    return () => { window.removeEventListener("dragover", over); window.removeEventListener("drop", drop); };
+  }, []);
+
   // Ước lượng ngữ cảnh của phiên: lịch sử, tệp ngữ cảnh đang bật, lời nhắc hệ thống (công cụ khi có workspace), bản
   // nháp.
   const tok = countTokens;

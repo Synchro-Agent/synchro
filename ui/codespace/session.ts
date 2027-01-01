@@ -514,7 +514,7 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi, onMac 
       let reply: string, skills: string[] = [];
       try {
         if (cur.files?.length) {
-          const fc = await fileContext(cur.files.map((f) => f.name), cur.user);
+          const fc = await fileContext(cur.files.map((f) => f.name));
           patchNode(id, (n) => ({ ...n, files: n.files?.map((f) => ({ ...f, id: getStatus(f.name)?.id ?? f.id })) }));
           if (fc.errors.length) say(fc.errors[0]);
           const last = messages[messages.length - 1];

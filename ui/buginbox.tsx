@@ -15,6 +15,7 @@ import { fmtSize } from "./fileicon";
 import { BUGS_CHANGED } from "./bugnav";
 import { catText, Gallery, markdownOf, sevText, StatusPill, statusText, TechList, when } from "./bugview";
 import { SettingsSkeleton } from "./skeleton";
+import { useFitPlaceholder } from "./phfit";
 import { Spinner } from "./spinner";
 import {
   BUG_CATEGORIES, BUG_LIMITS, BUG_SEVERITIES, BUG_STATUSES, type BugReport, type BugStatus,
@@ -25,6 +26,14 @@ type Page = {
   reports: Row[]; total: number; page: number; per: number; counts: Record<BugStatus, number>; unread: number;
 };
 const changed = () => window.dispatchEvent(new Event(BUGS_CHANGED));
+
+/** Thành phần riêng để chữ gợi ý đo được ô ngay khi ô hiện ra (hộp thư chờ tải xong mới có ô này). */
+function Find({ q, setQ }: { q: string; setQ: (q: string) => void }) {
+  const box = useRef<HTMLInputElement>(null);
+  const ph = useFitPlaceholder(box, ["Tìm theo tiêu đề, nội dung, người gửi", "Tìm báo lỗi"]);
+  return <div className="s-search"><I.Search size={16} /><input ref={box} value={q}
+    onChange={(e) => setQ(e.target.value)} placeholder={tr(ph)} aria-label={tr("Tìm báo lỗi")} /></div>;
+}
 
 export function BugInbox() {
   const [status, setStatus] = useState<BugStatus | "">("");
@@ -72,8 +81,7 @@ export function BugInbox() {
         ))}
       </div>
       <div className="bi-bar">
-        <div className="s-search"><I.Search size={16} /><input value={q} onChange={(e) => setQ(e.target.value)}
-          placeholder={tr("Tìm theo tiêu đề, nội dung, người gửi")} aria-label={tr("Tìm báo lỗi")} /></div>
+        <Find q={q} setQ={setQ} />
         <Dropdown size="sm" minWidth={150} value={cat} onChange={setCat} label={trc("Loại lỗi", "báo lỗi")}
           options={[["", trc("Mọi loại", "báo lỗi")] as const,
             ...BUG_CATEGORIES.map((c) => [c, catText(c)] as const)]} />

@@ -43,6 +43,7 @@ import { partialDeck, type PartialDeck } from "../shared/deckpartial";
 import { SaveStyleItem } from "./designstyleui";
 import { Spinner } from "./spinner";
 import { useCascade } from "./cascade";
+import { copySay } from "./copytext";
 export { deckExport, H2I, isDeck, libUrls };
 
 // Cầu nối trong artifact: window.synchro.complete (và window.claude.complete cho artifact viết theo Claude),
@@ -85,6 +86,8 @@ addEventListener("mouseover",function(e){if(e.target===hl)return;if(!pk&&!(e.alt
 addEventListener("click",function(e){var el=e.target,L=at(el);if(!pk&&!(e.altKey&&L))return;e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();if(el===document.body||el===document.documentElement)return;if(hl&&!pk)hl.style.display="none";
 post({t:"picked",sel:where(el),tag:el.tagName.toLowerCase(),text:String(el.innerText||el.textContent||"").replace(/\\s+/g," ").trim().slice(0,200),html:el.outerHTML.replace(/\\s+data-sx-loc="[^"]*"/g,"").replace(/(data:[\\w\\/+.-]+;base64,)[A-Za-z0-9+\\/=]{40,}/g,"$1…").slice(0,1500),loc:L?L.getAttribute("data-sx-loc"):""})},true);
 addEventListener("keydown",function(e){if(pk&&e.key==="Escape"){e.preventDefault();post({t:"picked",cancel:true})}},true);
+// Esc mà trang không dùng tới: báo ra ngoài, không thì con trỏ đang ở trong khung là phím này chết.
+addEventListener("keydown",function(e){if(e.key==="Escape"&&!pk)setTimeout(function(){if(!e.defaultPrevented)post({t:"esc"})},0)});
 addEventListener("error",function(e){post({t:"error",message:String(e.message||(e.error&&e.error.message)||"Lỗi không rõ"),line:e.lineno||0})});
 addEventListener("unhandledrejection",function(e){var r=e.reason;post({t:"error",message:String(r&&r.message||r)})});
 var last=0;function h(f){var v=Math.ceil(Math.max(document.documentElement.scrollHeight,document.body?document.body.scrollHeight:0));if(f||v!==last){last=v;post({t:"height",h:v})}}
@@ -237,6 +240,12 @@ export function ArtifactFrame({ type, content, ai, onError, onHeight, title, cla
       if (!d || d.__synchro !== ch) return;
       if (d.t === "ready") tellTheme(); // giao diện đổi trong lúc khung còn đang tải
       if (d.t === "height" && typeof d.h === "number") cb.current.onHeight?.(d.h);
+      // Coi như Esc bấm ngay trong Synchro: thu nhỏ, đóng hộp, thoát trình chiếu chạy đúng luật sẵn có. Chỉ nhận khi con
+      // trỏ thật sự đang ở trong khung, để mã của trang không tự bấm hộ.
+      else if (d.t === "esc") {
+        if (document.activeElement === ref.current)
+          ref.current?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+      }
       else if (d.t === "slides" || d.t === "png" || d.t === "pptx" || d.t === "pptx-step" || d.t === "ready" || d.t === "picked") cb.current.onMsg?.(d as FrameMsg);
       else if (d.t === "error") cb.current.onError?.(String(d.message ?? "").slice(0, 500));
       else void answerFrame(d, w, ch, cb.current);
@@ -285,18 +294,23 @@ export function D2Svg({ code, onError, onSvg }: { code: string; onError?: (m: st
   const dark = isDark(), key = `${dark ? 1 : 0}:${code}`;
   const [svg, setSvg] = useState(d2Cache.get(key) ?? "");
   const [err, setErr] = useState("");
+  // Máy chủ không có trình vẽ: không phải lỗi của sơ đồ, nên không báo lỗi để model sửa; cho đọc mã của sơ đồ.
+  const [off, setOff] = useState(false);
   useEffect(() => {
     let on = true;
     const hit = d2Cache.get(key);
     if (hit) { setSvg(hit); onSvg?.(hit); return; }
-    setSvg(""); setErr("");
+    setSvg(""); setErr(""); setOff(false);
     fetch("/api/d2", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code, dark, ...(d2Share ? { share: d2Share } : {}) }) })
-      .then((r) => r.json()).then((j: { svg?: string; error?: string }) => {
+      .then((r) => r.json()).then((j: { svg?: string; error?: string; off?: boolean }) => {
         if (!on) return;
+        if (j.off) { setOff(true); return; }
         if (j.svg) { d2Keep(key, j.svg); setSvg(j.svg); onSvg?.(j.svg); } else { const m = j.error ? tr(j.error) : tr("Không vẽ được sơ đồ"); setErr(m); onError?.(m); }
       }).catch(() => { if (on) { const m = tr("Mất kết nối khi vẽ sơ đồ"); setErr(m); onError?.(m); } });
     return () => { on = false; };
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (off) return <div className="art-d2-src"><p className="art-err-inline">{tr("Chưa vẽ được sơ đồ này lúc này. Mã của sơ đồ:")}</p>
+    <pre>{code}</pre></div>;
   if (err) return <div className="art-err-inline">{tr("Không vẽ được sơ đồ")}: {err}</div>;
   // SVG của D2 chỉ có viewBox: không đặt cỡ thì ảnh giãn hết bề ngang, sơ đồ bốn khối thành chữ 30px. Hiện đúng cỡ thật, chỉ co lại khi khung hẹp hơn.
   const vb = /viewBox="[-\d.]+[ ,]+[-\d.]+[ ,]+([\d.]+)[ ,]+([\d.]+)"/.exec(svg);
@@ -437,7 +451,9 @@ function DeckFitFrame({ art, ai, slide = 0 }: { art: DeckArt; ai: boolean; slide
   const style = useDeckFit(box);
   return <div className="deck-fit" ref={box}><ArtifactFrame type="html" content={art.content} ai={ai} title={art.title} className="deck-frame" deck={{ fixed: slide }} style={style} /></div>;
 }
-function DeckView({ art, ai, onError, onMsg, ctl, store, loc, start, onUp }: { art: ArtVersion; ai: boolean; onError: (m: string) => void; onMsg: (d: FrameMsg) => void; ctl: (s: FrameSend) => void; store?: StoreRef; loc?: boolean;
+export function DeckView({ art, ai, onError, onMsg, ctl, store, loc, start, onUp }: {
+  art: DeckArt; ai: boolean; onError?: (m: string) => void; onMsg?: (d: FrameMsg) => void; ctl?: (s: FrameSend) => void;
+  store?: StoreRef; loc?: boolean;
   /** Slide người dùng đang xem lúc bộ slide còn đang viết: mở đúng slide đó. */
   start?: React.RefObject<number>;
   /** Khung đã vẽ xong và đang đứng ở slide của start. */
@@ -449,6 +465,8 @@ function DeckView({ art, ai, onError, onMsg, ctl, store, loc, start, onUp }: { a
   const frame = useRef<HTMLIFrameElement | null>(null);
   const stage = useRef<HTMLDivElement>(null);
   const thumbs = useRef<HTMLDivElement>(null);
+  // Lệnh gửi vào từng ảnh thu nhỏ: thử phong cách thì cả dải cùng đổi.
+  const small = useRef<FrameSend[]>([]);
   // Slide vừa yêu cầu mà khung chưa báo lại: bấm mũi tên nhanh thì mỗi lần bấm đi tiếp từ slide đã yêu cầu, không đứng lại ở slide khung báo lần trước.
   // Chỉ tin trong 1,5 giây (khung không báo lại, vd. bản trình bày đổi số slide, thì thôi chờ).
   const want = useRef<{ i: number; at: number } | null>(null);
@@ -468,22 +486,36 @@ function DeckView({ art, ai, onError, onMsg, ctl, store, loc, start, onUp }: { a
     const f = () => { const on = document.fullscreenElement === stage.current; setFull(on); send.current?.({ t: "present", on }); if (on) setTimeout(() => frame.current?.focus(), 50); };
     document.addEventListener("fullscreenchange", f); return () => document.removeEventListener("fullscreenchange", f);
   }, []);
+  // Safari trên iPhone không cho một phần của trang chiếm cả màn hình: phủ khung slide lên hết cửa sổ thay cho nó.
+  const [cover, setCover] = useState(false);
+  const present = (on: boolean) => { setCover(on); setFull(on); send.current?.({ t: "present", on }); if (on) frame.current?.focus(); };
+  const play = () => {
+    const el = stage.current;
+    if (!el?.requestFullscreen) return present(true);
+    el.requestFullscreen().catch((e) => { console.warn("[deck] trình duyệt không cho mở toàn màn hình", e); present(true); });
+  };
   useEffect(() => {
     if (!full) return;
     const k = (e: KeyboardEvent) => {
+      if (cover && e.key === "Escape") { e.preventDefault(); e.stopPropagation(); present(false); return; }
       if (["ArrowRight", "ArrowDown", "PageDown", " "].includes(e.key)) { e.preventDefault(); step(1); }
       else if (["ArrowLeft", "ArrowUp", "PageUp"].includes(e.key)) { e.preventDefault(); step(-1); }
     };
-    addEventListener("keydown", k); return () => removeEventListener("keydown", k);
-  }, [full, st]); // eslint-disable-line react-hooks/exhaustive-deps
+    addEventListener("keydown", k, true); return () => removeEventListener("keydown", k, true);
+  }, [full, cover, st]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { thumbs.current?.querySelector(".deck-th.on")?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" }); }, [st.cur]);
   return (
     <div className="deck">
-      <div className="deck-stage" ref={stage}>
+      <div className={`deck-stage${cover ? " cover" : ""}`} ref={stage}>
         <ArtifactFrame type="html" content={art.content} ai={ai} title={art.title} className="deck-frame" deck={{ fixed: null }} onError={onError} store={store} loc={loc}
           style={fit}
-          onMsg={(d) => { if (d.t === "slides") { const cur = Number(d.cur) || 0; if (want.current?.i === cur) want.current = null; setSt({ n: Number(d.n) || 0, cur }); } else onMsg(d); }}
-          ctl={(s, el) => { send.current = s; frame.current = el; ctl(s); }} />
+          onMsg={(d) => { if (d.t === "slides") { const cur = Number(d.cur) || 0; if (want.current?.i === cur) want.current = null; setSt({ n: Number(d.n) || 0, cur }); } else onMsg?.(d); }}
+          ctl={(s, el) => {
+            send.current = s; frame.current = el;
+            ctl?.((m) => { s(m); if (m.t === "preset") small.current.forEach((f) => f(m)); });
+          }} />
+        {cover && <button type="button" className="icon-btn deck-x" onClick={() => present(false)} aria-label="Thoát trình chiếu">
+          <I.X size={18} /></button>}
         {full && st.n > 1 && <div className="deck-hud">{st.cur + 1} / {st.n}</div>}
       </div>
       {st.n > 1 && <>
@@ -492,12 +524,13 @@ function DeckView({ art, ai, onError, onMsg, ctl, store, loc, start, onUp }: { a
           <span className="deck-count">{tr("Slide")} {st.cur + 1} / {st.n}</span>
           <button type="button" className="icon-btn" disabled={st.cur >= st.n - 1} onClick={() => step(1)} aria-label="Slide sau"><I.ChevronR size={16} /></button>
           <span style={{ flex: 1 }} />
-          <button className="btn deck-play" onClick={() => stage.current?.requestFullscreen?.().catch(() => {})}><I.Play size={14} />{tr("Trình chiếu")}</button>
+          <button className="btn deck-play" onClick={play}><I.Play size={14} />{tr("Trình chiếu")}</button>
         </div>
         <div className="deck-thumbs" ref={thumbs}>
           {Array.from({ length: Math.min(st.n, 40) }, (_, k) => (
             <button key={k} className={`deck-th ${k === st.cur ? "on" : ""}`} onClick={() => go(k)} aria-label={`Slide ${k + 1}`}>
-              <span className="deck-th-in"><ArtifactFrame type="html" content={art.content} ai={false} title="" deck={{ fixed: k }} className="deck-th-frame" /></span>
+              <span className="deck-th-in"><ArtifactFrame type="html" content={art.content} ai={false} title="" deck={{ fixed: k }} className="deck-th-frame"
+                ctl={(s) => { small.current[k] = s; }} /></span>
               <em>{k + 1}</em>
             </button>
           ))}
@@ -581,15 +614,17 @@ export function VbhcView({ content, title, onError }: { content: string; title: 
   const r = useMemo(() => parseVbhc(content), [content]);
   const box = useRef<HTMLDivElement>(null);
   // Trang A4 rộng 210 mm (~794 px): khung xem hẹp hơn thì thu nhỏ trang cho vừa (bản in vẫn đúng khổ).
+  // Thu nhỏ bằng CSS, không viết lại trang: đổi srcDoc của một khung vừa nạp thì Chrome có lúc để khung trắng.
   const [zoom, setZoom] = useState(1);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = box.current; if (!el) return;
     const f = () => setZoom(Math.min(1, Math.round(((el.clientWidth - 24) / 794) * 100) / 100));
     f(); const ro = new ResizeObserver(f); ro.observe(el); return () => ro.disconnect();
   }, []);
   useEffect(() => { if (r.error) onError?.(r.error); }, [r.error]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!r.spec) return <div className="art-err-inline">{tr("Văn bản chưa đúng định dạng")}: {r.error}</div>;
-  return <div ref={box} className="vbhc-box"><iframe className="art-frame vbhc-frame" title={title} srcDoc={vbhcHtml(r.spec, title, zoom)} sandbox="" /></div>;
+  return <div ref={box} className="vbhc-box"><iframe className="art-frame vbhc-frame" title={title} srcDoc={vbhcHtml(r.spec, title)} sandbox=""
+    style={{ width: `${100 / zoom}%`, height: `${100 / zoom}%`, transform: `scale(${zoom})` }} /></div>;
 }
 // In một trang HTML hoàn chỉnh qua khung ẩn (hộp thoại in của trình duyệt có "Lưu thành PDF").
 function printDoc(html: string) {
@@ -709,13 +744,16 @@ export function ArtifactPanel({
     const k = (e: KeyboardEvent) => { if (e.key === "Escape" && expanded) setExpanded(false); };
     addEventListener("keydown", k); return () => removeEventListener("keydown", k);
   }, [expanded, setExpanded]);
-  const copy = () => { navigator.clipboard?.writeText(art.content); setCopied(true); say(tr("Đã sao chép nội dung artifact")); setTimeout(() => setCopied(false), 1500); };
+  const copy = () => { 
+    void copySay(art.content, say, tr("Đã sao chép nội dung artifact"))
+      .then((v) => { setCopied(v); setTimeout(() => setCopied(false), 1500); });
+  };
   const name = baseName(art);
   const done = (n: string) => say(`${tr("Đã tải")} ${n}`);
   const source = async () => {
     const n = artFileName(art), content = await embedGenerated(art.content);
     // SVG đứng một mình: phông nhúng sẵn, chữ logo thành nét (artfonts.ts svgDownload).
-    const file = art.type === "html" ? htmlExport(content, location.origin)
+    const file = art.type === "html" ? htmlExport(content, location.origin, isDark())
       : art.type === "svg" ? await svgDownload(content, location.origin) : content;
     const mime = art.type === "html" ? "text/html" : art.type === "svg" ? "image/svg+xml" : "text/plain";
     saveBlob(new Blob([file], { type: mime }), n); done(n);
@@ -795,12 +833,12 @@ Yêu cầu: ${req.trim()}`);
   if (deck) {
     items.push({ label: "PDF", sub: "Mỗi slide một trang (chọn Lưu thành PDF)", run: pdfFrame });
     items.push({ label: "PowerPoint (.pptx)", sub: "Chữ sửa được, hình giữ nguyên", run: pptxFrame });
-    items.push({ label: "HTML", sub: "Trình chiếu bằng trình duyệt", run: async () => { const n = artFileName(art); saveBlob(new Blob([deckExport(await embedGenerated(art.content), location.origin)], { type: "text/html" }), n); done(n); } }, { label: "PNG", sub: "Ảnh slide đang xem", run: () => pngFrame() });
+    items.push({ label: "HTML", sub: "Trình chiếu bằng trình duyệt", run: async () => { const n = artFileName(art); saveBlob(new Blob([deckExport(await embedGenerated(art.content), location.origin, isDark())], { type: "text/html" }), n); done(n); } }, { label: "PNG", sub: "Ảnh slide đang xem", run: () => pngFrame() });
   } else if (art.type === "html") items.push({ label: "HTML", sub: "Trang web chạy được", run: source }, { label: "PDF", sub: "Chọn Lưu thành PDF khi in", run: pdfFrame }, { label: "PNG", sub: frame ? "Ảnh đúng khung" : "Ảnh toàn trang", run: () => pngFrame() }, ...png3x);
   else if (art.type === "react") items.push({ label: "HTML",
     sub: "Mở bằng trình duyệt, không cần cài gì", run: async () => {
     const n = `${name}.html`, src = await embedGenerated(art.content);
-    const page = buildDoc("react", src, location.origin, "export", null, undefined, art.title);
+    const page = buildDoc("react", src, location.origin, "export", isDark(), undefined, art.title);
     saveBlob(new Blob([page], { type: "text/html" }), n); done(n);
   } },
     { label: "JSX", sub: "Mã nguồn React", run: source }, { label: "PNG", sub: "Ảnh giao diện", run: () => pngFrame() }, ...png3x, { label: "PDF", sub: "Chọn Lưu thành PDF khi in", run: pdfFrame });
@@ -874,11 +912,13 @@ Yêu cầu: ${req.trim()}`);
           {runnable && !partial && art.type !== "markdown" && art.type !== "mermaid" && art.type !== "d2" && !showCode && <button className="icon-btn" onClick={() => setReload((x) => x + 1)} aria-label="Chạy lại" data-tip="Chạy lại"><I.Retry size={16} /></button>}
           <button className="icon-btn" onClick={copy} aria-label="Sao chép" data-tip="Sao chép">{copied ? <I.M icon="Check" size={16} /> : <I.M icon="Copy" size={16} />}</button>
           {/* Nút xuất bản / Tải về chỉ dùng được khi artifact viết xong, nhưng giữ sẵn chỗ (ẩn, không bấm được) từ đầu: trước đây chúng hiện ra
-              bên phải Chỉ và sửa / Chạy lại / Sao chép lúc artifact xong nên ba nút này nhảy ngang 32px ngay dưới con trỏ (nhóm canh phải). */}
-          <span className={`art-slot${art.complete ? "" : " wait"}`} inert={!art.complete} aria-hidden={art.complete ? undefined : true}>
+              bên phải Chỉ và sửa / Chạy lại / Sao chép lúc artifact xong nên ba nút này nhảy ngang 32px ngay dưới con trỏ (nhóm canh phải).
+              Bị dừng giữa chừng thì chúng không bao giờ hiện: không giữ chỗ nữa, nút Sao chép về sát các nút của khung. */}
+          {(art.complete || live) && <span className={`art-slot${art.complete ? "" : " wait"}`} inert={!art.complete}
+            aria-hidden={art.complete ? undefined : true}>
             {extra?.(art)}
             <DownloadMenu items={items} say={say} note={pptxStep ? `PowerPoint ${pptxStep}` : ""} />
-          </span>
+          </span>}
         </div>}
         <button className="icon-btn art-full-b" onClick={() => setExpanded(!expanded)}
           aria-label={expanded ? "Thu nhỏ" : "Toàn màn hình"} data-tip={expanded ? "Thu nhỏ" : "Toàn màn hình"}>
@@ -964,14 +1004,17 @@ function Thumb({ a }: { a: Summary }) {
     io.observe(el); return () => io.disconnect();
   }, []);
   const live = a.type === "html" || a.type === "svg" || a.type === "react";
+  // Văn bản hành chính là JSON: bị cắt giữa chừng thì không đọc được, nên cũng cần bản đầy đủ.
+  const whole = live || a.type === "vbhc";
   useEffect(() => {
-    if (!vis || !live || a.full !== false) return;
+    if (!vis || !whole || a.full !== false) return;
     let on = true;
     fetch(`/api/artifacts/${encodeURIComponent(a.id)}?latest=1`).then((r) => (r.ok ? r.json() : null)).then((j) => { if (on) setDoc(typeof j?.content === "string" ? j.content : a.preview); }).catch(() => { if (on) setDoc(a.preview); });
     return () => { on = false; };
-  }, [vis, live, a.full, a.id, a.preview]);
+  }, [vis, whole, a.full, a.id, a.preview]);
   const content = a.full === false ? doc : a.preview;
-  const vb = a.type === "vbhc" ? parseVbhc(a.preview).spec : null;
+  const vb = a.type === "vbhc" && content ? parseVbhc(content).spec : null;
+  const waiting = whole && content === null;
   const framed = vis && (!!vb || (live && content !== null));
   useEffect(() => {
     const el = ref.current; if (!el || !framed) return;
@@ -981,10 +1024,11 @@ function Thumb({ a }: { a: Summary }) {
   }, [framed]);
   // inert: ảnh thu nhỏ chỉ để nhìn. Từng là các điểm dừng Tab vô hình (nút sắp xếp bảng, nút trong khung HTML) nằm giữa thẻ và nút Xóa.
   return (
-    <div className={`art-thumb t-${a.type}${(vb || live) && !ok ? " wait" : ""}`} ref={ref} inert aria-hidden="true">
+    <div className={`art-thumb t-${a.type}${(vb || live || waiting) && !ok ? " wait" : ""}`} ref={ref} inert aria-hidden="true">
       {vb ? (vis && <div className="art-thumb-scale"><iframe className="art-thumb-frame" title={a.title} srcDoc={vbhcHtml(vb, a.title)} sandbox="" /></div>)
         : deckOf(a) ? (vis && content !== null && <DeckFitFrame art={{ content, title: a.title }} ai={false} />)
         : live ? (vis && content !== null && <div className="art-thumb-scale"><ArtifactFrame type={a.type} content={content} ai={false} title={a.title} className="art-thumb-frame" /></div>)
+        : waiting ? null
         : a.type === "markdown" ? <div className="art-thumb-doc mdx"><Markdown text={a.preview.split("\n").slice(0, 24).join("\n")} say={() => {}} /></div>
         : <pre>{a.preview.split("\n").slice(0, 14).join("\n")}</pre>}
       <span className="art-thumb-shade" />
@@ -992,7 +1036,7 @@ function Thumb({ a }: { a: Summary }) {
   );
 }
 
-export function ArtifactsGallery({ tab, q, ai, say, onOpenChat, onUse, refreshKey, hint }: { tab: number; q: string; ai: boolean; say: (m: string) => void; onOpenChat: (conv: string) => boolean;
+export function ArtifactsGallery({ q, ai, say, onOpenChat, onUse, refreshKey, hint }: { q: string; ai: boolean; say: (m: string) => void; onOpenChat: (conv: string) => boolean;
   /** Nút chính ở chân hộp xem: đưa artifact này vào nơi đang mở bộ sưu tập. */
   onUse?: { label: string; run: (id: string) => void }; refreshKey?: number;
   /** Lời chỉ đường khi chưa có artifact nào, cho nơi không có hàng mẫu ở trên. */
@@ -1031,10 +1075,10 @@ export function ArtifactsGallery({ tab, q, ai, say, onOpenChat, onUse, refreshKe
     if (r?.ok) { setList((l) => l?.filter((x) => x.id !== id) ?? null); setOpen((o) => (o?.id === id ? null : o)); say(tr("Đã xóa artifact")); }
     else say(tr("Chưa xóa được artifact. Hãy thử lại."));
   });
-  const shown = (list ?? []).filter((a) => !q || fold(a.title).includes(fold(q)));
+  const shown = (list ?? []).filter((a) => fold(a.title).includes(fold(q.trim())));
   // Chọn hàng loạt: xóa nhiều artifact cùng lúc.
   const bk = useBulk(shown, (a) => a.id);
-  const pg = usePage(shown, 24, `${tab}|${q}`);
+  const pg = usePage(shown, 24, q);
   const acts: BulkAct<Summary>[] = [
     { id: "del", label: tr("Xóa"), icon: <I.Trash size={16} />, danger: true,
       confirm: (l) => ({ title: `${tr("Xóa")} ${l.length} artifact?`, text: tr("Mọi phiên bản của các artifact này sẽ bị xóa, không hoàn tác được."), ok: tr("Xóa") }),

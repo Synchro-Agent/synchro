@@ -15,8 +15,17 @@ const PERSIST = /(^|[^a-z])(tu (gio|nay|bay gio|lan nay)|lan sau|ve sau|sau nay|
 // So trên chữ có dấu: bỏ dấu thì "dùng" và "đừng" trùng nhau.
 const RULE = /(^|[\s,.!;:(])(hãy|đừng|không được|phải luôn|chỉ được|ưu tiên|please always|don't|do not|always use|never use|only use)(?=[\s,.!;:)]|$)/u;
 const isRule = (t: string) => RULE.test(t.toLowerCase()) && !/\?\s*$/.test(t);
-const STOP = new Set("tu gio nay bay lan sau ve moi nao cung luon nho la rang giup nhe nha nhen hay dung bao khong duoc phai chi cho toi minh ban em anh chi the thi va voi cua de se da dang mot nhung cac khi nay do ay nua roi la always never from now next time every please the a an to and of for in on with my me you your use only do not dont be is are going forward".split(" "));
-const words = (s: string) => fold(s).split(/[^a-z0-9]+/).filter((w) => w.length > 1 && !STOP.has(w));
+// Từ đệm, còn dấu: "bao giờ" là từ đệm nhưng "báo cáo" thì không, bỏ dấu rồi mới so là mất chữ "báo".
+const FILLER = ("từ giờ nay bây lần sau về mỗi mọi nào cũng luôn nhớ là rằng giúp nhé nhe nha nhen hãy đừng bao không "
+  + "được phải chỉ cho tôi mình bạn em anh chị thế thì và với của để sẽ đã đang một những các khi này đó ấy nữa rồi always never from now next time every "
+  + "please the a an to and of for in on with my me you your use only do not dont be is are going forward").split(" ");
+const STOP = new Set(FILLER), STOP_BARE = new Set(FILLER.map(fold));
+const words = (s: string) => {
+  const t = s.normalize("NFC").toLowerCase();
+  // Câu gõ không dấu thì chỉ còn cách so không dấu.
+  const stop = fold(t) === t ? STOP_BARE : STOP;
+  return t.split(/[^\p{L}\p{N}]+/u).filter((w) => !stop.has(w)).map(fold).filter((w) => /^[a-z0-9]{2,}$/.test(w));
+};
 const similar = (a: string[], b: string[]) => {
   if (!a.length || !b.length) return 0;
   const B = new Set(b); const n = a.filter((w) => B.has(w)).length;

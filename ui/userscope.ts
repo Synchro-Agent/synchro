@@ -1,6 +1,8 @@
 // Dữ liệu lưu trong trình duyệt được tách theo tài khoản: mọi khóa localStorage của app mang tiền tố
 // "u:<userId>:", nên hai tài khoản dùng chung một trình duyệt không thấy chat, dự án, ảnh đại diện… của nhau.
-// Vài khóa là cài đặt của cả trình duyệt (giao diện sáng/tối, ngôn ngữ) thì dùng chung.
+// Giao diện sáng/tối và ngôn ngữ dùng khóa chung vì trang cần chúng trước khi biết ai đăng nhập; ui/prefsync.ts đổi hai
+// khóa đó theo người đang dùng.
+import { PREF_KEYS } from "../shared/accountprefs";
 import { dbName } from "./chatidbcore";
 const GLOBAL = new Set(["theme", "p:uilang"]);
 let scope = "anon";
@@ -23,7 +25,7 @@ export const ls = {
 };
 
 /**
- * Đăng xuất kèm "Xóa dữ liệu trên thiết bị này": xóa mọi khóa u:<uid>:* của tài khoản đó (đoạn chat, dự án, phiên Code, hướng dẫn, cài đặt)
+ * Đăng xuất kèm "Xóa dữ liệu trên thiết bị này": xóa mọi khóa u:<uid>:* của tài khoản đó (đoạn chat, dự án, phiên Code, hướng dẫn…), trừ LOOK,
  * trong localStorage và sessionStorage, cùng bản nháp ô soạn tin của bản trước (sessionStorage draft:<uid>). Cài đặt của cả trình duyệt (giao diện, ngôn ngữ)
  * và dữ liệu của tài khoản khác giữ nguyên. Kho đoạn chat IndexedDB của tài khoản (ui/chatidb.ts, "synchro-chats:<uid>") cũng bị xóa cả cơ sở
  * dữ liệu; kho của tài khoản khác giữ nguyên. Trả về số khóa đã xóa (không tính cơ sở dữ liệu IndexedDB).
@@ -37,16 +39,22 @@ export const ls = {
  *   - synchro:intro-seen:<uid> (introflag.ts): đã xem phim giới thiệu chưa (theo uid; xóa thì xem lại một lần)
  * Khi dời các khóa trên vào tiền tố u:<uid>: thì bỏ phần xử lý riêng này đi.
  */
+// Lựa chọn về giao diện, giọng đọc và thông báo: không có chữ nào của người dùng trong đó. Vài thứ chỉ có ở trình duyệt
+// này, phần theo tài khoản (prefSync là sổ của ui/prefsync.ts) có thể còn chưa gửi được: xóa đi là mất hẳn.
+const LOOK = new Set([...PREF_KEYS, "uiFont", "width", "micId", "notif", "effort"].map((k) => `p:${k}`)
+  .concat("model", "prefSync"));
+
 export function clearAccountData(uid: string): number {
   if (!uid || uid === "anon") return 0;
   const p = `u:${uid}:`;
+  const mine = (k: string) => k.startsWith(p) && !LOOK.has(k.slice(p.length));
   const extra = (k: string) => k === "bn:synced" || k === "synchro:skill-suggest" || k.startsWith("bn:graph:") || k === `synchro:intro-seen:${uid}`;
   let n = 0;
   for (const get of [() => localStorage, () => sessionStorage]) {
     try {
       const st = get();
       const keys: string[] = [];
-      for (let i = 0; i < st.length; i++) { const k = st.key(i); if (k !== null && (k.startsWith(p) || k === `draft:${uid}` || extra(k))) keys.push(k); }
+      for (let i = 0; i < st.length; i++) { const k = st.key(i); if (k !== null && (mine(k) || k === `draft:${uid}` || extra(k))) keys.push(k); }
       for (const k of keys) { st.removeItem(k); n++; }
     } catch { /* bộ nhớ trình duyệt bị chặn: không có gì để xóa */ }
   }

@@ -161,7 +161,8 @@ try {
     ok(!req.headers.get("content-length"), "yêu cầu thử không có Content-Length");
     return { res: LIST.POST(req, ctx({})), st };
   };
-  const MAX = SH.BUG_LIMITS.maxImages * SH.BUG_LIMITS.maxImageBytes + 2 * 1048576;
+  // Ảnh lớn đi theo khúc nên yêu cầu này không bao giờ quá trần của nginx.
+  const MAX = 40 * 1048576;
   const huge = chunked(C, MAX + 40 * 1048576);
   const hr = await huge.res;
   ok(hr.status === 413, "thân quá trần (không khai cỡ): 413", hr.status);
@@ -187,7 +188,7 @@ try {
   await bad({ data: broken, name: "hong.png", type: "image/png" }, 415, "PNG hỏng: 415");
   const big = Buffer.alloc(SH.BUG_LIMITS.maxImageBytes + 1);
   shot.copy(big);
-  await bad({ data: big, name: "to.png", type: "image/png" }, 413, "lớn hơn 10 MB: 413");
+  await bad({ data: big, name: "to.png", type: "image/png" }, 413, "lớn hơn 100 MB: 413");
   const seven = Array.from({ length: 7 }, (_, i) => ({ data: shot, name: `${i}.png`, type: "image/png" }));
   const r7 = await send(C, { body: "bảy ảnh" }, seven);
   ok(r7.status === 400 && (await body(r7)).error === "Tối đa 6 ảnh mỗi báo lỗi.", "7 ảnh: 400");

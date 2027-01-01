@@ -44,7 +44,10 @@ html body .ds-sort span{font-weight:var(--fw-ui)}
 html body .sy-projpage .pj-in{max-width:960px;width:calc(100% - 64px);padding:0}
 
 
-.pj-facts span+span::before{content:"";width:3px;height:3px;border-radius:50%;background:var(--ds-line-2);margin-right:9px}
+/* Dấu chấm nằm trong khoảng hở bên trái mỗi mục: mục xuống đầu dòng thì chấm của nó bị cắt, không đứng lẻ. */
+.pj-facts{overflow:hidden}
+.pj-facts span+span::before{content:"";width:3px;height:3px;border-radius:50%;background:var(--ds-line-2);
+  margin-left:-9px;margin-right:1px}
 
 
 /* Hướng dẫn, bộ nhớ */
@@ -128,6 +131,8 @@ html body .modal.pj-modal{border-radius:var(--r-panel);padding:22px 24px 20px;--
 .pj-cb{width:18px;height:18px;border-radius:5px;border:1.5px solid color-mix(in srgb,currentColor 40%,transparent);display:inline-flex;align-items:center;justify-content:center;opacity:0;transition:opacity .15s,background .15s;background:none;padding:0;color:#fff}
 .pj-file-x{position:absolute;top:-8px;right:-8px;width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:1px solid var(--border-strong);background:var(--card,#fff);color:inherit;opacity:0;transform:scale(.7);transition:opacity .15s,transform .15s;cursor:pointer;padding:0}
 .pj-file:hover .pj-file-x{opacity:1;transform:none}
+/* Tệp đang tải lên: nút Hủy luôn thấy, màn cảm ứng không có rê chuột. */
+.pj-file[role="status"] .pj-file-x{opacity:1;transform:none}
 .pj-file.is-sel{border-color:var(--accent)}
 .pj-file.selmode .pj-file-x{display:none}
 .pj-file.sk{pointer-events:none}
@@ -265,6 +270,5 @@ html body .modal.pj-modal h2{margin:0 0 6px}
 @media (max-width:760px){
 .pj-hero-f{overflow:visible}
 }
-.pj-compose .model-sub:not(.msub-models){top:0;bottom:auto!important}
 }
 @keyframes pjin{from{opacity:0;transform:translateY(6px) scale(.96)}to{opacity:1;transform:none}}

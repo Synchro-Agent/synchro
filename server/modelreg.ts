@@ -16,7 +16,8 @@
 //  7) Gói của thành viên có model mà gói của quản trị viên không có: ghi thêm từ danh sách gói của chính thành viên.
 import "server-only";
 import { ADMIN_EMAILS, db, getSetting, setSetting } from "./authstore";
-import { ALL, codeViewOnly, type ProviderKind } from "../shared/catalog";
+import { ALL, codeViewOnly, type Effort, type ProviderKind } from "../shared/catalog";
+import { effortLevels } from "../shared/effortlevels";
 import { billsCredit } from "./router";
 import {
   compareModels, familyKey, isFrontier, modelFamily, parseId, successorLine, tierOf, versionCmp, versionText,
@@ -390,6 +391,15 @@ export function modelParams(provider: string | undefined, id: string | undefined
     if (out.ctx == null && s.ctx) { out.ctx = s.ctx; out.from!.ctx = "family"; }
   }
   return out;
+}
+
+/**
+ * Các mức nỗ lực model này nhận (tên mức của Synchro). Hãng tự báo hay lần thử đã học được thì theo đó; mức kế thừa từ
+ * model cùng dòng thì không tính (Opus 4.5 không có max dù Opus 5 có), bảng theo tên chính xác hơn.
+ */
+export function effortsOf(kind: string, provider?: string, id?: string): Effort[] {
+  const p = modelParams(provider, id);
+  return effortLevels(kind, id, p?.from?.effort === "family" ? undefined : p?.effort);
 }
 
 // ---------------------------------------------------------------- việc của quản trị viên

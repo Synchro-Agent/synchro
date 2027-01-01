@@ -387,9 +387,11 @@ const aborted = (s: AbortSignal) => new Promise<void>((ok) => {
   if (s.aborted) ok(); else s.addEventListener("abort", () => ok(), { once: true });
 });
 /** Tạo lượt mới và chạy ngay ở nền; trả về id để trình duyệt theo dõi. */
-/** seed: lúc yêu cầu tới và thời gian kiểm tra phiên (route /api/llm), để đo độ trễ từ đầu. */
-export function startRun(user: UserRow, kind: string, body: Record<string, unknown>, conv?: string | null, seed?: { at: number; authMs: number }): string {
-  const id = "run_" + crypto.randomBytes(12).toString("base64url");
+/** seed: lúc yêu cầu tới và thời gian kiểm tra phiên (route /api/llm), để đo độ trễ từ đầu; id: mã lượt tính sẵn từ mã
+ *  lần gửi của trình duyệt. */
+export function startRun(user: UserRow, kind: string, body: Record<string, unknown>, conv?: string | null,
+  seed?: { at: number; authMs: number; id?: string }): string {
+  const id = seed?.id ?? "run_" + crypto.randomBytes(12).toString("base64url");
   const raw = JSON.stringify(body);
   const now = Date.now();
   const eph = body.incognito === true;

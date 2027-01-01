@@ -11,6 +11,8 @@ const AUTH_ERRORS: Record<string, string> = {
   locked: "Tài khoản này đã bị khóa. Hãy liên hệ quản trị viên.",
   unsupported: "Không hỗ trợ cách đăng nhập này.",
   setup: "Cách đăng nhập này chưa được cấu hình trên máy chủ.",
+  taken: "Tài khoản này đã gắn với một tài khoản Synchro khác.",
+  signin: "Bạn cần đăng nhập trước khi thêm cách đăng nhập.",
   failed: "Lỗi máy chủ. Vui lòng thử lại.",
 };
 /** Máy chủ: câu lỗi thành mã đưa lên URL. */

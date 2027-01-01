@@ -36,11 +36,11 @@ export const BUG_VI2EN: Record<string, string> = {
     "The Synchro owner will look at it soon. Its status and any reply appear under Sent reports below.",
   "Gửi báo lỗi khác": "Report another bug", "Đã gửi báo lỗi": "Bug report sent",
   "Chỉ nhận ảnh PNG, JPG, WebP hoặc HEIC: bỏ qua {names}.": "Only PNG, JPG, WebP or HEIC images: skipped {names}.",
-  "Ảnh lớn hơn 10 MB: bỏ qua {names}.": "Images over 10 MB: skipped {names}.",
+  "Ảnh lớn hơn 100 MB: bỏ qua {names}.": "Images over 100 MB: skipped {names}.",
   "Tối đa 6 ảnh mỗi báo lỗi.": "Up to 6 images per report.",
   "Hãy mô tả lỗi bạn gặp.": "Please describe the problem.",
   "Tiêu đề ngắn": "Short title", "(không bắt buộc)": "(optional)",
-  "Ví dụ: Nút Gửi không phản hồi": "e.g. The Send button does nothing",
+  "Ví dụ: Nút Gửi không phản hồi": "e.g. Send does nothing",
   "Chuyện gì đã xảy ra?": "What happened?",
   "Bạn đang làm gì, Synchro đã làm gì khác với bình thường…":
     "What were you doing, and what did Synchro do differently from usual…",
@@ -107,7 +107,7 @@ export const BUG_VI2EN: Record<string, string> = {
   "Chủ sở hữu nhận báo lỗi ở Cài đặt → Hộp thư báo lỗi, không gửi báo lỗi.":
     "The owner receives bug reports in Settings → Bug reports and doesn't send them.",
   "Yêu cầu phải là multipart/form-data.": "The request must be multipart/form-data.",
-  "Ảnh đính kèm quá lớn (tối đa 6 ảnh, mỗi ảnh 10 MB).": "Attached images are too large (up to 6 images, 10 MB each).",
+  "Ảnh đính kèm quá lớn (tối đa 6 ảnh, mỗi ảnh 100 MB).": "Attached images are too large (up to 6 images, 100 MB each).",
   "Không tìm thấy báo lỗi này.": "Bug report not found.",
   "Có báo lỗi mới": "New bug report", "Synchro đã trả lời báo lỗi của bạn": "Synchro replied to your bug report",
   "Người dùng vừa gửi báo lỗi. Mở Cài đặt → Hộp thư báo lỗi để xem nội dung, ảnh và trả lời.":
@@ -134,5 +134,5 @@ export const BUG_RULES_EN: [RegExp, (m: RegExpMatchArray) => string][] = [
     (m) => `The server can't read the HEIC image "${m[1]}" yet. Save it as PNG or JPG and send it again.`],
   [/^Không đọc được ảnh "(.+)": tệp bị hỏng hoặc quá lớn\.$/,
     (m) => `Couldn't read the image "${m[1]}": the file is damaged or too large.`],
-  [/^Ảnh "(.+)" lớn hơn 10 MB\.$/, (m) => `The image "${m[1]}" is larger than 10 MB.`],
+  [/^Ảnh "(.+)" lớn hơn 100 MB\.$/, (m) => `The image "${m[1]}" is larger than 100 MB.`],
 ];

@@ -8,6 +8,8 @@ import { apiFetch, statusText } from "./apierr";
 import * as I from "./icons";
 import { Dropdown } from "./listbox";
 import { useApp } from "./store";
+import { Menu } from "./ui";
+import { useBack } from "./useback";
 import { HUB_DISCOVER, HUB_SEARCH, PLUGINS_CHANGED, useStudios } from "./studios";
 export { HUB_DISCOVER, PLUGINS_CHANGED, useStudios };
 import { locale, tf, tr, untranslated } from "./i18n";
@@ -21,6 +23,7 @@ import { downloadExport, ScoreBadge, SkillsPanel, SKILL_STUDIOS, SKILLS_CHANGED,
 import { PageBar, usePage } from "./pager";
 import { SkillScan } from "./skillscanui";
 import { Spinner } from "./spinner";
+import { useSending } from "./sending";
 import { useCascade } from "./cascade";
 
 type Data = { plugins: PluginSummary[]; catalogInstalled?: { libraries: number; skills: number }; directory: DirPlugin[]; admin: boolean; canInstall: boolean; studios?: Partial<Record<Studio, StudioInfo>> };
@@ -147,7 +150,7 @@ function Detail({ p: sum, admin, onClose, onChange: up }: { p: PluginSummary; ad
   const p: PluginSummary | PublicPlugin = full ?? sum;
   const manage = p.scope === "personal" || admin;
   const [busy, setBusy] = useState("");
-  const file = useRef<HTMLInputElement>(null);
+  const file = useRef<HTMLInputElement>(null), sending = useSending("skills");
   const patch = (body: unknown) => api<{ plugins: PluginSummary[]; plugin: PublicPlugin }>("PATCH", `/api/plugins/${p.id}`, body).then((r) => { onChange(r); fire(); }).catch((e) => app.say(e.message));
   const act = async (action: string) => {
     setBusy(action);
@@ -163,7 +166,11 @@ function Detail({ p: sum, admin, onClose, onChange: up }: { p: PluginSummary; ad
     const fd = new FormData();
     setBusy("upload");
     // Gói lớn (cả repo): chỉ tải lên thư mục các skill, lọc như máy chủ (addZipToPlugin).
-    try { fd.append("file", await slimSkillZip(f, UPLOAD_MAX, "library")); const r = await api<{ added: string[]; plugins: PluginSummary[]; plugin: PublicPlugin }>("POST", `/api/plugins/${p.id}`, fd); app.say(`${tr("Added")} ${r.added.join(", ")}`); onChange(r); fire(); }
+    try { fd.append("file", await slimSkillZip(f, UPLOAD_MAX, "library"));
+      const { stageForm } = await import("./chunkup");
+      const r = await api<{ added: string[]; plugins: PluginSummary[]; plugin: PublicPlugin }>("POST",
+        `/api/plugins/${p.id}`, await stageForm(fd, "skills"));
+       app.say(`${tr("Added")} ${r.added.join(", ")}`); onChange(r); fire(); }
     catch (e) { app.say((e as Error).message); }
     setBusy("");
   };
@@ -211,7 +218,8 @@ function Detail({ p: sum, admin, onClose, onChange: up }: { p: PluginSummary; ad
           {manage && <>
             <input ref={file} type="file" accept=".zip" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) upload(f); e.target.value = ""; }} />
             <button className="btn" disabled={!!busy} onClick={() => file.current?.click()}>{busy === "upload"
-              ? <Spinner className="art-spin sm" /> : <I.Plus size={16} />}Add skills from zip</button>
+              ? <Spinner className="art-spin sm" /> : <I.Plus size={16} />}{(busy === "upload" && sending)
+              || "Add skills from zip"}</button>
             {p.updateAvailable
               ? <button className="btn dark" disabled={!!busy} onClick={() => act("update")}>{busy === "update"
               ? <Spinner className="art-spin sm" /> : null}Update</button>
@@ -245,15 +253,14 @@ function RowMenu({ p, manage, onOpen, onAct }: { p: PluginSummary; manage: boole
   return (
     <div className="pl-more" ref={ref} onClick={(e) => e.stopPropagation()}>
       <button className="icon-btn" aria-label="More" onClick={() => setOpen(!open)}><I.Dots size={16} /></button>
-      {open && (
-        <div className="menu pl-menu">
+      {/* Menu dùng chung: Esc đóng menu rồi trả tiêu điểm về nút, không đóng luôn hộp Cài đặt bên dưới. */}
+      <Menu open={open} className="pl-menu">
           <button className="menu-item" onClick={() => { setOpen(false); onOpen(); }}><I.Sliders size={16} />Manage</button>
           {manage && <button className="menu-item" onClick={() => { setOpen(false); onAct("check"); }}><I.Retry size={16} />Check for updates</button>}
           <button className="menu-item" onClick={() => { setOpen(false); void exportLib(p, app.say); }}><I.Download size={16} />Export .zip</button>
           <button className="menu-item" onClick={() => { setOpen(false); onAct("toggle"); }}>{on ? <I.M icon="Pause" size={16} /> : <I.M icon="Play" size={16} />}{on ? (p.scope === "org" && !manage ? "Turn off for me" : "Turn off") : "Turn on"}</button>
           {manage && <><hr /><button className="menu-item del" onClick={() => { setOpen(false); onAct("remove"); }}><I.Trash size={16} />Uninstall</button></>}
-        </div>
-      )}
+      </Menu>
     </div>
   );
 }
@@ -303,12 +310,16 @@ export function SkillHub() {
   useEffect(() => { const h = (e: Event) => { try { sessionStorage.removeItem("hub-q"); } catch {} setQ(String((e as CustomEvent).detail ?? "")); }; window.addEventListener(HUB_SEARCH, h); return () => window.removeEventListener(HUB_SEARCH, h); }, []);
   const addRef = useRef<HTMLDivElement>(null);
   const qlib = q.trim().toLowerCase();
-  const libs = (d?.plugins ?? []).filter((p) => !qlib || `${p.name} ${p.description}`.toLowerCase().includes(qlib)).sort((a, b) => (a.scope === b.scope ? 0 : a.scope === "org" ? -1 : 1));
+  // Tìm cả tên skill nằm trong thư viện: người dùng nhớ tên skill, không nhớ nó thuộc bộ nào.
+  const inLib = (p: PluginSummary) => !qlib
+    || [p.name, p.description, ...p.skills.map((s) => s.name)].some((t) => t.toLowerCase().includes(qlib));
+  const libs = (d?.plugins ?? []).filter(inLib).sort((a, b) => (a.scope === b.scope ? 0 : a.scope === "org" ? -1 : 1));
   const bk = useBulk(libs, (p) => p.id);
   const pgOrg = usePage(libs.filter((p) => p.scope === "org"), 10, qlib);
   const pgMine = usePage(libs.filter((p) => p.scope === "personal"), 10, qlib);
   const load = useCallback(() => api<Data>("GET", "/api/plugins").then((x) => { setD(x); setErr(""); }).catch((e) => setErr(e.message)), []);
   useEffect(() => { load(); }, [load]);
+  useBack(load);
   // Có skill lẻ (dù chưa có thư viện nào) thì vẫn mở tab "Của bạn" để thấy skill của mình; chỉ mở Khám phá khi chưa có gì.
   const [ownSkills, setOwnSkills] = useState<number | null>(null);
   useEffect(() => { fetch("/api/skills").then((r) => r.json()).then((j) => setOwnSkills((j.skills ?? []).length)).catch(() => setOwnSkills(0)); }, []);
@@ -319,7 +330,7 @@ export function SkillHub() {
     const h = (e: MouseEvent) => { if (isAway(addRef.current, e.target)) setAddMenu(false); };
     document.addEventListener("mousedown", h); return () => document.removeEventListener("mousedown", h);
   }, [addMenu]);
-  if (err) return <div className="empty" style={{ marginTop: 40 }}><I.Alert size={24} /><span>{err}</span><button className="btn" onClick={load}>Try again</button></div>;
+  if (err && !d) return <div className="empty" style={{ marginTop: 40 }}><I.Alert size={24} /><span>{err}</span><button className="btn" onClick={load}>Try again</button></div>;
   if (!d) return <div className="empty" style={{ marginTop: 40 }}><Spinner className="art-spin" /></div>;
   const view = tab ?? (d.plugins.length || ownSkills ? "yours" : "discover");
   const merge = (r: { plugins: PluginSummary[]; plugin?: PluginSummary | PublicPlugin }) => setD((x) => (x ? { ...x, plugins: r.plugins.length ? r.plugins : x.plugins.map((p) => (r.plugin && p.id === r.plugin.id ? r.plugin : p)) } : x));
@@ -403,8 +414,7 @@ export function SkillHub() {
       </div>
     );
   };
-  const org = d.plugins.filter((p) => p.scope === "org" && match(`${p.name} ${p.description}`));
-  const mine = d.plugins.filter((p) => p.scope === "personal" && match(`${p.name} ${p.description}`));
+  const org = libs.filter((p) => p.scope === "org"), mine = libs.filter((p) => p.scope === "personal");
   // Thư viện chọn lọc của Synchro, theo cùng các mục ngành nghề với danh mục của Claude.
   const cats = PLUGIN_CATS.map((c) => [c.label, d.directory.filter((x) => x.category === c.key && match(`${x.name} ${x.tagline} ${x.author}`))] as const).filter(([, l]) => l.length);
   return (
@@ -418,15 +428,14 @@ export function SkillHub() {
         {d.canInstall && (
           <div className="pl-addw" ref={addRef}>
             <button className="btn dark pl-add" onClick={toggleAdd}><I.Plus size={16} />Add<I.Chevron size={13} /></button>
-            {addMenu && (
-              <div className="menu pl-menu right" style={menuPos ? { left: menuPos.left, right: "auto", width: menuPos.width, minWidth: 0 } : undefined}>
+            <Menu open={addMenu} className="pl-menu right"
+              style={menuPos ? { left: menuPos.left, right: "auto", width: menuPos.width, minWidth: 0 } : undefined}>
                 <button className="menu-item" onClick={() => { setAddMenu(false); setTab("yours"); setGhFocus(Date.now()); }}><span className="pl-mic"><I.GitHub size={16} /></span><span className="pl-mi"><b>Add from a repository link</b><em>GitHub, GitLab… One skill or any repository, detected for you</em></span></button>
                 <button className="menu-item" onClick={() => { setAddMenu(false); setTab("yours"); setTimeout(() => window.dispatchEvent(new Event(SKILLS_UPLOAD)), 50); }}><span className="pl-mic"><I.FileUp size={18} /></span><span className="pl-mi"><b>Upload a skill</b><em>A .zip skill folder or a SKILL.md file</em></span></button>
                 <button className="menu-item" onClick={() => { setAddMenu(false); app.close(); app.ask("Hãy giúp tôi tạo một skill mới."); }}><span className="pl-mic"><I.Sparkles size={18} /></span><span className="pl-mi"><b>Create with Synchro</b><em>Describe what you need, Synchro writes the skill</em></span></button>
                 <hr />
                 <button className="menu-item" onClick={() => { setAddMenu(false); setTab("discover"); }}><span className="pl-mic"><I.Library size={18} /></span><span className="pl-mi"><b>Browse Synchro directory</b><em>Curated libraries with checked licenses</em></span></button>
-              </div>
-            )}
+            </Menu>
           </div>
         )}
       </div>
@@ -460,7 +469,7 @@ export function SkillHub() {
             <div className={`pl-rows2${casc}`}>{pgMine.items.map(row)}</div><PageBar pg={pgMine} />
           </>}
           <BulkBar b={bk} acts={libActs} noun="thư viện" />
-          <SkillsPanel q={q} Toggle={Toggle} />
+          <SkillsPanel q={q} Toggle={Toggle} libs={libs.length} onDiscover={() => setTab("discover")} />
           <p className="d pl-tip"><I.InfoCircle size={16} />Just chat: Synchro looks through every library and skill here and picks the ones that fit your request. A library is a set of skills installed together; a single skill is one you added on its own.</p>
           {drop && <div className="hub-drop"><I.Upload size={22} /><b>Drop to add the skill</b><span>.zip skill folder or SKILL.md</span></div>}
         </div>

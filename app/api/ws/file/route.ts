@@ -1,5 +1,5 @@
-import { AuthError, handle, requireUser, sameOrigin } from "../../../../server/authstore";
-import { downloadFile, UPLOAD_MAX, uploadFile } from "../../../../server/codefiles";
+import { handle, requireUser } from "../../../../server/authstore";
+import { downloadFile } from "../../../../server/codefiles";
 import { requireWs, sdir } from "../../../../server/workspace";
 
 export const runtime = "nodejs";
@@ -18,15 +18,4 @@ export const GET = handle(async (req) => {
     "content-disposition": `attachment; filename*=UTF-8''${encodeURIComponent(f.name)}`,
     "x-content-type-options": "nosniff",
   } });
-});
-
-// Tải một tệp lên thư mục của phiên: ?sid=&dir=&name= , thân là tệp. name gồm cả thư mục con khi kéo thư mục vào.
-export const POST = handle(async (req) => {
-  sameOrigin(req);
-  const { user } = requireUser(req);
-  requireWs(user);
-  const u = new URL(req.url), d = sdir(u.searchParams.get("sid"));
-  if (Number(req.headers.get("content-length")) > UPLOAD_MAX) throw new AuthError("Tệp quá lớn (tối đa 100 MB).", 413);
-  const path = await uploadFile(user.id, d, text(u, "dir"), text(u, "name"), Buffer.from(await req.arrayBuffer()));
-  return Response.json({ path });
 });

@@ -131,8 +131,8 @@ if (vc) await member("DELETE", `/api/plugins/${vc.id}`);
 console.log("5. Cập nhật và gỡ");
 r = await member("POST", `/api/plugins/${mine.id}`, { action: "check" });
 ok(r.s === 200 && Array.isArray(r.j.changed) && r.j.changed.length === 0, "kiểm tra cập nhật: đang là bản mới nhất", JSON.stringify(r.j).slice(0, 200));
-// Repo thật đổi tên skill theo thời gian: lấy một skill đang có thay vì ghi cứng tên.
-const one = mine.skills[0].name;
+// Kho thật trên GitHub đổi tên skill theo thời gian: lấy một skill đang có, không ghi cứng tên.
+const one = mine.skills.find((s) => s.name !== "emil-design-eng").name;
 r = await member("PATCH", `/api/plugins/${mine.id}`, { skills: { [one]: false }, everywhere: true });
 ok(r.j.plugin.skills.find((s) => s.name === one).enabled === false && r.j.plugin.mine.everywhere, "tắt từng skill, bật dùng trong mọi cuộc trò chuyện");
 // Xóa skill khỏi thư viện (Quét skill rác → Xóa): xóa hẳn, cập nhật lại từ repo không thêm lại; xóa hết thì gỡ cả thư viện.

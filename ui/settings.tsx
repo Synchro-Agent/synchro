@@ -34,20 +34,29 @@ const ConnectorsPanel = lazyView(() => import("./connectorsui").then((m) => m.Co
 // Mục "This Mac" chỉ có trong Synchro Desktop: web thường không tải.
 const DeskSettingsPanel = lazyView(() => import("./desktop/desksettings").then((m) => m.DeskSettingsPanel),
   <SettingsSkeleton />);
-const ExtSettings = lazyView(() => import("./browserhub").then((m) => m.ExtSettings), null);
+const ExtTab = lazyView(() => import("./exttab").then((m) => m.ExtTab), <SettingsSkeleton />);
 const BrainSettings = lazyView(() => import("./brainui").then((m) => m.BrainSettings), <SettingsSkeleton />);
 const SkillHub = lazyView(() => import("./pluginsui").then((m) => m.SkillHub), <SettingsSkeleton />);
 const ReportBug = lazyView(() => import("./bugreportui").then((m) => m.ReportBug), <SettingsSkeleton />);
 const BugInbox = lazyView(() => import("./buginbox").then((m) => m.BugInbox), <SettingsSkeleton />);
 import { PKG_DOMAINS, type Caps } from "../shared/catalog";
-import { usePlan as useSpeechPlan, useMyVoices, type Voice } from "./speech/client";
+import { usePlan as useSpeechPlan, usePlanFailed, useMyVoices, type Voice } from "./speech/client";
 import { getLang, locale, tr } from "./i18n";
 import { fmtSize } from "./fileicon";
 import { SharedChats } from "./shareui";
 import { UploadedFiles } from "./filesui";
 import { saveCodePrefs, useCodePrefs, type CodePrefs } from "./codesync";
 import { Spinner } from "./spinner";
-const voiceLabel = (v: Voice | undefined) => (v ? `${v.name}${v.lang ? ` · ${v.lang}` : ""}` : "Auto");
+import { copySay } from "./copytext";
+/** Tên hiện của từng giọng, không trùng nhau: hai giọng cùng tên cùng tiếng thì thêm mấy ký tự đầu của Voice ID. */
+function voiceOptions(voices: Voice[], saved: string): [id: string, label: string][] {
+  const name = (v: Voice) => `${v.name}${v.lang ? ` · ${v.lang}` : ""}`, seen = new Map<string, number>();
+  voices.forEach((v) => seen.set(name(v), (seen.get(name(v)) ?? 0) + 1));
+  // Giọng cần gói cao hơn thì đọc sẽ bị từ chối, nên không mời chọn; giọng đang lưu vẫn hiện để thấy mình đã chọn gì.
+  const list = voices.filter((v) => !v.need || v.id === saved);
+  return [["", "Auto"], ...list.map((v): [string, string] =>
+    [v.id, seen.get(name(v))! > 1 ? `${name(v)} · ${v.id.slice(0, 4)}` : name(v)])];
+}
 
 function useAway(close: () => void) {
   const ref = useRef<HTMLDivElement>(null);
@@ -130,8 +139,8 @@ function SitesEditor({ cp, save }: { cp: CodePrefs; save: (p: Partial<CodePrefs>
   );
   return <div className="sites-box">{list("sites", a, setA, "example.com")}{list("blocked", b, setB, "ads.example.com")}</div>;
 }
-// Cookie, dữ liệu duyệt web và danh sách trang của trình duyệt Synchro: dùng cho cả chat và Levitate nên có ở đây (Khả
-// năng → Trình duyệt) và ở Cài đặt của Levitate, cùng một chỗ lưu (/api/code/prefs).
+// Cookie, dữ liệu duyệt web và danh sách trang của trình duyệt Synchro: dùng cho cả chat và Levitate nên có ở đây
+// (mục Extension) và ở Cài đặt của Levitate, cùng một chỗ lưu (/api/code/prefs).
 function BrowserData() {
   const app = useApp();
   const cp = useCodePrefs();
@@ -182,14 +191,15 @@ function General({ theme, setTheme }: { theme: string; setTheme: (t: string) => 
   const [speed, setSpeed] = usePref("vspeed", "Normal");
   // Giọng đọc thật từ tài khoản ElevenLabs (chỉ khi tài khoản được dùng Speech và đã gắn khóa).
   const speechOk = app.me?.perms.features.speech !== false;
-  const plan = useSpeechPlan(speechOk);
+  const plan = useSpeechPlan(speechOk), noPlan = usePlanFailed();
   const voices = useMyVoices(speechOk && !!plan?.connected);
+  const voiceList = voiceOptions(voices ?? [], voice);
   const [tg, setTg] = usePref("notif", [false, true, true, true]);
   const set = (i: number) => (v: boolean) => {
     if (i === 0 && v) {
       if (typeof Notification === "undefined") { app.say("Trình duyệt không hỗ trợ thông báo"); return; }
       Notification.requestPermission().then((p) => {
-        if (p === "granted") { setTg((o) => o.map((x, j) => (j === 0 ? true : x))); app.say("Đã bật thông báo khi hoàn tất"); new Notification("Synchro", { body: "Bạn sẽ nhận thông báo khi câu trả lời hoàn tất." }); }
+        if (p === "granted") { setTg((o) => o.map((x, j) => (j === 0 ? true : x))); app.say("Đã bật thông báo khi hoàn tất"); new Notification("Synchro", { body: tr("Bạn sẽ nhận thông báo khi câu trả lời hoàn tất.") }); }
         else app.say("Quyền thông báo bị từ chối trong trình duyệt");
       });
       return;
@@ -213,15 +223,21 @@ function General({ theme, setTheme }: { theme: string; setTheme: (t: string) => 
       <Row t="Transcript width" d="Maximum width of the conversation and the message box, in chat and in Levitate."><Seg value={TW_LABEL[tw]} onChange={(l) => setTw((Object.keys(TW_LABEL) as (keyof typeof TW_LABEL)[]).find((k) => TW_LABEL[k] === l) ?? "medium")} options={Object.values(TW_LABEL)} /></Row>
       <H>Voice</H>
       <Row t="Language" top><Select value={lang} onChange={setLang} options={["English", "Vietnamese"]} /></Row>
+      {/* Giữ chỗ trong lúc hỏi gói giọng, để dòng này không hiện muộn rồi đẩy các dòng dưới xuống. */}
+      {speechOk && !noPlan && (!plan || (plan.connected && !voices)) && (
+        <Row t="Voice" d="ElevenLabs voice for reading answers aloud and voice conversation. Auto picks a voice in the answer's language.">
+          <span className="sk-blk" style={{ width: 100, height: 34, borderRadius: 999 }} aria-hidden /></Row>)}
       {plan?.connected && voices && (
         <Row t="Voice" d="ElevenLabs voice for reading answers aloud and voice conversation. Auto picks a voice in the answer's language.">
-          <Select search width={260} value={voiceLabel(voices.find((x) => x.id === voice))} options={[voiceLabel(undefined), ...voices.map((x) => voiceLabel(x))]} onChange={(l) => setVoice(voices.find((x) => voiceLabel(x) === l)?.id ?? "")} />
+          <Select search width={260} value={voiceList.find((x) => x[0] === voice)?.[1] ?? "Auto"}
+            options={voiceList.map((x) => x[1])} onChange={(l) => setVoice(voiceList.find((x) => x[1] === l)?.[0] ?? "")} />
         </Row>
       )}
       {plan && !plan.connected && <Row t="Voice" d={app.me?.isAdmin ? "Using your browser's voice. Add an ElevenLabs key in Settings → Providers for natural AI voices." : "Using your browser's voice."}><span className="d">Browser</span></Row>}
       <Row t="Speed"><Select value={speed} onChange={setSpeed} options={["Slow", "Normal", "Fast"]} /></Row>
       <H>Notifications</H>
-      <Row t="Response completions" d="Get notified when Synchro has finished a response. Useful for long-running tasks." top><Toggle on={tg[0]} set={set(0)} /></Row>
+      <Row t="Response completions" d="Get notified when a response is finished. This choice is for this browser only."
+        top><Toggle on={tg[0]} set={set(0)} /></Row>
     </>
   );
 }
@@ -324,7 +340,7 @@ function Account() {
   return (
     <>
       <H first>Profile</H>
-      <Row t="Profile photo" d="PNG or JPG up to 10MB." top><AvatarButton name={name || me?.profile.fullName || me?.name || ""} /></Row>
+      <Row t="Profile photo" d="PNG or JPG up to 100MB." top><AvatarButton name={name || me?.profile.fullName || me?.name || ""} /></Row>
       {/* Gợi ý trong ô là tên của chính người dùng (nội dung, không dịch: data-notr); nhãn đọc màn hình thì dịch bằng tr. */}
       <Row t="Full name"><input className="field" data-notr aria-label={tr("Full name")} style={{ width: 280, margin: 0 }} value={name} placeholder={me?.profile.fullName || me?.name || undefined} onChange={(e) => setName(e.target.value)} onBlur={() => name.trim() && name.trim() !== me?.profile.fullName && saveProfile({ fullName: name })} /></Row>
       <Row t="What should Synchro call you?"><input className="field" data-notr aria-label={tr("What should Synchro call you?")} style={{ width: 280, margin: 0 }} value={call} placeholder={me?.profile.nickname || shortName(me?.profile.fullName || me?.name) || undefined} onChange={(e) => setCall(e.target.value)} onBlur={() => call.trim() !== (me?.profile.nickname ?? "") && saveProfile({ nickname: call })} /></Row>
@@ -443,10 +459,10 @@ function Privacy({ go }: { go: (t: string) => void }) {
   const title = { shared: "Shared chats", artifacts: "Shared artifacts", files: "Uploaded files", feedback: "Your feedback", "": "" }[panel];
   return (
     <>
-      <p className="d" style={{ margin: "0 0 12px" }}>Synchro runs on its owner’s own server. Your chats and projects are kept in this browser and synced to your account on that server (incognito chats are not synced, but still pass through the server to reach the model, and are removed from it about 10 minutes after each reply). The server also keeps what it needs to answer and run your tools: recent replies (7 days), the sessions of the AI plans you signed in to, memory and brain notes, uploaded files, skills, connectors, apps and your Levitate workspace. What you send to a model goes to that provider (Anthropic, OpenAI, Google or xAI), normally through the plan you signed in with. <a href="/privacy" target="_blank" rel="noopener" style={{ textDecoration: "underline" }}>Privacy policy</a></p>
+      <p className="d" style={{ margin: "18px 0 12px" }}>Synchro runs on its owner’s own server. Your chats and projects are kept in this browser and synced to your account on that server (incognito chats are not synced, but still pass through the server to reach the model, and are removed from it about 10 minutes after each reply). The server also keeps what it needs to answer and run your tools: recent replies (7 days), the sessions of the AI plans you signed in to, memory and brain notes, uploaded files, skills, connectors, apps and your Levitate workspace. What you send to a model goes to its provider, normally through the plan you signed in with; voice, connectors and some other features use other services. The privacy policy lists each one and what it receives. <a href="/privacy" target="_blank" rel="noopener" style={{ textDecoration: "underline" }}>Privacy policy</a></p>
       <H>Your data</H>
       <Row t="Export data" d="Downloads the chats, projects and profile stored in this browser. Brain notes download from Settings → Brain; artifacts and Code sessions download where you use them." top><button className="btn" onClick={app.exportData}>Export data</button></Row>
-      <Row t="Download everything on the server" d="A JSON file with your profile, chats, projects, artifacts, brain notes, tasks and the list of your files, from any device. No passwords or tokens." top><a className="btn" href="/api/auth/account/export" download>Download</a></Row>
+      <Row t="Download everything on the server" d="A JSON file with your profile, chats, projects, artifacts, brain notes, tasks and the list of your files, from any device. No passwords or tokens." top><a className="btn" href={`/api/auth/account/export?day=${new Date().toLocaleDateString("sv")}`} download>Download</a></Row>
       <Row t="Shared chats"><button className="btn" onClick={() => setPanel("shared")}>Manage</button></Row>
       <Row t="Uploaded files" d="Files attached to your chats. They are deleted with your account."><button className="btn" onClick={() => setPanel("files")}>View</button></Row>
       <Row t="Your feedback" d="Replies you rated. Press the thumb again on a reply to take the rating back."><button className="btn" onClick={() => setPanel("feedback")}>View</button></Row>
@@ -490,6 +506,15 @@ const RUNNER: Record<string, string> = {
   local: "Local simulation: code runs on this computer inside the macOS sandbox (no access to your files).",
 };
 
+function Extension() {
+  const app = useApp(), st = useCaps();
+  const set = async (k: keyof Caps, x: boolean) => {
+    const err = await setCaps({ [k]: x });
+    if (err) app.say(err);
+  };
+  return <ExtTab kit={{ Row, H, Toggle }} say={app.say} st={st} set={set} confirm={app.confirm} data={<BrowserData />} />;
+}
+
 function Capabilities({ go }: { go: (t: string) => void }) {
   const app = useApp();
   const st = useCaps();
@@ -509,24 +534,8 @@ function Capabilities({ go }: { go: (t: string) => void }) {
       <Row t="Inline visualizations" d="Allow Synchro to create interactive visuals, charts, and diagrams within the conversation.">{t("inl")}</Row>
       <Row t="Critic council" d={<>After Synchro writes code, a web page, or an app, one or two models from other providers review it in the background and point out bugs by line, with a fix you can apply.{!v.art && <span className="cap-note">Turn on Artifacts first.</span>}</>}>{t("crit", !v.art)}</Row>
       <H>Browser</H>
-      <Row t="Browser control" d={<>Synchro can open websites and click, type, fill in forms, and finish tasks on the web for you, with any model: in its own browser, which you watch live next to the chat, or in your own Chrome through the Synchro extension. You can take over or stop it at any time. Sign-ins are kept for next time.
-        {locks.browse === "admin" && locks.mine === "admin" ? <span className="cap-note warn">Your administrator has not enabled a browser for your account: Synchro&apos;s own browser needs Levitate and Cloud sandbox, and your own Chrome needs Your Chrome.</span>
-          : locks.browse === "admin" ? <span className="cap-note warn">Your administrator has not enabled Levitate and Cloud sandbox for your account, so Synchro&apos;s own browser is off. Your own Chrome still works through the extension.</span> : locks.browse === "server" ? <span className="cap-note warn">This server has no workspace service yet, so there is no browser.</span> : null}</>} top>
-        <Toggle on={v.browse} set={(x) => set("browse", x)} disabled={locks.browse === "server" || (!!locks.browse && !v.browse && !v.mine)} /></Row>
-      {locks.mine !== "server" && <>
-        <Row t="Your browser" d={<>
-          Install the Synchro extension in Chrome, Edge or Brave and pair it with your account. Synchro then works right
-          in your browser, with the sites you are already signed in to. By default it only uses tabs it opens and tabs
-          you share; you can allow every tab in the extension. Web and Desktop connect separately and work side by side.
-          Each Synchro account pairs its own browsers, on any computer.
-          {locks.mine === "admin" ? <span className="cap-note warn">Your administrator has not allowed your account to use your own Chrome with Synchro.</span>
-            : <span className="cap-note">When this is on, Synchro works in your browser unless you ask for its own
-              browser. Web and Desktop each keep their own choice. You can also just say “on my Chrome” in a
-              message.</span>}</>}>
-          <Toggle on={v.mine} set={(x) => set("mine", x)} disabled={locks.mine === "admin" || !v.browse || (!v.mine && !st.paired)} /></Row>
-        {locks.mine !== "admin" && <ExtSettings say={app.say} />}
-      </>}
-      {locks.browse !== "server" && <BrowserData />}
+      <Row t="Browser control" d="Your Chrome, Synchro's own browser and the extension have their own page.">
+        <button className="btn" onClick={() => go("Extension")}>Open</button></Row>
       <H>Synchro Desktop</H>
       <Row
         t="Your Mac"
@@ -572,6 +581,36 @@ function Capabilities({ go }: { go: (t: string) => void }) {
 // Bộ nhớ lưu ở máy chủ (server/memory.ts): Synchro tự rút từ các cuộc trò chuyện và đưa vào mỗi lượt chat (luôn
 // bật, trừ đoạn chat ẩn danh).
 type MemItem = { id: string; content: string; createdAt: number; source: string };
+/** Một mục đã nhớ: sửa ngay tại chỗ, xóa thì hàng ở lại vài giây với nút Hoàn tác. */
+function MemRow({ m, gone, save, del, undo }: {
+  m: MemItem; gone: boolean; save: (t: string) => Promise<boolean>; del: () => void; undo: () => void;
+}) {
+  const [v, setV] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  if (gone) return <div className="item-row mem-row"><span className="muted">{tr("Đã xóa mục này")}</span>
+    <button type="button" className="btn sm" onClick={undo}>{tr("Hoàn tác")}</button></div>;
+  if (v === null) return <div className="item-row mem-row"><span data-notr>{m.content}</span>
+    <button type="button" className="icon-btn" aria-label={tr("Sửa mục bộ nhớ")} onClick={() => setV(m.content)}>
+      <I.Pencil size={14} /></button>
+    <button type="button" className="icon-btn" aria-label={tr("Xóa mục bộ nhớ")} onClick={del}>
+      <I.Trash size={14} /></button></div>;
+  const ok = v.trim().length >= 4 && v.trim() !== m.content;
+  const send = async () => {
+    if (!ok || busy) return;
+    setBusy(true);
+    if (await save(v)) setV(null);
+    setBusy(false);
+  };
+  return <div className="item-row mem-row">
+    <textarea className="field" rows={2} maxLength={300} value={v} aria-label={tr("Sửa mục bộ nhớ")}
+      autoFocus onChange={(e) => setV(e.target.value)} onKeyDown={(e) => {
+        if (e.key === "Escape") { e.stopPropagation(); setV(null); }
+        if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(); }
+      }} />
+    <button type="button" className="btn sm" onClick={() => setV(null)}>{tr("Hủy")}</button>
+    <button type="button" className="btn sm dark" disabled={!ok || busy} onClick={() => void send()}>{tr("Lưu")}</button>
+  </div>;
+}
 function Memory() {
   const app = useApp();
   const [st, setSt] = useState<{ items: MemItem[]; cfg: { sens: boolean } } | null>(null);
@@ -586,6 +625,15 @@ function Memory() {
       return j as { added?: number };
     } catch (e) { app.say((e as Error).message); return null; }
   };
+  // Mục vừa xóa còn hiện chừng này để hoàn tác, đúng chỗ cũ của nó trong danh sách.
+  const [gone, setGone] = useState<MemItem[]>([]);
+  const forget = (id: string) => setGone((l) => l.filter((x) => x.id !== id));
+  const del = async (m: MemItem) => {
+    if (!await call("DELETE", undefined, `?id=${encodeURIComponent(m.id)}`)) return;
+    setGone((l) => [...l, m]);
+    setTimeout(() => forget(m.id), 10_000);
+  };
+  const undo = async (m: MemItem) => { if (await call("POST", { restore: m })) forget(m.id); };
   // Bản cũ lưu bộ nhớ trong cài đặt cá nhân của trình duyệt: bỏ đi, không đưa lên lại (xóa bộ não thì Synchro phải quên hẳn).
   const [old, setOld] = usePref<string[]>("memories", []);
   useEffect(() => {
@@ -594,6 +642,7 @@ function Memory() {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const cfg = st?.cfg ?? { sens: false };
   const mems = st?.items ?? [];
+  const rows = [...mems, ...gone].sort((a, b) => a.createdAt - b.createdAt);
   const PROMPT = "Export all of my stored memories and any context you've learned about me from past conversations. Preserve my words verbatim, especially for instructions and preferences.";
   return (
     <>
@@ -604,10 +653,11 @@ function Memory() {
           memory.</>} top>
         <Toggle on={cfg.sens} set={(v) => void call("POST", { cfg: { sens: v } })} /></Row>
       <Row t="Import memory from other AI providers" d={<>Bring relevant context and data from another AI provider to Synchro. We&apos;ll provide a prompt you can use to fetch the memory from your other account.</>}><button className="btn" onClick={() => setImp(true)}>Start import</button></Row>
-      {st === null ? <SettingsSkeleton groups={1} rows={5} /> : mems.length === 0 ? <div className="empty" style={{ marginTop: 100 }}>No memories yet</div> : (
+      {st === null ? <SettingsSkeleton groups={1} rows={5} /> : rows.length === 0 ? <div className="empty" style={{ marginTop: 100 }}>No memories yet</div> : (
         <>
           <H>Stored memories <span className="muted" style={{ fontWeight: "var(--fw-body)" }}>({mems.length})</span></H>
-          {mems.map((m) => <div key={m.id} className="item-row"><span style={{ flex: 1 }} data-notr>{m.content}</span><button className="icon-btn" style={{ width: 24, height: 24 }} aria-label="Delete memory" onClick={() => void call("DELETE", undefined, `?id=${encodeURIComponent(m.id)}`)}><I.Trash size={16} /></button></div>)}
+          {rows.map((m) => <MemRow key={m.id} m={m} gone={gone.some((x) => x.id === m.id)} del={() => void del(m)}
+            undo={() => void undo(m)} save={async (t) => !!await call("PATCH", { id: m.id, content: t })} />)}
           <button className="btn danger" style={{ marginTop: 12 }} onClick={() => app.confirm("Delete all memory?", "Synchro will forget everything it has stored about you.", "Delete", () => { void call("DELETE").then(() => app.say("Memory cleared")); })}>Delete all</button>
         </>
       )}
@@ -617,7 +667,7 @@ function Memory() {
             <button className="icon-btn" aria-label={tr("Đóng")} style={{ position: "absolute", top: 12, right: 12 }} onClick={() => setImp(false)}><I.X size={16} /></button>
             <h2 style={{ fontSize: "var(--fs-4)" }}>Import memory to Synchro</h2>
             <p className="d" style={{ margin: "0 0 8px" }}>1&nbsp; Copy this prompt into a chat with your other AI provider</p>
-            <div className="codebox cb-copy">{PROMPT}<button className="btn cb-btn" onClick={() => { navigator.clipboard?.writeText(PROMPT); app.say("Prompt copied"); }}>Copy</button></div>
+            <div className="codebox cb-copy"><span data-notr>{tr(PROMPT)}</span><button className="btn cb-btn" onClick={() => void copySay(tr(PROMPT), app.say, "Prompt copied")}>Copy</button></div>
             <p className="d" style={{ margin: "14px 0 8px" }}>2&nbsp; Paste results below to add to Synchro&apos;s memory</p>
             <textarea className="textarea" value={txt} onChange={(e) => setTxt(e.target.value)} placeholder="Paste your memory details here" />
             <div className="modal-foot"><button className="btn" onClick={() => setImp(false)}>Cancel</button><button
@@ -733,6 +783,7 @@ export function SettingsBody({ tab, theme, setTheme, go }: { tab: string; theme:
     case "Account": return <Account />;
     case "Privacy": return <Privacy go={go} />;
     case "Billing": return <Billing />;
+    case "Extension": return <Extension />;
     case "Capabilities": return <Capabilities go={go} />;
     case "Usage": return <UsageSettings go={go} />;
     case "Brain": case "Memory": return <BrainSettings memory={<Memory />} />;

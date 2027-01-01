@@ -64,13 +64,13 @@ const CUSTOM = {
     + "a8,8,0,0,1,14.74,6.24Z" }]],
 };
 
-// Icon chỉ dùng theo tên Phosphor (bộ công cụ Speech: ui/speech/toolicons.tsx, cặp icon biến hình khi rê chuột).
+// Icon chỉ dùng theo tên Phosphor (công cụ Speech: ui/speech/tabs.ts).
 export const EXTRA = [
-  "text-aa", "speaker-high", "chats-circle", "chat-circle-dots", "headset", "robot", "waveform", "text-align-left", "magic-wand", "sparkle",
+  "text-aa", "chats-circle", "headset", "waveform", "text-align-left", "magic-wand", "sparkle",
   "user-sound", "users", "speaker-simple-high", "funnel-simple", "translate",
-  "book-open", "headphones", "broadcast", "squares-four", "house-simple", "music-notes", "vinyl-record",
-  "book-bookmark",
-  "browser", "play-circle",
+  "book-open", "music-notes", "vinyl-record", "book-bookmark", "browser",
+  // Bàn nghe của Speech: lặp, mở rộng trình phát, menu của bản nghe; quay về một giọng; video.
+  "repeat", "caret-up", "dots-three", "user", "film-strip", "phone", "phone-x", "microphone-slash",
 ];
 
 const DIR = "node_modules/@phosphor-icons/core/assets/regular";

@@ -12,7 +12,9 @@ import { stripPhases } from "../agentui";
 import { Markdown, MdHost, type DevCtx } from "../md";
 import { localizeNote } from "../../shared/agentfold";
 import { MODES, guessMode } from "../codeconst";
-import { tf, tr, useLangVer } from "../i18n";
+import { tf, tr, trCx, useLangVer } from "../i18n";
+import { useRestStatus } from "../filestate";
+import { sendText } from "../sending";
 import { unredact } from "../devtools";
 import { fmtDur, phasesOf } from "./compose";
 import type { CNode } from "./session";
@@ -246,6 +248,16 @@ function Phases({ n }: { n: CNode }) {
   );
 }
 
+/** Dòng chờ của lượt vừa gửi. Còn tệp đang lên thì nói phần trăm của tệp: lúc này model chưa bắt đầu làm. */
+function Waiting({ files }: { files: string[] }) {
+  const up = useRestStatus(files);
+  return (
+    <div className="cs-wait" data-testid="agent-loading">
+      <span data-testid="status-loading-spinner" className="cs-spin" aria-hidden />
+      {up.pct === null ? tr("Synchro đang làm…") : sendText(up.off ? "wait" : up.pct / 100)}</div>
+  );
+}
+
 /** Phần trả lời của agent cho một lượt. ws: chỉ lượt cuối, khi workspace chưa dùng được (thử lại / trả lời không cần
  *  workspace). dev: công cụ của code block (Diff với lượt trước, chấp nhận vào tệp ngữ cảnh, bung đoạn bị ẩn…). */
 export function AgentTurn({ n, live, onAnswer, onAsk, say, ws, view, thinking, dev, sid, onReview }: {
@@ -343,11 +355,7 @@ export function AgentTurn({ n, live, onAnswer, onAsk, say, ws, view, thinking, d
         <Status steps={steps} start={n.time} tokens={n.usage ? n.usage.input + n.usage.output : 0}
           idle={teamStatus(n.orch)} />
       )}
-      {running && !steps.length && !n.ai && !n.orch && (
-        <div className="cs-wait" data-testid="agent-loading">
-          <span data-testid="status-loading-spinner" className="cs-spin" aria-hidden />
-          {tr("Synchro đang làm…")}</div>
-      )}
+      {running && !steps.length && !n.ai && !n.orch && <Waiting files={(n.files ?? []).map((f) => f.name)} />}
       {!!n.skills?.length && (
         <div className="cs-skills">
           {n.skills.map((k) => (

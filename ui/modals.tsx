@@ -16,7 +16,7 @@ import { tr, type Lang } from "./i18n";
 import { createPortal } from "react-dom";
 import { Boundary } from "./ui";
 import { Spinner } from "./spinner";
-import { postTurn } from "./turnretry";
+import { sendText } from "./sending";
 
 // Hộp xác nhận (Đăng xuất?, Xóa…?): tên và mô tả gắn thẳng vào hộp (alertdialog + aria-labelledby / describedby), trình đọc màn hình đọc
 // "Đăng xuất?" cùng câu hỏi ngay khi hộp mở, không phụ thuộc lúc cơ chế hộp thoại chung (a11y.ts) kịp gắn tên.
@@ -79,6 +79,7 @@ export function LogoutConfirm({ localOnly, flush, onCancel, onOk }: { localOnly:
       </label>
       {!clear && <p style={note}>Dữ liệu của tài khoản này vẫn được giữ trên thiết bị cho lần đăng nhập sau.</p>}
       {clear && <p style={note}>Đoạn chat, dự án và bản nháp của tài khoản này được xóa khỏi trình duyệt. Đăng nhập lại thì tải về từ máy chủ.</p>}
+      {clear && <p style={note}>Giao diện và giọng đọc bạn đã chọn đi theo tài khoản, đăng nhập lại là có.</p>}
       {clear && localOnly > 0 && <p style={note}>
         Phiên Code chỉ lưu trên thiết bị này (chưa bật Đồng bộ phiên ở Cài đặt của Levitate) cũng sẽ bị xóa.</p>}
       {clear && left > 0 && <p role="alert" style={{ ...note, color: "var(--danger,#c4453c)" }}>Một số đoạn chat hoặc phiên Code chưa lên được máy chủ (mất mạng hoặc máy chủ lỗi). Xóa bây giờ sẽ mất phần đó. Bỏ chọn ô trên để giữ lại trên thiết bị này.</p>}
@@ -203,26 +204,28 @@ export function UploadModal({ onClose, onFiles, onConverted }: { onClose: () => 
   const inp = useRef<HTMLInputElement>(null);
   const mdIn = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
-  const [busy, setBusy] = useState("");
+  const [busy, setBusy] = useState(""), [step, setStep] = useState("");
   const [err, setErr] = useState("");
+  // Đóng hộp thoại là thôi, không gửi tiếp cả trăm MB ở nền.
+  const stop = useRef<AbortController | null>(null);
+  useEffect(() => () => stop.current?.abort(), []);
   useEffect(() => {
     const h = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     document.addEventListener("keydown", h);
     return () => document.removeEventListener("keydown", h);
   }, [onClose]);
   const convert = async (f: File) => {
-    setErr(""); setBusy(f.name);
+    const { signal } = stop.current = new AbortController();
+    setErr(""); setBusy(f.name); setStep("");
     try {
-      const fd = new FormData(); fd.append("file", f);
-      const r = await postTurn("/api/markitdown", { method: "POST", body: fd });
-      const j = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(j.error || "Không chuyển được tệp");
-      const md = String(j.markdown || "");
+      const { toMarkdown } = await import("./chunkup");
+      const md = await toMarkdown(f, { signal, onProgress: (n, of) => setStep(sendText(n / of)),
+        onWait: () => setStep(sendText("wait")), onReading: () => setStep("") });
       const out = new File([md], f.name.replace(/\.[^.]+$/, "") + ".md", { type: "text/markdown" });
       setBusy("");
       if (onConverted) onConverted(out, md); else onFiles([out]);
       return;
-    } catch (e) { setErr((e as Error).message); }
+    } catch (e) { if (signal.aborted) return; setErr((e as Error).message); }
     setBusy("");
   };
   return createPortal(
@@ -238,7 +241,8 @@ export function UploadModal({ onClose, onFiles, onConverted }: { onClose: () => 
           <input ref={mdIn} type="file" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) convert(f); }} />
           <button className="btn" onClick={() => inp.current?.click()} disabled={!!busy}>Chọn tệp</button>
           <button className="btn upl-md" onClick={() => mdIn.current?.click()} disabled={!!busy}>
-            {busy ? <><Spinner className="upl-spin" />Đang chuyển {busy}… (tệp quét sẽ qua OCR, có thể mất ~1 phút)</>
+            {busy ? <><Spinner className="upl-spin" />{step
+              || <>Đang chuyển {busy}… (tệp quét sẽ qua OCR, có thể mất ~1 phút)</>}</>
               : "Chọn tệp và chuyển thành markdown"}
           </button>
           {err && <em className="upl-err">{err}</em>}
@@ -249,7 +253,7 @@ export function UploadModal({ onClose, onFiles, onConverted }: { onClose: () => 
 }
 
 export function ShortcutsModal({ onClose }: { onClose: () => void }) {
-  const rows: [string, string][] = [["Đoạn chat mới", "⇧⌘O"], ["Tìm kiếm đoạn chat", "⌘K"], ["Mở/đóng thanh bên", "⌘."], ["Mở cài đặt", "⇧⌘,"], ["Phím tắt", "⌘/"], ["Xuống dòng trong tin nhắn", "⇧⏎"], ["Đóng hộp thoại / menu", "Esc"]];
+  const rows: [string, string][] = [["Đoạn chat mới", "⇧⌘O"], ["Tìm kiếm đoạn chat", "⌘K"], ["Mở/đóng thanh bên", "⌘."], ["Mở cài đặt", "⇧⌘,"], ["Tải tệp lên", "⌘U"], ["Phím tắt", "⌘/"], ["Xuống dòng trong tin nhắn", "⇧⏎"], ["Đóng hộp thoại / menu", "Esc"]];
   return (
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="modal sy-modal sy-keys">
@@ -294,6 +298,7 @@ export function Settings({ onClose, theme, setTheme, initial = "General", onTab 
     ...(feat?.skills !== false ? [["Skill Hub", <I.Plugins key="pl" />] as [string, React.ReactNode]] : []),
     ...(feat?.connectors !== false || waits
       ? [["Connectors", <I.Connectors key="cn" />] as [string, React.ReactNode]] : []),
+    ["Extension", <I.AppWindow key="ex" />],
   ];
   // Tìm theo tên mục và từng dòng cài đặt (settingsindex.ts), cả chữ gốc lẫn chữ đang hiện. Dòng khớp hiện ngay dưới mục, bấm là tới đúng chỗ.
   const names = [...items, ...custom].map(([n]) => n);

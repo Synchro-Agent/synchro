@@ -23,6 +23,8 @@ import { clearMemory, listMemory, memCfg } from "./memory";
 import { splitArtifacts } from "../shared/artifacts";
 import { chatGone } from "./chatstore";
 import { sideModel, tierOf, vendorOf } from "./router";
+import { regName } from "./modelreg";
+import { plainModelName } from "../shared/modelrules";
 import { registerMemStat } from "./memstat";
 import { addNotice, onTick } from "./tasks";
 import { dropVecs, minCos, queueEmbed, registerVecSource, rrf, sweepVecs, vagueCos, vecQuery } from "./vecstore";
@@ -195,6 +197,8 @@ function wikiBody(n: { kind: NoteKind; title: string; body?: string }, p: Props)
 function mapBody(p: Props, topics: Note[]): string {
   return `${p.desc || "Bản đồ gom các chủ đề cùng một lĩnh vực."}\n\n## Chủ đề\n${topics.map((x) => `- ${L(x.title)}${x.props.summary || x.props.desc ? `: ${(x.props.summary || x.props.desc)!.split(/(?<=[.!?])\s/)[0].slice(0, 160)}` : ""}`).join("\n")}\n\nThuộc ${L(HUB)}.\n${userPart(p)}`;
 }
+/** Tên model cho người đọc: tên trong sổ model, model lạ thì suy từ mã. */
+const modelLabel = (k: string) => regName(k) ?? plainModelName(k.split("/").slice(1).join("/") || k);
 const hemiOf = (model: string) => HEMI[vendorOf(model)] ?? "Claude";
 /** Ghi chú hằng ngày: trục thời gian của bộ não. */
 /** Ngày "YYYY-MM-DD" theo múi giờ tz. Không có, hoặc tên múi giờ lạ: theo giờ máy chủ. */
@@ -252,7 +256,7 @@ export function ensureBase(u: Pick<UserRow, "id" | "full_name" | "nickname" | "o
   for (const name of Object.values(HEMI)) {
     const cur = getNote(uid, name);
     const models = cur?.props.models ?? {};
-    const used = Object.entries(models).sort((a, b) => b[1] - a[1]).map(([k, n]) => `- ${k.split("/").slice(1).join("/") || k} · ${n} lượt`).join("\n");
+    const used = Object.entries(models).sort((a, b) => b[1] - a[1]).map(([k, n]) => `- ${modelLabel(k)} · ${n} lượt`).join("\n");
     const body = `${MODEL_INTRO[name]} Các bán cầu dùng chung một bộ não, nên điều ${name} học được thì các model khác cũng biết.\n${used ? `\n## Model đã dùng\n${used}\n` : ""}${userPart(cur?.props ?? {})}`;
     if (!cur || cur.body !== body) put(uid, { kind: "model", title: name, body, props: { ...(cur?.props ?? {}), auto: true, tags: ["model"] } });
   }
@@ -346,7 +350,7 @@ function refreshIndex(uid: string) {
 // ---------------------------------------------------------------- sau mỗi lượt chat
 type Snap = { r: "u" | "a"; t: string }[];
 const plain = (c: unknown): string => {
-  const s = typeof c === "string" ? c : Array.isArray(c) ? (c as { type?: string; text?: string; name?: string }[]).map((b) => (b.type === "text" ? b.text ?? "" : b.type === "document" ? `[tệp ${b.name ?? ""}]` : b.type === "image" ? "[ảnh]" : "")).join("\n") : "";
+  const s = typeof c === "string" ? c : Array.isArray(c) ? (c as { type?: string; text?: string; name?: string }[]).map((b) => (b.type === "text" ? b.text ?? "" : b.type === "document" || b.type === "file_ref" ? `[tệp ${b.name ?? ""}]` : b.type === "image" ? "[ảnh]" : "")).join("\n") : "";
   return splitArtifacts(s).map((sg) => (sg.kind === "text" ? sg.text : `[sản phẩm "${sg.art.title}"]`)).join("")
     .replace(/```[\s\S]*?(```|$)/g, "[khối code]").replace(/<(?:brain_recall|skill_routing|dynamic_context)>[\s\S]*?<\/(?:brain_recall|skill_routing|dynamic_context)>/g, "").replace(/<design_kit\b[\s\S]*?<\/design_kit>/g, "").replace(/#(?:tool|args)=\S+/g, "").trim();
 };
@@ -1310,7 +1314,7 @@ export function brainTable(uid: string, view: string) {
   if (view === "tasks") return notes.flatMap((n) => openTasks(n).map((task) => ({ task, title: n.title, kind: n.kind, date: n.props.date ?? n.createdAt })))
     .concat(notes.flatMap((n) => (n.props.done ?? []).map((task) => ({ task, title: n.title, kind: n.kind, date: n.props.date ?? n.createdAt, done: true } as never)))).sort((a, b) => b.date - a.date);
   if (view === "topics" || view === "entities") return notes.filter((n) => n.kind === (view === "topics" ? "topic" : "entity")).map((n) => ({ title: n.title, links: deg.get(fold(n.title)) ?? 0, aliases: n.props.aliases ?? [], updatedAt: n.updatedAt, facts: n.props.facts?.length ?? 0, type: n.props.etype ?? "", up: n.props.up ?? "", desc: (n.props.summary || n.props.desc || n.body.split("\n")[0]).slice(0, 160) })).sort((a, b) => b.links - a.links);
-  return notes.filter((n) => n.kind === "chat" || n.kind === "code").map((n) => ({ title: n.title, kind: n.kind, date: n.props.date ?? n.createdAt, models: Object.keys(n.props.models ?? {}).map((m) => m.split("/").slice(1).join("/") || m), topics: n.props.topics ?? [], importance: n.props.importance ?? null, turns: n.props.turns ?? 0, tasks: openTasks(n).length, distilled: !!n.props.distilledAt })).sort((a, b) => b.date - a.date);
+  return notes.filter((n) => n.kind === "chat" || n.kind === "code").map((n) => ({ title: n.title, kind: n.kind, date: n.props.date ?? n.createdAt, models: [...new Set(Object.keys(n.props.models ?? {}).map(modelLabel))], topics: n.props.topics ?? [], importance: n.props.importance ?? null, turns: n.props.turns ?? 0, tasks: openTasks(n).length, distilled: !!n.props.distilledAt })).sort((a, b) => b.date - a.date);
 }
 /** Đánh dấu một việc đã xong / chưa xong (ghi chú đoạn chat viết lại ô [x]; ghi chú riêng sửa thẳng dòng "- [ ]"). */
 export function setTask(user: UserRow, title: string, task: string, done: boolean) {
@@ -1577,14 +1581,22 @@ export async function exportBrain(user: UserRow): Promise<ArrayBuffer> {
   const JSZip = (await import("jszip")).default;
   const zip = new JSZip(), root = zip.folder("Bộ não Synchro")!;
   const safe = (s: string) => s.replace(/[\\/:*?"<>|]/g, "-").slice(0, 120);
+  // Tên tệp đã dùng, so như Finder và Windows (không phân biệt hoa thường, dấu viết liền hay rời): "A/B" và "A:B" cùng
+  // thành "A-B", tệp sau thêm số để không đè mất tệp trước.
+  const used = new Set<string>();
+  const fresh = (dir: string, title: string) => {
+    for (let i = 1; ; i++) {
+      const path = `${dir ? `${dir}/` : ""}${safe(title)}${i > 1 ? ` (${i})` : ""}.md`, k = path.normalize("NFC").toLowerCase();
+      if (!used.has(k)) { used.add(k); return path; }
+    }
+  };
   for (const n of allNotes(user.id)) {
     const fm = [`kind: ${n.kind}`, `created: ${new Date(n.createdAt).toISOString()}`, `updated: ${new Date(n.updatedAt).toISOString()}`,
       n.props.tags?.length ? `tags: [${n.props.tags.join(", ")}]` : "", n.props.importance ? `importance: ${n.props.importance}` : "",
       n.props.models ? `models: [${Object.keys(n.props.models).join(", ")}]` : "", n.props.aliases?.length ? `aliases: [${n.props.aliases.map((a) => JSON.stringify(a)).join(", ")}]` : "",
       n.props.etype ? `type: ${JSON.stringify(n.props.etype)}` : "", n.props.up ? `up: "[[${n.props.up}]]"` : "",
       n.props.date ? `date: ${dayOf(n.props)}` : ""].filter(Boolean).join("\n");
-    const dir = FOLDER[n.kind];
-    root.file(`${dir ? `${dir}/` : ""}${safe(n.title)}.md`, `---\n${fm}\n---\n# ${n.title}\n\n${n.body}`);
+    root.file(fresh(FOLDER[n.kind], n.title), `---\n${fm}\n---\n# ${n.title}\n\n${n.body}`);
   }
   return zip.generateAsync({ type: "arraybuffer" });
 }

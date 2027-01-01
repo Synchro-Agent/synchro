@@ -134,10 +134,13 @@ try {
   {
     CP.dropAll();
     delete process.env.SYNCHRO_CLAUDE_POOL_MAX;
-    const MB1 = 1048576, real = { free: os.freemem, total: os.totalmem, p: process.platform };
+    const MB1 = 1048576, real = { free: os.freemem, total: os.totalmem, p: process.platform, read: fs.readFileSync };
     let free = 6000;
     os.freemem = () => free * MB1;
     os.totalmem = () => 8192 * MB1;
+    // Trên Linux mã đọc RAM thật từ /proc/meminfo: máy kiểm tra 16 GB được mức cao hơn máy 8 GB đang giả ở đây.
+    fs.readFileSync = (p, ...rest) => (String(p) === "/proc/meminfo"
+      ? `MemTotal:       ${8192 * 1024} kB\n` : real.read(p, ...rest));
     Object.defineProperty(process, "platform", { value: "linux" });
     try {
       H.cfg({ startMs: 0 });
@@ -151,7 +154,7 @@ try {
       for (let i = 0; i < 4; i++) for (const f of ticks) f();
       ok(CP.poolToolIdle() === 0, "gần hết RAM: bỏ dần tới hết", CP.poolToolIdle());
     } finally {
-      os.freemem = real.free; os.totalmem = real.total;
+      os.freemem = real.free; os.totalmem = real.total; fs.readFileSync = real.read;
       Object.defineProperty(process, "platform", { value: real.p });
     }
   }

@@ -2,8 +2,11 @@
 // Mỗi người dùng một container; mỗi phiên Synchro Code một thư mục /home/user/work/s<id>.
 import "server-only";
 import crypto from "node:crypto";
+import { openAsBlob } from "node:fs";
 import http from "node:http";
 import https from "node:https";
+import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
 import { appUrl, AuthError, can, deniedMsg, type UserRow } from "./authstore";
 import { WORK } from "../shared/workroot";
 import type { Surface } from "../shared/surface";
@@ -36,10 +39,13 @@ export function sdir(sid: unknown) {
 // Trả lời dạng NDJSON (/run với progress: true khi phải xếp hàng, W23-4): mỗi dòng {"t":"queue",…} gọi onEvent ngay khi tới; dòng cuối {"t":"result","r":…}
 // là kết quả (200), {"t":"error","status","error"} là lỗi với mã trong dòng (mã HTTP đã gửi là 200).
 type Posted = { status: number; text: string; json?: unknown };
-function post(path: string, data: string, sig: AbortSignal, onEvent?: (e: Record<string, unknown>) => void) {
+/** Thân ghi dần dần (tệp lớn đọc từ đĩa): biết trước độ dài vì dịch vụ kiểm Content-Length. */
+export type StreamBody = { length: number; chunks: AsyncIterable<string> };
+function post(path: string, data: string | StreamBody, sig: AbortSignal,
+  onEvent?: (e: Record<string, unknown>) => void) {
   const u = new URL(AGENT + path);
   return new Promise<Posted>((ok, no) => {
-    const req = (u.protocol === "https:" ? https : http).request(u, { method: "POST", agent: false, signal: sig, headers: { Authorization: `Bearer ${SECRET}`, "Content-Type": "application/json", "Content-Length": Buffer.byteLength(data) } }, (res) => {
+    const req = (u.protocol === "https:" ? https : http).request(u, { method: "POST", agent: false, signal: sig, headers: { Authorization: `Bearer ${SECRET}`, "Content-Type": "application/json", "Content-Length": typeof data === "string" ? Buffer.byteLength(data) : data.length } }, (res) => {
       const ch: Buffer[] = [];
       const nd = /application\/x-ndjson/i.test(String(res.headers["content-type"] ?? ""));
       let part: Buffer[] = [], last: Posted | null = null;
@@ -65,15 +71,19 @@ function post(path: string, data: string, sig: AbortSignal, onEvent?: (e: Record
       res.on("error", no);
     });
     req.on("error", no);
-    req.end(data);
+    if (typeof data === "string") req.end(data);
+    // Lỗi đường truyền đã báo ở req "error"; ở đây còn lại lỗi đọc tệp trên đĩa.
+    else pipeline(Readable.from(data.chunks), req).catch((e) => { req.destroy(e as Error); no(e); });
   });
 }
 
-export async function agent<T = Record<string, unknown>>(path: string, body: Record<string, unknown>, timeoutMs = 180_000, signal?: AbortSignal, onEvent?: (e: Record<string, unknown>) => void): Promise<T> {
+const isStream = (b: Record<string, unknown> | StreamBody): b is StreamBody => "chunks" in b;
+export async function agent<T = Record<string, unknown>>(path: string, body: Record<string, unknown> | StreamBody, timeoutMs = 180_000, signal?: AbortSignal, onEvent?: (e: Record<string, unknown>) => void): Promise<T> {
   const limit = AbortSignal.timeout(timeoutMs);
   let r: Posted;
   try {
-    r = await post(path, JSON.stringify(body), signal ? AbortSignal.any([limit, signal]) : limit, onEvent);
+    r = await post(path, isStream(body) ? body : JSON.stringify(body),
+      signal ? AbortSignal.any([limit, signal]) : limit, onEvent);
   } catch (e) {
     if (signal?.aborted) throw new DOMException("Đã dừng", "AbortError");
     throw new AuthError(limit.aborted ? "Workspace phản hồi quá lâu." : "Không kết nối được workspace.", 502);
@@ -99,11 +109,15 @@ export async function fsop<T = Record<string, unknown>>(u: string, d: string, op
 
 // Ghi tệp nhị phân vào thư mục phiên: từng khúc 12 MB (base64 qua stdin), dưới giới hạn 30 MB mỗi yêu cầu của dịch vụ workspace.
 const PUT_JS = 'const fs=require("fs"),p=require("path");const[f,m]=process.argv.slice(1);let b="";process.stdin.setEncoding("utf8");process.stdin.on("data",c=>b+=c).on("end",()=>{fs.mkdirSync(p.dirname(f),{recursive:true});(m==="a"?fs.appendFileSync:fs.writeFileSync)(f,Buffer.from(b,"base64"))})';
-export async function putFile(u: string, d: string, rel: string, buf: Buffer) {
-  const p = cleanPath(rel), CH = 12 * 1048576;
-  for (let i = 0; i === 0 || i < buf.length; i += CH) {
-    const r = await exec(u, d, { argv: ["node", "-e", PUT_JS, p, i ? "a" : "w"], stdin: buf.subarray(i, i + CH).toString("base64"), timeout: 120 });
-    if (r.code) throw new AuthError(`Không chép được ${p} vào workspace: ${(r.err || r.out).trim().slice(0, 200)}`, 500);
+/** file: đường dẫn tệp trên đĩa, hay tệp của một biểu mẫu (stagedForm). Mỗi lần chỉ đọc một khúc vào bộ nhớ. */
+export async function putFile(u: string, d: string, rel: string, file: string | Blob) {
+  const p = cleanPath(rel), CH = 12 * 1048576, src = typeof file === "string" ? await openAsBlob(file) : file;
+  for (let i = 0; i === 0 || i < src.size; i += CH) {
+    const stdin = Buffer.from(await src.slice(i, i + CH).arrayBuffer()).toString("base64");
+    const r = await exec(u, d, { argv: ["node", "-e", PUT_JS, p, i ? "a" : "w"], stdin, timeout: 120 });
+    if (r.code) {
+      throw new AuthError(`Không chép được ${p} vào workspace: ${(r.err || r.out).trim().slice(0, 200)}`, 500);
+    }
   }
 }
 

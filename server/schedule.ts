@@ -121,6 +121,9 @@ function nextCron(c: Cron, tz: string, after: number): number | null {
     const day = new Date(Date.UTC(now.y, now.mo, now.d + add));
     if (!c.mon.has(day.getUTCMonth() + 1) || !dayOk(c, day.getUTCDate(), day.getUTCDay())) continue;
     for (const h of c.hour) {
+      // Giờ đã qua của hôm nay thì khỏi đổi múi giờ (tốn nhất ở đây: trục giờ hỏi hàng trăm lần cho việc chạy mỗi giờ).
+      // Chừa một giờ cho đêm đổi giờ mùa hè.
+      if (!add && h < now.h - 1) continue;
       const t = localToUtc(tz, day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate(), h, c.min[0]);
       if (t > after) return t;
     }
@@ -153,6 +156,21 @@ export function nextRun(s: Schedule, after: number, ranOnce = false): number | n
     return t;
   }
   return null;
+}
+
+/** Các lần chạy sắp tới của một lịch, từ sau `from` tới hết `days` ngày, nhiều nhất `max` lần. Đi đúng vòng nextRun của
+ *  bộ hẹn giờ nên việc mỗi N giờ hiện đúng giờ sẽ chạy, không tròn giờ. Việc một lần chạy ngay thì không có lần nào hẹn
+ *  trước. first: lần kế tiếp đã biết (next_run_at của việc đang bật); việc mới tạo thì để trống. */
+export function fires(s: Schedule, from: number, o: { days?: number; max?: number; first?: number | null } = {}) {
+  const end = from + (o.days ?? 7) * 86_400_000, max = o.max ?? 200, out: number[] = [];
+  if (s.kind === "once") {
+    const at = o.first ?? atUtc(s);
+    return at !== null && at > from && at < end ? [at] : [];
+  }
+  for (let t = o.first ?? nextRun(s, from); t !== null && t < end && out.length < max; t = nextRun(s, t)) {
+    if (t > from) out.push(t);
+  }
+  return out;
 }
 
 const KINDS: ScheduleKind[] = ["once", "hourly", "daily", "weekdays", "weekly", "cron"];

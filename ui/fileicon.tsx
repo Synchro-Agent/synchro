@@ -44,27 +44,37 @@ export function FileCard({ name, onRemove, onContextMenu, onOpen, folder, count,
   const pdf = !dir && !!thumb && !!st?.pdf;
   const img = !dir && !!thumb && !st?.pdf;
   const err = st?.state === "error";
+  const note = st?.state === "uploading" && st.note ? tr(st.note) : undefined;
   return (
     <div className={`ft ${img ? "ft-img" : pdf ? "ft-pdf" : "ft-doc"} ${err ? "ft-err" : ""}`} title={st?.error ?? name} onContextMenu={onContextMenu}>
       <button type="button" className="ft-card" onClick={onOpen} aria-label={name} tabIndex={onOpen ? 0 : -1}>
         {img || pdf ? <img src={thumb} alt="" draggable={false} /> : (
           <span className="ft-body">
             <span className="ft-name"><bdi data-notr>{name}</bdi></span>
-            {dir ? n !== undefined && <span className="ft-sub">{n} tệp</span> : st?.state === "uploading" && st.note ? <span className="ft-sub ft-note" title={tr(st.note)}>{tr(st.note)}</span> : st?.lines ? <span className="ft-sub">{st.lines} dòng</span> : null}
+            {dir ? n !== undefined && <span className="ft-sub">{n} tệp</span>
+              : note ? <span className="ft-sub ft-note" title={note}>{note}</span>
+                : st?.lines ? <span className="ft-sub">{st.lines} dòng</span> : null}
             <span className="ft-ext" data-notr>{dir ? <I.Folder size={12} /> : (ext || "file").toUpperCase().slice(0, 6)}</span>
           </span>
         )}
-        {pdf && <span className="ft-tag" data-notr>PDF</span>}
-        {st?.state === "uploading" && <span className="ft-prog" role="progressbar" aria-valuenow={st.pct} aria-valuetext={st.note ? tr(st.note) : undefined}><i style={{ width: st.pct + "%" }} /></span>}
+        {/* Ảnh và trang đầu PDF che hết thẻ: tiến độ hiện ở nhãn góc dưới. */}
+        {(img || pdf) && note ? <span className="ft-tag ft-tag-n" title={note}>{note}</span>
+          : pdf && <span className="ft-tag" data-notr>PDF</span>}
+        {st?.state === "uploading" && (
+          <span className="ft-prog" role="progressbar" aria-valuenow={st.pct} aria-valuetext={note}>
+            <i style={{ width: st.pct + "%" }} /></span>
+        )}
         {err && <span className="ft-bad" aria-label="Lỗi">!</span>}
       </button>
       {onRemove && <button type="button" className="ft-x" onClick={onRemove} aria-label={`Xóa ${name}`}><I.X size={12} /></button>}
       {/* Lỗi hiện ngay thành chữ (tối đa 2 dòng) dưới thẻ, không bắt người dùng rê chuột mới thấy lý do; kèm nút Thử lại / Bỏ. */}
       {err && (
         <div className="ft-err-box" role="alert">
-          <span className="ft-err-msg">{st?.error}</span>
+          <span className="ft-err-msg">{st?.short ?? st?.error}</span>
           <span className="ft-err-act">
-            {hasBlob(name) && <button type="button" className="ft-retry" onClick={() => retryFile(name)}>{tr("Thử lại")}</button>}
+            {hasBlob(name) && !st?.short && (
+              <button type="button" className="ft-retry" onClick={() => retryFile(name)}>{tr("Thử lại")}</button>
+            )}
             {onRemove && <button type="button" className="ft-drop" onClick={onRemove}>{tr("Bỏ")}</button>}
           </span>
         </div>

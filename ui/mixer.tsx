@@ -6,10 +6,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { isAway } from "./clickaway";
 import * as I from "./icons";
 import { Dropdown } from "./listbox";
-import { locale, tr } from "./i18n";
+import { locale, tr, trc } from "./i18n";
 import { compactHistory, estimateContext, type CtxBlock } from "./llm";
 import { chatHistory, mixExtra } from "./history";
-import { fileContext } from "./filestate";
+import { fileText } from "./filestate";
 import type { Chat } from "./store";
 import { useChatStore } from "./chatstore.client";
 import { Spinner } from "./spinner";
@@ -86,9 +86,8 @@ export function ContextMixer({ chat, studio, recentSkills, busy, onChange, say }
   const pin = async (name: string) => {
     setWork("pin:" + name);
     try {
-      const { blocks, errors } = await fileContext([name], "");
-      const text = blocks.slice(1).map((b) => (b.type === "text" ? b.text : b.type === "document" ? (b as { fallbackText?: string }).fallbackText ?? "" : "")).join("\n").trim();
-      if (!text) throw new Error(errors[0] ?? tr("Tệp này không còn trong phiên làm việc. Hãy đính kèm lại rồi ghim."));
+      const { text, error } = await fileText(name);
+      if (!text) throw new Error(error ?? tr("Tệp này không còn trong phiên làm việc. Hãy đính kèm lại rồi ghim."));
       const used = (chat.pins ?? []).reduce((n, p) => n + p.text.length, 0);
       if (used + text.length > PIN_MAX) throw new Error(tr("Tài liệu ghim đã gần đầy (tối đa khoảng 200.000 ký tự). Hãy bỏ ghim bớt."));
       onChange({ pins: [...(chat.pins ?? []), { name, text }] });
@@ -117,7 +116,7 @@ export function ContextMixer({ chat, studio, recentSkills, busy, onChange, say }
       </button>
       {open && (
         <div className="cx-pop" role="dialog" aria-label={tr("Bàn trộn ngữ cảnh")}>
-          <div className="cx-h"><b>{tr("Ngữ cảnh của lượt tiếp theo")}</b><span>{tr("Ước tính")} ≈ <b data-notr>{total.toLocaleString(locale())}</b> token</span></div>
+          <div className="cx-h"><b>{tr("Ngữ cảnh của lượt tiếp theo")}</b><span>{tr("Ước tính")} ≈ <b data-notr>{total.toLocaleString(locale())}</b> {trc("token", "số đếm")}</span></div>
           {hot && <div className="cx-hot"><I.Alert size={16} /><span>{tr("Ngữ cảnh đã lớn: trả lời chậm hơn và tốn hơn. Nén lịch sử để gọn lại.")}</span></div>}
           {!est ? <div className="cx-load"><Spinner className="art-spin sm" /></div>
             : TIER.map(([tier, name, hint]) => (

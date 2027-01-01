@@ -161,8 +161,12 @@ export async function startCascade(o: Opts, h: RtHandlers) {
     stopVoice(); ear.abort(); scribe = null;
     if (self) h.onClose();
   }
-  if (o.greet?.trim()) { history.push({ role: "assistant", content: o.greet.trim() }); void say(o.greet.trim()); }
-  else listen();
+  const greet = o.greet?.trim();
+  if (greet) {
+    history.push({ role: "assistant", content: greet });
+    // Lời chào cũng là một lượt nói: không đưa vào lời thoại thì bản lưu bắt đầu từ câu của người gọi.
+    void say(greet).then(() => { if (!closed) h.onTurn("", greet); });
+  } else listen();
 
   return {
     close: () => close(),

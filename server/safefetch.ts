@@ -20,6 +20,8 @@ export const retryAfterMs = (h: string | null | undefined) => {
 };
 // Câu báo chung cho sự cố phía nhà cung cấp, để không lẫn với "không phải máy chủ MCP" hay "phiên đăng nhập hết hạn".
 export const downText = (host: string, status = 0) => `${host} đang tạm thời không phản hồi${status ? ` (lỗi ${status})` : ""}. Đây là sự cố phía nhà cung cấp; hãy thử lại sau ít phút.`;
+/** Tên miền không có thật, thường do gõ sai: nói thẳng, không đổ cho nhà cung cấp và không thử lại. */
+const noHost = (host: string) => new FetchBlocked(`Không tìm thấy địa chỉ ${host}. Hãy kiểm tra lại chính tả.`);
 export const allowPrivate = () => devFlag("MCP_ALLOW_PRIVATE");
 
 // Chống DNS rebinding (TOCTOU): checkUrl phân giải tên miền rồi fetch phân giải LẠI lúc kết nối — kẽ hở để tên miền
@@ -32,7 +34,7 @@ function safeLookup(hostname: string, options: unknown, cb: (err: Error | null, 
   lookupCb(hostname, { all: true, family: o.family, hints: o.hints }, (err, addresses) => {
     if (err) return cb(err);
     const list = addresses as unknown as { address: string; family: number }[];
-    if (!list.length) return cb(new FetchBlocked(`Không tìm thấy máy chủ ${hostname}.`));
+    if (!list.length) return cb(noHost(hostname));
     if (!allowPrivate() && list.some((a) => isPrivate(a.address))) return cb(new FetchBlocked("Không kết nối được tới địa chỉ nội bộ."));
     if (o.all) return cb(null, list);
     cb(null, list[0].address, list[0].family);
@@ -112,7 +114,7 @@ export async function checkUrl(raw: string): Promise<URL> {
   const ips = isIP(host) ? [host] : (await lookup(host, { all: true }).catch((e) => {
     // EAI_AGAIN: máy chủ tên miền trả lời chậm, thử lại được; ENOTFOUND mới là tên miền không có thật.
     if ((e as { code?: string }).code === "EAI_AGAIN") throw new TempFail(`Không kết nối được tới ${host}.`);
-    throw new FetchBlocked(`Không tìm thấy máy chủ ${host}.`);
+    throw noHost(host);
   })).map((x) => x.address);
   if (!ips.length || ips.some(isPrivate)) throw new FetchBlocked("Không kết nối được tới địa chỉ nội bộ.");
   return u;
@@ -133,6 +135,7 @@ export async function safeFetch(raw: string, init: RequestInit & { timeout?: num
       // Lookup ghim chặn IP nội bộ: undici bọc lỗi connect vào .cause, trả nguyên FetchBlocked để báo đúng lý do.
       if (e instanceof FetchBlocked) throw e;
       if ((e as { cause?: unknown }).cause instanceof FetchBlocked) throw (e as { cause: FetchBlocked }).cause;
+      if ((e as { cause?: { code?: string } }).cause?.code === "ENOTFOUND") throw noHost(new URL(url).hostname);
       if (signal.aborted && !(signal.reason as Error)?.name?.includes("Timeout") && !(signal.reason instanceof TempFail)) throw e;
       const late = (e as Error).name === "TimeoutError" || signal.aborted;
       throw new TempFail(late ? "Máy chủ phản hồi quá lâu." : `Không kết nối được tới ${new URL(url).host}.`, 0, undefined, late);

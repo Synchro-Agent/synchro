@@ -51,6 +51,8 @@ export const FORMER = [
 export const ALLOW = [
   ["ui/brainui.tsx", "div.bn-graph.mini", ".bw-graph .bn-graph", "trong .bw-graph BrainGraph nhận height=\"100%\": style nội dòng cùng giá trị với CSS"],
   ["ui/speech/view.tsx", "i", ".sp-progress.ind i", "vạch credit trong .sp-credit-bar, không phải thanh tiến độ .sp-progress"],
+  ["ui/modals.tsx", "input", ".bp-addr-w input", "ô đánh dấu của hộp xác nhận Đăng xuất, không nằm trong thanh địa chỉ trình duyệt (.bp-addr-w)"],
+  ["ui/settings.tsx", "input.field", ".bp-addr-w input", "ô của Cài đặt (Select tìm kiếm, ô hồ sơ), không nằm trong thanh địa chỉ trình duyệt (.bp-addr-w)"],
   ["ui/brainui.tsx", "h3", "html body .sy-settings .s-body h3", "tiêu đề đầu trang .bn: trong Cài đặt bị ẩn (.sy-settings .bn>h3:first-child { display:none }), ngoài Cài đặt style nội dòng vẫn áp như trước"],
   ["ui/brainui.tsx", "h3", ".sy-settings .sy-sbody-h+*>h3:first-child", "như trên: tiêu đề đầu trang .bn bị ẩn trong Cài đặt"],
   ["ui/healthui.tsx", "div.d", ".sy-settings .s-body .row .d", "dòng sự cố nằm trong .adm-card > .adm-perm-row, không trong .row"],

@@ -63,6 +63,9 @@ Khóa API nên nhập ở Cài đặt → Providers (được mã hóa). Các bi
 | `ELEVENLABS_VOICE_MODE_VOICE` | giọng mặc định | Giọng của chế độ nói chuyện. |
 | `SPEECH_FALLBACK_BASE`, `SPEECH_FALLBACK_KEY` | trống | Nhà cung cấp giọng nói thứ hai, dùng khi nhà thứ nhất lỗi (khóa là bí mật). |
 | `SPEECH_FALLBACK_ID`, `SPEECH_FALLBACK_LABEL`, `SPEECH_FALLBACK_HEADER` | `fallback`, tên chung, `xi-api-key` | Mã, tên hiện ra và header khóa của nhà thứ hai. |
+| `SYNCHRO_SPEECH_FOLLOW` | bật | `0`: không tự đọc model, công cụ và giá của ElevenLabs; danh mục đứng yên ở lần đọc gần nhất. |
+| `SYNCHRO_SPEECH_FOLLOW_MS` | 7200000 (2 giờ) | Nhịp đọc model của tài khoản. Ba nguồn công khai đọc thưa hơn. |
+| `SPEECH_FOLLOW_SPEC`, `SPEECH_FOLLOW_DOCS`, `SPEECH_FOLLOW_LIVE` | địa chỉ của ElevenLabs | Chỉ cho máy dev, cần `MCP_ALLOW_PRIVATE=1`: đọc ba nguồn công khai từ máy chủ giả lập. |
 | `REPLICATE_API_TOKEN` | trống | Bí mật. Khóa Replicate dự phòng (tạo ảnh). |
 | `SYNCHRO_REPLICATE_TIMEOUT_SEC`, `SYNCHRO_REPLICATE_POLL_MS` | 300, 2000 | Chờ tối đa và nhịp hỏi của Replicate. |
 | `FIRECRAWL_API_KEY`, `JINA_API_KEY` | trống | Bí mật. Dịch vụ đọc trang web, dùng trước cách đọc có sẵn. |
@@ -144,6 +147,7 @@ Khóa API nên nhập ở Cài đặt → Providers (được mã hóa). Các bi
 | Biến | Mặc định | Để làm gì |
 |---|---|---|
 | `SYNCHRO_UPLOAD_QUOTA_MB`, `SYNCHRO_OUTPUT_QUOTA_MB` | 2000, 5000 | Hạn mức tệp tải lên và tệp đã tạo của mỗi tài khoản. |
+| `SYNCHRO_UPLOADS_USER`, `SYNCHRO_UPLOADS_HOST` | 30, 200 | Số tệp lớn (trên 8 MB, gửi theo khúc) đang tải lên cùng lúc của mỗi người và của cả máy. |
 | `SYNCHRO_MIN_FREE_MB` | 2000 | Đĩa trống ít hơn thì không nhận tệp mới. |
 | `SYNCHRO_PARSE_MAX`, `SYNCHRO_PARSE_MS`, `SYNCHRO_PARSE_WAIT_MS`, `SYNCHRO_PARSE_HEAP_MB` | 2, 2 phút, 90 giây, 1024 | Đọc tệp: số tệp cùng lúc, hạn giờ, chờ lượt, bộ nhớ. |
 | `SYNCHRO_CONVERT_MAX`, `SYNCHRO_CONVERT_WAIT_MS`, `SYNCHRO_CONVERT_ALL_WAIT` | 2, 10 phút, 24 | Đổi tệp Office: số tệp cùng lúc, chờ lượt, hàng chờ tối đa. |

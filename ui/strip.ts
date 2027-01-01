@@ -4,8 +4,9 @@
 import { useLayoutEffect, useRef, type RefObject } from "react";
 
 const PAD = 28;
+const ACTIVE = ':scope > [aria-selected="true"], :scope > [aria-pressed="true"], :scope > .on';
 export function revealActive(strip: HTMLElement, smooth = true) {
-  const a = strip.querySelector<HTMLElement>(':scope > [aria-selected="true"], :scope > [aria-pressed="true"], :scope > .on');
+  const a = strip.querySelector<HTMLElement>(ACTIVE);
   if (!a || strip.scrollWidth <= strip.clientWidth + 1) return;
   const r = a.getBoundingClientRect(), b = strip.getBoundingClientRect();
   let dx = 0;
@@ -25,6 +26,14 @@ export function useStripActive<T extends HTMLElement>(key: unknown): RefObject<T
     if (!el) return;
     revealActive(el, !first.current);
     first.current = false;
+    // Phông chữ tải xong hoặc cửa sổ đổi cỡ làm mục đang chọn rộng ra, tràn khỏi mép dù lúc đặt còn vừa: đo lại. Lần
+    // báo đầu của ResizeObserver là lúc bắt đầu theo dõi, bỏ qua để không cắt ngang lần cuộn mượt ở trên.
+    let told = false;
+    const ro = new ResizeObserver(() => { if (told) revealActive(el, false); told = true; });
+    ro.observe(el);
+    const on = el.querySelector(ACTIVE);
+    if (on) ro.observe(on);
+    return () => ro.disconnect();
   }, [key]);
   return ref;
 }

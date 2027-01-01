@@ -6,6 +6,7 @@
 import type { LevelRef } from "./voicefx";
 import { createVad } from "./vad";
 import { openMic, tapMic } from "./mic";
+import { endHold } from "./livehold";
 
 export type RtPhase = "connecting" | "listen" | "think" | "speak";
 export type RtHandlers = {
@@ -28,13 +29,15 @@ const unb64 = (s: string) => { const bin = atob(s); const out = new Uint8Array(b
 export async function startRealtime(opts: {
   url: string; model: string; secret: string; micLevel: LevelRef; outLevel: LevelRef; muted: () => boolean;
   barge?: () => boolean; greet?: string; signal?: AbortSignal;
+  /** Khoản credit máy chủ giữ trước cho cuộc gọi: đóng cuộc gọi thì tính lại theo thời lượng. */
+  hold?: string;
 }, h: RtHandlers) {
   let end: (why?: string) => void = () => {};
   const mic = await openMic({
     audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
     rate: 24000, signal: opts.signal,
     lost: () => end("Micro vừa bị ngắt (bị rút ra hoặc bị chặn quyền)."),
-  });
+  }).catch((e: Error) => { endHold(opts.hold, 0); throw e; });
   const ctx = mic.ctx!, src = mic.src!;
   const micAn = ctx.createAnalyser(); micAn.fftSize = 512; src.connect(micAn);
   const port = await tapMic(mic);
@@ -46,8 +49,8 @@ export async function startRealtime(opts: {
   try {
     const proto = ["realtime", "openai-insecure-api-key." + opts.secret];
     ws = new WebSocket(`${opts.url}?model=${encodeURIComponent(opts.model)}`, proto);
-  } catch (e) { mic.close(); throw e; }
-  let open = false, closed = false;
+  } catch (e) { mic.close(); endHold(opts.hold, 0); throw e; }
+  let open = false, closed = false, openedAt = 0;
   let pending = new Int16Array(0);
   let playAt = 0;
   const playing = new Set<AudioBufferSourceNode>();
@@ -103,7 +106,7 @@ export async function startRealtime(opts: {
 
   // Lời chào đầu (Voice Agent): agent nói trước, đúng câu đã cấu hình.
   ws.onopen = () => {
-    open = true; clearTimeout(slow); set("listen");
+    open = true; openedAt = Date.now(); clearTimeout(slow); set("listen");
     const hi = opts.greet?.trim().slice(0, 500);
     if (!hi) return;
     const instructions = `Chào người dùng bằng đúng câu sau, không thêm gì khác: "${hi}"`;
@@ -153,6 +156,7 @@ export async function startRealtime(opts: {
   // Mọi đường kết thúc đi qua đây: gác máy, rời trang, hãng đóng kết nối, rút micro, nối mãi không được.
   const shut = () => {
     if (closed) return;
+    endHold(opts.hold, openedAt ? (Date.now() - openedAt) / 1000 : 0);
     closed = true; cancelAnimationFrame(raf); clearTimeout(slow); stopPlayback();
     opts.signal?.removeEventListener("abort", shut);
     port.onmessage = null; src.disconnect(); mic.close();

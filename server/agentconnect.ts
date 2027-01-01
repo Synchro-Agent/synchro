@@ -13,6 +13,7 @@ import { resolveTool } from "./connproxy";
 import { BRIDGE_CALL_MAX, TOOL_BUDGET } from "./mcp";
 import { connPolicy } from "../shared/catalog";
 import type { AgentEvent } from "../shared/types/agent";
+import type { ConnLock } from "./sendlock";
 
 type Input = Record<string, unknown>;
 type Def = { name: string; description: string; input_schema: unknown };
@@ -48,8 +49,8 @@ const NOBODY = "Lượt này chạy khi người dùng vắng mặt nên không 
 export function connectTurn(o: {
   user: UserRow; conv: string; project: boolean; rights: Rights; emit: (e: AgentEvent) => void; signal: AbortSignal;
   unattended: boolean; taint: (why: string) => void;
-  /** Việc tự động: việc cần duyệt thành đề xuất trong Autopilot thay vì thẻ. Trả lời đáp cho model. */
-  queue?: (c: { name: string; input: Input }, meta: { connector: string; title: string }) => string;
+  /** Việc tự động: khóa gửi của Autopilot (sendlock.ts) quyết định thay cho thẻ duyệt. */
+  lock?: ConnLock;
 }) {
   const uid = o.user.id;
   const sess = new ConnectorSession(uid, { conv: o.conv, project: o.project, pol: connPolicy(permsOf(o.user)) });
@@ -74,12 +75,17 @@ export function connectTurn(o: {
     line = new Promise((ok) => { next = ok; });
     await before;
     try {
-      if (!needs(c.name, c.input)) return null;
       const ct = sess.get(c.name)!;
-      if (o.queue) {
-        const l = cxOf(ct, c.input, uid);
-        return o.queue(c, l ? { connector: l.app, title: l.act } : { connector: ct.cname, title: toolTitle(ct) });
+      if (o.lock) {
+        const perm = sess.perm(c.name, c.input), kind = sess.outKind(c.name, c.input), l = cxOf(ct, c.input, uid);
+        // Công cụ người dùng đã chặn: không có gì để duyệt, callConn báo đúng lý do.
+        if (perm === "block") return null;
+        const writes = sess.mutating(c.name, c.input);
+        return o.lock({ tool: c.name, input: c.input, connector: l?.app ?? ct.cname, act: l?.act ?? toolTitle(ct),
+          ...(kind === "read" ? { read: true } : {}) },
+        { perm, kind, outside: writes && o.rights.asks(connKind(ct, c.input)) });
       }
+      if (!needs(c.name, c.input)) return null;
       if (o.unattended) return NOBODY;
       const id = newAskId(), stop = cancel ? AbortSignal.any([o.signal, cancel]) : o.signal;
       const wait = waitAnswer(uid, id, stop, editCheck(ct));
@@ -136,6 +142,7 @@ export function connectTurn(o: {
     /** gemini: Gemini từ chối tham số object không khai thuộc tính nên nhận bản schema riêng. */
     defs: (gemini: boolean): Def[] => connTools(sess, gemini) as Def[],
     prompt: connectorsPrompt(sess, proxied),
+    owns: (name: string) => names.includes(name),
     /** Tên các công cụ đã gọi trong lượt, cho ghi chú của Brain. */
     used,
     // CLI gọi thẳng tên công cụ lúc danh sách đã rút gọn: đổi sang connector_call thay vì báo không có công cụ.

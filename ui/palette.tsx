@@ -18,7 +18,7 @@ export type PaletteGo = {
   skillHub: (q?: string) => void;
   project: (id: number) => void;
   brain?: (title: string) => void;
-  autopilot?: () => void;
+  autopilot?: (run: string) => void;
   /** Lọc thanh bên theo thẻ. */
   tag?: (t: string) => void;
 };
@@ -65,7 +65,7 @@ type Remote = {
   arts: { conv: string; title: string; type: string }[];
   apps: { id: string; title: string; visibility?: string }[];
   skills: { name: string; description: string }[];
-  libs: { name: string; skillCount: number }[];
+  libs: { name: string; skillCount: number; hit?: string }[];
   autopilot: { run: string; title: string; text?: string }[];
 };
 
@@ -158,7 +158,7 @@ export function CommandPalette({ chats, projects, cmds, go, seed, onClose }: {
       for (const a of rem.autopilot) {
         if (!a.title) continue;
         add({ key: "autopilot:" + a.run, group: "Autopilot", label: a.title, hay: a.text?.slice(0, 500),
-          icon: <I.Autopilot size={16} />, run: () => go.autopilot?.() });
+          icon: <I.Autopilot size={16} />, run: () => go.autopilot?.(a.run) });
       }
       for (const a of rem.arts) add({ key: `art:${a.conv}:${a.title}`, group: "Artifact và ứng dụng", label: a.title, sub: tr("Artifact"), icon: <I.Shapes size={16} />, run: () => go.artifact(a.conv, a.title) });
       for (const a of rem.apps) {
@@ -167,7 +167,12 @@ export function CommandPalette({ chats, projects, cmds, go, seed, onClose }: {
           run: () => go.app(a.id) });
       }
       for (const s of rem.skills) add({ key: "skill:" + s.name, group: "Skill và thư viện", label: s.name, sub: s.description.slice(0, 90), icon: <I.Scroll size={16} />, run: () => go.skillHub(s.name) });
-      for (const l of [...rem.libs, ...catLibs]) add({ key: "lib:" + l.name, group: "Skill và thư viện", label: l.name, sub: `${tr("Thư viện")} · ${l.skillCount} skill`, icon: <I.Plugins size={16} />, run: () => go.skillHub(l.name) });
+      // hit: câu tìm khớp một skill nằm trong thư viện, không khớp tên thư viện: hiện tên skill, kèm thư viện chứa nó.
+      for (const l of [...rem.libs, ...catLibs]) {
+        add({ key: `lib:${l.name}:${l.hit ?? ""}`, group: "Skill và thư viện", label: l.hit ?? l.name,
+          sub: `${tr("Thư viện")} · ${l.hit ? l.name : tr(`${l.skillCount} skill`)}`, icon: <I.Plugins size={16} />,
+          run: () => go.skillHub(l.hit ?? l.name) });
+      }
     }
     // Chưa gõ gì: lệnh và vài đoạn chat gần đây. Đã gõ: mọi nhóm, mỗi nhóm trước tiên hiện 6 kết quả kèm dòng "Xem tất cả N kết quả", nhóm theo thứ tự cố định.
     if (!words.length) return { cuts, rows: [...out.filter((r) => r.group === "Lệnh"), ...out.filter((r) => r.group === "Đoạn chat").slice(0, PER_GROUP)] };

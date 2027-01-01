@@ -19,15 +19,20 @@ export const POST = handle(async (req: Request) => {
     const svg = cachedD2(code, dark);
     if (svg) return Response.json({ svg });
     const share = typeof body.share === "string" ? body.share : "";
+    let off: boolean | undefined;
     const owner = share && code.length <= D2_MAX ? shareOwnerWithCode(share, code) : null;
     if (owner) {
       limit("d2-share:" + ip, 30, 10 * 60_000);
       const r = await renderD2(owner, code, dark);
       if ("svg" in r) return Response.json(r);
+      off = r.off;
     }
     // Không vẽ được theo chủ đề của người xem: bản của chủ đề kia vẫn hơn ô báo lỗi.
     const other = cachedD2(code, dark, true);
-    return Response.json(other ? { svg: other } : { error: "Đăng nhập để vẽ sơ đồ này." }, { status: other ? 200 : 401 });
+    if (other) return Response.json({ svg: other });
+    // Máy chủ không có trình vẽ: đăng nhập cũng không vẽ được, người xem đọc mã sơ đồ.
+    if (off) return Response.json({ error: "Máy chủ này chưa vẽ được sơ đồ D2.", off }, { status: 422 });
+    return Response.json({ error: "Đăng nhập để vẽ sơ đồ này." }, { status: 401 });
   }
   limit("d2:" + c.user.id, 120, 10 * 60_000);
   const r = await renderD2(c.user.id, code, dark);

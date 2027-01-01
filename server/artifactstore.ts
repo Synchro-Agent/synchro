@@ -44,6 +44,12 @@ export function getArtifactByIdent(uid: string, conv: string, ident: string): Ar
 /** Người dùng chọn xóa cả artifact khi xóa đoạn chat. */
 export const removeConvArtifacts = (uid: string, conv: string) => init().prepare("DELETE FROM artifacts WHERE user_id = ? AND conv = ?").run(uid, conv).changes;
 
+/** Tên các artifact không lưu được vì quá dài: người dùng cần biết chúng chỉ còn trong đoạn chat. */
+export const tooLong = (items: unknown[]) => items.flatMap((x) => {
+  const o = x as Partial<ArtInput> | null;
+  return typeof o?.content === "string" && o.content.length > ART_LIMITS.content ? [String(o.title ?? "").slice(0, 200)] : [];
+});
+
 export type ArtInput = { ident: string; title: string; type: ArtType; lang?: string | null; content: string };
 export function validArt(x: unknown): ArtInput | null {
   const o = x as Partial<ArtInput>;
@@ -56,6 +62,8 @@ export function validArt(x: unknown): ArtInput | null {
   return { ident: o.ident, title: o.title.trim(), type: o.type as ArtType, lang, content: o.content };
 }
 
+// Đủ số mục thì không nhận thêm, chứ không lặng lẽ xóa artifact cũ nhất của người dùng để lấy chỗ.
+const MANY = `Trang Artifacts đã đủ ${ART_LIMITS.perUser} mục nên sản phẩm mới chỉ còn trong đoạn chat. Hãy xóa bớt để lưu tiếp.`;
 const FULL = "Artifact của bạn đã dùng hết dung lượng. Hãy xóa bớt ở trang Artifacts rồi thử lại.";
 // Đọc tổng dung lượng phải giải nén cả cột: chỉ đo lại mỗi phút, giữa các lần cộng dồn phần vừa ghi (ghi đè bản cũ thì đếm dư một chút, không sao).
 const usedCache = new Map<string, { b: number; at: number }>();
@@ -92,14 +100,25 @@ export function saveArtifact(uid: string, conv: string, a: ArtInput, opts?: { ma
   d.prepare("DELETE FROM artifacts_gone WHERE user_id = ? AND conv = ? AND ident = ?").run(uid, conv, a.ident);
   return addArtifact(uid, conv, a, [{ content: a.content, at: now }]);
 }
+/** Lưu mọi artifact của một câu trả lời. Cái mới hết chỗ không chặn bản sửa của cái đã có: lưu hết phần lưu được rồi mới
+ *  báo lỗi. */
+export function saveArtifacts(uid: string, conv: string, list: (ArtInput | null)[], opts?: { maxBytes?: number }) {
+  let err: AuthError | null = null;
+  const ids = list.map((a) => {
+    try { return a && saveArtifact(uid, conv, a, opts); } catch (e) {
+      if (!(e instanceof AuthError)) throw e;
+      err ??= e;
+      return null;
+    }
+  });
+  if (err) throw err;
+  return ids;
+}
 const countArts = (uid: string) =>
   (init().prepare("SELECT COUNT(*) AS n FROM artifacts WHERE user_id = ?").get(uid) as { n: number }).n;
 function addArtifact(uid: string, conv: string, a: ArtInput, versions: ArtVersion[]): string {
   const d = init();
-  if (countArts(uid) >= ART_LIMITS.perUser) {
-    const old = d.prepare("SELECT id FROM artifacts WHERE user_id = ? ORDER BY updated_at ASC LIMIT 1").get(uid) as { id: string } | undefined;
-    if (old) d.prepare("DELETE FROM artifacts WHERE id = ?").run(old.id);
-  }
+  if (countArts(uid) >= ART_LIMITS.perUser) throw new AuthError(MANY, 413);
   const id = randomToken(12);
   d.prepare(`INSERT INTO artifacts (id, user_id, conv, ident, title, type, lang, versions, created_at, updated_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
@@ -122,7 +141,7 @@ export function fillArtifact(uid: string, conv: string, a: ArtInput, versions: A
   if (!cur && (d.prepare("SELECT 1 FROM artifacts_gone WHERE user_id = ? AND conv = ? AND ident = ?")
     .get(uid, conv, a.ident) || d.prepare(`SELECT 1 FROM artifacts WHERE user_id = ? AND ident = ?
       AND json_extract(versions, '$[#-1].content') = ? LIMIT 1`).get(uid, a.ident, last.content))) return false;
-  // Trang đã đầy: thêm một artifact cũ là đẩy một cái đang có (thường mới hơn) ra khỏi trang.
+  // Trang đã đầy: chỉ mở một đoạn chat cũ thì không thêm và cũng không báo lỗi, vì người dùng không lưu gì mới.
   if (!cur && countArts(uid) >= ART_LIMITS.perUser) return false;
   const put = (cur ? [last] : versions).slice(-ART_LIMITS.versions);
   const size = put.reduce((n, v) => n + v.content.length, 0), used = artBytes(uid);

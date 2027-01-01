@@ -101,8 +101,10 @@ c=sqlite3.connect(sys.argv[1])
 c.execute("CREATE TABLE khach(id INTEGER PRIMARY KEY, ten TEXT)")
 c.executemany("INSERT INTO khach(ten) VALUES(?)", [("Đặng An",),("Lê Bình",)])
 c.commit()`, file]);
-  const up = await fetch(`${B}/api/ws/file?sid=${SID}&dir=&name=quan.db`, { method: "POST", body: fs.readFileSync(file),
-    headers: { origin: B, cookie: u.cookie } });
+  const form = new FormData();
+  for (const [k, v] of Object.entries({ sid: String(SID), dir: ".", name: "quan.db" })) form.append(k, v);
+  form.append("file", new Blob([fs.readFileSync(file)]), "quan.db");
+  const up = await fetch(`${B}/api/ws/upload`, { method: "POST", body: form, headers: { origin: B, cookie: u.cookie } });
   fs.rmSync(file);
   if (!up.ok) throw new Error(`tải tệp lên: ${up.status} ${await up.text()}`);
   const put = await u.api("PUT", "/api/code/sessions", { id: SID, title: "Trang quán cà phê", data: { sel: {}, nodes: [

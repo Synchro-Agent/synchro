@@ -51,8 +51,6 @@ html:not(:where([data-code-space])):has(.sh-page),html:not(:where([data-code-spa
 .auth-legal a{color:inherit;text-decoration:underline;text-underline-offset:2px}
 /* Hộp thoại nhận tiêu điểm khi không có ô nhập: không vẽ viền quanh cả hộp */
 .modal[tabindex="-1"]:focus{outline:none}
-.tk-more{display:flex;justify-content:center;margin:12px 0 4px}
-.tk-more .btn{gap:6px}
 /* Cài đặt: dòng khớp khi tìm, không có kết quả, dòng vừa được đưa tới */
 .s-found{display:block;width:100%;margin:0 0 2px;padding:5px 10px 5px 37px;border-radius:8px;font-size:var(--fs-label);line-height:1.35;text-align:left;color:var(--text-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .s-found:hover{background:var(--hover);color:var(--text)}
@@ -83,7 +81,6 @@ html body .overlay.ft-lightbox:not(.auth-root *){background:rgba(0,0,0,.72)}
 .vm-type .vm-opt{height:40px;padding:0 16px;font-size:var(--fs-2)}
 .vm-type .vm-opt:disabled{opacity:.45;cursor:default}
 .vm-btn:disabled{opacity:.35;cursor:default}
-.sp-bv{max-width:560px;margin:10px auto;gap:10px}
 .fp-note[role=alert]{flex-wrap:wrap}
 .bp-empty span+span{max-width:420px;text-align:center}
 

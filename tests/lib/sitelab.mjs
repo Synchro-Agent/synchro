@@ -4,7 +4,7 @@ import { loadTs } from "./ts.mjs";
 import { wsLab } from "./wslab.mjs";
 
 const ROUTES = { "/api/ws": "app/api/ws/route", "/api/ws/site": "app/api/ws/site/route",
-  "/api/ws/file": "app/api/ws/file/route" };
+  "/api/ws/file": "app/api/ws/file/route", "/api/ws/upload": "app/api/ws/upload/route" };
 const FILE = "app/api/ws/site/[...path]/route";
 
 export async function siteLab(tag, { chrome = false } = {}) {

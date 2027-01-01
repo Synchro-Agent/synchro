@@ -361,7 +361,9 @@ const redo = work("a");
 ok(redo.length === 2 && redo[1].prompt.includes("thiếu số liệu năm 2025") && redo[1].prompt.includes("<ban_truoc>"),
   "quản lý trả lại: làm lại kèm bản trước và yêu cầu sửa", J(redo.map((c) => c.prompt.slice(-200))));
 ok(redo[1].model === redo[0].model, "làm lại trên đúng model đã làm bản trước");
-ok(f.log.filter((c) => c.job === "orchestra-review").length === 1, "duyệt đúng một lần");
+const readIds = f.log.filter((c) => c.job === "orchestra-review")
+  .flatMap((c) => [...c.prompt.matchAll(/<phan_viec id="(\w+)"/g)].map((m) => m[1]));
+ok(readIds.sort().join() === "a,b,c,d", "mỗi phần được duyệt đúng một lần", J(readIds));
 ok(out.results.find((x) => x.id === "a").text.includes("(đã sửa)")
   && f.states.at(-1).tasks.find((t) => t.id === "a").redo,
   "bản sửa thay bản cũ, sơ đồ ghi đã làm lại");
@@ -403,6 +405,41 @@ f = fake({ plan: () => "vẫn hỏng" });
 out = await go(f);
 ok(!out.ok && out.why === "noplan" && f.log.length === 2 && f.states.at(-1)?.off === true,
   "hỏng hai lần: không chia, thẻ lúc lập kế hoạch được ẩn đi", J(f.states.at(-1)));
+// Trưởng nhóm hỏng ngay khi lập kế hoạch (gói hết hạn mức): model mạnh kế tiếp thay một lần.
+{
+  const g = fake(), call = g.deps.call;
+  const dead = (who) => { g.deps.call = async (c) => {
+    if (c.job === "orchestra-plan" && who(c.model)) { g.log.push(c); throw new Error("hết hạn mức"); }
+    return call(c);
+  }; };
+  dead((m) => m === team.boss);
+  const o = await go(g);
+  const asked = g.log.filter((c) => c.job === "orchestra-plan").map((c) => c.model);
+  ok(o.ok && asked.length === 2 && asked[1] !== team.boss && o.boss === asked[1]
+    && asked[1].startsWith("sub-") && asked[1].split("/")[0] !== asked[0].split("/")[0],
+  "trưởng nhóm hỏng: gói khác lên thay và nhóm vẫn chạy", J({ asked, boss: o.boss }));
+  ok(!g.states.at(-1).off && g.states.at(-1).log.some((l) => l.k === "alt" && l.m), "nhật ký ghi ai lên thay");
+  g.log.length = 0;
+  const lock = await go(g, { team: { ...team, locked: true } });
+  ok(!lock.ok && g.log.length === 1 && g.states.at(-1).why === "noplan",
+    "người dùng chọn trưởng nhóm: không tự đổi, nói rõ là chưa chia được", J(g.states.at(-1)));
+  g.log.length = 0;
+  dead(() => true);
+  const all = await go(g);
+  ok(!all.ok && all.why === "noplan" && g.log.length === 2, "người thay cũng hỏng: dừng ở đó", g.log.length);
+}
+// Quản lý không tự chấm bài của mình.
+{
+  const g = fake();
+  const solo = [mem("sub-claude/opus", { steady: true }), mem("sub-codex/gpt-6-sol", { steady: true })];
+  const o = await go(g, { pool: solo, team: { boss: "sub-claude/opus", manager: "sub-codex/gpt-6-sol" } });
+  const by = new Map(g.log.filter((c) => c.job === "orchestra").map((c) => [idOf(c), c.model]));
+  const reads = g.log.filter((c) => c.job === "orchestra-review")
+    .map((c) => ({ who: c.model, ids: [...c.prompt.matchAll(/<phan_viec id="(\w+)"/g)].map((m) => m[1]) }));
+  ok(o.ok && [...by.values()].includes("sub-codex/gpt-6-sol") && reads.flatMap((x) => x.ids).length === by.size
+    && reads.every((x) => x.ids.every((id) => by.get(id) !== x.who)),
+  "bài của quản lý do người khác đọc, bài nào cũng có người đọc", J({ by: [...by], reads }));
+}
 const logged = [];
 const keepLog = console.log;
 console.log = (...a) => { logged.push(a.join(" ")); };

@@ -37,7 +37,7 @@ const GOOGLE = [["gemini-4-argon", "Gemini 4 Argon", "generateContent"], ["gemin
   ["deep-research-preview-04-2026", "Gemini Deep Research", "generateContent"]];
 // xAI: /v1/models trả cả model đời cũ, model tạo ảnh / video (Synchro tự lọc bỏ). DeepSeek: /models chỉ có mã model.
 const XAI = ["grok-4.7", "grok-4.6", "grok-4.5", "grok-4.3", "grok-4.20-0309-reasoning", "grok-4.20-0309-non-reasoning", "grok-build-0.1", "grok-4-fast-reasoning", "grok-3", "grok-3-mini", "grok-code-fast-1", "grok-imagine-image", "grok-imagine-video"];
-const XAI_EFFORT = /^grok-4\.[5-9]/;
+const XAI_EFFORT = /^grok-4\.(3|[5-9])/;
 const DEEPSEEK = ["deepseek-flash", "deepseek-v4-pro", "deepseek-chat", "deepseek-reasoner"];
 const VENDOR = { anthropic: "Anthropic", openai: "OpenAI", google: "Google", xai: "xAI", deepseek: "DeepSeek" };
 const EFF = ["low", "medium", "high", "xhigh", "max"];
@@ -751,7 +751,7 @@ function mockLogin(rest, u, res) {
 }
 
 // xAI (Grok) và DeepSeek theo đúng ràng buộc của API thật (docs.x.ai, api-docs.deepseek.com, tháng 10/2026):
-// - Grok: reasoning_effort chỉ nhận ở Grok 4.5 trở lên (low / medium / high / xhigh); model khác báo lỗi 400. Tin trả lời cũ không gửi kèm reasoning_content.
+// - Grok: reasoning_effort nhận từ Grok 4.5 (low / medium / high / xhigh), Grok 4.3 chỉ none / low / medium; model khác báo lỗi 400. Tin trả lời cũ không gửi kèm reasoning_content.
 // - DeepSeek: chế độ suy nghĩ bật sẵn (thinking.type = "disabled" để tắt); reasoning_effort low / medium / high / max; có công cụ thì mọi tin
 //   trả lời trước phải gửi lại reasoning_content (thiếu là lỗi 400; [mock:strictreason] coi chuỗi rỗng cũng là thiếu); V4 Pro không nhận ảnh.
 // - /responses chỉ dùng cho công cụ web_search phía máy chủ (Synchro gọi khi model cần tìm web).
@@ -779,7 +779,7 @@ async function compatVendor(prov, rest, req, res, b, auth) {
   const thinking = prov === "deepseek" ? b.thinking?.type !== "disabled" : XAI_EFFORT.test(b.model);
   if (prov === "xai") {
     if (b.reasoning_effort !== undefined && !XAI_EFFORT.test(b.model)) return send(res, 400, err(`Model ${b.model} does not support parameter reasoningEffort.`));
-    if (b.reasoning_effort !== undefined && !["low", "medium", "high", "xhigh"].includes(b.reasoning_effort)) return send(res, 400, err(`Invalid reasoning_effort: ${b.reasoning_effort}`));
+    if (b.reasoning_effort !== undefined && !(/^grok-4\.3/.test(b.model) ? ["none", "low", "medium"] : ["low", "medium", "high", "xhigh"]).includes(b.reasoning_effort)) return send(res, 400, err(`Invalid reasoning_effort: ${b.reasoning_effort}`));
     const bad = ms.findIndex((m) => m.role === "assistant" && m.reasoning_content !== undefined);
     if (bad >= 0) return send(res, 400, err(`messages[${bad}]: unknown field \`reasoning_content\`.`));
     // Như API thật: ảnh chỉ nhận JPG / PNG.
@@ -1106,7 +1106,7 @@ async function handler(req, res) {
     if (!valid(auth)) return send(res, 400, [{ error: { code: 400, message: "API key not valid. Please pass a valid API key.", status: "INVALID_ARGUMENT" } }]);
     if (!GOOGLE.some(([id, , method]) => id === b.model && method === "generateContent")) return send(res, 404, [{ error: { code: 404, message: `models/${b.model} is not found`, status: "NOT_FOUND" } }]);
     if (mockFail("google", b)) return send(res, 400, [{ error: { code: 400, message: mockFail("google", b), status: "INVALID_ARGUMENT" } }]);
-    if (b.reasoning_effort !== undefined && !["minimal", "low", "medium", "high"].includes(b.reasoning_effort)) return send(res, 400, [{ error: { code: 400, message: `Invalid reasoning_effort: ${b.reasoning_effort}`, status: "INVALID_ARGUMENT" } }]);
+    if (b.reasoning_effort !== undefined && ![...(/neon|hydrogen|carbon/.test(b.model) ? [] : ["minimal"]), "low", "medium", "high", ...(/neon|helium|hydrogen/.test(b.model) ? ["xhigh"] : [])].includes(b.reasoning_effort)) return send(res, 400, [{ error: { code: 400, message: `Invalid reasoning_effort: ${b.reasoning_effort}`, status: "INVALID_ARGUMENT" } }]);
     const shape = chatShape(b, true);
     if (shape) return send(res, 400, [{ error: { code: 400, message: shape, status: "INVALID_ARGUMENT" } }]);
     const { text, q } = reply("google", b.model, b.messages, b.max_tokens, b.reasoning_effort);
@@ -1142,7 +1142,8 @@ async function handler(req, res) {
     if (!valid(req.headers["xi-api-key"])) return send(res, 401, { detail: { status: "invalid_api_key", message: "Invalid API key" } });
     if (elevenNo(req, "agents") || (EL.cfg.noPerms ?? []).includes("convai_write")) return send(res, 401, { detail: { status: "missing_permissions", message: "The API key you used is missing the permission convai_write to execute this operation." } });
     const sess = b.session ?? {};
-    if (sess.model !== "eleven_realtime_v1_max" && sess.model !== "eleven_realtime_v1_mini") return send(res, 422, { detail: { message: "Unknown model" } });
+    if (EL.refuse.some((r) => r.model === sess.model) || !(/^eleven_realtime_v1_(max|mini)$/.test(sess.model)
+      || EL.docs.includes(`\`${sess.model}\``))) return send(res, 422, { detail: { message: "Unknown model" } });
     if (sess.tools && !RT.cfg.tools) return send(res, 422, { detail: { message: "Unknown field: session.tools" } });
     if (sess.tools && !(Array.isArray(sess.tools) && sess.tools.every((t) => t.type === "function" && t.name && t.parameters?.type === "object"))) return send(res, 422, { detail: { message: "Invalid tools" } });
     const value = `ek_mock_${Math.random().toString(36).slice(2, 10)}`;

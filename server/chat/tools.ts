@@ -38,7 +38,8 @@ import { foldFix, foldPatches } from "../../shared/turnfold";
 import { typedText } from "../router";
 import { recordPluginUse } from "../plugins";
 import { markConvUntrusted, markDeskTaint } from "../convtrust";
-import { execRun, LANGS, queueNote, queueReporter, runner, RUN_LIMITS, type Lang, type RecalcReport, type RunOutput } from "../coderun";
+import { execRun, keptInputs, LANGS, queueNote, queueReporter, runner, RUN_LIMITS, type Lang, type RecalcReport,
+  type RunOutput } from "../coderun";
 import { plainSummary, runBlocks } from "../../shared/runtext";
 import { markGenFailed, OUTPUT_QUOTA_MB, outputByName, outputRoom, outputsFull, readOutput, removeOutput, replaceOutput, saveOutputs, type OutFile } from "../outputs";
 import { mergeOuts, previewNote, previewOf } from "../runpreview";
@@ -60,6 +61,7 @@ import {
   READY_MS, type Diff, withSheet,
 } from "../designcritic";
 import { claudeToolResults } from "../ai/claudeimages";
+import { awaitsSearch } from "../ai/claudehistory";
 import { subCli } from "../ai/subs";
 import { turnImages } from "../designrefs";
 import type { DesignOut } from "./prompt";
@@ -85,14 +87,16 @@ import { isDeliverable, type DeliveryCtx } from "./claims";
 import type { Gap } from "../../shared/gap";
 import { DROP_NOTE, EMPTY_ERR, EMPTY_NUDGE, MAX_NUDGE, NUDGE, stalled } from "../stall";
 import { makeGate, NO_UI, QUEUED, type Gate } from "../agentgate";
-import { queueSite, queueTool, runPropose, TASK_TOOL } from "../tasktools";
-import type { TaskCtx } from "../tasks";
+import { queueSite, runPropose, TASK_TOOL } from "../tasktools";
+import { deskSafe, hold, holdBrowser, locked, noActs } from "../sendlock";
+import { sendRule, type TaskCtx } from "../tasks";
+import type { HeldCall } from "../../shared/sendcard";
 import { answer as answerAsk, siteOf, siteRule } from "../approvals";
-import { INPUTS_MAX, runInputs } from "../runinputs";
+import { runInputs, type Inputs } from "../runinputs";
 import { browserTargetOf, chatFiles, describeBrowser, isBrowserTool, releaseBrowser, runBrowserTool, type BrowserCtx } from "../browsertools";
 import { deskLabel, runDesktopTool, type DeskTurn } from "../desktop/turn";
 import { withCacheMark, lastUserText } from "./prompt";
-import { type Decision, needsAsk, askConnector, usedName, cxOf, untrustedConnWrite, toolTitle, REFUSED, TOOL_MIN,
+import { type Decision, needsAsk, askConnector, usedName, cxOf, untrustedConnWrite, toolTitle, REFUSED, DECLINED, TOOL_MIN,
   callLogo, cardOf, sweep, parkApproval } from "./approvals";
 
 // ---------------------------------------------------------------- vòng lặp tool cho skill
@@ -108,8 +112,8 @@ type Step = {
 // image: ảnh JPEG (base64) đi kèm kết quả công cụ, ví dụ ảnh chụp trình duyệt; mỗi hãng nhận theo cách riêng.
 // mime: loại ảnh khi không phải JPEG (ảnh do connector trả về). more: các ảnh sau ảnh đầu của cùng kết quả.
 // sum: dòng tóm tắt cố định cho bước công cụ trong khung chat (thay cho đoạn đầu kết quả), ví dụ "Đã chặn trang đăng nhập".
-// perm: lỗi vì quyền macOS người dùng đã từ chối (Synchro Desktop): dòng công cụ không tính là lỗi đỏ, câu trả lời có
-// dòng "Mở Cài đặt" riêng.
+// perm: công cụ không chạy vì chưa được phép (người dùng từ chối trên thẻ duyệt, còn chờ duyệt, hay quyền macOS ở
+// Synchro Desktop, có dòng "Mở Cài đặt" riêng): không tính là lỗi đỏ.
 type Run = ToolRun & {
   image?: string; mime?: string; more?: { data: string; mime: string }[]; sum?: string; perm?: true;
 };
@@ -290,7 +294,7 @@ export type Exec = {
   outPaths?: Map<string, string>; libs?: Record<string, Lib[]>; studio?: Lib; prefer?: Record<string, string>;
   trace: TraceItem[]; conv?: string; heal?: Target; search?: Target; browse?: boolean; bctx?: BrowserCtx;
   shown?: string; heavy?: string[]; gate?: Gate; task?: TaskCtx | null; asking?: Promise<void>; awaiting?: number;
-  denied?: Map<string, string>; connCards?: Set<string>; calls?: Map<string, { at: number; cancel?: AbortSignal }>;
+  denied?: Map<string, { why: string; sum: string }>; connCards?: Set<string>; calls?: Map<string, { at: number; cancel?: AbortSignal }>;
   park?: () => void; inputsSent?: Set<string>; madeImgs?: string[]; webs?: Map<string, { title: string; url: string }>;
   edited?: Set<string>; rendered?: Set<string>; roundBrowser?: boolean; untrusted?: boolean; plan?: PlanState;
   deckGated?: boolean; held?: { text: string; at: number }; patchHeal?: "ok" | "fail"; patchFailedFirst?: number;
@@ -379,11 +383,13 @@ function noteSkipped(x: Exec, list: string[]) {
     if (!x.outs.some((o) => o.skipped && o.name === name)) x.outs.push({ id: `skip-${name}`, name, size: Number(mb ?? 0) * 1048576, mime: "", skipped: true });
   }
 }
-const inputsNote = (i: { names: string[]; over: string[] }) => (i.names.length || i.over.length ? `\n<inputs>\n${i.names.length ? `Bản gốc tệp của đoạn chat vừa chép vào inputs/: ${i.names.join(", ")}.` : ""}${i.over.length ? ` Quá lớn nên không chép được (tổng ${INPUTS_MAX / 1048576} MB một lần chạy): ${i.over.join(", ")}; phải nói rõ với người dùng nếu cần tới các tệp này.` : ""}\n</inputs>` : "");
+const inputsNote = (i: Pick<Inputs, "names" | "over" | "max">) =>
+  (i.names.length || i.over.length ? `\n<inputs>\n${i.names.length ? `Bản gốc tệp của đoạn chat đã có trong inputs/: ${i.names.join(", ")}.` : ""}${i.over.length ? ` Quá lớn nên không chép được (tổng ${i.max / 1048576} MB một lần chạy): ${i.over.join(", ")}; phải nói rõ với người dùng nếu cần tới các tệp này.` : ""}\n</inputs>` : "");
 async function runCode(x: Exec, input: Record<string, unknown>): Promise<Run> {
   const lang = (typeof input.language === "string" && input.language in LANGS ? input.language : "python") as Lang;
   const used = { kind: "code" as const, name: lang };
   const code = typeof input.code === "string" ? input.code : "";
+  const shut = !!x.task && locked(x.uid, x.task), net = x.net && !shut, web = !!x.web && !shut;
   if (!x.code) return { content: "Chạy code đang tắt trong Cài đặt → Khả năng.", is_error: true, used };
   if (!code.trim() || code.length > 200_000) return { content: "Thiếu code hoặc code quá dài (tối đa 200.000 ký tự).", is_error: true, used };
   try {
@@ -394,11 +400,12 @@ async function runCode(x: Exec, input: Record<string, unknown>): Promise<Run> {
     const cap = pictureRunCap(code, x.build);
     const timeout = cap === null ? asked : Math.min(asked ?? cap, cap);
     // Tệp người dùng gửi và ảnh đã tạo nằm ở inputs/. Chỉ máy giữ thư mục giữa các lần chạy mới không phải chép lại trong lượt này (E2B mỗi lần một máy mới).
-    const inp = await runInputs(x.uid, x.msgs, x.madeImgs ?? [], keep && runner() !== "e2b" ? (x.inputsSent ??= new Set()) : undefined);
+    const inp = await runInputs(x.uid, x.msgs, x.madeImgs ?? [], keep && runner() !== "e2b" ? (x.inputsSent ??= new Set()) : undefined,
+      keep && runner() !== "e2b" ? () => keptInputs(x.uid, keep, runSignal()) : undefined);
     // Phải xếp hàng (máy chủ bận, thiếu RAM, đang dựng video khác): người dùng thấy vị trí trong hàng ở dòng tiến trình NGAY TRONG LÚC chờ (dịch vụ
     // workspace gửi từng lần vị trí đổi, W23-4). AsyncResource.bind: lời gọi tới từ sự kiện của kết nối HTTP vẫn ghi vào đúng lượt (progress dùng AsyncLocalStorage).
     const waitLine = queueReporter(AsyncResource.bind((t: string) => { progress("note", t); }));
-    const r = await execRun({ uid: x.uid, files: [{ path: LANGS[lang].file, data: Buffer.from(code) }, ...inp.files], argv: [...LANGS[lang].argv], net: x.net, web: x.web, keep, timeout, signal: runSignal(), recalc: true, onQueue: (q) => waitLine.push(q) });
+    const r = await execRun({ uid: x.uid, files: [{ path: LANGS[lang].file, data: Buffer.from(code) }, ...inp.files], argv: [...LANGS[lang].argv], net, web, keep, timeout, signal: runSignal(), recalc: true, onQueue: (q) => waitLine.push(q) });
     // Đã báo vị trí trong lúc chờ thì thôi; chỉ chờ mà không có vị trí (nơi chạy không gửi được từng bước) thì báo tóm tắt sau khi chạy.
     if (r.queue && !waitLine.shown) progress("note", queueNote(r.queue));
     const { saved, held, full } = deliver(x, r);
@@ -1016,8 +1023,45 @@ export const CUT_NOTE = "Lời gọi công cụ này bị cắt giữa chừng v
   + " model, nên tham số không đầy đủ và công cụ KHÔNG được chạy. Đừng gửi lại nguyên khối lớn đó. Chia thành nhiều"
   + " lần gọi, mỗi lần dưới khoảng 40 KB: ví dụ run_code lần đầu ghi phần đầu dữ liệu / nội dung vào một tệp, các"
   + " lần sau mở tệp ở chế độ nối thêm (\"a\") để ghi tiếp từng phần, lần cuối mới dựng PDF / tài liệu từ tệp đã đủ.";
+/** Lời gọi của việc Autopilot phải chờ người dùng bấm Gửi thay vì chạy; null: chạy được. Tên công cụ model đưa chỉ
+ *  dùng để tra: đọc hay gửi là do máy chủ tự phân loại. Trình duyệt có chốt riêng (holdBrowser). */
+function heldCall(x: Exec, c: Call): HeldCall | null {
+  if (!x.task) return null;
+  const input = c.input ?? {}, lock = locked(x.uid, x.task), dk = deskOfCall(x, c);
+  if (dk) {
+    return !lock || deskSafe(c.name, input) ? null : { via: "desk", tool: c.name, input, device: dk.device,
+      connector: dk.name, act: deskLabel(dk, c.name, input), ...(x.conv ? { conv: x.conv } : {}) };
+  }
+  const ct = x.sess?.get(c.name);
+  if (!ct) {
+    if (c.name !== "run_code" || input.network !== true || !lock || !x.code || !x.web) return null;
+    const { network: _n, ...run } = input;
+    return { via: "code", tool: c.name, input: run, connector: "Synchro", act: "Chạy code có mạng" };
+  }
+  const perm = x.sess!.perm(c.name, input), kind = x.sess!.outKind(c.name, input);
+  // Công cụ người dùng đã chặn: không có gì để duyệt, để nơi gọi báo đúng lý do.
+  if (perm === "block") return null;
+  const must = untrustedConnWrite(x, c) || (perm === "ask" && kind !== "draft")
+    || (kind === "send" && sendRule(x.uid, x.task.id) === "lock");
+  if (!must) return null;
+  const lbl = cxOf(ct, c.input, x.sess!.uid);
+  return { tool: c.name, input, connector: lbl?.app ?? ct.cname, act: lbl?.act ?? toolTitle(ct),
+    ...(kind === "read" ? { read: true } : {}) };
+}
+/** Chạy code người dùng vừa duyệt ở Autopilot: một lần, có mạng theo quyền của tài khoản, trong thư mục trống. */
+export const runApprovedCode = (uid: string, input: Record<string, unknown>, caps: {
+  code: boolean; net: boolean; web: boolean;
+}): Promise<Run> => runCode({ list: [], scripts: false, sess: null, uid, code: caps.code, net: caps.net,
+  web: caps.web, outs: [], trace: [] }, input);
+
 async function runCall(x: Exec, c: Call, d?: Decision): Promise<Run> {
   if (x.cut?.has(c.id)) return { content: CUT_NOTE, is_error: true, used: { kind: "search", name: c.name } };
+  const held = heldCall(x, c);
+  if (held) {
+    const ct = x.sess?.get(c.name);
+    return { content: hold(x.uid, x.task!, held), is_error: true, perm: true, sum: "Đã đưa vào mục Cần duyệt",
+      used: ct ? { kind: "tool", name: usedName(ct, c.input, x.sess!.uid) } : { kind: "search", name: c.name } };
+  }
   const dk = deskOfCall(x, c);
   if (dk) return runDesk(x, c, dk);
   if (isBuildTool(c.name, x.build) && !x.sess?.get(c.name)) {
@@ -1074,7 +1118,9 @@ async function runCall(x: Exec, c: Call, d?: Decision): Promise<Run> {
     if (x.shown !== where) { x.shown = where; progress("ui", where === "user" ? "browser:user" : "browser"); }
     // Trang web được phép (Cài đặt → Synchro Code → Trình duyệt): trang bị chặn thì không làm, trang lạ thì hỏi người dùng ngay trong đoạn chat.
     // Lượt không chạy nền (không có khung chat theo dõi) thì không hỏi được: từ chối luôn, model được dặn nhờ người dùng thêm trang.
-    x.gate ??= makeGate({ uid: x.uid, signal: runSignal(), probe: async () => (await runBrowserTool(x.uid, "browser_tabs", { op: "list" }, x.bctx)).url,
+    x.gate ??= makeGate({ uid: x.uid, signal: runSignal(), probe: async (browser) =>
+      (await runBrowserTool(x.uid, "browser_tabs", { op: "list", ...(browser ? { browser } : {}) }, x.bctx)).url,
+      ...(x.task ? { lock: (name, input, at) => holdBrowser(x.uid, x.task!, name, input, at) } : {}),
       // Việc tự động chạy nền: không ai trả lời giữa chừng, nên gửi đề xuất cho phép trang vào mục Cần duyệt của
       // Autopilot và làm tiếp bằng nguồn khác.
       // Câu hỏi không gắn với trang nào (dùng Chrome khi lượt có nội dung chưa kiểm chứng) thì không có gì để duyệt
@@ -1094,7 +1140,9 @@ async function runCall(x: Exec, c: Call, d?: Decision): Promise<Run> {
         title: "Dùng Chrome của bạn khi lượt này có nội dung chưa kiểm chứng",
       } : null) });
     const no = await x.gate.check(c.name, c.input ?? {});
-    if (no) return { content: no, is_error: true, used: { kind: "search", name: c.name } };
+    if (no) {
+      return { content: no, is_error: true, perm: true, sum: "Bạn chưa cho phép", used: { kind: "search", name: c.name } };
+    }
     // Trình duyệt của Synchro: chạy trong hàng đợi của đoạn chat (cùng hàng với lần máy chủ tự mở trang), không xen với thao tác khác.
     // Chrome của người dùng không xếp hàng ở đây (tiện ích tự xử lý theo lượt; thao tác có thể chờ người dùng bỏ Tạm dừng tới 15 phút).
     const browserStep = async () => {
@@ -1122,16 +1170,20 @@ async function runCall(x: Exec, c: Call, d?: Decision): Promise<Run> {
   if (meta0) return { ...meta0, used: { kind: "search", name: c.name } };
   const ct = x.sess?.get(c.name);
   if (!ct) {
-    const r = await runSkillTool(x.list, c.name, c.input, x.scripts, { uid: x.uid, net: x.net, libs: x.libs, heal: x.heal ? (input) => healScript(x.heal!, input) : undefined });
+    const r = await runSkillTool(x.list, c.name, c.input, x.scripts, { uid: x.uid,
+      // Script của skill trong việc chưa được tự gửi chạy không có mạng, như run_code.
+      net: x.net && !(x.task && locked(x.uid, x.task)), libs: x.libs,
+      heal: x.heal ? (input) => healScript(x.heal!, input) : undefined });
     // D6: vừa đọc một skill của danh mục (chưa kiểm chứng) → hạ quyền ghi connector và dùng Chrome của người dùng cho phần còn lại của lượt,
     // và ghi dấu cho cả cuộc trò chuyện: hướng dẫn của skill nằm lại trong lịch sử, các lượt sau (convUntrusted lúc dựng Exec) vẫn hạ quyền.
     if (r.used.untrusted) { x.untrusted = true; markConvUntrusted(x.uid, x.conv); }
     return r;
   }
   const used = { kind: "tool" as const, name: usedName(ct, c.input, x.sess!.uid) };
-  const lbl = cxOf(ct, c.input, x.sess!.uid);
-  if (x.task && (x.sess!.perm(c.name, c.input) === "ask" || untrustedConnWrite(x, c))) return { content: queueTool(x.uid, x.task, c, lbl ? { connector: lbl.app, title: lbl.act } : { connector: ct.cname, title: toolTitle(ct) }), is_error: true, used };
-  if (d === "deny") return { content: x.denied?.get(c.id) ?? REFUSED, is_error: true, used };
+  if (d === "deny") {
+    const no = x.denied?.get(c.id) ?? { why: REFUSED, sum: DECLINED };
+    return { content: no.why, is_error: true, perm: true, sum: no.sum, used };
+  }
   const meta = x.calls?.get(c.id), run = runSignal();
   const stops = [run, meta?.cancel].filter((v): v is AbortSignal => !!v);
   // Qua cầu nối: công cụ chỉ được chạy trong phần còn lại của hạn CLI (đã trừ lúc chờ duyệt).
@@ -1231,6 +1283,8 @@ function noteEffects(x: Exec, calls: Call[], d: Record<string, Decision>) {
   for (const c of calls) {
     if (x.cut?.has(c.id)) continue;
     if (taints(x, c)) taintDesk(x);
+    // Lời gọi bị giữ lại thì chưa làm gì: chạy lại lượt không gửi hai lần.
+    if (heldCall(x, c) || (x.task && isBrowserTool(c.name) && noActs(x.uid, x.task))) continue;
     const dk = deskOfCall(x, c);
     if (dk) {
       if (d[c.id] === "deny" || dk.readOnly.has(c.name)) continue;
@@ -1303,8 +1357,9 @@ export async function execute(ad: Adapter, m: unknown[], x: Exec, calls: Call[],
     }));
   });
   m.push(...ad.results(calls, res));
-  // Người dùng nhắn thêm trong lúc công cụ chạy: ghép vào ngay bước kế tiếp, không ngắt việc.
-  const more = x.steerHold ? [] : takeInbox();
+  // Người dùng nhắn thêm trong lúc công cụ chạy: ghép vào ngay bước kế tiếp, không ngắt việc. Lần tìm web của Claude
+  // còn chờ kết quả thì hãng không nhận chữ nào ở đây: tin nằm lại hộp thư tới bước sau.
+  const more = x.steerHold || awaitsSearch(m) ? [] : takeInbox();
   if (more.length) { for (const t of more) progress("steer", t); addFollowup(m, more.join("\n\n")); }
 }
 

@@ -40,6 +40,9 @@ try {
   for (const k of keys) ok(Array.isArray(j?.[k]), `có mục ${k}`, j?.[k]);
   ok(!text.includes("bí-mật-băm") && !/password_hash|enc_auth/.test(text), "không có mật khẩu băm hay token");
   ok((await EX.GET(req("/api/auth/account/export", ""))).status === 401, "cần đăng nhập");
+  const nameOf = async (q) => (await EX.GET(req("/api/auth/account/export" + q, ca))).headers.get("content-disposition");
+  ok(/"synchro-data-2026-12-26\.json"/.test(await nameOf("?day=2026-12-26")), "tên tệp theo ngày ở máy người tải");
+  ok(/"synchro-data-\d{4}-\d\d-\d\d\.json"/.test(await nameOf('?day=x"%0d%0aa:b')), "ngày lạ không lọt vào tên tệp");
 
   console.log("2. Tải một tệp đã tải lên");
   fs.writeFileSync(path.join(CACHE, fid + ".bin"), "<script>nội dung</script>"); fs.writeFileSync(path.join(CACHE, fid + ".json"), "{}");

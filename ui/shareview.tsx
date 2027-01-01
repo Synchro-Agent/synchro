@@ -2,18 +2,21 @@
 // Trang xem một đoạn chat được chia sẻ. Người xem chưa đăng nhập, nên trang không gọi API nào của tài khoản: artifact chạy trong đúng khung cô lập
 // như trong chat (sandbox không cùng nguồn gốc, CSP chặn mạng), không có AI, không có kho dữ liệu; chữ của người dùng là văn bản thuần.
 import { useEffect, useState } from "react";
-import { ArtifactFrame, D2Svg, MermaidSvg, PublicFrames, setD2Share, VbhcView } from "./artifactui";
+import { ArtifactFrame, D2Svg, DeckView, MermaidSvg, PublicFrames, setD2Share, VbhcView } from "./artifactui";
 import { Lockup } from "./brand";
 import { locale, tr, useLangReady } from "./i18n";
 import { LangSwitch } from "./langswitch";
 import { Markdown } from "./md";
+import { isDeck } from "../shared/artgen";
 import type { ShareSeg, ShareSnap } from "../shared/types/share";
 
 const noop = () => {};
 function ArtSeg({ s }: { s: Extract<ShareSeg, { k: "art" }> }) {
   // Poster 3:4 co vừa chiều cao khung (artkit.ts) nên khung thấp sẽ cho poster bé: mở khung đủ cao ngay từ đầu.
   const [h, setH] = useState(/\bsx-poster\b/.test(s.content) ? 900 : 420);
-  const body = s.type === "html" || s.type === "react" || s.type === "svg"
+  // Bộ slide xem từng slide như trong Synchro, không xếp chồng thành một trang dài.
+  const body = isDeck(s) ? <DeckView art={s} ai={false} />
+    : s.type === "html" || s.type === "react" || s.type === "svg"
     ? <ArtifactFrame type={s.type} content={s.content} ai={false} title={s.title} onHeight={(v) => setH(Math.min(1400, Math.max(160, v)))} style={{ height: h }} className="sh-frame" />
     : s.type === "markdown" ? <div className="sh-doc"><Markdown text={s.content} say={noop} viz /></div>
     : s.type === "mermaid" ? <div className="sh-doc"><MermaidSvg code={s.content} /></div>

@@ -1,5 +1,6 @@
 // Kiểm tra: tự nhận diện logo connector và các quyền chi tiết (theo cuộc trò chuyện, cài đặt connector, quyền quản trị viên).
 const B = process.env.SYNCHRO_URL ?? "http://localhost:3200", MCP = process.env.MCP_URL ?? "http://127.0.0.1:4011";
+const M = process.env.MOCK_URL ?? "http://127.0.0.1:4010";
 let pass = 0, fail = 0;
 const ok = (c, n, x = "") => { c ? pass++ : fail++; console.log(c ? "  ✓" : "  ✗", n, c ? "" : String(x).slice(0, 400)); };
 // Kiểm tra gọi dịch vụ thật trên Internet (DeepWiki, Context7): lỗi mạng không chặn deploy, chỉ cảnh báo.
@@ -56,10 +57,11 @@ r = await admin("POST", "/api/connectors", { dir: "context7" });
 soft(/^data:image\//.test(r.j.connector?.icon ?? ""), `Context7 thật: tìm được logo (${(r.j.connector?.icon ?? "").slice(5, 25)})`, JSON.stringify(r.j).slice(0, 200));
 r = await admin("POST", "/api/connectors", { name: "Notion của tôi", url: "https://mcp.notion.com/mcp" });
 ok(r.j.connector?.dir === "notion" && r.j.connector.logo === "notion" && r.j.connector.name === "Notion của tôi", "dán địa chỉ Notion: nhận ra là Notion, dùng logo có sẵn, giữ tên tự đặt", JSON.stringify(r.j.connector).slice(0, 200));
-r = await admin("POST", "/api/connectors", { name: "Lạ", url: "https://example.com/mcp" });
+// Một trang web thường của máy giả lập, không phải trang thật ngoài Internet.
+r = await admin("POST", "/api/connectors", { name: "Lạ", url: `${M}/khong-phai-mcp` });
 ok(r.s === 502, "trang không phải MCP vẫn báo lỗi bình thường", JSON.stringify(r.j));
 
-console.log("2. Hỏi một lần mỗi cuộc trò chuyện");
+console.log("2. Hỏi một lần mỗi chat");
 r = await admin("PATCH", `/api/connectors/${notesId}`, { perms: { create_note: "chat" } });
 ok(r.j.connector.tools.find((t) => t.name === "create_note").perm === "chat", "đặt quyền 'hỏi một lần mỗi cuộc trò chuyện'");
 r = await chat(admin, C, `#tool=create_note #args={"title":"A"}`, { conv: "conv-1" });

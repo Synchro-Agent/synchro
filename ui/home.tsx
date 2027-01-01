@@ -7,6 +7,7 @@ import { Avatar } from "./avatar";
 import { getLang, locale, tf, tr, trc, trKey, useLangReady, useLangVer } from "./i18n";
 import { resetClock } from "./resetfmt";
 import { FileCard } from "./fileicon";
+import { copySay } from "./copytext";
 import { useFileMenu, saveDoc, fileContext } from "./filemenu";
 import { addKeys, attachFiles, getStatus, abortFile, readyFiles, setAttachGate } from "./filestate";
 import { resendVerify } from "./verify";
@@ -18,7 +19,7 @@ import { draftOf, dropChatDrafts, heldElsewhere, keepFiles, keepText, keptFiles 
 import { dropDrafts } from "./formdraft";
 import { Lockup, Mark, Wordmark } from "./brand";
 import { SideToggle } from "./sidetoggle";
-import { BrandLogo, ModelLogo, ProviderLogo } from "./brands";
+import { BrandLogo } from "./brands";
 import { lazyView } from "./lazy";
 import { deleteServerSession, flushAllNow, listServerSessions, patchServerSession, pushSession, resetCodePrefs, seedCodePrefs, useCodePrefs } from "./codesync";
 import type { SpeechTool } from "../shared/speech/data";
@@ -27,17 +28,20 @@ import { toSpeech, VI } from "./voiceflow";
 import { ConnLoginWatcher } from "./connwatch";
 import { readBrowser, stopBrowserRead } from "./browserspeak";
 import { deltaSink } from "./deltasink";
+import { growBox } from "./growbox";
 import { turnMarks } from "./turnmarks";
 import { applyEvent, QueueChips, type RunEv } from "./worklog";
 import { addedOf, addSteer, deadWaits, dropWaits, failBare, holdLater, holdWait, keepQueue, movedOn, nextQueued,
   readQueue,
   runToJoin, steered, steersLater, strayTexts, unreadMeta, unreadSteers, withAdded, type ChatQueued } from "./runlife";
 import type { SteerMeta, SteerWhy } from "../shared/steer";
+import { authErrorText } from "../shared/autherrors";
 import type { Scribe } from "./scribe";
 import { openMic, releaseMics, takeMic } from "./mic";
 import { dictate } from "./dictate";
 import type { AuthUser, Providers } from "./auth";
 import { VerifyBanner } from "./verifybanner";
+import { OfflineBar } from "./offlinebar";
 import { WorkBar, type PageTools } from "./workbar";
 // Số đo hàng trên cùng của Synchro Desktop mà màn chờ cần ngay từ lần vẽ đầu (phần còn lại tải cùng phần riêng
 // của app).
@@ -49,9 +53,8 @@ import { CHIP_LIMIT } from "./composerchips";
 import { AttachStrip } from "./attachstrip";
 import { adoptNewChip, designStyleFor, useDesignChip } from "./designchip";
 import { ASK_EVENT } from "./askcard";
-import { fit as fitFloat } from "./floatfit";
 import { steerRun } from "./llm";
-import { attachRun, callLLM, olderDigest, cancelRun, LLMError, setActiveEffort, setActiveModel, setApprover, type ApprovalCall, type ApprovalAnswer, type RunMeta, type LibUse, type Decision, buildSystemPrompt, extractMemory, getRelevantContext, HISTORY_LIMIT, MEMORY_EVERY_N_USER_MSGS, type LLMMsg } from "./llm";
+import { attachRun, callLLM, olderDigest, cancelRun, LLMError, setActiveModel, setApprover, type ApprovalCall, type ApprovalAnswer, type RunMeta, type LibUse, type Decision, buildSystemPrompt, extractMemory, getRelevantContext, HISTORY_LIMIT, MEMORY_EVERY_N_USER_MSGS, type LLMMsg } from "./llm";
 import { useBrainSync } from "./brainsync";
 import { countRender } from "./perfmark";
 import { resetUi, sameFields, selectChatMeta, selectCurChat, selectNeedKey, useChatState, useChatStore, useChats, usePanelUi, useSideUi } from "./chatstore.client";
@@ -81,7 +84,7 @@ const roughTitle = (t: string) => {
 // Tin đầu chỉ là lời chào / quá ngắn: tên đặt lúc đầu chưa nói được gì, đặt lại khi đoạn chat đã rõ chủ đề (tin thứ ba).
 const vagueMsg = (t: string) => t.trim().split(/\s+/).length <= 3 || /^(xin )?ch[àa]o|^(hi|hello|hey|alo|test)\b/i.test(t.trim());
 // U6: mỗi mục có một địa chỉ #v=… để Back / liên kết / F5 mở đúng trang (đoạn chat vẫn dùng #c=, Cài đặt dùng #s=<tab>).
-// "project" (chi tiết một dự án) dùng chung #v=projects với danh sách dự án. "new"/"chat" không có #v=.
+// "project" (chi tiết một dự án) là #v=projects&p=<mã>, danh sách là #v=projects. "new"/"chat" không có #v=.
 const HASH_VIEW: Partial<Record<View, string>> = {
   projects: "projects", project: "projects", artifacts: "artifacts", autopilot: "autopilot", brain: "brain",
   code: "code", speech: "speech", customize: "skills",
@@ -101,14 +104,15 @@ const VIEW_OF_HASH: Record<string, View> = {
 };
 import { AppCtx, useApp, VOICE_LANG, VOICE_RATE, initials, readPref, reloadPrefs, resetPrefs, useLinger, usePref,
   type Chat, type Msg, type Project } from "./store";
-import { IMAGE_PLANS, allowsModel, clampEffort, codeGroups, codeViewOnly, effortCap, effortsFor, isEffort,
-  legacyModel, type Effort } from "../shared/catalog";
+import { IMAGE_PLANS, allowsModel, legacyModel } from "../shared/catalog";
 import { AUTO, fitModel, modelName, modelsSettled, refreshModels, seedModels, useModels } from "./models";
+import { MODEL_MENU, ModelPicker } from "./modelpicker";
 import type { BootData } from "../server/bootdata";
 import { INBOX_CHANGED, seedInboxCount, useInboxCount, type Fresh } from "./inboxcount";
 import { pageBehind } from "./errorreport";
 import { useFitPlaceholder } from "./phfit";
-import type { Feature, ProviderInfo } from "../shared/catalog";
+import type { Feature } from "../shared/catalog";
+import { enterPrefs, flushPrefs, leavePrefs, onTheme, saveTheme } from "./prefsync";
 import { adoptLegacyData, clearAccountData, ls, setUserScope, userScope } from "./userscope";
 import { useChatSync, useSyncStatus } from "./chatsync";
 import { chatsForExport, closeChats, hydrateAll, loadChats, needChats, wipeChats, writeJournal } from "./chatload";
@@ -132,7 +136,9 @@ import type { ComposioInfo, Conn } from "./connectorsui";
 type CxData = { connectors: Conn[]; composio?: ComposioInfo; err?: boolean };
 import { wantsIntro } from "./introflag";
 import { startWarmPing, warmChoice } from "./warmping";
-import { decodeSettingsTab, hashStep, settingsHash, settingsRedirect } from "./hashnav";
+import {
+  decodeSettingsTab, hashStep, readViewHash, settingsHash, settingsRedirect, settingsTab as asSettingsTab, viewHash,
+} from "./hashnav";
 import { Spinner } from "./spinner";
 import { toastBelow, useUnderMenu } from "./toastplace";
 
@@ -142,19 +148,10 @@ const SpeechView = lazyView(() => import("./speech/view").then((m) => m.SpeechVi
 const DesignStylePop = lazyView(() => import("./designstyleui").then((m) => m.DesignStylePop), null);
 const DesignChipCard = lazyView(() => import("./designstyleui").then((m) => m.DesignChipCard), null);
 const BrainWorkspace = lazyView(() => import("./brainui").then((m) => m.BrainWorkspace));
-const AutopilotPage = lazyView(() => import("./tasksui").then((m) => m.AutopilotPage));
+const AutopilotPage = lazyView(() => import("./autopilot/page").then((m) => m.AutopilotPage));
 const CustomizePage = lazyView(() => import("./pluginsui").then((m) => m.CustomizePage));
 const ConnectorsPanel = lazyView(() => import("./connectorsui").then((m) => m.ConnectorsPanel));
 const ProjectsPage = lazyView(() => import("./projects").then((m) => m.ProjectsPage));
-// Danh sách model trong menu con của từng hãng (đội hình theo bậc): chỉ cần khi mở bộ chọn model, nạp trước lúc mở.
-// Bấm hãng trước khi tệp về kịp (mạng chậm): menu con có dòng đang tải, tệp về thì danh sách thay vào chỗ đó.
-const ModelsLoading = () => <div className="mload" role="status"><Spinner className="art-spin sm" />
-  <span>Đang tải danh sách model…</span></div>;
-const ProviderSub = lazyView(() => import("./modellist").then((m) => m.ProviderSub), <ModelsLoading />);
-// Mạng chậm: giữ sẵn chỗ cao bằng thanh (46px, efforttrack.css), không thì thanh về làm menu cao thêm, các hãng trượt đi
-// dưới con trỏ và menu con đang mở đổi sang hãng khác.
-const EffortTrack = lazyView(() => import("./efforttrack").then((m) => m.EffortTrack),
-  <div style={{ height: 46 }} aria-hidden />);
 // Hộp chia sẻ chỉ cần khi bấm Chia sẻ. Bàn trộn ngữ cảnh (cả bảng chọn, ước tính token) chỉ có khi đã mở một đoạn chat:
 // cả hai nằm ngoài tải đầu của trang chủ, nếu không JS tải đầu vượt ngân sách 350 KB gzip (tools/budget.mjs). Trong
 // lúc nạp, bàn trộn hiện đúng nút của nó lúc chưa có ước tính ("…"), nên ô soạn tin không xô lệch.
@@ -269,8 +266,6 @@ function MicPicker({ say, rec, onMic }: { say: Say; rec: boolean; onMic: () => v
   );
 }
 
-const EFFORTS: [string, string][] = [["low", "Thấp"], ["medium", "Trung bình"], ["high", "Cao"], ["extra", "Cao hơn"], ["max", "Tối đa"]];
-
 type TplKey = "doc" | "slides" | "design";
 // Mỗi mẫu là một "studio": gắn với plugin cùng tên (Design / Slides / Docs Studio) để model có cả thư viện skill chuyên môn.
 const STUDIO_OF: Record<TplKey, "docs" | "slides" | "design"> = { doc: "docs", slides: "slides", design: "design" };
@@ -330,221 +325,6 @@ const STARTERS: Record<TplKey, { t: string; d: string; p: string }[]> = {
   ],
 };
 
-const MODEL_MENU = "synchro:model-menu";
-// Câu giải thích Tự động ở bộ chọn model. code: ở Synchro Code — "agent" khi tài khoản có agent / model viết code (chỉ
-// kể các nhóm đó, đúng phần Tự động chọn trong đó), "plain" khi chưa có cái nào (Tự động dùng model thường của hãng).
-// n: các nhóm hãng trong ngoặc. Mỗi câu là một chuỗi liền để bản dịch tiếng Anh nhận ra cả câu.
-const autoCode = (n: string) =>
-  `Ưu tiên agent và model viết code${n}: việc dễ dùng model nhanh, việc khó dùng model mạnh nhất hợp với việc đó`;
-const autoPlain = (n: string) =>
-  `Dùng model thường của từng hãng${n}: việc dễ dùng model nhanh, việc khó dùng model mạnh nhất hợp với việc đó`;
-const autoDesc = (code: "agent" | "plain" | null, n: string) => (code === "agent" ? autoCode(n)
-  : code === "plain" ? autoPlain(n)
-    : `Chọn qua mọi hãng đã kết nối${n}: việc dễ dùng model nhanh, việc khó dùng model mạnh nhất hợp với việc đó`);
-// Cỡ logo model trên nút chọn model (cùng cỡ ô logo hãng trong menu).
-const LOGO16 = { width: 16, height: 16 };
-// Vừa đổi model: icon model nảy nhẹ (synchro-ds.css, [data-fiber]). Gắn lên khối chứa cả ô soạn tin lẫn nút
-// model: ở đoạn chat nút model nằm dưới ô soạn, ngoài ô.
-function flashModel(from: HTMLElement | null) {
-  const box = from?.closest<HTMLElement>(".dock,.hero-col");
-  if (!box) return;
-  delete box.dataset.fiber;
-  void box.offsetWidth; // đọc bố cục để trình duyệt thấy thuộc tính mất rồi có lại: hoạt ảnh chạy lại từ đầu
-  box.dataset.fiber = "";
-  setTimeout(() => { delete box.dataset.fiber; }, 900);
-}
-
-function ModelPicker({ model, setModel, prefix }: { model: string; setModel: (m: string) => void; prefix?: string }) {
-  const [mm, setMm] = useState(false);
-  // Lệnh /model trong ô soạn tin mở menu này.
-  useEffect(() => {
-    if (prefix) return;
-    const h = () => setMm(true);
-    window.addEventListener(MODEL_MENU, h);
-    return () => window.removeEventListener(MODEL_MENU, h);
-  }, [prefix]);
-  const [sub, setSub] = useState<null | string>(null);
-  const [subPos, setSubPos] = useState<React.CSSProperties>({});
-  const [subLeft, setSubLeft] = useState<number | string>("calc(100% + 8px)");
-  const [effort, setEffort] = usePref("effort", "auto");
-  const [allFor, setAllFor] = useState<Set<string>>(() => new Set());
-  const { say, me, openSettings } = useApp();
-  const { providers: groups, allowed, loaded, effort: caps } = useModels();
-  // Synchro Code (có tiền tố): mỗi hãng là agent viết code của hãng (Claude Code, Codex…) khi tài khoản dùng được,
-  // không thì model thường của hãng (shared/codemodels.ts); máy chủ đã tính theo tài khoản. Chat không thấy model chỉ
-  // dành cho Code (codeViewOnly) để bộ chọn của chat giữ như trước.
-  const providers = useMemo(() => (prefix ? codeGroups(groups) : groups
-    .map((p) => ({ ...p, models: p.models.filter((m) => !codeViewOnly(p.kind, m)) })).filter((p) => p.models.length)),
-  [groups, prefix]);
-  const gname = (p: ProviderInfo) => (prefix && p.code?.on ? p.code.agent ?? p.name : p.name);
-  const coding = prefix ? providers.filter((p) => p.code?.coding) : [];
-  const told = coding.length ? coding : providers;
-  const names = told.length ? ` (${told.map(gname).join(", ")})` : "";
-  const autoKind = !prefix ? null : coding.length ? "agent" as const : "plain" as const;
-  // Mức nỗ lực thật sự dùng: mức người dùng chọn, hạ theo giới hạn quản trị viên đặt cho model và các mức model hỗ trợ.
-  const kind = providers.find((p) => p.models.some((m) => m.key === model))?.kind;
-  const cap = effortCap(caps, model);
-  // "Tự động": máy chủ chọn mức theo độ khó của từng việc (vẫn trong giới hạn quản trị viên đặt).
-  const autoEff = effort === "auto";
-  const eff = clampEffort(isEffort(effort) ? effort : "medium", cap, kind);
-  const capped = cap !== "max";
-  const levelName = (k: string) => EFFORTS.find((e) => e[0] === k)?.[1] ?? k;
-  useEffect(() => { setActiveEffort(autoEff ? "auto" : eff); }, [eff, autoEff]);
-  // Danh sách model mở ngang hàng với tên hãng; không đủ chỗ phía dưới thì neo vào đáy menu và mọc lên trên, dài quá thì cuộn.
-  // Đo chiều cao thật của khung lúc nó gắn vào trang (MsubBody): ước lượng theo số dòng từng bỏ sót ghi chú gói, nên danh sách Gemini
-  // bị đặt ngang hàng rồi phải cuộn trong một khung thấp dù phía trên còn nhiều chỗ.
-  const subAnchor = useRef({ off: 0, below: 0, menuBottom: 0 });
-  const hoverProv = (id: string, el: HTMLElement) => {
-    const r = el.getBoundingClientRect(), menu = (el.offsetParent as HTMLElement | null)?.getBoundingClientRect() ?? r;
-    const below = window.innerHeight - r.top - 12;
-    subAnchor.current = { off: el.offsetTop, below, menuBottom: menu.bottom };
-    if (id === sub) return;
-    // Chỗ tạm ngang hàng với tên hãng cho lúc danh sách chưa về; danh sách về thì placeSub đo và đặt lại theo chiều cao thật.
-    setSubPos(below >= 140 ? { top: el.offsetTop - 6 } : { bottom: 0 });
-    setSub(id);
-  };
-  // tall: đang mở "Xem tất cả model": khung được cao hết chỗ trống của màn hình thay vì dừng ở 420px, để người
-  // vừa xin xem cả danh sách thấy được nhiều dòng nhất mà không phải cuộn trong một khung thấp.
-  const placeSub = (scroller: HTMLElement, tall: boolean) => {
-    const panel = scroller.closest<HTMLElement>(".msub-models"), a = subAnchor.current;
-    if (!panel) return;
-    const cap = tall ? Infinity : 420;
-    const need = panel.offsetHeight - scroller.clientHeight + scroller.scrollHeight;
-    setSubPos(need <= a.below
-      ? { top: a.off - 6, maxHeight: Math.min(cap, a.below) }
-      : { bottom: 0, maxHeight: Math.min(cap, Math.max(160, a.menuBottom - 12)) });
-  };
-  const mref = useClickAway(() => { setMm(false); setSub(null); });
-  const close = () => { setMm(false); setSub(null); };
-  // Đo trước khi vẽ: mở bằng bàn phím, menu con từng hiện ở chỗ cũ rồi mới nhảy, phần dời vào màn hình tính theo chỗ cũ nên cách menu chính 80-200px.
-  useLayoutEffect(() => {
-    if (!sub) return;
-    const m = mref.current?.querySelector(".model-menu") as HTMLElement | null;
-    if (!m) return;
-    const r = m.getBoundingClientRect();
-    const w = sub === "effort" ? 320 : 260, vw = window.innerWidth;
-    // Ưu tiên bên phải menu, rồi bên trái; màn hình hẹp quá thì đặt sát mép phải màn hình (đè lên menu) để không bị cắt.
-    let x = r.right + 8;
-    if (x + w > vw - 8) { x = r.left - 8 - w; if (x < 8) x = Math.max(8, vw - 8 - w); }
-    setSubLeft(x - r.left);
-  }, [sub, mm]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Đổi chỗ mà không đổi cỡ thì bộ theo dõi kích thước không báo: tính lại phần dời ngay.
-  useLayoutEffect(() => { mref.current?.querySelectorAll<HTMLElement>(".model-sub").forEach(fitFloat); }, [sub, subLeft, subPos]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (mm) { refreshModels(); ProviderSub.preload(); EffortTrack.preload(); } }, [mm]);
-  // Mỗi lần mở menu, các hãng trở về đội hình ngắn (không giữ "Xem tất cả model" của lần trước).
-  useEffect(() => { if (mm) setAllFor(new Set()); }, [mm]);
-  // Menu mở ra bị tràn khỏi màn hình (nút nằm giữa ô soạn tin trên điện thoại): dịch ngang cho vừa.
-  const [shift, setShift] = useState(0);
-  useEffect(() => {
-    if (!mm) { setShift(0); return; }
-    // Menu canh mép phải theo nút; đo sau khi menu đã gắn (bỏ qua hiệu ứng phóng to lúc mở).
-    const raf = requestAnimationFrame(() => {
-      const m = mref.current?.querySelector(".model-menu") as HTMLElement | null, w = mref.current?.getBoundingClientRect();
-      if (!m || !w) return;
-      const left = w.right - m.offsetWidth, vw = window.innerWidth;
-      setShift(left < 12 ? 12 - left : w.right > vw - 12 ? vw - 12 - w.right : 0);
-    });
-    return () => cancelAnimationFrame(raf);
-  }, [mm]);
-  const subX = { left: subLeft };
-  // Mỗi hãng chỉ hiện đội hình theo bậc như ứng dụng của hãng; model đời trước vẫn ở "Xem tất cả model".
-  // Synchro Code (có tiền tố) thêm model chỉ viết code của hãng vào đội hình. Ô của mỗi bậc ưu tiên model người
-  // dùng được phép dùng: quản trị viên chỉ cho bản cũ thì bản cũ đứng ở đội hình, không bị đẩy vào "Xem tất cả".
-  const ownPlans = useMemo(() => new Set(providers.filter((p) => p.source === "plan").map((p) => p.kind as string)),
-    [providers]);
-  const can = useCallback((k: string) => allowsModel(allowed, k), [allowed]);
-  const toggleAll = (id: string) => setAllFor((s) => { const n = new Set(s); if (!n.delete(id)) n.add(id); return n; });
-  const ok = (k: string) => k === AUTO || allowsModel(allowed, k);
-  const pick = (k: string) => {
-    if (!ok(k)) { close(); say("Quản trị viên chưa cho phép tài khoản của bạn dùng model này"); return; }
-    if (k !== model) flashModel(mref.current);
-    setModel(k); close();
-  };
-  const eLabel = autoEff ? "Tự động" : levelName(eff);
-  const none = loaded && !providers.length;
-  const lockedSay = () => say(`Quản trị viên giới hạn ${modelName(model)} tối đa ở mức ${levelName(cap)}`);
-  const pickEff = (k: string) => { setEffort(k); if (k === "max") say("Mức Tối đa dùng giới hạn nhanh hơn từ 5 lần"); };
-  return (
-    <div ref={mref} style={{ position: "relative" }} onKeyDown={(e) => { if (e.key === "ArrowLeft" && sub && (e.target as HTMLElement).closest(".model-sub")) setSub(null); }}>
-      <button className="model-btn" data-tip="Chọn model"
-        aria-label={prefix
-          ? `${prefix}: ${none ? tr("Chưa có model") : model ? tr(modelName(model)) : tr("Chọn model")}` : undefined}
-        aria-haspopup="menu" aria-expanded={mm}
-        onPointerEnter={() => { if (!mm) { refreshModels(); ProviderSub.preload(); EffortTrack.preload(); } }}
-        onClick={() => { setMm(!mm); setSub(null); }}>{!none && model ? (
-          model === AUTO ? <span className="vlogo" style={LOGO16} aria-hidden><I.Sparkle size={16} /></span>
-            : <ModelLogo k={model} />) : null}{prefix ? (
-        // Trong Synchro Code: thêm tiền tố "Model:" để phân biệt với hai nút "Chế độ"/"Quyền" bên cạnh; dưới 1100px CSS ẩn nhãn, chỉ còn icon.
-        <span className="mp-lbl"><span className="mp-k">{prefix}</span>: {none ? "Chưa có model" : model ? modelName(model) : "Chọn model"}{!(model === AUTO && autoEff) && <> <span className="muted">{eLabel}</span></>}</span>
-      ) : (<>{none ? "Chưa có model" : model ? modelName(model) : "Chọn model"}{!(model === AUTO && autoEff) && <> <span className="muted">{eLabel}</span></>}</>)}<I.Chevron size={14} /></button>
-      <Menu open={mm} className="model-menu" style={{ position: "absolute", ...(shift ? { translate: `${shift}px 0` } : {}) }}>
-        {none && (
-          <div className="mempty">
-            <b>Chưa kết nối model nào</b>
-            <span>{me?.isAdmin ? "Đăng nhập gói Claude, ChatGPT, Gemini hoặc Grok của bạn, hoặc nhập khóa API dùng chung." : "Đăng nhập gói Claude, ChatGPT, Gemini hoặc Grok của bạn để bắt đầu."}</span>
-            <button className="btn dark" onClick={() => { close(); openSettings?.("Providers"); }}>Mở Cài đặt → Providers</button>
-          </div>
-        )}
-        {!none && (
-          <button className="menu-item mline mauto" onClick={() => pick(AUTO)} onMouseEnter={() => setSub(null)}>
-            <span className="vlogo mauto-ic" style={{ width: 16, height: 16 }} aria-hidden>
-              <I.Sparkle size={16} /></span>
-            <span className="mauto-t"><b>Tự động</b><em>{autoDesc(autoKind, names)}</em></span>
-            {model === AUTO && <span className="ck"><I.Check /></span>}
-          </button>
-        )}
-        {!none && <hr />}
-        {/* Danh sách chưa về (máy chủ vừa khởi động lại còn kiểm tra đăng nhập gói): báo đang tải thay vì để trống. */}
-        {!loaded && <ModelsLoading />}
-        {providers.map((pv) => (
-          <button key={pv.id} aria-haspopup="menu" aria-expanded={sub === pv.id} className={`menu-item mline mprov ${sub === pv.id ? "is-sel" : ""}`} onClick={(e) => hoverProv(pv.id, e.currentTarget)} onMouseEnter={(e) => hoverProv(pv.id, e.currentTarget)}>
-            <ProviderLogo p={pv} /><span className="mname-t" data-notr>{gname(pv)}</span>
-            <span className="sc">
-              {pv.models.some((m) => m.key === model) && <i className="dot" />}<I.ChevronR size={16} /></span>
-          </button>
-        ))}
-        {!none && <hr />}
-        <button aria-haspopup="menu" aria-expanded={sub === "effort"}
-          className={`menu-item mline eff-row ${sub === "effort" ? "is-sel" : ""}`} onClick={() => setSub("effort")}
-          onMouseEnter={() => setSub("effort")}>
-          Mức độ nỗ lực<span className="sc">{eLabel}<I.ChevronR size={16} /></span>
-        </button>
-        {/* Thanh chọn mức ngay trong menu (tải lười); hết chỗ phía trên nút thì thanh tự ẩn, còn menu con. */}
-        {!none && <EffortTrack names={EFFORTS} kind={kind} cap={cap} value={autoEff ? null : eff} onPick={pickEff}
-          onLocked={lockedSay} onEnter={() => setSub(null)} />}
-        <Menu open={sub === "effort"} className="model-sub" style={{ ...subX, bottom: 0, width: 320 }}>
-          <div className="msub-note">Mức nỗ lực cao hơn đồng nghĩa với phản hồi kỹ lưỡng hơn, nhưng mất nhiều thời gian hơn và dùng hết giới hạn của bạn nhanh hơn.</div>
-          <button className="menu-item mline mauto" onClick={() => { setEffort("auto"); close(); }}>
-            <span className="mauto-t"><b>Tự động</b><em>Việc dễ trả lời nhanh, việc khó suy nghĩ kỹ</em></span>{autoEff ? <span className="ck"><I.Check /></span> : <span className="mtag">Được đề xuất</span>}
-          </button>
-          {EFFORTS.filter(([k]) => effortsFor(kind).includes(k as Effort)).map(([k, l]) => {
-            const locked = clampEffort(k as Effort, cap, kind) !== k;
-            return (
-              <button key={k} className={`menu-item mline ${locked ? "locked" : ""}`} aria-disabled={locked} title={locked ? "Quản trị viên đã khóa mức này" : undefined}
-                onClick={() => { if (locked) { lockedSay(); return; } pickEff(k); close(); }}>
-                {l}
-                {!autoEff && eff === k ? <span className="ck"><I.Check /></span> : locked && <span className="sc"><I.Lock size={16} /></span>}
-              </button>
-            );
-          })}
-          {capped && <div className="msub-note msub-cap"><I.Lock size={12} />{`Quản trị viên giới hạn model này tối đa ở mức ${levelName(cap)}.`}</div>}
-        </Menu>
-        {providers.map((pv) => (
-          <Menu key={pv.id} open={sub === pv.id} className="model-sub msub-models" style={{ ...subX, ...subPos, width: 260 }}>
-            {pv.plan && <PlanNote pv={pv} />}
-            <ProviderSub pv={pv} on={sub === pv.id} place={placeSub} model={model} ok={ok} pick={pick}
-              opts={{ selected: model, code: !!prefix, agent: !!pv.code?.on, ownPlans, kind: pv.kind, ok: can }}
-              all={allFor.has(pv.id)} onAll={() => toggleAll(pv.id)} />
-          </Menu>
-        ))}
-      </Menu>
-    </div>
-  );
-}
-
-// Ghi chú gói subscription trong menu con của hãng: gói hết hạn mức (đề nghị dùng khóa API, chỉ chuyển khi người dùng bấm),
-// đang dùng khóa API thay gói (quay lại gói), hay cần đăng nhập lại.
-
 // Lượt lỗi → thông báo kèm tin nhắn. text: lời báo khi còn giữ được phần đã viết; không thì lời báo chính là nội dung tin (failed).
 const noticeOf = (d: Record<string, unknown>, text: string, admin?: boolean): Msg["notice"] => ({
   ...(admin && typeof d.detail === "string" && d.detail ? { why: d.detail } : {}),
@@ -565,29 +345,6 @@ const metaNotice = (m: Partial<RunMeta>): Msg["notice"] => {
 const saysGone = (line: string | undefined, was: string) => !!line?.startsWith(`${was} `)
   && /^(không còn|không có trong|hiện không chạy|cần bản)/.test(line.slice(was.length + 1));
 
-function PlanNote({ pv }: { pv: ProviderInfo }) {
-  const p = pv.plan!;
-  const at = (t: number) => resetClock(t, getLang());
-  const set = (on: boolean) => fetch(`/api/engines/${p.cli}/use-api`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ on }) }).then(() => refreshModels()).catch(() => {});
-  if (pv.source === "api" && p.usingApiUntil) return (
-    <div className="msub-note msub-plan">
-      <span>{tf("Đang dùng khóa API dùng chung thay gói tới {at}.", { at: at(p.usingApiUntil) })}</span>
-      <button className="lnk" onClick={() => set(false)}>{tr("Quay lại gói")}</button>
-    </div>
-  );
-  // Theo trạng thái từ chối lâu dài (như thẻ Providers), không theo cờ vài phút mà việc tự chọn model dùng.
-  if (p.refused || p.relogin) {
-    return <div className="msub-note msub-plan"><span>{tr("Gói cần đăng nhập lại ở Cài đặt → Providers.")}</span></div>;
-  }
-  if (p.blockedUntil) return (
-    <div className="msub-note msub-plan">
-      <span>{tf("Gói đã hết hạn mức, hồi lại {at}.", { at: at(p.blockedUntil) })}</span>
-      {p.hasApi && <button className="lnk" onClick={() => set(true)}>{tr("Dùng khóa API dùng chung")}</button>}
-    </div>
-  );
-  return <div className="msub-note msub-plan"><span>{tr("Từ gói của bạn")}</span></div>;
-}
-
 type Rec = {
   lang: string; interimResults: boolean; continuous: boolean;
   onresult: (e: { results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void;
@@ -597,12 +354,6 @@ type Rec = {
 type Dictation = { ac: AbortController; free: () => void; x?: Scribe; sr?: Rec };
 // Lỗi nhận dạng của trình duyệt → một câu cho người dùng. Không có tiếng (no-speech) và bị dừng (aborted) không phải lỗi.
 const REC_ERR: Record<string, string> = { "not-allowed": "Không mở được micro: hãy cho phép Synchro dùng micro", "service-not-allowed": "Trình duyệt đang chặn nhận dạng giọng nói", "audio-capture": "Không tìm thấy micro trên máy này", network: "Nhận dạng giọng nói của trình duyệt cần kết nối mạng", "language-not-supported": "Trình duyệt chưa nhận dạng được ngôn ngữ này" };
-
-/** Ô nhập cao theo chữ trong nó, tới 240px thì cuộn. */
-const growBox = (el: HTMLTextAreaElement) => {
-  el.style.height = "auto";
-  el.style.height = `${Math.min(el.scrollHeight, 240)}px`;
-};
 
 // Ô soạn tin: memo, mọi prop là giá trị đơn hoặc hàm ổn định (useEvent ở Home), nên không vẽ lại theo từng mẩu chữ đang chảy (blueprint B2).
 const Composer = memo(function Composer(p: {
@@ -622,6 +373,8 @@ const Composer = memo(function Composer(p: {
   /** Đoạn chat (hay đoạn chat sắp tạo) ẩn danh: thư mục chỉ ở trên máy. */
   deskInc?: boolean;
   onNewChat?: () => void;
+  /** Lượt đang chờ người dùng duyệt: máy chủ không nhận tin ghép, tin gửi lúc này chờ tới khi xong. */
+  waiting?: boolean;
   /** Đoạn chat đang soạn ("new" khi chưa tạo): chip "Kiểu: …" gắn theo đoạn chat này. */
   chatKey?: string;
 }) {
@@ -831,7 +584,7 @@ const Composer = memo(function Composer(p: {
     if (!n || filled === p.prefill) return;
     filled = p.prefill;
     hush();
-    setV((o) => (add && o.trim() ? `${o.trimEnd()}\n\n${t}` : t));
+    setV((o) => (add && o.trim() ? (t ? `${o.trimEnd()}\n\n${t}` : o) : t));
     if (pick) setPicks((o) => [...(add ? o.filter((x) => !pick.some((k) => k.id === x.id)) : []), ...pick]);
     ta.current?.focus();
   }, [p.prefill, hush]);
@@ -849,7 +602,8 @@ const Composer = memo(function Composer(p: {
     ta.current?.focus();
   };
   // Chữ gợi ý cũng chiếm chỗ khi ô trống (trình duyệt tính nó vào scrollHeight).
-  const ph = busy && p.onSteer ? steerPh : foc && !dock && p.focusPlaceholder ? p.focusPlaceholder
+  const ph = busy && p.onSteer ? (p.waiting ? "Nhắn thêm, gửi sau khi xong…" : steerPh)
+    : foc && !dock && p.focusPlaceholder ? p.focusPlaceholder
     : p.placeholder ?? (dock ? "Viết tin nhắn..." : "Hôm nay tôi có thể giúp gì cho bạn?");
   useEffect(() => { if (ta.current) growBox(ta.current); }, [v, ph]);
   // Bề rộng đổi thì chữ xuống dòng khác đi, phải đo lại. Ở điện thoại ô vừa gắn vào đoạn chat còn nằm chung hàng với
@@ -949,7 +703,10 @@ const Composer = memo(function Composer(p: {
           <button key={c.id} type="button" role="option" aria-selected={i === atSel} className={`menu-item${i === atSel ? " on" : ""}`} onMouseEnter={() => setAtSel(i)} onClick={() => pickAt(c.name)}>
             <ConnLogo logo={c.logo} color={c.color} icon={c.icon} site={c.site} name={c.name} size={18} /><span className="cv-ell" data-notr>{c.name}</span>
           </button>))
-        : <button type="button" className="menu-item" onClick={() => { setAt(null); (p.goConnectors ?? p.goCustom)(); }}><I.Connectors />{tr(at.q ? "Không có connector nào khớp · Quản lý connectors" : "Chưa kết nối connector nào · Quản lý connectors")}</button>}
+        : <button type="button" className="menu-item"
+          onClick={() => { setAt(null); (p.goConnectors ?? p.goCustom)(); }}><I.Connectors />
+          <span className="at-wrap">{tr(at.q ? "Không có connector nào khớp · Quản lý connectors"
+            : "Chưa kết nối connector nào · Quản lý connectors")}</span></button>}
     </div>
   );
   const [vlang] = usePref("vlang", "Vietnamese");
@@ -1527,9 +1284,17 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     return () => clearTimeout(t);
   }, []);
   useEffect(() => {
-    setApprover((calls, conv) => new Promise((resolve) => setApproval({ chat: conv !== undefined && Number.isFinite(Number(conv)) ? Number(conv) : curRef.current, calls, resolve })));
+    setApprover((calls, conv) => new Promise((resolve) => {
+      const chat = conv !== undefined && Number.isFinite(Number(conv)) ? Number(conv) : curRef.current;
+      setApproval({ chat, calls, resolve });
+      // Dòng đang làm nói đúng việc đang chờ; lượt chạy tiếp thì máy chủ báo việc mới và dòng tự đổi.
+      if (chat !== null) {
+        patch(chat, (ms) => ms.map((m, i) => (i === ms.length - 1 && m.role === "ai" && !m.done
+          ? { ...m, prog: "Đang chờ bạn duyệt" } : m)));
+      }
+    }));
     return () => setApprover(null);
-  }, []);
+  }, [patch]);
   const [curProj, setCurProj] = useState<number | null>(null);
   // Dự án chọn từ khung soạn trước khi gửi tin đầu tiên của đoạn chat mới.
   const [nextProj, setNextProj] = useState<number | undefined>(undefined);
@@ -1555,6 +1320,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   // Rời Speech sang mục khác thì tự thu gọn danh sách công cụ.
   useEffect(() => { if (view !== "speech") setSpOpen(false); }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
   const [delId, setDelId] = useState<number | null>(null);
+  const delInc = useChatState((st) => delId !== null && !!st.chats.find((c) => c.id === delId)?.inc);
   const [delArts, setDelArts] = useState(false);
   const [delProj, setDelProj] = useState<number | null>(null);
   const [theme, setThemeS] = useState("light");
@@ -1641,11 +1407,13 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     });
   };
   // Chuyển sang vùng dữ liệu của tài khoản u: mỗi tài khoản có chat, dự án, cài đặt, ảnh đại diện riêng.
-  const enterAccount = (u: AuthUser) => {
-    if (userScope() === u.id) return;
+  const enterAccount = (u: AuthUser, prefs?: BootData["prefs"]) => {
+    // Đăng nhập lại sau khi phiên hết hạn: lựa chọn đổi trong lúc đó giờ mới gửi được.
+    if (userScope() === u.id) { void flushPrefs(); return; }
     flushDirtyRef.current();
     setUserScope(u.id);
     if (u.isAdmin) adoptLegacyData(u.id);
+    enterPrefs(u.id, prefs);
     reloadPrefs();
     resetCodePrefs(); clearJsonCache();
     // Không để đoạn chat của tài khoản trước hiện lại trong lúc đọc kho của tài khoản này.
@@ -1658,7 +1426,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   const { bootErr, retry: bootRetry, expired, setExpired } = useBoot({ boot: bootRef.current, me, setMe, apply: (j, b) => {
     setProviders(j.providers); setSignupOpen(j.signupOpen !== false);
     if (j.user) {
-      enterAccount(j.user);
+      enterAccount(j.user, b?.prefs);
       // Gieo các kho của trang từ gói khởi động (sau enterAccount: kho nào cũng theo vùng dữ liệu của tài khoản đang mở).
       if (b) { bootSeeded.current = { uid: j.user.id, at: Date.now(), models: seedModels(b.models), caps: seedCaps(b.caps) }; seedMeta(b.studios); seedInboxCount(b.inboxCount); seedCodePrefs(b.codePrefs); }
       syncProfile(j.user);
@@ -1681,12 +1449,25 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     const q = new URLSearchParams(location.search);
     const tab = q.get("settings");
     if (!tab) return;
-    setSettingsTab(tab);
+    setSettingsTab(asSettingsTab(tab));
     setModal("settings");
-    const msg = q.get("msg");
-    if (msg) say(msg);
+    // Lý do cụ thể (đã hủy, tài khoản đó gắn với người khác…) nói rõ hơn câu chung trong msg.
+    const err = q.get("auth_error"), msg = q.get("msg");
+    if (err) say(authErrorText(err));
+    else if (msg) say(msg);
     history.replaceState(null, "", location.pathname);
   }, [say]);
+  // Thêm Google, GitHub, Apple bị hỏng sau khi trình duyệt đã quên lượt đó là lượt nào: máy chủ trả về như một lần đăng
+  // nhập lỗi. Chưa đăng nhập thì màn đăng nhập tự đọc mã này; đã đăng nhập thì nói ở đây và mở lại mục Tài khoản.
+  useEffect(() => {
+    const u = new URL(location.href), err = u.searchParams.get("auth_error");
+    if (!me || !err) return;
+    u.searchParams.delete("auth_error");
+    history.replaceState(null, "", u.pathname + u.search + u.hash);
+    setSettingsTab("Account");
+    setModal("settings");
+    say(authErrorText(err));
+  }, [me, say]);
 
   // Mở trang chưa biết tài khoản (khách, chưa có gói khởi động): dữ liệu của vùng "anon". Đã vào tài khoản (enterAccount chạy trước, trong
   // useBoot) thì đoạn chat đang được đọc từ kho, loaded bật khi xong.
@@ -1696,7 +1477,6 @@ export default function Home({ boot }: { boot?: BootData | null }) {
       loadPrefs();
       setLoaded(true);
     }
-    setThemeS(localStorage.getItem("theme") || "light");
     setGreet(greeting(call));
   }, []);
   useEffect(() => { if (loaded) setGreet(greeting(call)); }, [call, loaded]);
@@ -1863,8 +1643,19 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     ls.set("banner", banner ? "1" : "0");
   }, [projects, model, banner, loaded]);
 
+  // Màu đổi từ máy khác, tab khác, hay khi đổi tài khoản: theo ngay, không loang từ chỗ bấm vì không ai bấm ở đây.
+  useEffect(() => {
+    const show = () => {
+      const t = localStorage.getItem("theme") || "light";
+      const dark = t === "dark" || (t === "auto" && matchMedia("(prefers-color-scheme: dark)").matches);
+      document.documentElement.dataset.theme = dark ? "dark" : "light";
+      setThemeS(t);
+    };
+    show();
+    return onTheme(show);
+  }, []);
   const setTheme = (t: string) => {
-    localStorage.setItem("theme", t);
+    saveTheme(t);
     const r = document.documentElement;
     const next = t === "auto" ? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light") : t;
     // Đổi trạng thái cùng lúc với thuộc tính: màu thanh trình duyệt (hiệu ứng theo theme ở dưới) đọc thuộc tính này.
@@ -1906,7 +1697,13 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     if (modal === "settings") return settingsHash(settingsTab);
     if (view === "chat" && cur !== null && meta && !meta.inc) return `#c=${cur}`;
     const h = HASH_VIEW[view];
-    return h && viewAllowed(view) ? `#v=${h}` : "";
+    return h && viewAllowed(view) ? viewHash(h, view === "project" ? curProj : null) : "";
+  };
+  // Địa chỉ của mục Dự án: đúng dự án đó, hoặc danh sách khi dự án không còn (đã xóa, liên kết của tài khoản khác).
+  const projectsRef = useRef(projects); projectsRef.current = projects;
+  const openProjects = (id: number | null) => {
+    const has = id !== null && projectsRef.current.some((p) => p.id === id);
+    setCurProj(has ? id : null); setView(has ? "project" : "projects");
   };
   // Áp địa chỉ lúc mở app (deep-link), chỉ sau khi đoạn chat + dự án đã tải (loaded) để mở đúng; #v= cần biết quyền (me).
   const [bootDone, setBootDone] = useState(false);
@@ -1917,11 +1714,11 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     const moved = /^#s=/.test(h) ? settingsRedirect(h.slice(3)) : null;
     if (moved) { location.replace(moved); return; }
     if (/^#s=/.test(h)) { setSettingsTab(decodeSettingsTab(h.slice(3))); setModal("settings"); setBootDone(true); return; } // mục lạ: Settings tự về General
-    const mv = /^#v=([a-z]+)$/.exec(h);
+    const mv = readViewHash(h);
     if (mv) {
       if (!me) return; // chờ biết quyền
-      const v = VIEW_OF_HASH[mv[1]];
-      if (v && viewAllowed(v)) { setView(v); if (v === "projects") setCurProj(null); }
+      const v = VIEW_OF_HASH[mv.view];
+      if (v && viewAllowed(v)) { if (v === "projects") openProjects(mv.project); else setView(v); }
       else if (v && VIEW_NEEDS[v]) allow(VIEW_NEEDS[v]);
       setBootDone(true); return;
     }
@@ -1944,7 +1741,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     if (want.startsWith("#s=") && !cur.startsWith("#s=")) pageBehind.hash = cur;
     if (step === "push") { if (want.startsWith("#s=")) settingsFrom.current = cur; history.pushState(null, "", url); }
     else history.replaceState(null, "", url);
-  }, [view, cur, meta?.inc, modal, settingsTab, loaded, bootDone, me, caps.art]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [view, cur, curProj, meta?.inc, modal, settingsTab, loaded, bootDone, me, caps.art]); // eslint-disable-line react-hooks/exhaustive-deps
   // Địa chỉ → trạng thái: nút Back / Forward (popstate). Đóng Cài đặt khi địa chỉ không còn là #s=.
   useEffect(() => {
     const onPop = () => {
@@ -1955,15 +1752,15 @@ export default function Home({ boot }: { boot?: BootData | null }) {
       settingsFrom.current = null; // đã rời mục #s= bằng Back / Forward
       setModal((m) => (m === "settings" ? null : m));
       if (/^#c=/.test(h)) { const id = Number(/^#c=(\d{1,16})$/.exec(h)?.[1] ?? 0) || null; if (id !== null && chatsRef.current.some((c) => c.id === id && !c.inc)) { setCur(id); setView("chat"); } return; }
-      const mv = /^#v=([a-z]+)$/.exec(h);
+      const mv = readViewHash(h);
       if (mv) {
-        const v = VIEW_OF_HASH[mv[1]];
-        if (v && viewAllowed(v)) { setCur(null); setCurProj(null); setView(v); }
+        const v = VIEW_OF_HASH[mv.view];
+        if (v && viewAllowed(v)) { setCur(null); if (v === "projects") openProjects(mv.project); else { setCurProj(null); setView(v); } }
         else if (v && VIEW_NEEDS[v]) allow(VIEW_NEEDS[v]);
         // Địa chỉ cũ (#v=inbox) bấm khi đang ở đúng trang đó: view không đổi nên hiệu ứng ghi địa chỉ không chạy lại,
         // phải tự đổi sang địa chỉ mới ở đây.
         const canon = v && HASH_VIEW[v];
-        if (canon && canon !== mv[1]) history.replaceState(history.state, "", `#v=${canon}`);
+        if (canon && canon !== mv.view) history.replaceState(history.state, "", `#v=${canon}`);
         return;
       }
       setCur(null); setView("new"); // địa chỉ trống: về trang Mới
@@ -2272,6 +2069,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
         deskSync(String(id), !!chatsRef.current.find((c) => c.id === id)?.inc)]);
       marks.hit("desk");
       reply = await callLLM(system, history, 1500, undefined, true, { project: pid, conv: id, studio: studio ?? chatsRef.current.find((c) => c.id === id)?.studio, recentSkills, pickedSkills: picked,
+        live: mine,
         onRun: (run) => { if (newRun(id, run, gen)) { started?.(); lastMsg((m) => withRun(m, run)); } },
         onProgress: (prog, tok) => { if (mine()) { sink.now(); lastMsg((m) => withProg(m, prog, tok)); } },
         onDelta, onEvent, meta,
@@ -2315,7 +2113,9 @@ export default function Home({ boot }: { boot?: BootData | null }) {
       if (mine() && await answeredElsewhere(id, e)) { sink.cancel(); return; }
       // Máy chủ trả lời kèm lý do (kể cả lỗi của gói / model, mã 5xx): hiện đúng lý do; chỉ khi không có lý do mới báo chung chung.
       failed = true;
-      said = e instanceof LLMError && e.message && !/^(LLM|Run|Lỗi) \d+$/.test(e.message) ? e.message : GENERIC_ERR;
+      // Lỗi mạng của trình duyệt (ui/session.ts đã đổi thành câu đọc được): nói là mất kết nối, không đổ cho model.
+      said = e instanceof LLMError && e.message && !/^(LLM|Run|Lỗi) \d+$/.test(e.message) ? e.message
+        : e instanceof TypeError && e.cause ? e.message : GENERIC_ERR;
       // Lỗi giữa chừng (hết hạn mức, treo…): chữ đã viết, tệp đã tạo vẫn giữ; lời báo lỗi hiện riêng bên dưới.
       const d = e instanceof LLMError ? e.data : {};
       const kept = typeof d.text === "string" && d.text.trim() ? d.text : "";
@@ -2471,7 +2271,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     setTimeout(() => autoTitle(id), 300);
     const q = [...history].reverse().find((m) => m.role === "user");
     afterArtifacts(id, reply, via || (model !== AUTO ? model : ""), typeof q?.content === "string" ? q.content : "");
-    if (notif[0] && document.hidden && typeof Notification !== "undefined" && Notification.permission === "granted") new Notification("Synchro", { body: "Câu trả lời đã hoàn tất." });
+    if (notif[0] && document.hidden && typeof Notification !== "undefined" && Notification.permission === "granted") new Notification("Synchro", { body: tr("Câu trả lời đã hoàn tất.") });
     if (pr && history.filter((m) => m.role === "user").length % MEMORY_EVERY_N_USER_MSGS === 0) {
       const full: LLMMsg[] = [...history, { role: "assistant", content: reply }];
       extractMemory(projsRef.current.find((x) => x.id === pr.id) ?? pr, full).then((items) => {
@@ -2680,6 +2480,8 @@ export default function Home({ boot }: { boot?: BootData | null }) {
       const eid = id;
       pid = chatsRef.current.find((c) => c.id === eid)?.project;
       patch(id, (m) => [...m, ...msgs]);
+      // Nhắn tiếp vào đoạn đã lưu trữ: nó lại là việc đang làm, về danh sách.
+      useChatStore.getState().archiveChats([eid], false);
     }
     // Chỉ các tệp vừa gửi: tin gửi từ nút gợi ý hay ứng dụng máy tính không động tới thẻ đang chờ trong ô soạn.
     setFiles((o) => o.filter((n) => !f.includes(n)));
@@ -2709,7 +2511,13 @@ export default function Home({ boot }: { boot?: BootData | null }) {
       stop(false, id);
       doneAway(id, true);
     };
-    fileContext(f, t).then(({ blocks, errors, rejected, failed }) => {
+    // Còn tệp đang lên thì nói đúng việc đang chờ: model chưa bắt đầu nghĩ.
+    const lift = f.some((n) => getStatus(n)?.state === "uploading");
+    const wait = (prog?: string) => patch(id, (ms) => ms.map((m, i) => (i === ms.length - 1 && !m.done
+      ? { ...m, prog } : m)));
+    if (lift) wait("Đang chờ tệp tải lên xong…");
+    fileContext(f).then(({ blocks, errors, rejected, failed }) => {
+      if (lift && gens.current.get(id) === gen) wait();
       errors.forEach((m) => say(m));
       // Nhớ mã tệp trên máy chủ: các lượt sau (kể cả khi chế độ Tự động đổi model) gửi lại tệp này cùng lịch sử. Nhớ
       // cả khi đã bấm Dừng, để "Thử lại" còn tệp.
@@ -2786,9 +2594,11 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     retry();
   };
   const copy = (key: string, text: string) => {
-    navigator.clipboard?.writeText(text);
-    setCopied(key); say("Đã sao chép");
-    setTimeout(() => setCopied(null), 1500);
+    void copySay(text, say, "Đã sao chép").then((ok) => {
+      if (!ok) return;
+      setCopied(key);
+      setTimeout(() => setCopied(null), 1500);
+    });
   };
   // Đọc to câu trả lời bằng giọng ElevenLabs (giọng chọn ở Cài đặt → Giọng nói); chưa có ElevenLabs thì dùng giọng của trình duyệt.
   const aiSpeak = useRef<Speaking | null>(null);
@@ -2831,7 +2641,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     // Điểm cho các skill và thư viện câu trả lời đã dùng; Kho kỹ năng cộng điểm để chỉ ra skill hay bị chê.
     const used = [...(m?.skills ?? []), ...(m?.libs ?? []).flatMap((l) => l.skills)];
     if (m && used.length) fetch("/api/feedback", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ msg: `${chat.id}:${m.time}`, skills: used, value: next ?? 0 }) }).catch(() => {});
-    say("Cảm ơn phản hồi của bạn");
+    if (next) say("Cảm ơn phản hồi của bạn");
   };
 
   const [focusN, setFocusN] = useState(0);
@@ -2844,8 +2654,13 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     // Đoạn chat ẩn danh đóng là hết, cả phần đang soạn dở.
     dropQueued(chatsRef.current.filter((c) => c.inc).map((c) => c.id));
     setChats((cs) => cs.filter((c) => !c.inc));
+    // Mỗi lần bật chỉ cho một đoạn chat: để nguyên thì các đoạn chat sau mất hết mà không ai được báo.
+    setIncog(false);
     setView("new"); setCur(null); setTplMode(null); setPrefill({ t: "", n: 0 });
   };
+  // Mở một đoạn chat đã lưu cũng là rời chế độ ẩn danh.
+  const inSaved = view === "chat" && !!meta && !meta.inc;
+  useEffect(() => { if (inSaved) setIncog(false); }, [inSaved]);
   // Xóa đoạn chat thì tin đang chờ gửi và tin đang soạn dở của nó cũng bỏ.
   const dropQueued = (ids: number[]) => {
     dropChatDrafts(ids);
@@ -2863,7 +2678,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   // Đoạn chat đang mở vừa bị xóa ở thiết bị khác.
   const curGone = useChatState((st) => st.cur !== null && !st.chats.some((c) => c.id === st.cur));
   useEffect(() => { if (curGone && loaded && view === "chat" && cur !== null) { setCur(null); setView("new"); } }, [curGone]); // eslint-disable-line react-hooks/exhaustive-deps
-  const { togglePin, setChatTags } = useChatStore.getState();
+  const { togglePin, setChatTags, archiveChats } = useChatStore.getState();
   const filterTag = (t: string | null) => { useSideUi.getState().setTagFilter(t); if (t) setOpen(true); };
 
   // Phím tắt toàn trang, bấm ra ngoài thì đóng menu (homehooks.ts useShortcuts).
@@ -2899,7 +2714,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
         {icon}<span className="nav-l">{label}</span>
         {locked && <span className="nav-lock"><I.Lock size={14} /></span>}
         {badge
-          ? <span className="nav-badge" aria-label={`${badge} kết quả chưa đọc`}>{badge > 99 ? "99+" : badge}</span>
+          ? <span className="nav-badge" aria-label={tf("{n} việc chờ bạn", { n: badge })}>{badge > 99 ? "99+" : badge}</span>
           : null}
       </button>
     );
@@ -2913,8 +2728,11 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     return () => window.removeEventListener("synchro:brain", h);
   }, []);
   useBrainSync(!!me);
+  // Mã lượt chạy hay mã việc mà trang Autopilot phải mở ngay khi vào.
+  const [runAt, setRunAt] = useState<string | null>(null);
+  const openRun = (id: string) => { setRunAt(id); setModal(null); setView("autopilot"); };
   // Mở một mục mới của Autopilot: kết quả xong có đoạn chat thì mở thẳng đoạn chat (đánh dấu đã đọc) để hỏi tiếp, còn
-  // lại (lỗi, đề xuất, thông báo) thì mở trang Autopilot.
+  // lại (lỗi, đề xuất, thông báo) thì mở đúng mục đó ở trang Autopilot.
   const openFresh = (x: Fresh) => {
     if (x.chat !== undefined && x.status === "done" && !x.proposals) {
       openAsChat(x.title, "", x.chat);
@@ -2923,7 +2741,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
         .then(() => window.dispatchEvent(new Event(INBOX_CHANGED)))
         // Không đánh dấu được thì dòng chỉ còn chấm chưa đọc trong Autopilot; đoạn chat vẫn mở.
         .catch((e) => console.warn("[autopilot] chưa đánh dấu đã đọc", e));
-    } else setView("autopilot");
+    } else openRun(x.run);
   };
   // Autopilot xong một việc (hay có thông báo mới) khi người dùng đang mở app ở chỗ khác: báo một dòng có nút mở (trang
   // Autopilot đang mở thì đã thấy ngay trên danh sách). Tab đang ẩn: thông báo của hệ thống, bấm vào cũng mở như vậy.
@@ -2947,7 +2765,16 @@ export default function Home({ boot }: { boot?: BootData | null }) {
       hay: "autopilot hop thu inbox tac vu nen lich hen cron ket qua tu dong" },
     { id: "hub", label: "Kho kỹ năng", icon: <I.Plugins size={16} />, hay: "skill hub plugin thu vien", run: goCustom },
     { id: "connectors", label: "Connectors", icon: <I.Connectors size={16} />, hay: "connectors mcp ket noi", run: goConnectors },
+    { id: "extension", label: "Extension", icon: <I.M icon="AppWindow" size={16} />,
+      hay: "extension tien ich chrome trinh duyet ghep noi browser",
+      run: () => { setSettingsTab("Extension"); setModal("settings"); } },
     ...(caps.art !== false ? [{ id: "artifacts", label: "Artifacts", icon: <I.Shapes size={16} />, hay: "ung dung apps", run: () => setView("artifacts") }] : []),
+    // Mục quản trị viên đã tắt thì không có lệnh; chỉ khóa vì chưa xác minh email thì bấm vào được mời xác minh.
+    ...(viewAllowed("speech") || gated("speech") ? [{ id: "speech", label: "Speech", icon: <I.Speech size={16} />,
+      hay: "speech giong noi doc van ban thanh tieng am thanh tts voice long tieng",
+      run: () => { if (allow("speech")) { setSpTool("home"); setView("speech"); } } }] : []),
+    ...(viewAllowed("code") || gated("code") ? [{ id: "code", label: codeSpaceName(), icon: <I.Code size={16} />,
+      hay: "levitate code lap trinh viet ma repo", run: () => { if (allow("code")) toCode(); } }] : []),
     // Cùng icon với mục Dự án ở thanh bên và menu "+".
     { id: "projects", label: "Dự án", icon: <I.Layers size={16} />, hay: "projects",
       run: () => { setCurProj(null); setView("projects"); } },
@@ -2966,7 +2793,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     skillHub: (q) => { if (q) { try { sessionStorage.setItem("hub-q", q); } catch {} } goCustom(); if (q) window.dispatchEvent(new CustomEvent(HUB_SEARCH, { detail: q })); },
     project: (id) => { setCurProj(id); setView("project"); },
     brain: (title) => window.dispatchEvent(new CustomEvent("synchro:brain", { detail: { title } })),
-    autopilot: () => setView("autopilot"),
+    autopilot: openRun,
     tag: (t) => filterTag(t),
   };
   // Mở kết quả của Autopilot để hỏi tiếp. chat: đoạn chat máy chủ đã tạo cho kết quả; máy này chưa đồng bộ về thì xin
@@ -3045,13 +2872,14 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   const deskInc = view === "chat" && cur !== null ? !!meta?.inc : incog;
   // Cùng điều kiện với send(): ngoài màn đoạn chat, lượt gửi luôn tạo đoạn chat mới, nên chip thuộc khóa "new".
   const chatKey = view !== "chat" || cur === null ? "new" : String(cur);
+  const waiting = !!approval && approval.chat === cur;
   const composerProps = useMemo(() => ({
     draftKey, focusKey, onSend, busy, onSteer: onSteerE, onStop, say, prefill, files, setFiles, model, setModel,
     goCustom: goCustomE, goConnectors, openUpload, onVoice, projects: projPick, project, onProject, chatKey, deskChat,
-    deskInc, onNewChat: goNewE,
+    deskInc, onNewChat: goNewE, waiting,
     // Các hàm là useEvent (ổn định), không cần nằm trong danh sách phụ thuộc.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [draftKey, focusKey, busy, prefill, files, model, projPick, project, chatKey, deskChat, deskInc]);
+  }), [draftKey, focusKey, busy, prefill, files, model, projPick, project, chatKey, deskChat, deskInc, waiting]);
   useEffect(() => {
     if (!me) return;
     const { by, lost } = keptFiles();
@@ -3068,8 +2896,8 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     }
   }, [filesBy, incog, chatsRef]);
   const inDesk = useDesk();
-  // Code, Speech và Bộ não tự vẽ đầu trang của chúng, không có thanh trên chung.
-  const hasTop = view !== "code" && view !== "speech" && view !== "brain";
+  // Code, Speech, Bộ não và Autopilot tự vẽ đầu trang của chúng, không có thanh trên chung.
+  const hasTop = view !== "code" && view !== "speech" && view !== "brain" && view !== "autopilot";
   const titleMenu = useSideUi((st) => st.titleMenu), pickTag = useSideUi((st) => st.pickTag);
   const { setTitleMenu, setPickTag, setChatMenu, setRenaming } = useSideUi.getState();
   const toggleChatMenu = (at: "title" | "more") => {
@@ -3093,11 +2921,12 @@ export default function Home({ boot }: { boot?: BootData | null }) {
               <I.Folder />{tr("Tệp trong đoạn chat")}</button>
             {prodN > 0 && <button className="menu-item wb-over wb-over-prod" onClick={go(openLastProduct)}>
               <I.Eye />{tr("Sản phẩm")}<span className="sc">{prodN}</span></button>}
-            <button className="menu-item wb-over wb-over-share" onClick={go(() => setModal("share"))}>
-              <I.Icon name="Connect" />{tr("Chia sẻ")}</button>
+            {!c.inc && <button className="menu-item wb-over wb-over-share" onClick={go(() => setModal("share"))}>
+              <I.Icon name="Connect" />{tr("Chia sẻ")}</button>}
             <hr className="wb-over wb-over-share" />
           </>}
-          <button className="menu-item" onClick={go(() => togglePin(c.id))}>
+          {/* Đoạn chat ẩn danh không nằm trong danh sách và không được lưu: ghim, đổi tên, gắn thẻ không có chỗ hiện. */}
+          {!c.inc && <><button className="menu-item" onClick={go(() => togglePin(c.id))}>
             <I.M icon={c.pinned ? "PinOff" : "Pin"} />{tr(c.pinned ? "Bỏ ghim" : "Ghim")}</button>
           <button className="menu-item" onClick={go(() => { setRenaming(c.id); setOpen(true); })}>
             <I.Pencil />{tr("Đổi tên")}</button>
@@ -3107,7 +2936,11 @@ export default function Home({ boot }: { boot?: BootData | null }) {
             : <span className="sc"><I.ChevronR size={16} /></span>}</button>
           <button className="menu-item" onClick={go(() => autoTitle(c.id, true))}>
             <I.Sparkle />{tr("Đặt tên tự động")}</button>
-          <hr />
+          <button className="menu-item" onClick={go(() => {
+            archiveChats([c.id], !c.archived);
+            say(c.archived ? tr("Đã đưa đoạn chat về danh sách") : tr("Đã lưu trữ đoạn chat"));
+          })}><I.Archive />{tr(c.archived ? "Bỏ lưu trữ" : "Lưu trữ")}</button>
+          <hr /></>}
           <button className="menu-item del" onClick={go(() => setDelId(c.id))}><I.Trash />{tr("Xóa")}</button>
         </>}
       </Menu>
@@ -3129,7 +2962,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
       toggle: () => togglePanel(meta.id, "files") } : undefined,
     more: view === "chat" && meta ? { open: titleMenu === "more", toggle: () => toggleChatMenu("more"),
       menu: chatMenuOf("more", meta) } : undefined,
-    share: view === "chat" ? () => setModal("share") : undefined,
+    share: view === "chat" && !meta?.inc ? () => setModal("share") : undefined,
     code: me && (me.perms.features.code !== false || gated("code")) ? () => { if (allow("code")) toCode(); }
       : undefined,
     codeLocked: gated("code"),
@@ -3138,8 +2971,9 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   const workbar = <WorkBar after={!!inDesk} page={{ code: pageTools.code }} />;
   // Lùi / Tới của app ở đầu thanh trên khi cửa sổ toàn màn hình (không còn hàng trên cùng của app).
   const lead = inDesk ? <DeskNavInline /> : null;
-  // Dải nhắc: dưới thanh trên của màn, đẩy nội dung xuống (Code, Speech, Bộ não tự đặt dưới thanh trên của chúng).
+  // Dải nhắc: dưới thanh trên của màn, đẩy nội dung xuống (Code, Speech, Bộ não, Autopilot tự đặt dưới đầu trang của chúng).
   const notice = <>
+    <OfflineBar />
     <VerifyBanner me={me ?? null} onChange={setMe} />
     <SyncWarn onExport={() => void exportData()} />
   </>;
@@ -3178,7 +3012,10 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     const now = Date.now();
     const msgs: Msg[] = [{ role: "user", text: u || "(Câu hỏi bằng giọng nói)", time: now }, { role: "ai", text: a, time: now, done: true }];
     if (view === "chat" && cur !== null) patch(cur, (m) => [...m, ...msgs]);
-    else { setChats((cs) => [{ id: now, title: (u || a).slice(0, 40), msgs }, ...cs]); setCur(now); setView("chat"); }
+    else {
+      setChats((cs) => [{ id: now, title: (u || a).slice(0, 40), msgs, inc: incog || undefined }, ...cs]);
+      setCur(now); setView("chat");
+    }
   };
   const pill = false && (
     <div className="plan-pill">Gói Free · <a onClick={() => setModal("upgrade")}>Nâng cấp</a>{view === "chat" && <button aria-label={tr("Đóng")} onClick={() => setBanner(false)} style={{ display: "grid", marginLeft: 2 }}><I.X size={14} /></button>}</div>
@@ -3216,6 +3053,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     const uid = userScope();
     // Trước khi đổi vùng lưu: lời đang chép dở phải nằm lại đúng tài khoản này.
     releaseMics("signout");
+    leavePrefs(); // trước khi xóa phiên: lựa chọn vừa đổi còn gửi được
     fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
     flushDirty();
     // Đóng kho đoạn chat (xóa thiết bị: đóng ngay vì cơ sở dữ liệu sắp bị xóa và mọi thứ đã lên máy chủ; không thì chờ lần lưu vừa rồi xong).
@@ -3258,7 +3096,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   };
   // Mở nơi một việc đang chạy (khung Danh sách việc): đoạn chat, phiên Levitate hay Autopilot.
   const openWhere = (where: string) => {
-    if (where.startsWith("autopilot:")) { setView("autopilot"); return; }
+    if (where.startsWith("autopilot:")) { openRun(where.slice("autopilot:".length)); return; }
     if (where.startsWith("code:")) { toCode(Number(where.slice(5)) || null); return; }
     const c = chatsRef.current.find((x) => String(x.id) === where);
     if (c) { setCur(c.id); setView("chat"); } else say("Đoạn chat này không còn nữa");
@@ -3266,7 +3104,11 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   const threadHx = useRef<ThreadActs>(null!);
   threadHx.current = {
     say, fm, openPlugins, openProviders: () => { setSettingsTab("Providers"); setModal("settings"); }, send: (t) => send(t), copy, speak, like, retry, switchModel, fork, resend,
-    stop: () => stop(), undoLost, approvalDone: (a) => { approvalRef.current?.resolve(a); setApproval(null); }, runCritic, applyFix, restyle, edited,
+    stop: () => stop(), undoLost, approvalDone: (a) => {
+      const chat = approvalRef.current?.chat;
+      approvalRef.current?.resolve(a); setApproval(null);
+      if (chat) patch(chat, (ms) => ms.map((m, i) => (i === ms.length - 1 && !m.done ? { ...m, prog: undefined } : m)));
+    }, runCritic, applyFix, restyle, edited,
     openWhere,
   };
   const altModels = models.providers.flatMap((p) => p.models).filter((x) => allowsModel(models.allowed, x.key)).length > 1;
@@ -3275,11 +3117,21 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   const studio = meta?.studio;
   const queuedLater = useMemo(() => queued.filter((q) => q.chat === chatId && q.mode === "later")
     .map((q) => (q.files?.length ? { ...q, text: `${q.text} · ${q.files.join(", ")}` } : q)), [queued, chatId]);
+  // Sửa tin chờ gửi: tin rời hàng chờ và về ô soạn cùng tệp, skill đã chọn; chữ đang gõ dở trong ô vẫn còn.
+  const editQueued = useEvent((qid: number) => {
+    const q = useChatStore.getState().queued.find((x) => x.id === qid);
+    if (!q) return;
+    setQueued((l) => l.filter((x) => x.id !== qid));
+    const back = (q.files ?? []).filter((n) => getStatus(n));
+    if (back.length) setFiles((f) => [...new Set([...f, ...back])], String(q.chat));
+    setPrefill((p) => ({ t: q.text === FILES_ONLY ? "" : q.text, n: p.n + 1, pick: q.pick ?? [], add: true }));
+  });
   const dock = useMemo(() => (chatId === undefined ? null : <>
     {studio && (() => { const k = (Object.keys(STUDIO_OF) as TplKey[]).find((x) => STUDIO_OF[x] === studio)!; return (
       <div className="dock-mode"><span className={`mode-tag sm mt-${k}`}>{TPLS.find((x) => x.k === k)!.label}<button className="mode-x" aria-label="Bỏ chế độ" data-tip="Bỏ chế độ, để Synchro tự chọn"
         onClick={() => { setChats((cs) => cs.map((c) => (c.id === chatId ? { ...c, studio: undefined } : c))); say("Đã bỏ chế độ. Synchro sẽ tự chọn thư viện skill phù hợp."); }}><I.X size={12} /></button></span></div>); })()}
-    <QueueChips items={queuedLater} onCancel={(qid) => setQueued((q) => q.filter((x) => x.id !== qid))} />
+    <QueueChips items={queuedLater} onCancel={(qid) => setQueued((q) => q.filter((x) => x.id !== qid))}
+      onEdit={editQueued} />
     <Composer key={draftKey} {...composerProps} dock extra={dockMixer} />
     <div className="disclaimer dock-note"><span>Synchro là AI và có thể mắc lỗi. Vui lòng kiểm tra kỹ các câu trả lời.</span><ModelPicker model={model} setModel={setModel} /><UsageRing model={model} onDetails={() => { setSettingsTab("Usage"); setModal("settings"); }} /></div>
   </>), [chatId, studio, queuedLater, composerProps, dockMixer, model, langVer]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -3429,6 +3281,9 @@ export default function Home({ boot }: { boot?: BootData | null }) {
                 {chatMenuOf("title", meta)}
               </div>
             )}
+            {view === "chat" && meta?.inc && <span className="tag-chip more" style={{ gap: 5 }}
+              data-tip={tr("Đoạn chat ẩn danh sẽ không được lưu vào lịch sử")}>
+              <I.Ghost size={14} />{tr("Ẩn danh")}</span>}
             {view === "chat" && meta ? <TagChips tags={cleanTags(meta.tags)} onPick={filterTag}
               onOpen={() => { setChatMenu(null); setTitleMenu("title"); setPickTag(true); }} /> : null}
           </div>
@@ -3516,17 +3371,18 @@ export default function Home({ boot }: { boot?: BootData | null }) {
             <Studio items={TPLS.map((t) => ({ k: t.k, name: t.name, desc: t.desc, lib: studios[STUDIO_OF[t.k]] ?? null }))} onCreate={(k) => { setTplMode(k); setView("new"); }} />
             <div className="ds-bar">
               <div className="ds-seg" role="tablist">
-                {["Tất cả", "Của bạn", "Ứng dụng"].map((t, i) => <button key={t} role="tab" aria-selected={tab === i}
+                {["Tất cả", "Ứng dụng"].map((t, i) => <button key={t} role="tab" aria-selected={tab === i}
                   className={tab === i ? "on" : ""} onClick={() => setTab(i)}>{t}</button>)}
               </div>
             </div>
-            {tab === 2 ? <AppsGallery q={artQ} say={say} /> : <ArtifactsGallery tab={tab} q={artQ} ai={caps.ai}
+            {tab === 1 ? <AppsGallery q={artQ} say={say} /> : <ArtifactsGallery q={artQ} ai={caps.ai}
               say={say} refreshKey={artRefresh}
               onOpenChat={(conv) => { const c = chatsRef.current.find((x) => String(x.id) === conv); if (!c) return false; setCur(c.id); setView("chat"); return true; }} />}
           </div></div>
         )}
 
-        {view === "autopilot" && <AutopilotPage say={say} model={model} onOpenChat={openAsChat} />}
+        {view === "autopilot" && <AutopilotPage workbar={workbar} lead={lead} notice={notice} say={say}
+          onOpenChat={openAsChat} at={runAt} onAt={() => setRunAt(null)} sideOpen={open} onSide={() => setOpen(true)} />}
         {view === "customize" && <CustomizePage tab={czTab} setTab={setCzTab} connectors={<ConnectorsPanel />} feats={{ skills: me?.perms.features.skills !== false, connectors: me?.perms.features.connectors !== false }} />}
         {view === "brain" && <BrainWorkspace workbar={workbar} lead={lead} notice={notice} initial={brainAt}
           onInitial={() => setBrainAt(null)} sideOpen={open} onSide={() => setOpen(true)} />}
@@ -3570,13 +3426,14 @@ export default function Home({ boot }: { boot?: BootData | null }) {
       <Fade show={!!(modal === "logout")}><LogoutConfirm localOnly={modal === "logout" && !cpPage?.sync ? ls.keys().filter((k) => k.startsWith("codeS:")).length : 0}
         flush={async () => {
           flushDirty();
+          await flushPrefs();
           const a = await chatSync.flush() + await keepSpeech();
           if (!cpPage?.sync) return a;
           const codeIds = ls.keys().filter((k) => k.startsWith("codeS:")).map((k) => Number(k.slice(6)));
           return a + await flushAllNow(codeIds.filter((n) => Number.isFinite(n)));
         }}
         onCancel={() => setModal(null)} onOk={(clear) => { setModal(null); logout(clear); }} /></Fade>
-      <Fade show={!!(delId !== null)}><Confirm title="Xóa đoạn chat?" text="Đoạn chat sẽ bị xóa khỏi mọi thiết bị, cùng với lịch sử phiên của model, ghi chú trong Bộ não, liên kết chia sẻ, và tệp chỉ đoạn chat này dùng. Bản đã có trong sao lưu của máy chủ mất đi theo vòng xoay, tối đa khoảng 5 tuần. Không hoàn tác được." ok="Xóa" onCancel={() => { setDelId(null); setDelArts(false); }} onOk={() => { if (delId !== null) { if (delArts) void fetch(`/api/artifacts?conv=${delId}`, { method: "DELETE" }).catch(() => {}); removeChat(delId); } setDelId(null); setDelArts(false); say("Đã xóa đoạn chat"); }}><label style={{ display: "flex", gap: 8, alignItems: "center", margin: "0 0 16px", fontSize: 14 }}><input type="checkbox" checked={delArts} onChange={(e) => setDelArts(e.target.checked)} />Xóa cả artifact của đoạn chat này (nếu không, chúng vẫn ở trang Artifacts)</label></Confirm></Fade>
+      <Fade show={!!(delId !== null)}><Confirm title="Xóa đoạn chat?" text={delInc ? "Đoạn chat ẩn danh này mất ngay khi xóa, không có bản nào khác." : "Đoạn chat sẽ bị xóa khỏi mọi thiết bị, cùng với lịch sử phiên của model, ghi chú trong Bộ não, liên kết chia sẻ, và tệp chỉ đoạn chat này dùng. Bản đã có trong sao lưu của máy chủ mất đi theo vòng xoay, tối đa khoảng 5 tuần. Không hoàn tác được."} ok="Xóa" onCancel={() => { setDelId(null); setDelArts(false); }} onOk={() => { if (delId !== null) { if (delArts) void fetch(`/api/artifacts?conv=${delId}`, { method: "DELETE" }).catch(() => {}); removeChat(delId); } setDelId(null); setDelArts(false); say("Đã xóa đoạn chat"); }}>{!delInc && <label style={{ display: "flex", gap: 8, alignItems: "center", margin: "0 0 16px", fontSize: 14 }}><input type="checkbox" checked={delArts} onChange={(e) => setDelArts(e.target.checked)} />Xóa cả artifact của đoạn chat này (nếu không, chúng vẫn ở trang Artifacts)</label>}</Confirm></Fade>
       <Fade show={!!(delProj !== null)}><Confirm title="Xóa dự án?" text="Dự án sẽ bị xóa. Các đoạn chat bên trong vẫn được giữ lại." ok="Xóa" onCancel={() => setDelProj(null)} onOk={() => { setProjects((ps) => ps.filter((x) => x.id !== delProj)); if (delProj !== null) chatSync.forget("project", [delProj]); setChats((cs) => cs.map((c) => (c.project === delProj ? { ...c, project: undefined } : c))); setDelProj(null); say("Đã xóa dự án"); }} /></Fade>
       <Fade show={!!(modal === "proj")}><ProjectModal onClose={() => setModal(null)} onCreate={(n, d) => { const id = Date.now(); setProjects([{ id, name: n, desc: d, upd: id, pinned: true }, ...projects]); setModal(null); setCurProj(id); setView("project"); say("Đã tạo dự án"); }} /></Fade>
       <Fade show={editProj !== null}><ProjectModal title="Chỉnh sửa dự án" ok="Lưu" init={projects.find((x) => x.id === editProj)} onClose={() => setEditProj(null)} onCreate={(n, d) => { if (editProj !== null) patchProj(editProj, { name: n, desc: d }); setEditProj(null); say("Đã cập nhật dự án"); }} /></Fade>

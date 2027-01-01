@@ -124,10 +124,11 @@ function App() {
 }
 createRoot(document.getElementById("app")).render(<App />);
 window.ready = true;
-`, { port: 9667, name: "levfiles", css: ["solid"], api: (m, u, b) => {
+`, { port: 9667, name: "levfiles", css: ["solid"], api: (m, u, b, raw) => {
   if (u.pathname === "/api/ws") return ws(b);
-  if (u.pathname === "/api/ws/file") {
-    const at = u.searchParams.get("dir"), p = (at === "." ? "" : `${at}/`) + u.searchParams.get("name");
+  if (u.pathname === "/api/ws/upload") {
+    const field = (k) => new RegExp(`name="${k}"\\r\\n\\r\\n([^\\r]*)`).exec(raw)[1];
+    const at = field("dir"), p = (at === "." ? "" : `${at}/`) + field("name");
     if (p.endsWith("hong.txt")) return [400, { error: "Tên không hợp lệ" }];
     disk.set(p, "tải lên");
     return { path: p };

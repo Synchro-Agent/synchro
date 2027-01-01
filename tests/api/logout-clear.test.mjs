@@ -36,6 +36,8 @@ try {
   U.ls.set("p:ins", JSON.stringify("Hướng dẫn riêng của A"));
   U.ls.set("codeS:5", JSON.stringify({ msgs: [{ text: SECRET }] }));
   U.ls.set("chatSync", JSON.stringify({ cur: 9, known: { "chat:1": [1, "h"] }, dirty: {}, gone: {} }));
+  const LOOK = { "p:size": '"Large"', "p:bg": '"plain"', "p:vvoice": '"nova"', "p:vspeed": '"Fast"', model: "gpt-6" };
+  for (const [k, v] of Object.entries(LOOK)) U.ls.set(k, v);
   U.ls.set("theme", "dark");
   sessionStorage.setItem("draft:A", SECRET);
   sessionStorage.setItem("u:A:tmp", SECRET);
@@ -57,6 +59,9 @@ try {
   globalThis.indexedDB = { deleteDatabase: (name) => { dropped.push(name); return {}; } };
   const n = U.clearAccountData("A");
   const all = () => [...localStorage.keys().map((k) => [k, localStorage.getItem(k)]), ...sessionStorage.keys().map((k) => [k, sessionStorage.getItem(k)])];
+  ok(Object.entries(LOOK).every(([k, v]) => localStorage.getItem(`u:A:${k}`) === v),
+    "giao diện, giọng đọc, model đã chọn được giữ lại");
+  for (const k of Object.keys(LOOK)) localStorage.removeItem(`u:A:${k}`);
   ok(n === 11, "xóa đủ 9 khóa localStorage (5 u:A:* + 4 khóa ngoài tiền tố) và 2 khóa sessionStorage của A", n);
   ok(!localStorage.keys().some((k) => k.startsWith("u:A:")) && !sessionStorage.keys().some((k) => k.startsWith("u:A:") || k === "draft:A"), "không còn khóa u:A:* nào, kể cả bản nháp", all());
   ok(!localStorage.getItem("bn:synced") && !localStorage.getItem("bn:graph:chung") && !localStorage.getItem("synchro:skill-suggest") && !localStorage.getItem("synchro:intro-seen:A"), "xóa cả các khóa chứa nội dung chat nằm ngoài tiền tố u:<uid>:", all());

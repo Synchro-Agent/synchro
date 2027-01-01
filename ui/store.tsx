@@ -43,6 +43,8 @@ export type Chat = { id: number; title: string; named?: boolean; titled?: number
   // local: bản rút gọn mà nội dung đang nằm trong IndexedDB của máy này (đọc khi mở), không phải chỉ có ở máy chủ (ui/chatidbcore.ts).
   // upd: mốc sửa lấy từ dòng chỉ mục, CHỈ có trên bản rút gọn local; không bao giờ chép sang đoạn chat đầy đủ (serialChat trải ...c,
   // thêm trường là đổi dấu nội dung, đoạn chat bị coi là đã sửa).
+  // archived: người dùng cất khỏi danh sách ở thanh bên (vẫn tìm thấy, gửi tin tiếp là về lại danh sách).
+  archived?: boolean;
   browser?: boolean; stub?: boolean; tags?: string[]; local?: boolean; upd?: number };
 export type Project = { id: number; name: string; desc: string; ins?: string; pinned?: boolean; archived?: boolean; upd?: number; mem?: { id: number; content: string }[]; ctx?: { id: number; name: string; kind: "file" | "text"; text?: string; chars?: number; size?: number; chunks?: string[] }[]; stub?: boolean };
 
@@ -77,6 +79,12 @@ function read(k: string): unknown {
   return v;
 }
 
+// Lựa chọn đi theo tài khoản cần gửi lên máy chủ sau mỗi lần đổi: ui/prefsync.ts gắn vào đây khi app đã vào tài khoản.
+let wrote: (k: string) => void = () => {};
+export const onPrefWrite = (f: (k: string) => void) => { wrote = f; };
+/** Giá trị đã lưu của khóa k vừa đổi từ bên ngoài (máy khác, tab khác): bỏ bản đã nhớ, nơi đang dùng đọc lại. */
+export const dropPref = (k: string) => { cache.delete(k); emit(); };
+
 /** Đọc cài đặt ngoài React (lúc gửi tin): giá trị đã lưu, không có thì mặc định. */
 export const readPref = <T,>(k: string, d: T): T => { const v = read(k); return v === undefined ? d : (v as T); };
 export function usePref<T>(k: string, d: T): [T, (v: T | ((o: T) => T)) => void] {
@@ -87,6 +95,7 @@ export function usePref<T>(k: string, d: T): [T, (v: T | ((o: T) => T)) => void]
     const nv = typeof n === "function" ? (n as (o: T) => T)(cur) : n;
     cache.set(k, nv);
     ls.set("p:" + k, JSON.stringify(nv));
+    wrote(k);
     emit();
   }, [k]);
   return [v, set];

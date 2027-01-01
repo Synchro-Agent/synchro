@@ -27,7 +27,7 @@ const api = (method, p, body) => fetch(B + p, { method, headers: { "content-type
 
 const chrome = spawn(process.env.CHROME_PATH ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", ["--headless=new", "--mute-audio", `--remote-debugging-port=${CDP}`, `--user-data-dir=${PROF}`, "--window-size=1440,900", "--no-first-run", "--no-default-browser-check", "about:blank"], { stdio: "ignore" });
 try {
-  let ver; for (let i = 0; i < 50 && !ver; i++) { await sleep(200); ver = await fetch(`http://127.0.0.1:${CDP}/json/version`).then((r) => r.json()).catch(() => null); }
+  let ver; for (let i = 0; i < 300 && !ver; i++) { await sleep(200); ver = await fetch(`http://127.0.0.1:${CDP}/json/version`).then((r) => r.json()).catch(() => null); }
   const ws = new WebSocket(ver.webSocketDebuggerUrl);
   await new Promise((r) => ws.addEventListener("open", r));
   let seq = 0; const waits = new Map(), popups = new Map(), handlers = [];
@@ -245,10 +245,10 @@ try {
   console.log("━━ CSS theo màn hình");
   const hasRule = (c) => `${ALL_RULES}.some((r) => r.selectorText === ${JSON.stringify(c)})`;
   await home();
-  ok(!(await ev(hasRule(".sp-crumb"))) && !(await ev(hasRule(".cv-hello"))), "trang chat không tải CSS của Speech và Code");
+  ok(!(await ev(hasRule(".sx-top"))) && !(await ev(hasRule(".cv-hello"))), "trang chat không tải CSS của Speech và Code");
   await click(`[...document.querySelectorAll(".nav-item")].find((e) => e.textContent.trim().startsWith("Speech"))`);
-  ok(await until(hasRule(".sp-crumb"), 15000), "mở Speech: CSS của Speech về cùng màn hình");
-  ok(await until(`(() => { const c = document.querySelector(".sp-crumb"); return !!c && getComputedStyle(c).cursor === "pointer" && getComputedStyle(c).backgroundColor === "rgba(0, 0, 0, 0)"; })()`, 5000), "nút trong Speech có kiểu đúng, không nháy kiểu mặc định");
+  ok(await until(hasRule(".sx-top"), 15000), "mở Speech: CSS của Speech về cùng màn hình");
+  ok(await until(`(() => { const c = document.querySelector(".sx-verbs button:not(.on)"); return !!c && getComputedStyle(c).cursor === "pointer" && getComputedStyle(c).backgroundColor === "rgba(0, 0, 0, 0)"; })()`, 5000), "nút trong Speech có kiểu đúng, không nháy kiểu mặc định");
 
   // Enter thật của bàn phím (kèm ký tự): bấm được nút, gửi được biểu mẫu; key() ở trên chỉ tới onKeyDown.
   const enter = async () => { await P("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: "\r" }); await P("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 }); };

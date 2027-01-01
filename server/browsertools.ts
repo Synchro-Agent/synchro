@@ -7,14 +7,16 @@
 //   ở khung trình duyệt; đã chọn thì cả lượt dùng tiếp trình duyệt đó.
 // Dùng ở khung chat (chatengine.ts) và ở Synchro Code (agentcore.ts, mặc định trình duyệt của workspace).
 import "server-only";
+import { readFileSync } from "node:fs";
 import { AuthError } from "./authstore";
 import { fitShot } from "./ai/claudeimages";
 import { needsRenderEscalation } from "./ai/webescalate";
-import { processFile, storedFile } from "./fileproc";
-import { mimeOf, readOutput } from "./outputs";
+import { processFile, storedPath } from "./fileproc";
+import { mimeOf, outputFile } from "./outputs";
 import { cancelRun, currentRun, turnSignal } from "./runs";
 import { SIGNIN_STOP, signInRefusal, signInService, urlsOf } from "./signinguard";
-import { agent as wsAgent } from "./workspace";
+import { agent as wsAgent, exec, putFile, WORK } from "./workspace";
+import { inputName } from "./runinputs";
 import { chromeOffAt } from "./browserext";
 import type { Lane, Surface } from "../shared/surface";
 
@@ -85,7 +87,7 @@ export const BROWSER_RULES = `<browser>
 Bạn điều khiển được trình duyệt thật bằng các công cụ browser_*, ở một trong hai nơi:
 - Trình duyệt của Synchro (browser="synchro"): Chromium của Synchro, giữ đăng nhập và cookie giữa các lần; người dùng xem trực tiếp cạnh khung chat và có thể tự thao tác bất cứ lúc nào.
 - Chrome / Edge / Brave của chính người dùng (browser="user"), qua tiện ích Synchro họ cài: có sẵn mọi tài khoản họ đã đăng nhập, họ xem ngay trên màn hình của mình và bấm Dừng được bất cứ lúc nào. Người dùng nói "Chrome của tôi", "trình duyệt của tôi", "tab tôi đang mở", "tài khoản tôi đã đăng nhập" → browser="user". Muốn làm trên tab họ đang mở: browser_tabs op="list" rồi op="switch" (browser_read / browser_screenshot khi chưa chọn tab là đọc tab họ đang xem); browser_navigate mở trang ở tab riêng của Synchro. Cửa sổ Chrome ở nền hay thu nhỏ (người dùng đang làm việc khác) vẫn làm bình thường, không cần nhờ họ mở lên.
-- Không nói rõ thì bỏ trống tham số browser (theo lựa chọn của người dùng); đã chọn một trình duyệt thì các thao tác sau trong lượt dùng tiếp trình duyệt đó. Chrome của người dùng chưa kết nối thì báo họ mở trình duyệt có cài tiện ích Synchro (hoặc cài ở Cài đặt → Khả năng → Trình duyệt của bạn), không tự chuyển sang trình duyệt kia nếu họ đã nói rõ.
+- Không nói rõ thì bỏ trống tham số browser (theo lựa chọn của người dùng); đã chọn một trình duyệt thì các thao tác sau trong lượt dùng tiếp trình duyệt đó. Chrome của người dùng chưa kết nối thì báo họ mở trình duyệt có cài tiện ích Synchro (hoặc cài ở Cài đặt → Extension), không tự chuyển sang trình duyệt kia nếu họ đã nói rõ.
 
 Tự làm cho tới khi xong, như một người thật ngồi trước máy thay người dùng:
 - Người dùng nhờ việc gì trên web (mở trang, tra cứu, điền biểu mẫu, đăng ký, làm bài, đặt lịch, mua sắm, gửi thư, lấy dữ liệu, kiểm tra trang…): tự làm bằng trình duyệt cho tới khi xong hẳn. Không bảo người dùng tự làm, không dừng giữa chừng để xin phép từng bước hay hỏi những điều tự quyết được (cách làm, mục hợp lý nhất để chọn, đóng quảng cáo / hướng dẫn, thử lại khi lỗi).
@@ -222,7 +224,18 @@ function format(name: string, r: R): BrowserOut {
 }
 
 export type BrowserTarget = "synchro" | "user";
-export type ChatFile = { name: string; mime: string; data: Buffer };
+/** Tệp người dùng tải lên nằm trên đĩa (file, sha1 là mã tệp): data chỉ đọc khi có nơi thật sự cần nội dung, nên danh
+ * sách tệp của đoạn chat không kéo mấy trăm MB vào bộ nhớ. */
+export type ChatFile = { name: string; mime: string; size: number; data: Buffer; file?: string; sha1?: string };
+const inMemory = (o: { name: string; mime: string; data: Buffer }): ChatFile =>
+  ({ name: o.name, mime: o.mime, data: o.data, size: o.data.length });
+const onDisk = (name: string, p: { file: string; size: number; mime?: string; sha1?: string }): ChatFile =>
+  ({ name, mime: p.mime ?? mimeOf(name), size: p.size, file: p.file, sha1: p.sha1,
+    get data() { return readFileSync(p.file); } });
+const made = (uid: string, id: string): ChatFile[] => {
+  const o = outputFile(uid, id);
+  return o ? [onDisk(o.name, { ...o, file: o.path })] : [];
+};
 /** Trình duyệt của một lượt: def = theo lựa chọn của người dùng (caps.browserDefault), target = trình duyệt đã dùng trong lượt,
  *  files = tệp người dùng đính kèm trong đoạn chat (và tệp Synchro tạo ra) để browser_upload tải lên trang. */
 // scope: phiên dùng trình duyệt ("code:<id>", "chat:<id>"); cookies: cách giữ cookie / đăng nhập của trình duyệt Synchro
@@ -274,14 +287,16 @@ export function chatFiles(messages: unknown, uid: string, outs?: () => { id: str
           label = /^\[File: ([^\]\n]+)\]/.exec(b.text)?.[1] ?? "";
           for (const fm of b.text.matchAll(/<file name="([^"]+)" id="([a-f0-9]{40})"/g)) {
             if (seen.has(fm[1])) continue;
-            const f = await storedFile(fm[2], uid);
-            if (f) add({ name: fm[1], mime: mimeOf(fm[1]), data: f.buf });
+            const f = await storedPath(fm[2], uid);
+            if (f) add(onDisk(fm[1], { ...f, sha1: fm[2] }));
           }
-          for (const om of b.text.matchAll(/\/api\/outputs\/([\w-]{8,40})/g)) { const o = readOutput(uid, om[1]); if (o) add({ name: o.name, mime: o.mime, data: o.data }); }
+          for (const om of b.text.matchAll(/\/api\/outputs\/([\w-]{8,40})/g)) made(uid, om[1]).forEach(add);
         } else if ((b?.type === "image" || b?.type === "document") && label) {
           const src = (b.source ?? {}) as R;
           const data = b.data ?? src.data, mime = String(b.media_type ?? src.media_type ?? "");
-          if (typeof data === "string" && data) add({ name: String(b.name || label), mime, data: Buffer.from(data, "base64") });
+          if (typeof data === "string" && data) {
+            add(inMemory({ name: String(b.name || label), mime, data: Buffer.from(data, "base64") }));
+          }
           label = "";
         }
       }
@@ -289,14 +304,31 @@ export function chatFiles(messages: unknown, uid: string, outs?: () => { id: str
     return out;
   };
   return async () => {
-    const made = (outs?.() ?? []).map((o) => readOutput(uid, o.id)).filter((o): o is NonNullable<typeof o> => !!o).map((o) => ({ name: o.name, mime: o.mime, data: o.data }));
+    const now = (outs?.() ?? []).flatMap((o) => made(uid, o.id));
     const old = await (memo ??= fromMessages());
-    return [...made, ...old.filter((f) => !made.some((x) => x.name === f.name))];
+    return [...now, ...old.filter((f) => !now.some((x) => x.name === f.name))];
   };
 }
+// Trình duyệt của người dùng nhận tệp trong một gói tin tới tiện ích (trần 32 MB, base64 làm to thêm 1/3).
 const MAX_UPLOAD = 15 * 1024 * 1024;
+/** Phiên riêng trong workspace giữ tệp lớn chờ trang web đọc; quá một ngày thì dọn. */
+const UPLOAD_DIR = "s0";
+async function placeForBrowser(u: string, files: ChatFile[]): Promise<string[]> {
+  await exec(u, UPLOAD_DIR, { argv: ["find", ".", "-mindepth", "1", "-maxdepth", "1", "-mmin", "+1440", "-exec", "rm",
+    "-rf", "{}", "+"], timeout: 60 });
+  const out: string[] = [];
+  for (const f of files) {
+    // Tên thư mục là mã tệp: model tải cùng một tệp lên nhiều lần thì chỉ có một bản, không thêm 100 MB mỗi lần gọi.
+    const dir = f.sha1 ?? crypto.randomUUID(), rel = `${dir}/${inputName(f.name)}`;
+    const has = await exec(u, UPLOAD_DIR, { argv: ["find", rel, "-size", `${f.size}c`, "-print", "-exec", "touch", dir,
+      ";"], timeout: 30 });
+    if (!has.out.trim()) await putFile(u, UPLOAD_DIR, rel, f.file!);
+    out.push(`${WORK}/${UPLOAD_DIR}/${rel}`);
+  }
+  return out;
+}
 // browser_upload với file = tên tệp đính kèm: gửi kèm nội dung tệp cho trình duyệt (tiện ích hay workspace dựng lại tệp trong trang).
-async function attachFiles(a: R, ctx?: BrowserCtx): Promise<string> {
+async function attachFiles(a: R, u: string, target: BrowserTarget, ctx?: BrowserCtx): Promise<string> {
   const want = ([] as unknown[]).concat(a.file ?? []).map((x) => String(x ?? "").trim()).filter(Boolean);
   delete a.file;
   if (!Array.isArray(a.files) || a.files.some((f) => typeof f !== "object")) delete a.files;
@@ -309,8 +341,13 @@ async function attachFiles(a: R, ctx?: BrowserCtx): Promise<string> {
     if (!f) return `Không thấy tệp "${w}" trong các tệp của đoạn chat này${all.length ? ` (có: ${all.map((x) => x.name).join(", ")})` : " (đoạn chat chưa có tệp đính kèm)"}. Tệp có sẵn trên máy thì dùng path.`;
     picked.push(f);
   }
-  const size = picked.reduce((n, f) => n + f.data.length, 0);
-  if (size > MAX_UPLOAD) return `Tệp lớn quá để Synchro tải lên (${Math.round(size / 1048576)} MB, tối đa ${MAX_UPLOAD / 1048576} MB).`;
+  const size = picked.reduce((n, f) => n + f.size, 0);
+  if (size > MAX_UPLOAD && target === "user") {
+    return `Tệp nặng ${Math.round(size / 1048576)} MB, tiện ích Chrome chỉ nhận tối đa ${MAX_UPLOAD / 1048576} MB mỗi `
+      + "lần. Dùng trình duyệt của Synchro (browser=\"synchro\"), hoặc nhờ người dùng tự chọn tệp trên trang.";
+  }
+  if (size > MAX_UPLOAD && picked.every((f) => f.file)) { a.paths = await placeForBrowser(u, picked); return ""; }
+  if (size > MAX_UPLOAD) return `Tệp lớn quá để Synchro tải lên (${Math.round(size / 1048576)} MB).`;
   a.files = picked.map((f) => ({ name: f.name, mime: f.mime, data: f.data.toString("base64") }));
   return "";
 }
@@ -328,16 +365,16 @@ async function downloaded(r: R, uid: string): Promise<BrowserOut> {
     return { content: join(head, body), is_error: false, ...(img ? { image: img.data } : {}), summary: name };
   } catch (e) { return { content: join(head, `Không đọc được nội dung: ${(e as Error).message}`), is_error: true, summary: name }; }
 }
-// Người dùng đã tắt Chrome cho nơi đang chat (Cài đặt → Khả năng). alt: trình duyệt của Synchro dùng được không.
+// Người dùng đã tắt Chrome cho nơi đang chat (Cài đặt → Extension). alt: trình duyệt của Synchro dùng được không.
 const chromeOff = (s: Surface, alt: boolean) =>
   `Người dùng đã tắt Chrome cho Synchro ${s === "desktop" ? "Desktop" : "Web"}. `
   + `${alt ? "Dùng trình duyệt của Synchro (browser=\"synchro\"), hoặc báo" : "Báo"} họ bật lại trong `
-  + "Cài đặt → Khả năng → Trình duyệt của bạn.";
+  + "Cài đặt → Extension.";
 const isTarget = (v: unknown): v is BrowserTarget => v === "synchro" || v === "user";
 /** Trình duyệt sẽ dùng cho lời gọi này (tham số browser của model, rồi trình duyệt đã dùng trong lượt, rồi lựa chọn của người dùng). */
 export const browserTargetOf = (input: R | undefined, ctx?: BrowserCtx): BrowserTarget => (isTarget(input?.browser) ? input.browser : ctx?.target ?? ctx?.def ?? "synchro");
 
-const NOT_LINKED = "Chrome của người dùng chưa kết nối với Synchro (tiện ích Synchro chưa cài, chưa ghép nối, hoặc trình duyệt đang tắt). Báo người dùng: mở Chrome / Edge / Brave có cài tiện ích Synchro (tiện ích tự kết nối), hoặc cài ở Cài đặt → Khả năng → Trình duyệt của bạn. Người dùng không cần Chrome của họ thì có thể dùng browser=\"synchro\".";
+const NOT_LINKED = "Chrome của người dùng chưa kết nối với Synchro (tiện ích Synchro chưa cài, chưa ghép nối, hoặc trình duyệt đang tắt). Báo người dùng: mở Chrome / Edge / Brave có cài tiện ích Synchro (tiện ích tự kết nối), hoặc cài ở Cài đặt → Extension. Người dùng không cần Chrome của họ thì có thể dùng browser=\"synchro\".";
 
 // Thao tác chỉ xem (đọc trang, chụp, xem tab…): gặp trang đăng nhập thì không đóng trang. SIGNIN_OK: thao tác vẫn làm được khi trang đang mở là
 // trang đăng nhập (rời trang đó: mở trang khác — địa chỉ đã kiểm ở trên —, đổi / đóng tab, xem tệp đã tải).
@@ -418,8 +455,8 @@ export async function runBrowserTool(u: string, name: string, input: R, ctx?: Br
     args.stopAt = SIGNIN_STOP;
   }
   // Tệp đính kèm trong chat cần tải lên trang (browser_upload, kể cả trong browser_batch).
-  const bad = action === "upload" ? await attachFiles(args, ctx) : "";
-  if (action === "batch" && Array.isArray(args.actions)) for (const x of args.actions as R[]) if (x?.action === "upload" && x.file != null) { const e = await attachFiles(x, ctx); if (e) return { content: e, is_error: true, summary: "Không thấy tệp" }; }
+  const bad = action === "upload" ? await attachFiles(args, u, target, ctx) : "";
+  if (action === "batch" && Array.isArray(args.actions)) for (const x of args.actions as R[]) if (x?.action === "upload" && x.file != null) { const e = await attachFiles(x, u, target, ctx); if (e) return { content: e, is_error: true, summary: "Không thấy tệp" }; }
   if (bad) return { content: bad, is_error: true, summary: "Không thấy tệp" };
   const ms = action === "batch" ? 240_000 : 90_000;
   // Mỗi lần một model nhận việc là một mã: người dùng bấm Dừng trong Chrome thì tiện ích từ chối mọi thao tác còn lại
@@ -483,7 +520,7 @@ export async function runBrowserTool(u: string, name: string, input: R, ctx?: Br
         return await closeSignIn(u, ctx, svc, at, r.signin === true ? "stopped" : "closed");
       }
     }
-    return { ...format(name, r), url: typeof r.url === "string" ? r.url : undefined };
+    return { ...format(name, r), url: pageOf(r) || undefined };
   } catch (e) {
     if (quit?.aborted) return stoppedNow;
     const m = (e as Error).message || String(e);

@@ -24,7 +24,8 @@ const src = fs.readFileSync("ui/fileicon.tsx", "utf8");
 ok(/ft-err-box/.test(src) && /ft-err-msg/.test(src), "có khối lỗi riêng (.ft-err-box) với dòng chữ lý do (.ft-err-msg)");
 const i0 = src.indexOf("ft-err-box");
 const box = src.slice(i0, i0 + 500);
-ok(/\{st\??\.error\}/.test(box) || /\{st\.error\}/.test(box), "lý do (st.error) được in ra làm nội dung chữ, thấy ngay không cần rê chuột", box);
+ok(/\{st\??\.short \?\? st\??\.error\}/.test(box),
+  "lý do (bản ngắn, không có thì st.error) được in ra làm nội dung chữ, thấy ngay không cần rê chuột", box);
 ok(/retryFile\(/.test(box) && /tr\("Thử lại"\)/.test(box), "có nút Thử lại gọi retryFile", box);
 ok(/tr\("Bỏ"\)/.test(box) && /onRemove/.test(box), "có nút Bỏ (onRemove)", box);
 ok(/import\s*\{[^}]*retryFile[^}]*\}\s*from\s*"\.\/filestate"/.test(src), "retryFile được nhập từ filestate");
@@ -43,7 +44,13 @@ ok(/x\.timeout\s*=\s*(?:av \? AV_TIMEOUT_MS : )?120_?000/.test(fsrc), "XHR có t
 ok(/AV_TIMEOUT_MS = 16 \* 60_000/.test(fsrc), "tệp ghi âm / video chờ tối đa 16 phút (lâu hơn hàng chờ chép lời 10 phút + một lần chép lời)");
 ok(/x\.ontimeout\s*=/.test(fsrc), "có xử lý ontimeout");
 ok(/export const fileKey\s*=\s*\(f: File\)\s*=>\s*`\$\{f\.name\}\|\$\{f\.size\}\|\$\{f\.lastModified\}`/.test(fsrc), "fileKey = tên|cỡ|lần sửa cuối");
-ok(fsrc.indexOf("f.size > MAX_FILE_BYTES") >= 0 && fsrc.indexOf("f.size > MAX_FILE_BYTES") < fsrc.indexOf("pdfThumb(f).then"), "kiểm tra 30MB đứng TRƯỚC khi dựng ảnh thu nhỏ PDF");
+ok(fsrc.indexOf("f.size > MAX_FILE_BYTES") >= 0 && fsrc.indexOf("f.size > MAX_FILE_BYTES") < fsrc.indexOf("pdfThumb(f).then"), "kiểm tra cỡ tệp đứng TRƯỚC khi dựng ảnh thu nhỏ PDF");
+
+console.log("6. Số dòng ghi trên thẻ tệp chữ");
+const { "ui/filestate": F } = await loadTs(["ui/filestate"]);
+for (const [text, n] of [["a\nb\nc\n", 3], ["a\nb\nc", 3], ["a\r\nb\r\nc\r\n", 3], ["a\n\n", 2], ["", 0]]) {
+  ok(F.lineCount(text) === n, `${JSON.stringify(text)}: ${n} dòng`, F.lineCount(text));
+}
 
 console.log(`\n${pass}/${pass + fail} đạt`);
 process.exit(fail ? 1 : 0);

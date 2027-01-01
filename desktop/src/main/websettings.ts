@@ -5,9 +5,11 @@ import type { SettingsHost } from "../contracts";
 
 // Tên mục trong Cài đặt của trang (chữ gốc tiếng Anh như các mục khác, trang tự dịch).
 export const DESK_TAB = "This Mac";
-const TAB_OF: Record<string, string> = { extensions: "Connectors", connectors: "Connectors", mcp: "Connectors" };
+const TAB_OF: Record<string, string> = { extensions: "Connectors", connectors: "Connectors", mcp: "Connectors",
+  extension: "Extension", chrome: "Extension" };
 
-/** Mục Cài đặt của trang cho một tên trang cũ của app (liên kết sâu, menu): MCP sang Connectors, còn lại "This Mac". */
+/** Mục Cài đặt của trang cho một tên trang cũ của app (liên kết sâu, menu): MCP sang Connectors, tiện ích Chrome sang
+ *  Extension, còn lại "This Mac". */
 export const tabFor = (page?: string | null): string => (page && TAB_OF[page]) || DESK_TAB;
 
 /** Địa chỉ #s=<mục> mà trang Synchro đọc để mở Cài đặt (ui/hashnav.ts). */

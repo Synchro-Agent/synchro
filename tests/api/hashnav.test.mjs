@@ -18,6 +18,13 @@ ok(H.hashStep("#s=Usage", "#c=17", null, false) === "replace", "Cài đặt mở
 ok(H.hashStep("#v=bogus", "", null, true) === "replace" && H.hashStep("", "#v=code", null, false) === "push", "R6: lần ghi đầu replace, sau đó push");
 ok(H.hashStep("#c=1", "#c=1", null, false) === "none", "đã khớp: không làm gì");
 
+ok(H.viewHash("projects", 17) === "#v=projects&p=17" && H.viewHash("projects", null) === "#v=projects",
+  "địa chỉ của một dự án có mã dự án");
+const at = (h) => JSON.stringify(H.readViewHash(h));
+ok(at(H.viewHash("projects", 17)) === '{"view":"projects","project":17}' && at("#v=brain") === '{"view":"brain","project":null}',
+  "tải lại trang: đọc lại đúng mục, đúng dự án", at("#v=projects&p=17"));
+ok([at("#v=projects&p=x"), at("#v=projects&p="), at("#c=1"), at("")].every((x) => x === "null"), "địa chỉ hỏng: bỏ qua");
+
 const page = fs.readFileSync("ui/home.tsx", "utf8"), mo = fs.readFileSync("ui/modals.tsx", "utf8");
 ok(!/decodeURIComponent\(h\.slice\(3\)\)/.test(page), "page.tsx không còn giải mã #s= trần");
 ok(/<Settings initial=\{settingsTab\} onTab=\{setSettingsTab\}/.test(page) && !/<Settings key=\{settingsTab\}/.test(page), "Settings báo mục lên trang, không gắn lại khi đổi mục");

@@ -4,6 +4,7 @@
 // connector, ảnh trình duyệt.
 import "server-only";
 import crypto from "node:crypto";
+import { open } from "node:fs/promises";
 import { AuthError, needDisk, VERIFY_FIRST, verifyLocked, type UserRow } from "./authstore";
 import { shipConv } from "./appfiles";
 import { cloudReader, lookCloud } from "./codeship";
@@ -12,7 +13,7 @@ import { getSession, SESSION_MAX } from "./codestore";
 import { deviceOfConv, listFolders } from "./desktop/folders";
 import { macDiff, macMarks, type EnvMarks } from "./codeshipmac";
 import { setExpiry, shareOfConv, storeShare, type ShareInfo } from "./sharestore";
-import { storedFile } from "./fileproc";
+import { storedPath } from "./fileproc";
 import { sdir, wsConfigured } from "./workspace";
 import { WORK } from "../shared/workroot";
 import { dropSecrets, type EnvValue } from "../shared/secretscan";
@@ -202,11 +203,19 @@ export type ShareAskIn = { node: number; code: boolean; attach: string[]; data?:
 export type ShareBuilt = Omit<SharePreview, "key">;
 const TEXTY = /\.(?:txt|md|csv|json|ya?ml|toml|xml|html?|css|[jt]sx?|py|rb|go|rs|java|kt|swift|c|h|cpp|sh|sql)$/i;
 const PICTURE = /\.(?:png|jpe?g|webp|gif)$/i;
+/** Phần đầu của tệp chữ; tệp gửi kèm có thể tới 100 MB nên không đọc hết. Một chữ dài nhất 4 byte. */
+async function headText(file: string): Promise<string> {
+  const h = await open(file);
+  try {
+    const { buffer, bytesRead } = await h.read(Buffer.alloc(MAX.text * 4), 0, MAX.text * 4, 0);
+    return new TextDecoder().decode(buffer.subarray(0, bytesRead)).slice(0, MAX.text);
+  } finally { await h.close(); }
+}
 /** Ảnh gửi kèm được thu nhỏ và viết lại, để vị trí chụp và thông tin máy ảnh trong tệp gốc không đi theo. */
-async function picture(buf: Buffer): Promise<string | null> {
+async function picture(file: string): Promise<string | null> {
   const sharp = (await import("sharp")).default;
   try {
-    const b = await sharp(buf).rotate().resize({ width: 1400, height: 1400, fit: "inside", withoutEnlargement: true })
+    const b = await sharp(file).rotate().resize({ width: 1400, height: 1400, fit: "inside", withoutEnlargement: true })
       .webp({ quality: 80 }).toBuffer();
     return b.length > MAX.img ? null : `data:image/webp;base64,${b.toString("base64")}`;
   } catch (e) { console.error("[codeshare] ảnh gửi kèm", (e as Error).message); return null; }
@@ -221,13 +230,13 @@ async function attSegs(uid: string, t: Turn, on: Set<string>, list: ShareAtt[]):
   for (const [i, f] of (t.files ?? []).entries()) {
     const img = PICTURE.test(f.name), id = `f:${t.id}:${i}`;
     if (f.folder || !f.id || !(img || TEXTY.test(f.name)) || PRIVATE.test(f.name)) continue;
-    const s = await storedFile(f.id, uid);
+    const s = await storedPath(f.id, uid);
     if (!s) continue;
-    list.push({ id, name: f.name, img, size: s.buf.length });
+    list.push({ id, name: f.name, img, size: s.size });
     if (!on.has(id)) continue;
-    const src = img ? await picture(s.buf) : null;
+    const src = img ? await picture(s.file) : null;
     if (src) segs.push({ k: "img", name: f.name, src });
-    else if (!img) segs.push({ k: "file", name: f.name, t: s.buf.toString("utf8").slice(0, MAX.text) });
+    else if (!img) segs.push({ k: "file", name: f.name, t: await headText(s.file) });
   }
   return segs;
 }

@@ -1,4 +1,5 @@
 import { timed } from "../../../../server/servertiming";
+import { trOn } from "../../../../server/i18n-server";
 import { PAGE_CSS } from "../../../../shared/pagefont";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -9,7 +10,13 @@ export const dynamic = "force-dynamic";
 export const GET = timed(async (req: Request) => {
   const sp = new URL(req.url).searchParams;
   const error = sp.get("error") ?? "", app = sp.get("app") === "1";
-  const data = JSON.stringify({ at: Date.now(), error, app }).replace(/</g, "\\u003c");
+  const js = (v: unknown) => JSON.stringify(v).replace(/</g, "\\u003c");
+  const data = js({ at: Date.now(), error, app });
+  const said = app ? "Đã kết nối GitHub. Quay lại ứng dụng Synchro để tiếp tục, bạn có thể đóng trang này."
+    : "Đã kết nối GitHub. Bạn có thể đóng cửa sổ này.";
+  // Ngôn ngữ giao diện nằm ở trình duyệt (localStorage): gửi cả hai bản, trang tự chọn như trang đăng nhập connector.
+  const text = (lang: "vi" | "en") => (error ? `${trOn("Không kết nối được GitHub:", lang)} ${trOn(error, lang)}`
+    : trOn(said, lang));
   const html = `<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GitHub</title>
 <style>${PAGE_CSS}body{display:grid;place-items:center;height:100vh;margin:0;background:#FFFFFF;color:#111111}
 @media(prefers-color-scheme:dark){body{background:#121212;color:#EDEDED}}
@@ -18,9 +25,10 @@ p{max-width:420px;padding:0 24px;text-align:center}a{color:inherit}</style></hea
 const d=${data};
 // Lượt của app không báo cho tab Synchro nào ở trình duyệt này: tab đó có thể đang chờ lượt kết nối của chính nó.
 if(!d.app)try{localStorage.setItem("synchro:gh",JSON.stringify(d))}catch(e){console.warn("synchro:gh",e)}
-document.getElementById("m").textContent=d.error?("Không kết nối được GitHub: "+d.error)
-  :d.app?"Đã kết nối GitHub. Quay lại ứng dụng Synchro để tiếp tục, bạn có thể đóng trang này."
-  :"Đã kết nối GitHub. Bạn có thể đóng cửa sổ này.";
+var t=${js({ vi: text("vi"), en: text("en") })},l="vi";
+try{if(JSON.parse(localStorage.getItem("p:uilang")||'""')==="en"){l="en";
+  document.documentElement.lang=l}}catch(e){console.warn("p:uilang",e)}
+document.getElementById("m").textContent=t[l];
 if(!d.error&&!d.app)setTimeout(()=>{window.close();setTimeout(()=>{location.href="/"},300)},600);
 </script><noscript>Đã xử lý. <a href="/">Quay lại Synchro</a></noscript></body></html>`;
   return new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });

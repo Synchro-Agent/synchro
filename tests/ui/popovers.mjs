@@ -6,7 +6,7 @@
 // Từng sót: thanh bên thu gọn thì ô soạn tin và dải kính mờ của khối soạn tin (z 6) che nửa dưới menu tài khoản (thanh bên z 5).
 // Cùng lượt: khoảng cách trong khung (mục hai dòng không có đệm trên dưới, chữ đầu dòng lệch cột vài px — menu Tải về của bộ slide), và gợi ý
 // khi rê chuột (data-tip) bị cắt ở mép trên (thanh công cụ khung artifact) hay không hiện (nút trên thanh trên).
-import { ownChrome } from "../lib/cdp.mjs";
+import { freshUsage, ownChrome, pinModel } from "../lib/cdp.mjs";
 import { mkdirSync, writeFileSync } from "node:fs";
 
 const B = process.env.SYNCHRO_URL ?? process.env.BASE ?? "http://localhost:3200";
@@ -23,6 +23,8 @@ let cookie = "";
   for (const c of r.headers.getSetCookie?.() ?? []) if (c.startsWith("synchro_session=")) cookie = c.split(";")[0];
   if (!cookie) throw new Error("login failed");
 }
+const uid = (await (await fetch(B + "/api/auth/me", { headers: { cookie } })).json()).user.id;
+freshUsage(uid);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Dò che khuất: mọi khung nổi đang mở; trả về danh sách "tên khung: n điểm bị che bởi …".
@@ -111,6 +113,7 @@ const runSize = async (size, theme) => {
   if (mobile) await P("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
   await P("Network.setCookie", { name: "synchro_session", value: cookie.split("=")[1], url: B });
   // Chạy toàn bộ ở giao diện sáng rồi tối (nền đặc phải đúng ở cả hai giao diện); đặt rõ cả hai, không dựa vào mặc định của máy.
+  await P("Page.addScriptToEvaluateOnNewDocument", { source: pinModel(uid) });
   await P("Page.addScriptToEvaluateOnNewDocument", { source: `try { localStorage.setItem("theme", ${JSON.stringify(theme)}); } catch {}` });
   await P("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: theme }] });
   // OLD=1: tạm đưa về cách cũ (thanh bên z 5, khối soạn tin z 6, gợi ý luôn nằm trên, mục menu Tải về không có đệm trên dưới) để chứng minh
@@ -259,7 +262,16 @@ const runSize = async (size, theme) => {
     }
     await tryOpen(`${tag} chọn micro`, () => click(`document.querySelector(".dock [aria-label='Chọn micro']")`, "mic"));
     await tryOpen(`${tag} chọn model`, () => click(`document.querySelector(".dock .model-btn")`, "model"));
-    await tryOpen(`${tag} mức nỗ lực`, async () => { await click(`document.querySelector(".dock .model-btn")`, "model"); await sleep(400); await hover(`[...document.querySelectorAll(".model-menu .menu-item")].find((e) => /nỗ lực|Effort/i.test(e.textContent))`); await sleep(300); if (!(await ev(`!!document.querySelector(".model-sub")`))) throw new Error("menu con không mở"); });
+    // Mức nỗ lực là thanh kéo nằm ngay trong menu model: thấy trọn, không lòi khỏi menu hay màn hình.
+    await tryOpen(`${tag} thanh mức nỗ lực`, async () => {
+      await click(`document.querySelector(".dock .model-btn")`, "model"); await sleep(400);
+      const r = await ev(`(() => { const m = document.querySelector(".model-menu"), e = m?.querySelector(".eff");
+        if (!e) return null; e.scrollIntoView({ block: "nearest" });
+        const a = m.getBoundingClientRect(), b = e.getBoundingClientRect();
+        return { slider: !!e.querySelector('[role="slider"]'), in: b.width > 120 && b.left >= a.left - 1
+          && b.right <= a.right + 1 && b.top >= a.top - 1 && b.bottom <= a.bottom + 1 && a.bottom <= innerHeight }; })()`);
+      if (!r?.slider || !r.in) throw new Error(`thanh kéo không nằm trọn trong menu: ${JSON.stringify(r)}`);
+    });
     await tryOpen(`${tag} mức dùng`, () => click(`document.querySelector(".dock .us-ring")`, "usage"));
     await tryOpen(`${tag} bàn trộn ngữ cảnh`, () => click(`document.querySelector(".dock .cx-pill")`, "mixer"));
   };

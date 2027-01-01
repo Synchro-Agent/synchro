@@ -3,7 +3,7 @@ import {
   signupOpen, verifyGateOn,
 } from "../../../../server/authstore";
 import { normPerms } from "../../../../shared/catalog";
-import { setSpeechBudget, speechBudget, spentToday } from "../../../../server/speechapi";
+import { setSpeechBudget, speechBudget, speechShared, spentToday } from "../../../../server/speechapi";
 import { saveTurnstile, setBlockDisposable, turnstileAdmin } from "../../../../server/turnstile";
 
 import { repBudget, repToday, setRepBudget } from "../../../../server/ai/replicate";
@@ -52,5 +52,5 @@ export const PATCH = handle(async (req) => {
     setSetting("signup_open", open ? "1" : "0");
     audit(open ? "admin_signup_open" : "admin_signup_closed", { actor: user, ip: clientIp(req) });
   }
-  return Response.json({ settings: { signupOpen: signupOpen(), defaultPerms: defaultPerms(), verifyGate: verifyGateOn(), speechBudget: speechBudget(), speechToday: spentToday(), turnstile: turnstileAdmin(), ...repSettings() } });
+  return Response.json({ settings: { signupOpen: signupOpen(), defaultPerms: defaultPerms(), verifyGate: verifyGateOn(), speechBudget: speechBudget(), speechToday: spentToday(), speechShared: speechShared(), turnstile: turnstileAdmin(), ...repSettings() } });
 });

@@ -12,6 +12,7 @@ import { deckParts } from "../shared/decknum";
 import type { Probe } from "../shared/designrefs";
 import { inlineAll } from "./artimg";
 import { execRun } from "./coderun";
+import { lockedRun } from "./sendlock";
 import type { DesignFacts } from "./artcheck";
 import { registerMemStat } from "./memstat";
 import { CHECK_BRIDGE, CHECK_JS, PIC_AT, type CheckCfg, type CheckIssue, type CheckReport } from "./rendercheck";
@@ -155,6 +156,8 @@ async function splitPics(html: string) {
   return { content, pics: list };
 }
 
+// Đứng ngay đầu trang, trước mọi thẻ: script đặt trước <head> cũng không chạy trước nó được.
+const NO_SEND = `<meta http-equiv="Content-Security-Policy" content="connect-src data: blob:; form-action 'none'">`;
 async function build(uid: string, a: Doc, origin: string, signal: AbortSignal, onQueue: () => void): Promise<Render> {
   const t0 = Date.now(), deck = isDeck(a);
   const keys = deck ? slideKeys(uid, a) : [], old = deck ? reusable(uid) : null;
@@ -172,8 +175,11 @@ async function build(uid: string, a: Doc, origin: string, signal: AbortSignal, o
     loadMs: /<script\b[^>]*\ssrc\s*=/i.test(a.content) ? LOAD_SCRIPT_MS : LOAD_MS,
     gl: /synchro-3d|sx-shader|webgl/i.test(a.content), pics: pics.map(({ name, mime }) => ({ name, mime })),
   };
-  const page = Buffer.from(buildDocCore(a.type, content, origin, "check", false, CHECK_BRIDGE,
-    deck ? { fixed: null } : undefined, a.title));
+  const doc = buildDocCore(a.type, content, origin, "check", false, CHECK_BRIDGE,
+    deck ? { fixed: null } : undefined, a.title);
+  // Trang do model viết chạy ở nơi có mạng: việc Autopilot chưa được tự gửi thì script trong trang không gọi ra ngoài
+  // và không nộp biểu mẫu được. Phông chữ, ảnh, thư viện vẫn tải như thường.
+  const page = Buffer.from(lockedRun() ? doc.replace(/^\s*(<!doctype[^>]*>)?/i, (h) => h + NO_SEND) : doc);
   let queued = false;
   const t1 = Date.now();
   const r = await execRun({ uid, net: true, web: true, timeout: 150, signal, argv: ["node", "check.js"], files: [

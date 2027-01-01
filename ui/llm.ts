@@ -304,7 +304,13 @@ type CallOpts = Watch & {
   meta?: Partial<RunMeta>;
   // Lời gọi chờ kết quả (không onRun): hủy signal là ngắt kết nối, máy chủ dừng lượt theo kết nối (withStop).
   signal?: AbortSignal;
+  /** Có nó thì mất mạng lúc gửi là chờ có mạng rồi gửi; trả false (người dùng đã bấm Dừng) thì thôi. */
+  live?: () => boolean;
 };
+
+/** Mã của một lần bấm gửi. */
+const sendCode = () => Array.from(crypto.getRandomValues(new Uint8Array(12)),
+  (b) => b.toString(16).padStart(2, "0")).join("");
 
 export async function callLLM(system: string, messages: LLMMsg[], maxTokens = 1500,
   route?: { task?: string; tokens?: number }, skills = false, opts: CallOpts = {}): Promise<string> {
@@ -315,7 +321,11 @@ export async function callLLM(system: string, messages: LLMMsg[], maxTokens = 15
   const r = await postTurn(LLM_ENDPOINT, {
     method: "POST", signal: opts.signal,
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ system, messages, max_tokens: maxTokens, route, skills, model: activeModel || undefined, effort: activeEffort, feature: opts.feature ?? "chat", project: opts.project, conv: opts.conv === undefined ? undefined : String(opts.conv), studio: opts.studio, recentSkills: opts.recentSkills, pickedSkills: opts.pickedSkills, ...(opts.extra ?? {}), async: opts.onRun ? true : undefined }),
+    body: JSON.stringify({ system, messages, max_tokens: maxTokens, route, skills, model: activeModel || undefined, effort: activeEffort, feature: opts.feature ?? "chat", project: opts.project, conv: opts.conv === undefined ? undefined : String(opts.conv), studio: opts.studio, recentSkills: opts.recentSkills, pickedSkills: opts.pickedSkills, ...(opts.extra ?? {}), async: opts.onRun ? true : undefined,
+      // Gửi lại sau khi rớt mạng mang cùng mã: máy chủ nhận ra và không chạy lượt thứ hai.
+      once: opts.live && opts.onRun ? sendCode() : undefined }),
+  }, undefined, opts.live && {
+    live: opts.live, onWait: () => opts.onProgress?.("Mất mạng, chờ có mạng để gửi"),
   });
   if (!r.ok) { const j = await r.json().catch(() => ({})); throw new LLMError(j.error || `LLM ${r.status}`, r.status, j); }
   const j = await r.json();
@@ -359,19 +369,22 @@ export async function artifactComplete(prompt: unknown): Promise<string> {
 }
 
 // ------------------------------------------------------------ NGỮ CẢNH
-export async function serverExtract(file: File): Promise<string> {
+type ReadOpts = Parameters<typeof import("./chunkup").toMarkdown>[1];
+export async function serverExtract(file: File, o: ReadOpts = {}): Promise<string> {
   try {
-    const fd = new FormData(); fd.append("file", file);
-    const r = await postTurn("/api/markitdown", { method: "POST", body: fd });
-    if (!r.ok) return "";
-    return String((await r.json()).markdown ?? "");
-  } catch { return ""; }
+    const { toMarkdown } = await import("./chunkup");
+    return await toMarkdown(file, o);
+  } catch (e) {
+    if (o.signal?.aborted) throw e;
+    console.warn("[file] máy chủ không đọc được chữ", file.name, e);
+    return "";
+  }
 }
 
-export async function extractText(file: File): Promise<string> {
+export async function extractText(file: File, o?: ReadOpts): Promise<string> {
   let t = "";
   try { t = await extractLocal(file); } catch {}
-  return t.replace(/\s+/g, "").length >= 20 ? t : (await serverExtract(file)) || t;
+  return t.replace(/\s+/g, "").length >= 20 ? t : (await serverExtract(file, o)) || t;
 }
 
 async function extractLocal(file: File): Promise<string> {
@@ -387,9 +400,10 @@ async function extractLocal(file: File): Promise<string> {
     }
     return out.join("\n\n");
   }
-  const t = await file.text();
-  // tệp nhị phân (ảnh, zip...) sẽ chứa ký tự lạ -> coi như không đọc được
-  return /\u0000/.test(t.slice(0, 2000)) ? "" : t;
+  // Tệp nhị phân (ảnh, zip...) chứa ký tự lạ ngay ở đầu: coi như không đọc được. Chỉ xem đoạn đầu, vì đổi cả 100 MB
+  // ra chữ rồi mới bỏ thì trang đứng hơn một giây.
+  if (/\u0000/.test(await file.slice(0, 8000).text())) return "";
+  return file.text();
 }
 
 export function chunkText(text: string, size = CHUNK_SIZE): string[] {

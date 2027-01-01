@@ -1,5 +1,6 @@
 // Tiếng Anh cho Levitate: khung Thay đổi, khung Tệp, lịch sử phiên, bản nháp và hàng chờ.
 export const LEV_SOLID_VI2EN: Record<string, string> = {
+  "Đích nằm ngoài thư mục làm việc": "The destination is outside the working folder",
   // Tên khung khi đứng trong một câu ("Mở khung …")
   "Trình duyệt ‹khung›": "Browser",
   "Xem trước ‹khung›": "Preview", "Thay đổi ‹khung›": "Changes", "Dữ liệu dự án ‹khung›": "Project data",
@@ -59,7 +60,6 @@ export const LEV_SOLID_VI2EN: Record<string, string> = {
   "Tệp sẽ bị xóa khỏi phiên này.": "The file will be deleted from this session.",
   "Thư mục và mọi tệp bên trong sẽ bị xóa khỏi phiên này.":
     "The folder and every file in it will be deleted from this session.",
-  "Đang đưa lên {n}/{total}": "Uploading {n}/{total}",
   "Đã đưa lên {n} tệp": "{n} files uploaded",
   "Chưa đưa lên được {names}: {why}": "Could not upload {names}: {why}",
   "Tệp quá lớn (tối đa 100 MB).": "The file is too large (100 MB at most).",

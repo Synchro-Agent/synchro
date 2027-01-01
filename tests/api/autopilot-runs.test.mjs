@@ -20,8 +20,9 @@ Object.assign(process.env, {
 });
 const err0 = console.error, warn0 = console.warn;
 console.error = console.warn = () => {};
-const mods = await loadTs(["authstore", "tasks", "automate", "runs", "tasktools", "shared/i18n-dict"]);
-const { authstore: A, tasks: T, automate: AT, runs: R, tasktools: TT, "shared/i18n-dict": DICT } = mods;
+const mods = await loadTs(["authstore", "tasks", "automate", "runs", "tasktools", "sendlock",
+  "shared/i18n-dict"]);
+const { authstore: A, tasks: T, automate: AT, runs: R, tasktools: TT, sendlock: LK, "shared/i18n-dict": DICT } = mods;
 // Câu cố định nằm trong VI2EN; câu có phần thay đổi (ghi chú nêu việc đã làm) dịch bằng luật RULES_EN.
 const en = (s) => !!DICT.VI2EN[s] || DICT.RULES_EN.some(([re]) => re.test(s));
 const d = A.db();
@@ -203,8 +204,8 @@ try {
   console.log("6. Đề xuất có phần đầu giống nhau");
   const ctx = { id: w.id, browser: "auto", chrome: false };
   const body = "Kính gửi anh Minh, ".repeat(20);
-  const mail = (x) => TT.queueTool(u.id, ctx, { name: "gmail_send", input: { to: "minh@x.vn", body: body + x } },
-    { connector: "Gmail", title: "Gửi thư" });
+  const mail = (x) => LK.hold(u.id, ctx, { tool: "gmail_send", input: { to: "minh@x.vn", body: body + x },
+    connector: "Gmail", act: "Gửi thư" });
   const m2 = mail("báo giá"), m3 = mail("hóa đơn"), m4 = mail("hóa đơn");
   const pend = () => T.listProposals(u.id).filter((p) => p.task === w.id);
   ok(pend().length === 2 && m2 === m3, "hai thư khác nhau: cả hai vào Cần duyệt", pend().length);

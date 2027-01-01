@@ -26,7 +26,7 @@ const ok = (c, n, x = "") => { c ? pass++ : fail++; console.log(c ? "  ✓" : " 
 const parts = (msg = "") => ({
   which: /(phiên|tuần|hôm nay|mỗi giờ|mỗi ngày|Gói \S+|gói \S+|session|week|today|per hour|plan)/i.test(msg),
   when: /(sau (khoảng )?\d+ (phút|giờ|ngày)|ngày mai|in (about )?\d+ ?(min|h|days?)|tomorrow)/i.test(msg),
-  alt: /(Trong lúc chờ|vẫn dùng được|chọn Tự động|Cài đặt → Providers|In the meantime|still work|choose Auto)/i.test(msg),
+  alt: /(Trong lúc chờ|vẫn dùng được|chọn Tự động|Cài đặt → (Providers|Nhà cung cấp)|In the meantime|still work|choose Auto)/i.test(msg),
 });
 const complete = (msg) => Object.values(parts(msg)).every(Boolean);
 const LIMIT = /hạn mức|giới hạn|limit/i;
@@ -68,7 +68,7 @@ async function beforeVerify() {
     await n.admin("PATCH", `/api/admin/users/${row.id}`, { action: "mark_verified" });
     await c.P("Page.navigate", { url: "about:blank" });
     await c.P("Page.navigate", { url: `${B}/#v=speech` });
-    ok(await c.until(`!!document.querySelector(".sp-home, .sp-card") && !document.querySelector(".nav-lock")`, 40_000),
+    ok(await c.until(`!!document.querySelector(".sx-verbs") && !document.querySelector(".nav-lock")`, 40_000),
       "xác minh xong: Speech mở được, không còn ổ khóa");
     await c.shot("t0-xong");
     ok(!c.logs.length, "trang không có lỗi script", c.logs);
@@ -289,10 +289,13 @@ try {
     const before = await waitFor(() => t.ev(live), 5_000, { every: 250 });
     sharedOut(true);
     await t.ev(`location.hash = "#v=speech"`);
-    const credit = await waitFor(() => t.ev(`(document.querySelector(".sp-credit-n")?.textContent ?? "").trim()`), 60_000, { every: 300 });
+    const credit = await waitFor(() => t.ev(`document.querySelector('.sx-top .sx-tb:has(.sx-cr)')?.innerText.trim() ?? ""`), 60_000, { every: 300 });
     ok(!(await t.ev(live)), `${label}: sang Speech thì vùng aria-live không còn lời báo của đoạn chat trước`, { before, after: await t.ev(live) });
-    ok(/^0\b/.test(credit), `${label}: mức giọng AI chung đã cạn → đầu trang Speech hiện còn 0 credit, không hiện số riêng còn nguyên (${credit || "không hiện thẻ credit"})`, credit);
-    ok(/hạn mức chung|shared limit/.test(await t.ev(`document.querySelector(".sp-credit")?.title ?? ""`)), `${label}: chú thích thẻ credit nói hạn mức chung của máy chủ đã hết`);
+    ok(/^(Hết credit|No credit left)/.test(credit), `${label}: mức giọng AI chung đã cạn → đầu trang Speech ghi hết credit, không hiện số riêng còn nguyên (${credit || "không hiện thẻ credit"})`, credit);
+    await t.ev(`document.querySelector(".sx-top .sx-tb:has(.sx-cr)").click()`);
+    ok(await t.until(`/phần chung|shared/i.test(document.querySelector(".sx-menu")?.innerText ?? "")`, 5000),
+      `${label}: bảng credit nói phần chung của máy chủ đã hết`);
+    await t.key("Escape");
     await t.shot("free-speech-shared");
     sharedOut(false);
   }

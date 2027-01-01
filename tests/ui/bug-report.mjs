@@ -364,9 +364,9 @@ try {
   await clickSel(".sy-settings .close");
   await until(`!document.querySelector(".sy-settings")`, 5000);
   await ev(`location.hash = "#v=autopilot"; true`);
-  ok(await until(`[...document.querySelectorAll(".tk-t b")]
+  ok(await until(`[...document.querySelectorAll(".au-row b")]
     .some((b) => b.textContent === "Synchro replied to your bug report")`, 60000),
-  "Autopilot tiếng Anh: tiêu đề thông báo trả lời bằng tiếng Anh", await text(".tk-t b"));
+  "Autopilot tiếng Anh: tiêu đề thông báo trả lời bằng tiếng Anh", await text(".au-row b"));
   await sleep(400);
   await shot("17c-autopilot-thong-bao-tieng-anh");
   await lang("vi");

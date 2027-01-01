@@ -70,7 +70,8 @@ async function done(req: Request, provider: string, params: URLSearchParams) {
     const added = /khác\.$/.test(text) ? "That account is already linked to another Synchro account"
       : "Couldn't add the sign-in method";
     to = purpose === "link" ? doneUrl(text)
-      : purpose === "connect" ? `${to}?settings=Account&msg=${encodeURIComponent(added)}`
+      : purpose === "connect"
+        ? `${to}?settings=Account&auth_error=${authErrorCode(text)}&msg=${encodeURIComponent(added)}`
       : `${to}?auth_error=${authErrorCode(text)}`;
   }
   h.set("Location", to);

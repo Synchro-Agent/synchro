@@ -39,7 +39,7 @@ const ALLOW = [
   [/./, /^(app|server|ui|shared)\/zz-/],                                   // tệp giả trong phép kiểm bộ quét
   [/^tests\/api\/boot-fast\.test\.mjs$/, /^app\/api\/x\/route\.ts$/],     // route giả
   [/^tests\/api\/css-inline\.test\.mjs$/, /^app\/(a\.css|ui\.tsx)$/],     // CSS, tsx giả trong thư mục tạm
-  [/^tests\/(api|ui)\/skill[\w-]*\.(test\.)?mjs$/, /^scripts\/[\w-]+\.py$/], // tệp bên trong một skill thử, không phải scripts/ của repo
+  [/^tests\/(api|ui)\/(skill[\w-]*|sendlock)\.(test\.)?mjs$/, /^scripts\/[\w-]+\.py$/], // tệp bên trong một skill thử, không phải scripts/ của repo
   [/^tests\/api\/synchro-video\.test\.mjs$/, /^tools\/make\.py$/],          // tệp bên trong dự án video thử
   // Dòng đầu của workspace/charts/synchro-charts.js do script này sinh ra: tệp đó nằm trong mã băm image sandbox (ops/setup.sh), sửa chữ
   // ở đây thì phải sinh lại và dựng lại image. Giữ nguyên cho tới lần sửa chú thích workspace/ (cùng lúc với các chú thích cũ khác trong workspace/).
@@ -121,7 +121,7 @@ ok([...LAYOUT_SHELL, ...FIRST_CSS].every((f) => fs.existsSync(f)), "ranh giới 
 const layout = fs.readFileSync("app/layout.tsx", "utf8");
 const layoutImports = [...layout.matchAll(/^import\s+(?:[^"';]*?\s+from\s+)?["']([^"']+)["'];/gm)].map((m) => m[1]);
 const WANT_IMPORTS = ["./_shell/glass", "./_shell/i18n", "./_shell/chunkguard", "../server/langdetect",
-  "next", "@fontsource-variable/unbounded/wght.css",
+  "../shared/accountprefs", "next", "@fontsource-variable/unbounded/wght.css",
   "./_shell/unbounded-preload.css", "./_shell/globals.css", "./_shell/glass.css", "./_shell/synchro-ds.css", "./_shell/features.css"];
 ok(JSON.stringify(layoutImports) === JSON.stringify(WANT_IMPORTS), "app/layout.tsx nhập đúng các tệp đó theo đúng thứ tự (thứ tự nạp CSS ở next dev)", layoutImports.join("\n"));
 const thin = LAYOUT_SHELL.filter((f) => {
@@ -180,7 +180,7 @@ console.log("6. ops/ (máy chủ, root chạy), tools/ (dev, kiểm thử, bộ 
 // Tệp web chạy lúc chạy (spawn / import theo đường dẫn, bản đang chạy của màu cũ vẫn gọi trong lúc chuyển màu) ở lại scripts/.
 // media-probe.heic: ảnh mẫu server/fileproc/mediacaps.ts giải thử để trang Sức khỏe biết máy giải được HEIC.
 const RUNTIME_SCRIPTS = [
-  "extract-worker.mjs", "zipguard.mjs", "zipguard.d.mts", "ocr.py", "pdf_extract.py", "media-probe.heic",
+  "extract-worker.mjs", "bigtext.mjs", "zipguard.mjs", "zipguard.d.mts", "ocr.py", "pdf_extract.py", "media-probe.heic",
 ];
 // Lớp chuyển tiếp một bản phát hành: lệnh ngoài repo còn gọi đường dẫn cũ (/root/deploy-<sha>.sh, cron, SYNCHRO_BACKUP_HOOK).
 const SHIMS = {
@@ -275,7 +275,7 @@ console.log("7. Tệp bản trước đọc theo đường dẫn lúc chạy cò
     "db/disposable-email-domains.txt",                    // app/turnstile.ts
     "catalog/claude-directory.json",                      // app/claudedir.ts
     "scripts/ocr.py", "scripts/pdf_extract.py",           // app/fileproc/extractors.ts, app/api/markitdown/route.ts
-    "scripts/extract-worker.mjs", "scripts/zipguard.mjs", // app/fileproc/sandbox.ts (worker nhập ./zipguard.mjs)
+    "scripts/extract-worker.mjs", "scripts/bigtext.mjs", "scripts/zipguard.mjs", // app/fileproc/sandbox.ts
     "extension/build.mjs", "workspace/browser-act.mjs",   // app/api/browser/ext/download/route.ts (extensionFiles đọc extension/, workspace/)
     // Chữ thường của bản trước (app/_shell/globals.css, app/layout.tsx): trả lại bản đó bằng tay không trả public/ về,
     // thiếu các tệp này thì trang chạy bằng phông của máy. Không chỗ nào của bản này tải chúng.

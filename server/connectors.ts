@@ -16,10 +16,11 @@ import { coerceArgs } from "../shared/connschema";
 import { authorizeRejected, authorizeUrl, checkIssuer, discover, exchangeCode, metadataHint, parseWww, randomToken, refreshTokens, registerClient, TokenRejected, type AsMeta, type OAuthClient, type Tokens } from "./mcpauth";
 import { checkUrl, FetchBlocked, TempFail } from "./safefetch";
 import {
-  annotate, appName, askOnlyTool, COMPOSIO, COMPOSIO_COLOR, cxLinkedKits, COMPOSIO_LINK_PROMPT, COMPOSIO_NAME,
-  COMPOSIO_PROMPT, CONNECT_URL, EXEC_TOOL, cxKnownPrompt, cxLearn, execPlan, invalidateSchemaCache, isMetaRead,
-  isSchemaRead, KEY_HEADER, keyOk, MANAGE_URL, maskKey, PROXY_TOOL, schemaCacheLookup, schemaCachePut, strictCall,
+  annotate, appName, argsOf, askOnlyTool, COMPOSIO, COMPOSIO_COLOR, cxLinkedKits, COMPOSIO_LINK_PROMPT, COMPOSIO_NAME,
+  COMPOSIO_PROMPT, CONNECT_URL, EXEC_TOOL, cxKnownPrompt, cxLearn, execKind, execPlan, invalidateSchemaCache,
+  isMetaRead, isSchemaRead, KEY_HEADER, keyOk, MANAGE_URL, maskKey, PROXY_TOOL, schemaCacheLookup, schemaCachePut, strictCall,
 } from "./composio";
+import { actWords, createsToo, isDraftAct, namesWrite } from "../shared/outact";
 import { ZAPIER, ZAPIER_PROMPT, ZAPIER_URL, zapAnnotate, zapAskOnly } from "./zapier";
 
 export type Perm = "allow" | "chat" | "ask" | "block";
@@ -124,7 +125,7 @@ const askOnlyOf = (r: Pick<Row, "dir">, name: string) => (
   r.dir === COMPOSIO ? askOnlyTool(name) : r.dir === ZAPIER && zapAskOnly(name));
 const dirUrl = (x: DirEntry) => (x.id === ZAPIER ? ZAPIER_URL : x.url);
 /** Quyền đang có của một công cụ. Công cụ chỉ được hỏi (askOnlyOf) không bao giờ là "Luôn cho phép" hay
- *  "Hỏi một lần mỗi cuộc trò chuyện". */
+ *  "Hỏi một lần mỗi chat". */
 function permOf(r: Pick<Row, "dir">, perms: Record<string, Perm>, t: McpTool): Perm {
   const p = perms[t.name] ?? defaultPerm(t);
   return askOnlyOf(r, t.name) && (p === "allow" || p === "chat") ? "ask" : p;
@@ -927,6 +928,29 @@ export class ConnectorSession {
     }
     return !readLike(ct.tool);
   }
+  /** Lời gọi này đọc, soạn nháp, hay gửi / ghi ra ngoài (khóa gửi của Autopilot). Không chắc thì là gửi. Chặt hơn
+   *  mutating: tên nói việc gửi thì không tin máy chủ khai là chỉ đọc, connector tự thêm không có
+   *  "nháp". */
+  outKind(name: string, input: unknown): "read" | "draft" | "send" {
+    const ct = this.by.get(name);
+    if (!ct) return "send";
+    const tool = ct.tool.name;
+    if (ct.composio) {
+      if (strictCall(tool, input)) return "send";
+      if (tool === EXEC_TOOL) return execKind(input, this.uid);
+      return tool === PROXY_TOOL || isMetaRead(tool) || readLike(ct.tool) ? "read" : "send";
+    }
+    const args = (input && typeof input === "object" ? input : {}) as { action?: unknown; params?: unknown };
+    if (ct.zapier && /^execute_zapier_(read|write)_action$/.test(tool)) {
+      const act = actWords(String(args.action ?? ""));
+      // Thao tác tìm của Zapier có loại "không thấy thì tạo": nằm ở tên hay ở tham số.
+      if (readLike(ct.tool)) return namesWrite(act, true) || createsToo(argsOf(args.params)) ? "send" : "read";
+      return isDraftAct(act, args.params) ? "draft" : "send";
+    }
+    const words = actWords(tool);
+    if (readLike(ct.tool)) return namesWrite(words) ? "send" : "read";
+    return !ct.tool.untrusted && isDraftAct(words, input) ? "draft" : "send";
+  }
   /** Đã "Cho phép trong cuộc trò chuyện này" (trong lượt này, hoặc trong cuộc trò chuyện, nhớ 7 ngày). key: tên công cụ, hoặc app:<ứng dụng> với thao tác ghi của Composio. */
   private granted(ct: ChatTool, key: string) {
     if (this.turnGrants.has(`${ct.cid}:${key}`)) return true;
@@ -979,7 +1003,10 @@ export class ConnectorSession {
   /** Công cụ chỉ đọc (khai báo hoặc đoán theo tên). */
   isRead(name: string) { const ct = this.by.get(name); return !!ct && readLike(ct.tool); }
   // image, mime: ảnh công cụ trả về; more: các ảnh sau ảnh đầu (tối đa MAX_IMAGES cả thảy); imagesAll: tổng số ảnh máy chủ gửi. reconnect: connector vừa mất đăng nhập, khung chat hiện nút kết nối lại. timeout: hạn riêng của lời gọi.
-  async call(name: string, args: Record<string, unknown>, signal?: AbortSignal, timeout?: number): Promise<{ content: string; is_error: boolean; image?: string; mime?: string; more?: { data: string; mime: string }[]; imagesAll?: number; reconnect?: OfflineConn; rateUntil?: number }> {
+  // once: lời gọi người dùng vừa bấm Gửi, gửi đúng một lần: không tự gọi lại dù máy chủ khai là gọi lại được. unsure:
+  // đã bắt đầu gửi mà không nhận được trả lời, có thể đã chạy xong.
+  async call(name: string, args: Record<string, unknown>, signal?: AbortSignal, timeout?: number,
+    once = false): Promise<{ content: string; is_error: boolean; unsure?: boolean; image?: string; mime?: string; more?: { data: string; mime: string }[]; imagesAll?: number; reconnect?: OfflineConn; rateUntil?: number }> {
     const ct = this.by.get(name);
     if (!ct) return { content: `Không có công cụ ${name}.`, is_error: true };
     const r = rowById(ct.cid);
@@ -1005,8 +1032,10 @@ export class ConnectorSession {
     if (max > 0 && n > max) return { content: `Đã đạt giới hạn ${max} lần gọi ${ct.cname} trong một tin nhắn (người dùng đặt trong Cài đặt → Connectors). Hãy trả lời với thông tin đang có.`, is_error: true };
     this.calls.set(ct.cid, n);
     let sent = false;
+    const tool = once ? { ...ct.tool, annotations: { ...ct.tool.annotations, readOnlyHint: false,
+      idempotentHint: false } } : ct.tool;
     try {
-      const res = await withClient(ct.cid, (c) => { sent = true; return c.callTool(ct.tool, coerceArgs(ct.tool.inputSchema, args && typeof args === "object" ? args : {}), { signal, timeout }); }, this.cache, ct.tool.name);
+      const res = await withClient(ct.cid, (c) => { sent = true; return c.callTool(tool, coerceArgs(ct.tool.inputSchema, args && typeof args === "object" ? args : {}), { signal, timeout }); }, this.cache, ct.tool.name);
       const { text, isError } = resultText(res);
       // Lưu lược đồ vừa đọc (chỉ khi không lỗi) để lần đọc trong ngày lấy ngay; kết quả công cụ meta khác (quản lý / chờ kết nối) cho biết toolkit và tài khoản đang kết nối.
       if (!isError && ct.composio && isSchemaRead(ct.tool.name)) schemaCachePut(this.uid, ct.tool.name, args, text);
@@ -1021,6 +1050,14 @@ export class ConnectorSession {
       if (e instanceof McpError && e.kind === "scope") return { content: `${ct.cname} cần thêm quyền để dùng công cụ này; các công cụ khác vẫn dùng được. Hãy báo người dùng bấm "Cấp thêm quyền" (Cài đặt → Connectors).`, is_error: true };
       // Công cụ không còn trên máy chủ: làm mới danh sách để lượt sau đúng.
       if (e instanceof McpError && e.kind === "rpc" && (e.code === -32602 || e.code === -32601) && /unknown tool|tool not found|no such tool|not found/i.test(e.message)) syncTools(ct.cid).catch(() => {});
+      // Máy chủ đã trả lời là không làm (lỗi của công cụ, chưa đăng nhập, quá nhiều lời gọi) thì chắc chắn chưa gửi.
+      const no = (n: number) => n >= 400 && n < 500;
+      const answered = e instanceof McpError ? e.kind !== "protocol" || no(e.status)
+        : e instanceof TempFail && no(e.status);
+      if (once && sent && !answered) {
+        return { content: `Không rõ đã gửi chưa: ${errText(e)} Hãy xem trong ${ct.cname} trước khi gửi lại.`,
+          is_error: true, unsure: true };
+      }
       // Lỗi tạm thời (mạng, quá giờ, hãng đang lỗi): connector không bị tắt. Công cụ ghi có thể đã chạy xong dù không nhận được trả lời.
       const transient = e instanceof TempFail || (e instanceof McpError && e.kind === "protocol" && e.status < 400);
       // Công cụ đọc chạy quá hạn: lỗi có cấu trúc để model đổi sang cách nhẹ hơn thay vì gọi lại y hệt rồi treo cả lượt.

@@ -10,6 +10,7 @@ import { convUntrusted, deskTainted, markConvUntrusted, markDeskTaint } from "./
 import { learnFromTurn, userContext } from "./memory";
 import { PROJECT_DOC_TOOL, projectDocs, projectIns, readProjectFile } from "./projectdocs";
 import type { Target } from "./providers";
+import type { ConnLock } from "./sendlock";
 import { GEMINI_WEB_TOOL, searchWeb, WEB_DESC } from "./websearch";
 
 type Input = Record<string, unknown>;
@@ -61,7 +62,8 @@ export function turnPowers(o: {
   personal: boolean;
   /** Bộ não: không ghi chú gì từ phiên không đồng bộ lên máy chủ. */
   learn: boolean;
-  queue?: Parameters<typeof connectTurn>[0]["queue"];
+  /** Khóa gửi của việc tự động cho connector. */
+  lockConn?: ConnLock;
   picks?: Picks;
 }) {
   const uid = o.user.id, conv = codeConv(o.sid);
@@ -75,7 +77,7 @@ export function turnPowers(o: {
   };
   const ask = askUser({ uid, sid: o.sid, emit: o.emit, signal: o.signal, unattended: o.unattended });
   const conn = can(o.user, "connectors") ? connectTurn({ user: o.user, conv, project: !!o.project, rights: o.rights,
-    emit: o.emit, signal: o.signal, unattended: o.unattended, taint, queue: o.queue }) : null;
+    emit: o.emit, signal: o.signal, unattended: o.unattended, taint, lock: o.lockConn }) : null;
   const brain = o.personal && brainReady(uid);
   const recall = brain ? brainRecallHybrid(o.user, lastAsk(o.messages), conv, {}).catch((e: Error) => {
     console.warn("[agent] nhớ lại từ bộ não:", e.message);
@@ -97,6 +99,8 @@ export function turnPowers(o: {
     extra,
     defs: (gemini: boolean): Def[] => [ask.def, ...(proj?.docs ? [PROJECT_DOC_TOOL] : []), ...(conn?.defs(gemini) ?? []), ...(brain ? BRAIN_TOOLS as Def[] : [])],
     route: conn?.route,
+    /** Tên này là công cụ connector: có chốt riêng ngay trước khi chạy (lockConn). */
+    isConn: (name: string) => !!conn?.owns(name),
     prompt: [ASK_NOTE, proj?.text ?? "", conn?.prompt ?? "", brain ? BRAIN_RULES : "",
       o.personal ? userContext(o.user, { memory: true }) : ""].filter(Boolean).join("\n\n"),
     /** Ghi chú liên quan tới câu vừa hỏi, chạy cùng lúc với phần chuẩn bị khác của lượt. */

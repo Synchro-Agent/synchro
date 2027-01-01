@@ -4,7 +4,8 @@ import { checks, wsLab } from "../lib/wslab.mjs";
 
 const lab = await wsLab("files");
 const { U } = lab;
-const F = (await loadTs(["server/codefiles"]))["server/codefiles"];
+const M = await loadTs(["server/codefiles", "server/wsupload"]), F = M["server/codefiles"];
+const put = (u, d, dir, name, x) => M["server/wsupload"].uploadToSession(u, d, dir, name, new Blob([x]));
 const { ok, end } = checks();
 const fails = (p) => p.then(() => null, (e) => e);
 const s = lab.session(301), D = "s301";
@@ -47,9 +48,9 @@ ok(r.files.length === 300 && r.more, "nhiều quá thì cắt và nói còn nữ
 console.log("3. Tải lên, tải về");
 const buf = Buffer.alloc(3_500_000, 7);
 buf[5] = 0;
-ok((await F.uploadFile(U, D, "lên", "ảnh.png", buf)) === "lên/ảnh.png", "tải lên vào thư mục đang mở");
-ok((await F.uploadFile(U, D, "lên", "ảnh.png", Buffer.from("2"))) === "lên/ảnh (2).png", "trùng tên thì thêm số");
-ok((await F.uploadFile(U, D, ".", "bộ/con/a.txt", Buffer.from("3"))) === "bộ/con/a.txt", "kéo cả thư mục vào");
+ok((await put(U, D, "lên", "ảnh.png", buf)) === "lên/ảnh.png", "tải lên vào thư mục đang mở");
+ok((await put(U, D, "lên", "ảnh.png", "2")) === "lên/ảnh (2).png", "trùng tên thì thêm số");
+ok((await put(U, D, ".", "bộ/con/a.txt", "3")) === "bộ/con/a.txt", "kéo cả thư mục vào");
 const d = await F.downloadFile(U, D, "lên/ảnh.png");
 const got = Buffer.from(await new Response(d.body).arrayBuffer());
 ok(d.name === "ảnh.png" && d.size === buf.length && got.equals(buf), "tải về đúng từng byte", got.length);

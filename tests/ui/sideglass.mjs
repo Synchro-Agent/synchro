@@ -370,8 +370,15 @@ try {
     const sc = await t.ev(`(() => { const s = document.querySelector(".side-scrim"); if (!s) return null;
       const c = getComputedStyle(s), a = Number((/rgba\([^)]*,\s*([\d.]+)\)/.exec(c.backgroundColor) ?? [])[1] ?? 1);
       const side = Number(getComputedStyle(document.querySelector(".app>aside.sidebar")).zIndex);
-      return { a, bf: c.backdropFilter, z: Number(c.zIndex), side }; })()`);
-    ok(!!sc && sc.a >= (theme === "dark" ? 0.5 : 0.25) && /blur/.test(sc.bf) && sc.z < sc.side,
+      // Máy đang chạy bộ kiểm có thể chậm: khi đó trang cố ý bỏ lớp mờ (html[data-slow]). Đo cả hai trạng thái, không
+      // phụ thuộc máy: đủ nhanh thì phải mờ, chậm thì phải bỏ mờ mà vẫn tối.
+      const root = document.documentElement, slow = root.hasAttribute("data-slow");
+      const bfAt = (on) => { root.toggleAttribute("data-slow", on); return getComputedStyle(s).backdropFilter; };
+      const lite = root.dataset.perf === "lite", fast = bfAt(false), late = bfAt(true);
+      root.toggleAttribute("data-slow", slow);
+      return { a, fast, late, lite, z: Number(c.zIndex), side }; })()`);
+    ok(!!sc && sc.a >= (theme === "dark" ? 0.5 : 0.25) && sc.z < sc.side
+      && (sc.lite || /blur/.test(sc.fast)) && sc.late === "none",
       `điện thoại ${theme}: ngăn kéo mở có lớp phủ tối, làm mờ, nằm dưới ngăn kéo`, sc);
     await t.click(370, 600); await sleep(150);
     const fading = await t.ev(`(() => { const s = document.querySelector(".side-scrim-out");

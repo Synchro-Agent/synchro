@@ -12,6 +12,7 @@ import { ExtLinks, hereOf, isPaired, liveHere, type ExtState } from "./extlinks"
 import { Spinner } from "./spinner";
 import { toastBelow } from "./toastplace";
 import type { Lane, Surface } from "../shared/surface";
+import { copySay } from "./copytext";
 
 type Say = (m: string) => void;
 export type { ExtDevice, ExtState } from "./extlinks";
@@ -63,7 +64,7 @@ export function ExtSetup({ st, reload, say, pairOnly }: { st: ExtState | null; r
     catch (e) { say((e as Error).message); }
     finally { setBusy(false); }
   };
-  const copy = (t: string, m: string) => { navigator.clipboard?.writeText(t).then(() => say(m), () => {}); };
+  const copy = (t: string, m: string) => { void copySay(t, say, m); };
   const pairStep = (
     <div className="ext-step">
       <span className="ext-n">{pairOnly ? <I.Connect size={14} /> : "3"}</span>
@@ -223,23 +224,6 @@ export function BrowserHub({ ticket, synchro, prefer, visible, say, onClose, onE
         ? <BrowserPane ticket={ticket} visible={visible} say={say} autoOpen={autoOpen} setAutoOpen={setAutoOpen} onStop={onStop} />
         : view === "synchro" ? <div className="brw-off"><I.Globe size={24} /><b>Trình duyệt của Synchro</b><span>{synchro.reason ?? "Đang kiểm tra…"}</span></div>
         : <ChromePanel ext={ext} say={say} busy={busy} onStop={onStop} />}
-    </div>
-  );
-}
-
-/** Cài đặt → Khả năng → Trình duyệt của bạn: hai kết nối (bật / tắt, gỡ trình duyệt), tải tiện ích, ghép nối thêm. */
-export function ExtSettings({ say }: { say: Say }) {
-  const ext = useExt(true, 5000);
-  const { st, reload } = ext;
-  const [add, setAdd] = useState<Add>("");
-  const ops = useLinkOps(ext, say, () => setAdd("pair"));
-  if (!st?.allowed) return null;
-  return (
-    <div className="cap-ext cap-links">
-      {st.devices.length ? <>
-        <ExtLinks st={st} ops={ops} />
-        <AddBrowser ext={ext} say={say} add={add} setAdd={setAdd} />
-      </> : <ExtSetup st={st} reload={reload} say={say} />}
     </div>
   );
 }

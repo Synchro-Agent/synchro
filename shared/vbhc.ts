@@ -75,9 +75,8 @@ export function paras(lines: string[]): Para[] {
 const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const runs = (r: Run[]) => r.map((x) => (x.b ? `<b>${esc(x.t)}</b>` : x.i ? `<i>${esc(x.t)}</i>` : esc(x.t))).join("");
 
-/** Bản xem trước khổ A4 (cũng dùng để in ra PDF), đúng các thông số thể thức như tệp .docx.
- *  zoom: thu nhỏ trang cho vừa bề ngang khung xem (khi in luôn đúng khổ A4). */
-export function vbhcHtml(v: Vbhc, title = "Văn bản", zoom = 1): string {
+/** Bản xem trước khổ A4 (cũng dùng để in ra PDF), đúng các thông số thể thức như tệp .docx. */
+export function vbhcHtml(v: Vbhc, title = "Văn bản"): string {
   const cv = v.loai === "cong-van", qd = v.loai === "quyet-dinh";
   const kinhGui = v.kinhGui?.length ? (v.kinhGui.length === 1
     ? `<p class="kg">Kính gửi: ${esc(v.kinhGui[0])}</p>`
@@ -86,7 +85,6 @@ export function vbhcHtml(v: Vbhc, title = "Văn bản", zoom = 1): string {
 @page{size:A4;margin:20mm 15mm 20mm 30mm}
 *{box-sizing:border-box}html{background:#e9e9e6}body{margin:0;font-family:"Times New Roman",Times,serif;color:#000}
 .page{width:210mm;min-height:297mm;margin:12px auto;padding:20mm 15mm 20mm 30mm;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.18)}
-@media screen{body{zoom:${zoom > 0 && zoom < 1 ? zoom.toFixed(3) : 1}}}
 @media print{html{background:#fff}.page{margin:0;padding:0;box-shadow:none;width:auto;min-height:0}}
 p{margin:0}table{width:100%;border-collapse:collapse}td{vertical-align:top;padding:0}
 .hd td{text-align:center}.hd .l{width:42%}.hd .r{width:58%}

@@ -95,31 +95,55 @@ export const Sidebar = memo(function Sidebar({ view, cur, curProj, approvalChat,
 }) {
   countRender("Sidebar");
   useLangReady();
-  const visible = useChatState(selectSideList, sameList);
+  const all = useChatState(selectSideList, sameList);
+  // Đoạn chat đã lưu trữ chỉ nằm ở nhóm của nó, cuối thanh bên.
+  const visible = useMemo(() => all.filter((c) => !c.archived), [all]);
+  const archived = useMemo(() => all.filter((c) => c.archived), [all]);
   const projects = useChatState((s) => s.projects);
   const noChats = useChatState((s) => !s.chats.length);
   // Thiết bị mới: danh sách đang về từ máy chủ (chưa lần nào hỏi được, không mất mạng) thì hiện dòng chờ.
   const listWait = useSyncFlag((st) => !st.at && !st.offline);
-  const { setChats, setCur, togglePin, setChatTags } = useChatStore.getState();
+  const { setChats, setCur, togglePin, setChatTags, archiveChats } = useChatStore.getState();
   const { chatMenu, pickTag, pickProj, renaming, tagFilter } = useSideUi();
   const { setChatMenu, setPickTag, setPickProj, setRenaming, setTitleMenu, setTagFilter } = useSideUi.getState();
   const [pjClosed, setPjClosed] = usePref<Record<number, boolean>>("pjClosed", {});
   // Menu ⋮ (và khung Gắn thẻ thay vào chỗ nó) của hàng gần đáy danh sách mở lên trên: mở xuống thì bị đáy vùng cuộn cắt
   // và nằm dưới hàng tài khoản. Đo lúc bấm, khung Gắn thẻ cao nhất khoảng 300px.
   const [menuUp, setMenuUp] = useState(false);
-  // Lật lên chỉ khi phía trên rộng hơn: ở hàng đầu danh sách, menu lật lên bị vùng cuộn cắt, chạm nhầm mục điều hướng.
+  // Lật lên chỉ khi phía trên đủ chỗ: thiếu chỗ thì menu lật lên bị vùng cuộn cắt, chạm nhầm mục điều hướng. Mở xuống mà
+  // thiếu chỗ thì còn cuộn tới được (hiệu ứng bên dưới).
   const opensUp = (b: HTMLElement) => {
     const box = b.closest(".chat-scroll")?.getBoundingClientRect(), r = b.getBoundingClientRect();
     if (!box) return false;
     const below = box.bottom - r.bottom;
-    return below < 300 && r.top - box.top > below;
+    return below < 300 && r.top - box.top >= 330;
   };
   const [pinOpen, setPinOpen] = usePref("pinOpen", true);
   const [recentOpen, setRecentOpen] = usePref("recentOpen", true);
+  const [archOpen, setArchOpen] = usePref("archOpen", false);
   const [sideProj, setSideProj] = useState<number | null>(null);
   const sideRef = useClickAway(() => setSideProj(null));
+  // Điện thoại: mỗi mục 44px nên menu cao hơn chỗ còn lại ở cả hai phía, mục Xóa nằm khuất dưới hàng tài khoản. Cuộn
+  // danh sách lên vừa đủ để thấy trọn menu (không quá mép trên của nó).
+  useEffect(() => {
+    if (chatMenu === null && sideProj === null) return;
+    const id = requestAnimationFrame(() => {
+      const menu = document.querySelector(".chat-scroll .menu:not(.out)"), box = menu?.closest(".chat-scroll");
+      if (!menu || !box) return;
+      const m = menu.getBoundingClientRect(), b = box.getBoundingClientRect();
+      const by = Math.min(m.bottom + 24 - b.bottom, m.top - b.top);
+      if (by > 0) box.scrollBy({ top: by });
+    });
+    return () => cancelAnimationFrame(id);
+  }, [chatMenu, sideProj, pickTag, pickProj]);
   const x = () => hx.current!;
   const pickView = (v: View) => x().setView(v);
+  const archive = (ids: number[], on: boolean) => {
+    archiveChats(ids, on);
+    // Đang mở đúng đoạn vừa cất: về trang chat mới, như khi xóa.
+    if (on && view === "chat" && cur !== null && ids.includes(cur)) x().goNew();
+    x().say(on ? tr("Đã lưu trữ đoạn chat") : tr("Đã đưa đoạn chat về danh sách"));
+  };
   // Hàng hiện lần lượt chỉ ở lần đầu danh sách có hàng: lọc theo thẻ, chuyển trang, vẽ lại không chạy lại. Đoạn chat
   // mới xuất hiện về sau (vừa tạo, đồng bộ từ máy khác) hiện riêng một lần; đo trước khi vẽ để hàng mới không lóe lên
   // một khung hình rồi mới mờ đi.
@@ -157,7 +181,22 @@ export const Sidebar = memo(function Sidebar({ view, cur, curProj, approvalChat,
   const sb = useBulk(sideItems, (it) => `${it.k}:${it.c.id}`);
   // Thanh bên: danh sách dài chia trang gọn (20 đoạn chat / trang), không phải cuộn mãi.
   const pinPj = new Set(projects.filter((p) => p.pinned && !p.archived).map((p) => p.id));
-  const pgRest = usePage(visible.filter((c) => !c.pinned && !(c.project !== undefined && pinPj.has(c.project))), 20);
+  const pgArch = usePage(archived, 20);
+  const rest = visible.filter((c) => !c.pinned && !(c.project !== undefined && pinPj.has(c.project)));
+  const pgRest = usePage(rest, 20);
+  // Đổi tên gọi từ thanh trên: ô sửa nằm ở hàng của đoạn chat, mà hàng đó có khi ở nhóm đang gập, trang khác hay bị lọc
+  // thẻ che. Mở đúng chỗ, không thì bấm Đổi tên mà không thấy gì.
+  useEffect(() => {
+    const c = renaming === null ? undefined : all.find((y) => y.id === renaming);
+    if (!c) return;
+    if (tagFilter && (c.archived || !hasTag(c.tags, tagFilter))) setTagFilter(null);
+    const at = (l: SideChat[]) => Math.floor(Math.max(0, l.findIndex((y) => y.id === c.id)) / 20) + 1;
+    if (c.archived) { sb.exit(); setArchOpen(true); pgArch.setPage(at(archived)); }
+    else if (c.project !== undefined && pinPj.has(c.project)) {
+      setPinOpen(true); setPjClosed({ ...pjClosed, [c.project]: false });
+    } else if (c.pinned) setPinOpen(true);
+    else { setRecentOpen(true); pgRest.setPage(at(rest)); }
+  }, [renaming]); // eslint-disable-line react-hooks/exhaustive-deps
   const sidePager = (pg: { page: number; pages: number; from: number; to: number; total: number; setPage: (n: number) => void }) => <Pager compact page={pg.page} pages={pg.pages} from={pg.from} to={pg.to} total={pg.total} onPage={pg.setPage} />;
   const chatsOf = (l: SideItem[]) => l.map((it) => it.c);
   const sideActs: BulkAct<SideItem>[] = [
@@ -175,6 +214,7 @@ export const Sidebar = memo(function Sidebar({ view, cur, curProj, approvalChat,
     { id: "unproj", label: "Gỡ khỏi dự án", icon: <I.Layers size={16} />, when: (l) => chatsOf(l).some((c) => c.project !== undefined), run: (l) => {
       const ids = new Set(chatsOf(l).map((c) => c.id)); setChats((cs) => cs.map((c) => (ids.has(c.id) ? { ...c, project: undefined } : c))); x().say("Đã gỡ khỏi dự án");
     } },
+    { id: "arch", label: "Lưu trữ", icon: <I.Archive size={16} />, run: (l) => archive(chatsOf(l).map((c) => c.id), true) },
     { id: "del", label: "Xóa", icon: <I.Trash size={16} />, danger: true,
       confirm: (l) => ({
         title: `Xóa ${l.length} mục?`, ok: "Xóa",
@@ -187,12 +227,20 @@ export const Sidebar = memo(function Sidebar({ view, cur, curProj, approvalChat,
       } },
   ];
 
+  const openProjs = projects.filter((p) => !p.archived);
   const row = (c: SideChat) => (
     <div key={c.id} className={rowCls(c.id)} style={rowStyle()} {...bulkRow(sb, { k: "chat" as const, c })}>
       {renaming === c.id ? (
         <input className="field" autoFocus aria-label="Đổi tên" defaultValue={c.title} style={{ margin: 0, height: 32 }}
           onBlur={(e) => { const v = e.target.value.trim(); setChats((cs) => cs.map((y) => (y.id === c.id && v && v !== y.title ? { ...y, title: v, named: true } : y))); setRenaming(null); }}
-          onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} />
+          onKeyDown={(e) => {
+            if (e.key === "Enter") e.currentTarget.blur();
+            if (e.key !== "Escape") return;
+            // Bỏ sửa: trả lại tên cũ trước khi ô mất tiêu điểm, vì rời ô là lưu.
+            e.stopPropagation();
+            e.currentTarget.value = c.title;
+            e.currentTarget.blur();
+          }} />
       ) : (
         <button className={`chat-item ${view === "chat" && cur === c.id ? "active" : ""}`}
           aria-current={view === "chat" && cur === c.id ? "page" : undefined}
@@ -219,13 +267,15 @@ export const Sidebar = memo(function Sidebar({ view, cur, curProj, approvalChat,
               <button className="menu-item" onClick={() => { togglePin(c.id); setChatMenu(null); }}>{c.pinned ? <I.M icon="PinOff" /> : <I.M icon="Pin" />}{c.pinned ? "Bỏ ghim" : "Ghim"}</button>
               <button className="menu-item" onClick={() => { setRenaming(c.id); setChatMenu(null); }}><I.Pencil />Đổi tên</button>
               <button className="menu-item" onClick={() => setPickTag(true)}><I.Icon name="Tag" />Gắn thẻ{c.tags?.length ? <span className="sc tag-n">{c.tags.length}</span> : <span className="sc"><I.ChevronR size={16} /></span>}</button>
-              <button className="menu-item" onClick={() => (projects.length ? setPickProj(true) : (x().say("Hãy tạo dự án trước ở mục Dự án"), setChatMenu(null)))}><I.Layers />Thêm vào dự án<span className="sc"><I.ChevronR size={16} /></span></button>
+              <button className="menu-item" onClick={() => (openProjs.length ? setPickProj(true) : (x().say("Hãy tạo dự án trước ở mục Dự án"), setChatMenu(null)))}><I.Layers />Thêm vào dự án<span className="sc"><I.ChevronR size={16} /></span></button>
               {c.project !== undefined && <button className="menu-item" onClick={() => { setChats((cs) => cs.map((y) => (y.id === c.id ? { ...y, project: undefined } : y))); setChatMenu(null); x().say("Đã gỡ khỏi dự án"); }}><I.Layers />Gỡ khỏi dự án</button>}
+              <button className="menu-item" onClick={() => { setChatMenu(null); archive([c.id], !c.archived); }}>
+                <I.Archive />{c.archived ? "Bỏ lưu trữ" : "Lưu trữ"}</button>
               <hr />
               <button className="menu-item del" onClick={() => { x().setDelId(c.id); setChatMenu(null); }}><I.Trash />Xóa</button>
             </>
           ) : (
-            projects.map((pr) => (
+            openProjs.map((pr) => (
               <button key={pr.id} className="menu-item" onClick={() => { setChats((cs) => cs.map((y) => (y.id === c.id ? { ...y, project: pr.id } : y))); x().say(`Đã thêm vào "${pr.name}"`); setChatMenu(null); setPickProj(false); }}><I.Layers />{pr.name}{c.project === pr.id && <span className="ck"><I.Check /></span>}</button>
             ))
           )}
@@ -296,6 +346,17 @@ export const Sidebar = memo(function Sidebar({ view, cur, curProj, approvalChat,
             {sidePager(pgRest)}
           </div>
         </div>
+        {archived.length > 0 && !sb.on && (
+          <>
+            <SecHead open={archOpen} toggle={() => setArchOpen(!archOpen)} label={tr("Đã lưu trữ")} />
+            <div className={`fold ${archOpen ? "open" : ""}`}>
+              <div>
+                <div className="chat-list">{pgArch.items.map(row)}</div>
+                {sidePager(pgArch)}
+              </div>
+            </div>
+          </>
+        )}
         <BulkBar b={sb} acts={sideActs} noun="mục" compact />
       </div>
     );

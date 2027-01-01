@@ -4,7 +4,8 @@ import { checks, wsLab } from "../lib/wslab.mjs";
 
 const lab = await wsLab("save");
 const { U } = lab;
-const F = (await loadTs(["server/codefiles"]))["server/codefiles"];
+const M = await loadTs(["server/codefiles", "server/wsupload"]), F = M["server/codefiles"];
+const put = (u, d, dir, name, x) => M["server/wsupload"].uploadToSession(u, d, dir, name, new Blob([x]));
 const { ok, end } = checks();
 const fails = (p) => p.then(() => null, (e) => e);
 const s = lab.session(201), D = "s201";
@@ -70,7 +71,7 @@ const out = [
   ["chuyển ra", () => F.movePath(U, D, "ghi.md", "ra/ghi.md")],
   ["chuyển vào", () => F.movePath(U, D, "ra/giữ.txt", "lấy.txt")],
   ["điền khóa", () => F.untagFile(U, D, "ra.txt", {})],
-  ["tải lên", () => F.uploadFile(U, D, "ra", "lên.txt", Buffer.from("x"))],
+  ["tải lên", () => put(U, D, "ra", "lên.txt", "x")],
 ];
 for (const [name, p] of out) ok((await fails(p()))?.status === 400, `${name}: bị từ chối`);
 ok(far.sh("ls -A").trim() === "giữ.txt" && far.get("giữ.txt") === "nguyên", "nơi ngoài không đổi gì", far.sh("ls -A"));

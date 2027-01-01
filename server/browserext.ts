@@ -14,7 +14,7 @@ import {
 // trình duyệt ghép bằng mã đó thuộc nơi đó. Nơi chưa có kết nối dùng chung kết nối của nơi kia (dịch vụ workspace
 // chọn).
 // Bảng: db/migrations 001 (browser_devices, browser_pair_codes), 007 (surface, install), 008 (browser_surface),
-// 018 (label).
+// 017 (label).
 function init() {
   return db();
 }

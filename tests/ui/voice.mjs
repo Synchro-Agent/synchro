@@ -6,9 +6,11 @@
 //    bản tóm tắt gửi về cho model giọng nói đọc; lượt giao việc không bị ghi trùng vào khung chat.
 import { spawn } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
+import { freshUsage, pinModel } from "../lib/cdp.mjs";
 
-const B = "http://localhost:3200", LLM = "http://127.0.0.1:4010";
+const B = process.env.BASE ?? process.env.SYNCHRO_URL ?? "http://localhost:3200";
+const CDP = Number(process.env.CDP_PORT ?? 9335);
+const LLM = process.env.MOCK_URL ?? "http://127.0.0.1:4010";
 const SCR = (await import("node:os")).tmpdir() + "/synchro-ui/";
 mkdirSync(SCR, { recursive: true });
 const PROF = SCR + "chrome-prof-voice";
@@ -24,18 +26,17 @@ const api = async (method, p, body) => {
 };
 await api("POST", "/api/auth/login", { email, password });
 if (!cookie) throw new Error("login failed");
-{ const R = createRequire(process.cwd() + "/package.json");
-  const db = new (R("better-sqlite3"))(process.cwd() + "/data-mock/synchro.db"); db.pragma("busy_timeout = 5000");
-  db.prepare("DELETE FROM usage_events WHERE user_id = (SELECT id FROM users WHERE email = ?)").run(email); db.close(); }
+const uid = (await api("GET", "/api/auth/me")).j.user.id;
+freshUsage(uid);
 const had = !!(await api("GET", "/api/admin/apikeys")).j?.providers?.find((p) => p.id === "elevenlabs")?.configured;
 if (had) await api("DELETE", "/api/admin/apikeys?id=elevenlabs");
 const rtCfg = (c) => fetch(`${LLM}/_debug/rt`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(c) }).then((r) => r.json());
 
 const chrome = spawn(process.env.CHROME_PATH ?? (process.platform === "darwin" ? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" : "google-chrome"),
-  ["--headless=new", "--mute-audio", "--remote-debugging-port=9335", `--user-data-dir=${PROF}`, "--window-size=1440,900", "--no-first-run", "--no-default-browser-check",
+  ["--headless=new", "--mute-audio", `--remote-debugging-port=${CDP}`, `--user-data-dir=${PROF}`, "--window-size=1440,900", "--no-first-run", "--no-default-browser-check",
     "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", "--autoplay-policy=no-user-gesture-required", "about:blank"], { stdio: "ignore" });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-let ver; for (let i = 0; i < 50 && !ver; i++) { await sleep(200); ver = await fetch("http://127.0.0.1:9335/json/version").then((r) => r.json()).catch(() => null); }
+let ver; for (let i = 0; i < 300 && !ver; i++) { await sleep(200); ver = await fetch(`http://127.0.0.1:${CDP}/json/version`).then((r) => r.json()).catch(() => null); }
 const ws = new WebSocket(ver.webSocketDebuggerUrl);
 await new Promise((r) => ws.addEventListener("open", r));
 let seq = 0; const waits = new Map();
@@ -51,6 +52,7 @@ await P("Runtime.enable"); await P("Page.enable");
 await P("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
 await P("Network.enable");
 await P("Network.setCookie", { name: "synchro_session", value: cookie.split("=")[1], url: B });
+await P("Page.addScriptToEvaluateOnNewDocument", { source: pinModel(uid) });
 // Bản giả trong trang: micro là tiếng ồn trắng điều chỉnh được (__mic(0) im lặng, __mic(1) đang nói), nhận dạng giọng nói
 // trả về một câu một lần, đọc giọng ghi lại câu đã đọc (mỗi câu 0,6 giây, câu dài 4 giây) và lúc bị hủy.
 await P("Page.addScriptToEvaluateOnNewDocument", { source: `(() => {
@@ -143,14 +145,16 @@ try {
 
   console.log("1c. Mục Speech khi chưa có khóa: có đường đi tiếp");
   await click(byText(".nav-item", "Speech"), "speech nav");
-  await until(`!!document.querySelector(".sp-bv textarea")`, 15000, "browser voice card");
-  ok(await ev(`[...document.querySelectorAll(".sp-detect .btn")].some((b) => b.textContent.includes("Providers"))`), "quản trị viên có nút mở Cài đặt → Providers");
+  await until(`!!${byText(".sx-page .sx-btn", "Đọc bằng giọng trình duyệt")}`, 15000, "browser voice button");
+  ok(await ev(`!!${byText(".sx-page .sx-btn", "Mở Cài đặt")}`), "quản trị viên có nút mở Cài đặt");
   await shot("1c-speech-nokey");
-  await ev(`document.querySelector(".sp-bv textarea").focus(); 1`);
+  await click(byText(".sx-page .sx-btn", "Đọc bằng giọng trình duyệt"), "open browser voice");
+  await until(`!!document.querySelector(".sx-page .sx-paper")`, 5000, "browser voice paper");
+  await ev(`document.querySelector(".sx-page .sx-paper").focus(); 1`);
   await P("Input.insertText", { text: "Xin chào, đây là giọng của trình duyệt." });
   await sleep(200);
   await ev(`window.__say.length = 0; 1`);
-  await click(`document.querySelector(".sp-bv .sp-go")`, "read browser voice");
+  await click(byText(".sx-page .sx-btn", "Đọc bằng giọng trình duyệt"), "read browser voice");
   await until(`window.__say.length >= 1`, 5000, "browser voice read");
   ok(await ev(`window.__say[0].text.includes("Xin chào")`), "nghe được ngay bằng giọng của trình duyệt, không cần khóa", await ev(`JSON.stringify(window.__say)`));
   await click(byText(".nav-item", "Mới"), "back to chat"); await sleep(600);

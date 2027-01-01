@@ -2,13 +2,30 @@
 
 /** Tên mục trong #s=… — chuỗi mã hóa hỏng (#s=%, #s=%E0) thì về General thay vì ném URIError làm sập cả trang. */
 export function decodeSettingsTab(raw: string): string {
-  try { return decodeURIComponent(raw).trim() || "General"; } catch { return "General"; }
+  try { return settingsTab(decodeURIComponent(raw)); } catch { return "General"; }
+}
+
+// Tên khác người dùng hay gõ, hoặc liên kết cũ ghi, cho mục của tiện ích Chrome.
+const EXTENSION = /^(extensions?|chrome|browser|your browser|trình duyệt( của bạn)?|tiện ích)$/i;
+/** Tên mục trong địa chỉ → tên mục thật của Cài đặt. */
+export function settingsTab(name: string): string {
+  const t = name.trim();
+  return EXTENSION.test(t) ? "Extension" : t || "General";
 }
 
 /** Mục Cài đặt "Synchro Code" của trang chat đã chuyển sang Cài đặt của không gian Code: địa chỉ cũ (dấu trang, liên
  *  kết trong tài liệu) mở trang đó thay vì rơi về General. */
 export function settingsRedirect(raw: string): string | null {
   return decodeSettingsTab(raw) === "Synchro Code" ? "/code#settings" : null;
+}
+
+/** #v=<mục>, kèm &p=<mã> khi đang mở một dự án: tải lại trang hay gửi liên kết cho mình vẫn vào đúng dự án đó. */
+export const viewHash = (view: string, project?: number | null): string =>
+  `#v=${view}${project ? `&p=${project}` : ""}`;
+/** Đọc lại địa chỉ đó; null khi không phải địa chỉ của một mục. */
+export function readViewHash(h: string): { view: string; project: number | null } | null {
+  const m = /^#v=([a-z]+)(?:&p=(\d{1,16}))?$/.exec(h);
+  return m && { view: m[1], project: m[2] ? Number(m[2]) : null };
 }
 
 /** #s=<mục> đã mã hóa ("Synchro Code" → Synchro%20Code) để so được với location.hash. */

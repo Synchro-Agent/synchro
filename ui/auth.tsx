@@ -89,6 +89,8 @@ const SUCCESS_HOLD = 1900; // thời gian giữ màn hình chúc mừng trước
 // --- TYPES + API ---
 export type AuthProfile = { fullName: string | null; nickname: string | null; birthDate: string | null; occupation: string | null; instructions?: string };
 export type AuthUser = { id: string; email: string; name: string; avatar: string | null; isAdmin: boolean; role?: "owner" | "admin" | "member"; hasPassword: boolean; methods: string[]; createdAt: number; profile: AuthProfile; needsProfile: boolean; perms: Perms; verifyPending?: boolean; verifyLocked?: boolean;
+  /** Email đã xác minh: chỉ khi đó mới gửi thư kết quả của Autopilot được. */
+  emailVerified?: boolean;
   /** Tính năng đang khóa chỉ vì chưa xác minh email. */
   verifyGated?: Feature[] };
 export type Providers = Record<"google" | "github" | "apple", boolean>;

@@ -14,6 +14,11 @@ export type ModelInfo = {
   late?: boolean;
   /** Cửa sổ ngữ cảnh hãng báo (token), để Levitate biết còn chỗ cho bao nhiêu tệp. */
   ctx?: number;
+  /**
+   * Các mức nỗ lực model này nhận thật, khi khác bộ mức chung của hãng (effortsFor). Rỗng: model không có mức nào để
+   * chọn. Máy chủ tính (server/modelslist.ts).
+   */
+  efforts?: Effort[];
 };
 // Gói subscription của người dùng trong một nhóm hãng (bộ chọn model gộp gói và khóa API theo hãng, xem server/ai/subs.ts):
 // blockedUntil: gói đang hết hạn mức tới lúc nào; usingApiUntil: người dùng đã đồng ý dùng khóa API thay gói tới lúc nào.
@@ -120,19 +125,39 @@ export const FEATURES = [
 export type Feature = (typeof FEATURES)[number]["key"];
 
 // Mức nỗ lực (độ sâu suy nghĩ) của model, từ thấp đến cao. Quản trị viên giới hạn mức cao nhất cho từng model trong Quyền truy cập.
-export const EFFORTS = ["low", "medium", "high", "extra", "max"] as const;
+// "minimal" (gần như không suy nghĩ) chỉ có ở vài model Gemini, nên không nằm trong bộ mức chung của hãng nào. "ultra"
+// cũng vậy: chỉ hiện khi danh sách model của chính tài khoản ghi mức đó, và chỉ chạy khi người dùng tự chọn (Tự động
+// không bao giờ chọn, vì tốn hạn mức hơn hẳn).
+export const EFFORTS = ["minimal", "low", "medium", "high", "extra", "max", "ultra"] as const;
 export type Effort = (typeof EFFORTS)[number];
 export const isEffort = (e: unknown): e is Effort => typeof e === "string" && (EFFORTS as readonly string[]).includes(e);
 const rank = (e: Effort) => EFFORTS.indexOf(e);
-// Gemini chỉ có thấp / trung bình / cao; Grok tới rất cao (xhigh = "extra"); DeepSeek có thấp / cao / tối đa; Claude và OpenAI có đủ năm mức.
+// Bộ mức chung của hãng: Gemini có thấp / trung bình / cao; Grok tới rất cao (xhigh = "extra"); DeepSeek có thấp / cao /
+// tối đa; Claude và OpenAI có năm mức. Từng model có thể khác (shared/effortlevels.ts), máy chủ gửi kèm ở ModelInfo.
 export const effortsFor = (kind?: string): Effort[] =>
-  kind === "google" ? ["low", "medium", "high"] : kind === "xai" ? ["low", "medium", "high", "extra"] : kind === "deepseek" ? ["low", "high", "max"] : [...EFFORTS];
+  kind === "google" ? ["low", "medium", "high"] : kind === "xai" ? ["low", "medium", "high", "extra"]
+    : kind === "deepseek" ? ["low", "high", "max"] : ["low", "medium", "high", "extra", "max"];
+/**
+ * Bộ mức khi để Tự động chọn model: chưa biết model nào sẽ trả lời, nên chỉ có các mức hãng nào cũng hiểu. "max" là mức
+ * cao nhất mà model được chọn có (clampEffort hạ xuống đúng mức đó).
+ */
+export const AUTO_EFFORTS: Effort[] = ["low", "medium", "high", "max"];
+/** Các mức của một model trong bộ chọn: mức riêng của model, không có thì bộ mức chung của hãng. */
+export const modelEfforts = (kind?: string, m?: { efforts?: Effort[] }): Effort[] => m?.efforts ?? effortsFor(kind);
 // Mức cao nhất được phép: giới hạn riêng của model, không có thì giới hạn chung ("*"), không có nữa thì không giới hạn.
-export const effortCap = (caps: Record<string, Effort> | undefined, model: string): Effort => caps?.[model] ?? caps?.[ALL] ?? "max";
-// Hạ mức đã chọn xuống mức cao nhất mà giới hạn và model cho phép.
-export function clampEffort(e: Effort, cap: Effort, kind?: string): Effort {
-  const ok = effortsFor(kind).filter((x) => rank(x) <= rank(cap));
-  return ok.includes(e) ? e : ok.filter((x) => rank(x) <= rank(e)).pop() ?? ok[0] ?? "low";
+export const NO_CAP: Effort = "ultra";
+export const effortCap = (caps: Record<string, Effort> | undefined, model: string): Effort =>
+  caps?.[model] ?? caps?.[ALL] ?? NO_CAP;
+/**
+ * Mức gần nhất với mức đã chọn mà giới hạn và model cho phép. of: hãng, hoặc đúng các mức của model.
+ * Không có mức đó thì hạ xuống mức liền dưới. Riêng "medium" lên "high" khi model không có mức vừa: DeepSeek tự coi
+ * medium là high, hạ xuống low sẽ thành câu trả lời kém hẳn ý người chọn.
+ */
+export function clampEffort(e: Effort, cap: Effort, of?: string | Effort[]): Effort {
+  const ok = (Array.isArray(of) ? of : effortsFor(of)).filter((x) => rank(x) <= rank(cap));
+  if (ok.includes(e)) return e;
+  if (e === "medium" && ok.includes("high")) return "high";
+  return ok.filter((x) => rank(x) <= rank(e)).pop() ?? ok[0] ?? "low";
 }
 
 // Quyền connector do quản trị viên đặt: được thêm connector tùy chỉnh không, được kết nối connector nào trong danh mục ("*" là tất cả),
@@ -156,10 +181,13 @@ export function normPerms(p: unknown, base: Perms = FULL_PERMS): Perms {
   }
   const features = { ...base.features };
   for (const f of FEATURES) if (typeof o.features?.[f.key] === "boolean") features[f.key] = o.features[f.key] as boolean;
-  // Giới hạn mức nỗ lực: chỉ giữ khóa model hợp lệ; "max" là không giới hạn nên bỏ đi cho gọn.
+  // Giới hạn mức nỗ lực: chỉ giữ khóa model hợp lệ; mức cao nhất (NO_CAP) là không giới hạn nên bỏ đi cho gọn.
   let effort = base.effort ? { ...base.effort } : undefined;
   const e = (o as { effort?: unknown }).effort;
-  if (e && typeof e === "object") effort = Object.fromEntries(Object.entries(e as Record<string, unknown>).filter(([k, v]) => (k === ALL || (k.includes("/") && k.length < 200)) && isEffort(v) && v !== "max")) as Record<string, Effort>;
+  if (e && typeof e === "object") {
+    effort = Object.fromEntries(Object.entries(e as Record<string, unknown>).filter(([k, v]) =>
+      (k === ALL || (k.includes("/") && k.length < 200)) && isEffort(v) && v !== NO_CAP)) as Record<string, Effort>;
+  }
   let connectors = base.connectors ? { ...base.connectors } : undefined;
   const c = (o as { connectors?: unknown }).connectors as Partial<ConnPolicy> | undefined;
   if (c && typeof c === "object") {

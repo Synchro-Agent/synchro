@@ -11,7 +11,7 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { fieldsOf, mergeChats, userKeys } from "../shared/chatmerge";
 import {
-  batches, decideRemote, earlyUsable, hashOf, keyOf, lastTime, noteEdit, parseMeta, rebase, saveFit, serialChat,
+  batches, decideRemote, earlyUsable, hashOf, keyOf, lastTime, noteEdit, parseMeta, pollGap, rebase, saveFit, serialChat,
   serialProject, startupBase, startupDirty, stubOf, TIMED_OUT, withDeadline, type Part, type SyncKind, type SyncMeta,
 } from "./chatsynccore";
 import { bodyStr, forgetChats, freshDevice, hydrateAll, hydrateIds, localBodies, onNeedChats, saveChats as storeChats } from "./chatload";
@@ -20,8 +20,9 @@ import type { Chat, Project } from "./store";
 import { ls, scopedFor, userScope } from "./userscope";
 import { useChatStore } from "./chatstore.client";
 
-const PUSH_WAIT = 1500, POLL = 30_000, RUN_EVERY = 30_000, BATCH = 1_500_000, MAX_WAIT = 300_000;
+const PUSH_WAIT = 1500, TICK = 5_000, RUN_EVERY = 30_000, BATCH = 1_500_000, MAX_WAIT = 300_000;
 const URL_ = "/api/chats";
+const USE = ["pointerdown", "pointermove", "keydown", "wheel", "focus"] as const;
 type Remote = {
   kind: SyncKind; id: string; upd: number; rev: number; deleted: number; data: string | null; wiped?: boolean;
 };
@@ -442,7 +443,17 @@ export function useChatSync(o: SyncOpts): ChatSync {
     for (const key of Object.keys(meta.known)) if (!here.has(key) && !meta.gone[key]) need.push(key);
     const tick = () => { if (!document.hidden && navigator.onLine !== false && ok(s)) void pull(s).then(() => { if (ok(s) && !s.timer) later(s, 0); }); };
     void pull(s).then(() => fetchKeys(s, need)).then(() => { if (ok(s)) later(s, 0); });
-    const t = setInterval(tick, POLL);
+    // Có người đang dùng trang này thì hỏi dày: tin gửi ở thiết bị kia hiện ở đây sau vài giây. Bỏ đó lâu thì thưa lại.
+    let used = Date.now(), asked = Date.now();
+    const use = () => { used = Date.now(); };
+    const t = setInterval(() => {
+      const now = Date.now();
+      if (live.current.running.size) used = now;
+      if (now - asked < pollGap(now - used)) return;
+      asked = now;
+      tick();
+    }, TICK);
+    for (const k of USE) window.addEventListener(k, use, { passive: true });
     // Thân của bản rút gọn local không còn trong kho: lấy về từ máy chủ.
     const offNeed = onNeedChats((ids) => { if (ok(s)) void fetchKeys(s, ids.map((id) => keyOf("chat", id))); });
     // Trang bị ẩn (đóng thẻ, chuyển ứng dụng): đẩy ngay những gì còn chờ, kể cả đoạn đang trả lời. Không chắc kịp,
@@ -452,7 +463,8 @@ export function useChatSync(o: SyncOpts): ChatSync {
     window.addEventListener("pagehide", away);
     window.addEventListener("focus", tick); window.addEventListener("online", tick); document.addEventListener("visibilitychange", vis);
     return () => {
-      s.on = false; clearInterval(t); offNeed(); if (s.timer) clearTimeout(s.timer);
+      s.on = false; clearInterval(t); offNeed(); for (const k of USE) window.removeEventListener(k, use);
+      if (s.timer) clearTimeout(s.timer);
       window.removeEventListener("pagehide", away);
       window.removeEventListener("focus", tick); window.removeEventListener("online", tick); document.removeEventListener("visibilitychange", vis);
       saveMeta(s);

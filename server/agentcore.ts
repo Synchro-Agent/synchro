@@ -187,6 +187,9 @@ async function safeRun(c: Ctx, name: string, input: Record<string, unknown>): Pr
   try { return await runTool(c, name, input ?? {}); }
   catch (e) { return { content: `Lỗi: ${(e as Error).message}`, is_error: true, summary: String((e as Error).message).slice(0, 80) }; }
 }
+/** Chạy một công cụ của workspace ngoài lượt của agent: lệnh người dùng vừa duyệt ở Autopilot. */
+export const runWorkspaceTool = (u: string, d: string, name: string, input: Record<string, unknown>) =>
+  runTool({ u, d, emit: () => {}, skills: [], scripts: false, usedSkills: [], opened: new Set() }, name, input);
 // Qua chốt chặn (chế độ quyền, trang web được phép) rồi mới chạy; bị từ chối thì model nhận lý do thay cho kết quả.
 async function gatedRun(c: Ctx, gate: Gate | undefined, name: string, input: Record<string, unknown>,
   cancel?: AbortSignal): Promise<Out> {

@@ -60,7 +60,7 @@ console.log("3. Đọc văn bản và lịch sử");
 const viIds = ((await admin("GET", "/api/speech/voices")).j?.voices ?? []).filter((v) => v.langCode === "vi").map((v) => v.id);
 r = await admin("POST", "/api/speech/tts", { text: "Xin chào, đây là bản đọc thử.", model: "eleven_v4", settings: { stability: 0.4, speed: 1.1 } });
 const item = r.j?.item;
-ok(r.s === 200 && item?.url && viIds.includes(item.meta.voice) && item.meta.cost === 29 && r.j.credits.used >= 29, "tạo được âm thanh, tự chọn giọng tiếng Việt, trừ đúng credit", JSON.stringify(r.j).slice(0, 300));
+ok(r.s === 200 && item?.url && viIds.includes(item.meta.voice) && item.meta.cost === 12 && r.j.credits.used >= 12, "tạo được âm thanh, tự chọn giọng tiếng Việt, trừ đúng credit", JSON.stringify(r.j).slice(0, 300));
 const f = await admin("GET", item.url, undefined, { raw: true });
 const buf = Buffer.from(await f.arrayBuffer());
 ok(f.status === 200 && /audio/.test(f.headers.get("content-type")) && buf.subarray(0, 4).toString() === "RIFF", "tải được tệp âm thanh");
@@ -77,7 +77,8 @@ ok(r.s === 200 && r.j.item.kind === "dialogue" && r.j.item.meta.speakers.length 
 r = await admin("POST", "/api/speech/tts", { text: "Xin chào bằng giọng thư viện.", voice: libVoice });
 ok(r.s === 200 && r.j.item.meta.voice !== libVoice && viIds.includes(r.j.item.meta.voice), "giọng đã lưu không dùng được với gói → tự đổi sang giọng dùng được, không báo lỗi", JSON.stringify(r.j?.item?.meta ?? r.j));
 r = await admin("POST", "/api/speech/tts", { text: "Giọng thư viện chưa thêm.", voice: "lib-vi-02" });
-ok(r.s === 402 && r.j.code === "voice", "ElevenLabs từ chối giọng Thư viện → lỗi của giọng", JSON.stringify(r.j));
+ok(r.s === 200 && r.j.item.meta.voice !== "lib-vi-02" && r.j.swaps?.[0]?.kind === "voice",
+  "ElevenLabs từ chối giọng Thư viện → giọng gần giống đọc thay, nói rõ đã đổi", JSON.stringify(r.j));
 p = (await admin("GET", "/api/speech/plan")).j;
 ok(p.features.tts === true && !p.locked.tts, "không khóa cả tính năng Đọc văn bản chỉ vì một giọng", JSON.stringify(p.locked));
 

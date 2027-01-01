@@ -6,12 +6,16 @@ import { isAway } from "./clickaway";
 import { apiFetch, statusText } from "./apierr";
 import * as I from "./icons";
 import { locale, tr } from "./i18n";
-import { ArtifactFrame, type ArtVersion, type FrameSend } from "./artifactui";
+import { ArtifactFrame, DeckView, type ArtVersion, type FrameSend } from "./artifactui";
+import { useApp } from "./store";
+import { fold } from "./listbox";
 import { CommentsPanel, Presence, useLive } from "./collabui";
 import { Menu } from "./ui";
 import { PUBLISHABLE } from "../shared/artifacts";
+import { isDeck } from "../shared/artgen";
 import { Spinner } from "./spinner";
 import { useCascade } from "./cascade";
+import { copySay, copyText } from "./copytext";
 
 export type AppInfo = { id: string; title: string; type: "html" | "react" | "svg"; visibility: "private" | "org" | "link"; conv: string; ident: string; created_at: number; updated_at: number; opens: number; mine: boolean; ownerName: string };
 const api = async <T,>(method: string, url: string, body?: unknown): Promise<T> => {
@@ -50,8 +54,9 @@ export function PublishButton({ conv, art, say }: { conv: string; art: ArtVersio
     try {
       const r = await api<{ id: string; created: boolean }>("POST", "/api/apps", { conv, ident: art.ident, title, type: art.type, content: art.content, visibility: vis });
       setCur({ ...(cur ?? {} as AppInfo), id: r.id, title, visibility: vis, conv, ident: art.ident });
-      navigator.clipboard?.writeText(appUrl(r.id)).catch(() => {});
-      say(r.created ? tr("Đã xuất bản ứng dụng, đã chép đường dẫn") : tr("Đã cập nhật ứng dụng lên phiên bản đang xem"));
+      const ok = await copyText(appUrl(r.id));
+      say(r.created ? tr(ok ? "Đã xuất bản ứng dụng, đã chép đường dẫn" : "Đã xuất bản ứng dụng")
+        : tr("Đã cập nhật ứng dụng lên phiên bản đang xem"));
     } catch (e) { say((e as Error).message); }
     setBusy(false);
   };
@@ -70,7 +75,7 @@ export function PublishButton({ conv, art, say }: { conv: string; art: ArtVersio
             {cur && (
               <div className="pub-link">
                 <a href={`/apps/${cur.id}`} target="_blank" rel="noreferrer" data-notr>{appUrl(cur.id).replace(/^https?:\/\//, "")}</a>
-                <button className="icon-btn" aria-label="Chép đường dẫn" data-tip="Chép đường dẫn" onClick={() => { navigator.clipboard?.writeText(appUrl(cur.id)); say(tr("Đã chép đường dẫn")); }}><I.Copy size={16} /></button>
+                <button className="icon-btn" aria-label="Chép đường dẫn" data-tip="Chép đường dẫn" onClick={() => void copySay(appUrl(cur.id), say, tr("Đã chép đường dẫn"))}><I.Copy size={16} /></button>
               </div>
             )}
             <div className="pub-acts">
@@ -90,16 +95,24 @@ export function PublishButton({ conv, art, say }: { conv: string; art: ArtVersio
 export function AppsGallery({ q, say }: { q: string; say: (m: string) => void }) {
   const [list, setList] = useState<AppInfo[] | null>(null);
   const [err, setErr] = useState("");
-  const load = () => api<{ apps: AppInfo[] }>("GET", "/api/apps").then((r) => setList(r.apps), (e) => setErr(e.message));
+  const app = useApp();
+  const load = () => {
+    setErr("");
+    return api<{ apps: AppInfo[] }>("GET", "/api/apps").then((r) => setList(r.apps), (e) => setErr(e.message));
+  };
   useEffect(() => { load(); }, []);
   const casc = useCascade(!!list?.length);
-  if (err) return <div className="empty"><span>{err}</span></div>;
+  if (err) return <div className="err-box" role="alert"><b>{tr("Chưa tải được danh sách ứng dụng")}</b><span>{err}</span>
+    <button className="btn" onClick={load}>{tr("Thử lại")}</button></div>;
   if (!list) return <div className="art-grid">{[0, 1, 2].map((i) => <div key={i} className="art-tile sk" />)}</div>;
-  const shown = list.filter((a) => (a.title + " " + a.ownerName).toLowerCase().includes(q.toLowerCase()));
+  const shown = list.filter((a) => fold(a.title + " " + a.ownerName).includes(fold(q.trim())));
   if (!list.length) return <div className="apps-empty"><I.Rocket size={22} /><b>{tr("Chưa có ứng dụng nào")}</b><span>{tr("Mở một artifact (trang web, ứng dụng React) rồi bấm nút tên lửa trên khung xem trước để xuất bản thành ứng dụng dùng thật, lưu được dữ liệu, chia sẻ cho cả tổ chức.")}</span></div>;
-  const remove = async (a: AppInfo) => {
+  // Gỡ là xóa hẳn cả kho dữ liệu của ứng dụng, kể cả phần người khác đã nhập: nói rõ trước khi làm.
+  const remove = (a: AppInfo) => app.confirm(`${tr("Gỡ ứng dụng")} “${a.title}”?`, tr(a.visibility === "org"
+    ? "Đường dẫn sẽ không mở được nữa. Dữ liệu và bình luận mọi người đã lưu trong ứng dụng này bị xóa, không hoàn tác được."
+    : "Đường dẫn sẽ không mở được nữa. Dữ liệu đã lưu trong ứng dụng này bị xóa, không hoàn tác được."), tr("Gỡ ứng dụng"), async () => {
     try { await api("DELETE", `/api/apps/${a.id}`); setList((l) => l?.filter((x) => x.id !== a.id) ?? null); say(tr("Đã gỡ ứng dụng")); } catch (e) { say((e as Error).message); }
-  };
+  });
   return (
     <div className={`apps-list${casc}`}>
       {shown.map((a) => (
@@ -113,7 +126,7 @@ export function AppsGallery({ q, say }: { q: string; say: (m: string) => void })
               new Date(a.updated_at).toLocaleDateString(locale())].filter(Boolean).join("\u00a0· ")}</span>
           </div>
           <a className="btn" href={`/apps/${a.id}`} target="_blank" rel="noreferrer">{tr("Mở")}</a>
-          <button className="icon-btn" aria-label="Chép đường dẫn" data-tip="Chép đường dẫn" onClick={() => { navigator.clipboard?.writeText(appUrl(a.id)); say(tr("Đã chép đường dẫn")); }}><I.Copy size={16} /></button>
+          <button className="icon-btn" aria-label="Chép đường dẫn" data-tip="Chép đường dẫn" onClick={() => void copySay(appUrl(a.id), say, tr("Đã chép đường dẫn"))}><I.Copy size={16} /></button>
           {a.mine && <button className="icon-btn" aria-label="Gỡ ứng dụng" data-tip="Gỡ ứng dụng" onClick={() => remove(a)}><I.Trash size={16} /></button>}
         </div>
       ))}
@@ -165,7 +178,10 @@ export function AppRunner({ id }: { id: string }) {
         <button className={`btn app-cmt ${panel ? "on" : ""}`} onClick={() => setPanel(!panel)} aria-pressed={panel}><I.Chat2 size={16} />{tr("Bình luận")}{n > 0 && <span className="cl-n">{n}</span>}</button>
       </header>
       <div className="app-body">
-        <ArtifactFrame type={app.type} content={app.content} ai={ai} title={app.title} className="app-frame" store={{ app: app.id, client }} ctl={(send) => { frame.current = send; }} />
+        {isDeck(app)
+          ? <DeckView art={app} ai={ai} store={{ app: app.id, client }} ctl={(send) => { frame.current = send; }} />
+          : <ArtifactFrame type={app.type} content={app.content} ai={ai} title={app.title} className="app-frame"
+              store={{ app: app.id, client }} ctl={(send) => { frame.current = send; }} />}
         {panel && <CommentsPanel app={app.id} me={me} owner={app.mine} comments={live.comments} setComments={live.setComments} onClose={() => setPanel(false)} say={setToast} />}
       </div>
       {toast && <div className="app-toast" role="status">{toast}</div>}

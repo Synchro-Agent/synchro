@@ -20,6 +20,8 @@ const POLL_MS = 40;
 // Chỉ chuyển cảnh khi người dùng vừa bấm / gõ trong khoảng này. Đổi không gian do app tự làm (mở app theo đường dẫn,
 // nạp xong đoạn chat, nút lùi của trình duyệt) thì đổi ngay: trong lúc chuyển cảnh trang không nhận cú bấm nào.
 const GESTURE_MS = 1000;
+// Nhấn và nhả cách nhau không quá ngần này (px) thì còn là một cú bấm.
+const SAME_SPOT = 6;
 // Phần tử nhận tiêu điểm khi bấm chuột.
 const FOCUSABLE = "input,textarea,select,button,a[href],[tabindex],[contenteditable=''],[contenteditable='true']";
 
@@ -165,9 +167,10 @@ function installSpaces(): () => void {
   if (typeof document.startViewTransition !== "function") return () => {};
   const root = document.documentElement;
   let release: (() => void) | null = null, row: HTMLElement | null = null, px = 0, py = 0, at = -Infinity, typed = -Infinity;
-  let active: ViewTransition | null = null;
+  let active: ViewTransition | null = null, eaten = false;
   const down = (e: PointerEvent) => {
     px = e.clientX; py = e.clientY; at = performance.now();
+    eaten = !!active && e.target === root;
     row = (e.target as Element | null)?.closest?.<HTMLElement>(ROW) ?? null;
   };
   // Hàng vừa bấm trong thanh bên nhận nền chọn ngay, trước khi trang mới vẽ xong: lúc chờ cảnh mới, trình duyệt bỏ
@@ -183,10 +186,13 @@ function installSpaces(): () => void {
   // ::view-transition không đổi được): bấm Dự án rồi bấm ngay Autopilot thì cú bấm thứ hai mất, bấm vào ô soạn tin
   // của trang vừa mở thì ô không nhận tiêu điểm. Bỏ cảnh đang chạy rồi bấm lại đúng chỗ đó trên trang thật, đủ chuỗi
   // nhấn / nhả như chuột thật; sự kiện tự tạo không đặt tiêu điểm nên đặt tay, trừ khi phần tử chặn mousedown để giữ
-  // tiêu điểm.
+  // tiêu điểm. Nhấn lúc đang chuyển mà nhả lúc cảnh vừa xong (máy chậm) cũng mất như vậy, nên nhớ từ lúc nhấn; kéo đi
+  // chỗ khác rồi mới nhả thì không phải một cú bấm.
   const lost = (e: MouseEvent) => {
     const vt = active;
-    if (!vt || e.target !== root || !e.isTrusted || e.button !== 0) return;
+    const late = !vt && eaten && Math.hypot(e.clientX - px, e.clientY - py) <= SAME_SPOT;
+    eaten = false;
+    if ((!vt && !late) || e.target !== root || !e.isTrusted || e.button !== 0) return;
     const x = e.clientX, y = e.clientY;
     const redo = () => {
       const el = document.elementFromPoint(x, y);
@@ -201,6 +207,7 @@ function installSpaces(): () => void {
       el.dispatchEvent(new MouseEvent("mouseup", init));
       el.dispatchEvent(new MouseEvent("click", init));
     };
+    if (!vt) { redo(); return; }
     vt.skipTransition();
     void vt.finished.then(redo, redo);
   };

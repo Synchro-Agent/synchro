@@ -15,7 +15,8 @@ import { AskLine } from "../repo";
 import {
   baseName, isDiff, movedDocs, openDoc, refreshDoc, removedDocs, saveDoc, setAct, useDoc,
 } from "./filedocs";
-import { download, dropped, type Ent, joinPath, nameFault, parentOf, ROOT, type Up, upload } from "./fileops";
+import { download, dropped, type Ent, joinPath, nameFault, parentOf, ROOT, type Up } from "./fileops";
+import { useTreeUp } from "../treeup";
 import { FileView } from "./fileview";
 import { useLayer } from "../../esclayer";
 
@@ -106,7 +107,7 @@ function Tree({ sid, on, say, desk }: { sid: number; on: boolean; say: Say; desk
   const hits = useFind(sid, q, again);
   const [menu, setMenu] = useState<Menu | null>(null);
   const [ask, setAsk] = useState<Ask | null>(null);
-  const [up, setUp] = useState("");
+  const up = useTreeUp(sid, say);
   const [into, setInto] = useState<string | null>(null);
   const plus = useRef<HTMLButtonElement>(null);
   const pickFile = useRef<HTMLInputElement>(null), pickDir = useRef<HTMLInputElement>(null);
@@ -129,16 +130,14 @@ function Tree({ sid, on, say, desk }: { sid: number; on: boolean; say: Say; desk
   useEffect(() => { if (mark) { setAct(sid, null); setQ(""); show(mark); } }, [at?.n, sid]); // eslint-disable-line
   const markRow = useCallback((el: HTMLButtonElement | null) => el?.scrollIntoView({ block: "nearest" }), []);
 
-  const put = async (dir: string, list: Up[]) => {
-    if (!list.length) return;
-    const r = await upload(sid, dir, list, (n) => setUp(tf("Đang đưa lên {n}/{total}", { n, total: list.length })));
-    setUp("");
-    say(r.note);
-    if (r.done.length) t.show(dir === ROOT ? [] : [dir]);
+  const put = (dir: string, list: Up[]) => {
+    if (dir !== ROOT) t.show([dir]);
+    up.add(dir, list);
   };
+  useEffect(() => { if (up.landed) t.refresh(); }, [up.landed]); // eslint-disable-line react-hooks/exhaustive-deps
   const pick = (dir: string, whole: boolean) => { upAt.current = dir; (whole ? pickDir : pickFile).current?.click(); };
   const picked = (l: FileList | null) => {
-    void put(upAt.current, [...l ?? []].map((file) => ({ name: file.webkitRelativePath || file.name, file })));
+    put(upAt.current, [...l ?? []].map((file) => ({ name: file.webkitRelativePath || file.name, file })));
   };
   const run = async (a: Ask, name: string) => {
     setAsk(null);
@@ -256,7 +255,7 @@ function Tree({ sid, on, say, desk }: { sid: number; on: boolean; say: Say; desk
         onChange={(e) => { picked(e.target.files); e.target.value = ""; }} />
       <input ref={pickDir} type="file" hidden multiple {...({ webkitdirectory: "", directory: "" } as object)}
         onChange={(e) => { picked(e.target.files); e.target.value = ""; }} />
-      {up && <div className="cs-files-up" role="status"><span className="cs-spin" aria-hidden />{up}</div>}
+      {up.bar}
       <div className="fp-rows" data-into={ROOT}>
         {hits ? hits.bad ? fail(tr("Chưa tìm được."), hits.bad, () => setAgain((x) => x + 1))
           : found!.length ? <>{found}{hits.more && <div className="fp-note">

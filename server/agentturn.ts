@@ -5,7 +5,7 @@ import { askedBack, AUTO, autoEffort, routeModel, type RouteInput } from "./rout
 import { can, canModel, modelDeniedMsg, permsOf, type UserRow } from "./authstore";
 import { agentSystem, agentTools, anthropicAgent, mockAgent, ModelError, openaiAgent, PlanRefused, responsesAgent,
   runAgent, runPlanAgent, type AgentEvent, type ExtraTool, type InboxWake } from "./agentcore";
-import { clampEffort, effortCap, isEffort, legacyModel, splitKey } from "../shared/catalog";
+import { clampEffort, effortCap, EFFORTS, isEffort, legacyModel, splitKey } from "../shared/catalog";
 import { catalog, shownModels, pickDefault, resolveModel } from "./providers";
 import { agentBlock, apiModelName, planModelName, SUB, subCli } from "./ai/subs";
 import { CODE_AGENT } from "../shared/codemodels";
@@ -21,6 +21,7 @@ import { overLimit } from "./usage";
 import { repoOfRemote } from "./github";
 import { makeGate } from "./agentgate";
 import { turnSnap } from "./codesnap";
+import type { ConnLock, SendLock } from "./sendlock";
 import type { Ask } from "./approvals";
 import { buildContext } from "./fileproc";
 import { toAnthropic, toOpenAI, toResponses, withPages } from "./llmcall";
@@ -112,7 +113,8 @@ export async function pickAgentModel(user: UserRow, picked: unknown, messages: M
     }
   }
   // Nỗ lực "Tự động": theo độ khó của việc (code luôn ít nhất mức vừa).
-  const want = wanted === "auto" ? (() => { const e = autoEffort(ask); return e === "low" ? "medium" : e; })() : wanted;
+  const want = wanted === "auto" ? (() => { const e = autoEffort(ask); return e === "low" ? "medium" : e; })()
+    : auto && wanted === "ultra" ? "max" : wanted; // Tự động chọn model không có "ultra" (AUTO_EFFORTS)
   const out = await finishPick(user, model, want);
   return "error" in out ? out : { ...out, ...(auto ? { auto } : {}), ...(swapped ? { swapped } : {}) };
 }
@@ -130,7 +132,9 @@ async function finishPick(user: UserRow, model: string, want: unknown): Promise<
   if (!plan && !canModel(user, model)) return { error: modelDeniedMsg(user, model), status: 403 };
   const target = plan ? null : await resolveModel(model);
   if (!plan && !target) return { error: "Model này không còn dùng được (khóa API của nhà cung cấp đã bị gỡ). Hãy chọn model khác.", status: 400 };
-  const effort = isEffort(want) ? clampEffort(want, effortCap(permsOf(user).effort, model), target ? target.kind : "anthropic") : undefined;
+  // Model của gói: chỉ áp giới hạn quản trị viên ở đây, hạ theo các mức model nhận là việc của ai/subs.ts.
+  const effort = isEffort(want)
+    ? clampEffort(want, effortCap(permsOf(user).effort, model), target ? target.kind : [...EFFORTS]) : undefined;
   // Hạn mức chi phí chỉ áp cho khóa API (gói tính vào hạn mức của chính gói).
   const over = plan ? null : overLimit(user, "code");
   if (over) return { error: over, status: 429, usageLimit: true };
@@ -177,6 +181,7 @@ export async function runAgentTurn(o: {
   extra?: { def: { name: string; description: string; input_schema: unknown }; run: ExtraTool["run"] }[];
   maxSteps?: number;
   onAsk?: (a: Ask) => void;
+  lock?: SendLock;
   quiet?: boolean;
   /**
    * Mã việc chạy nền (Autopilot, tự sửa pull request "pr:<repo>#<số>"): giới hạn số lần chia cho nhóm mỗi ngày của
@@ -205,8 +210,8 @@ export async function runAgentTurn(o: {
   mac?: MacTarget | null;
   /** Người dùng chọn sẵn ở ô soạn (connector, kỹ năng, ghi chú Brain) cho tin này. */
   picks?: Picks;
-  /** Việc tự động: việc ghi qua connector cần duyệt thành đề xuất trong Autopilot. */
-  queueConn?: Parameters<typeof turnPowers>[0]["queue"];
+  /** Khóa gửi của Autopilot cho connector, đi cùng `lock`. Thiếu nó thì connector bị `lock` chặn hẳn. */
+  lockConn?: ConnLock;
 }) {
   const { user } = o;
   let pick = o.pick;
@@ -228,7 +233,7 @@ export async function runAgentTurn(o: {
     // Bắt đầu trước mọi bước chuẩn bị khác: nhớ lại từ bộ não chạy song song với việc hỏi workspace và chép tệp.
     powers = turnPowers({ user, sid: o.sid, project: o.project ? String(o.project) : null, messages: o.messages.slice(-30),
       rights: machine, emit: o.emit, signal: o.signal,
-      unattended: !attended, personal: attended, learn: prefs.sync, picks: o.picks, queue: o.queueConn });
+      unattended: !attended, personal: attended, learn: prefs.sync, picks: o.picks, lockConn: o.lockConn });
     const pow = powers;
     // Cùng bộ skill với khung chat: skill riêng, skill của dự án, thư viện trong kho, và gợi ý theo câu vừa hỏi.
     const [info, ss] = await Promise.all([
@@ -266,9 +271,15 @@ export async function runAgentTurn(o: {
     // Đối tượng riêng của lượt này, không phải lựa chọn của phiên: chốt chặn đọc nó trước mỗi công cụ, nên người dùng
     // siết quyền giữa lượt (tightenPerm) hay kết quả nhóm mang chữ trang web (dưới) có hiệu lực ngay.
     const perm = o.perm;
+    // Connector tự khóa khi đã biết thao tác thật (agentconnect.ts). Trùng tên công cụ có sẵn thì công cụ có sẵn mới là
+    // thứ được chạy, nên vẫn qua chốt chung.
+    const builtin = new Set(base.map((t) => t.name));
+    const lock: SendLock | undefined = o.lock && ((name, input, at) =>
+      (o.lockConn && !builtin.has(name) && pow.isConn(name) ? Promise.resolve(null) : o.lock!(name, input, at)));
     const gate0 = makeGate({
-      uid: user.id, perm, signal: o.signal,
-      probe: async () => (await runBrowserTool(user.id, "browser_tabs", { op: "list" }, bctx)).url,
+      uid: user.id, perm, signal: o.signal, lock,
+      probe: async (browser) => (await runBrowserTool(user.id, "browser_tabs",
+        { op: "list", ...(browser ? { browser } : {}) }, bctx)).url,
       ask: (a) => {
         if (o.onAsk) return o.onAsk(a);
         // Không ai duyệt: từ chối ngay, model đọc lý do và làm tiếp phần còn lại thay vì treo giữ chỗ chạy Code.

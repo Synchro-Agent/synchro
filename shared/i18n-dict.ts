@@ -1,4 +1,5 @@
 import { SPEECH_RULES_EN, SPEECH_VI2EN } from "./speech/i18n";
+import { FOLLOW_RULES_EN, FOLLOW_VI2EN } from "./speech/i18n-follow";
 import { DIRECTORY } from "./connectordir";
 import { UX_RULES_EN, UX_VI2EN } from "./i18n-ux";
 import { OPS_RULES_EN, OPS_VI2EN } from "./i18n-ops";
@@ -9,6 +10,7 @@ import { AUTH_VI2EN } from "./i18n-auth";
 import { FX_VI2EN } from "./i18n-features";
 import { ORCH_RULES_EN, ORCH_VI2EN } from "./i18n-orchestra";
 import { BUG_RULES_EN, BUG_VI2EN } from "./i18n-bugreport";
+import { UPLOAD_RULES_EN, UPLOAD_VI2EN } from "./i18n-upload";
 import { CODESPACE_RULES_EN, CODESPACE_SAME, CODESPACE_VI2EN } from "./i18n-codespace";
 import { LEV_FRAME_VI2EN } from "./i18n-lev-frame";
 import { LEV_POWERS_VI2EN } from "./i18n-lev-powers";
@@ -18,6 +20,10 @@ import { LEV_SOLID_RULES_EN, LEV_SOLID_VI2EN } from "./i18n-lev-solid";
 import { LEV_SHIP_RULES_EN, LEV_SHIP_VI2EN } from "./i18n-lev-ship";
 import { ERR_RULES_EN, ERR_VI2EN } from "./i18n-chaterr";
 import { PLANLOGIN_RULES_EN, PLANLOGIN_VI2EN } from "./i18n-planlogin";
+import { WORK_VI2EN } from "./i18n-work";
+import { AUTOP_VI2EN } from "./i18n-autopilot";
+import { AUTOJOB_RULES_EN, AUTOJOB_VI2EN } from "./i18n-autopilot-job";
+import { CONN_RULES_EN, CONN_VI2EN } from "./i18n-connect";
 import { CX_VI2EN, cxActEn } from "./cxactions";
 export { cxActEn };
 import { DESK_VI2EN } from "./i18n-desktop";
@@ -48,7 +54,6 @@ export const VI2EN: Record<string, string> = {
   "Không dựng được ảnh nền; artifact vẫn giữ khung giữ chỗ.": "The background image couldn't be made, so the artifact keeps the placeholder.",
   "Không dựng được ảnh này; artifact vẫn giữ khung giữ chỗ.": "This image couldn't be made, so the artifact keeps the placeholder.",
   "Ảnh đang được dựng, sẽ tự hiện khi xong": "The image is still being made and will appear when it's ready",
-  "Xem kết quả cũ hơn": "Show older results",
   "Trình duyệt chưa đọc được bằng giọng nói. Câu trả lời đầy đủ có trong khung chat": "The browser can't read aloud. The full answer is in the chat",
   "Ngôn ngữ trình duyệt dùng để nghe bạn nói": "The language your browser listens for",
   "Kết quả này đã quá cũ nên không còn lưu.": "This result is too old and is no longer stored.",
@@ -149,7 +154,6 @@ export const VI2EN: Record<string, string> = {
   "Workspace đang tắt. Thay đổi sẽ hiện khi nó chạy.": "The workspace is off. Changes show up when it runs.", "Chưa đọc được trạng thái git.": "Couldn't read the git status.",
   "Tạo PR": "Create PR", "Tạo nhánh": "Create branch", "Xem ảnh": "Image viewer", "Ảnh đang xem": "Image being viewed",
   "Đang viết câu trả lời": "Writing the reply",
-  "Thêm thông tin cho việc đang làm…": "Add details to the task in progress…",
   "Thêm thông tin cho việc đang làm": "Add details to the task in progress",
   "Thêm vào việc": "Add to task",
   "Việc này vừa chạy xong nên tin chưa được thêm. Hãy mở đoạn chat để hỏi tiếp.":
@@ -210,7 +214,6 @@ export const VI2EN: Record<string, string> = {
   "Tân thô mộc": "Neo-brutalist", "Kính cực quang": "Aurora glass", "Bảng số": "Data terminal",
   "Xem trước": "Preview", "Tải về": "Download", "Sao chép nội dung": "Copy content", "Lỗi": "Error",
   "Tệp này không có nội dung văn bản để sao chép": "This file has no text content to copy", "Đã sao chép nội dung": "Content copied",
-  "Không có bản xem trước cho loại tệp này. Dùng “Tải về” để mở tệp gốc, hoặc “Tải lên và chuyển thành markdown” để đọc nội dung.": "No preview for this file type. Use “Download” to open the original, or “Upload and convert to markdown” to read it.",
   "Hãy xem các tệp đính kèm.": "Please look at the attached files.",
   "Không chuyển được tệp": "Could not convert the file",
   "Hỗ trợ PDF, Word, Excel, PowerPoint, HTML, CSV, JSON, ảnh, âm thanh, EPUB, ZIP… (MarkItDown)": "Supports PDF, Word, Excel, PowerPoint, HTML, CSV, JSON, images, audio, EPUB, ZIP… (MarkItDown)",
@@ -237,7 +240,7 @@ export const VI2EN: Record<string, string> = {
   "Bung đoạn code bị ẩn": "Expand hidden code",
   "Đọc văn bản": "Text to Speech", "Chép lời": "Speech to Text", "Giọng nói": "Voices", "Âm thanh": "Audio", "Lồng tiếng & Studio": "Dubbing & Studio",
   "Mới": "New", "Dự án": "Projects", "Tùy chỉnh": "Customize", "Đoạn chat và tác vụ": "Chats and tasks", "Chưa có đoạn chat nào": "No chats yet",
-  "Gói Free ·": "Free plan ·", "Nâng cấp": "Upgrade", "Đoạn chat": "Chat", "Trung bình": "Medium", "Thấp": "Low", "Cao": "High", "Cao hơn": "Higher", "Tối đa": "Max",
+  "Gói Free ·": "Free plan ·", "Nâng cấp": "Upgrade", "Đoạn chat": "Chat", "Trung bình": "Medium", "Thấp": "Low", "Cao": "High", "Cao hơn": "Extra high", "Tối đa": "Max",
   "Viết": "Write", "Học tập": "Learn", "Lập trình": "Code", "Cuộc sống": "Life stuff", "Lựa chọn của Synchro": "Synchro's choice",
   "Đóng thanh bên": "Close sidebar", "Mở thanh bên": "Open sidebar", "Dự án mới": "New project", "Tìm kiếm": "Search", "Ẩn danh": "Incognito",
   "Hôm nay tôi có thể giúp gì cho bạn?": "How can I help you today?", "Thêm": "Add", "Nhập bằng giọng nói": "Dictate", "Chọn micro": "Choose microphone", "Chế độ giọng nói": "Voice mode",
@@ -254,8 +257,6 @@ export const VI2EN: Record<string, string> = {
   "Nâng cấp lên Max hoặc Pro ↗": "Upgrade to Max or Pro ↗",
   "Tải lên hoặc thêm tệp": "Upload or add files", "Chụp ảnh màn hình": "Take a screenshot", "Thêm vào dự án": "Add to project",
   "Hệ thống thiết kế": "Design system", "Thêm plugin": "Add plugins", "Tìm kiếm trên web": "Web search", "Bộ nhớ": "Memory", "Mức độ nỗ lực": "Effort",
-  "Mức nỗ lực cao hơn đồng nghĩa với phản hồi kỹ lưỡng hơn, nhưng mất nhiều thời gian hơn và dùng hết giới hạn của bạn nhanh hơn.": "Higher effort means more thorough responses, but takes longer and uses up your limits faster.",
-  "Mức Tối đa dùng giới hạn nhanh hơn từ 5 lần": "Max uses your limits at least 5× faster",
   "Cài đặt": "Settings", "Ngôn ngữ": "Language", "Trợ giúp": "Help", "Nâng cấp gói": "Upgrade plan", "Tải ứng dụng và tiện ích mở rộng": "Get apps and extensions", "Tìm hiểu thêm": "Learn more", "Đăng xuất": "Log out",
   "Chọn ngôn ngữ của bạn": "Choose your language", "Tìm ngôn ngữ": "Search languages",
   "Đóng": "Close", "Xóa": "Delete", "Hủy": "Cancel", "Lưu": "Save", "Gửi": "Send", "Sao chép": "Copy", "Chia sẻ": "Share", "Đổi tên": "Rename", "Thử lại": "Retry",
@@ -310,9 +311,9 @@ export const VI2EN: Record<string, string> = {
   "Tôi tạo một thiết kế trực quan như màn hình ứng dụng, poster, landing page hay mockup, dựng bằng mã; ảnh chụp hay tranh trong thiết kế thì tạo bằng AI qua gói đã đăng nhập. Nó hiện trên canvas để bạn xem, chỉnh và chia sẻ.": "I create a visual design such as an app screen, poster, landing page or mockup, built with code; photos and paintings in the design are made with AI through your signed-in plan. It appears on a canvas for you to view, adjust and share.",
   "Tôi tạo một tài liệu soạn thảo bằng công cụ Docs, gồm tiêu đề và nội dung các phần. Tài liệu này có thể xuất ra Word, PDF hoặc Markdown.": "I'm creating a document with the Docs tool, made up of a title and section content. It can be exported to Word, PDF or Markdown.",
   "Kéo tệp hoặc ảnh vào đây": "Drag files or images here", "Tài liệu, hình ảnh, bảng tính và tệp mã": "Documents, images, spreadsheets and code files", "Chọn tệp": "Choose files", "Thả tệp vào đây": "Drop files here",
-  "Tải ảnh đại diện": "Upload profile photo", "Kéo ảnh vào đây": "Drag an image here", "Chỉ hỗ trợ ảnh JPG hoặc PNG, tối đa 10MB": "JPG or PNG only, up to 10MB", "Chỉ hỗ trợ một ảnh JPG hoặc PNG.": "Only a single JPG or PNG image is supported.",
+  "Tải ảnh đại diện": "Upload profile photo", "Kéo ảnh vào đây": "Drag an image here", "Chỉ hỗ trợ ảnh JPG hoặc PNG, tối đa 100MB": "JPG or PNG only, up to 100MB", "Chỉ hỗ trợ một ảnh JPG hoặc PNG.": "Only a single JPG or PNG image is supported.",
   "Chọn ảnh": "Choose image", "Chọn ảnh khác": "Choose another image", "Xóa ảnh hiện tại": "Remove current photo", "Căn chỉnh ảnh đại diện": "Adjust profile photo", "Đổi ảnh đại diện": "Change profile photo",
-  "Thả ảnh vào đây": "Drop the image here", "Ảnh quá lớn (tối đa 10MB).": "Image is too large (max 10MB).", "Không đọc được ảnh này.": "Couldn't read this image.",
+  "Thả ảnh vào đây": "Drop the image here", "Ảnh quá lớn (tối đa 100MB).": "Image is too large (max 100MB).", "Không đọc được ảnh này.": "Couldn't read this image.",
   "Giúp tôi viết một email xin nghỉ phép": "Help me write a leave-request email", "Soạn bài đăng LinkedIn về thành tựu mới": "Draft a LinkedIn post about a new achievement", "Viết lời mở đầu hấp dẫn cho bài blog": "Write a catchy intro for a blog post", "Chỉnh sửa đoạn văn này cho mạch lạc hơn": "Edit this paragraph to flow better",
   "Giải thích khái niệm blockchain đơn giản": "Explain blockchain in simple terms", "Tạo bộ thẻ ghi nhớ cho từ vựng tiếng Anh": "Make flashcards for English vocabulary", "Lập kế hoạch học lập trình trong 30 ngày": "Plan a 30-day learn-to-code schedule", "Giúp tôi hiểu đạo hàm là gì": "Help me understand what a derivative is",
   "Viết hàm Python sắp xếp danh sách từ điển": "Write a Python function to sort a list of dicts", "Tìm bug trong đoạn code React này": "Find the bug in this React code", "Giải thích cách hoạt động của async/await": "Explain how async/await works", "Tối ưu truy vấn SQL chậm": "Optimize a slow SQL query",
@@ -560,6 +561,10 @@ export const RULES_EN: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^Xóa (\d+) mục đã chọn$/, (m) => `Delete ${m[1]} selected`],
   // Nhãn thời gian ("Cập nhật" đơn lẻ là động từ trên nút, ở đây là "đã cập nhật").
   [/^Cập nhật (vừa xong|\d+ (?:phút|giờ|ngày) trước)$/, (m) => `Updated ${m[1] === "vừa xong" ? "just now" : m[1].replace(/^(\d+) (phút|giờ|ngày) trước$/, (_, n, u) => `${n}${u === "phút" ? "m" : u === "giờ" ? "h" : "d"} ago`)}`],
+  [/^, gồm ([\d.,]+) skill Synchro tự nhận diện$/, (m) => `, including ${m[1]} Synchro detected automatically`],
+  // Ngày ở trang pháp lý ("26/12/2026"): tiếng Anh ghi tên tháng như mọi ngày khác, 05/12 không bị đọc thành tháng 5.
+  [/^Cập nhật lần cuối: (\d{1,2})\/(\d{1,2})\/(\d{4})$/, (m) => "Last updated: "
+    + new Date(+m[3], +m[2] - 1, +m[1]).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })],
   [/^Cập nhật (.+)$/, (m) => "Updated " + m[1]],
   [/^(\d+) giờ trước$/, (m) => `${m[1]}h ago`],
   [/^(\d+) ngày trước$/, (m) => `${m[1]}d ago`],
@@ -586,6 +591,8 @@ export const RULES_EN: [RegExp, (m: RegExpMatchArray) => string][] = [
 // Mục Speech: chỉ thêm chuỗi chưa có, không ghi đè bản dịch sẵn có.
 for (const [k, v] of Object.entries(SPEECH_VI2EN)) if (!Object.prototype.hasOwnProperty.call(VI2EN, k)) VI2EN[k] = v;
 RULES_EN.push(...SPEECH_RULES_EN);
+for (const [k, v] of Object.entries(FOLLOW_VI2EN)) VI2EN[k] ??= v;
+RULES_EN.push(...FOLLOW_RULES_EN);
 RULES_EN.push(...DESKB_RULES_EN);
 RULES_EN.push(...LEV_SOLID_RULES_EN);
 
@@ -712,8 +719,6 @@ Object.assign(VI2EN, {
 RULES_EN.push(
   [/^Tải cho (.+)$/, (m) => `Download for ${m[1]}`],
   [/^Ứng dụng cho (.+) đang được phát triển, sẽ sớm ra mắt\.$/, (m) => `The ${m[1]} app is in development and coming soon.`],
-  [/^Quản trị viên giới hạn model này tối đa ở mức (.+)\.$/, (m) => `Your administrator limits this model to ${VI2EN[m[1]] ?? m[1]} effort at most.`],
-  [/^Quản trị viên giới hạn (.+) tối đa ở mức (.+)$/, (m) => `Your administrator limits ${m[1]} to ${VI2EN[m[2]] ?? m[2]} effort at most`],
 );
 Object.assign(VI2EN, {
   "Đã dùng": "Used", "Cho phép dùng công cụ": "Allow tool use", "Công cụ này có thể tạo, sửa hoặc xóa dữ liệu trong ứng dụng của bạn.": "This tool can create, change or delete data in your app.",
@@ -753,7 +758,8 @@ RULES_EN.push(
   [/^Máy chủ trả về kiểu kết quả chưa hỗ trợ \((.+)\)\.$/, (m) => `The server returned an unsupported result type (${m[1]}).`],
   [/^Máy chủ đăng nhập từ chối đăng ký Synchro(?:: | \(lỗi )(.+?)\)?\.$/, (m) => `The sign-in server refused to register Synchro: ${m[1]}.`],
   [/^Lỗi (\d+) khi lấy mã truy cập\.$/, (m) => `Error ${m[1]} while getting an access token.`],
-  [/^Không tìm thấy máy chủ (.+)\.$/, (m) => `Couldn't find the server ${m[1]}.`],
+  [/^Không tìm thấy địa chỉ (.+)\. Hãy kiểm tra lại chính tả\.$/,
+    (m) => `Address ${m[1]} not found. Check the spelling.`],
   [/^Không kết nối được tới ([^:]+)\.$/, (m) => `Couldn't connect to ${m[1]}.`],
   [/^Không gọi được (.+?): ([\s\S]+)$/, (m) => `Couldn't call ${m[1]}: ${m[2]}`],
 );
@@ -813,7 +819,6 @@ Object.assign(VI2EN, {
   "Repo có quá nhiều tệp để đọc": "The repository has too many files to read", "Repo trống (không có tệp nào)": "The repository is empty (no files)",
   "Repo không có tệp nào để đọc": "The repository has no files to read",
   "đọc tài liệu repo rồi viết hướng dẫn chi tiết": "read the repository docs and write detailed instructions", "phân loại ngắn": "a short classification", "Mục không hợp lệ": "Invalid section", "SKILL.md quá ngắn": "SKILL.md is too short",
-  "Đã tạo skill và thêm vào thư viện cho mọi người": "Skill created and added to the Library for everyone",
   "Chỉ quản trị viên thêm được skill vào thư viện cho mọi người.": "Only administrators can add skills to the Library for everyone.",
   "Thư viện cho mọi người đã đủ": "The Library for everyone is full", "Không còn tệp của skill này trên máy chủ.": "This skill's files are no longer on the server.",
   "Đường dẫn không an toàn trong skill.": "Unsafe path in the skill.", "Thêm từ Kho kỹ năng": "Added from the Skill Hub",
@@ -846,8 +851,8 @@ Object.assign(VI2EN, { "Văn bản hành chính": "Official document", "Văn b�
 Object.assign(VI2EN, {
   "Kết quả": "Results", "Tác vụ đã hẹn": "Scheduled tasks", "Tác vụ nền mới": "New background task",
   "Đánh dấu đã đọc hết": "Mark all as read",
-  "Chưa có kết quả nào": "No results yet", "Hẹn một tác vụ nền (ví dụ bản tin mỗi sáng, tổng kết cuối tuần), Synchro sẽ tự chạy và gửi kết quả vào đây.": "Schedule a background task (a morning briefing, a weekly wrap-up) and Synchro will run it and send the result here.",
-  "Đang chạy…": "Running…", "Lỗi": "Error", "Xong": "Done", "Synchro đang chạy tác vụ này ở nền": "Synchro is running this task in the background", "Mở thành đoạn chat": "Open as a chat",
+  "Hẹn một tác vụ nền (ví dụ bản tin mỗi sáng, tổng kết cuối tuần), Synchro sẽ tự chạy và gửi kết quả vào đây.": "Schedule a background task (a morning briefing, a weekly wrap-up) and Synchro will run it and send the result here.",
+  "Đang chạy…": "Running…", "Lỗi": "Error", "Xong": "Done", "Synchro đang chạy tác vụ này ở nền": "Synchro is running this task in the background",
   "Chưa hẹn tác vụ nào": "No scheduled tasks", "Ví dụ: 8 giờ sáng mỗi ngày tóm tắt lịch và email; chiều thứ Sáu tổng kết tuần.": "For example: every morning at 8 summarize calendar and email; Friday afternoon wrap up the week.",
   "lần tới": "next", "đã tắt": "off", "lần chạy": "runs", "Chạy ngay": "Run now",
   "Đang chạy, kết quả sẽ vào Autopilot": "Running, the result will arrive in Autopilot",
@@ -1159,7 +1164,7 @@ RULES_EN.push(
   [/^🛡️ Đã bảo vệ (\d+) thông tin nhạy cảm trong (.+)$/, (m) => `🛡️ Protected ${m[1]} secrets in ${m[2]}`], [/^· bỏ qua (\d+) mục rác$/, (m) => `· skipped ${m[1]} junk items`],
   [/^Đã thêm (\d+) tệp vào ngữ cảnh(.*)$/, (m) => `Added ${m[1]} file${m[1] === "1" ? "" : "s"} to the context${m[2].replace(/· bỏ qua (\d+) mục rác/, "· skipped $1 junk items")}`],
   [/^(.+) \| Đã dán: (\d+) dòng$/, (m) => `${m[1]} | Pasted: ${m[2]} lines`], [/^Trích dẫn: dòng (.+)$/, (m) => `Quote: line ${m[1]}`],
-  [/^(\d+) kết quả chưa đọc$/, (m) => `${m[1]} unread results`], [/^Bạn đã dùng Synchro một lúc rồi — nghỉ giải lao (.+) nhé$/, (m) => `You've been using Synchro for a while — take a ${m[1]} break`],
+  [/^Bạn đã dùng Synchro một lúc rồi — nghỉ giải lao (.+) nhé$/, (m) => `You've been using Synchro for a while — take a ${m[1]} break`],
   [/^Đã chuyển thành (.+)$/, (m) => `Converted to ${enOf(m[1])}`], [/^Chào buổi sáng(.*)$/, (m) => `Good morning${m[1]}`], [/^Chào buổi trưa(.*)$/, (m) => `Good afternoon${m[1]}`], [/^Chiều tốt lành(.*)$/, (m) => `Good afternoon${m[1]}`],
   [/^(\d+) skill sẽ bị gỡ(.*)\. Bạn có thể cài lại từ danh mục\.$/, (m) => `${m[1]} skills will be removed${m[2]}. You can reinstall them from the catalog.`],
   [/^Không trích được chữ từ "(.+)" — AI sẽ chưa đọc được tệp này$/, (m) => `Couldn't extract text from "${m[1]}" — the AI can't read this file yet`],
@@ -1272,7 +1277,7 @@ Object.assign(VI2EN, {
   "Nội dung văn bản không phải JSON hợp lệ.": "The document content isn't valid JSON.",
   // Tệp, MarkItDown
   "Chưa cài MarkItDown. Chạy: python3 -m venv .mkvenv && .mkvenv/bin/pip install 'markitdown[all]'": "MarkItDown isn't installed. Run: python3 -m venv .mkvenv && .mkvenv/bin/pip install 'markitdown[all]'",
-  "Tệp quá lớn (tối đa 50MB)": "File too large (50MB max)", "Không chuyển được:": "Couldn't convert:",
+  "Tệp quá lớn (tối đa 100MB)": "File too large (100MB max)", "Không chuyển được:": "Couldn't convert:",
   // Skill, plugin
   "Không tìm thấy plugin.": "Plugin not found.", "Chỉ quản trị viên mới đổi được plugin của tổ chức.": "Only administrators can change organization plugins.",
   "Chỉ quản trị viên mới gỡ được plugin của tổ chức.": "Only administrators can remove organization plugins.", "Chỉ quản trị viên mới cập nhật được plugin của tổ chức.": "Only administrators can update organization plugins.",
@@ -1317,14 +1322,14 @@ Object.assign(VI2EN, {
   "Đọc to quá nhiều lần trong thời gian ngắn.": "Read aloud too many times in a short time.", "Chưa có lời nào để lưu.": "No transcript to save yet.", "Quản trị viên chưa cho phép tài khoản của bạn dùng Speech.": "An administrator hasn't allowed your account to use Speech.",
   "Chỉ quản trị viên được xóa giọng khỏi tài khoản ElevenLabs.": "Only administrators can delete voices from the ElevenLabs account.", "Lỗi máy chủ khi xử lý âm thanh. Thử lại sau.": "Server error while processing audio. Try again later.",
   "ElevenLabs phản hồi quá lâu. Thử lại sau.": "ElevenLabs took too long to respond. Try again later.", "Gói ElevenLabs hiện tại chưa có tính năng này.": "Your current ElevenLabs plan doesn't include this feature.",
-  "Không mở được nghe bằng ElevenLabs Scribe.": "Couldn't start listening with ElevenLabs Scribe.", "MP4, MOV, WEBM · tối đa 40 MB": "MP4, MOV, WEBM · up to 40 MB", "MP3, WAV, M4A · tối đa 40 MB": "MP3, WAV, M4A · up to 40 MB",
+  "Không mở được nghe bằng ElevenLabs Scribe.": "Couldn't start listening with ElevenLabs Scribe.", "MP4, MOV, WEBM · tối đa 100 MB": "MP4, MOV, WEBM · up to 100 MB", "MP3, WAV, M4A · tối đa 100 MB": "MP3, WAV, M4A · up to 100 MB",
   "MP3 22 kHz · 32 kbps (nhẹ)": "MP3 22 kHz · 32 kbps (small)", "PCM 44,1 kHz (thô)": "PCM 44.1 kHz (raw)", "và thư viện cộng đồng": "and the community library", "ây ai": "ay eye",
   "Gói Free chỉ hiện các giọng thư viện cho phép người dùng miễn phí. Mỗi giọng thêm vào dùng một chỗ lưu giọng (": "The Free plan only shows library voices open to free users. Each voice you add uses one voice slot (",
 });
 SAME.add("Skill & connector").add("Skills & connectors").add("Go (net/http)").add("OAuth Client ID").add("OAuth Client Secret").add("GlassButton").add("EaseMize").add("no json").add("not a paragraph")
   .add('"vi"').add("AbortError").add("English (US)").add("Be Vietnam Pro").add("© 2026 Synchro").add("Scribe v2 Realtime").add("WebVTT (.vtt)").add("App Store").add("Google Play").add("Cron").add("esc")
   .add("GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET").add("GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET").add("APPLE_CLIENT_ID, APPLE_TEAM_ID, APPLE_KEY_ID, APPLE_PRIVATE_KEY").add("Jina").add("Pyodide");
-for (const w of ["Clone", "Pull", "Push", "token", "tokens", "skill", "skills", "studio", "credit", "credits", "Free", "Max", "Plus", "Providers", "kHz", "kbps", "Slide", "pptx", "docx", "doc", "md", "vtt", "srt", "Micro"]) SAME_WORDS.add(w);
+for (const w of ["Clone", "Pull", "Push", "token", "tokens", "skill", "skills", "studio", "credit", "credits", "Free", "Max", "Ultra", "Plus", "Providers", "kHz", "kbps", "Slide", "pptx", "docx", "doc", "md", "vtt", "srt", "Micro"]) SAME_WORDS.add(w);
 RULES_EN.push(
   [/^Giọng trong tài khoản ElevenLabs( và thư viện cộng đồng)?\.(?: Đã dùng (\d+)\/(\d+) chỗ lưu giọng\.)?$/, (m) => `Voices in your ElevenLabs account${m[1] ? " and the community library" : ""}.${m[2] ? ` ${m[2]}/${m[3]} voice slots used.` : ""}`],
   [/^Đọc tự nhiên như khi nói chuyện, nơi yên tĩnh, micro cách miệng khoảng một gang tay\. Mỗi đoạn khoảng một phút(?: · đã ghi (\d+) đoạn)?\.$/, (m) => `Read naturally, as if talking, somewhere quiet with the mic about a hand's width from your mouth. About one minute per clip${m[1] ? ` · ${m[1]} clips recorded` : ""}.`],
@@ -1338,7 +1343,8 @@ RULES_EN.push(
   [/^Model báo lỗi \((.*)\): (.*)$/, (m) => `The model reported an error (${m[1]}): ${m[2]}`], [/^Lỗi không mong muốn: (.*)$/, (m) => `Unexpected error: ${m[1]}`],
   [/^Không xử lý được "(.*)": (.*)$/, (m) => `Couldn't process "${m[1]}": ${m[2]}`],
   [/^Tệp "(.*)" lớn hơn (.*) MB\. Dán liên kết tới tệp thay vì tải lên, hoặc cắt ngắn tệp\.$/, (m) => `"${m[1]}" is larger than ${m[2]} MB. Paste a link to the file instead of uploading it, or shorten it.`],
-  [/^Mẫu "(.*)" lớn hơn 10 MB\.$/, (m) => `Sample "${m[1]}" is larger than 10 MB.`], [/^Clone thất bại: (.*)$/, (m) => `Clone failed: ${m[1]}`],
+  [/^Mẫu "(.*)" lớn hơn 10 MB \(ElevenLabs chỉ nhận mẫu giọng tới cỡ này\)\.$/,
+    (m) => `Sample "${m[1]}" is larger than 10 MB (the most ElevenLabs accepts for a voice sample).`], [/^Clone thất bại: (.*)$/, (m) => `Clone failed: ${m[1]}`],
   [/^Đang ở nhánh (.*)\. Hãy tạo nhánh mới trước khi mở pull request\.$/, (m) => `You're on branch ${m[1]}. Create a new branch before opening a pull request.`],
   [/^Mật khẩu cần ít nhất (\d+) ký tự\.$/, (m) => `The password needs at least ${m[1]} characters.`], [/^Nhật ký (\d+-\d+-\d+)$/, (m) => `Daily note ${m[1]}`],
   [/^Đường dẫn tệp không hợp lệ: (.*)$/, (m) => `Invalid file path: ${m[1]}`], [/^\(Tài liệu liên kết\) (.*)$/, (m) => `(Linked document) ${m[1]}`],
@@ -1438,7 +1444,7 @@ RULES_EN.push(
   [/^Nhấn (.+)$/, (m) => `Pressing ${m[1]}`], [/^Bấm (.+)$/, (m) => `Clicking ${m[1]}`], [/^Rê chuột (.+)$/, (m) => `Hovering ${m[1]}`], [/^Kéo thả (.+)$/, (m) => `Dragging ${m[1]}`], [/^Tải tệp (.+)$/, (m) => `Uploading ${m[1]}`],
   [/^(.+) cho biết$/, (m) => `${m[1]} says`],
 );
-// Chrome của bạn (tiện ích Synchro): khung trình duyệt, cài tiện ích + ghép nối, Cài đặt → Khả năng, lỗi ghép nối, nhật ký thao tác.
+// Chrome của bạn (tiện ích Synchro): khung trình duyệt, cài tiện ích + ghép nối, lỗi ghép nối, nhật ký thao tác.
 Object.assign(VI2EN, {
   "Chrome của bạn": "Your Chrome", "Ghép nối với tài khoản của bạn": "Pair with your account",
   "Từ giờ cứ nhờ Synchro trong khung chat, ví dụ “mở Gmail trên Chrome của tôi”.": "From now on just ask Synchro in the chat, for example “open Gmail in my Chrome”.",
@@ -1485,8 +1491,8 @@ Object.assign(VI2EN, {
     "When off, Desktop chats don't use your Chrome. Autopilot is unaffected.",
   "Tiện ích có bản mới: tải về, chép đè vào thư mục cũ rồi bấm tải lại.":
     "Extension update: download it, overwrite the old folder, then press reload.",
-  "Tài khoản đã ghép nối 20 trình duyệt. Gỡ bớt trong Cài đặt → Khả năng.":
-    "This account has 20 paired browsers. Remove some in Settings → Capabilities.",
+  "Tài khoản đã ghép nối 20 trình duyệt. Gỡ bớt trong Cài đặt → Extension.":
+    "This account has 20 paired browsers. Remove some in Settings → Extension.",
   "Chrome đang tắt ở đây": "Chrome is off here",
   "Tab đang được dùng": "Tab in use",
   "Chrome chưa kết nối": "Chrome not connected", "Trình duyệt của Synchro bị khóa": "Synchro's browser is locked", "Không thấy tệp": "File not found", "Tên tệp đính kèm trong chat": "Name of a file attached in the chat",
@@ -1512,10 +1518,11 @@ addNew(VI2EN, DESK_VI2EN);
 addNew(VI2EN, DESKB_VI2EN);
 addNew(VI2EN, ORCH_VI2EN);
 // Số token của Orchestra: chữ "token" giống nhau ở hai ngôn ngữ; mục VI2EN chỉ để tiếng Anh có số nhiều.
-SAME.add("≈{k} token");
+SAME.add("≈{k} token"); SAME.add("≈ {n} credit");
 RULES_EN.push(...ORCH_RULES_EN);
 // Báo lỗi (Cài đặt → Báo lỗi / Hộp thư báo lỗi).
 addNew(VI2EN, BUG_VI2EN);
+addNew(VI2EN, UPLOAD_VI2EN);
 // Không gian Code riêng (/code).
 addNew(VI2EN, CODESPACE_VI2EN);
 for (const d of [LEV_FRAME_VI2EN, LEV_POWERS_VI2EN, LEV_MACHINE_VI2EN, LEV_STUDIO_VI2EN, LEV_SOLID_VI2EN,
@@ -1524,14 +1531,19 @@ for (const d of [LEV_FRAME_VI2EN, LEV_POWERS_VI2EN, LEV_MACHINE_VI2EN, LEV_STUDI
 }
 for (const w of CODESPACE_SAME) SAME.add(w);
 RULES_EN.push(...CODESPACE_RULES_EN);
-RULES_EN.push(...LEV_SHIP_RULES_EN);
-RULES_EN.push(...BUG_RULES_EN);
+RULES_EN.push(...LEV_SHIP_RULES_EN, ...BUG_RULES_EN, ...UPLOAD_RULES_EN);
 // Lỗi của lượt chat và dòng báo đổi model.
 addNew(VI2EN, ERR_VI2EN);
 RULES_EN.push(...ERR_RULES_EN);
 // Đăng nhập một gói không xong.
 addNew(VI2EN, PLANLOGIN_VI2EN);
 RULES_EN.push(...PLANLOGIN_RULES_EN);
+addNew(VI2EN, WORK_VI2EN);
+// Autopilot.
+addNew(VI2EN, { ...AUTOJOB_VI2EN, ...AUTOP_VI2EN });
+addNew(VI2EN, CONN_VI2EN);
+// Đứng trước: câu riêng của phần này phải thắng luật chung như "Không tải được …".
+RULES_EN.unshift(...CONN_RULES_EN);
 // Tên tính năng nhiều model cùng làm một việc: giữ nguyên ở cả hai ngôn ngữ. Thẻ của nhóm ghi "Workflow · 3 agent"
 // như chủ sản phẩm chọn (thuật ngữ giữ nguyên); mục VI2EN của "{n} agent" chỉ để tiếng Anh có số nhiều.
 SAME_WORDS.add("Orchestra");
@@ -1548,7 +1560,7 @@ addNew(VI2EN, {
   "Đã gửi báo cáo. Cảm ơn bạn.": "Report sent. Thank you.", "Chưa gửi được, hãy thử lại sau ít phút.": "Couldn't send it. Please try again in a few minutes.",
   "Bản chia sẻ chỉ đọc": "Read-only shared copy", "Không tìm thấy bản chia sẻ này.": "This shared copy wasn't found.",
 });
-RULES_EN.push(...UX_RULES_EN);
+RULES_EN.push(...UX_RULES_EN, ...AUTOJOB_RULES_EN);
 RULES_EN.push([/^(\d+) ảnh không đưa được vào bản chia sẻ nên người xem sẽ không thấy$/, (m) => `${m[1]} image(s) couldn't be included in the shared copy, so viewers won't see them`]);
 addNew(VI2EN, OPS_VI2EN);
 RULES_EN.push(...OPS_RULES_EN);
@@ -1624,7 +1636,7 @@ RULES_EN.push(
   [/^\[Ảnh đã gửi ở lượt trước: (.+)\]$/, (m) => `[Image sent in an earlier turn: ${m[1]}]`],
 );
 
-// Autopilot (tasksui.tsx): giao việc, kế hoạch, kết quả, đề xuất chờ duyệt, việc tự động
+// Autopilot (ui/autopilot/): giao việc, kế hoạch, kết quả, đề xuất chờ duyệt, việc tự động
 addNew(VI2EN, {
   "Múi giờ ‹autopilot›": "Time zone",
   "Hẹn giờ ‹autopilot›": "Schedule it",
@@ -1651,61 +1663,19 @@ addNew(VI2EN, {
     "The result chat hasn't reached this device yet. Try again in a moment",
   "Autopilot có đề xuất cần bạn duyệt.": "Autopilot has a proposal for you to review.",
   "Autopilot đã xong, mở để xem kết quả và hỏi tiếp.": "Autopilot finished. Open it to see the result and follow up.",
-  "Đã giao, Synchro bắt đầu trong vòng một phút": "Assigned. Synchro starts within a minute",
-  "Đã tạo và đang chạy thử, xong sẽ có thông báo":
-    "Created and running a test now. You'll get a notification when it's done",
-  "Đã lên lịch cho Autopilot": "Scheduled in Autopilot",
-  "Đã lưu việc của Autopilot": "Autopilot task saved",
-  "Sửa việc của Autopilot": "Edit Autopilot task",
-  "Việc mới cho Autopilot": "New Autopilot task",
-  "Xem lại và sửa nếu cần. Synchro chạy việc này trên máy chủ, kể cả khi bạn đóng tab hay gập máy.":
-    "Review and edit if needed. Synchro runs this on its server, even after you close the tab or your laptop.",
   "Biểu thức cron": "Cron expression",
-  "Năm trường: phút giờ ngày tháng thứ (0 = Chủ nhật).": "Five fields: minute hour day month weekday (0 = Sunday).",
-  "Ví dụ 0 9 1 * * là 9:00 ngày 1 hằng tháng; 30 8,17 * * 1-5 là 8:30 và 17:30 từ thứ Hai tới thứ Sáu.":
-    "For example 0 9 1 * * is 9:00 on the 1st of every month; 30 8,17 * * 1-5 is 8:30 and 17:30 Monday to Friday.",
   "Mỗi giờ chạy tối đa một lần.": "Runs at most once an hour.",
   "múi giờ của máy này": "this device's time zone",
   "Ngày": "Date",
-  "Levitate dùng trình duyệt của Synchro trên máy chủ khi cần mở web.":
-    "Levitate uses Synchro's browser on the server when it needs the web.",
-  "Lệnh cần duyệt (khi tắt chế độ Tự động trong Cài đặt của Levitate) thành đề xuất ở mục Cần duyệt.":
-    "Commands that need approval (when Auto mode is off in Levitate settings) become proposals under To approve.",
   "Viết như khi nhắn cho Synchro.": "Write it like a message to Synchro.",
-  "Mọi thứ chat làm được đều dùng được ở đây: connector, skill, web, chạy code, artifact, ảnh, tệp.":
-    "Everything chat can do works here: connectors, skills, web, running code, artifacts, images, files.",
   "Gửi email khi xong": "Email me when done",
-  "Ngoài thông báo trong Synchro, gửi tóm tắt kết quả tới email của bạn (email đã xác minh).":
-    "Besides the notification in Synchro, send a summary of the result to your email (verified email only).",
   "Lên lịch": "Schedule",
-  "Synchro đang làm việc đã duyệt, xong sẽ có thông báo":
-    "Synchro is doing the approved task. You'll get a notification when it's done",
-  "Mở đoạn chat để hỏi tiếp": "Open the chat to follow up",
-  "Đang chạy trên máy chủ, xong sẽ có thông báo": "Running on the server. You'll get a notification when it's done",
   "Kết quả cũ trong Autopilot cũng bị xóa. Đoạn chat kết quả vẫn giữ.":
     "Its past results in Autopilot are deleted too. Result chats are kept.",
-  "Chỉ gỡ khỏi danh sách Kết quả; việc tự động, lịch chạy và đoạn chat kết quả giữ nguyên.":
-    "Only removed from Results; tasks, schedules and result chats stay.",
-  "Kết quả đang chạy được giữ lại.": "Results still running are kept.",
-  "Chạy tiếp theo lịch": "Resume schedule",
   "Tạm dừng": "Pause",
-  "Kết quả cũ của các việc này trong Autopilot cũng bị xóa. Đoạn chat kết quả vẫn giữ.":
-    "Their past results in Autopilot are deleted too. Result chats are kept.",
-  "Giao việc hoặc lên lịch, Synchro tự làm kể cả khi bạn tắt tab hay gập máy.":
-    "Hand off a task or schedule it. Synchro does it even after you close the tab or your laptop.",
-  "Xong là có thông báo, kết quả thành đoạn chat để bạn hỏi tiếp.":
-    "When it's done you get a notification, and the result becomes a chat you can follow up in.",
-  "Giao một việc ở ô phía trên (ví dụ giá cổ phiếu mỗi sáng, repo GitHub hay mỗi ngày).":
-    "Hand off a task in the box above (for example stock prices every morning, or interesting GitHub repos every day).",
-  "Synchro tự chạy, kết quả hiện ở đây và thành đoạn chat để bạn hỏi tiếp.":
-    "Synchro runs it, the result shows up here and becomes a chat you can follow up in.",
   "đang tạm dừng": "paused",
   "Chạy theo lịch": "Run on schedule",
-  "Mở kết quả gần nhất": "Open latest result",
-  "Một lần, vào lúc đã hẹn": "Once, at a set time",
-  "Tùy chỉnh (cron)": "Custom (cron)",
   "Một lần lúc": "Once at",
-  "Chưa tải được Autopilot": "Couldn't load Autopilot",
   "Cron cần đúng 5 trường: phút giờ ngày tháng thứ (ví dụ \"30 8 * * 1-5\").":
     "Cron needs exactly 5 fields: minute hour day month weekday (for example \"30 8 * * 1-5\").",
   "Autopilot chạy tối đa mỗi giờ một lần: trường phút của cron phải là một số (0–59).":
@@ -1714,59 +1684,39 @@ addNew(VI2EN, {
     "This cron expression has no run in the next 18 months.",
   "Giờ hẹn đã qua. Hãy chọn một thời điểm trong tương lai, hoặc chọn \"Một lần, chạy ngay\".":
     "That time has already passed. Pick a time in the future, or choose \"Once, run now\".",
-  "Nhật ký": "Log", "Ẩn nhật ký": "Hide log", "Lỗi:": "Error:",
+  "Nhật ký": "Log", "Ẩn nhật ký": "Hide log", "Các bước đã làm": "Steps taken",
+  "Hãy đặt tên cho việc.": "Give the job a name.", "Hãy viết việc cần làm.": "Write what needs doing.", "Lỗi:": "Error:",
   "Đã tạo, Synchro chạy trong vòng một phút": "Created, Synchro will run it within a minute",
   "Đã tạo và đang chạy thử, kết quả vào Autopilot":
     "Created and running a test now, the result will arrive in Autopilot",
   "Đã tạo việc tự động": "Automation created", "Sửa việc tự động": "Edit automation", "Kế hoạch của Synchro": "Synchro's plan", "Việc tự động mới": "New automation",
-  "Đổi lịch, trình duyệt hay hướng dẫn; lần chạy tới dùng ngay bản mới.": "Change the schedule, browser or instructions; the next run uses the new version.",
   "Xem lại và sửa nếu cần. Synchro chạy việc này trên máy chủ theo lịch, kể cả khi bạn tắt máy.": "Review and edit if needed. Synchro runs this on its server on schedule, even when your computer is off.",
-  "Ví dụ: Giá cổ phiếu mỗi sáng": "e.g. Stock prices every morning", "Mỗi vài giờ": "Every few hours", "Thứ Hai – thứ Sáu": "Monday – Friday", "Cách nhau": "Every",
-  "Hướng dẫn chi tiết cho Synchro": "Detailed instructions for Synchro", "Synchro sẽ hỏi bạn trước khi": "Synchro will ask you before", "Cần có để chạy tốt": "Needed to run well",
-  "Nhớ kết quả các lần trước": "Remember previous results", "So sánh với lần trước, không báo hay đề xuất lại điều đã có.": "Compares with the last run and doesn't repeat what was already reported or proposed.",
-  "Tạo và chạy thử ngay": "Create and test now", "Tạo việc tự động": "Create automation",
-  "Giao việc cho Synchro, ví dụ: mỗi sáng 8h tra giá cổ phiếu FPT, phân tích và gợi ý giao dịch": "Give Synchro a job, e.g. every morning at 8 check the FPT stock price, analyse it and suggest a trade",
-  "Ví dụ: 8h sáng tra giá cổ phiếu FPT": "For example: check the FPT stock price at 8 am",
+  "Mỗi vài giờ": "Every few hours", "Thứ Hai – thứ Sáu": "Monday – Friday", "Cách nhau": "Every",
+  "Tạo việc tự động": "Create automation",
   "Thu nhỏ hình": "Zoom out", "Phóng to hình": "Zoom in",
-  "Giao việc cho Synchro": "Give Synchro a job", "Tự đặt": "Set up manually", "Đang lên kế hoạch…": "Planning…", "Lên kế hoạch": "Plan it",
-  "Đã bỏ qua đề xuất": "Proposal dismissed", "Đã tạo skill": "Skill created",
+  "Giao việc cho Synchro": "Give Synchro a job", "Tự đặt": "Set up manually", "Lên kế hoạch": "Plan it",
+  "Đã tạo skill": "Skill created",
   "Synchro đang làm việc đã duyệt, kết quả vào Autopilot":
     "Synchro is doing the approved task, the result will arrive in Autopilot",
   "Đã duyệt": "Approved", "Đã bỏ qua": "Dismissed", "Đang làm": "In progress", "Đã cho phép": "Allowed",
-  "Việc tự động cần mở trang này nhưng trang chưa có trong danh sách trang được phép.": "The automation needs this site, but it isn't on your list of allowed sites yet.",
-  "Công cụ này đang để chế độ hỏi trước mỗi lần dùng. Tham số:": "This tool is set to ask before each use. Arguments:",
   "Xem và sửa SKILL.md": "View and edit SKILL.md", "Xem và sửa việc Synchro sẽ làm": "View and edit what Synchro will do", "tệp kèm theo": "attached files",
-  "Đến giờ chạy nhưng Chrome của bạn đang tắt. Synchro chạy ngay khi Chrome kết nối lại, hoặc sau 12 giờ thì chạy bằng trình duyệt của Synchro.": "It's time to run, but your Chrome is off. Synchro runs as soon as Chrome reconnects, or after 12 hours with Synchro's browser.",
-  "Synchro đang chạy việc này trên máy chủ": "Synchro is running this on its server", "Đề xuất của lần chạy này": "Proposals from this run",
+  "Synchro đang chạy việc này trên máy chủ": "Synchro is running this on its server",
   "Xóa việc tự động này? Kết quả cũ trong Autopilot cũng bị xóa.":
     "Delete this automation? Its past results in Autopilot are deleted too.",
   "Giao việc một lần, Synchro tự làm theo lịch trên máy chủ, kể cả khi bạn tắt máy. Kết quả và những việc cần bạn duyệt nằm ở đây.": "Hand off a job once and Synchro does it on schedule on its server, even when your computer is off. Results and anything that needs your approval land here.",
-  "việc đang chạy theo lịch trên máy chủ": "automations running on schedule on the server", "Máy chủ Synchro sẵn sàng chạy việc của bạn": "Synchro's server is ready to run your jobs",
-  "Mỗi": "Every", "Chrome của bạn đang kết nối": "Your Chrome is connected", "Chrome của bạn chưa kết nối": "Your Chrome isn't connected", "Chưa cài tiện ích Synchro cho Chrome": "Synchro extension for Chrome not installed",
-  "Việc cần tài khoản của bạn chạy được trên Chrome của bạn": "Jobs that need your accounts can run in your Chrome", "Mở Chrome có cài tiện ích Synchro để việc cần tài khoản của bạn chạy được": "Open Chrome with the Synchro extension so jobs that need your accounts can run",
-  "Cần duyệt": "To approve", "Việc tự động": "Automations", "Thứ Hai – thứ Sáu lúc": "Monday – Friday at", "Lọc theo việc": "Filter by automation", "Mọi việc": "All automations",
+  "Mỗi": "Every",
+  "Cần duyệt": "To approve", "Việc tự động": "Automations", "Thứ Hai – thứ Sáu lúc": "Monday – Friday at", "Mọi việc": "All automations",
   "Giao một việc ở ô phía trên (ví dụ giá cổ phiếu mỗi sáng, repo GitHub hay mỗi ngày). Synchro tự chạy và gửi kết quả vào đây.": "Hand off a job in the box above (e.g. stock prices every morning, great GitHub repos every day). Synchro runs it and sends the results here.",
-  "Đang chạy trên máy chủ…": "Running on the server…", "Đang chờ Chrome của bạn kết nối": "Waiting for your Chrome to connect", "đề xuất": "proposals",
-  "Không có gì cần duyệt": "Nothing to approve", "Việc cần bạn đồng ý (tạo skill, gửi tin, mở trang web mới…) Synchro không tự làm mà gửi vào đây. Bạn chỉ việc duyệt.": "Synchro never does things that need your consent (creating skills, sending messages, opening new sites…) on its own; it sends them here. You just approve.",
-  "Đã duyệt hết. Đề xuất mới sẽ hiện ở đây.": "All caught up. New proposals will show up here.", "Đã xử lý gần đây": "Recently handled",
-  "Chưa có việc tự động nào": "No automations yet", "Giao việc ở ô phía trên, Synchro lên kế hoạch để bạn xem lại trước khi tạo.": "Hand off a job in the box above; Synchro drafts a plan for you to review before it's created.",
-  "đang chờ Chrome": "waiting for Chrome", "Lần gần nhất lỗi": "Last run failed", "Lần gần nhất": "Last run", "chờ duyệt": "to approve", "Xem kết quả": "View results", "Xóa việc tự động": "Delete automation",
-  "Giá cổ phiếu mỗi sáng": "Stock prices every morning", "Bản tin AI buổi sáng": "Morning AI briefing", "Theo dõi giá sản phẩm": "Track a product's price", "Repo GitHub hay → skill": "Great GitHub repos → skills",
-  "Thứ Hai đến thứ Sáu lúc 8h30 sáng, tra giá cổ phiếu FPT và VNM (giá đóng cửa hôm trước, khối lượng, tin mới), phân tích xu hướng và đưa ra gợi ý giao dịch kèm lý do và rủi ro": "Monday to Friday at 8:30 am, check the FPT and VNM stock prices (previous close, volume, latest news), analyse the trend and suggest a trade with reasons and risks",
-  "Mỗi ngày lúc 7h sáng, lên GitHub tìm những repo mới có ý tưởng hay, tốt, đột phá ở mọi lĩnh vực, phân tích từng repo và chuyển repo đáng giá nhất thành skill (hỏi tôi trước khi tạo skill)": "Every day at 7 am, search GitHub for new repos with great, breakthrough ideas in any field, analyse each one and turn the most valuable into a skill (ask me before creating the skill)",
-  "Mỗi ngày 7h sáng tóm tắt 5 tin công nghệ và AI quan trọng nhất trong 24 giờ qua, mỗi tin một đoạn ngắn kèm nguồn": "Every day at 7 am, summarise the 5 most important tech and AI stories of the past 24 hours, one short paragraph each with sources",
-  "Mỗi 6 giờ kiểm tra giá iPhone 17 Pro 256GB ở các nhà bán lẻ lớn tại Việt Nam, so với lần trước và báo rõ nơi nào đang rẻ nhất": "Every 6 hours check the price of the iPhone 17 Pro 256GB at major Vietnamese retailers, compare with last time and say which store is cheapest",
+  "đề xuất": "proposals",
+  "đang chờ Chrome": "waiting for Chrome", "Lần gần nhất": "Last run", "chờ duyệt": "to approve",
+  "Giá cổ phiếu mỗi sáng": "Stock prices every morning", "Bản tin AI buổi sáng": "Morning AI briefing", "Theo dõi giá sản phẩm": "Track a product's price",
   "Trình duyệt của Synchro": "Synchro's browser", "Chrome của bạn": "Your Chrome",
-  "Trình duyệt của Synchro trên máy chủ (chạy được cả khi máy bạn tắt); Chrome của bạn khi cần tài khoản bạn đã đăng nhập và Chrome đang mở.": "Synchro's browser on the server (works even when your computer is off); your Chrome when the job needs accounts you're signed in to and Chrome is open.",
-  "Luôn chạy trên máy chủ, không đụng tới Chrome của bạn.": "Always runs on the server and never touches your Chrome.",
-  "Dùng tài khoản bạn đã đăng nhập. Đến giờ mà Chrome đang tắt thì chờ bạn mở lại (tối đa 12 giờ) rồi mới chạy.": "Uses the accounts you're signed in to. If Chrome is off when it's time, it waits for you to open it (up to 12 hours) before running.",
-  "Tạo skill": "Create skill", "Cho phép trang web": "Allow a website", "Dùng công cụ": "Use a tool", "Cho phép làm": "Allow it", "Cho phép trang này": "Allow this site", "Cho phép chạy": "Allow the run",
+  "Tạo skill": "Create skill", "Dùng công cụ": "Use a tool", "Cho phép làm": "Allow it", "Cho phép trang này": "Allow this site", "Cho phép chạy": "Allow the run",
   "Việc tự động đã chạy xong và có đề xuất chờ bạn duyệt.":
     "An automation finished and has proposals waiting for your approval.",
   "Việc tự động đã chạy xong. Mở Autopilot để xem kết quả.":
     "An automation finished. Open Autopilot to see the result.",
-  "Tự động: chọn model hợp với việc, lỗi thì chuyển model khác": "Auto: picks the right model for the job and switches models on errors",
-  "Đã lưu việc tự động": "Automation saved", "Đã xóa việc tự động": "Automation deleted", "Hôm nay": "Today", "Hôm qua": "Yesterday", "Model": "Model", "Trình duyệt": "Browser",
+  "Đã lưu việc tự động": "Automation saved", "Hôm nay": "Today", "Hôm qua": "Yesterday", "Model": "Model", "Trình duyệt": "Browser",
 });
 addNew(VI2EN, {
   "Thiếu mã đề xuất hoặc quyết định (approve | reject).": "Missing proposal ID or decision (approve | reject).", "Hãy viết việc bạn muốn Synchro tự làm.": "Describe the job you want Synchro to do.",
@@ -1782,20 +1732,19 @@ const durEn = (s: string) => s.replace(/(\d+) phút/, (_, n) => `${n} minute${n 
 RULES_EN.push(
   [/^Đã chờ Chrome của người dùng kết nối lại (.+) rồi mới chạy\.$/, (m) => `Waited ${durEn(m[1])} for your Chrome to reconnect before running.`],
   [/^Chrome của người dùng không kết nối suốt (.+): làm bằng trình duyệt của Synchro, phần cần tài khoản của người dùng thì ghi rõ chưa làm được\.$/, (m) => `Your Chrome stayed disconnected for ${durEn(m[1])}, so Synchro's browser was used; anything that needs your accounts is marked as not done.`],
-  [/^Thử lại lần (\d+)\/(\d+) vì lần trước lỗi: ([\s\S]*)$/, (m) => `Retry ${m[1]}/${m[2]} because the previous run failed: ${m[3]}`],
+  [/^Thử lại lần (\d+)\/(\d+) vì lần trước lỗi: ([\s\S]*)$/,
+    (m) => `Retry ${m[1]}/${m[2]} because the previous run failed: ${enDeep(m[3])}`],
   [/^Mỗi tài khoản có tối đa (\d+) việc tự động\.$/, (m) => `Each account can have up to ${m[1]} automations.`],
   [/^Mỗi lần chạy gửi tối đa (\d+) đề xuất\.$/, (m) => `Each run can send up to ${m[1]} proposals.`],
 );
 addNew(VI2EN, {
-  "Cách làm": "How it runs", "Tra cứu & xử lý": "Research & process",
-  "Tìm web, trình duyệt, Chrome của bạn, connector, skill, chạy code. Hợp với báo cáo, phân tích, theo dõi, soạn nội dung.": "Web search, browser, your Chrome, connectors, skills, code runs. Good for reports, analysis, monitoring and writing.",
-  "Làm trong workspace riêng, giữ lại giữa các lần chạy: sửa tệp, chạy lệnh, git, mở pull request trên repo của bạn.": "Works in its own workspace that persists between runs: edits files, runs commands, uses git and opens pull requests on your repos.",
+  "Cách làm": "How it runs",
   "Levitate dùng trình duyệt của Synchro trên máy chủ khi cần mở web. Lệnh cần duyệt (khi chế độ Tự động đang tắt trong Cài đặt của Levitate) sẽ thành đề xuất trong Autopilot.":
     "Levitate uses Synchro's browser on the server when it needs the web. Commands that need approval (when Auto mode is off in Levitate settings) become proposals in Autopilot.",
   "Quản trị viên chưa cho phép tài khoản của bạn dùng Levitate, nên việc này chưa chạy bằng Levitate được.": "Your administrator hasn't enabled Levitate for your account, so this automation can't run with Levitate yet.",
   "Thiếu thông tin việc tự động.": "Missing automation details.",
 });
-addNew(VI2EN, { "Việc tự động không dùng được những khả năng đang tắt. Bấm để mở Cài đặt → Khả năng.": "Automations can't use capabilities that are turned off. Click to open Settings → Capabilities." });
+addNew(VI2EN, { "Việc tự động không dùng được những khả năng đang tắt. Bấm để mở Cài đặt.": "Automations can't use capabilities that are turned off. Click to open Settings." });
 
 // Xuất skill / thư viện thành .zip (server/skillexport.ts).
 Object.assign(VI2EN, { "Đã xuất": "Exported", "Không xuất được skill này.": "Could not export this skill.", "Không có skill này.": "This skill does not exist.", "Không tìm thấy thư viện.": "Library not found." });
@@ -1825,8 +1774,41 @@ Object.assign(VI2EN, {
   "Dữ liệu lưu trong trình duyệt của bạn": "Data stored in your browser",
   "Danh sách đoạn chat, dự án và tùy chọn giao diện nằm trong trình duyệt này. Xóa dữ liệu trang web là mất chúng, trừ phần đã có trên máy chủ nêu ở trên.": "Your chat list, projects and interface preferences live in this browser. Clearing site data removes them, except the parts on the server listed above.",
   "Dữ liệu được gửi cho ai": "Who data is sent to",
-  "Nhà cung cấp mô hình AI bạn chọn": "The AI model provider you choose",
-  "(Anthropic, OpenAI, Google, xAI): tin nhắn, tệp đính kèm, kết quả công cụ của lượt đó, thường qua gói đăng ký bạn đã đăng nhập. Cách họ dùng dữ liệu theo chính sách của họ và gói của bạn.": "(Anthropic, OpenAI, Google, xAI): the messages, attachments and tool results of that turn, normally through the plan you signed in with. How they use the data depends on their policy and your plan.",
+  "Nhà cung cấp mô hình AI": "AI model providers",
+  "(Anthropic, OpenAI, Google, xAI, DeepSeek và dịch vụ AI khác mà quản trị viên thêm vào): tin nhắn, tệp đính kèm, phần bộ nhớ và ghi chú Bộ não liên quan, kết quả công cụ của lượt đó, qua gói đăng ký bạn đã đăng nhập hoặc qua khóa API. Khi Synchro tự chọn model hoặc dùng Orchestra, một câu hỏi có thể đi tới nhiều hãng. Cách họ dùng dữ liệu theo chính sách của họ và gói của bạn.":
+    "(Anthropic, OpenAI, Google, xAI, DeepSeek and any other AI service an administrator adds): the messages, attachments, related memory and Brain notes, and tool results of that turn, through the plan you signed in with or an API key. When Synchro picks the model or runs Orchestra, one question can go to several providers. How they use the data depends on their policy and your plan.",
+  "OpenAI hoặc Google (tìm theo nghĩa):": "OpenAI or Google (search by meaning):",
+  "ghi chú Bộ não, các đoạn của tài liệu dài và câu hỏi dùng để tìm trong đó, khi máy chủ có khóa API cho việc này. Không có khóa thì việc tìm chạy ngay trên máy chủ.":
+    "Brain notes, passages of long documents and the question used to search them, when the server has an API key for this. Without a key, the search runs on the server itself.",
+  "mô tả ảnh và ảnh gốc khi tạo hoặc sửa ảnh, nếu quản trị viên đã đặt khóa Replicate.":
+    "the image prompt and source picture when you create or edit an image, if an administrator has set a Replicate key.",
+  "Hãng làm trình duyệt của bạn:": "The maker of your browser:",
+  "tiếng nói, khi bạn đọc chính tả hoặc trò chuyện bằng bộ nhận giọng nói có sẵn của trình duyệt.":
+    "your speech, when you dictate or talk using the browser's built-in speech recognition.",
+  "khi bạn nối ứng dụng qua hai dịch vụ này, họ giữ đăng nhập của ứng dụng đó, và yêu cầu cùng kết quả của mỗi thao tác đi qua máy chủ của họ.":
+    "when you connect an app through either service, they hold that app's sign-in, and each action's request and result pass through their servers.",
+  "Jina hoặc Firecrawl:": "Jina or Firecrawl:",
+  "địa chỉ trang web bạn thêm vào dự án, để đọc nội dung trang đó.":
+    "the address of a web page you add to a project, so its content can be read.",
+  "địa chỉ IP và thông tin trình duyệt ở bước kiểm tra chống robot khi đăng ký, đăng nhập, đặt lại mật khẩu, nếu đã bật. Khi bật sao lưu ngoài máy chủ, kho lưu trữ của Cloudflare giữ một bản cơ sở dữ liệu và bản tệp của người dùng đã mã hóa trước khi gửi.":
+    "your IP address and browser details at the bot check for sign-up, sign-in and password reset, if it is on. When off-site backup is on, Cloudflare's storage keeps a copy of the database, and of user files encrypted before they are sent.",
+  "Kho thư viện và phông chữ công khai": "Public library and font hosts",
+  "(jsDelivr, cdnjs, unpkg, SheetJS, Google Fonts): địa chỉ IP của người xem, khi một artifact hoặc khung xem tệp tải thư viện hay phông từ đó.":
+    "(jsDelivr, cdnjs, unpkg, SheetJS, Google Fonts): the IP address of the viewer, when an artifact or file viewer loads a library or font from them.",
+  "tên miền của connector, để lấy biểu tượng; không kèm thông tin của bạn.":
+    "a connector's domain name, to fetch its icon; nothing about you is included.",
+  "Dịch vụ gửi thư:": "Email service:",
+  "địa chỉ email và nội dung thư xác minh, đặt lại mật khẩu và thông báo, nếu máy chủ gửi thư qua một dịch vụ bên ngoài.":
+    "your email address and the content of verification, password reset and notification emails, if the server sends mail through an outside service.",
+  "Khóa đăng nhập (passkey):": "Passkeys:",
+  "khóa công khai, tên và lần dùng gần nhất. Khóa riêng nằm trên thiết bị của bạn. Xóa khi bạn gỡ khóa hoặc xóa tài khoản.":
+    "the public key, its name and when it was last used. The private key stays on your device. Deleted when you remove the passkey or delete your account.",
+  "Thiết bị đã ghép nối:": "Paired devices:",
+  "máy dùng Synchro Desktop và trình duyệt cài tiện ích Synchro: tên máy hoặc trình duyệt, phiên bản, lần kết nối gần nhất. Ngắt kết nối thì trình duyệt bị xóa khỏi máy chủ, máy tính không vào được nữa và chỉ còn dòng ghi nhận tới khi bạn xóa tài khoản.":
+    "computers with Synchro Desktop and browsers with the Synchro extension: device or browser name, version and last connection. Disconnecting removes a browser from the server; a computer loses access and only its record stays until you delete your account.",
+  "Báo lỗi bạn gửi:": "Bug reports you send:",
+  "nội dung, thông tin kỹ thuật và ảnh đính kèm (đã bỏ vị trí chụp). Chủ sở hữu máy chủ đọc và trả lời. Xóa khi bạn xóa tài khoản.":
+    "the text, technical details and attached pictures (location data removed). The server's owner reads and answers them. Deleted when you delete your account.",
   "Microsoft, Google (giọng đọc video):": "Microsoft, Google (video voice-over):", "lời đọc, khi bạn nhờ làm video có giọng và đã bật truy cập mạng cho code.": "the narration text, when you ask for a video with a voice and have network egress on for code.",
   "ElevenLabs:": "ElevenLabs:", "văn bản và âm thanh khi bạn dùng tính năng giọng nói.": "text and audio when you use voice features.",
   "Connector, GitHub, trang web:": "Connectors, GitHub, websites:",
@@ -1842,7 +1824,7 @@ Object.assign(VI2EN, {
     "Đường dẫn đặt lại mật khẩu không hợp lệ hoặc đã hết hạn. Hãy yêu cầu đường dẫn mới.": "This password reset link is invalid or has expired. Please request a new one.",
   "tên miền không nhận thư": "this domain does not accept mail", "không tìm thấy máy chủ thư": "no mail server found",
   "Đoạn chat và dự án": "Chats and projects",
-  "Đoạn chat, dự án và tùy chọn giao diện nằm trong trình duyệt này; đoạn chat và dự án còn được đồng bộ vào tài khoản của bạn trên máy chủ để dùng được trên nhiều thiết bị. Đoạn chat ẩn danh không đồng bộ vào tài khoản và không vào Bộ não hay bộ nhớ, nhưng vẫn đi qua máy chủ để tới nhà cung cấp AI: lượt trả lời bị xóa khoảng 10 phút sau khi xong, lịch sử phiên của ứng dụng AI bị xóa ngay sau mỗi lượt. Tệp bạn đính kèm và tệp code tạo ra vẫn theo thời hạn thường ở trên. Khi bạn tạo liên kết chia sẻ, một bản chụp của đoạn chat được lưu trên máy chủ và ai có liên kết đều xem được, cho tới khi bạn dừng chia sẻ. Xóa đoạn chat sẽ xóa nó khỏi máy chủ, cùng với phần Bộ não đã học từ nó, liên kết chia sẻ, lịch sử phiên của ứng dụng AI, kết quả công cụ và tệp chỉ đoạn chat đó dùng. Artifact giữ lại trừ khi bạn chọn xóa cùng lúc. Bản đã có trong sao lưu của máy chủ mất đi theo vòng xoay, tối đa khoảng 5 tuần.": "Chats, projects and interface preferences are kept in this browser; chats and projects are also synced to your account on the server so they work across devices. Incognito chats are not synced to your account and stay out of the Brain and memory, but they still pass through the server on the way to the AI provider: the reply is deleted about 10 minutes after it finishes, and the AI app's session history is deleted right after each turn. Files you attach and files code creates follow the usual retention above. When you create a share link, a snapshot of the chat is stored on the server and anyone with the link can view it until you stop sharing. Deleting a chat removes it from the server, along with what the Brain learned from it, its share link, the AI app's session history, tool results and files only that chat uses. Artifacts stay unless you choose to delete them too. Copies already in server backups disappear as they rotate, within about 5 weeks.",
+  "Đoạn chat, dự án và lựa chọn giao diện, giọng đọc nằm trong trình duyệt này và được đồng bộ vào tài khoản của bạn trên máy chủ để dùng được trên nhiều thiết bị. Đoạn chat ẩn danh không đồng bộ vào tài khoản và không vào Bộ não hay bộ nhớ, nhưng vẫn đi qua máy chủ để tới nhà cung cấp AI: lượt trả lời bị xóa khoảng 10 phút sau khi xong, lịch sử phiên của ứng dụng AI bị xóa ngay sau mỗi lượt. Tệp bạn đính kèm và tệp code tạo ra vẫn theo thời hạn thường ở trên. Khi bạn tạo liên kết chia sẻ, một bản chụp của đoạn chat được lưu trên máy chủ và ai có liên kết đều xem được, cho tới khi bạn dừng chia sẻ. Xóa đoạn chat sẽ xóa nó khỏi máy chủ, cùng với phần Bộ não đã học từ nó, liên kết chia sẻ, lịch sử phiên của ứng dụng AI, kết quả công cụ và tệp chỉ đoạn chat đó dùng. Artifact giữ lại trừ khi bạn chọn xóa cùng lúc. Bản đã có trong sao lưu của máy chủ mất đi theo vòng xoay, tối đa khoảng 5 tuần.": "Chats, projects and your look and voice choices are kept in this browser and synced to your account on the server so they work across devices. Incognito chats are not synced to your account and stay out of the Brain and memory, but they still pass through the server on the way to the AI provider: the reply is deleted about 10 minutes after it finishes, and the AI app's session history is deleted right after each turn. Files you attach and files code creates follow the usual retention above. When you create a share link, a snapshot of the chat is stored on the server and anyone with the link can view it until you stop sharing. Deleting a chat removes it from the server, along with what the Brain learned from it, its share link, the AI app's session history, tool results and files only that chat uses. Artifacts stay unless you choose to delete them too. Copies already in server backups disappear as they rotate, within about 5 weeks.",
   "Quên mật khẩu?": "Forgot your password?", "Nhập email của tài khoản. Synchro sẽ gửi cho bạn một đường dẫn để đặt mật khẩu mới.": "Enter your account email and Synchro will send you a link to set a new password.",
   "Gửi đường dẫn": "Send link", "Quay lại đăng nhập": "Back to sign in", "Hãy kiểm tra email": "Check your email", "Email chưa đúng định dạng.": "That email doesn't look right.",
   "Nếu": "If", "có tài khoản Synchro, bạn sẽ nhận được đường dẫn đặt lại mật khẩu trong vài phút. Đường dẫn có hiệu lực 60 phút.": "has a Synchro account, a password reset link will arrive in a few minutes. The link works for 60 minutes.",
@@ -1894,7 +1876,7 @@ Object.assign(VI2EN, {
     "Bật": "Turn on", "Tắt": "Turn off", "Kiểm tra cập nhật": "Check for updates", "Xuất .zip": "Export .zip", "Gỡ": "Uninstall", "Xóa": "Delete",
     "Ghim": "Pin", "Bỏ ghim": "Unpin", "Lưu trữ": "Archive", "Khôi phục": "Restore", "Bỏ lưu trữ": "Unarchive", "Thêm vào dự án": "Add to project", "Gỡ khỏi dự án": "Remove from project",
     "Đánh dấu đã đọc": "Mark as read", "Đánh dấu chưa đọc": "Mark as unread",
-    "Gỡ khỏi Autopilot": "Remove from Autopilot", "Tắt lịch": "Turn schedule off",
+    "Tắt lịch": "Turn schedule off",
     "Làm mới công cụ": "Refresh tools", "Ngắt kết nối": "Disconnect", "Tạm khóa": "Suspend", "Mở khóa": "Restore", "Đăng xuất mọi nơi": "Sign out everywhere",
     "Xóa tài khoản": "Delete account", "Xóa vĩnh viễn": "Delete permanently", "Tải về": "Download", "Xóa giọng": "Delete voice",
     "Đã bật các thư viện đã chọn": "Selected libraries turned on", "Đã tắt các thư viện đã chọn": "Selected libraries turned off", "Đã gỡ các thư viện đã chọn": "Selected libraries uninstalled",
@@ -1907,9 +1889,6 @@ Object.assign(VI2EN, {
     "Synchro sẽ không dùng các mục này trong dự án nữa.": "Synchro won't use these items in the project anymore.",
     "Chỉ gỡ khỏi Autopilot; việc tự động và lịch chạy giữ nguyên. Kết quả đang chạy được giữ lại.":
       "Only removed from Autopilot; automations and schedules stay. Results still running are kept.",
-    "kết quả khỏi Autopilot?": "results from Autopilot?", "việc tự động?": "automations?",
-    "Kết quả cũ của các việc này trong Autopilot cũng bị xóa.": "Their past results in Autopilot are deleted too.",
-    "Đã gỡ khỏi Autopilot": "Removed from Autopilot",
     "Đã lưu trữ các phiên code đã chọn": "Selected code sessions archived",
     "Đã khôi phục các phiên code đã chọn": "Selected code sessions restored",
     "Synchro sẽ thôi dùng các connector này và quên đăng nhập của chúng. Bạn có thể kết nối lại sau.": "Synchro will stop using these connectors and forget their sign-ins. You can connect them again later.",
@@ -1988,8 +1967,6 @@ Object.assign(VI2EN, {
 Object.assign(VI2EN, {
   "Quản trị viên chưa cho phép tài khoản của bạn dùng Chrome của bạn với Synchro.": "Your administrator has not allowed your account to use your own Chrome with Synchro.",
   "Quản trị viên chưa cho phép tài khoản của bạn dùng Chrome của bạn với Synchro. Đổi trình duyệt của việc này sang Tự chọn hoặc Trình duyệt của Synchro.": "Your administrator has not allowed your account to use your own Chrome with Synchro. Change this task's browser to Automatic or Synchro's browser.",
-  "Quản trị viên chưa cho phép tài khoản của bạn dùng Chrome của bạn: việc này sẽ chạy bằng trình duyệt của Synchro.": "Your administrator has not allowed your account to use your own Chrome: this task will run in Synchro's browser.",
-  "Quản trị viên chưa cho phép tài khoản của bạn dùng Chrome của bạn.": "Your administrator has not allowed your account to use your own Chrome.",
   "Chrome của bạn bị khóa": "Your Chrome is locked",
 });
 // Rà soát cuối (synchro.net.nz): thanh trên của Synchro Code
@@ -2150,8 +2127,8 @@ RULES_EN.unshift(
     (m) => `Synchro's shared API key has reached today's limit for all accounts. It resets in ${limitDurEn(m[1])} (00:00 UTC). `
       + (VI2EN[m[2]] ?? m[2])],
   [/^Bạn đã dùng hết giới hạn chi phí API của hôm nay\. Giới hạn hồi lại sau (.+?) \(0 giờ UTC\)\. (Trong lúc chờ.+)$/, (m) => `You've used today's API cost limit. It resets in ${limitDurEn(m[1])} (00:00 UTC). ${VI2EN[m[2]] ?? m[2]}`],
-  [/^(?:Giọng AI đã hết hạn mức chung của cả máy chủ hôm nay|Bạn đã dùng hết hạn mức giọng AI của hôm nay \((\d+) credit\))\. Hạn mức hồi lại sau (.+?) \(0 giờ UTC\)\. (.+)$/,
-    (m) => `${m[1] ? `You've used today's AI voice limit (${m[1]} credits).` : "The AI voice has reached the server's shared limit for today."} It resets in ${limitDurEn(m[2])} (00:00 UTC). ${VI2EN[m[3]] ?? m[3]}`],
+  [/^(?:Giọng AI đã hết hạn mức chung của cả máy chủ hôm nay|Bạn đã dùng hết hạn mức giọng AI của hôm nay \(([\d.]+) credit\))\. Hạn mức hồi lại sau (.+?) \(0 giờ UTC\)\. (.+)$/,
+    (m) => `${m[1] ? `You've used today's AI voice limit (${m[1].replace(/\./g, ",")} credits).` : "The AI voice has reached the server's shared limit for today."} It resets in ${limitDurEn(m[2])} (00:00 UTC). ${VI2EN[m[3]] ?? m[3]}`],
 );
 // Tình trạng hệ thống, cảnh báo cho quản trị viên (ops.ts), trang quyền riêng tư.
 Object.assign(VI2EN, {
@@ -2189,6 +2166,8 @@ Object.assign(VI2EN, {
 });
 // Composio: connector chính (Cài đặt → Connectors, menu +, nút Connect Link trong khung chat, lỗi máy chủ).
 SAME_WORDS.add("Composio");
+// Tên hãng ở trang Quyền riêng tư: hai thứ tiếng viết như nhau, không để thành khóa trần.
+for (const w of ["Replicate", "Zapier", "Cloudflare", "DuckDuckGo"]) SAME_WORDS.add(w);
 for (const [k, v] of Object.entries({
   "Composio không trả về địa chỉ máy chủ MCP hợp lệ cho phiên.": "Composio didn't return a valid MCP server address for the session.",
   "Mã ứng dụng không hợp lệ.": "Invalid app ID.",
@@ -2243,7 +2222,7 @@ for (const [k, v] of Object.entries({
   "Bản trình bày chưa viết xong.": "The presentation isn't finished yet.",
   "Máy chủ này chưa có Chromium để xuất PowerPoint (cần dịch vụ workspace).": "This server has no Chromium to export PowerPoint (the workspace service is required).",
   "Đang xuất một bản PowerPoint khác, đợi xong rồi thử lại.": "Another PowerPoint export is still running. Wait for it to finish, then try again.",
-  // Autopilot → kết quả có bản trình bày (tasksui.tsx): xuất PowerPoint ở máy chủ.
+  // Autopilot → kết quả có bản trình bày (ui/autopilot/result.tsx): xuất PowerPoint ở máy chủ.
   "Tải PowerPoint": "Download PowerPoint",
   "Đã tải tệp PowerPoint": "PowerPoint file downloaded",
 })) if (!Object.prototype.hasOwnProperty.call(VI2EN, k)) VI2EN[k] = v;
