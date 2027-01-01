@@ -618,7 +618,11 @@ const PARTS = {
       await h.ev(`${bell}?.getAttribute("aria-label")`));
     // Trên điện thoại thanh bên là ngăn kéo: chuông mở danh sách ngay trong đó, ngăn kéo không được đóng theo.
     const side = `!!document.querySelector(".sidebar:not(.closed)")`;
-    if (h.phone) await h.click(`document.querySelector("[aria-label='Mở thanh bên']")`, "nút mở thanh bên");
+    if (h.phone) {
+      await h.click(`document.querySelector("[aria-label='Mở thanh bên']")`, "nút mở thanh bên");
+      await h.until(`document.querySelector(".sidebar").getBoundingClientRect().x >= 0`, 3000);
+      await sleep(400); // ngăn kéo trượt xong thì nút chuông mới đứng yên
+    }
     await h.click(bell, "chuông");
     if (h.phone) { await sleep(600); ok(await h.ev(side), "mở chuông: thanh bên vẫn mở"); }
     await h.click(h.q(".bell-row", "Autopilot cần bạn đăng nhập lại gói Gemini"), "thông báo");
