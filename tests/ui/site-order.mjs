@@ -113,6 +113,8 @@ const brain = (u) => {
     backlinks: [], unlinked: [], similar: [] };
   }
   if (u.pathname !== "/api/brain") return null;
+  if (u.searchParams.has("q")) return { results: [{ title: "Về bạn", kind: "about",
+    snippet: "Bạn làm việc về [[Hà Giang]] và [[Sách ảnh Hà Giang|Sách ảnh]]." }] };
   return u.searchParams.has("tags") ? { tags: [] } : u.searchParams.has("log") ? { log: [] }
     : u.searchParams.has("table") ? { rows: [] } : BRAIN;
 };
@@ -533,6 +535,9 @@ await part("8. Bảng lệnh mở ra ở đoạn chat của mình", async (t) =>
     && job.some((x) => x[0] === "Đoạn chat" && x[1][0].startsWith("Tin công nghệ sáng nay")),
       "gõ chữ: việc và đoạn chat kết quả", job);
   ok((await typed("giao dien"))[0]?.[0] === "Lệnh", "gõ chữ: lệnh vẫn đứng đầu như trước");
+  const note = await typed("ha giang");
+  ok(note.some((x) => x[0] === "Bộ não" && x[1].some((y) => /về Hà Giang và Sách ảnh/.test(y) && !/\[\[|\]\]/.test(y))),
+    "ghi chú: chữ của liên kết, không có dấu ngoặc", note);
   await typed("tin cong nghe moi");
   await t.click(`[...document.querySelectorAll(".pal .s-row")].find((b) => b.innerText.includes("mỗi sáng"))`);
   ok(await t.until(`/Tin công nghệ mỗi sáng/.test(document.querySelector(".au-row[aria-current=true]")?.innerText)

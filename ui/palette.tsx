@@ -30,6 +30,9 @@ export type PaletteGo = {
 export type PaletteProject = { id: number; name: string; desc?: string; archived?: boolean; ctx?: { name: string; kind: string; text?: string }[] };
 type Row = { key: string; group: string; label: string; sub?: string; icon: ReactNode; keys?: string; hay: string; run: () => void; more?: boolean };
 const PER_GROUP = 6;
+/** Ghi chú trỏ sang trang khác bằng [[Tên trang|chữ hiện]]: một dòng kết quả chỉ cần chữ. */
+const unlink = (x: string) => x.replace(/\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|([^\]]+))?\]\]/g, (_m, a, b) => b || a)
+  .replace(/\[\[|\]\]/g, "");
 /** Nhãn ba nhóm lúc chưa gõ gì. */
 const HEAD: Record<string, () => string> = {
   recent: () => trc("Gần đây", "bảng lệnh"), act: () => trc("Thao tác", "bảng lệnh"),
@@ -140,7 +143,7 @@ export function CommandPalette({ chats, projects, cmds, go, seed, onClose }: {
     // Một ký tự khớp gần như mọi tin: chỉ tìm trong tiêu đề.
     const deep = words.join("").length >= 2;
     const add = (r: Omit<Row, "hay"> & { hay?: string }) => out.push({ ...r, hay: fold(`${r.label} ${r.sub ?? ""} ${r.hay ?? ""}`) });
-    for (const n of notes) if (go.brain) add({ key: "note:" + n.title, group: "Bộ não", label: n.title, sub: n.snippet?.replace(/\s+/g, " ").slice(0, 80), hay: words.join(" "), icon: <I.Brain size={16} />, run: () => go.brain!(n.title) });
+    for (const n of notes) if (go.brain) add({ key: "note:" + n.title, group: "Bộ não", label: n.title, sub: n.snippet && unlink(n.snippet).replace(/\s+/g, " ").slice(0, 80), hay: words.join(" "), icon: <I.Brain size={16} />, run: () => go.brain!(n.title) });
     for (const c of cmds) if (!c.typed || words.length)
       add({ key: "cmd:" + c.id, group: "Lệnh", label: c.label, icon: c.icon, keys: c.keys, hay: c.hay, run: c.run });
     const tagN = new Map<string, { tag: string; n: number }>();
