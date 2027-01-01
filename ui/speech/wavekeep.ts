@@ -77,11 +77,11 @@ async function work() {
   } finally { busy = false; }
 }
 
-/** Sóng và độ dài của một bản. el đang hiện trên màn hình thì xin đo bản chưa biết. */
+/** Sóng và độ dài của một bản. el đang hiện trên màn hình thì xin đo bản chưa biết độ dài. */
 export function useWave(it: Item, sec?: number, el?: React.RefObject<Element | null>) {
   const given = it.meta.peaks as Peaks | undefined, src = it.url ?? "", can = measurable(it);
   const got = useSyncExternalStore(watch, () => knownWave(src), () => null);
-  const need = !!el && can && !got && !given?.length;
+  const need = !!el && can && !sec && !got;
   useEffect(() => {
     if (!need || !el?.current) return;
     const o = new IntersectionObserver((l) => {

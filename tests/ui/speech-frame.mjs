@@ -2,6 +2,7 @@
 // (tests/lib/speechlab.mjs), không cần máy chủ và không trừ credit nào. Bấm, gõ, phím tắt như người dùng.
 // Chạy tay: CDP_PORT=9793 node tests/ui/speech-frame.mjs   ONLY=3,7: chỉ các bài đó   SHOTS=<thư mục>: giữ ảnh.
 import { LAYOUT, item, openLab, plan } from "../lib/speechlab.mjs";
+import { loadTs } from "../lib/ts.mjs";
 import { sleep } from "../lib/wait.mjs";
 
 let bad = 0, n = 0;
@@ -20,6 +21,7 @@ const step = async (name, f) => {
   await t.size(1440, 900);
   try { await f(); } catch (e) { ok(false, `${name}: chạy hết bài`, String(e?.stack ?? e)); }
 };
+const { "ui/speech/tabs": { TABS } } = await loadTs(["ui/speech/tabs"]);
 const s = JSON.stringify, never = () => new Promise(() => {});
 const STORY = "Sáng nào bà Tư cũng dậy từ bốn giờ, nhóm bếp than, rang mẻ cà phê đầu tiên. [pause] Mùi thơm len qua "
   + "từng ô cửa, đánh thức cả con hẻm nhỏ. [softly] Người ta bảo rằng cà phê của bà ngon vì bà chưa bao giờ vội.";
@@ -43,19 +45,11 @@ const PENDING = { url: null, mime: null };
 const tts = (items, o) => { if (items) state.items = items; return lab.open("tts", "single", o); };
 const has = (sel) => t.ev(`!!document.querySelector(${s(sel)})`);
 const text = (sel) => t.ev(`document.querySelector(${s(sel)})?.innerText.replace(/\\s+/g, " ").trim() ?? ""`);
-const hit = async (sel, ms = 250) => {
-  if (!(await t.until(`!!document.querySelector(${s(sel)})`, 5000))) throw new Error(`không thấy ${sel}`);
-  await t.ev(`document.querySelector(${s(sel)}).click()`); await sleep(ms);
-};
-/** Mở một bản trong Đã tạo, rồi đóng tấm ở máy tính. */
-const openMade = async (title) => {
-  await lab.press("Đã tạo");
-  if (!(await t.until(`[...document.querySelectorAll(".sx-hi")].some((x) => x.innerText.includes(${s(title)}))`, 5000)))
-    throw new Error(`không thấy “${title}” trong Đã tạo`);
-  await t.ev(`[...document.querySelectorAll(".sx-hi")].find((x) => x.innerText.includes(${s(title)})).click()`);
-  await sleep(400);
-  if (await has(".sx-hi")) await lab.press("Đã tạo");
-};
+const { hit, made: openMade } = lab;
+/** Tên công cụ đang mở, hay trang đang đứng. */
+const where = () => t.ev(`(document.querySelector(".sx-head h1")
+  ?? document.querySelector(".sx-pl.on"))?.innerText.trim()`);
+const count = (sel) => t.ev(`document.querySelectorAll(${s(sel)}).length`);
 const NOW = `(() => { const p = __player.now(); return { src: p.src, playing: p.playing, bad: p.bad,
   loop: p.loop, rate: p.rate, dur: p.dur, at: __player.at(p.src) }; })()`;
 const now = () => t.ev(NOW);
@@ -76,9 +70,9 @@ try {
     const row = await t.ev(`(() => { const c = parseFloat(getComputedStyle(document.documentElement)
       .getPropertyValue("--hdr-c")); return [...document.querySelectorAll(".sx-top button")].map((e) => {
       const r = e.getBoundingClientRect(); return r.top + r.height / 2 - c; }); })()`);
-    ok(row.length > 6 && row.every((y) => Math.abs(y) < 1), "nút ở hàng trên cùng tâm với hàng trên của mọi trang",
+    ok(row.length > 3 && row.every((y) => Math.abs(y) < 1), "nút ở hàng trên cùng tâm với hàng trên của mọi trang",
       row);
-    await lab.press("Kể một câu chuyện");
+    await lab.press("Thử một mẫu"); await lab.press("Kể một câu chuyện", ".sx-menu");
     ok((await text(".sx-paper")).length > 40, "bấm một mẫu: chữ vào trang", await text(".sx-paper"));
     await lab.type(".sx-paper", STORY);
     ok(await has(".sx-act .sx-btn.big:not(:disabled)") && /83 credit/.test(await text(".sx-act")),
@@ -188,15 +182,15 @@ try {
     await lab.press("Thêm người nói");
     ok(await t.until(`document.querySelectorAll(".sx-sl1").length >= 1`, 4000), "sang hội thoại, chữ cũ thành câu đầu",
       await text(".sx-work"));
-    const count = () => t.ev(`document.querySelectorAll(".sx-sl1").length`), was = await count();
+    const said = () => count(".sx-sl1"), was = await said();
     await lab.press("Thêm câu");
-    ok(await count() === was + 1, "Thêm câu", [was, await count()]);
+    ok(await said() === was + 1, "Thêm câu", [was, await said()]);
     await t.type("Câu mới thêm."); await sleep(150);
     await lab.press("Về một giọng");
     ok(/Chào cậu\..*Câu mới thêm\./.test(await text(".sx-paper")), "về một giọng: các câu gộp lại, không mất câu nào",
       await text(".sx-paper"));
     await lab.press("Thêm người nói");
-    ok(await count() === was + 1, "sang hội thoại lần nữa: các câu còn nguyên", await count());
+    ok(await said() === was + 1, "sang hội thoại lần nữa: các câu còn nguyên", await said());
     const box = `[...document.querySelectorAll(".sx-sl1")].map((e) => e.querySelector("[contenteditable],textarea"))`;
     const tall = `(() => { const l = ${box}.map((e) => e.offsetHeight); return [l[0], l.at(-1)]; })()`;
     await t.ev(`${box}.at(-1).focus()`);
@@ -205,7 +199,7 @@ try {
     ok(low < 60 && high > low * 2, "câu ngắn chỉ cao một dòng, câu dài cao theo chữ", [low, high]);
     state.items = [TALK()];
     await tts(); await openMade("Ê, cậu");
-    ok(await count() === 4 && /2 lượt nói/.test(await text(".sx-deck")), "mở bản hội thoại: bốn câu, mỗi người một làn",
+    ok(await said() === 4 && /2 lượt nói/.test(await text(".sx-deck")), "mở bản hội thoại: bốn câu, mỗi người một làn",
       await text(".sx-deck"));
     await lab.main(); await sleep(500);
     const f = lab.last("POST tts/dialogue") ?? lab.last("POST dialogue");
@@ -215,16 +209,17 @@ try {
   await step("6. Thẻ cảm xúc và chỉ số: tìm, chèn, gửi đi", async () => {
     await tts([]);
     await lab.type(".sx-paper", "Xin chào ");
-    await lab.press("Thẻ cảm xúc");
+    await lab.press("Thêm cảm xúc");
     await lab.type(".sx-menu input", "whis");
     ok(await t.ev(`document.querySelectorAll(".sx-menu .sx-pill").length`) === 1, "tìm: còn một thẻ khớp");
     await hit(".sx-menu .sx-pill");
     ok(/\[whispers\]/.test(await text(".sx-paper")), "bấm thẻ: chèn vào chữ", await text(".sx-paper"));
     await t.key("Escape");
-    await lab.press("Sáng tạo", ".sx-rack");
+    await lab.rack(); await lab.press("Biểu cảm", ".sx-panel");
+    ok(await text(".sx-opts") === "Tùy chỉnh · 1", "đổi một thứ: nút Tùy chỉnh đếm một", await text(".sx-opts"));
     await lab.main(); await sleep(500);
     ok(lab.last("POST tts")?.stability === 0 || lab.last("POST tts")?.settings?.stability === 0,
-      "Độ ổn định: Sáng tạo được gửi", lab.last("POST tts"));
+      "Giọng điệu: Biểu cảm được gửi", lab.last("POST tts"));
   });
 
   await step("7. Credit: thiếu, hết, hết phần chung, chưa nối", async () => {
@@ -241,7 +236,7 @@ try {
     ok(await has(".sx-foot [class*=sx-tb]") && /Giọng trình duyệt/.test(await text(".sx-foot")),
       "hết: còn giọng trình duyệt", await text(".sx-foot"));
     await at(plan({ credits: c(10, { shared: true }), owner: false }));
-    await hit(".sx-top .sx-tb:has(.sx-cr)");
+    await hit(".sx-top .sx-tb.num");
     ok(/Phần chung của hôm nay đã hết/.test(await text(".sx-menu")), "hết phần chung: bảng credit nói lý do",
       await text(".sx-menu"));
     await at({ ...plan(), connected: false, readPlan: false });
@@ -252,29 +247,50 @@ try {
       await text(".sx-work"));
   });
 
-  await step("8. Đi hết sáu việc: tab đúng việc, mở ra ở đầu trang", async () => {
-    await tts([]);
-    const low = [], seen = [];
-    for (let i = 0; i < 6; i++) {
-      await t.ev(`document.querySelectorAll(".sx-verbs button")[${i}].click()`); await sleep(250);
-      const k = await t.ev(`document.querySelectorAll(".sx-tabl [role=tab]").length`);
-      for (let j = 0; j < k; j++) {
-        await t.ev(`document.querySelectorAll(".sx-tabl [role=tab]")[${j}].click()`); await sleep(150);
-        const r = await t.ev(`({ name: document.querySelector(".sx-tabl .on")?.innerText.trim(),
-          job: document.querySelector(".sx-verbs .on")?.innerText.trim(),
-          n: document.querySelector(".sx-work").innerText.length,
-          top: Math.max(0, ...[...document.querySelectorAll(".sx-in,.sx-ri")].map((e) => e.scrollTop)) })`);
-        seen.push(`${r.job}/${r.name}`);
-        if (r.top || r.n < 10) low.push(r);
-      }
+  await step("8. Trang Công cụ: đủ mọi công cụ, mở cái nào ra đúng cái đó, mỗi màn một nút chính", async () => {
+    await lab.open("home");
+    const ways = await t.ev(`[...document.querySelectorAll(".sx-way")].map((e) => [e.dataset.tool,
+      e.querySelector("b").innerText.split("\\n")[0].trim()])`), low = [], asks = [];
+    const want = TABS.filter((x) => x.group !== "voice").map((x) => x.k);
+    ok(want.every((k) => ways.some(([x]) => x === k)) && ways.some(([k]) => k.startsWith("more:")),
+      `${ways.length} công cụ trong danh sách, kể cả công cụ mới của hãng`, ways);
+    ok(new Set(ways.map(([, name]) => name)).size === ways.length, "tên không trùng");
+    // Khung Speech hỏi năm loại việc dài để đếm ở mục Đã tạo; công cụ mới của hãng hiện kết quả gần nhất của nó.
+    over["GET items"] = (q) => { if (q.kinds && !/,|^more$/.test(q.kinds)) asks.push(q); return { items: q.id ? undefined : state.items }; };
+    for (const [k, name] of ways) {
+      await lab.go(k); await sleep(150);
+      const r = await t.ev(`({ name: document.querySelector(".sx-head h1")?.innerText.trim(), n: document
+        .querySelector(".sx-card")?.innerText.length ?? 0, ink: document.querySelectorAll(".sx-btn.ink").length,
+        picks: document.querySelectorAll(".sx-picks>.sx-pick").length,
+        top: Math.max(0, ...[...document.querySelectorAll(".sx-in")].map((e) => e.scrollTop)) })`);
+      if (r.name !== name || r.top || r.n < 10 || r.ink > 1 || r.picks > 3) low.push([name, r]);
     }
-    ok(seen.length >= 17 && new Set(seen).size === seen.length, `${seen.length} công cụ, tên không trùng`, seen);
-    ok(!low.length, "trang nào cũng có nội dung và đứng ở đầu", low);
-    await lab.press("Đọc", ".sx-verbs"); await lab.press("Podcast", ".sx-tabl");
-    await lab.press("Giọng", ".sx-verbs"); await lab.press("Đọc", ".sx-verbs");
-    ok(await text(".sx-tabl .on") === "Podcast", "về lại một việc: đúng công cụ vừa dùng", await text(".sx-tabl .on"));
-    await t.ev(`document.querySelector(".sx-tabl .on").focus()`); await t.key("ArrowRight"); await sleep(200);
-    ok(await text(".sx-tabl .on") === "Sách nói", "mũi tên trên hàng tab: sang công cụ kế", await text(".sx-tabl .on"));
+    ok(!low.length, "mỗi công cụ: đúng tên, ở đầu trang, một nút đen, không quá ba lựa chọn", low);
+    ok(!asks.length, "trang công cụ không đọc danh sách đã tạo", asks);
+    await lab.go("podcast"); await lab.press("Giọng", ".sx-pls"); await lab.press("Công cụ", ".sx-pls");
+    ok(await where() === "Làm podcast", "từ Giọng về Công cụ: đúng công cụ đang làm dở", await where());
+    await hit(".sx-head>.sx-ib");
+    ok(await has(".sx-ways"), "mũi tên quay lại: về danh sách");
+    await t.ev(`document.querySelector(".sx-way").focus()`); await t.key("ArrowDown"); await t.key("ArrowDown");
+    ok(await t.ev("document.activeElement.dataset.tool") === ways[2][0], "phím xuống đi qua từng hàng");
+    await t.key("ArrowUp");
+    ok(await t.ev("document.activeElement.dataset.tool") === ways[1][0], "phím lên đi ngược lại");
+    await lab.press("Giọng", ".sx-pls");
+    ok(await has(".sx-vi") && await text(".sx-seek .on") === "Giọng của tôi", "trang Giọng: giọng của tôi trước");
+    await lab.press("Thư viện", ".sx-seek");
+    ok(await t.until(`document.querySelector(".sx-vi")?.innerText.includes("Lan Nhi")`, 5000), "Thư viện cùng trang");
+    await lab.press("Tạo giọng mới");
+    ok(await count(".sx-card .sx-bl") === 4, "Tạo giọng mới: bốn cách", await text(".sx-work"));
+    await lab.press("Tả bằng lời", ".sx-work"); await hit(".sx-head>.sx-ib"); await hit(".sx-head>.sx-ib");
+    ok(await where() === "Giọng", "quay lại từng bước, về trang Giọng", await where());
+    for (const [tool, sub, name] of [["tts", "single", "Đọc văn bản"], ["tts", "dialogue", "Đọc văn bản"],
+      ["stt", "", "Chép lời từ tệp"], ["music", "", "Tạo nhạc"], ["studio", "", "Làm podcast"],
+      ["dict", "", "Dạy cách đọc tên riêng"], ["create", "", "Tạo giọng mới"], ["home", "", "Công cụ"],
+      ["made", "", "Đã tạo"], ["voices", "", "Giọng"]]) {
+      await lab.open(tool, sub);
+      if (await where() !== name) low.push([tool, sub, await where()]);
+    }
+    ok(!low.length, "địa chỉ cũ vẫn mở đúng chỗ", low);
   });
 
   await step("9. Thả tệp: hỏi muốn làm gì, tệp chữ thì vào trang, sách thì thành sách nói", async () => {
@@ -288,9 +304,9 @@ try {
       "chọn việc: tệp đã nằm sẵn");
     await drop("ghi-chu.txt", "text/plain", "Chữ trong tệp ghi chú.");
     ok(await t.until(`document.querySelector(".sx-paper")?.innerText.includes("Chữ trong tệp")`, 3000),
-      "tệp chữ: vào trang Văn bản", await text(".sx-work"));
+      "tệp chữ: vào Đọc văn bản", await text(".sx-work"));
     await drop("sach.epub", "application/epub+zip");
-    ok(/sach\.epub/.test(await text(".sx-work")) && await text(".sx-tabl .on") === "Sách nói", "sách: mở Sách nói");
+    ok(/sach\.epub/.test(await text(".sx-work")) && await where() === "Làm sách nói", "sách: mở Làm sách nói");
     await drop("la.xyz", "application/x-thing");
     ok((await t.ev("window.__say")).some((x) => /không đọc được/.test(x)), "loại lạ: nói không đọc được");
   });
@@ -307,8 +323,9 @@ try {
     await lab.main(); await sleep(500);
     ok(/Đang tạo/.test(await text(".sx-deck")) && !!lab.last("POST podcast"), "podcast: đang làm",
       await text(".sx-deck"));
-    await lab.press("Chép lời", ".sx-verbs");
-    ok(/1/.test(await text(".sx-top .sx-tb:has(.sx-spin)")), "sang việc khác: hàng trên ghi một việc đang chạy");
+    await lab.go("stt");
+    ok(/Đã tạo.*1 đang làm/.test(await text(".sx-pls")), "sang công cụ khác: mục Đã tạo ghi một việc đang làm",
+      await text(".sx-pls"));
     done = true;
     ok(await t.until(`window.__say.some((x) => x.includes("Đã xong “Cà phê vỉa hè”"))`, 40_000), "xong thì báo",
       await t.ev("window.__say"));
@@ -329,8 +346,10 @@ try {
   await step("11. Đã tạo: tìm, chọn nhiều, xóa; công cụ mới mở đúng chỗ", async () => {
     state.items = [...READS(), item("mr", "more", "Khớp môi", 20, { meta: { tool: "lipsync", status: "done" } })];
     await tts();
-    await lab.press("Đã tạo");
-    await t.until(`document.querySelectorAll(".sx-hi").length === 4`, 5000);
+    const hits = (n, ms = 5000) => t.until(`document.querySelectorAll(".sx-it").length === ${n}`, ms);
+    const kind = async (name) => {
+      await hit(".sx-seek .sx-tb"); await lab.press(name, ".sx-menu"); await sleep(100);
+    };
     // Đổi loại khi danh sách trước chưa về: hiện đúng loại vừa chọn, không đứng mãi ở Đang tải.
     let first = true;
     over["GET items"] = async (q) => {
@@ -338,28 +357,32 @@ try {
       if (slow) await sleep(1500);
       return { items: state.items.filter((x) => !q.kinds || q.kinds.split(",").includes(x.kind)) };
     };
-    await lab.press("Đã tạo"); await lab.press("Đã tạo"); await lab.press("Văn bản", ".sx-rack");
-    ok(await t.until(`document.querySelectorAll(".sx-hi").length === 3`, 3000), "đổi loại lúc đang tải: có danh sách");
+    await lab.press("Đã tạo", ".sx-pls"); await kind("Đọc văn bản");
+    ok(await hits(3, 3000), "đổi loại lúc đang tải: có danh sách");
     await sleep(1600);
-    ok(await t.ev(`document.querySelectorAll(".sx-hi").length`) === 3, "danh sách cũ về sau không chen vào");
+    ok(await count(".sx-it") === 3, "danh sách cũ về sau không chen vào");
     delete over["GET items"];
-    await lab.press("Mọi loại", ".sx-rack");
-    await t.until(`document.querySelectorAll(".sx-hi").length === 4`, 5000);
+    await kind("Mọi loại"); await hits(4);
     await lab.type(".sx-find input", "hoang nam");
-    ok(await t.ev(`document.querySelectorAll(".sx-hi").length`) === 1, "tìm không dấu theo tên giọng");
+    ok(await count(".sx-it") === 1, "tìm không dấu theo tên giọng");
     await lab.type(".sx-find input", " ");
+    await hit(".sx-it .sx-ib");
+    ok(/Tải về.*Xóa/.test(await text(".sx-menu")), "nút … của một hàng: các việc với bản đó", await text(".sx-menu"));
+    await t.key("Escape"); await sleep(200);
+    await hit(".sx-it .sx-play");
+    ok(await t.until("__player.now().playing", 5000) && await where() === "Đã tạo", "nghe ngay trong danh sách");
+    await t.ev("__player.pause()");
     await lab.press("Chọn nhiều");
-    await t.ev(`[...document.querySelectorAll(".sx-hi")].slice(0, 2).forEach((x) => x.click())`); await sleep(150);
-    ok(/2 bản đã chọn/.test(await text(".sx-act")), "đếm bản đã chọn", await text(".sx-act"));
-    await lab.press("Xóa", ".sx-act");
+    await t.ev(`[...document.querySelectorAll(".sx-it .nm")].slice(0, 2).forEach((x) => x.click())`); await sleep(150);
+    ok(/2 bản đã chọn/.test(await text(".sx-bar")), "đếm bản đã chọn", await text(".sx-bar"));
+    await lab.press("Xóa", ".sx-bar");
     ok(/Xóa 2 bản/.test((await t.ev("window.__ask"))?.join(" ") ?? ""), "xóa thì hỏi trước",
       await t.ev("window.__ask"));
     await t.ev("window.__yes()"); await sleep(500);
     ok(state.items.length === 2, "đồng ý: xóa đúng hai bản", state.items.map((x) => x.id));
     await tts(); await openMade("Khớp môi");
-    ok(await t.ev("window.tool") === "more" && await text(".sx-tabl .on") === "Khớp môi",
-      "sản phẩm của công cụ mới: mở đúng nó",
-      await text(".sx-tabl"));
+    ok(await t.ev("window.tool") === "more" && await where() === "Khớp môi",
+      "sản phẩm của công cụ mới: mở đúng nó", await where());
     // Việc dài của công cụ mới: sang chỗ khác vẫn thấy nó đang chạy, và hỏng thì không nói là đã xong.
     const job = item("mj", "more", "Khớp môi", 0, { top: PENDING, meta: { tool: "lipsync", status: "converting",
       part: .35 } });
@@ -367,10 +390,10 @@ try {
     state.items = [job];
     over["GET more/job"] = () => ({ item: failed ? { ...job, meta: { ...job.meta, status: "failed" } } : job });
     await tts(); await sleep(400);
-    const spin = ".sx-top .sx-tb:has(.sx-spin)";
-    ok(/1/.test(await text(spin)), "công cụ mới đang chạy: hàng trên có đếm", await text(".sx-top"));
-    await t.ev(`document.querySelector(${JSON.stringify(spin)}).click()`); await sleep(300);
-    ok(/35%/.test(await text(".sx-job")), "có phần đã xong", await text(".sx-job"));
+    ok(/1 đang làm/.test(await text(".sx-pls")), "công cụ mới đang chạy: mục Đã tạo có đếm", await text(".sx-pls"));
+    await lab.press("Đã tạo", ".sx-pls"); await sleep(300);
+    ok(/Đang làm.*Khớp môi.*35%/.test(await text(".sx-list")), "đứng đầu danh sách, có phần đã xong",
+      await text(".sx-list"));
     failed = true;
     ok(await t.until(`window.__say.some((x) => x.includes("Không làm xong “Khớp môi”"))`, 40_000),
       "hỏng thì nói là hỏng", await t.ev("window.__say"));
@@ -379,13 +402,13 @@ try {
   await step("12. Đổi giọng, bản nháp còn khi quay lại", async () => {
     await tts([]);
     await lab.type(".sx-paper", STORY);
-    await hit(".sx-vn");
+    await hit(".sx-pick.v>button:last-child");
     await t.until(`document.querySelectorAll(".sx-vi").length > 3`, 5000);
     await lab.type(".sx-find input", "bác sáu");
     ok(await t.ev(`document.querySelectorAll(".sx-vi").length`) === 1, "tìm giọng theo tên");
     await hit(".sx-vi .nm");
-    ok(/Bác Sáu/.test(await text(".sx-rack")), "chọn: giá bên phải đổi giọng", await text(".sx-rack"));
-    await lab.press("Sáng tác", ".sx-verbs"); await lab.press("Đọc", ".sx-verbs");
+    ok(/Bác Sáu/.test(await text(".sx-pick.v")), "chọn: chân thẻ đổi giọng", await text(".sx-pick.v"));
+    await lab.go("music"); await lab.go("tts");
     await t.until(`!!document.querySelector(".sx-paper")`, 3000);
     ok((await text(".sx-paper")).startsWith("Sáng nào bà Tư"), "đi rồi về: chữ còn nguyên", await text(".sx-paper"));
     await lab.main(); await sleep(400);
@@ -402,21 +425,21 @@ try {
     ok(await text(".sx-paper") === long, "mở lại bài dài: đủ cả bài", (await text(".sx-paper")).length);
   });
 
-  await step("13. Điện thoại: tấm việc, tấm tùy chỉnh, bàn nghe gọn và đầy màn", async () => {
+  await step("13. Điện thoại: quay lại, tấm chọn giọng, tấm tùy chỉnh, bàn nghe gọn và đầy màn", async () => {
     await t.size(390, 844, true);
     await tts(READS());
-    await hit(".sx-vb1");
-    ok(await has(".sx-sheet") && /Chép lời/.test(await text(".sx-sheet")), "tên việc: mở tấm sáu việc");
-    await lab.press("Khớp lời", ".sx-sheet");
-    ok(!(await has(".sx-sheet")) && await text(".sx-tabl .on") === "Khớp lời", "chọn: tấm đóng, sang đúng công cụ");
-    await tts(READS()); await lab.press("Đã tạo"); await sleep(400);
-    const tall = () => t.ev(`Math.round(document.querySelector(".sx-sheet").getBoundingClientRect().height)`);
-    const full = await tall(); await lab.type(".sx-sheet .sx-find input", "không có bản nào thế này");
-    await sleep(300);
-    ok(await tall() === full && full > 600, "tìm ít kết quả dần: tấm không co lại", [full, await tall()]);
+    ok(!(await has(".sx-pls")) && await has(".sx-head>.sx-ib"), "trong công cụ: chỉ còn nút quay lại và tên");
+    await hit(".sx-pick.v>button:last-child");
+    ok(await has(".sx-sheet .sx-vi"), "chọn giọng: tấm kéo từ dưới lên");
     await t.key("Escape"); await sleep(400);
+    await lab.rack();
+    ok(/Cách nói.*Cách đọc chữ.*Âm thanh.*Nâng cao/.test(await text(".sx-sheet")), "tùy chỉnh: bốn nhóm trong tấm",
+      await text(".sx-sheet"));
+    await t.key("Escape"); await sleep(400);
+    ok(!(await has(".sx-sheet")), "Esc: tấm đóng");
+    await lab.go("align");
+    ok(await where() === "Làm phụ đề từ lời có sẵn", "đổi công cụ qua danh sách", await where());
     await openMade("bà Tư");
-    ok(!(await has(".sx-sheet")), "mở một bản: tấm Đã tạo đóng");
     await lab.press("Mở bàn nghe");
     ok(await has(".sx-full"), "bàn nghe đầy màn");
     await t.key("Escape"); await sleep(400);
@@ -427,16 +450,16 @@ try {
     state.catalog.tools.stt.extras = [{ name: "numbers_format", kind: "choice", label: "Cách viết số",
       options: [{ value: "digits", label: "Chữ số (42)" }, { value: "words", label: "Bằng chữ (bốn mươi hai)" }] }];
     await lab.open("stt", "file"); await lab.file("hop.wav");
-    const rack = await text(".sx-rack");
+    await lab.rack(); const rack = await text(".sx-panel");
     ok(/Cách viết số Mặc định/.test(rack), "thông số mà hãng không nói mặc định: để hãng tự chọn, không để trống",
       rack);
     state.items = [item("t1", "stt", "Họp tuần", 18, { meta: { lang: "vie" } })];
     await lab.open("stt", "file"); await openMade("Họp tuần");
-    await lab.type(".sx-nm input", "Chị Lan");
-    await lab.press("Khớp lời", ".sx-tabl"); await sleep(300);
+    await lab.press("Người nói", ".sx-picks"); await lab.type(".sx-nm input", "Chị Lan");
+    await lab.go("align");
     ok(Object.values(lab.last("POST items/names")?.names ?? {})[0] === "Chị Lan", "đổi tên rồi đi ngay: tên đã gửi lưu",
       lab.last("POST items/names"));
-    await lab.press("Từ tệp", ".sx-tabl"); await openMade("Họp tuần");
+    await openMade("Họp tuần"); await lab.press("Người nói", ".sx-picks");
     ok(await t.ev(`document.querySelector(".sx-nm input")?.value`) === "Chị Lan", "mở lại: vẫn là tên đã đặt");
     await lab.open("changer"); await lab.file("ban-mot.wav");
     await lab.main(); await t.until(`document.querySelectorAll(".sx-deck .sx-wv[data-lane]").length > 1`, 6000);
@@ -476,9 +499,9 @@ try {
     await t.click(at[0], at[1]); await sleep(150);
     const end = await t.ev(`document.querySelector(".sx-big .sx-pd").getBoundingClientRect().right`);
     ok(Math.abs((end - at[2]) / at[3] - .4) < .02, "phần có màu dừng đúng chỗ vừa bấm", [end, at]);
-    const pic = () => t.ev(`document.querySelector(".sx-hear.big canvas").toDataURL()`);
-    await hit(".sx-hear.big");
-    ok(await t.until(`document.querySelector(".sx-hear.big").getAttribute("aria-pressed") === "true"`, 5000),
+    const pic = () => t.ev(`document.querySelector(".sx-pick.v .sx-hear canvas").toDataURL()`);
+    await hit(".sx-pick.v .sx-hear");
+    ok(await t.until(`document.querySelector(".sx-pick.v .sx-hear").getAttribute("aria-pressed") === "true"`, 5000),
       "bấm quả cầu: nghe thử");
     const a = await pic(); await sleep(300);
     ok(a !== await pic(), "đang nghe: quả cầu động");
@@ -488,16 +511,16 @@ try {
     ok(b === await pic(), "giảm chuyển động: quả cầu đứng yên");
     await t.ev(`delete document.documentElement.dataset.motion`);
     await lab.open("changer");
-    ok((await text(".sx-drop > :first-child")).startsWith("Đổi giọng bản thu nào?"),
-      "chỗ thả tệp mở đầu bằng câu hỏi");
+    ok(/Đưa bản thu vào đây.*Chọn tệp/.test(await text(".sx-dz")), "chưa có tệp: một câu và nút Chọn tệp",
+      await text(".sx-dz"));
     await lab.file("ban-mot.wav");
     await lab.main(); await t.until(`document.querySelectorAll(".sx-deck .sx-wv[data-lane]").length > 1`, 6000);
     const tones = await t.ev(`[...document.querySelectorAll(".sx-deck .sx-wv")].map((x) => x.classList.contains("v"))`);
     ok(tones.join() === "true,false", "bản mới mang màu của giọng, bản gốc màu trung tính", tones);
     await t.size(768, 1024); await sleep(400);
     const card = await t.ev(`(() => { const b = (q) => document.querySelector(q).getBoundingClientRect().bottom;
-      return [b(".sx-low"), b(".sx-low .sx-act")]; })()`);
-    ok(card[0] - card[1] < 12, "máy tính bảng: tấm bàn nghe cao vừa nội dung", card);
+      return [b(".sx-card"), b(".sx-act")]; })()`);
+    ok(card[0] - card[1] < 24, "máy tính bảng: thẻ cao vừa nội dung, nút chính ở chân thẻ", card);
     await t.size(1440, 900);
     await tts([TALK()]); await openMade("Ê, cậu");
     ok(await t.ev(`document.querySelectorAll(".sx-scr .who .sx-orb").length`) === LINES.length,
@@ -526,15 +549,16 @@ try {
     "hoi-thoai": async () => { await tts([TALK()]); await openMade("Ê, cậu"); },
     podcast: () => lab.open("studio", "podcast"),
     sach: async () => { state.items = [more([{ name: "Chương 1: Sáng sớm", state: "converted" }])];
-      await lab.open("studio", "book"); await hit(".sx-hr"); },
+      await lab.open("studio", "book"); await openMade("Chuyện con hẻm"); },
     "nhung-web": () => lab.open("native"),
-    "da-tao": async () => { await tts([...READS(), ...state.items]); await lab.press("Đã tạo"); await sleep(400); },
+    "da-tao": async () => { await tts([...READS(), ...state.items]); await lab.open("made", "", { keep: true });
+      await sleep(400); },
     "vua-tha": async () => { await tts([]); await drop("phong-van.mp3", "audio/mpeg"); },
   };
   const VI = /[ăâđêôơưàáảãạằắẳẵặầấẩẫậèéẻẽẹềếểễệìíỉĩịòóỏõọồốổỗộờớởỡợùúủũụừứửữựỳýỷỹỵ]/i;
-  await step("14. Bố cục: mọi màn ở ba bề rộng, sáng và tối, không tràn, không đè, không cắt chữ", async () => {
+  await step("14. Bố cục: mọi màn ở bốn bề rộng, sáng và tối, không tràn, không đè, không cắt chữ", async () => {
     const all = [];
-    for (const [w, h] of [[1440, 900], [1024, 768], [390, 844]]) {
+    for (const [w, h] of [[1440, 900], [1024, 768], [768, 1024], [390, 844]]) {
       for (const k of Object.keys(SCREENS)) {
         lab.reset(); await t.size(w, h, w < 500);
         await SCREENS[k]();

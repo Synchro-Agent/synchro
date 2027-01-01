@@ -52,11 +52,13 @@ let last: { url?: string; name?: string } = {};
 export function DubTool({ say }: ToolProps) {
   const { tab } = useFrameInfo();
   const plan = usePlan(), app = useApp(), [file, setFile] = useSourceFile(), sec = useFileSec(file);
-  const [src, setSrc] = useState(last), job = useJob("dub", say), [items, setItems] = useItems(["dub"]);
-  usePoll(items, setItems, "dub");
+  const [src, setSrc] = useState(last), job = useJob("dub", say);
   const [to, setTo] = usePref<string[]>("spDubTo", ["en"]), [from, setFrom] = useState(""),
     [people, setPeople] = useState(0);
   const [bg, setBg] = useState(true), [wm, setWm] = useState(true), [hd, setHd] = useState(false);
+  // Chưa có video thì chưa có bản nào để bày: chỉ đọc danh sách khi biết đang làm với video nào.
+  const [items, setItems] = useItems(file || src.name || src.url ? ["dub"] : []);
+  usePoll(items, setItems, "dub");
   const [stock, setStock] = useState(false), [a, setA] = useState(""), [b, setB] = useState("");
   const [active, setActive] = useState(""), [show, setShow] = useState(false);
   const open = (x: typeof last) => { last = x; setSrc(x); setActive(""); setShow(false); job.setErr(""); };

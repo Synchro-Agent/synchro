@@ -101,7 +101,8 @@ export function SpeechView({ say, tool: raw, setTool, sideOpen, onSide, workbar,
     // Tạo giọng mới luôn bắt đầu ở danh sách các cách, trừ khi nơi gọi chỉ đích danh một cách.
     const way = s ?? (t === "create" ? "" : undefined);
     if (way !== undefined) setSub(t, way);
-    setFile(null); setTool(t);
+    // Tấm của chỗ cũ không được chờ sẵn khi quay lại.
+    setFile(null); setPanel({ at: "", k: "" }); setTool(t);
   };
   const enter = (t: Tab) => go(t.tool, t.sub);
   const toPage = (p: PageKey) => {

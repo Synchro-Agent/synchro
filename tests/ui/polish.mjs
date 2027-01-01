@@ -418,36 +418,30 @@ for (const theme of THEMES) for (const size of SIZES) {
   // Code không còn là màn của trang chat: trang riêng Levitate (/code) có bộ kiểm riêng.
   await step0("speech", async () => {
     await go("speech"); await check("speech");
-    // Từng việc ở hàng trên (điện thoại: ở tấm mở từ tên việc), rồi từng công cụ của việc ấy.
-    const phone = await ev(`!!document.querySelector(".sx-vb1")?.checkVisibility()`);
-    const tabs = `[...document.querySelectorAll(".sx-tabl [role=tab]")]`;
-    const jobs = phone ? 6 : await ev(`document.querySelectorAll(".sx-verbs button").length`);
-    for (let j = 0; j < jobs; j++) {
+    for (const [i, name] of ["da-tao", "giong"].entries()) {
+      await click(`document.querySelectorAll(".sx-pls .sx-pl")[${i + 1}]`, name); await ready(600);
+      await check(`speech-${name}`);
+    }
+    // Từng công cụ trong danh sách. Nút quay lại có ở mọi cỡ màn; trên điện thoại nó là lối về duy nhất.
+    await click(`document.querySelector(".sx-pls .sx-pl")`, "Công cụ"); await ready(600);
+    for (const k of await ev(`[...document.querySelectorAll(".sx-way")].map((e) => e.dataset.tool)`)) {
       try {
-        if (phone) {
-          await click(`document.querySelector(".sx-vb1")`, "tên việc");
-          await until(`!!document.querySelector(".sx-sheet .sx-vg")`, 5000, "tấm việc"); await ready();
-          if (!j) await check("speech-tam-viec");
-          if (!(await ev(`!!document.querySelectorAll(".sx-sheet .sx-vg")[${j}]`))) { await esc(); break; }
-          await click(`document.querySelectorAll(".sx-sheet .sx-vg")[${j}].querySelector("p button")`, "việc " + j);
-        } else await click(`document.querySelectorAll(".sx-verbs button")[${j}]`, "việc " + j);
-        await ready(600);
-        const names = await ev(`${tabs}.map((b) => b.textContent.trim())`);
-        for (const [i, name] of names.entries()) {
-          await click(`${tabs}[${i}]`, name); await ready(600);
-          if (!(await ev(`${tabs}[${i}]?.getAttribute("aria-selected") === "true"`))) {
-            throw new Error(`bấm “${name}” nhưng công cụ đang mở không phải nó`);
-          }
-          await check(`speech-${j + 1}-${i + 1}`);
-          // Ô màu (Nhúng web): bảng màu chỉ có trong trang khi đang mở.
-          if (await ev(`!!document.querySelector(".sx-app .cp")?.checkVisibility()`)) {
-            await click(`document.querySelector(".sx-app .cp")`, "color");
-            await until(`!!document.querySelector(".cp-pop .cp-sw")`, 5000, "bảng màu"); await ready();
-            await check(`speech-${j + 1}-${i + 1}-chon-mau`); await esc();
-          }
+        if (!(await ev(`!!document.querySelector(".sx-ways")`))) {
+          await click(`document.querySelector(".sx-head>.sx-ib")`, "quay lại");
+          await until(`!!document.querySelector(".sx-ways")`, 5000, "danh sách công cụ");
+        }
+        const row = `document.querySelector('.sx-way[data-tool="${k}"]')`, name = await ev(`${row}.querySelector("b").innerText`);
+        await click(row, name); await ready(600);
+        if (!name.startsWith(await ev(`document.querySelector(".sx-head h1")?.innerText ?? "-"`))) {
+          throw new Error(`bấm “${name}” nhưng công cụ đang mở không phải nó`);
+        }
+        await check(`speech-${k.replace(":", "-")}`);
+        if (await ev(`!!document.querySelector(".sx-opts")`)) {
+          await click(`document.querySelector(".sx-opts")`, "tùy chỉnh"); await ready();
+          await check(`speech-${k.replace(":", "-")}-tuy-chinh`); await esc(); await ready();
         }
       } catch (e) {
-        note(`${tag}/speech-${j + 1}`, "không chạy được bước: " + e.message.split("\n")[0]);
+        note(`${tag}/speech-${k}`, "không chạy được bước: " + e.message.split("\n")[0]);
         await esc().catch(() => {});
       }
     }

@@ -36,14 +36,16 @@ export function useMyVoices(enabled = true) {
 export const defaultVoice = (list: Voice[] | null) => list?.find((v) => v.langCode.startsWith("vi")) ?? list?.[0] ?? null;
 
 // ---- lịch sử sản phẩm ----
-export function useItems(kinds: string[], dep = 0) {
+/** Danh sách các bản thuộc những loại này. kinds rỗng: chưa cần nên chưa đọc. */
+export function useItems(kinds: string[]) {
   const [items, setItems] = useState<Item[] | null>(null);
   const key = kinds.join(",");
   useEffect(() => {
+    if (!key) return;
     let dead = false;
     api<{ items: Item[] }>(`items?kinds=${key}&limit=40`).then((j) => !dead && setItems(j.items)).catch(() => !dead && setItems([]));
     return () => { dead = true; };
-  }, [key, dep]);
+  }, [key]);
   return [items, setItems] as const;
 }
 

@@ -25,8 +25,8 @@ const plain = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(
 
 /** Độ dài của một bản. Dưới một giây thì ghi cả phần mười, để tiếng động ngắn không thành 0:00 hay 0:01. */
 export function Lasts({ it }: { it: Item }) {
-  const { sec } = useWave(it, secOfItem(it));
-  return <small className="num">{!sec ? "" : sec < 1 ? fmtClockOf(sec, sec, locale()) : fmtDur(sec)}</small>;
+  const box = useRef<HTMLElement>(null), { sec } = useWave(it, secOfItem(it), box);
+  return <small className="num" ref={box}>{!sec ? "" : sec < 1 ? fmtClockOf(sec, sec, locale()) : fmtDur(sec)}</small>;
 }
 function dayOf(t: number): string {
   const d = new Date(t), today = new Date(), last = new Date(Date.now() - 86_400_000);

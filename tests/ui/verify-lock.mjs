@@ -178,7 +178,7 @@ await part("5. Thành viên dùng đủ tính năng, máy chủ chưa có khóa 
   await size(t, 1440, 900);
   ok(await t.ev(`!document.querySelector(".nav-lock, .verify-banner")`), "không còn ổ khóa nào");
   await t.click(`document.querySelector('.sidebar [data-nav="speech"]')`);
-  ok(await t.until(`document.querySelector(".sx-page h1")?.innerText === "Speech chưa sẵn sàng"`), "Speech mở được, nói chưa sẵn sàng");
+  ok(await t.until(`document.querySelector(".sx-app h1")?.innerText === "Speech chưa sẵn sàng"`), "Speech mở được, nói chưa sẵn sàng");
   ok(await t.until(`document.body.innerText.includes("Đọc bằng giọng trình duyệt")`), "vẫn nghe được bằng giọng trình duyệt");
   await t.shot("5-speech");
   await size(t, 390, 844, true);
@@ -189,7 +189,7 @@ await part("5. Thành viên dùng đủ tính năng, máy chủ chưa có khóa 
   await t.ev(`location.href = "/?thang=1#v=speech"; 1`);
   await sleep(300);
   ok(await t.until(`document.readyState === "complete" && location.search === "?thang=1"
-    && document.querySelector(".sx-page h1")?.innerText === "Speech chưa sẵn sàng"`, 20_000), "mở thẳng #v=speech cũng vậy");
+    && document.querySelector(".sx-app h1")?.innerText === "Speech chưa sẵn sàng"`, 20_000), "mở thẳng #v=speech cũng vậy");
   await t.load();
   await WAYS["dán"](t);
   ok(await t.until(`document.querySelectorAll(".composer .ft").length === 1`), "dán tệp như thường");

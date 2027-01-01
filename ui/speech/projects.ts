@@ -1,12 +1,12 @@
 "use client";
-// Podcast, Sách nói và Nhúng web chạy lâu ở ElevenLabs: danh sách của một loại, dự án đang mở, và hỏi lại tới khi xong.
-import { useState } from "react";
+// Podcast, Sách nói và Nhúng web chạy lâu ở ElevenLabs: dự án đang mở, và hỏi lại tới khi xong.
+import { useEffect, useState } from "react";
 import { tr } from "../i18n";
 import { useApp } from "../store";
 import { userScope } from "../userscope";
-import { del, itemTitle, running, useItems, usePoll, type Item } from "./client";
+import { del, itemTitle, running, usePoll, type Item } from "./client";
 import type { Lane } from "./deck";
-import { itemLane } from "./made";
+import { itemLane, readItem } from "./made";
 import { useGift } from "./place";
 import { player } from "./player";
 
@@ -15,22 +15,24 @@ const NATIVE_EVERY = 12_000;
 // Rời công cụ rồi quay lại vẫn ở dự án đang làm.
 const last = new Map<string, string>();
 export function useProjects(kind: Kind, say: (m: string) => void) {
-  const app = useApp(), key = `${userScope()}:${kind}`, [items, setItems] = useItems([kind]);
+  const app = useApp(), key = `${userScope()}:${kind}`, [items, setItems] = useState<Item[] | null>(null);
   const [id, setId] = useState(() => last.get(key) ?? "");
   usePoll(items, setItems, kind === "native" ? "native" : "project", kind === "native" ? NATIVE_EVERY : undefined);
   const show = (to: string) => { last.set(key, to); setId(to); };
-  // Danh sách có thể đang tải dở khi mở một dự án: giữ riêng nó để trang không trống.
-  const [held, setHeld] = useState<Item | null>(null);
-  const open = (it: Item) => { setHeld(it); show(it.id); setItems((l) => l
-    && (l.some((x) => x.id === it.id) ? l : [it, ...l])); };
+  const open = (it: Item) => { show(it.id); setItems([it]); };
+  // Quay lại công cụ: đọc đúng dự án đang làm dở. Bản cũ nằm ở Đã tạo, trang này không đọc danh sách.
+  useEffect(() => {
+    const was = last.get(key);
+    if (was) readItem(was).then((j) => setItems((l) => l ?? [j.item])).catch((e: Error) =>
+      console.warn("[speech] chưa mở lại được dự án đang làm:", e.message));
+  }, [key]);
   useGift(kind, (g) => { if (g.item) open(g.item); });
-  const cur = items?.find((x) => x.id === id) ?? (held?.id === id ? held : null);
+  const cur = items?.find((x) => x.id === id) ?? null;
   const remove = (it: Item) => app.confirm("Xóa bản này?", "Bản này và tệp của nó sẽ bị xóa, không hoàn tác được.",
     "Xóa",
     () => del("items", it.id).then(() => {
       if (it.url && player.now().src === it.url) player.close();
-      setItems((l) => l?.filter((x) => x.id !== it.id) ?? null);
-      setHeld(null); show("");
+      setItems(null); show("");
     }).catch((e: Error) => say(e.message)));
   return { cur, open, close: () => show(""), remove };
 }

@@ -1,4 +1,4 @@
-// Khung Speech, phần không vẽ: tab của mỗi việc (tabs.ts), chỗ mở lại (place.ts), hội thoại (talk.ts).
+// Khung Speech, phần không vẽ: các công cụ và nhóm (tabs.ts), chỗ mở lại (place.ts), hội thoại (talk.ts).
 // Phần vẽ: tests/ui/speech-frame.mjs.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -15,27 +15,32 @@ test("gói không có quyền thì công cụ ẩn; chưa nối hoặc chưa bi�
   assert.deepEqual(keys(T.openTabs(plan({ features: feats("stt", "music") }))), ["stt", "stems", "music", "vmusic"]);
   for (const p of [null, plan({ connected: false })]) assert.equal(T.openTabs(p).length, T.TABS.length);
 });
-test("công cụ mới từ danh mục có tab riêng, mở đúng theo mã", () => {
+test("mọi công cụ thuộc đúng một nhóm có tên, hoặc nằm ở trang Giọng; khóa và tên không trùng", () => {
+  const groups = T.GROUPS.map((g) => g.k);
+  assert.deepEqual(T.TABS.filter((t) => !groups.includes(t.group) && t.group !== "voice"), []);
+  assert.equal(new Set(keys(T.TABS)).size, T.TABS.length);
+  assert.equal(new Set(T.TABS.map((t) => t.name)).size, T.TABS.length);
+  for (const t of T.TABS) assert.equal(T.pageOf(t.tool), t.group === "voice" ? "voices" : "tools");
+});
+test("công cụ mới từ danh mục có hàng riêng, mở đúng theo mã", () => {
   const tabs = T.openTabs(plan(), [{ id: "lips", name: "Khớp môi" }, { id: "check", name: "Nhận ra tiếng AI" }]);
   assert.equal(T.tabOf(tabs, "more", "check").name, "Nhận ra tiếng AI");
+  assert.equal(tabs.at(-1).group, "fix");
 });
-test("mục con lạ thì về tab đầu của công cụ; trang chính cũ là Văn bản", () => {
+test("mục con lạ hay bỏ trống thì mở công cụ mang tên đó; hai trang danh sách không là công cụ nào", () => {
   assert.equal(T.tabOf(T.TABS, "stt", "align").k, "align");
   assert.equal(T.tabOf(T.TABS, "stt", "khong-co").k, "stt");
-  assert.equal(T.tabOf(T.TABS, "home").k, "tts");
+  assert.equal(T.tabOf(T.TABS, "music").k, "music");
+  assert.equal(T.tabOf(T.TABS, "studio").k, "podcast");
+  assert.equal(T.tabOf(T.TABS, "home"), undefined);
+  assert.deepEqual(["home", "made", "voices", "create"].map(T.pageOf), ["tools", "made", "voices", "voices"]);
 });
-test("quá năm công cụ thì bốn tên và Thêm; công cụ đang mở luôn đứng trong hàng", () => {
-  const six = ["a", "b", "c", "d", "e", "f"].map((k) => ({ k }));
-  assert.deepEqual(keys(T.split(six, "a", false).rest), ["e", "f"]);
-  const far = T.split(six, "f", false);
-  assert.deepEqual([keys(far.head), keys(far.rest)], [["a", "b", "c", "f"], ["d", "e"]]);
-  assert.deepEqual([T.split(six.slice(0, 5), "a", false).rest, T.split(six, "a", true).rest], [[], []]);
-});
-test("bấm lại một việc thì mở công cụ lần trước ở việc đó, không còn thì công cụ đầu", () => {
-  assert.equal(P.doorOf(T.TABS, "edit").k, "changer");
-  P.visit(T.TABS.find((t) => t.k === "dub"));
-  assert.equal(P.doorOf(T.TABS, "edit").k, "dub");
-  assert.equal(P.doorOf(T.TABS.filter((t) => t.k !== "dub"), "edit").k, "changer");
+test("từ Đã tạo hay Giọng về Công cụ: đúng công cụ đang làm dở; mở danh sách thì thôi nhớ", () => {
+  assert.equal(P.doorOf().tool, "home");
+  P.visit("studio", "book"); P.visit("made"); P.visit("voices", "lib"); P.visit("changes");
+  assert.deepEqual(P.doorOf(), { tool: "studio", sub: "book" });
+  P.visit("home");
+  assert.equal(P.doorOf().tool, "home");
 });
 
 const v = (id) => K.voiceNamed(id, id.toUpperCase());

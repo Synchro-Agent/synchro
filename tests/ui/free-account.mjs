@@ -68,7 +68,7 @@ async function beforeVerify() {
     await n.admin("PATCH", `/api/admin/users/${row.id}`, { action: "mark_verified" });
     await c.P("Page.navigate", { url: "about:blank" });
     await c.P("Page.navigate", { url: `${B}/#v=speech` });
-    ok(await c.until(`!!document.querySelector(".sx-verbs") && !document.querySelector(".nav-lock")`, 40_000),
+    ok(await c.until(`!!document.querySelector(".sx-ways") && !document.querySelector(".nav-lock")`, 40_000),
       "xác minh xong: Speech mở được, không còn ổ khóa");
     await c.shot("t0-xong");
     ok(!c.logs.length, "trang không có lỗi script", c.logs);
