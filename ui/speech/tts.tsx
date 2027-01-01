@@ -269,22 +269,23 @@ export function TTS({ say, sub, setSub, go, voice, setVoice }: ToolProps) {
       : has && !m.model?.cost ? tr("Chưa rõ giá. Trừ theo số ElevenLabs báo khi xong.") : undefined };
 
   const out = leftOf(plan) === 0, readWith = browser.on ? trc("Dừng", "Speech") : tr("Giọng trình duyệt");
+  // Điện thoại có ba nút trên một hàng: chữ ngắn lại, không nút nào chỉ còn biểu tượng.
   const foot = <>
     {!has && <Samples onSample={sample} />}
     {can?.tags && <MenuButton width={340} pad label={trc("Thêm cảm xúc", "Speech")}
       sheet={phone && trc("Thêm cảm xúc", "Speech")}
       menu={(close) => <Tags onPick={(t) => { close(); requestAnimationFrame(() => tag(t)); }} />}>
-      <PhIcon ph="smiley" />{(!phone || has) && <span>{trc("Thêm cảm xúc", "Speech")}</span>}</MenuButton>}
+      <PhIcon ph="smiley" />
+      <span>{phone ? trc("Cảm xúc", "Speech") : trc("Thêm cảm xúc", "Speech")}</span></MenuButton>}
     {canTalk && <button type="button" className="sx-tb" onClick={talk ? toOne : toTalk}>
       <PhIcon ph={talk ? "user" : "chats-circle"} />
-      <span>{talk ? "Về một giọng" : "Thêm người nói"}</span></button>}
+      <span>{talk ? "Về một giọng" : phone ? "Thêm người" : "Thêm người nói"}</span></button>}
     <span className="grow" />
     {out && has && <button type="button" className="sx-tb" aria-label={phone ? readWith : undefined}
       onClick={() => browser.read(talk ? lines.map((l) => l.text).join("\n") : text)}>
       <PhIcon ph={browser.on ? "stop" : "speaker-simple-high"} />{!phone && <span>{readWith}</span>}</button>}
     {has && !phone && <span className="mut num">{out ? fmtNum(chars) : `${fmtNum(chars)} / ${fmtNum(max)}`}</span>}
-    {has && <button type="button" className="sx-tb" aria-label={trc("Xóa hết", "Speech")} onClick={clear}>{phone
-      ? <PhIcon ph="trash" /> : trc("Xóa hết", "Speech")}</button>}
+    {has && <button type="button" className="sx-tb" onClick={clear}>{trc("Xóa hết", "Speech")}</button>}
   </>;
   const tones: [number, string][] = [[0, trc("Biểu cảm", "Speech")], [50, trc("Tự nhiên", "Speech")],
     [100, trc("Đều giọng", "Speech")]];

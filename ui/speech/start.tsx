@@ -34,7 +34,7 @@ export function guess(text: string): Guess[] {
       { tool: "studio", sub: "podcast", to: "podcast", feat: "podcast", name: trc("Làm podcast", "Speech") }];
   }
   if (t.length < 120 && /^(nhạc|bài hát|lo-?fi|music|song)(\s|$)/i.test(t)) {
-    return [{ tool: "music", sub: "gen", to: "music", feat: "music", name: "Sáng tác nhạc" }];
+    return [{ tool: "music", sub: "gen", to: "music", feat: "music", name: trc("Tạo nhạc", "Speech") }];
   }
   if (t.length < 90 && /^(tiếng|âm thanh|sound of)\s/i.test(t) && !/^tiếng (việt|anh|nhật|hàn|trung|pháp)/i.test(t)) {
     return [{ tool: "sfx", to: "sfx", feat: "sfx", name: "Tạo tiếng động" }];

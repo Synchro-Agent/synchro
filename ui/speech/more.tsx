@@ -31,7 +31,7 @@ export function MoreTool({ sub, go, admin }: ToolProps) {
   const tool = found ?? (last?.id === sub ? last : null);
   if (tool) return <Form key={tool.id} tool={tool} off={!found} go={go} admin={!!admin} />;
   return <Screen page={<div className="sx-in">{ready ? <h2>Công cụ này vừa tắt.</h2>
-    : <p className="sx-live" role="status"><Spinner className="sx-spin" />Đang tải</p>}</div>} />;
+    : <p className="sx-live" role="status"><Spinner className="sx-spin" />Đang tải…</p>}</div>} />;
 }
 
 function Form({ tool, off, go, admin }: { tool: Tool; off: boolean } & Pick<ToolProps, "go" | "admin">) {

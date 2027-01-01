@@ -37,7 +37,8 @@ export function ToolList({ tabs, onOpen }: { tabs: Tab[]; onOpen: (t: Tab) => vo
               return <button key={t.k} type="button" className="sx-way" data-tool={t.k} onClick={() => onOpen(t)}>
                 <PhIcon ph={t.icon} size={22} />
                 <span><b><span className="cut" data-notr={made}>{nameOf(t)}</span><Mark of={{ isNew: t.isNew }} /></b>
-                  <small className="cut" data-notr={made}>{made ? t.about : tr(t.about)}</small></span></button>;
+                  <small className={made ? "two" : "cut"} data-notr={made}>{made ? t.about : tr(t.about)}</small>
+                </span></button>;
             })}</section>;
         })}</div>)}
       </div>

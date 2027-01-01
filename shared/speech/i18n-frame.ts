@@ -173,6 +173,7 @@ export const FRAME_VI2EN: Record<string, string> = {
     "Xóa {n} bản đã chọn?": "Delete the {n} selected item?|Delete the {n} selected items?",
   "Đã xóa {n} bản": "{n} item deleted|{n} items deleted", "Tìm theo chữ, giọng": "Search text or voice",
   "Chưa đọc được danh sách.": "Could not load the list.", "Không có bản nào khớp.": "Nothing matches.",
+  "Chưa có giọng nào của bạn.": "You have no voices yet.", "Thêm người": "Add speaker",
   "Thứ bạn tạo sẽ nằm ở đây.": "What you make will appear here.", "{n} bản đã chọn": "{n} selected",
 
   // Văn bản

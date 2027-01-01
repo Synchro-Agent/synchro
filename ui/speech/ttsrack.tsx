@@ -71,7 +71,7 @@ export function DictRow({ of: { all, sel, setSel }, onEdit }: { of: ReturnType<t
   return (
     <Row id="dict" label={trc("Tên riêng", "Speech")}
       value={sel.length ? <span data-notr>{sel.map((d) => d.name).join(", ")}</span> : trc("Không", "Speech")}>
-      {all === null && <p className="sx-live" role="status"><Spinner className="sx-spin" />Đang tải</p>}
+      {all === null && <p className="sx-live" role="status"><Spinner className="sx-spin" />Đang tải…</p>}
       {all?.length === 0 && <p className="sx-p">Dạy AI đọc đúng tên riêng, chữ viết tắt.</p>}
       {all?.map((d) => {
         const on = sel.some((x) => x.id === d.id);

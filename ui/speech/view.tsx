@@ -182,8 +182,8 @@ export function SpeechView({ say, tool: raw, setTool, sideOpen, onSide, workbar,
   const page = none ? <NotConnected admin={admin} /> : file ? <Dropped file={file} go={go} />
     : tool === "home" ? <ToolList tabs={tabs} onOpen={enter} />
       : tool === "made" ? <Created jobs={jobs} say={say} onOpen={openItem} onPick={() => go("home")} />
-        : off ? <Screen page={<In><h2>Gói này chưa có công cụ này</h2>
-          <p className="sx-lead">Nâng gói ở ElevenLabs thì công cụ tự hiện lại ở đây.</p></In>} />
+        : off ? <Screen page={<In className="mid"><h2>Gói này chưa có công cụ này</h2>
+          <p>Nâng gói ở ElevenLabs thì công cụ tự hiện lại ở đây.</p></In>} />
           : <Tool key={tab.k} tab={tab} p={p} />;
 
   // ---- hàng trên ----

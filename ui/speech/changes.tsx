@@ -91,7 +91,7 @@ export function ChangesTool({ say }: ToolProps) {
     <div className="sx-in">
       {err && <p className="sx-err" role="alert"><span>{err}</span>
         <button type="button" className="sx-btn sm" onClick={load}>Thử lại</button></p>}
-      {!d && !err && <p className="sx-live" role="status"><Spinner className="sx-spin" />Đang tải</p>}
+      {!d && !err && <p className="sx-live" role="status"><Spinner className="sx-spin" />Đang tải…</p>}
       {!!d?.tools.length && <><h2>Công cụ mới</h2><div className="sx-fl">{d.tools.map(tool)}</div></>}
       {days.map(([day, l]) => (
         <section key={day}><h2 className="sx-gap">{day}</h2>

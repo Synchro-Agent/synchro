@@ -175,14 +175,14 @@ export function Created({ jobs, say, onOpen, onPick }: {
         <span className="grow" />
         {!!items?.length && <button type="button" className="sx-tb" aria-label={pick ? "Xong"
           : trc("Chọn nhiều", "Speech")} onClick={() => setPick(pick ? null : new Set())}>
-          {pick ? "Xong" : phone ? <PhIcon ph="list-checks" /> : trc("Chọn nhiều", "Speech")}</button>}</div>}
+          {pick ? "Xong" : phone ? "Chọn" : trc("Chọn nhiều", "Speech")}</button>}</div>}
       {empty ? <div className="sx-none"><p>{tr("Bản bạn tạo sẽ nằm ở đây.")}</p>
         <button type="button" className="sx-btn" onClick={onPick}>{tr("Chọn một công cụ")}</button></div>
         : <section className="sx-card sx-list" aria-label={trc("Đã tạo", "Speech")}>
           <div className="sx-lst">
             {live.length > 0 && <div><h2>{trc("Đang làm", "Speech")}</h2>
               {live.map((it) => <Running key={it.id} it={it} onClick={() => onOpen(it)} />)}</div>}
-            {items === null && <p className="sx-live pad" role="status"><Spinner className="sx-spin" />Đang tải</p>}
+            {items === null && <p className="sx-live pad" role="status"><Spinner className="sx-spin" />Đang tải…</p>}
             {bad && <p className="sx-p pad">{tr("Chưa đọc được danh sách.")}{" "}
               <button type="button" className="sx-lk" onClick={() => void load()}>Thử lại</button></p>}
             {blank && <p className="sx-p pad">Không có bản nào khớp.</p>}
