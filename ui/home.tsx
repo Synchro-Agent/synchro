@@ -2241,7 +2241,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     patch(id, (m) => [...m, { role: "user", text: `${trc("Tự chỉnh", "artifact")} “${a.title}”`, time: now },
       { role: "ai", text: ai, done: true, time: now }]);
     setArtSel({ chat: id, ident: a.ident, v: 0, follow: true });
-    setTimeout(() => afterArtifacts(id, ai), 0);
+    setTimeout(() => afterArtifacts(id, ai, "", "", true), 0);
   };
   // Tự đặt tên đoạn chat theo nội dung (như Claude): sau câu trả lời đầu tiên; tin đầu chỉ là lời chào thì đặt lại sau tin thứ ba.
   // Người dùng đã tự đổi tên thì giữ nguyên; force: người dùng bấm "Đặt tên tự động".
