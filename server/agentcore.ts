@@ -1,6 +1,7 @@
 // Agent lập trình của Synchro Code: vòng lặp model + công cụ chạy trong workspace (container) của người dùng.
 // Mỗi bước gửi sự kiện (văn bản, công cụ, kết quả, danh sách việc, mở pane) về trình duyệt theo thời gian thực.
 import "server-only";
+import { randomUUID } from "node:crypto";
 import { cleanPath, exec, fsop, WORK } from "./workspace";
 import { runSkillTool, skillTools } from "./skillruntime";
 import type { Skill } from "./skillstore";
@@ -65,7 +66,8 @@ export type ExtraTool = {
   run: (input: Record<string, unknown>, x?: { cancel?: AbortSignal }) =>
     Promise<Omit<Out, "summary" | "url"> & { summary?: string }>;
 };
-type Ctx = { u: string; d: string; emit: Emit; skills: Skill[]; libs?: SkillLibs; scripts: boolean; usedSkills: string[]; opened: Set<Pane>; bctx?: BrowserCtx; extra?: ExtraTool[]; taint?: Taint };
+type Ctx = { u: string; d: string; emit: Emit; skills: Skill[]; libs?: SkillLibs; scripts: boolean; usedSkills: string[]; opened: Set<Pane>; bctx?: BrowserCtx; extra?: ExtraTool[]; taint?: Taint;
+  signal?: AbortSignal };
 /** Thư viện chứa từng skill: tìm được trong đúng một thư viện. */
 type SkillLibs = Record<string, { key: string }[]>;
 /** Lượt vừa đọc nội dung bên ngoài (skill chưa kiểm chứng, tìm web của CLI): các việc nguy hiểm sau đó phải hỏi. */
@@ -89,6 +91,16 @@ const open = (c: Ctx, pane: Pane, extra: Partial<Extract<AgentEvent, { t: "ui" }
   c.emit({ t: "ui", open: pane, ...extra });
 };
 
+/** Người dùng bấm Dừng khi lệnh đang chạy: tắt cả cây tiến trình của lệnh đó. Chỉ ngừng chờ thì lệnh còn sửa tệp của
+ *  phiên thêm nhiều phút. Lệnh chạy nền (background) là thứ người dùng muốn giữ nên không đụng tới. */
+const STOP_SH = 'f="$HOME/.synchro/$SYN_RUN"; for i in 1 2 3 4 5; do [ -s "$f" ] && break; sleep .2; done; '
+  + 't() { local c; for c in $(pgrep -P "$1"); do t "$c"; done; echo "$1"; }; '
+  + 'p=$(cat "$f" 2>/dev/null); [ -n "$p" ] || exit 0; l=$(t "$p"); kill -TERM $l 2>/dev/null; sleep 1; '
+  + 'kill -KILL $l 2>/dev/null; rm -f "$f"';
+const stopCommand = (c: Ctx, run: string) =>
+  exec(c.u, c.d, { cmd: STOP_SH, env: { SYN_RUN: run }, timeout: 10 })
+    .catch((e: Error) => console.warn("[agent] không tắt được lệnh sau khi Dừng:", e.message));
+
 async function runTool(c: Ctx, name: string, a: Record<string, unknown>): Promise<Out> {
   const s = (k: string) => (typeof a[k] === "string" ? (a[k] as string) : "");
   switch (name) {
@@ -110,9 +122,14 @@ async function runTool(c: Ctx, name: string, a: Record<string, unknown>): Promis
       const bg = a.background === true;
       const script = bg
         ? `${head}; f="$HOME/.synchro/bg-$(date +%s%N).log"; setsid nohup bash -lc "$SYN_CMD" > "$f" 2>&1 < /dev/null & pid=$!; sleep 3; echo "[chạy nền · PID $pid · log: $f]"; tail -n 40 "$f"; tail -n 40 "$f" >> ${log}`
-        : `${head}; set -o pipefail; eval "$SYN_CMD" 2>&1 | tee -a ${log}`;
+        : `echo $$ > "$HOME/.synchro/$SYN_RUN"; ${head}; set -o pipefail; eval "$SYN_CMD" 2>&1 | tee -a ${log}; `
+          + `SYN_RC=$?; rm -f "$HOME/.synchro/$SYN_RUN"; exit $SYN_RC`;
       const timeout = Math.max(5, Math.min(Number(a.timeout) || 120, 600));
-      const r = await exec(c.u, c.d, { cmd: script, env: { SYN_CMD: cmd, SYN_BG: bg ? "  (chạy nền)" : "" }, timeout: bg ? 30 : timeout });
+      const run = `run-${randomUUID()}`, stop = () => void stopCommand(c, run);
+      if (!bg) c.signal?.addEventListener("abort", stop, { once: true });
+      const r = await exec(c.u, c.d, { cmd: script, timeout: bg ? 30 : timeout,
+        env: { SYN_CMD: cmd, SYN_BG: bg ? "  (chạy nền)" : "", SYN_RUN: run } })
+        .finally(() => c.signal?.removeEventListener("abort", stop));
       const out = clip((r.out + (r.err ? (r.out ? "\n" : "") + r.err : "")).replace(/\x1b\[[0-9;?]*[A-Za-z]/g, ""));
       const note = r.code === 124 ? `\n[Hết thời gian ${timeout}s, lệnh đã bị dừng. Dùng background=true cho tiến trình chạy lâu.]` : "";
       return { content: `${out || "(không có đầu ra)"}${note}\n[exit ${r.code}]`, is_error: r.code !== 0, summary: one(cmd), output: `$ ${cmd}\n${out}${note}` };
@@ -476,7 +493,8 @@ function followup(msgs: unknown[], text: string) {
 const CUT_CALL = "Lời gọi công cụ này bị cắt giữa chừng vì câu trả lời chạm giới hạn độ dài đầu ra, nên chưa chạy và không "
   + "có gì thay đổi. Chia nhỏ việc: ghi tệp dài thành nhiều phần, mỗi lần một phần (write_file rồi edit_file).";
 export async function runAgent(o: { adapter: Adapter; messages: unknown[]; u: string; d: string; skills: Skill[]; libs?: SkillLibs; scripts: boolean; emit: Emit; signal: AbortSignal; inbox?: () => string[]; gate?: Gate; bctx?: BrowserCtx; extra?: ExtraTool[]; maxSteps?: number; taint?: Taint }) {
-  const c: Ctx = { u: o.u, d: o.d, emit: o.emit, skills: o.skills, libs: o.libs, scripts: o.scripts, usedSkills: [], opened: new Set(), bctx: o.bctx, extra: o.extra, taint: o.taint };
+  const c: Ctx = { u: o.u, d: o.d, emit: o.emit, skills: o.skills, libs: o.libs, scripts: o.scripts, usedSkills: [], opened: new Set(), bctx: o.bctx, extra: o.extra, taint: o.taint,
+    signal: o.signal };
   const msgs = [...o.messages];
   const max = o.maxSteps ?? AGENT_MAX_STEPS;
   let text = "", nudged = 0, acted = false;
@@ -563,7 +581,8 @@ export async function runPlanAgent(o: {
   /** CLI được dùng công cụ tìm web sẵn có của nó. */
   web?: boolean;
 }) {
-  const c: Ctx = { u: o.u, d: o.d, emit: o.emit, skills: o.skills, libs: o.libs, scripts: o.scripts, usedSkills: [], opened: new Set(), bctx: o.bctx, extra: o.extra, taint: o.taint };
+  const c: Ctx = { u: o.u, d: o.d, emit: o.emit, skills: o.skills, libs: o.libs, scripts: o.scripts, usedSkills: [], opened: new Set(), bctx: o.bctx, extra: o.extra, taint: o.taint,
+    signal: o.signal };
   const cli = subCli(o.model)!;
   let pending = "", n = 0;
   // Lời dẫn trước mỗi nhóm công cụ: hiện thành một đoạn chữ riêng như vòng lặp khóa API.
