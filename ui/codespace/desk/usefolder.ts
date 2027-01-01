@@ -78,7 +78,6 @@ export function useFolder({ sid, used, busy, create, say }: {
     const old = id === sid ? away ?? (folder && hereRow(folder)) : null;
     if (old && old.id !== c.id) await disconnectFolder(`code-${id}`, old);
     if (id !== sid) create(id, c.name);
-    say(tf("Phiên làm việc trong thư mục {name}", { name: c.name }));
   }, "Chưa mở được thư mục, hãy thử lại");
   const cut = () => act(async () => {
     if (!chat || !folder) return;

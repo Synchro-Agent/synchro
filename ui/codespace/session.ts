@@ -44,6 +44,7 @@ import { getCodeTeam } from "./teampref";
 import { pickBody, pickSys, type Pick } from "./powers/picks";
 import { asProj, type ProjRef } from "./powers/projects";
 import { teamRow } from "./powers/workflow";
+import { sayUnseen } from "./sight";
 
 export type CNode = {
   id: number; parent: number; user: string; hid?: string; atts: Att[]; files?: Sent[]; ai: string;
@@ -74,6 +75,8 @@ type Opts = {
 
 // Lượt đã lưu mà chưa xong: coi là xong để hiện, nhưng nhớ lại để hỏi máy chủ phần còn thiếu.
 const settle = (n: CNode): CNode => (n.auto && !n.done ? n : closeFolded({ ...n, done: true }));
+// Thẻ đang đợi người dùng duyệt hay chọn.
+const CARD = '[data-testid="interaction-takeover-card"]';
 const PERM_DRAFT = "codePerm", PROJ_DRAFT = "codeProject";
 
 /** Phiên mới vừa có mã (tin đầu tiên, Terminal, thư mục trên máy): quyền và dự án đã chọn trước đó theo sang phiên. */
@@ -208,10 +211,10 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi, onMac 
     if (e.t === "ask" || e.t === "question" || e.t === "asked" || e.t === "answered") teamTold.current = "";
     if (e.t === "ask") {
       metaRef.current(s, { running: true, state: "blocked", reason: `Chờ bạn duyệt: ${e.title}` });
-      if (!old) say(tr("Synchro đang chờ bạn duyệt"));
+      if (!old) sayUnseen(CARD, () => say(tr("Synchro đang chờ bạn duyệt")));
     } else if (e.t === "question") {
       metaRef.current(s, { running: true, state: "blocked", reason: `Hỏi bạn: ${e.qs[0]?.q ?? ""}` });
-      if (!old) say(tr("Synchro cần bạn chọn"));
+      if (!old) sayUnseen(CARD, () => say(tr("Synchro cần bạn chọn")));
     } else if (e.t === "asked" || e.t === "answered") metaRef.current(s, { running: true, state: null, reason: null });
     // Chưa biết chế độ thật thì không ghi chế độ đang đoán thành lựa chọn của phiên: lượt sau hỏi lại lệnh đó.
     else if (e.t === "perm") { if (permSure.current) setPerm({ ...permRef.current, allow: e.allow }); }
@@ -602,7 +605,7 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi, onMac 
       id: Date.now() + Math.random(), text: redact(text.trim()).text, mode: "later", hid: o.hid, atts: o.atts,
       files: o.files, strict: o.strict, picks: o.picks,
     }]);
-    say(tr("Đã xếp vào hàng chờ, gửi khi lượt này xong"));
+    sayUnseen(".cs-queue", () => say(tr("Đã xếp vào hàng chờ, gửi khi lượt này xong")));
     return true;
   };
   /** Con của một lượt (các nhánh của cùng một chỗ trong hội thoại), theo thứ tự tạo. */

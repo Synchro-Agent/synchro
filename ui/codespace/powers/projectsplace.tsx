@@ -39,7 +39,6 @@ export function ProjectsPlace({ id, ...p }: Props & { id?: number }) {
       await deleteProjects(ids);
       if (c.project && ids.includes(c.project.id)) c.setProject(null);
       if (id && ids.includes(id)) openPlace("projects");
-      c.say(gone.length > 1 ? tf("Đã xóa {n} dự án", { n: gone.length }) : tr("Đã xóa dự án"));
     } catch (e) { oops(c)(e); }
   };
   return <>
@@ -104,7 +103,7 @@ function One({ c, close, id, edit, del }: Props & {
         if (c.sid === null) c.setProject(ref); else { startInProject(ref); c.go(null); }
       }}><I.Plus size={15} />{tr("Phiên mới trong dự án")}</button>
       {c.sid !== null && <button type="button" className="btn" data-testid="cs-proj-use" disabled={mine}
-        onClick={() => { c.setProject(ref); close(); c.say(tf("Phiên này dùng dự án {name}", { name: p.name })); }}>
+        onClick={() => { c.setProject(ref); close(); }}>
         {mine ? tr("Phiên đang mở thuộc dự án này") : tr("Dùng cho phiên đang mở")}</button>}
     </div>} />;
 }

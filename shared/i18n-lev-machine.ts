@@ -11,8 +11,6 @@ export const LEV_MACHINE_VI2EN: Record<string, string> = {
   "Dùng Chrome của bạn trước, đọc trang web xong không hỏi lại.":
     "Uses your Chrome first and doesn't ask again after reading web pages.",
   "Ứng dụng và màn hình cần Synchro trên máy Mac.": "Apps and the screen need Synchro on a Mac.",
-  "Đã bật Toàn quyền trên máy này": "Full control is on for this Mac",
-  "Đã bỏ Toàn quyền trên máy này": "Full control is off for this Mac",
   "Toàn quyền trên máy này": "Full control on this Mac",
   "Bỏ toàn quyền trên máy này": "Turn off full control on this Mac",
   "Levitate dùng tệp, lệnh, ứng dụng, màn hình và Chrome của bạn, gần như không hỏi.":

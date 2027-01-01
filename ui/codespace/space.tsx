@@ -481,7 +481,7 @@ function Space({ me }: { me: BootData["user"] }) {
   const composer = (home: boolean) => (
     <Composer s={s} model={model} setModel={setModel} bypass={bypass} say={say} home={home} sid={sid}
       seed={seed} onSeeded={() => setSeed(undefined)} onModK={() => kRef.current?.() ?? false}
-      onNew={() => { go(null); say(tr("Đã tạo phiên mới")); }} onGuide={() => setOverlay("guide")}
+      onNew={() => go(null)} onGuide={() => setOverlay("guide")}
       onSettings={() => openSettings()} pal={pal} agentScripts={agentScripts}
       can={(f) => me?.perms.features[f] !== false} folder={macFolder}
       bar={<ContextBar c={ctx} w={w} used={hasPath} create={onCreate} />} />

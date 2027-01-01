@@ -17,9 +17,7 @@ export function PermTab({ cp, save, say }: {
   const full = (on: boolean) => {
     const api = desk()?.machine;
     if (!api) return;
-    (on ? api.askFull(null) : api.turnOff()).then((ok) => {
-      if (on ? ok : true) say(on ? tr("Đã bật Toàn quyền trên máy này") : tr("Đã bỏ Toàn quyền trên máy này"));
-    }, (e: unknown) => {
+    void (on ? api.askFull(null) : api.turnOff()).catch((e: unknown) => {
       console.warn("[code-space] đổi Toàn quyền của máy:", e);
       say(tr("Chưa đổi được, hãy thử lại"));
     });

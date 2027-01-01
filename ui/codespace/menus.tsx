@@ -151,8 +151,8 @@ export function PlusMenu({ onFiles, onUpload, onErr, mac, subs, ...picks }: {
 const modeIcon = (k: string, s = 14) => (k === "auto" ? <I.Flow size={s} /> : k === "plan" ? <I.Layers size={s} />
   : k === "debug" ? <I.Alert size={s} /> : <I.Code size={s} />);
 /** Chế độ làm việc: Tự động / Plan / Code / Debug. */
-export function ModeMenu({ mode, setMode, say, over }: {
-  mode: string; setMode: (m: string) => void; say: (m: string) => void; over?: RefObject<HTMLElement | null>;
+export function ModeMenu({ mode, setMode, over }: {
+  mode: string; setMode: (m: string) => void; over?: RefObject<HTMLElement | null>;
 }) {
   const m = useMenu();
   const cur = MODES.find((x) => x.k === mode) ?? MODES[0];
@@ -169,7 +169,7 @@ export function ModeMenu({ mode, setMode, say, over }: {
             {MODES.map((x) => (
               <Item key={x.k} icon={modeIcon(x.k, 15)} label={tr(x.label)} desc={tr(x.desc)} checked={mode === x.k}
                 testid={`cs-mode-${x.k}`}
-                onPick={() => { setMode(x.k); m.setOpen(false); say(`${tr("Chế độ")}: ${tr(x.short)}`); }} />
+                onPick={() => { setMode(x.k); m.setOpen(false); }} />
             ))}
           </div>
         </Popper>

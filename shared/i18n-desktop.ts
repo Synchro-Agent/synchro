@@ -58,7 +58,6 @@ export const DESK_VI2EN: Record<string, string> = {
   "Chọn lại thư mục": "Pick folder again",
   "{name} nằm trên máy Mac khác": "{name} is on another Mac",
   "Máy này mất quyền với {name}": "This Mac lost access to {name}",
-  "Phiên làm việc trong thư mục {name}": "This session now works in {name}",
   "Chưa mở được thư mục, hãy thử lại": "Couldn't open the folder. Please try again",
   "Đã ngắt thư mục. Lượt sau của phiên chạy trên đám mây":
     "Folder disconnected. The next turn runs in the cloud",

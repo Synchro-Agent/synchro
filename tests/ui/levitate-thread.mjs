@@ -313,9 +313,12 @@ try {
     { tool: "bash", args: { command: "sleep 6", description: "Chờ" } }]));
   await sendTurn(() => enter());
   await busy();
-  await until(`!!${tid("step-plan-chip")}`, 20000, "thẻ danh sách việc trên ô soạn");
-  const chip = await ev(`${tid("step-plan-chip")}.textContent`);
-  ok(chip.includes("1/3") && chip.includes("Sửa lỗi"), "thẻ ghi số việc xong và việc đang làm", chip);
+  const plan = `${lastTurn}?.querySelector('[data-testid="step-plan"]')`;
+  await until(`!!${plan}`, 20000, "thẻ danh sách việc trong lượt");
+  const card = await ev(`${plan}.textContent`);
+  ok(card.includes("1/3") && card.includes("Sửa lỗi"), "thẻ ghi số việc xong và việc đang làm", card);
+  await sleep(600);
+  ok(!(await has('[data-testid="step-plan-chip"]')), "thẻ ở trước mắt: ô soạn không lặp lại nó");
   ok(await ev(`${lastTurn}.querySelectorAll('[data-testid="step-plan-item"]').length === 3`),
     "danh sách đầy đủ trong lượt");
   ok(await ev(`!!${lastTurn}.querySelector('[data-testid="cs-status"]')`), "dòng trạng thái khi đang làm");

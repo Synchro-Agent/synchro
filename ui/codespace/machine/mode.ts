@@ -31,7 +31,6 @@ export function useMode({ sid, mode, setMode, say }: {
   const old = !!app && !app.machine;
   const full = !!mac?.full && !(low && sid === null);
   const shown: PermMode = full ? "full" : mode === "full" && (mac || old) ? "auto" : mode;
-  const said = (m: PermMode) => say(`${tr("Chế độ quyền")}: ${permName(m)}`);
   // Người dùng bỏ Toàn quyền ở chỗ khác (menu của app, cài đặt) khi lượt đang chạy: lượt này cũng phải siết lại ngay.
   const was = useRef({ chat, full });
   useEffect(() => {
@@ -42,19 +41,19 @@ export function useMode({ sid, mode, setMode, say }: {
   const pick = (m: PermMode) => {
     const api = desk()?.machine;
     if (m === "full" && old) return;
-    if (!mac || !api) { setMode(m); said(m); return; }
+    if (!mac || !api) { setMode(m); return; }
     if (m === "full") {
       if (full) return;
-      if (sid === null && mac.full) { setLowerNext(false); said(m); return; }
-      api.askFull(chat).then((ok) => { if (ok) { setLowerNext(false); said(m); } }, (e: unknown) => {
+      if (sid === null && mac.full) { setLowerNext(false); return; }
+      api.askFull(chat).then((ok) => { if (ok) setLowerNext(false); }, (e: unknown) => {
         console.warn("[code-space] xin Toàn quyền:", e);
         say(tr("Chưa đổi được, hãy thử lại"));
       });
       return;
     }
-    if (!full) { setMode(m); said(m); return; }
-    if (!chat) { setLowerNext(true); setMode(m); said(m); return; }
-    api.lower(chat).then(() => { setMode(m); said(m); }, (e: unknown) => {
+    if (!full) { setMode(m); return; }
+    if (!chat) { setLowerNext(true); setMode(m); return; }
+    api.lower(chat).then(() => setMode(m), (e: unknown) => {
       console.warn("[code-space] hạ mức quyền:", e);
       say(tr("Chưa đổi được, hãy thử lại"));
     });

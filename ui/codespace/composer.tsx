@@ -32,6 +32,7 @@ import { KeyNote } from "./solid/keynote";
 import type { CodeSession } from "./session";
 import { AttachRow, ErrorBox, UploadDialog, useAttach } from "./attach";
 import { useFootFit } from "./fit";
+import { useAway } from "./sight";
 import { ModelMenu } from "./modelmenu";
 import { PermMenu } from "./machine/permmenu";
 import {
@@ -116,10 +117,7 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
   // Connector, kỹ năng, ghi chú Brain chọn cho tin đang soạn: gửi thành trường riêng, không chỉ là chữ.
   const [picks, setPicks] = useState<Pick[]>([]);
   const toggle = (p: Pick) => setPicks((x) => togglePick(x, p));
-  const setProject = (p: ProjRef | null) => {
-    s.setProject(p);
-    say(p ? tf("Phiên này dùng dự án {name}", { name: p.name }) : tr("Phiên không còn thuộc dự án này"));
-  };
+  const setProject = (p: ProjRef | null) => s.setProject(p);
   const a = useAttach(say, (items) => s.addCtx(items.map((x) => ({ ...x, off: true }))));
   useEffect(() => { loadEncoder(); }, []);
   useEffect(() => { if (home) box.current?.focus(); }, [home]);
@@ -314,7 +312,7 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
     { t: tr("Xuất cuộc trò chuyện (.md)"), d: tr("Tải về toàn bộ hội thoại"), f: exportMd },
     ...MODES.map((x) => ({
       t: `${tr("Chuyển chế độ")}: ${tr(x.short)}`, d: tr(x.desc), k: `${x.k} ${x.short}`,
-      f: () => { s.setMode(x.k); say(`${tr("Chế độ")}: ${tr(x.short)}`); },
+      f: () => s.setMode(x.k),
     })),
     ...PRESETS.map((x) => ({
       t: `${trc("Đổi luật", "codeSpace")}: ${x.label}`, d: tr(x.rule),
@@ -340,7 +338,7 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
       void navigator.clipboard?.writeText(c).then(() => say(tr("Đã sao chép code block cuối cùng")),
         (x: unknown) => console.warn("[code-space] không chép được", x));
     } else if (mod && e.shiftKey && e.key === "Backspace") {
-      e.preventDefault(); a.clear(); say(tr("Đã xóa các tệp đính kèm"));
+      e.preventDefault(); a.clear();
     }
   };
   useEffect(() => {
@@ -355,6 +353,8 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
     id: lastN.id, total: lastN.plan.length, done: lastN.plan.filter((p) => p.status === "completed").length,
     now: lastN.plan.find((p) => p.status === "in_progress")?.content,
   } : null;
+  // Danh sách đầy đủ đang ở trước mắt thì ô soạn không lặp lại nó.
+  const planAway = useAway(busyPlan ? "cs-plan" + busyPlan.id : null);
   const name = codeSpaceName();
   // Không có gợi ý câu nhắn tiếp riêng của chủ nhà: việc đó là của Prompt Suggester trong Prism (cùng phím Tab).
   const hint = s.busy
@@ -383,8 +383,8 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
         {s.keyAsk && <KeyNote ask={s.keyAsk} onAnswer={(fill) => void s.answerKeys(fill)} />}
         <div className="surface-composer">
           <div className="surface-composer-card" ref={card}>
-            {busyPlan && (
-              // Danh sách việc của lượt đang chạy: bấm để tới danh sách đầy đủ trong lượt. Nằm trong thẻ ô soạn vì dải
+            {busyPlan && planAway && (
+              // Đã cuộn khỏi danh sách việc của lượt đang chạy: bấm để về lại đó. Nằm trong thẻ ô soạn vì dải
               // ngay trên thẻ là chỗ linh vật của Prism đứng, đặt ở đó thì chữ bị linh vật che.
               <button type="button" data-testid="step-plan-chip" className="cs-chip cs-plan-chip"
                 onClick={() => document.getElementById("cs-plan" + busyPlan.id)?.scrollIntoView({
@@ -395,10 +395,7 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
               </button>
             )}
             {errOpen && <ErrorBox onClose={() => setErrOpen(false)}
-              onAdd={(x) => {
-                a.setAtts((v) => [...v, { ...x, text: redact(x.text).text }]);
-                say(tr("Đã đính kèm log lỗi"));
-              }} />}
+              onAdd={(x) => a.setAtts((v) => [...v, { ...x, text: redact(x.text).text }])} />}
             <AttachRow a={a} say={say}
               onPill={(label, prompt) => { if (s.send(label, { ...a.take(), hid: prompt, picks })) clearAll(); }} />
             <PickChips picks={picks} onRemove={toggle} />
@@ -428,7 +425,7 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
               </div>
               {/* Con cuối của thanh: Prism chèn cụm số đo ngay trước nó, tức ngay sau tên model như ở chủ nhà gốc. */}
               <div className="cs-foot-r">
-                <ModeMenu mode={s.mode} setMode={s.setMode} say={say} over={card} />
+                <ModeMenu mode={s.mode} setMode={s.setMode} over={card} />
                 <PermMenu sid={sid} mode={s.perm.mode} allow={s.perm.allow} setMode={s.setPermMode}
                   resetAllow={s.resetAllow} bypass={bypass} say={say} over={card} />
                 <CtxRing use={use} ctx={s.ctx} setCtx={s.setCtx} tok={tok} cut={cut} onSummarize={summarize}

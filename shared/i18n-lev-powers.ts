@@ -73,8 +73,6 @@ export const LEV_POWERS_VI2EN: Record<string, string> = {
   "Đợi lượt này xong rồi hãy đổi thư mục.": "Wait for this turn to finish before you change the folder.",
   "Mở dự án": "Open project", "Thư mục trên máy": "Folder on this computer",
   "Bỏ khỏi dự án": "Remove from project",
-  "Phiên không còn thuộc dự án này": "The session no longer belongs to this project",
-  "Đã xóa {n} dự án": "Deleted {n} project|Deleted {n} projects",
   "Chưa tải được danh sách dự án.": "Could not load the projects.",
   "Xóa {n} dự án?": "Delete {n} project?|Delete {n} projects?",
   "Hướng dẫn, tệp và bộ nhớ của dự án sẽ bị xóa. Đoạn chat và phiên bên trong vẫn được giữ lại.":
@@ -82,7 +80,6 @@ export const LEV_POWERS_VI2EN: Record<string, string> = {
   "Chưa tải được dự án.": "Could not load the project.",
   "Dự án này đã bị xóa.": "This project has been deleted.",
   "Phiên mới trong dự án": "New session in this project",
-  "Phiên này dùng dự án {name}": "This session now uses the project {name}",
   "Phiên đang mở thuộc dự án này": "The open session is in this project",
   "Dùng cho phiên đang mở": "Use for the open session",
   "Chưa lưu được thay đổi. Hãy thử lại.": "The change could not be saved. Please try again.",

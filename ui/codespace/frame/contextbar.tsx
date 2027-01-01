@@ -44,9 +44,7 @@ export function useRepoChips({ c, w }: BarProps): { chips: Chip[]; dialogs: Reac
   const move = (b: string) => {
     setOpen("");
     const id = c.ensureSid();
-    gitOp(id, "branch", { name: b }).then((g) => {
-      w.setGitOf(id, g); c.say(tf("Đã chuyển sang nhánh {b}", { b }));
-    }, (e: unknown) => c.say((e as Error).message));
+    gitOp(id, "branch", { name: b }).then((g) => w.setGitOf(id, g), (e: unknown) => c.say((e as Error).message));
   };
   const acts = useGitActs({ sid: c.sid, git, onGit: w.setGitOf, say: c.say });
   // Bảng lệnh có đủ việc GitHub; việc cần repo chỉ hiện khi phiên đã có repo.
