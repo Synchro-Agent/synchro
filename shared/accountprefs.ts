@@ -51,8 +51,8 @@ export type PrefWrite = { v: unknown; age: number | null };
 
 /**
  * Chạy trong trang trước lần vẽ đầu: màu và ngôn ngữ vừa đổi ở máy khác hiện đúng ngay, không nháy màu cũ rồi mới đổi.
- * Lựa chọn đổi ở máy này mà chưa gửi được thì giữ nguyên. Hàm không dùng gì ở ngoài vì mã của nó được chép vào
- * <script>. "prefOwner" và "u:<uid>:prefSync" là sổ của ui/prefsync.ts.
+ * Lựa chọn đổi ở máy này mà chưa gửi được thì giữ nguyên. Hàm này và hàm dưới không dùng gì ở ngoài vì mã của
+ * chúng được chép vào <script>. "prefOwner" và "u:<uid>:prefSync" là sổ của ui/prefsync.ts.
  */
 function paint(uid: string, t: number, items: Record<string, string>) {
   try {
@@ -73,11 +73,37 @@ function paint(uid: string, t: number, items: Record<string, string>) {
     }
   } catch (e) { console.warn("[prefs]", e); }
 }
-/** Mã của lệnh trên cho một tài khoản; rỗng khi tài khoản chưa chọn màu hay ngôn ngữ nào. */
-export function paintScript(snap: PrefSnap | null | undefined): string {
+/**
+ * Trang đặt lựa chọn của tài khoản trong một thẻ dữ liệu ở đầu <body>; đoạn này nằm ở <head> và đọc thẻ đó ngay khi nó
+ * vào trang. Một <script> chạy ngay trong <body> thì không kịp: nó phải chờ các tệp CSS, và trình duyệt có lúc vẽ nền
+ * trước khi tới lượt nó, nền cũ hiện ra rồi mờ dần sang nền mới.
+ */
+function watch(id: string, draw: typeof paint) {
+  let done = false;
+  const look = () => {
+    const el = done ? null : document.getElementById(id);
+    if (!el) return;
+    let a: Parameters<typeof paint>;
+    try { a = JSON.parse(el.textContent || ""); } catch (e) {
+      // Mạng chậm: thẻ đã có mà chữ bên trong chưa tới đủ, lần sau đọc lại. Trang tải xong mà vẫn vậy thì mới là hỏng.
+      if (document.readyState !== "loading") console.warn("[prefs]", e);
+      return;
+    }
+    done = true;
+    seen.disconnect();
+    draw(a[0], a[1], a[2]);
+  };
+  const seen = new MutationObserver(look);
+  seen.observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+  document.addEventListener("DOMContentLoaded", () => { look(); seen.disconnect(); });
+}
+export const PAINT_ID = "account-look";
+/** Mã đặt ở <head> của mọi trang. */
+export const PAINT_BOOT = `(${watch.toString()})("${PAINT_ID}",${paint.toString()})`;
+/** Chữ của thẻ dữ liệu cho một tài khoản; rỗng khi tài khoản chưa chọn màu hay ngôn ngữ nào. */
+export function paintData(snap: PrefSnap | null | undefined): string {
   if (!snap) return "";
   const items = Object.fromEntries(["theme", "uilang"].filter((k) => prefOk(k, snap.items[k]))
     .map((k) => [k, snap.items[k]]));
-  if (!Object.keys(items).length) return "";
-  return `(${paint.toString()})(${JSON.stringify(snap.uid)},${snap.t},${JSON.stringify(items)})`;
+  return Object.keys(items).length ? JSON.stringify([snap.uid, snap.t, items]) : "";
 }

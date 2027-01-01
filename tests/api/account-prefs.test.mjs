@@ -227,17 +227,28 @@ try {
 
   console.log("8. Lệnh vẽ trước khi trang chạy");
   {
-    const run = (code, store, dark = false) => {
+    // Trang tới từng mẩu: chưa có thẻ dữ liệu, có thẻ mà thiếu chữ, rồi đủ. Mỗi mẩu trình duyệt báo cho đoạn ở <head>.
+    const run = (data, store, dark = false) => {
+      let el = null, tell = null, ready = null;
       const m = new Map(Object.entries(store)), html = { dataset: { theme: "light" }, lang: "" };
-      vm.runInNewContext(code, { console, JSON, document: { documentElement: html },
+      vm.runInNewContext(AP.PAINT_BOOT, { console, JSON, document: { documentElement: html, readyState: "loading",
+        getElementById: (id) => (id === AP.PAINT_ID ? el : null), addEventListener: (_, f) => { ready = f; } },
+      MutationObserver: class { constructor(f) { tell = f; } observe() {} disconnect() { tell = null; } },
         matchMedia: () => ({ matches: dark }),
         localStorage: { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) } });
-      return { theme: html.dataset.theme, lang: html.lang, m };
+      for (const textContent of [null, data.slice(0, 9), data]) {
+        el = textContent === null ? null : { textContent };
+        tell?.();
+      }
+      const early = html.dataset.theme;
+      ready();
+      return { early, theme: html.dataset.theme, lang: html.lang, m };
     };
-    const code = AP.paintScript({ uid: "U", t: 10, items: { theme: "dark", uilang: "en", bg: "mist" } });
+    const code = AP.paintData({ uid: "U", t: 10, items: { theme: "dark", uilang: "en", bg: "mist" } });
     const book = (x) => ({ prefOwner: "U", "u:U:prefSync": J({ t: 5, known: { theme: '"light"' }, dirty: {}, ...x }) });
     let r = run(code, { ...book(), theme: "light" });
-    ok(r.theme === "dark" && r.lang === "en" && r.m.get("theme") === "dark" && r.m.get("p:uilang") === '"en"',
+    ok(r.early === "dark" && r.theme === "dark" && r.lang === "en"
+      && r.m.get("theme") === "dark" && r.m.get("p:uilang") === '"en"',
       "máy khác đã đổi: đúng màu và ngôn ngữ ngay lần vẽ đầu", [...r.m]);
     ok(run(code, { ...book(), theme: "auto" }).theme === "light", "vừa đổi ở máy này, chưa gửi: giữ nguyên");
     ok(run(code, { ...book({ dirty: { theme: 3 } }), theme: "light" }).theme === "light",
@@ -246,10 +257,10 @@ try {
     r = run(code, { prefOwner: "V", theme: "auto" });
     ok(r.theme === "dark" && r.m.get("theme") === "auto",
       "khóa đang là của người khác: chỉ vẽ, không ghi đè", [...r.m]);
-    ok(run(AP.paintScript({ uid: "U", t: 1, items: { theme: "auto" } }), {}, true).theme === "dark",
+    ok(run(AP.paintData({ uid: "U", t: 1, items: { theme: "auto" } }), {}, true).theme === "dark",
       "tự động: theo máy");
-    ok(AP.paintScript(null) === "" && AP.paintScript({ uid: "U", t: 1, items: { theme: "</script>" } }) === "",
-      "không có gì hoặc giá trị lạ: không sinh mã");
+    ok(AP.paintData(null) === "" && AP.paintData({ uid: "U", t: 1, items: { theme: "</script>" } }) === "",
+      "không có gì hoặc giá trị lạ: không có gì để vẽ");
   }
 
   console.log("9. Trình duyệt chặn bộ nhớ");

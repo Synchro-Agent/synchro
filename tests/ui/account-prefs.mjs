@@ -150,6 +150,25 @@ try {
   ok(J(seen) === J(["dark"]) && (await two.look()).lang === "vi", "không một khung hình nào còn màu cũ",
     { seen, s: await two.look() });
 
+  // Mạng chậm mà CSS đã có sẵn trong máy: trình duyệt có lúc vẽ nền trước khi <script> trong <body> được chạy. Mỗi lần
+  // mở một khác nên mở nhiều lần; đo cả màu nền thật vì nền đổi màu có chuyển tiếp.
+  const late = [];
+  await two.P("Network.emulateNetworkConditions",
+    { offline: false, latency: 400, downloadThroughput: 400_000, uploadThroughput: 400_000 });
+  await two.P("Page.addScriptToEvaluateOnNewDocument", { source: `window.__ground = []; const see = () => {
+    if (document.body && __ground.length < 40) __ground.push(getComputedStyle(document.body).backgroundColor);
+    requestAnimationFrame(see); }; requestAnimationFrame(see);` });
+  for (let i = 0; i < 12; i++) {
+    const theme = i % 2 ? "dark" : "light";
+    await u.api("POST", "/api/prefs", { uid: u.uid, items: { theme: { v: theme, age: 0 } } });
+    await two.go();
+    const r = await two.ev("({ seen: __seen, ground: [...new Set(__ground)] })");
+    if (J(r.seen) !== J([theme]) || r.ground.length > 1) late.push({ i, theme, ...r });
+  }
+  ok(!late.length, "mạng chậm, mở lại 12 lần: không lần nào hiện nền cũ rồi mờ sang nền mới", late);
+  await two.P("Network.emulateNetworkConditions",
+    { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+
   console.log("5. Mất mạng");
   const net = (offline) => two.P("Network.emulateNetworkConditions",
     { offline, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
