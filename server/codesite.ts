@@ -210,7 +210,7 @@ function lookFor(segs: string[]): string[] {
   }
 }
 
-type Got = { gone?: true; path: string; size: number; gz?: string; b64?: string };
+type Got = { gone?: true; path: string; real?: string; size: number; gz?: string; b64?: string };
 const TEXTS = [".html", ".htm", ".svg", ".css", ".js", ".mjs"];
 /** Tệp như lúc đầu hay cuối một lượt. */
 async function old(u: string, d: string, list: string[], at: { node: string; side: SnapSide }): Promise<Got> {
@@ -240,7 +240,8 @@ export async function siteFile(pathname: string, ch: string, lang: Lang, origin:
   if (!list.length) return none("Không có tệp này.", 404);
   const got = at.at && "node" in at.at ? await old(at.u, at.d, list, at.at)
     : await run<Got>(at.u, at.d, "get", { list: list.map((p) => p || "."), ...(at.at ?? {}), text: TEXTS });
-  if (got.gone || !canShip(got.path)) return none("Không có tệp này.", 404);
+  // Liên kết trong dự án cũng đặt được tên lành cho tệp khóa (cau-hinh.json trỏ vào .env): xét cả tệp thật.
+  if (got.gone || !canShip(got.path) || !canShip(got.real ?? got.path)) return none("Không có tệp này.", 404);
   const mime = shipMime(got.path), root = rootOf(token, got.path);
   // Địa chỉ gốc hay địa chỉ thư mục: chuyển về địa chỉ thật để đường dẫn tương đối trong tệp đúng chỗ.
   if (got.path !== rel) return new Response(null, { status: 302, headers: { ...HEAD,

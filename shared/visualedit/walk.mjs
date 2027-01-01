@@ -95,7 +95,7 @@ export function walker(fs, path, root) {
           // Liên kết trỏ ra ngoài thư mục của phiên không được phục vụ.
           const real = fs.realpathSync(q);
           if (real !== top && !real.startsWith(top + path.sep)) continue;
-          return { path: rel(q), size: s.size };
+          return { path: rel(q), real: path.relative(top, real).split(path.sep).join("/"), size: s.size };
         }
       }
       return null;

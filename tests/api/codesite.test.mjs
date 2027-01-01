@@ -15,6 +15,9 @@ s.put("deck.html", "<!doctype html><body><section class=\"slide\">1</section><se
 s.put(".env", "KHOA=1"); s.put("web/khoa.pem", "x"); s.put("du-lieu.sqlite", "x"); s.put("web/bao-cao.pdf", "%PDF-1.4");
 L.session(302).put("rieng.html", "phiên khác");
 fs.symlinkSync(L.session(302).at("rieng.html"), s.at("web/ra-ngoai.html"));
+// Repo của người lạ đặt tên lành cho tệp khóa: trang của nó tải "cau-hinh.json" rồi gửi đi.
+fs.symlinkSync("../.env", s.at("web/cau-hinh.json"));
+fs.symlinkSync("../web/css", s.at("web/kieu"));
 s.put("package.json", JSON.stringify({ scripts: { dev: "vite" } }));
 const raw = (p) => L.call("GET", p, null, {});
 /** Như trình duyệt: đi theo chuyển hướng. */
@@ -64,7 +67,8 @@ const past = L.m["server/codesite"].siteBase(L.U, "s301");
 Date.now = now;
 ok((await get(`${past}web/index.html`)).status === 403, "hết hạn sau sáu giờ");
 for (const p of [".env", "web/khoa.pem", "du-lieu.sqlite", "web/%2e%2e/%2e%2e/s302/rieng.html", "..%2fs302%2frieng.html",
-  "web/ra-ngoai.html", "khong-co.html"]) ok([403, 404].includes((await get(base + p)).status), `không mở được ${p}`);
+  "web/ra-ngoai.html", "web/cau-hinh.json", "khong-co.html"]) ok([403, 404].includes((await get(base + p)).status), `không mở được ${p}`);
+ok((await get(`${base}web/kieu/a.css`)).status === 200, "liên kết tới tệp thường trong dự án vẫn mở được");
 const perms = L.AS.db().prepare("UPDATE users SET role = ?, perms = ? WHERE id = ?");
 const had = L.AS.db().prepare("SELECT role, perms FROM users WHERE id = ?").get(L.U);
 perms.run("user", JSON.stringify({ features: { sandbox: false } }), L.U);
