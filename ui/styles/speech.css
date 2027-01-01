@@ -73,7 +73,7 @@
 .sx-btn.ink{background:var(--ds-inv);color:var(--ds-inv-fg);box-shadow:none}
 .sx-btn.ink:hover{background:color-mix(in srgb,var(--ds-inv) 86%,var(--bg))}
 .sx-btn:disabled,.sx-btn:disabled:hover{background:var(--sx-on);color:var(--ds-muted);box-shadow:none}
-.sx-btn:active:not(:disabled){transform:scale(.985)}
+.sx-btn:active:not(:disabled){opacity:.78}
 .sx-btn.rec i{width:12px;height:12px;border-radius:50%;background:var(--ds-bad)}
 .sx-btn:focus-visible,.sx-play:focus-visible{box-shadow:0 0 0 2px var(--bg),
   0 0 0 4px color-mix(in srgb,var(--ds-ink) 70%,transparent)}
@@ -370,7 +370,7 @@ button.sx-opt:hover{background:var(--sx-hov)}
 .sx-tt span{font-size:var(--fs-label);color:var(--ds-muted)}
 .sx-play{width:44px;height:44px;border-radius:50%;background:var(--ds-inv);color:var(--ds-inv-fg);display:grid;
   place-items:center;flex:none}
-.sx-play:active{transform:scale(.96)}
+.sx-play:active{opacity:.78}
 .sx-play:disabled{background:var(--sx-on);color:var(--ds-faint)}
 .sx-play.rec{background:var(--ds-bad);color:#fff}
 .sx-play.sm{width:38px;height:38px}
