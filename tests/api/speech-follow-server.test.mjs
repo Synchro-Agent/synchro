@@ -178,9 +178,10 @@ ok(F.setTool(wm, "open", "Kiểm tra dấu <b>AI</b>") && F.catalog().more[0].na
 F.setTool(wm, "off");
 ok(!F.catalog({ admin: true }).more.some((x) => x.id === wm) && F.moreDesc(wm, true) === "off",
   "tắt thì quản trị viên cũng không chạy được");
-ok(F.adminView().tools.find((t) => t.id === "lipsync").state === "admin"
-  && F.catalog({ admin: true }).more.some((t) => t.id === "lipsync") && F.setTool("lipsync", "off"),
-  "Khớp môi: quản trị viên thử trước, tắt được", F.adminView().tools.find((t) => t.id === "lipsync"));
+// Kết quả của Khớp môi nằm ở nơi chưa được duyệt (LINK_PREFIXES rỗng): chỉ liệt kê, không ai chạy hay mở được.
+const lips = F.adminView().tools.find((t) => t.id === "lipsync");
+ok(!F.LINK_PREFIXES.length && lips.state === "listed" && lips.why && !F.setTool("lipsync", "open")
+  && !F.catalog({ admin: true }).more.some((t) => t.id === "lipsync"), "Khớp môi: liệt kê kèm lý do", lips);
 F.setTool(wm, "admin");
 delete feed.spec.paths["/v1/content-provenance/watermark"];
 for (let i = 0; i < 3; i++) { await F.check(["slow"], 0); later(7); }

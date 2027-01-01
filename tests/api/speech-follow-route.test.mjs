@@ -24,7 +24,7 @@ ok(r.s === 200 && tag && r.j.tools.tts.models.length > 3 && !r.j.more.length,
   "catalog của thành viên không có công cụ thử", r.j.more);
 ok((await call(A, "GET", "catalog?lang=vi", null, { "if-none-match": tag })).s === 304, "không đổi thì 304");
 ok((await call(admin, "GET", "catalog?lang=vi", null, { "if-none-match": tag })).j?.more
-  .map((x) => x.id).sort().join() === "content-provenance-watermark,lipsync",
+  .map((x) => x.id).join() === "content-provenance-watermark",
   "ETag theo vai: quản trị viên nhận bản của mình");
 
 // ---- 18. không đụng ô nào thì yêu cầu y như trước ----

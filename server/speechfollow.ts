@@ -24,8 +24,9 @@ const MAX_STATE = 400_000, LOG_KEEP = 60, LEASE = 3 * MIN;
 /**
  * Nơi được tải kết quả bằng liên kết hãng trả về, ngoài chính máy chủ API đang cấu hình (Lipsync trả video kiểu này).
  * Mỗi dòng là một tiền tố https đầy đủ, chủ máy chủ duyệt trước khi thêm. Rỗng thì các công cụ đó chỉ được liệt kê.
+ * Lipsync chờ duyệt "https://storage.googleapis.com/eleven-"; đường tải cho nó đã có bài thử (speech-more-attack).
  */
-export const LINK_PREFIXES: string[] = ["https://storage.googleapis.com/eleven-"];
+export const LINK_PREFIXES: string[] = [];
 
 export type Lane = "fast" | "slow";
 const LANES: Record<Lane, SourceKey[]> = { fast: ["models"], slow: ["spec", "docs", "live"] };

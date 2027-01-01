@@ -33,6 +33,9 @@ await el({ addTool: { path: "/v1/audio-mix", op: op({ name: "Audio Mix", props: 
   files: { audio: { responses: { 200: { content: { "audio/mpeg": {} } } } } }, job: { id: "mix_id", polls: 2 },
     reply: { base64: mp3 } } });
 await S.plan({ fresh: true });
+// Mặc định chưa duyệt nơi nào ngoài máy chủ API. Duyệt một nơi ở đây để thử trọn đường tải của Khớp môi.
+ok(!F.LINK_PREFIXES.length, "B8: chưa duyệt nơi tải nào", F.LINK_PREFIXES);
+F.LINK_PREFIXES.push("https://storage.googleapis.com/eleven-");
 await readAll(F);
 const more = () => F.catalog({ admin: true }).more, tool = (id) => more().find((t) => t.id === id);
 ok(["voice-echo", "voice-echo-voice-id-again", "audio-mix", "content-provenance-watermark"].every(tool),
