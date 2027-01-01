@@ -25,7 +25,7 @@ export const OPS_VI2EN: Record<string, string> = {
   "Các tệp trước của bạn đọc lâu quá nên tệp này chưa tới lượt. Hãy bấm Thử lại khi chúng đọc xong.": "Your earlier files are taking too long, so this file hasn't had its turn yet. Click Retry once they are done.",
   "Đang chờ tệp trước…": "Waiting for the previous file…",
   "Đã hủy đọc tệp vì người gửi không còn chờ.": "Stopped reading the file because the sender is no longer waiting.",
-  "Mở Cài đặt → Connectors": "Open Settings → Connectors",
+  "Mở trang Connectors": "Open Connectors",
   "Đã chặn trang đăng nhập": "Sign-in page blocked",
   "Dung lượng sau khi giải nén quá lớn hoặc file nén bị hỏng": "The archive is too large once unpacked, or it is damaged",
   "Xóa cả artifact của đoạn chat này (nếu không, chúng vẫn ở trang Artifacts)": "Also delete this chat's artifacts (otherwise they stay on the Artifacts page)",

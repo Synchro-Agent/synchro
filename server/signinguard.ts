@@ -1,7 +1,7 @@
 // Trang đăng nhập của bên thứ ba (Google, Microsoft, Apple, GitHub, Facebook…) không được mở trong trình duyệt của Synchro.
 // Trình duyệt của Synchro chạy trên máy chủ và giữ cookie giữa các lần: tài khoản Google / Microsoft… đăng nhập ở đó thành phiên nằm trên
 // máy chủ, model đọc và bấm được trong mọi lượt sau (kể cả lượt bị trang web chèn lời dụ dỗ), và người dùng phải gõ mật khẩu vào trang
-// do model mở ra. Việc cần tài khoản của người dùng ở các dịch vụ này đi qua connector (Cài đặt → Connectors, Composio), hoặc Chrome của
+// do model mở ra. Việc cần tài khoản của người dùng ở các dịch vụ này đi qua connector (Kho kỹ năng → Connectors, Composio), hoặc Chrome của
 // chính người dùng (browser="user", tài khoản họ đã đăng nhập sẵn, họ xem trên máy mình). Người dùng tự gõ địa chỉ ở thanh địa chỉ của
 // khung trình duyệt thì không bị chặn: chỉ thao tác của model đi qua đây (browsertools.ts runBrowserTool).
 
@@ -77,7 +77,7 @@ export function signInRefusal(service: string, url: string, how: "blocked" | "cl
   return `${head} Trình duyệt của Synchro chạy trên máy chủ nên không dùng để đăng nhập tài khoản ${service} hay dịch vụ bên thứ ba khác. ${leave}
 Việc cần dữ liệu trong tài khoản của người dùng (Google Docs / Drive / Gmail / Lịch, Outlook, GitHub, Slack, Notion…):
 - Đã có connector cho dịch vụ đó: dùng công cụ của connector.
-- Chưa có: nói ngắn gọn với người dùng rằng cần kết nối dịch vụ này trong Cài đặt → Connectors (liên kết Composio để dùng Google Docs, Gmail, Drive… và hơn 1000 ứng dụng); nếu có công cụ connector_reconnect thì gọi nó với connector "Composio" để hiện nút liên kết ngay trong khung chat. Kết nối xong thì người dùng nhắc lại yêu cầu.
+- Chưa có: nói ngắn gọn với người dùng rằng cần kết nối dịch vụ này trong Kho kỹ năng → Connectors (liên kết Composio để dùng Google Docs, Gmail, Drive… và hơn 1000 ứng dụng); nếu có công cụ connector_reconnect thì gọi nó với connector "Composio" để hiện nút liên kết ngay trong khung chat. Kết nối xong thì người dùng nhắc lại yêu cầu.
 - Người dùng nói rõ muốn làm trên Chrome của họ (đã đăng nhập sẵn) thì dùng browser="user".
 Không bảo người dùng đăng nhập trong trình duyệt của Synchro.`;
 }

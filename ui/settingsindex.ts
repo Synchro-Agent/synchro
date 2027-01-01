@@ -30,6 +30,7 @@ export const SETTINGS_INDEX: Record<string, { rows: string[]; also?: string[] }>
     also: ["bộ nhớ", "bộ não", "memory", "ký ức"],
   },
   Providers: { rows: [], also: ["Claude", "ChatGPT", "Gemini", "Grok", "gói", "plan", "đăng nhập gói", "khóa API", "API key", "model"] },
+  // Hai mục dưới là trang riêng (hashnav.ts settingsPage): ô tìm vẫn ra, bấm thì đóng Cài đặt và mở trang đó.
   "Skill Hub": { rows: [], also: ["skill", "kỹ năng", "thư viện", "plugin", "library"] },
   Connectors: { rows: [], also: ["connector", "kết nối", "MCP"] },
   Extension: {

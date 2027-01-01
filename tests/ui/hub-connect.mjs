@@ -1,4 +1,4 @@
-// Kho kỹ năng và Cài đặt → Connectors không cần máy chủ Synchro: thành phần giao diện THẬT đóng gói bằng webpack
+// Kho kỹ năng và Connectors không cần máy chủ Synchro: thành phần giao diện THẬT đóng gói bằng webpack
 // (tests/lib/uibundle.mjs) trong Chrome ẩn, API do bài kiểm đóng vai và ghi lại mọi yêu cầu.
 // - Gói nhiều skill: "Thêm tất cả" là một yêu cầu; xem trước một skill rồi Hủy thì danh sách chọn còn nguyên; thêm một
 //   skill xong thì quay lại chọn tiếp.

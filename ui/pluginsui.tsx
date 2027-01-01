@@ -282,7 +282,7 @@ export function SkillHub() {
   useEffect(() => { const h = () => { try { sessionStorage.removeItem("hub-tab"); } catch {} setTab("discover"); }; window.addEventListener(HUB_DISCOVER, h); return () => window.removeEventListener(HUB_DISCOVER, h); }, []);
   const [pv, setPv] = useState<{ catalogId?: string; url?: string; name: string } | null>(null);
   const [addMenu, setAddMenu] = useState(false);
-  // Menu Thêm neo theo mép phải của nút; khung hẹp (Cài đặt → Kho kỹ năng) đẩy nút xuống sát mép trái thì menu mở sang phải,
+  // Menu Thêm neo theo mép phải của nút; khung hẹp đẩy nút xuống sát mép trái thì menu mở sang phải,
   // không tràn ra ngoài khung đang cắt nội dung (overflow).
   // Menu "Thêm": canh phải theo nút, nhưng luôn nằm gọn trong khung cuộn gần nhất (màn hình hẹp: thu hẹp lại và dời vào trong, không tràn ra ngoài).
   const [menuPos, setMenuPos] = useState<{ left: number; width: number } | null>(null);
@@ -507,7 +507,7 @@ export function CustomizePage({ tab, setTab, connectors, feats }: { tab: CzTab; 
   const items: [CzTab, string, React.ReactNode, boolean][] = [["hub", "Skill Hub", <I.Plugins key="h" />, feats.skills],
     ["connectors", "Connectors", <I.Connectors key="c" />, feats.connectors || waits]];
   const shown = items.filter((x) => x[3]);
-  const cur: CzTab = tab === "connectors" && feats.connectors ? "connectors" : "hub";
+  const cur: CzTab = feats.connectors && (tab === "connectors" || !feats.skills) ? "connectors" : "hub";
   return (
     <div className="page ds-page cz-page"><div className="page-in cz">
       <header className="ds-head">

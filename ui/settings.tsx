@@ -30,13 +30,11 @@ import { UsageSettings } from "./usageui";
 import { DesktopDevices } from "./desktopdevices";
 // Tab nặng trong Cài đặt: mở tab nào tải tab đó.
 const HealthPanel = lazyView(() => import("./healthui").then((m) => m.HealthPanel), <SettingsSkeleton />);
-const ConnectorsPanel = lazyView(() => import("./connectorsui").then((m) => m.ConnectorsPanel), <SettingsSkeleton />);
 // Mục "This Mac" chỉ có trong Synchro Desktop: web thường không tải.
 const DeskSettingsPanel = lazyView(() => import("./desktop/desksettings").then((m) => m.DeskSettingsPanel),
   <SettingsSkeleton />);
 const ExtTab = lazyView(() => import("./exttab").then((m) => m.ExtTab), <SettingsSkeleton />);
 const BrainSettings = lazyView(() => import("./brainui").then((m) => m.BrainSettings), <SettingsSkeleton />);
-const SkillHub = lazyView(() => import("./pluginsui").then((m) => m.SkillHub), <SettingsSkeleton />);
 const ReportBug = lazyView(() => import("./bugreportui").then((m) => m.ReportBug), <SettingsSkeleton />);
 const BugInbox = lazyView(() => import("./buginbox").then((m) => m.BugInbox), <SettingsSkeleton />);
 import { PKG_DOMAINS, type Caps } from "../shared/catalog";
@@ -778,8 +776,6 @@ export function SettingsBody({ tab, theme, setTheme, go }: { tab: string; theme:
     case "Administrator": return <AdminPanel Toggle={Toggle} />;
     case "Health": return <HealthPanel Toggle={Toggle} />;
     case "Providers": case "API": return <ProvidersPanel />;
-    case "Connectors": return <ConnectorsPanel />;
-    case "Skill Hub": case "Skills": case "Plugins": return <SkillHub />;
     case "Account": return <Account />;
     case "Privacy": return <Privacy go={go} />;
     case "Billing": return <Billing />;

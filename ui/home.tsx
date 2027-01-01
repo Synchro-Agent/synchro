@@ -101,9 +101,15 @@ const toCode = (id?: number | null) => location.assign(id ? `/code#s=${id}` : "/
 const VIEW_NEEDS: Partial<Record<View, Feature>> = {
   code: "code", speech: "speech", customize: "skills", projects: "projects", project: "projects",
 };
+/** Tính năng còn thiếu để mở trang v, undefined khi mở được. Trang Kho kỹ năng chứa cả Connectors nên chỉ cần một
+ *  trong hai phần còn bật. */
+const viewLacks = (v: View, on: Partial<Record<Feature, boolean>>): Feature | undefined => {
+  const need = VIEW_NEEDS[v];
+  return !need || on[need] !== false || (v === "customize" && on.connectors !== false) ? undefined : need;
+};
 const VIEW_OF_HASH: Record<string, View> = {
   projects: "projects", artifacts: "artifacts", autopilot: "autopilot", inbox: "autopilot", brain: "brain",
-  code: "code", speech: "speech", skills: "customize",
+  code: "code", speech: "speech", skills: "customize", connectors: "customize",
 };
 import { AppCtx, useApp, VOICE_LANG, VOICE_RATE, initials, readPref, reloadPrefs, resetPrefs, useLinger, usePref,
   type Chat, type Msg, type Project } from "./store";
@@ -142,7 +148,8 @@ type CxData = { connectors: Conn[]; composio?: ComposioInfo; err?: boolean };
 import { wantsIntro } from "./introflag";
 import { startWarmPing, warmChoice } from "./warmping";
 import {
-  decodeSettingsTab, hashStep, readViewHash, settingsHash, settingsRedirect, settingsTab as asSettingsTab, viewHash,
+  decodeSettingsTab, hashStep, readViewHash, settingsHash, settingsPage, settingsRedirect,
+  settingsTab as asSettingsTab, viewHash,
 } from "./hashnav";
 import { Spinner } from "./spinner";
 import { toastBelow, useUnderMenu } from "./toastplace";
@@ -1333,6 +1340,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   const [model, setModel] = useState("");
   const models = useModels();
   const [settingsTab, setSettingsTab] = useState("General");
+  const [czTab, setCzTab] = useState<CzTab>("hub");
   const [incog, setIncog] = useState(false);
   // Tệp đang chờ gửi của từng nơi soạn tin (draft.ts); files, setFiles là của nơi đang mở.
   const [filesBy, setFilesBy] = useState<Record<string, string[]>>({});
@@ -1446,18 +1454,19 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     setToast({ text: m, act, ms, n: ++toastN.current });
   }, []);
   const hideToast = useCallback(() => setToast((t) => ({ ...t, text: "" })), []);
-  // Quay về từ trang đăng nhập connector (trình duyệt chặn cửa sổ bật lên): mở Cài đặt đúng tab và báo kết quả.
+  // Quay về từ trang đăng nhập connector (trình duyệt chặn cửa sổ bật lên): mở đúng trang hay mục và báo kết quả.
   useEffect(() => {
     const q = new URLSearchParams(location.search);
     const tab = q.get("settings");
     if (!tab) return;
-    setSettingsTab(asSettingsTab(tab));
-    setModal("settings");
+    const page = settingsPage(tab);
+    if (!page) { setSettingsTab(asSettingsTab(tab)); setModal("settings"); }
     // Lý do cụ thể (đã hủy, tài khoản đó gắn với người khác…) nói rõ hơn câu chung trong msg.
     const err = q.get("auth_error"), msg = q.get("msg");
     if (err) say(authErrorText(err));
     else if (msg) say(msg);
-    history.replaceState(null, "", location.pathname);
+    // Trang riêng: để bước đọc địa chỉ lúc mở app mở nó, vì vào tài khoản xong thì trang đang xem được đặt lại.
+    history.replaceState(null, "", location.pathname + (page ? settingsHash(tab) : ""));
   }, [say]);
   // Thêm Google, GitHub, Apple bị hỏng sau khi trình duyệt đã quên lượt đó là lượt nào: máy chủ trả về như một lần đăng
   // nhập lỗi. Chưa đăng nhập thì màn đăng nhập tự đọc mã này; đã đăng nhập thì nói ở đây và mở lại mục Tài khoản.
@@ -1527,8 +1536,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     setMoved(null);
   }, [moved, busy]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    const need = VIEW_NEEDS[view];
-    if (me && need && !me.perms.features[need]) setView("new");
+    if (me && viewLacks(view, me.perms.features)) setView("new");
   }, [me, view]);
   /** Tính năng đang khóa chỉ vì chưa xác minh email: mục của nó vẫn hiện, kèm ổ khóa. */
   const gated = (f: Feature) => !!me?.verifyGated?.includes(f);
@@ -1691,14 +1699,13 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   // U6: mục bị tắt theo quyền (feature flags) coi như địa chỉ lạ — không ghi vào #v= và không mở khi gặp link #v= đó.
   const viewAllowed = useCallback((v: View): boolean => {
     if (!me) return true; // chưa biết quyền: cho qua, lớp bảo vệ ở trên sẽ chỉnh lại khi biết
-    const need = VIEW_NEEDS[v];
-    return v === "artifacts" ? caps.art !== false : !need || me.perms.features[need] !== false;
+    return v === "artifacts" ? caps.art !== false : !viewLacks(v, me.perms.features);
   }, [me, caps.art]);
   // Địa chỉ mà trạng thái hiện tại nên có: Cài đặt (#s=) ưu tiên, rồi đoạn chat không ẩn danh (#c=), rồi mục (#v=).
   const curHash = (): string => {
     if (modal === "settings") return settingsHash(settingsTab);
     if (view === "chat" && cur !== null && meta && !meta.inc) return `#c=${cur}`;
-    const h = HASH_VIEW[view];
+    const h = view === "customize" && czTab === "connectors" ? "connectors" : HASH_VIEW[view];
     return h && viewAllowed(view) ? viewHash(h, view === "project" ? curProj : null) : "";
   };
   // Địa chỉ của mục Dự án: đúng dự án đó, hoặc danh sách khi dự án không còn (đã xóa, liên kết của tài khoản khác).
@@ -1715,12 +1722,18 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     if (/^#c=/.test(h)) { setBootDone(true); return; } // openWant lo phần đoạn chat ở trên
     const moved = /^#s=/.test(h) ? settingsRedirect(h.slice(3)) : null;
     if (moved) { location.replace(moved); return; }
-    if (/^#s=/.test(h)) { setSettingsTab(decodeSettingsTab(h.slice(3))); setModal("settings"); setBootDone(true); return; } // mục lạ: Settings tự về General
+    if (/^#s=/.test(h)) { // mục lạ: Settings tự về General
+      const tab = decodeSettingsTab(h.slice(3)), page = settingsPage(tab);
+      if (page && !me) return; // trang cần biết quyền
+      if (page) goTools(page); else { setSettingsTab(tab); setModal("settings"); }
+      setBootDone(true); return;
+    }
     const mv = readViewHash(h);
     if (mv) {
       if (!me) return; // chờ biết quyền
       const v = VIEW_OF_HASH[mv.view];
-      if (v && viewAllowed(v)) { if (v === "projects") openProjects(mv.project); else setView(v); }
+      if (mv.view === "connectors") goTools("connectors");
+      else if (v && viewAllowed(v)) { if (v === "projects") openProjects(mv.project); else setView(v); }
       else if (v && VIEW_NEEDS[v]) allow(VIEW_NEEDS[v]);
       setBootDone(true); return;
     }
@@ -1743,26 +1756,39 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     if (want.startsWith("#s=") && !cur.startsWith("#s=")) pageBehind.hash = cur;
     if (step === "push") { if (want.startsWith("#s=")) settingsFrom.current = cur; history.pushState(null, "", url); }
     else history.replaceState(null, "", url);
-  }, [view, cur, curProj, meta?.inc, modal, settingsTab, loaded, bootDone, me, caps.art]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [view, cur, curProj, meta?.inc, modal, settingsTab, czTab, loaded, bootDone, me, caps.art]); // eslint-disable-line react-hooks/exhaustive-deps
   // Địa chỉ → trạng thái: nút Back / Forward (popstate). Đóng Cài đặt khi địa chỉ không còn là #s=.
   useEffect(() => {
     const onPop = () => {
       const h = location.hash;
       const moved = /^#s=/.test(h) ? settingsRedirect(h.slice(3)) : null;
       if (moved) { location.assign(moved); return; }
-      if (/^#s=/.test(h)) { setSettingsTab(decodeSettingsTab(h.slice(3))); setModal("settings"); return; }
+      const tab = /^#s=/.test(h) ? decodeSettingsTab(h.slice(3)) : null, page = tab && settingsPage(tab);
+      if (tab && !page) { setSettingsTab(tab); setModal("settings"); return; }
       settingsFrom.current = null; // đã rời mục #s= bằng Back / Forward
       setModal((m) => (m === "settings" ? null : m));
+      if (page) {
+        goTools(page);
+        // Đang ở đúng trang đó thì trạng thái không đổi, hiệu ứng ghi địa chỉ không chạy: tự đổi sang địa chỉ mới.
+        history.replaceState(history.state, "", `#v=${page === "hub" ? "skills" : page}`);
+        return;
+      }
       if (/^#c=/.test(h)) { const id = Number(/^#c=(\d{1,16})$/.exec(h)?.[1] ?? 0) || null; if (id !== null && chatsRef.current.some((c) => c.id === id && !c.inc)) { setCur(id); setView("chat"); } return; }
       const mv = readViewHash(h);
       if (mv) {
         const v = VIEW_OF_HASH[mv.view];
-        if (v && viewAllowed(v)) { setCur(null); if (v === "projects") openProjects(mv.project); else { setCurProj(null); setView(v); } }
+        if (mv.view === "connectors") goTools("connectors");
+        else if (v && viewAllowed(v)) {
+          setCur(null);
+          if (v === "customize") setCzTab("hub");
+          if (v === "projects") openProjects(mv.project); else { setCurProj(null); setView(v); }
+        }
         else if (v && VIEW_NEEDS[v]) allow(VIEW_NEEDS[v]);
         // Địa chỉ cũ (#v=inbox) bấm khi đang ở đúng trang đó: view không đổi nên hiệu ứng ghi địa chỉ không chạy lại,
         // phải tự đổi sang địa chỉ mới ở đây.
         const canon = v && HASH_VIEW[v];
-        if (canon && canon !== mv.view) history.replaceState(history.state, "", `#v=${canon}`);
+        if (canon && canon !== mv.view && mv.view !== "connectors")
+          history.replaceState(history.state, "", `#v=${canon}`);
         return;
       }
       setCur(null); setView("new"); // địa chỉ trống: về trang Mới
@@ -1988,11 +2014,13 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     runs.current.delete(id);
     patch(id, (ms) => ms.map((m) => (m.done ? m : { ...m, done: true, prog: undefined, tok: undefined, ...(user !== false && m.role === "ai" ? { stopped: true, run: undefined, dur: Date.now() - m.time } : {}) })));
   };
+  const goTools = useEvent((t: CzTab) => {
+    if (allow(t === "connectors" ? "connectors" : "skills")) { setCzTab(t); setView("customize"); }
+  });
   const capsRef = useRef(caps);
   capsRef.current = caps;
   const [artRefresh, setArtRefresh] = useState(0);
   const [artQ, setArtQ] = useState("");
-  const [czTab, setCzTab] = useState<CzTab>("hub");
   // Plugin gắn với các nút studio (Thiết kế / Trình bày / Tài liệu): tên và số skill để hiện trên nút.
   const studios = useStudios(!!me);
   const openPlugins = () => { setCzTab("hub"); setView("customize"); };
@@ -2692,7 +2720,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   const nav = ({ v, icon, label, badge, onPick }: {
     v: View; icon: React.ReactNode; label: string; badge?: number; onPick?: () => void;
   }) => {
-    const need = VIEW_NEEDS[v], locked = !!need && gated(need);
+    const need = viewLacks(v, me?.perms.features ?? {}), locked = !!need && gated(need);
     const act = view === v || (v === "projects" && view === "project");
     return (
       <button key={v} data-nav={v} onPointerEnter={() => PRELOAD[v]?.()} onFocus={() => PRELOAD[v]?.()}
@@ -2744,9 +2772,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
       : trc("Mở Autopilot", "autopilot");
     say(msg, { label, run: () => openFresh(x) });
   }, (x) => openFresh(x));
-  const goConnectors = useEvent(() => {
-    if (allow("connectors")) { setCzTab("connectors"); setView("customize"); }
-  });
+  const goConnectors = useEvent(() => goTools("connectors"));
   // Bảng lệnh ⌘K: lệnh nhanh và cách mở từng loại kết quả.
   const paletteCmds: PaletteCmd[] = [
     { id: "new", label: "Đoạn chat mới", icon: <I.Plus size={16} />, keys: "⇧⌘O", hay: "new chat tao moi", run: goNew },
@@ -3075,7 +3101,10 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   const api = useMemo(() => ({
     say, exportData,
     upgrade: () => setModal("upgrade"),
-    openSettings: (t?: string) => { setSettingsTab(t ?? "General"); setModal("settings"); },
+    openSettings: (t?: string) => {
+      const page = settingsPage(t ?? "");
+      if (page) { setModal(null); goTools(page); } else { setSettingsTab(t ?? "General"); setModal("settings"); }
+    },
     goCode: () => { setModal(null); toCode(); },
     close: () => setModal(null),
     ask: (t: string) => { setModal(null); setTimeout(() => { goNewRef.current(); setPrefill((p) => ({ t: tr(t), n: p.n + 1 })); }, 180); },
@@ -3208,7 +3237,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
           {gated("speech") && nav({ v: "speech", icon: <I.Speech />, label: "Speech" })}
           {me?.perms.features.speech !== false && nav({ v: "speech", icon: <I.Speech />, label: "Speech",
             onPick: () => setSpTool("home") })}
-          {me?.perms.features.skills !== false && nav({ v: "customize", icon: <I.Plugins />, label: "Kho kỹ năng" })}
+          {viewAllowed("customize") && nav({ v: "customize", icon: <I.Plugins />, label: "Kho kỹ năng" })}
         </nav>
         <Sidebar view={view} cur={cur} curProj={curProj} approvalChat={approval?.chat ?? null} hx={sideHx} />
         <div className="side-bottom">

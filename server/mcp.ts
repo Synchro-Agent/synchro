@@ -187,7 +187,7 @@ export class McpClient {
   }
 
   private authError(status: number, www: string): McpError {
-    if (status === 403 && /insufficient_scope/i.test(www)) return new McpError("Connector cần thêm quyền để làm việc này. Hãy cấp thêm quyền trong Cài đặt → Connectors.", "scope", status, www);
+    if (status === 403 && /insufficient_scope/i.test(www)) return new McpError("Connector cần thêm quyền để làm việc này. Hãy cấp thêm quyền trong Kho kỹ năng → Connectors.", "scope", status, www);
     if (this.key) return new McpError("Máy chủ từ chối token hoặc API key này. Hãy kiểm tra lại rồi nhập lại.", "auth", status, www);
     // 403 không phải "hết phiên": máy chủ nhận ra bạn nhưng không cho vào. Đăng nhập lại có thể đổi được tài khoản hay quyền, nhưng không được nói là phiên đã hết hạn.
     if (status === 403) return new McpError(this.token ? "Máy chủ từ chối quyền truy cập của tài khoản đã đăng nhập (lỗi 403). Hãy kết nối lại, hoặc kiểm tra quyền của tài khoản trên ứng dụng đó." : "Máy chủ từ chối truy cập (lỗi 403). Connector này có thể cần token hoặc quyền riêng từ nhà cung cấp.", "forbidden", status, www);

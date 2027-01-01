@@ -1226,7 +1226,7 @@ async function runCall(x: Exec, c: Call, d?: Decision): Promise<Run> {
     };
     const r = where === "synchro" ? await withBrowserLock(browserKey(x), browserStep) : await browserStep();
     // Bị chặn vì là trang đăng nhập của bên thứ ba (signinguard.ts) mà Composio chưa liên kết: hiện luôn nút "Liên kết Composio" trong khung chat
-    // (kèm lối tới Cài đặt → Connectors), không chờ model nhớ gọi connector_reconnect.
+    // (kèm lối tới Kho kỹ năng → Connectors), không chờ model nhớ gọi connector_reconnect.
     const link = r.signin ? x.sess?.offline.find((o) => o.why === "link") : undefined;
     if (link) showReconnect(x, link);
     x.gate.seen(r.url);

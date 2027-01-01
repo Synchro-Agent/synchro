@@ -1980,7 +1980,7 @@ Object.assign(VI2EN, {
   "Mở cửa sổ đăng nhập": "Open sign-in window", "Mở lại cửa sổ đăng nhập": "Open the sign-in window again", "Đang chờ đăng nhập…": "Waiting for sign-in…", "Nhập lại token": "Update token", "Cần hãng duyệt": "Needs vendor approval",
   "Hãy nhập token hoặc API key.": "Enter a token or API key.", "Token hoặc API key không hợp lệ.": "That token or API key isn't valid.", "Tên header không hợp lệ.": "That header name isn't valid.",
   "Cho phép trong đoạn chat này": "Allow in this chat", "trang này": "this site", "Cho Synchro dùng công cụ này?": "Let Synchro use this tool?", "Đã gửi": "Sent",
-  "Connector cần thêm quyền để làm việc này. Hãy cấp thêm quyền trong Cài đặt → Connectors.": "The connector needs more access for this. Grant it in Settings → Connectors.",
+  "Connector cần thêm quyền để làm việc này. Hãy cấp thêm quyền trong Kho kỹ năng → Connectors.": "The connector needs more access for this. Grant it in Skill Hub → Connectors.",
   "Máy chủ từ chối token hoặc API key này. Hãy kiểm tra lại rồi nhập lại.": "The server rejected this token or API key. Check it and enter it again.",
   "Tham số phải là một đối tượng JSON. Công cụ chưa chạy; hãy gửi lại.": "Arguments must be a JSON object. The tool didn't run; send them again.",
   "Máy chủ này đòi đăng nhập nhưng không hỗ trợ đăng nhập OAuth tự động. Hãy kết nối bằng token hoặc API key.": "This server requires sign-in but doesn't support automatic OAuth sign-in. Connect with a token or API key.",
@@ -2153,7 +2153,7 @@ Object.assign(VI2EN, {
   // Trang đặt lại mật khẩu (reset/page.tsx): gỡ cách đăng nhập cũ khi mất thiết bị.
   "Xóa cả passkey và xác thực 2 bước cũ (nên chọn nếu bạn mất thiết bị)": "Also remove old passkeys and two-step verification (choose this if you lost your device)",
 });
-// Composio: connector chính (Cài đặt → Connectors, menu +, nút Connect Link trong khung chat, lỗi máy chủ).
+// Composio: connector chính (Kho kỹ năng → Connectors, menu +, nút Connect Link trong khung chat, lỗi máy chủ).
 SAME_WORDS.add("Composio");
 // Tên hãng ở trang Quyền riêng tư: hai thứ tiếng viết như nhau, không để thành khóa trần.
 for (const w of ["Replicate", "Zapier", "Cloudflare", "DuckDuckGo"]) SAME_WORDS.add(w);
