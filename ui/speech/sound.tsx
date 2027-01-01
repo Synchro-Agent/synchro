@@ -1,6 +1,6 @@
 "use client";
-// Sáng tác: nhạc, tiếng động, nhạc cho video; và Tách nhạc. Tả bằng chữ ngay trên trang, mỗi lần tạo thêm một bản cạnh
-// các bản trước để nghe so.
+// Nhạc, tiếng động, nhạc cho video; và tách giọng hát khỏi nhạc. Tả bằng chữ ngay trên trang, mỗi lần tạo thêm một bản
+// cạnh các bản trước để nghe so.
 import { useEffect, useState } from "react";
 import { usePref } from "../store";
 import { locale, getLang, tf, tr, trc } from "../i18n";
@@ -8,13 +8,16 @@ import { MUSIC_CHIPS, MUSIC_DEFAULT_SEC, MUSIC_EX, SFX_CATS, STEM_CREDIT_PER_SEC
   estSfxCredits } from "../../shared/speech/data";
 import type { Swap } from "../../shared/types/speechfollow";
 import { download, postForm, type Item } from "./client";
-import { Area, Field, Seg, Slider, Toggle } from "./controls";
+import { Area, Field, Slider, Toggle } from "./controls";
 import { perMin, priceFor, setFields, useModel } from "./choose";
 import type { DeckProps } from "./deck";
-import { Recent, itemLane, jobLane, sendJson, takeName, useFileTool, useJob, useMade,
+import { itemLane, jobLane, sendJson, takeName, useFileTool, useJob, useMade,
   type Made } from "./made";
 import { Paper } from "./script";
-import { In, Screen } from "./shell";
+import { PickMenu, PickOne } from "./picks";
+import { In, MenuButton, Screen } from "./shell";
+import { PhIcon } from "../phicon";
+import { useFrameInfo } from "./frame";
 import { useGift } from "./place";
 import { MAX_MB } from "./source";
 import { partsOf, type Part } from "./unzip";
@@ -46,6 +49,7 @@ function useText(k: keyof typeof kept) {
 // ---- nhạc ----
 type Lyr = "none" | "auto" | "mine";
 function Music({ say }: ToolProps) {
+  const { phone } = useFrameInfo();
   const m = useModel("music"), made = useMade("music", say), job = useJob("music", say);
   const [text, setText] = useText("music"), [lyrics, setLyrics] = useText("lyrics");
   const [lyr, setLyr] = usePref<Lyr>("spLyr", "auto"), [auto, setAuto] = useState(false);
@@ -57,48 +61,43 @@ function Music({ say }: ToolProps) {
       instrumental: lyr === "none", lyrics: lyr === "mine" ? lyrics : "", ...m.fields }, signal);
     m.took(j.swaps); made.add(j.item);
   });
-  const empty = !text && !made.items.length;
-  const rack = <>
-    <section><Seg label={trc("Lời", "Speech")} value={lyr} onChange={setLyr}
-      options={[["none", trc("Không lời", "Speech")], ["auto", trc("AI viết", "Speech")],
-        ["mine", trc("Của tôi", "Speech")]]} /></section>
-    <section>
-      {!auto && <Slider label="Độ dài" min={Math.max(10, m.limits.minSec ?? 10)} max={max} step={5}
-        value={Math.min(sec, max)}
-        show={long(Math.min(sec, max))} onChange={setSec} />}
-      <Toggle label="Để AI chọn độ dài" checked={auto} onChange={setAuto} />
-    </section>
-    <section>{m.row}{m.extras}{m.formatRow}</section>
-  </>;
-  const cost = priceFor(m.model?.cost, { sec: Math.min(sec, max) });
-  return <Screen rack={rack}
-    act={{ label: "Tạo nhạc", short: trc("Tạo", "Speech"), icon: "music-notes", run: () => void run(), disabled: !ready,
+  const at = Math.min(sec, max), cost = priceFor(m.model?.cost, { sec: at }), name = trc("Gợi ý từ", "Speech");
+  const songs: { k: Lyr; name: string }[] = [{ k: "none", name: trc("Không lời", "Speech") },
+    { k: "auto", name: trc("AI viết", "Speech") }, { k: "mine", name: trc("Của tôi", "Speech") }];
+  return <Screen notes={m.notes}
+    act={{ label: "Tạo nhạc", icon: "music-notes", run: () => void run(), disabled: !ready,
       price: !ready ? undefined : auto ? tr("Giá theo độ dài") : cost, busy: job.busy }}
+    picks={<><PickOne label={trc("Lời", "Speech")} value={lyr} options={songs} onChange={setLyr} />
+      <PickMenu label={trc("Độ dài", "Speech")} pad width={280} value={auto ? trc("AI chọn", "Speech") : long(at)}
+        menu={() => <><Toggle label="Để AI chọn độ dài" checked={auto} onChange={setAuto} />
+          {!auto && <Slider label="Độ dài" min={Math.max(10, m.limits.minSec ?? 10)} max={max} step={5} value={at}
+            show={long(at)} onChange={setSec} />}</>} /></>}
+    set={{ sound: m.formatRow, more: (m.row || m.extras) && <>{m.row}{m.extras}</> }}
+    changed={m.changed} isNew={m.isNew} onReset={m.reset}
     deck={made.items.length || job.on || job.err ? takes(made, jobLane(job,
       { name: takeName(made.items.length), title: text,
       again: () => void run() })) : null}
-    page={<In>
-      {empty && <h1>Bài nhạc nghe thế nào?</h1>}
+    foot={<><MenuButton width={340} pad sheet={phone && name} menu={(close) => <>
+      <div className="sx-words"><Group name={trc("Mẫu", "Speech")}>{MUSIC_EX.map(([n, v]) => (
+        <button key={n} type="button" onClick={() => { close(); setText(tr(v)); }}>{n}</button>))}</Group></div>
+      <Words text={text} groups={MUSIC_CHIPS.map((g) => [g.label, g.items])}
+        onPick={(w) => setText(addWord(text, w))} /></>}><PhIcon ph="sparkle" /><span>{name}</span></MenuButton>
+      <span className="grow" />{!!text && <button type="button" className="sx-tb" onClick={() => setText("")}>
+        {trc("Xóa hết", "Speech")}</button>}</>}
+    page={<In className="write">
       <Paper value={text} onChange={setText} placeholder="Tả thể loại, tâm trạng, nhạc cụ" label="Lời tả bản nhạc"
         maxLength={m.limits.chars} />
       {lyr === "mine" && <><h2 className="sx-gap">Lời bài hát</h2>
         <Paper value={lyrics} onChange={setLyrics} fixed="sm" label="Lời bài hát" maxLength={4000}
           placeholder="Dòng [Verse], [Chorus] để chia đoạn" /></>}
-      <Words text={text} groups={MUSIC_CHIPS.map((g) => [g.label, g.items])}
-        onPick={(w) => setText(addWord(text, w))} />
-      {!text && <div className="sx-words"><Group name={trc("Mẫu", "Speech")}>{MUSIC_EX.map(([n, v]) => (
-        <button key={n} type="button" onClick={() => setText(tr(v))}>{n}</button>))}</Group></div>}
-      {!made.items.length && <div className="sx-rec"><Recent kinds={["music"]} icon="music-notes" onOpen={made.open} />
-        </div>}
     </In>} />;
 }
 
 // ---- tiếng động ----
-const FIRST = 4;
 export function SfxTool({ say }: ToolProps) {
   const m = useModel("sfx"), made = useMade("sfx", say), job = useJob("sfx", say), [text, setText] = useText("sfx");
   const [auto, setAuto] = useState(true), [sec, setSec] = useState(5), [near, setNear] = useState(30);
-  const [loop, setLoop] = useState(false), [all, setAll] = useState(false);
+  const [loop, setLoop] = useState(false), { phone } = useFrameInfo();
   useGift("sfx", (g) => { if (g.text) setText(g.text); });
   const ready = !!text.trim(), lo = m.limits.minSec ?? 0.5, hi = m.limits.maxSec ?? 30;
   const run = () => job.run(async (signal) => {
@@ -108,35 +107,33 @@ export function SfxTool({ say }: ToolProps) {
     m.took(j.swaps); made.add(j.item);
   });
   const en = getLang() === "en";
-  const cats = SFX_CATS.slice(0, all ? undefined : FIRST);
-  const rack = <>
-    <section>
-      <Toggle label="Để AI chọn độ dài" checked={auto} onChange={setAuto} />
-      {!auto && <Slider label="Độ dài" min={lo} max={hi} step={0.5} value={sec} show={long(sec)} onChange={setSec} />}
-      <Slider label="Bám sát lời tả" min={0} max={100} step={1} value={near} show={pct(near)} onChange={setNear} />
-      <Toggle label="Nối liền để lặp" checked={loop} onChange={setLoop} />
-    </section>
-    <section>{m.row}{m.extras}{m.formatRow}</section>
-  </>;
-  return <Screen rack={rack}
-    act={{ label: "Tạo tiếng động", short: trc("Tạo", "Speech"), icon: "speaker-simple-high", run: () => void run(),
+  const name = trc("Gợi ý", "Speech");
+  return <Screen notes={m.notes}
+    act={{ label: "Tạo tiếng động", icon: "speaker-simple-high", run: () => void run(),
       disabled: !ready, busy: job.busy,
       price: !ready ? undefined : auto ? estSfxCredits(null) : priceFor(m.model?.cost, { sec }) ?? estSfxCredits(sec) }}
+    picks={<PickMenu label={trc("Độ dài", "Speech")} pad width={280} value={<>{auto ? trc("AI chọn", "Speech")
+      : long(sec)}{loop && <>{" · "}{trc("lặp liền", "Speech")}</>}</>}
+      menu={() => <><Toggle label="Để AI chọn độ dài" checked={auto} onChange={setAuto} />
+        {!auto && <Slider label="Độ dài" min={lo} max={hi} step={0.5} value={sec} show={long(sec)}
+          onChange={setSec} />}
+        <Toggle label="Lặp liền mạch" checked={loop} onChange={setLoop} /></>} />}
+    set={{ say: <Slider label="Bám sát lời tả" min={0} max={100} step={1} value={near} show={pct(near)}
+      onChange={setNear} />, sound: m.formatRow, more: (m.row || m.extras) && <>{m.row}{m.extras}</> }}
+    changed={m.changed + (near !== 30 ? 1 : 0)} isNew={m.isNew} onReset={() => { setNear(30); m.reset(); }}
     deck={made.items.length || job.on || job.err ? takes(made, jobLane(job,
       { name: takeName(made.items.length), title: text,
       again: () => void run() })) : null}
-    page={<In>
-      {!text && !made.items.length && <h1>Cần tiếng động gì?</h1>}
-      <Paper value={text} onChange={setText} placeholder="Tả nguồn âm, không gian, gần hay xa" label="Lời tả tiếng động"
-        maxLength={m.limits.chars ?? 450} />
-      <div className="sx-words">{cats.map((c) => <Group key={c.label} name={c.label}>{c.items.map(([vi, x]) => (
+    foot={<><MenuButton width={340} pad sheet={phone && name} menu={(close) => <div className="sx-words">
+      {SFX_CATS.map((c) => <Group key={c.label} name={c.label}>{c.items.map(([vi, x]) => (
         <button key={x} type="button" data-notr={en || undefined}
-          onClick={() => setText(en ? x : vi)}>{en ? x : vi}</button>))}
-      </Group>)}</div>
-      {!all && <button type="button" className="sx-btn sx-gap" onClick={() => setAll(true)}>Thêm ý tưởng</button>}
-      {!made.items.length && <div className="sx-rec"><Recent kinds={["sfx"]} icon="speaker-simple-high"
-        onOpen={made.open} /></div>}
-    </In>} />;
+          onClick={() => { close(); setText(en ? x : vi); }}>{en ? x : vi}</button>))}</Group>)}</div>}>
+      <PhIcon ph="sparkle" /><span>{name}</span></MenuButton>
+      <span className="grow" />{!!text && <button type="button" className="sx-tb" onClick={() => setText("")}>
+        {trc("Xóa hết", "Speech")}</button>}</>}
+    page={<In className="write">
+      <Paper value={text} onChange={setText} placeholder="Tả nguồn âm, không gian, gần hay xa" label="Lời tả tiếng động"
+        maxLength={m.limits.chars ?? 450} /></In>} />;
 }
 
 // ---- nhạc cho video ----
@@ -156,27 +153,29 @@ function VideoMusic({ say }: ToolProps) {
     ...jobLane(job, { name: takeName(n), title: file?.name ?? "", again: () => void run() }),
     ...t.items.map((it, i) => itemLane(it, { name: takeName(n - 1 - i), fresh: it.id === made.fresh,
       onDelete: () => made.remove(it) })), ...t.src(trc("Video gốc", "Speech"))];
-  const film = file && <VideoButton on={show} onClick={() => setShow(!show)} />;
-  const deck = t.has ? t.deck(lanes, { actions: film }) : t.drop(tr("Video nào cần nhạc?"),
-    tf("MP4, MOV, WEBM, tới {n} MB. AI xem hình rồi viết nhạc theo nhịp cảnh.", { n: m.limits.maxMB ?? MAX_MB }));
+  if (!t.has) {
+    return <Screen page={t.drop(tr("Đưa video vào đây"),
+      tf("MP4, MOV, WEBM, tới {n} MB. AI xem hình rồi viết nhạc theo nhịp cảnh.", { n: m.limits.maxMB ?? MAX_MB }),
+      { icon: "film-strip" })} />;
+  }
+  const film = file && <VideoButton on={show} onClick={() => setShow(!show)} />, deck = t.deck(lanes);
   const at = lanes.find((l) => l.id === deck.active);
-  return <Screen tall={t.has} deck={deck}
-    rack={<>
-      <section><Area label="Muốn nhạc thế nào" value={text} onChange={setText} maxLength={m.limits.chars ?? 1000}
-        placeholder={tr("tươi vui, cao trào ở cuối")} />
-        <Field label="Phong cách" value={tags} onChange={setTags} maxLength={300} placeholder="cinematic, piano" />
-          </section>
-      <section><Toggle label="Thêm tiếng động theo cảnh" checked={sfx}
-        onChange={setSfx} />{m.row}{m.extras}{m.formatRow}</section>
-    </>}
+  return <Screen tall deck={deck} notes={m.notes}
+    set={{ say: <><Area label="Muốn nhạc thế nào" value={text} onChange={setText} maxLength={m.limits.chars ?? 1000}
+      placeholder={tr("tươi vui, cao trào ở cuối")} />
+      <Field label={trc("Phong cách", "Speech")} value={tags} onChange={setTags} maxLength={300}
+        placeholder="cinematic, piano" /></>,
+    sound: <><Toggle label="Thêm tiếng động theo cảnh" checked={sfx} onChange={setSfx} />{m.formatRow}</>,
+    more: (m.row || m.extras) && <>{m.row}{m.extras}</> }}
+    changed={m.changed + (text.trim() ? 1 : 0) + (tags.trim() ? 1 : 0) + (sfx ? 1 : 0)} isNew={m.isNew}
+    onReset={() => { setText(""); setTags(""); setSfx(false); m.reset(); }}
     act={{ label: trc("Làm nhạc", "Speech"), icon: "film-strip", run: () => void run(),
       disabled: !file || !!t.old, busy: job.busy,
       price: file && !t.old ? priceFor(m.model?.cost, { sec }) : undefined }}
-    page={t.has ? <>{t.row(film)}
-      {show && file && <Picture file={file} src={at?.src} />}</> : null} />;
+    page={<>{t.row(film)}{show && file && <Picture file={file} src={at?.src} />}</>} />;
 }
 
-// ---- tách nhạc ----
+// ---- tách giọng hát và nhạc ----
 /** Các phần của một gói đã tách; bad: gói không mở được. */
 function useParts(it?: Item) {
   const [got, setGot] = useState<{ id: string; parts: Part[]; bad?: boolean } | null>(null), url = it?.url, id = it?.id;
@@ -207,25 +206,25 @@ function Stems({ say }: ToolProps) {
   });
   const title = file?.name ?? done?.title ?? "";
   const lanes = [
-    ...jobLane(job, { name: trc("Tách nhạc", "Speech"), title, again: () => void run() }),
-    ...(pack?.bad ? [{ id: "bad", name: trc("Tách nhạc", "Speech"), title,
+    ...jobLane(job, { name: trc("Tách", "Speech"), title, again: () => void run() }),
+    ...(pack?.bad ? [{ id: "bad", name: trc("Tách", "Speech"), title,
       err: { text: tr("Không mở được gói đã tách") } }] : []),
     ...(pack?.parts ?? []).map((p) => ({ id: p.id, name: p.name, title, src: p.url, sec: sec || undefined,
       dl: { url: p.url, name: p.file } })),
     ...t.src()];
-  const six = n === "6", ok = done && !job.on;
-  return <Screen tall={t.has} page={t.has ? t.row() : null}
-    rack={t.old ? null : <><section><Seg label="Tách thành" value={n} onChange={setN}
-      options={[["2", tf("{n} phần", { n: 2 })], ["6", tf("{n} phần", { n: 6 })]]} />
-      <p className="sx-p">{six ? "Giọng hát, trống, bass, guitar, piano, phần còn lại." : "Giọng hát và nhạc."}</p>
-    </section>
-    {(m.info.formats.length > 1 || m.extras) && <section>{m.extras}{m.formatRow}</section>}</>}
-    act={ok ? { label: "Tải cả gói", icon: "download-simple",
-      run: () => download(done.url!) }
-      : { label: trc("Tách nhạc", "Speech"), icon: "vinyl-record", run: () => void run(),
-        disabled: !file, busy: job.busy,
-        price: file ? priceFor(m.model?.cost ?? perMin(STEM_CREDIT_PER_SEC * 60), { sec }) : undefined }}
-    deck={t.has ? t.deck(lanes, { title }) : t.drop(tr("Tách bài hát nào?"),
+  if (!t.has) {
+    return <Screen page={t.drop(tr("Đưa bản thu vào đây"),
       tf("MP3, WAV, M4A, tới {n} MB. Mỗi phần tách ra là một làn.", { n: m.limits.maxMB ?? MAX_MB }),
-      { recent: <Recent kinds={["stems"]} icon="vinyl-record" onOpen={made.open} /> })} />;
+      { icon: "vinyl-record" })} />;
+  }
+  const ok = done && !job.on, ways: { k: "2" | "6"; name: string; hint: string }[] = [
+    { k: "2", name: tf("{n} phần", { n: 2 }), hint: "Giọng hát và nhạc." },
+    { k: "6", name: tf("{n} phần", { n: 6 }), hint: "Giọng hát, trống, bass, guitar, piano, phần còn lại." }];
+  return <Screen tall page={t.row()} notes={m.notes}
+    picks={!t.old && <PickOne label={trc("Tách thành", "Speech")} value={n} options={ways} onChange={setN} />}
+    set={t.old ? null : { sound: m.formatRow, more: m.extras }} changed={m.changed} isNew={m.isNew} onReset={m.reset}
+    act={ok ? { label: "Tải cả gói", icon: "download-simple", run: () => download(done.url!) }
+      : { label: trc("Tách", "Speech"), icon: "vinyl-record", run: () => void run(), disabled: !file, busy: job.busy,
+        price: file ? priceFor(m.model?.cost ?? perMin(STEM_CREDIT_PER_SEC * 60), { sec }) : undefined }}
+    deck={t.deck(lanes, { title })} />;
 }

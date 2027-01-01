@@ -6,15 +6,16 @@ import { useApp, usePref } from "../store";
 import { locale, tf, tr, trc } from "../i18n";
 import { DUB_CREDIT_PER_MIN, DUB_LANGS, estMinCredits } from "../../shared/speech/data";
 import { ago, del, fmtDur, on, running, useItems, usePlan, usePoll, postForm, type Item } from "./client";
-import { Field, H2, LangRow, Option, Row, Slider, Toggle } from "./controls";
+import { Field, LangRow, Row, Slider, Toggle } from "./controls";
 import { perMin } from "./choose";
 import type { Lane } from "./deck";
 import { useFrameInfo } from "./frame";
-import { Recent, fileUrl, itemLane, jobLane, useFileSec, useJob } from "./made";
+import { fileUrl, itemLane, jobLane, useFileSec, useJob } from "./made";
+import { PickPanel } from "./picks";
 import { Picture, VideoButton } from "./picture";
 import { hush, player } from "./player";
 import { Screen } from "./shell";
-import { OtherFile, SourceRow, sizeText, useSourceFile } from "./source";
+import { MAX_MB, SourceDrop, SourceRow, sizeText, useSourceFile } from "./source";
 import { secOf } from "./transcript";
 import type { ItemExtra } from "../../shared/types/speechfollow";
 import { useGift } from "./place";
@@ -49,7 +50,7 @@ function useClock(active: boolean) {
 let last: { url?: string; name?: string } = {};
 
 export function DubTool({ say }: ToolProps) {
-  const { phone, tab } = useFrameInfo();
+  const { tab } = useFrameInfo();
   const plan = usePlan(), app = useApp(), [file, setFile] = useSourceFile(), sec = useFileSec(file);
   const [src, setSrc] = useState(last), job = useJob("dub", say), [items, setItems] = useItems(["dub"]);
   usePoll(items, setItems, "dub");
@@ -112,56 +113,52 @@ export function DubTool({ say }: ToolProps) {
   const dubbed = mine.find((x) => x.id === cur?.id && x.mime?.startsWith("video"));
   const film = original?.type.startsWith("video") ? original : null, seen = !!film || !!dubbed;
   const flip = (c: string) => setTo(to.includes(c) ? to.filter((x) => x !== c) : [...to, c]);
-  const top = [...USUAL, ...to.filter((x) => !USUAL.includes(x))], rest = DUB_LANGS.filter(([c]) => !top.includes(c));
-  const more = rest.length > 0;
-  const rack = src.name ? null : <>
-    <section><H2>Lồng sang</H2>
-      {top.map((c) => <Toggle key={c} label={langName(c)} checked={to.includes(c)} onChange={() => flip(c)} />)}
-      {more && <Row id="more" label="Thêm thứ tiếng" value="">{(close: () => void) => rest.map(([c, n]) => (
-        <Option key={c} label={n} onClick={() => { flip(c); close(); }} />))}</Row>}
-    </section>
-    <section>
-      <LangRow id="src" label={trc("Tiếng gốc", "Speech")} value={from} onChange={setFrom} />
-      <Row id="nsp" label="Số người nói"
-        value={people ? <span className="num">{people}</span> : trc("Tự đếm", "Speech")}>
-        <Slider label={trc("Số người", "Speech")} min={0} max={MOST} step={1} value={people}
-          show={people ? String(people) : trc("Tự đếm", "Speech")}
-          left={trc("Tự đếm", "Speech")} right={String(MOST)} onChange={setPeople} /></Row>
-      <Toggle label="Giữ nhạc nền" checked={bg} onChange={setBg} />
-      <Toggle label="Gắn watermark" checked={marked} onChange={setWm} disabled={!clean} hint={clean
-        ? tf("Tắt thì tốn thêm {n}%",
-          { n: Math.round((DUB_CREDIT_PER_MIN.clean / DUB_CREDIT_PER_MIN.marked - 1) * 100) })
-        : "Gói hiện tại luôn có watermark"} />
-    </section>
-    <section>
-      <Row id="cut" label="Đoạn cần lồng" value={s0 || s1 ? <span
-        className="num">{fmtDur(s0)} – {s1 ? fmtDur(s1) : trc("hết", "Speech")}</span>
-        : trc("Cả bài", "Speech")}><div className="sx-two">
-        <Field label={trc("Từ", "Speech")} value={a} onChange={setA} placeholder="0:00" maxLength={8} />
-        <Field label={trc("Đến", "Speech")} value={b} onChange={setB} placeholder={trc("hết", "Speech")}
-          maxLength={8} />
-          </div></Row>
-      <Row id="fine" label={trc("Thêm", "Speech")} value={hd || stock ? trc("Đã chỉnh", "Speech") : "Mặc định"}>
-        <Toggle label="Hình nét nhất" checked={hd} onChange={setHd} />
-        <Toggle label="Dùng giọng có sẵn" checked={stock} onChange={setStock} /></Row>
-    </section>
-  </>;
+  // Thứ tiếng hay dùng đứng đầu, còn lại theo thứ tự quen của danh sách; bật tắt không làm hàng nào nhảy chỗ.
+  const langs = [...USUAL, ...DUB_LANGS.map(([c]) => c).filter((c) => !USUAL.includes(c))];
+  const auto = trc("Tự đếm", "Speech"), cutOn = !!(s0 || s1);
+  const changed = [!!from, !!people, !bg, clean && !wm, cutOn, hd, stock].filter(Boolean).length;
+  const reset = () => { setFrom(""); setPeople(0); setBg(true); setWm(true); setA(""); setB(""); setHd(false);
+    setStock(false); };
   const info = original ? [sec ? fmtDur(sec) : "", sizeText(original.size)].filter(Boolean).join(" · ")
     : src.url ? tr("Video gốc nằm ở liên kết đã dán") : mine[0] ? ago(mine[0].createdAt) : "";
   const source = { accept: ACCEPT, onFile: take };
   const look = seen && <VideoButton on={show} onClick={() => setShow(!show)} />;
-  return <Screen tall={!!name} rack={rack}
+  if (!name) {
+    return <Screen page={<SourceDrop title={tr("Đưa video vào đây")} icon="translate" {...source}
+      link={{ onLink: (url) => { setFile(null); open({ url }); } }}
+      note={tf("Video hoặc bản thu, tới {n} MB. Lớn hơn thì dán liên kết. {m} thứ tiếng.",
+        { n: MAX_MB, m: DUB_LANGS.length })} />} />;
+  }
+  const into = trc("Lồng sang", "Speech");
+  return <Screen tall
+    picks={!src.name && <PickPanel k="to" label={into} value={to.length ? to.map(langName).join(", ")
+      : trc("Chọn thứ tiếng", "Speech")} />}
+    sides={[{ k: "to", title: into, body: langs.map((c) => <Toggle key={c} label={langName(c)} checked={to.includes(c)}
+      onChange={() => flip(c)} />) }]}
+    set={src.name ? null : { say: <>
+      <LangRow id="src" label={trc("Tiếng gốc", "Speech")} value={from} onChange={setFrom} />
+      <Row id="nsp" label="Số người nói" value={people ? <span className="num">{people}</span> : auto}>
+        <Slider label={trc("Số người", "Speech")} min={0} max={MOST} step={1} value={people}
+          show={people ? String(people) : auto} left={auto} right={String(MOST)} onChange={setPeople} /></Row>
+      <Toggle label="Dùng giọng có sẵn" checked={stock} onChange={setStock} /></>,
+    sound: <Toggle label="Giữ nhạc nền" checked={bg} onChange={setBg} />,
+    more: <>
+      <Row id="cut" label="Đoạn cần lồng" value={cutOn ? <span
+        className="num">{fmtDur(s0)} – {s1 ? fmtDur(s1) : trc("hết", "Speech")}</span>
+        : trc("Cả bài", "Speech")}><div className="sx-two">
+        <Field label={trc("Từ", "Speech")} value={a} onChange={setA} placeholder="0:00" maxLength={8} />
+        <Field label={trc("Đến", "Speech")} value={b} onChange={setB} placeholder={trc("hết", "Speech")}
+          maxLength={8} /></div></Row>
+      <Toggle label="Hình nét nhất" checked={hd} onChange={setHd} />
+      <Toggle label="Gắn watermark" checked={marked} onChange={setWm} disabled={!clean} hint={clean
+        ? tf("Tắt thì tốn thêm {n}%",
+          { n: Math.round((DUB_CREDIT_PER_MIN.clean / DUB_CREDIT_PER_MIN.marked - 1) * 100) })
+        : "Gói hiện tại luôn có watermark"} /></> }}
+    changed={changed} onReset={reset}
     act={src.name ? null : { label: trc("Lồng tiếng", "Speech"), icon: "translate", run: () => void run(),
-      disabled: !ready,
-      note: name && !to.length ? "Chọn ít nhất một thứ tiếng." : undefined, busy: job.busy,
+      disabled: !ready, note: !to.length ? "Chọn ít nhất một thứ tiếng." : undefined, busy: job.busy,
       price: ready ? part ? estMinCredits(part, rate) * to.length : perMin(rate * to.length) : undefined }}
-    page={name ? <>{phone && <SourceRow name={name} info={info} onOther={fresh} source={source}>{look}</SourceRow>}
-      {show && seen && <Picture file={film} video={dubbed?.url ?? undefined} src={cur?.src} />}</> : null}
-    deck={name ? { lanes, active: cur?.id, onActive: setActive, keep: "time", ...(phone ? { title: cur?.name }
-      : { actions: <>{look}<OtherFile onOther={fresh} source={source} /></> }) }
-      : { lanes: [], onActive: setActive, drop: {
-      title: tr("Lồng tiếng cho video nào?"), note: tf("Giữ giọng và cảm xúc người nói. {n} thứ tiếng.",
-        { n: DUB_LANGS.length }),
-      source: { ...source, link: { onLink: (url) => { setFile(null); open({ url }); } } },
-      recent: <Recent kinds={["dub"]} icon="translate" onOpen={reopen} /> } }} />;
+    page={<><SourceRow name={name} info={info} onOther={fresh} source={source}>{look}</SourceRow>
+      {show && seen && <Picture file={film} video={dubbed?.url ?? undefined} src={cur?.src} />}</>}
+    deck={{ lanes, active: cur?.id, onActive: setActive, keep: "time", title: cur?.name }} />;
 }

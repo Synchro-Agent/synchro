@@ -1,5 +1,5 @@
 "use client";
-// Đọc văn bản: một trang chữ và bàn nghe. Thêm người nói thì trang thành kịch bản, mỗi lượt lời một giọng. Mỗi lần tạo
+// Đọc văn bản: một thẻ chữ và bàn nghe. Thêm người nói thì thẻ thành kịch bản, mỗi lượt lời một giọng. Mỗi lần tạo
 // thêm một bản cạnh các bản trước; đổi bản vẫn ở đúng từ đang nghe.
 import { useEffect, useRef, useState } from "react";
 import { keepDraft, readDraft } from "../formdraft";
@@ -8,10 +8,10 @@ import { PhIcon } from "../phicon";
 import { usePref } from "../store";
 import { STARTERS, stripTags } from "../../shared/speech/data";
 import type { ItemExtra, Swap, WordTime } from "../../shared/types/speechfollow";
-import { fmtDur, fmtNum, on, useMyVoices, usePlan, type Item, type Voice } from "./client";
+import { fmtDur, fmtNum, on, useMyVoices, usePlan, type Item } from "./client";
 import { useBrowserRead } from "./browserread";
-import { priceFor, useModel, useVoiceBox } from "./choose";
-import { H2, LangRow, Line as Plain, Row, Seg, Slider, Toggle } from "./controls";
+import { priceFor, useCastPick, useModel, useVoicePick } from "./choose";
+import { LangRow, Seg, Slider, Toggle } from "./controls";
 import { leftOf } from "./credit";
 import type { Lane } from "./deck";
 import { creditsFor } from "./follow";
@@ -22,15 +22,12 @@ import { useGift } from "./place";
 import { player } from "./player";
 import { Paper, Script, type EditorHandle } from "./script";
 import { SelBar } from "./selbar";
-import { Hear } from "./orb";
-import { In, Menu, MenuButton, MenuItem, Screen, type ActProps } from "./shell";
-import { Hint, Start, spoken } from "./start";
+import { In, Menu, MenuButton, MenuItem, Screen, type ActProps, type Groups } from "./shell";
+import { Hint, Samples, spoken } from "./start";
 import { blankTalk, dropSpeaker, newId, sameTalk, talkOf, voiceNamed, whoOf, type Line, type SaidLine,
   type Speaker } from "./talk";
-import { DictRow, EffectsRow, NumberRow, Tags, fxOut, useChosenDicts, type Fx } from "./ttsrack";
+import { DictRow, EffectsRow, NumberRow, SeedField, Tags, fxOut, useChosenDicts, type Fx } from "./ttsrack";
 import type { ToolProps } from "./view";
-import { useVoiceFind } from "./voicefind";
-import { VoiceList } from "./voicelist";
 import type { Words } from "./words";
 
 type Set = { speed: number; stab: number; sim: number; style: number; boost: boolean; lang: string; norm: string;
@@ -71,7 +68,7 @@ function setOf(m: Said): Partial<Set> {
 }
 
 export function TTS({ say, sub, setSub, go, voice, setVoice }: ToolProps) {
-  const plan = usePlan(), mine = useMyVoices(), { phone, wide } = useFrameInfo();
+  const plan = usePlan(), mine = useMyVoices(), { phone } = useFrameInfo();
   const [kept] = useState(() => readDraft<Kept>(KEEP));
   const [text, setText] = useState(kept?.text ?? "");
   const [lines, setLines] = useState<Line[]>(() => kept?.lines ?? blankTalk());
@@ -164,12 +161,6 @@ export function TTS({ say, sub, setSub, go, voice, setVoice }: ToolProps) {
     if (talk) setLines(blankTalk()); else setText("");
     requestAnimationFrame(() => paper.current?.focus());
   };
-  const limit = m.limits.voices ?? MOST_SPEAKERS;
-  const addSpeaker = () => {
-    const next = mine?.find((v) => !speakers.some((x) => x?.id === v.id)) ?? mine?.[0] ?? null;
-    setCast([...speakers, next]);
-    return speakers.length;
-  };
   // Chèn thẻ vào câu đang đứng của kịch bản: mỗi câu là một ô riêng nên nhớ ô và chỗ con trỏ gần nhất.
   const spot = useRef<{ el: HTMLElement; at: number } | null>(null);
   useEffect(() => {
@@ -246,15 +237,20 @@ export function TTS({ say, sub, setSub, go, voice, setVoice }: ToolProps) {
   const heard = lanes.find((l) => l.id === active);
 
   // ---- giọng ----
-  const [who, setWho] = useState<number | null>(null), find = useVoiceFind("pick", who !== null);
   const [turn, setTurn] = useState<{ id: string; by: HTMLElement } | null>(null);
-  const box = useVoiceBox({ label: tr("Giọng"), voice, onVoice: setVoice, note: m.note("voice"),
-    onCreate: () => go("create") });
-  const leave = () => { find.setQ(""); setWho(null); };
-  const list = talk ? who !== null && <VoiceList mode="pick" find={find} value={speakers[who]?.id} onBack={leave}
-    onCreate={() => go("create")}
-    onPick={(v: Voice) => { setCast(speakers.map((x, i) => (i === who ? v : x))); leave(); }} /> : box.page;
-  const bare = talk ? who !== null && !wide : box.bare;
+  const create = () => go("create"), limit = m.limits.voices ?? MOST_SPEAKERS;
+  const addSpeaker = () => {
+    const next = mine?.find((v) => !speakers.some((x) => x?.id === v.id)) ?? mine?.[0] ?? null;
+    setCast([...speakers, next]);
+    return speakers.length;
+  };
+  const solo = useVoicePick({ label: trc("Giọng đọc", "Speech"), voice, onVoice: setVoice, onCreate: create });
+  const group = useCastPick({ label: trc("Người nói", "Speech"), onCreate: create,
+    cast: speakers.map((v, i) => ({ voice: v, name: nameAt(i), note: <span data-notr>{v?.desc}</span> })),
+    onVoice: (i, v) => setCast(speakers.map((x, j) => (j === i ? v : x))),
+    onAdd: speakers.length < limit ? addSpeaker : undefined,
+    onRemove: speakers.length > 2 ? (i) => { setCast(speakers.filter((_, j) => j !== i));
+      setLines((l) => dropSpeaker(l, i)); } : undefined });
 
   // ---- giá và nút chính ----
   const cost = has ? priceFor(m.model?.cost, { chars }) : "", long = chars > max;
@@ -265,7 +261,7 @@ export function TTS({ say, sub, setSub, go, voice, setVoice }: ToolProps) {
       onClick={() => setModels((o) => ({ ...o, [talk ? "dialogue" : "tts"]: l.id }))}>
       {tf("Đổi sang {name}, {n} credit", { name: l.name, n: fmtNum(creditsFor(l.cost, { chars }) ?? 0) })}</button>;
   };
-  const act: ActProps = { label: "Tạo giọng nói", short: trc("Tạo", "Speech"), icon: "play", run: () => run(),
+  const act: ActProps = { label: "Tạo giọng nói", icon: "play", run: () => run(),
     price: cost, cheaper, busy: job.busy,
     disabled: !has || long || (talk ? speakers.some((v) => !v) : !voice),
     note: long ? tf("Dài hơn {n} ký tự so với mức một lần của {model}. Bớt chữ, hoặc đổi model.",
@@ -273,11 +269,12 @@ export function TTS({ say, sub, setSub, go, voice, setVoice }: ToolProps) {
       : has && !m.model?.cost ? tr("Chưa rõ giá. Trừ theo số ElevenLabs báo khi xong.") : undefined };
 
   const out = leftOf(plan) === 0, readWith = browser.on ? trc("Dừng", "Speech") : tr("Giọng trình duyệt");
-  const foot = !list && <>
-    {can?.tags && <MenuButton width={340} pad label={trc("Thẻ cảm xúc", "Speech")}
-      sheet={phone && trc("Thẻ cảm xúc", "Speech")}
+  const foot = <>
+    {!has && <Samples onSample={sample} />}
+    {can?.tags && <MenuButton width={340} pad label={trc("Thêm cảm xúc", "Speech")}
+      sheet={phone && trc("Thêm cảm xúc", "Speech")}
       menu={(close) => <Tags onPick={(t) => { close(); requestAnimationFrame(() => tag(t)); }} />}>
-      <PhIcon ph="smiley" />{!phone && <span>{trc("Thẻ cảm xúc", "Speech")}</span>}</MenuButton>}
+      <PhIcon ph="smiley" />{(!phone || has) && <span>{trc("Thêm cảm xúc", "Speech")}</span>}</MenuButton>}
     {canTalk && <button type="button" className="sx-tb" onClick={talk ? toOne : toTalk}>
       <PhIcon ph={talk ? "user" : "chats-circle"} />
       <span>{talk ? "Về một giọng" : "Thêm người nói"}</span></button>}
@@ -285,53 +282,36 @@ export function TTS({ say, sub, setSub, go, voice, setVoice }: ToolProps) {
     {out && has && <button type="button" className="sx-tb" aria-label={phone ? readWith : undefined}
       onClick={() => browser.read(talk ? lines.map((l) => l.text).join("\n") : text)}>
       <PhIcon ph={browser.on ? "stop" : "speaker-simple-high"} />{!phone && <span>{readWith}</span>}</button>}
-    {chars > 0 && <span className="mut num">{phone || out ? fmtNum(chars) : `${fmtNum(chars)} / ${fmtNum(max)}`}</span>}
-    {has && <button type="button" className="sx-tb" onClick={clear}>{trc("Xóa hết", "Speech")}</button>}
+    {has && !phone && <span className="mut num">{out ? fmtNum(chars) : `${fmtNum(chars)} / ${fmtNum(max)}`}</span>}
+    {has && <button type="button" className="sx-tb" aria-label={trc("Xóa hết", "Speech")} onClick={clear}>{phone
+      ? <PhIcon ph="trash" /> : trc("Xóa hết", "Speech")}</button>}
   </>;
-  const rack = <>
-    {talk ? <section className="sx-vb">
-      <H2 right={speakers.length < limit && <button type="button" className="sx-lk"
-        onClick={addSpeaker}>{trc("Thêm", "Speech")}</button>}>{trc("Người nói", "Speech")}</H2>
-      {speakers.map((v, i) => <div key={i} className="sx-sp">{v && <Hear voice={v} size={28} />}
-        <button type="button" className="grow" onClick={() => setWho(i)}>
-          <b className="cut" data-notr>{nameAt(i)}</b><small className="cut" data-notr>{v?.desc}</small></button>
-        <PhIcon ph="caret-right" size={16} />
-        {speakers.length > 2 && <button type="button" className="sx-ib sm" title={tf("Bỏ {name}", { name: nameAt(i) })}
-          aria-label={tf("Bỏ {name}", { name: nameAt(i) })}
-          onClick={() => { setCast(speakers.filter((_, j) => j !== i)); setLines((l) => dropSpeaker(l, i)); }}>
-            <PhIcon ph="x" size={14} /></button>}
-      </div>)}{m.note("voice")}</section> : box.box}
-    {!talk && <section>
+  const tones: [number, string][] = [[0, trc("Biểu cảm", "Speech")], [50, trc("Tự nhiên", "Speech")],
+    [100, trc("Đều giọng", "Speech")]];
+  const set: Groups = {
+    say: !talk && <>
       <Slider label={trc("Tốc độ", "Speech")} min={0.7} max={1.2} step={0.05} value={s.speed}
         show={`${s.speed.toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}×`}
         onChange={(speed) => put({ speed })} />
-      {can?.stability3 ? <Seg label="Độ ổn định" value={s.stab < 34 ? 0 : s.stab < 67 ? 50 : 100}
-        onChange={(stab) => put({ stab })}
-        options={[[0, trc("Sáng tạo", "Speech")], [50, trc("Tự nhiên", "Speech")], [100, trc("Ổn định", "Speech")]]} />
-        : <Slider label="Độ ổn định" value={s.stab} onChange={(stab) => put({ stab })} />}
-    </section>}
-    <section>
-      {m.row}
-      <LangRow value={s.lang} codes={m.model?.langs} onChange={(lang) => put({ lang })} />
-      <EffectsRow fx={s.fx} format={m.format} onChange={(fx) => put({ fx })} />
+      {can?.stability3 ? <Seg label={trc("Giọng điệu", "Speech")} value={s.stab < 34 ? 0 : s.stab < 67 ? 50 : 100}
+        onChange={(stab) => put({ stab })} options={tones} />
+        : <Slider label={trc("Giọng điệu", "Speech")} value={s.stab} left={tones[0][1]} right={tones[2][1]}
+          onChange={(stab) => put({ stab })} />}
+      <Slider label="Giống giọng gốc" value={s.sim} onChange={(sim) => put({ sim })} />
+      {can?.style && <Slider label={trc("Phong cách", "Speech")} value={s.style}
+        onChange={(style) => put({ style })} />}
+      {can?.boost && <Toggle label="Làm rõ giọng" checked={s.boost} onChange={(boost) => put({ boost })} />}</>,
+    read: <><LangRow value={s.lang} codes={m.model?.langs} onChange={(lang) => put({ lang })} />
       {on(plan, "dict") && <DictRow of={dicts} onEdit={() => go("dict")} />}
-      {!talk && <Row id="fine" label="Chi tiết giọng" value={tf("Giống {n}%", { n: s.sim })}
-        isNew={m.info.extras.some((x) => x.isNew && (!x.models?.length || x.models.includes(m.id)))}>
-        <Slider label="Giống giọng gốc" value={s.sim} onChange={(sim) => put({ sim })} />
-        {can?.style && <Slider label={trc("Phong cách", "Speech")} value={s.style}
-          onChange={(style) => put({ style })} />}
-        {can?.boost && <Toggle label="Rõ người nói" checked={s.boost} onChange={(boost) => put({ boost })} />}
-        {m.extras}</Row>}
-      {!talk && <NumberRow norm={s.norm} seed={s.seed} onChange={put} />}
-      {talk && m.extras}
-      {m.formatRow}
-      <Plain quiet label="Về mặc định" onClick={() => {
-        const drop = (o: Record<string, string>) =>
-          Object.fromEntries(Object.entries(o).filter(([k]) => k !== "tts" && k !== "dialogue"));
-        setPref(SET); setModels(drop); setFormats(drop);
-      }} />
-    </section>
-  </>;
+      {!talk && <NumberRow norm={s.norm} onChange={(norm) => put({ norm })} />}</>,
+    sound: <><EffectsRow fx={s.fx} format={m.format} onChange={(fx) => put({ fx })} />{m.formatRow}</>,
+    more: (m.row || m.extras || !talk) && <>{m.row}{m.extras}
+      {!talk && <SeedField seed={s.seed} onChange={(seed) => put({ seed })} />}</>,
+  };
+  // Chỉ đếm thứ đang có tác dụng: hội thoại không dùng tốc độ hay giọng điệu, model không hỗ trợ thì không gửi.
+  const used: (keyof Set)[] = talk ? ["lang"] : ["speed", "stab", "sim", "lang", "norm", "seed",
+    ...(can?.style ? ["style" as const] : []), ...(can?.boost ? ["boost" as const] : [])];
+  const changed = m.changed + used.filter((k) => s[k] !== SET[k]).length + (fxOut(s.fx) ? 1 : 0);
 
   // ---- trang ----
   const match = talk && sameTalk(said?.lines, lines, speakers);
@@ -342,7 +322,8 @@ export function TTS({ say, sub, setSub, go, voice, setVoice }: ToolProps) {
     return { id: String(l.id), who: String(l.sp), voice: speakers[l.sp]?.id, text: l.text, ...(w?.length ? { words: w, start: w[0][2] } : {}) };
   });
   const talkBy = (i: number) => setLines((l) => l.map((x) => (String(x.id) === turn?.id ? { ...x, sp: i } : x)));
-  const talking = <In><div ref={stage}><Script lines={rows} tags={can?.tags} src={match ? heard?.src : undefined}
+  const talking = <In className="write"><div ref={stage}><Script lines={rows} tags={can?.tags}
+    src={match ? heard?.src : undefined}
     names={Object.fromEntries(speakers.map((_, i) => [String(i), nameAt(i)]))}
     onSeek={(t) => { if (heard?.src) {
       player.load(heard.src, { at: t, title: heard.title, home: "tts", sec: heard.sec }); player.play();
@@ -361,24 +342,26 @@ export function TTS({ say, sub, setSub, go, voice, setVoice }: ToolProps) {
         talkBy(addSpeaker()); setTurn(null);
       }} />}
     </Menu>}</In>;
-  const empty = !text.trim() && !lanes.length;
-  const writing = <In className={text.trim() || lanes.length ? "has" : ""}>
-    {empty && <h1 className="sx-hello">Bạn muốn nghe điều gì?</h1>}
+  const writing = <In className="write">
     <Paper ref={paper} value={text} onChange={setText} placeholder="Gõ hoặc dán chữ vào đây" label="Chữ cần đọc"
       tags={can?.tags} maxLength={max}
       run={heard?.src ? { src: heard.src, words: heard.words, text: heard.text } : null} />
     <Hint text={text} go={go} onTalk={canTalk && spoken(text).length ? toTalk : undefined} />
-    {empty && <Start onSample={sample} go={go} />}
     <SelBar paper={paper}>{(part, close) => <>
       <button type="button" disabled={job.on || !voice} onClick={() => { close(); run(part); }}>Đọc đoạn này
         <span className="mut num">{fmtNum(creditsFor(m.model?.cost, { chars: part.length }) ?? 0)}</span></button>
-      {can?.tags && <MenuButton className="" width={340} pad label={trc("Thẻ cảm xúc", "Speech")}
+      {can?.tags && <MenuButton className="" width={340} pad label={trc("Thêm cảm xúc", "Speech")}
         menu={(shut) => <Tags onPick={(t) => { shut(); close(); tag(t); }} />}>
-        {trc("Thẻ cảm xúc", "Speech")}</MenuButton>}
+        {trc("Thêm cảm xúc", "Speech")}</MenuButton>}
       {on(plan, "dict") && <button type="button" onClick={() => { close(); go("dict"); }}>Sửa cách đọc</button>}
     </>}</SelBar></In>;
-  return <Screen page={list || (talk ? talking : writing)} foot={foot} rack={bare ? null : rack} act={bare ? null : act}
-    voice={talk ? null : voice}
-    deck={lanes.length && !(list && phone) ? { lanes, active, keep: "word",
+  // Bàn nghe nói đang nghe bản thứ mấy của ai; tên đầy đủ của từng bản nằm ở danh sách ngay dưới.
+  const order = cur ? made.items.length - made.items.indexOf(cur) : 0;
+  const name = said?.voiceName && cur?.kind !== "dialogue"
+    ? tf("Bản {n}, giọng {name}", { n: order, name: said.voiceName }) : undefined;
+  return <Screen page={talk ? talking : writing} foot={foot} act={act} notes={m.notes}
+    picks={talk ? group.pick : solo.pick} sides={[talk ? group.side : solo.side]}
+    set={set} changed={changed} isNew={m.isNew} onReset={() => { setPref(SET); m.reset(); }}
+    deck={lanes.length ? { lanes, active, keep: "word", title: active === "run" ? undefined : name,
       onActive: (id) => { setAt(id); if (id !== "run") made.setActive(id); } } : null} />;
 }

@@ -62,10 +62,7 @@ export function useUnseen(on: boolean) {
 export const CreditNumber = ({ plan }: { plan: Plan }) => {
   const left = leftOf(plan);
   if (left === null) return null;
-  if (!left) return <>{trc("Hết credit", "Speech")}<i className="sx-cr"
-    style={{ "--p": "0%" } as React.CSSProperties} /></>;
-  return <><span>{fmtNum(left)}<span className="unit mut"> {trc("credit", "Speech")}</span></span><i className="sx-cr"
-    style={{ "--p": `${Math.min(100, (left / plan.credits.limit) * 100)}%` } as React.CSSProperties} /></>;
+  return <>{left ? tf("Còn {n} credit", { n: fmtNum(left) }) : trc("Hết credit", "Speech")}</>;
 };
 
 export function CreditMenu({ admin, unseen, onChanges, say }: {

@@ -1,7 +1,7 @@
 "use client";
 // Thả một tệp âm thanh, video vào Speech khi công cụ đang mở không nhận nó: hỏi làm gì với tệp, mỗi lối ghi giá cho
 // đúng độ dài này. Chọn xong thì công cụ đó mở ra với tệp nằm sẵn.
-import { trc } from "../i18n";
+import { tr, trc } from "../i18n";
 import type { ToolKey } from "../../shared/types/speechfollow";
 import { STT_CREDIT_PER_MIN, VOICE_CREDIT_PER_MIN, type SpeechTool } from "../../shared/speech/data";
 import { PhIcon } from "../phicon";
@@ -38,8 +38,7 @@ export function Dropped({ file, go }: { file: File; go: (t: SpeechTool, sub?: st
     return n ? `${fmtNum(n)} ${trc("credit", "Speech")}` : cost ? priceOf(cost) : "";
   };
   return (
-    <Screen page={<In>
-      <h1>Làm gì với tệp này?</h1>
+    <Screen title={tr("Làm gì với tệp này?")} page={<In>
       <p className="sx-lead num" data-notr>
         {[file.name, sec ? fmtDur(sec) : "", sizeText(file.size)].filter(Boolean).join(" · ")}</p>
       {WAYS.filter((w) => !plan?.connected || on(plan, w.feat)).map((w) => (

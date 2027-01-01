@@ -47,7 +47,7 @@ export function LaneOrb({ voice, src, peaks, segs }: { voice: string; src?: stri
 
 type Heard = Pick<Voice, "id" | "name"> & { preview?: string | null };
 /** Nghe thử một giọng bằng chính quả cầu của nó. onHear: báo khi bấm (chọn luôn hàng đó chẳng hạn). */
-export function Hear({ voice, size, onHear }: { voice: Heard; size: 28 | 40 | 88; onHear?: () => void }) {
+export function Hear({ voice, size, onHear }: { voice: Heard; size: 28 | 40 | 104; onHear?: () => void }) {
   const src = voice.preview ?? "", on = usePlaying(src), peaks = useRef<Peaks | null>(null);
   useEffect(() => {
     if (!on) return;
@@ -62,7 +62,7 @@ export function Hear({ voice, size, onHear }: { voice: Heard; size: 28 | 40 | 88
   const level = () =>
     felt(loudAt(src, peaks.current ?? undefined, player.at(src), player.now().dur)) ?? talking();
   return (
-    <button type="button" className={`sx-hear ${size === 88 ? "big" : ""} ${on ? "on" : ""}`} disabled={!src}
+    <button type="button" className={`sx-hear ${size === 104 ? "big" : ""} ${on ? "on" : ""}`} disabled={!src}
       aria-pressed={on} aria-label={tf(on ? "Dừng nghe {name}" : "Nghe thử {name}", { name: voice.name })}
       onClick={() => { onHear?.(); player.toggle(src, { title: voice.name, home: "hear" }); }}>
       <Orb voice={voice.id} size={size} level={on ? level : 0} />

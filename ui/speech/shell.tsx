@@ -1,27 +1,25 @@
 "use client";
-// Khung chung của từng công cụ Speech: trang bên trái, bàn nghe bên dưới, cài đặt và giá bên phải. Màn hình hẹp thì cài
-// đặt thành tấm kéo lên, giá và nút chính nằm ở chân trang.
-import { useEffect, useState, useSyncExternalStore } from "react";
+// Khung chung của Speech. Mỗi công cụ là một thẻ: chỗ làm việc, hàng việc nhỏ, rồi chân thẻ với vài lựa chọn, nút Tùy
+// chỉnh, giá và một nút chính. Thứ vừa làm ra nằm ngay dưới thẻ; cài đặt, giọng và cách dùng mở thành một tấm.
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { PearlOrb } from "../pearlorb";
 import { PhIcon } from "../phicon";
 import { useSending } from "../sending";
 import type { LevelRef } from "../voicefx";
 import type { Cost } from "../../shared/types/speechfollow";
-import { FoldGroup, priceOf } from "./controls";
-import { Deck, DropDeck, type DeckProps } from "./deck";
+import { FoldGroup, Mark, priceOf } from "./controls";
+import { Deck, type DeckProps } from "./deck";
 import { guardAct } from "./credit";
 import { useFrameInfo } from "./frame";
-import { Sheet, layersOpen } from "./layers";
-import { Orb } from "./orb";
-import { locale, tf, trc } from "../i18n";
+import { nameOf } from "./help";
+import { Sheet, layersOpen, useLayer } from "./layers";
+import { locale, tf, tr, trc } from "../i18n";
 import { fmtDur, fmtNum, usePlan } from "./client";
 
 export { Menu, MenuButton, MenuItem, Sheet } from "./layers";
 
 export type ActProps = {
   label: string;
-  /** Tên ngắn cho điện thoại, nơi giá và giọng đứng cùng hàng với nút. */
-  short?: string;
   icon?: string; run?: () => void;
   /** Số credit cho lần này, giá theo đơn vị, hoặc một câu. null: chưa rõ giá. */
   price?: number | Cost | string | null;
@@ -46,27 +44,23 @@ function Price({ of }: { of: ActProps["price"] }) {
   if (typeof of === "number") return <><b>{fmtNum(of)}</b> <span>{trc("credit", "Speech")}</span></>;
   return <>{typeof of === "string" ? of : priceOf(of)}</>;
 }
-/** Góc phải dưới: giá và việc chính, một chỗ cho mọi công cụ. small: phần đứng trước giá khi giá nằm dưới chân trang. */
-export function Act({ label, short, icon, run, price, note, busy, disabled, tone = "main",
-  small }: ActProps & { small?: React.ReactNode }) {
+/** Cuối chân thẻ: giá và việc chính, một chỗ cho mọi công cụ. Điện thoại: nút rộng hết thẻ, giá nằm trong nút. */
+export function Act({ label, icon, run, price, busy, disabled, tone = "main" }: ActProps) {
   const { phone } = useFrameInfo(), sending = useSending("speech");
   if (busy) {
-    return <div className="sx-act">{small}{sending
+    return <div className="sx-act">{sending
       ? <span className="grow mut num cut" role="status" data-notr>{sending}</span> : <Secs since={busy.since} />}
       {busy.stop && <button type="button" className="sx-btn big" onClick={busy.stop}><PhIcon ph="stop" size={16} />
         <span>{trc("Dừng", "Speech")}</span></button>}</div>;
   }
+  const cost = <span className="sx-price num"><Price of={price} /></span>, known = !!price;
   return (
-    <>
-      {note && <div className="sx-note">{note}</div>}
-      <div className="sx-act">
-        {small}
-        <span className="grow sx-price num"><Price of={price} /></span>
-        <button type="button" className={`sx-btn big ${tone === "main" ? "ink" : tone === "bad" ? "bad" : ""}`}
-          disabled={disabled || !run} onClick={run}>
-          {icon && <PhIcon ph={icon} />}<span>{phone && short ? short : label}</span></button>
-      </div>
-    </>
+    <div className="sx-act">
+      {(!phone || disabled) && known && cost}
+      <button type="button" className={`sx-btn big ${tone === "main" ? "ink" : tone === "bad" ? "bad" : ""}`}
+        disabled={disabled || !run} onClick={run}>
+        {icon && <PhIcon ph={icon} />}<span>{label}</span>{phone && !disabled && known && cost}</button>
+    </div>
   );
 }
 
@@ -76,7 +70,7 @@ const netWatch = (f: () => void) => {
 };
 const useOnline = () => useSyncExternalStore(netWatch, () => navigator.onLine, () => true);
 
-/** Vùng chữ của trang: lề và cuộn. */
+/** Vùng chữ trong thẻ: lề và cuộn. */
 export const In = ({ children, className = "" }: { children: React.ReactNode; className?: string }) =>
   <div className={`sx-in ${className}`}>{children}</div>;
 
@@ -84,25 +78,79 @@ export const In = ({ children, className = "" }: { children: React.ReactNode; cl
 export const Pearl = ({ level, on }: { level?: LevelRef; on?: boolean }) =>
   <div className={`sx-pearl ${on ? "on" : ""}`}><PearlOrb level={level} active={on} /></div>;
 
+/** Một tấm của công cụ: danh sách giọng, người nói. k: khóa để mở nó (frame.panel). */
+export type Side = { k: string; title: string; body: React.ReactNode; right?: React.ReactNode;
+  foot?: React.ReactNode };
+
+function Panel({ side, over, onClose }: { side: Side; over?: boolean; onClose: () => void }) {
+  const box = useRef<HTMLElement>(null);
+  useLayer(onClose, !!over);
+  useEffect(() => { if (over) box.current?.focus({ preventScroll: true }); }, [over, side.k]);
+  return (
+    // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Esc đóng tấm khi đang đứng trong nó
+    <aside ref={box} className={`sx-panel ${over ? "over" : ""}`} aria-label={side.title} tabIndex={-1}
+      onKeyDown={(e) => { if (e.key === "Escape" && !over) { e.stopPropagation(); onClose(); } }}>
+      <header><span className="grow">{side.title}</span>{side.right}
+        <button type="button" className="sx-ib" aria-label="Đóng" onClick={onClose}><PhIcon ph="x" /></button></header>
+      <div className="sx-ri" key={side.k}>{side.body}</div>
+      {side.foot && <footer>{side.foot}</footer>}
+    </aside>
+  );
+}
+/**
+ * Sàn của mọi trang Speech: một cột giữa, và tối đa một tấm. Vùng rộng thì tấm đứng cạnh và cột dời sang trái; hẹp hơn
+ * thì tấm nằm trên trang, bấm ra ngoài để đóng; điện thoại là tấm kéo từ dưới lên. scroll: cả cột cuộn.
+ */
+export function Stage({ children, side, scroll }: { children: React.ReactNode; side?: Side | null;
+  scroll?: boolean }) {
+  const f = useFrameInfo(), close = () => f.setPanel("");
+  return (
+    <div className={`sx-work ${side && f.wide ? "side" : ""} ${scroll ? "scroll" : ""}`}>
+      <div className="sx-mid">{children}</div>
+      {side && (f.phone ? <Sheet title={side.title} right={side.right} onClose={close}
+        foot={side.foot && <footer>{side.foot}</footer>}>{side.body}</Sheet>
+        : <>{!f.wide && <button type="button" className="sx-tint" aria-label="Đóng" tabIndex={-1} onClick={close} />}
+          <Panel side={side} over={!f.wide} onClose={close} /></>)}
+    </div>
+  );
+}
+
+/** Bốn nhóm của tấm Tùy chỉnh, luôn theo thứ tự này. Nhóm không có gì thì để trống. copy: của các công cụ chép lời. */
+export type Groups = Partial<Record<"say" | "read" | "copy" | "sound" | "more", React.ReactNode>>;
+const groupNames = (): [keyof Groups, string][] => [["say", trc("Cách nói", "Speech")],
+  ["read", trc("Cách đọc chữ", "Speech")], ["copy", trc("Cách chép", "Speech")],
+  ["sound", trc("Âm thanh", "Speech")], ["more", trc("Nâng cao", "Speech")]];
+
 export type ScreenProps = {
-  /** Nội dung trang, thường là một <In>. Trống khi nguồn nằm ở bàn nghe (deck.drop). */
-  page?: React.ReactNode; foot?: React.ReactNode;
+  /** Chỗ làm việc trong thẻ: ô chữ, tệp, kịch bản. */
+  page: React.ReactNode;
+  /** Hàng việc nhỏ ngay dưới chỗ làm việc. */
+  foot?: React.ReactNode;
   /** Việc nhỏ ở cuối hàng tên công cụ. */
   tools?: React.ReactNode;
-  /** Các <section> cài đặt. Không có: không bày tấm trống. */
-  rack?: React.ReactNode;
-  act?: ActProps | null; deck?: DeckProps | null;
-  /** Âm thanh là nội dung chính: trang co thành hàng nguồn, bàn nghe trải hết phần còn lại. */
+  /** Tối đa ba lựa chọn nhìn thấy ở chân thẻ (picks.tsx). */
+  picks?: React.ReactNode;
+  /** Mọi lựa chọn còn lại, trong tấm Tùy chỉnh. Không có nhóm nào thì không có nút. */
+  set?: Groups | null;
+  /** Số mục đang khác mặc định, lệnh về mặc định, và có thứ mới trong tấm không. */
+  changed?: number; onReset?: () => void; isNew?: boolean;
+  act?: ActProps | null;
+  /** Dòng báo trên chân thẻ: giọng hay model vừa được thay. */
+  notes?: React.ReactNode;
+  deck?: DeckProps | null;
+  /** Âm thanh là nội dung chính: mọi làn hiện sóng lớn. */
   tall?: boolean;
-  /** Giọng đang chọn, hiện ở chân trang khi giá là một tấm. */
-  voice?: { id: string; name: string } | null;
+  sides?: (Side | null | false)[];
+  /** Tên thay cho tên công cụ. */
+  title?: React.ReactNode;
+  /** Công cụ có bước trong: mũi tên lùi một bước thay vì về danh sách. */
+  onBack?: () => void;
 };
-export function Screen({ page, foot, tools, rack, act: asked, deck, tall, voice }: ScreenProps) {
-  const f = useFrameInfo(), [sheet, setSheet] = useState(false), plan = usePlan(), online = useOnline();
+export function Screen({ page, foot, tools, picks, set, changed = 0, onReset, isNew, act: asked, notes, deck, tall,
+  sides, title, onBack }: ScreenProps) {
+  const f = useFrameInfo(), plan = usePlan(), online = useOnline(), { panel, setPanel } = f;
   const act = asked && guardAct(asked, plan, online);
-  const set = f.loading ? <Wait /> : rack;
-  const solo = !set && !act && !f.aside, quiet = !deck?.lanes.length && !deck?.rec;
-  const dropIn = !f.wide && quiet && !!deck?.drop;
+  const groups = groupNames().filter(([k]) => !!set?.[k]), inVoice = f.tab.group === "voice";
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       if (!(e.metaKey || e.ctrlKey) || e.key !== "Enter" || e.isComposing || layersOpen()) return;
@@ -112,42 +160,46 @@ export function Screen({ page, foot, tools, rack, act: asked, deck, tall, voice 
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
   });
-  // Mở rộng cửa sổ thì giá trở lại cạnh trang, tấm không còn chỗ đứng.
-  useEffect(() => { if (f.wide) setSheet(false); }, [f.wide]);
-  const small = <>
-    {voice && <button type="button" className="sx-dv" aria-label={tf("Giọng {name}, đổi giọng", { name: voice.name })}
-      onClick={() => setSheet(true)}><Orb voice={voice.id} /><span className="cut" data-notr>{voice.name}</span>
-        </button>}
-    {set && <button type="button" className="sx-ib lg" aria-label={trc("Tùy chỉnh", "Speech")}
-      title={trc("Tùy chỉnh", "Speech")} onClick={() => setSheet(true)}><PhIcon ph="sliders-horizontal"
-        size={20} /></button>}
-  </>;
-  const cls = `sx-work ${tall ? "tall" : ""} ${f.wide ? (solo ? "bare" : "") : "slim"} ${quiet ? "quiet" : ""}`;
+  const where = inVoice || onBack ? tr("Về trang trước") : trc("Về Công cụ", "Speech");
+  const side: Side | null = panel === "help" && f.help ? { k: "help", title: tr("Cách dùng"), body: f.help }
+    : panel === "set" && groups.length ? { k: "set", title: trc("Tùy chỉnh", "Speech"),
+      right: changed > 0 && onReset && <button type="button" className="sx-tb" onClick={onReset}>
+        {trc("Về mặc định", "Speech")}</button>,
+      body: f.loading ? <Wait /> : <FoldGroup>{groups.map(([k, n]) => <section key={k}>
+        {groups.length > 1 && <h2>{n}</h2>}{set?.[k]}</section>)}</FoldGroup> }
+      : sides?.find((x): x is Side => !!x && x.k === panel) ?? null;
+  const bar = !!picks || groups.length > 0 || !!act;
   return (
-    <div className={cls}>
-      <section className="sx-page">
-        {(f.tabs || tools) && <div className="sx-tabs">{f.tabs}<span className="grow" />{tools}{f.help}</div>}
-        {dropIn ? <In>{deck?.drop && <DropDeck {...deck.drop} />}</In> : page}
-        {foot && <div className="sx-foot">{foot}</div>}
-      </section>
-      <div className="sx-low">
-        {f.other}
-        {deck && !dropIn && <Deck {...deck} tall={tall} page={page} />}
-        {!f.wide && !solo && <div className="sx-dock">
-          {act ? <Act {...act} small={small} /> : <div className="sx-act">{small}</div>}</div>}
+    <Stage side={side}>
+      <div className="sx-head">
+        <button type="button" className="sx-ib" onClick={onBack ?? f.back}
+          aria-label={where} title={where}><PhIcon ph="arrow-left" /></button>
+        <h1 className="cut" data-notr={f.tab.tool === "more" || undefined}>{title ?? nameOf(f.tab)}</h1>
+        <span className="grow" />{tools}
+        {f.help && <button type="button" className={`sx-tb ${panel === "help" ? "on" : ""}`}
+          aria-label={tr("Cách dùng")}
+          aria-expanded={panel === "help"} onClick={() => setPanel(panel === "help" ? "" : "help")}>
+          <PhIcon ph="question" />{!f.phone && <span>Cách dùng</span>}</button>}
       </div>
-      {f.wide && !solo && <aside className="sx-rack" aria-label={trc("Tùy chỉnh", "Speech")}>
-        {(f.aside || set) && <div className="sx-gl"><div className="sx-ri">
-          {f.aside ? f.aside.body : <FoldGroup>{set}</FoldGroup>}</div></div>}
-        {f.aside ? f.aside.act && <div className="sx-do">{f.aside.act}</div>
-          : act && <div className="sx-do"><Act {...act} /></div>}
-      </aside>}
-      {sheet && set && <Sheet title={trc("Tùy chỉnh", "Speech")} onClose={() => setSheet(false)}>
-        <FoldGroup>{set}</FoldGroup></Sheet>}
-    </div>
+      <section className="sx-card">
+        {page}
+        {foot && <div className="sx-foot">{foot}</div>}
+        {(act?.note || notes) && <div className="sx-note" role="status">{notes}{act?.note && <p>{act.note}</p>}</div>}
+        {bar && <div className="sx-bar">
+          {(picks || groups.length > 0) && <div className="sx-picks">{picks}
+            {groups.length > 0 && <button type="button" className={`sx-tb sx-opts ${panel === "set" ? "on" : ""}`}
+              aria-expanded={panel === "set"} onClick={() => setPanel(panel === "set" ? "" : "set")}>
+              <PhIcon ph="sliders-horizontal" /><span>{trc("Tùy chỉnh", "Speech")}{changed > 0
+                && <span className="num"> · {changed}</span>}</span>
+              {isNew && <Mark of={{ isNew: true }} dot />}</button>}</div>}
+          {act && <Act {...act} />}</div>}
+      </section>
+      {f.other}
+      {deck && <Deck {...deck} tall={tall} page={tall ? null : page} />}
+    </Stage>
   );
 }
-/** Giá khi gói còn đang đọc: vạch đúng cỡ các hàng sắp hiện. */
+/** Tấm Tùy chỉnh khi gói còn đang đọc: vạch đúng cỡ các hàng sắp hiện. */
 const Wait = () => (
   <div className="sx-sk" role="status" aria-label="Đang đọc gói">
     {["30%", "100%", "55%", "100%", "100%", "80%"].map((w, i) =>

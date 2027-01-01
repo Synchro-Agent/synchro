@@ -131,8 +131,11 @@ export async function checkMic(waitMs = 20_000): Promise<string | null> {
 export const hueOf = (id: string) => { let h = 0; for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) % 360; return h; };
 export const LANGS: [string, string][] = [["", "Tự nhận diện"], ["vi", "Tiếng Việt"], ["en", "Tiếng Anh"], ["ja", "Tiếng Nhật"], ["ko", "Tiếng Hàn"], ["zh", "Tiếng Trung"], ["fr", "Tiếng Pháp"],
   ["de", "Tiếng Đức"], ["es", "Tiếng Tây Ban Nha"], ["th", "Tiếng Thái"], ["id", "Tiếng Indonesia"], ["hi", "Tiếng Hindi"], ["pt", "Tiếng Bồ Đào Nha"], ["it", "Tiếng Ý"], ["ru", "Tiếng Nga"]];
-export const KIND_LABEL: Record<string, string> = { tts: "Đọc văn bản", dialogue: "Hội thoại", stt: "Chép lời", sfx: "Tiếng động", music: "Nhạc", isolate: "Lọc tạp âm", changer: "Đổi giọng",
-  align: "Căn phụ đề", dub: "Lồng tiếng", podcast: "Podcast", book: "Sách nói", call: "Cuộc gọi thử", live: "Chép lời trực tiếp", stems: "Tách stem", native: "Audio Native" };
+export const KIND_LABEL: Record<string, string> = { tts: "Đọc văn bản", dialogue: "Hội thoại",
+  stt: "Chép lời từ tệp", sfx: "Tạo tiếng động", music: "Tạo nhạc", isolate: "Lọc tạp âm", changer: "Đổi giọng",
+  align: "Làm phụ đề từ lời có sẵn", dub: "Lồng tiếng", podcast: "Làm podcast", book: "Làm sách nói",
+  call: "Gọi trợ lý giọng nói", live: "Chép lời trực tiếp", stems: "Tách giọng hát và nhạc",
+  native: "Trình đọc cho trang web" };
 export const download = (url: string) => { const a = document.createElement("a"); a.href = url + (url.includes("?") ? "&" : "?") + "dl=1"; a.rel = "noopener"; document.body.appendChild(a); a.click(); a.remove(); };
 export const saveText = (name: string, text: string, mime = "text/plain") => {
   const url = URL.createObjectURL(new Blob([text], { type: `${mime};charset=utf-8` }));

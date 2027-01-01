@@ -1,40 +1,38 @@
 "use client";
-// Mục Speech: sáu việc ở hàng trên, các công cụ của việc đó ở hàng dưới, và công cụ đang mở. Công cụ nào hiện là do gói
-// ElevenLabs quét được; gói cao hơn thì tự hiện thêm. Bố cục của từng công cụ nằm ở Screen (shell.tsx).
+// Mục Speech có ba trang: Công cụ (danh sách việc, và màn của từng việc), Đã tạo, Giọng. Công cụ nào hiện là do gói
+// ElevenLabs quét được; gói cao hơn thì tự hiện thêm. Bố cục của một màn công cụ nằm ở Screen (shell.tsx).
 import "../styles/speech.css";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { SideToggle } from "../sidetoggle";
 import { PhIcon } from "../phicon";
 import { tf, tr, trc, useLangVer } from "../i18n";
 import { useApp } from "../store";
-import { useStripActive } from "../strip";
-import { Spinner } from "../spinner";
 import { normTool, type SpeechTool } from "../../shared/speech/data";
 import { fmtDur, itemTitle, useMyVoices, usePlan, usePlanFailed, type Item,
   type Voice } from "./client";
 import { NotConnected } from "./browserread";
-import { Line, Mark } from "./controls";
 import { CreditMenu, CreditNumber, leftOf, useUnseen } from "./credit";
 import { Dropped } from "./dropped";
 import { useFresh } from "./fresh";
 import { useCatalog } from "./follow";
 import { FrameCtx, type Frame } from "./frame";
-import { Help, nameOf } from "./help";
-import { tabOfKind, useHistory } from "./history";
+import { Help } from "./help";
+import { Created, tabOfKind } from "./history";
 import { useLongJobs } from "./longjobs";
 import { openMade } from "./made";
 import { doorOf, give, setSub, useSubs, visit } from "./place";
 import { useVoiceChoice } from "./myvoice";
 import { player, useNow } from "./player";
-import { In, MenuButton, MenuItem, Screen, Sheet } from "./shell";
+import { In, MenuButton, Screen } from "./shell";
 import { giveFile, sourceFile, takerFor } from "./source";
-import { JOBS, TABS, openTabs, split, tabOf, type JobKey, type Tab } from "./tabs";
+import { TABS, openTabs, pageOf, tabOf, type PageKey, type Tab } from "./tabs";
+import { ToolList } from "./toollist";
 import { AgentTool } from "./agent";
 import { ChangerTool, IsolateTool } from "./audio";
 import { BookTool } from "./book";
 import { ChangesTool } from "./changes";
 import { DictTool } from "./dict";
-import { DubTool, dubPart } from "./dub";
+import { DubTool } from "./dub";
 import { MoreTool } from "./more";
 import { NativeTool } from "./native";
 import { PodcastTool } from "./podcast";
@@ -48,7 +46,7 @@ export type ToolProps = {
   voice: Voice | null; setVoice: (v: Voice) => void; admin: boolean;
 };
 
-const PHONE = "(max-width: 760px)", WIDE = 860;
+const PHONE = "(max-width: 760px)", WIDE = 1040;
 const phoneWatch = (f: () => void) => {
   const m = matchMedia(PHONE);
   m.addEventListener("change", f);
@@ -56,8 +54,9 @@ const phoneWatch = (f: () => void) => {
 };
 const usePhone = () => useSyncExternalStore(phoneWatch, () => matchMedia(PHONE).matches, () => false);
 const TEXT = /\.(txt|md|markdown|csv|srt|vtt)$/i, BOOK = /\.(epub|pdf|docx|html?)$/i;
-/** Trang của quản trị viên: không thuộc việc nào, không có tab. */
-const CHANGES: Tab = { k: "changes", job: "read", name: "Có gì mới", tool: "changes", icon: "sparkle" };
+/** Trang của quản trị viên: không có hàng ở danh sách, mở từ menu credit. */
+const CHANGES: Tab = { k: "changes", group: "say", name: "Có gì mới", about: "", tool: "changes", icon: "sparkle" };
+const PAGES: [PageKey, string][] = [["tools", "Công cụ"], ["made", "Đã tạo"], ["voices", "Giọng"]];
 
 /**
  * workbar: thanh công cụ của trang (ui/workbar.tsx), đặt cuối hàng trên như ở mọi trang. lead: nút đứng đầu hàng trên
@@ -71,22 +70,24 @@ export function SpeechView({ say, tool: raw, setTool, sideOpen, onSide, workbar,
   const admin = !!useApp().me?.isAdmin, plan = usePlan(), failed = usePlanFailed(), cat = useCatalog();
   const phone = usePhone(), room = useRef<HTMLDivElement>(null), [wide, setWide] = useState(true);
   const mine = useMyVoices(), [voice, setVoice] = useVoiceChoice(mine);
-  const [aside, setAside] = useState<"hist" | "help" | "jobs" | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [over, setOver] = useState(false), [said, setSaid] = useState("");
-  const known = normTool(raw), tool = known === "home" ? "tts" : known, sub = useSubs()[tool] ?? "";
+  const tool = normTool(raw), sub = useSubs()[tool] ?? "", at = pageOf(tool);
   const tabs = useMemo(() => openTabs(plan, cat.more), [plan, cat]);
-  // Gói không có công cụ này nữa thì vẫn giữ tên nó trên hàng, kèm lời báo ở trang.
+  // Gói không có công cụ này nữa thì vẫn giữ tên nó trên màn, kèm lời báo trong thẻ.
   const open = tool === "changes" ? CHANGES : tabOf(tabs, tool, sub);
-  const tab = open ?? tabOf(TABS, tool, sub) ?? { k: `more:${sub}`, job: "edit" as JobKey, name: "", tool, sub,
-    icon: "sparkle" };
-  const off = !open && tool !== "more" && !!plan?.connected;
-  const none = !!plan && !plan.connected, loading = !plan && !failed;
+  const tab = open ?? tabOf(TABS, tool, sub) ?? { k: tool === "more" ? `more:${sub}` : tool, group: "say" as const,
+    name: "", about: "", tool, sub, icon: "sparkle" };
+  const none = !!plan && !plan.connected, loading = !plan && !failed, list = tool === "home" || tool === "made";
+  const off = !open && !list && tool !== "more" && !!plan?.connected;
+  // Màn của một việc, có mũi tên về: khác với ba trang danh sách.
+  const deep = !!file || (!list && tool !== "voices");
+  // Mỗi màn nhớ tấm của riêng nó: sang màn khác là không còn tấm nào mở.
+  const here = file ? "file" : tab.k, [panel, setPanel] = useState({ at: "", k: "" });
 
   // Trò chuyện, đọc to trong chat cũng trừ credit, và ElevenLabs có thứ mới: hỏi lại lúc mở và khi trang mở lâu.
   useFresh();
-  useEffect(() => { if (raw !== tool) setTool(tool); }, [raw, tool, setTool]);
-  useEffect(() => { if (open) visit(open); }, [open]);
+  useEffect(() => { visit(tool, tab.sub); }, [tool, tab.sub]);
   useLayoutEffect(() => {
     const el = room.current;
     if (!el) return;
@@ -96,12 +97,23 @@ export function SpeechView({ say, tool: raw, setTool, sideOpen, onSide, workbar,
     return () => o.disconnect();
   }, []);
 
-  const go = (t: SpeechTool, s?: string) => { if (s) setSub(t, s); setFile(null); setTool(t); };
-  const enter = (t: Tab) => { setAside(null); go(t.tool, t.sub); };
+  const go = (t: SpeechTool, s?: string) => {
+    // Tạo giọng mới luôn bắt đầu ở danh sách các cách, trừ khi nơi gọi chỉ đích danh một cách.
+    const way = s ?? (t === "create" ? "" : undefined);
+    if (way !== undefined) setSub(t, way);
+    setFile(null); setTool(t);
+  };
+  const enter = (t: Tab) => go(t.tool, t.sub);
+  const toPage = (p: PageKey) => {
+    if (p === "made") go("made");
+    else if (p === "voices") go("voices");
+    // Đang ở trong một công cụ mà bấm Công cụ là về danh sách; từ trang khác thì về đúng công cụ đang làm dở.
+    else if (at === "tools") go("home");
+    else { const d = doorOf(); go(d.tool, d.sub); }
+  };
   const openItem = (it: Item) => {
     const t = tabOfKind(it.kind);
-    if (!wide) setAside(null);
-    // Công cụ mới của ElevenLabs không có tab cố định: nơi mở là mã công cụ ghi trong sản phẩm.
+    // Công cụ mới của ElevenLabs không có mục cố định: nơi mở là mã công cụ ghi trong sản phẩm.
     if (it.kind === "more") {
       const id = String(it.meta.tool);
       give(`more:${id}`, { item: it }); go("more", id);
@@ -112,40 +124,12 @@ export function SpeechView({ say, tool: raw, setTool, sideOpen, onSide, workbar,
     give(t.k, { item: it });
     go(t.tool, it.kind === "dialogue" ? "dialogue" : t.sub ?? "single");
   };
-  const hist = useHistory({ on: aside === "hist", sheet: phone || !wide, tab, say, onOpen: openItem });
-  const jobs = useLongJobs(tab.k, (it) => {
+  const jobs = useLongJobs(here, (it) => {
     const text = tf(it.meta.status === "failed" ? "Không làm xong “{name}”" : "Đã xong “{name}”",
       { name: itemTitle(it) });
     say(text); setSaid(text);
   });
   const unseen = useUnseen(admin && !!plan?.connected);
-  const strip = useStripActive<HTMLDivElement>(`${tab.k}:${tabs.length}:${phone}`);
-
-  // ---- hàng tên công cụ ----
-  const here = tabs.filter((t) => t.job === tab.job), { head, rest } = split(here, tab.k, phone);
-  const keys = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key], i = head.findIndex((t) => t.k === tab.k);
-    if (!d || i < 0) return;
-    e.preventDefault();
-    const n = (i + d + head.length) % head.length;
-    enter(head[n]);
-    (e.currentTarget.children[n] as HTMLElement).focus();
-  };
-  const row = tab === CHANGES ? null : (
-    <div ref={strip} className={phone ? "sx-tabl hstrip" : "sx-tabl"} role="tablist"
-      aria-label={nameOf(JOBS.find((j) => j.k === tab.job)!)} tabIndex={-1} onKeyDown={keys}>
-      {head.map((t) => <button key={t.k} type="button" role="tab" aria-selected={t.k === tab.k && !file}
-        tabIndex={t.k === tab.k ? 0 : -1} className={`sx-tab ${t.k === tab.k && !file ? "on" : ""}`}
-        data-notr={t.tool === "more" || undefined} onClick={() => enter(t)}>
-        {nameOf(t)}{t.k !== tab.k && <Mark of={{ isNew: t.isNew }} dot />}</button>)}
-      {rest.length > 0 && <MenuButton className="sx-tab" width={300} label={trc("Thêm", "Speech")} menu={(close) =>
-        rest.map((t) => <MenuItem key={t.k} onClick={() => { close(); enter(t); }}
-          label={<><span data-notr={t.tool === "more" || undefined}>{nameOf(t)}</span>
-            <Mark of={{ isNew: t.isNew }} /></>}
-          hint={<span data-notr>{cat.more.find((m) => m.id === t.sub)?.desc}</span>} />)}>
-        {trc("Thêm", "Speech")}<Mark of={{ isNew: rest.some((t) => t.isNew) }} dot /></MenuButton>}
-    </div>
-  );
 
   // ---- thả tệp ----
   const files = (e: React.DragEvent) => e.dataTransfer.types.includes("Files");
@@ -169,7 +153,7 @@ export function SpeechView({ say, tool: raw, setTool, sideOpen, onSide, workbar,
   const drop = (f: File) => {
     const t = takerFor(f);
     if (t) { setFile(null); giveFile(t, f, say); return; }
-    if (f.type.startsWith("audio/") || f.type.startsWith("video/")) { setAside(null); setFile(f); return; }
+    if (f.type.startsWith("audio/") || f.type.startsWith("video/")) { setFile(f); return; }
     if (TEXT.test(f.name)) {
       f.text().then((text) => { give("tts", { text }); go("tts", "single"); },
         (e: Error) => {
@@ -183,88 +167,52 @@ export function SpeechView({ say, tool: raw, setTool, sideOpen, onSide, workbar,
   };
 
   // ---- vùng làm việc ----
-  const help = <Help tab={tab} phone={phone} sheet={phone || !wide} onClose={() => setAside(null)} />;
   const frame: Frame = {
-    tab, phone, wide: wide && !phone, loading, say, announce: setSaid, tabs: row,
-    aside: !wide || phone ? null : aside === "hist" ? { body: hist.body, act: hist.act }
-      : aside === "help" ? { body: help } : null,
-    help: tab === CHANGES || none ? null : <button type="button" className={`sx-ib ${aside === "help" ? "on" : ""}`}
-      title="Cách dùng" aria-label="Cách dùng"
-      aria-pressed={aside === "help"} onClick={() => setAside(aside === "help" ? null : "help")}>
-        <PhIcon ph="question" /></button>,
-    other: <Other tab={tab.k} />, open: openItem, all: () => setAside("hist"),
-    use: (f) => { setAside(null); setFile(f); },
+    tab, phone, wide: wide && !phone, loading, say, announce: setSaid,
+    help: none || off || file || list || tab === CHANGES ? null : <Help tab={tab} phone={phone} />,
+    panel: panel.at === here ? panel.k : "", setPanel: (k) => setPanel({ at: here, k }),
+    back: () => {
+      if (file) setFile(null); else if (tool === "create" && sub) setSub("create", "");
+      else go(tool === "create" ? "voices" : "home");
+    },
+    other: <Other tab={tab.k} />, open: openItem, use: setFile,
   };
-  const p: ToolProps = { say, sub, setSub: (s) => setSub(tool, s), go, voice, setVoice,
-    admin };
+  const p: ToolProps = { say, sub, setSub: (s) => setSub(tool, s), go, voice, setVoice, admin };
   const page = none ? <NotConnected admin={admin} /> : file ? <Dropped file={file} go={go} />
-    : off ? <Screen page={<In><h1>Gói này chưa có công cụ này</h1>
-      <p className="sx-lead">Nâng gói ở ElevenLabs thì công cụ tự hiện lại ở đây.</p></In>} />
-      : <Tool key={tab.k} tab={tab} p={p} />;
+    : tool === "home" ? <ToolList tabs={tabs} onOpen={enter} />
+      : tool === "made" ? <Created jobs={jobs} say={say} onOpen={openItem} onPick={() => go("home")} />
+        : off ? <Screen page={<In><h2>Gói này chưa có công cụ này</h2>
+          <p className="sx-lead">Nâng gói ở ElevenLabs thì công cụ tự hiện lại ở đây.</p></In>} />
+          : <Tool key={tab.k} tab={tab} p={p} />;
 
   // ---- hàng trên ----
-  const credit = { admin, unseen, say, onChanges: () => { setAside(null); go("changes"); } };
-  const job = tab === CHANGES ? undefined : JOBS.find((j) => j.k === tab.job);
-  const running = jobs.length > 0 && (
-    <MenuButton className="sx-tb" width={320} label={tf("{n} việc đang chạy", { n: jobs.length })}
-      menu={(close) => jobs.map((it) => <Running key={it.id} it={it} onClick={() => { close(); openItem(it); }} />)}>
-      <Spinner className="sx-spin" /><span className="num">{jobs.length}
-        <span className="lg">{" "}{trc("đang chạy", "Speech")}</span></span></MenuButton>
-  );
+  const credit = { admin, unseen, say, onChanges: () => go("changes") };
+  const pills = !none && <nav className="sx-pls" aria-label={trc("Trang", "Speech")}>
+    {PAGES.map(([k, name]) => (
+      <button key={k} type="button" className={`sx-pl ${k === at ? "on" : ""}`}
+        aria-current={k === at ? "page" : undefined}
+        onClick={() => toPage(k)}>{trc(name, "Speech")}{k === "made" && jobs.length > 0
+          && <em className="num">{tf("{n} đang làm", { n: jobs.length })}</em>}</button>))}</nav>;
   return (
     <div className="sx sx-app" {...drag}>
-      <header className="sx-top">
+      {!(phone && deep && !none) && <header className="sx-top">
         {lead}
         {!sideOpen && <SideToggle onClick={onSide} />}
-        {phone ? <button type="button" className="sx-vb1" aria-haspopup="dialog" aria-expanded={aside === "jobs"}
-          onClick={() => setAside("jobs")}>
-          {job ? nameOf(job) : trc("Có gì mới", "Speech")}<PhIcon ph="caret-down" size={14} /></button>
-          : <nav className="sx-verbs" aria-label={trc("Việc", "Speech")}>
-            {JOBS.map((j) => {
-              const door = doorOf(tabs, j.k);
-              return door && <button key={j.k} type="button" className={j === job ? "on" : ""}
-                aria-current={j === job ? "page" : undefined}
-                onClick={() => { if (j !== job || file) enter(door); }}>
-                  <PhIcon ph={j.icon} /><span>{nameOf(j)}</span></button>;
-            })}</nav>}
+        {!phone && pills}
         <span className="grow" />
-        {running}
-        {!none && <button type="button" className={`${phone ? "sx-ib" : "sx-tb"} ${aside === "hist" ? "on" : ""}`}
-          aria-label={trc("Đã tạo", "Speech")}
-          title={trc("Đã tạo", "Speech")} aria-pressed={aside === "hist"}
-            onClick={() => setAside(aside === "hist" ? null : "hist")}>
-          <PhIcon ph="clock-counter-clockwise" size={phone ? 20 : 18} />
-            {!phone && <span className="lg">{trc("Đã tạo", "Speech")}</span>}</button>}
-        {!phone && !none && !loading && <MenuButton className={`sx-tb num ${leftOf(plan) === 0 ? "bad" : ""}`}
-          width={300} pad label={trc("Credit còn lại", "Speech")}
+        {!none && !loading && <MenuButton className={`sx-tb num ${leftOf(plan) === 0 ? "bad" : ""}`}
+          width={300} pad label={trc("Credit còn lại", "Speech")} sheet={phone && trc("Credit còn lại", "Speech")}
           menu={(close) => <CreditMenu {...credit} onChanges={() => { close(); credit.onChanges(); }} />}>
           {plan && leftOf(plan) !== null ? <CreditNumber plan={plan} /> : <PhIcon ph="gauge" />}</MenuButton>}
         {workbar}
-      </header>
+      </header>}
+      {phone && !deep && pills}
       {notice}
       <div className="sx-room" ref={room}>
         <FrameCtx.Provider value={frame}>{page}</FrameCtx.Provider>
         {over && <div className="sx-over"><p>Thả vào đây</p><span>Âm thanh, video hoặc văn bản</span></div>}
       </div>
       <p className="sr-only" role="status" aria-live="polite" data-notr>{said}</p>
-      {(phone || !wide) && aside === "hist" && <Sheet title={trc("Đã tạo", "Speech")} onClose={() => setAside(null)}
-        right={hist.right} foot={hist.act}>
-        {hist.body}</Sheet>}
-      {(phone || !wide) && aside === "help" && <Sheet title={tr("Cách dùng")}
-        onClose={() => setAside(null)}>{help}</Sheet>}
-      {phone && aside === "jobs" && <Sheet title={trc("Việc", "Speech")} onClose={() => setAside(null)}>
-        {JOBS.map((j) => {
-          const l = tabs.filter((t) => t.job === j.k);
-          return l.length > 0 && <div key={j.k} className="sx-vg">
-            <PhIcon ph={j.icon} size={20} /><div><b>{nameOf(j)}</b>
-            <p>{l.map((t) => <button key={t.k} type="button" className={t.k === tab.k ? "on" : ""}
-              aria-current={t.k === tab.k ? "page" : undefined}
-              data-notr={t.tool === "more" || undefined} onClick={() => enter(t)}>{nameOf(t)}
-                <Mark of={{ isNew: t.isNew }} /></button>)}</p></div></div>;
-        })}
-        {!none && <><Line label="Cách dùng công cụ này" icon="caret-right" onClick={() => setAside("help")} />
-          <div className="sx-cut" /><CreditMenu {...credit} /></>}
-      </Sheet>}
     </div>
   );
 }
@@ -304,20 +252,5 @@ function Other({ tab }: { tab: string }) {
       <button type="button" className="sx-ib" aria-label="Đóng" onClick={player.close}>
         <PhIcon ph="x" size={16} /></button>
     </div>
-  );
-}
-
-const WORK: Record<string, string> = { dub: "Đang lồng tiếng", podcast: "Đang làm podcast", book: "Đang đọc sách",
-  native: "Đang chuẩn bị bài đọc", more: "Công cụ mới đang chạy" };
-function Running({ it, onClick }: { it: Item; onClick: () => void }) {
-  const { part: guess, left } = dubPart(it, Date.now()), told = Number(it.meta.part), part = told > 0 ? told : guess;
-  return (
-    <button type="button" role="menuitem" className="sx-job" onClick={onClick}>
-      <b className="cut" data-notr>{itemTitle(it)}</b><small className="num">
-        {part === null ? "" : `${Math.round(part * 100)}%`}</small>
-      <small className="cut">{WORK[it.kind]}</small><small>
-        {left > 0 ? tf("khoảng {n} phút", { n: Math.max(1, Math.ceil(left / 60)) }) : ""}</small>
-      {part !== null && <i className="sx-meter" style={{ "--p": part } as React.CSSProperties} />}
-    </button>
   );
 }

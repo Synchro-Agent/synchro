@@ -8,9 +8,9 @@ import { Spinner } from "../spinner";
 import type { AdminTool, FollowChange, FollowSource, SpeechAdmin, SpeechAdminAction,
   ToolKey } from "../../shared/types/speechfollow";
 import { ago, fmtNum, reloadVoices } from "./client";
-import { Line, Option, Row, Seg, Toggle, H2 } from "./controls";
+import { FoldGroup, H2, Line, Option, Row, Seg, Toggle } from "./controls";
 import { reloadCatalog } from "./follow";
-import { useFrameInfo } from "./frame";
+import { PickPanel } from "./picks";
 import { Screen } from "./shell";
 import type { ToolProps } from "./view";
 
@@ -24,12 +24,12 @@ async function admin(body?: SpeechAdminAction): Promise<SpeechAdmin & { changed?
 
 const toolNames = (): Record<ToolKey, string> => ({ tts: "Đọc văn bản", dialogue: "Hội thoại",
   speak: "Đọc câu trả lời", stt: trc("Chép lời", "Speech"), live: "Chép lời trực tiếp", agent: "Trợ lý giọng nói",
-  sfx: "Tiếng động", music: "Nhạc", videoMusic: "Nhạc cho video", stems: trc("Tách nhạc", "Speech"),
+  sfx: "Tiếng động", music: "Nhạc", videoMusic: "Nhạc cho video", stems: trc("Tách giọng hát và nhạc", "Speech"),
   isolate: trc("Lọc tạp âm", "Speech"), changer: trc("Đổi giọng", "Speech"), design: "Tạo giọng",
-  remix: trc("Phối giọng", "Speech"), dub: trc("Lồng tiếng", "Speech"), podcast: "Podcast", book: "Sách nói",
-  native: trc("Nhúng web", "Speech"), align: trc("Khớp lời", "Speech") });
+  remix: trc("Biến đổi giọng", "Speech"), dub: trc("Lồng tiếng", "Speech"), podcast: "Podcast", book: "Sách nói",
+  native: trc("Trình đọc cho trang web", "Speech"), align: trc("Khớp lời", "Speech") });
 type Change = FollowChange["items"][number];
-const KIND = (k: Change["kind"]) => ({ model: "Model", voice: "Giọng", tool: trc("Công cụ", "Speech"),
+const KIND = (k: Change["kind"]) => ({ model: "Model", voice: "Giọng", tool: trc("Công cụ", "thay đổi"),
   param: trc("Thông số", "Speech"), format: trc("Tệp", "Speech"), default: "Mặc định", plan: "Gói",
   price: trc("Giá", "Speech"), source: trc("Nguồn", "Speech") })[k];
 const WHAT = (w: Change["what"]) => ({ new: trc("mới", "Speech"), changed: trc("đổi", "Speech"),
@@ -50,7 +50,6 @@ export function byDay(l: FollowChange[]): [day: string, items: Change[]][] {
 }
 
 export function ChangesTool({ say }: ToolProps) {
-  const { phone } = useFrameInfo();
   const [d, setD] = useState<SpeechAdmin | null>(null), name = toolNames();
   const [err, setErr] = useState(""), [busy, setBusy] = useState("");
   const sayRef = useRef(say);
@@ -90,7 +89,6 @@ export function ChangesTool({ say }: ToolProps) {
   const days = byDay(d?.changes ?? []);
   const page = (
     <div className="sx-in">
-      {!phone && <h1>ElevenLabs đổi gì</h1>}
       {err && <p className="sx-err" role="alert"><span>{err}</span>
         <button type="button" className="sx-btn sm" onClick={load}>Thử lại</button></p>}
       {!d && !err && <p className="sx-live" role="status"><Spinner className="sx-spin" />Đang tải</p>}
@@ -105,8 +103,8 @@ export function ChangesTool({ say }: ToolProps) {
   );
   const used = (k: ToolKey) => d?.models.filter((m) => m.tools.includes(k) && m.stage !== "retired") ?? [];
   const blocked = d?.models.filter((m) => m.blocked).length ?? 0;
-  const rack = d && (
-    <>
+  const state = d && (
+    <FoldGroup>
       <section><H2>Tự kiểm tra</H2>
         <Line label={trc("Lần cuối", "Speech")} value={d.state.last ? ago(d.state.last) : "chưa có"} />
         <Line label={trc("Lần tới", "Speech")}
@@ -136,8 +134,11 @@ export function ChangesTool({ say }: ToolProps) {
                 checked={!m.blocked} disabled={!!busy}
                 onChange={(v) => void send(m.id, { action: "block", model: m.id, on: !v })} />))}</div>))}
         </Row></section>
-    </>
+    </FoldGroup>
   );
-  return <Screen page={page} rack={rack} act={{ label: checking ? "Đang kiểm tra" : "Kiểm tra ngay", tone: "plain",
+  return <Screen title={tr("ElevenLabs đổi gì")} page={page}
+    picks={d && <PickPanel k="state" label="Nguồn và mặc định" value={d.state.last ? ago(d.state.last) : "chưa có"} />}
+    sides={[state && { k: "state", title: tr("Nguồn và mặc định"), body: state }]}
+    act={{ label: checking ? "Đang kiểm tra" : "Kiểm tra ngay", tone: "plain",
     icon: "arrow-clockwise", disabled: checking, run: () => void send("check", { action: "check" }) }} />;
 }

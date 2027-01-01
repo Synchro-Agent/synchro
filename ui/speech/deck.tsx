@@ -1,6 +1,6 @@
 "use client";
-// Bàn nghe: đầu máy (phát, tên, tốc độ, lặp, tải, thêm) và các làn. Mọi bản của một việc nằm chung một trục giờ, đổi
-// bản bằng phím số mà vẫn ở đúng từ đang nghe. Khi chưa có gì, chính chỗ này nhận tệp (DropDeck).
+// Bàn nghe dưới thẻ: đầu máy (phát, tên, tốc độ, lặp, tải, thêm) và các làn. Mọi bản của một việc nằm chung một trục
+// giờ, đổi bản bằng phím số mà vẫn ở đúng từ đang nghe.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { locale, tf, tr, trc } from "../i18n";
@@ -12,7 +12,6 @@ import { useFrameInfo } from "./frame";
 import { MenuButton, layersOpen, useLayer } from "./layers";
 import { LaneOrb, toneOf } from "./orb";
 import { player, takeOver, useFrame, useNow } from "./player";
-import { SourceButtons, type SourceProps } from "./source";
 import { GHOST, drawWave, onTheme, ticks, usePeaks, type Peaks } from "./wave";
 import { sameWord, wordAt, type Words } from "./words";
 
@@ -42,20 +41,13 @@ export type Lane = {
   /** Nút riêng ở cuối hàng, thay cho Tải và Xóa. */
   end?: React.ReactNode;
 };
-export type DropProps = {
-  /** Câu hỏi lớn và giới hạn. */
-  title: string; note: React.ReactNode; source: SourceProps;
-  /** Vài việc gần đây của công cụ. */
-  recent?: React.ReactNode;
-};
 export type DeckProps = {
   lanes: Lane[]; active?: string; onActive: (id: string) => void;
   /** Sang làn khác thì giữ gì: từ đang đọc, đúng giây (so bản gốc với kết quả), hay về đầu (các chương). */
   keep?: "word" | "time" | "none";
-  drop?: DropProps | null;
-  /** Nút tròn là nút thu: ghi âm, chép trực tiếp, cuộc gọi. */
+  /** Đang thu: ghi âm, chép trực tiếp, cuộc gọi. */
   rec?: { on: boolean; label: string; icon: string; onClick: () => void; title?: string; time?: string;
-    /** Nút chính của màn cũng dừng: ở điện thoại hai nút sát nhau nên chỉ giữ nút chính. */
+    /** Nút chính của thẻ ngay trên cũng dừng: bàn nghe chỉ hiện sóng và đồng hồ. */
     twin?: boolean } | null;
   /** Tên chung thay cho tên của làn. */
   title?: string;
@@ -238,7 +230,7 @@ function Clock({ lane, sec, one }: { lane?: Lane; sec: number; one?: boolean }) 
 // ---------------------------------------------------------------- bàn nghe
 type Full = DeckProps & { tall?: boolean; page?: React.ReactNode };
 export function Deck(p: Full) {
-  const { lanes, onActive, keep = p.tall ? "time" : "word", drop, rec } = p;
+  const { lanes, onActive, keep = p.tall ? "time" : "word", rec } = p;
   const { tab, phone } = useFrameInfo();
   const [secs, setSecs] = useState<Record<string, number>>({});
   const [full, setFull] = useState(false);
@@ -284,9 +276,9 @@ export function Deck(p: Full) {
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
   }, []);
-  if (!rows.length && !rec) return drop ? <DropDeck {...drop} glass /> : null;
+  if (!rows.length && !rec) return null;
   const view = { ...p, rows, act, nums, pick, play, save, learn };
-  if (!phone || p.tall) return <Table {...view} />;
+  if (!phone) return <Table {...view} />;
   return (
     <>
       <Bar {...view} onFull={() => setFull(true)} />
@@ -337,7 +329,7 @@ function Table(v: View & { inFull?: boolean }) {
   return (
     <div className={`sx-deck ${tall ? "tall" : ""} ${inFull ? "" : "in"}`}>
       <div className="sx-dh">
-        <PlayButton act={act} rec={rec} play={play} />
+        {!rec?.twin && <PlayButton act={act} rec={rec} play={play} />}
         <div className="sx-tt grow"><b className="cut" data-notr>{rec?.title ?? v.title ?? act?.title ?? act?.name}</b>
           {status ? <span className="num cut" role="status">{status}</span> : <Clock lane={act}
             sec={act?.sec ?? 0} />}</div>
@@ -456,18 +448,7 @@ function FullDeck({ page, onClose, children }: { page?: React.ReactNode; onClose
       tabIndex={-1}>
       <header><button type="button" className="sx-ib lg" aria-label="Thu nhỏ" onClick={onClose}>
         <PhIcon ph="caret-down" size={20} /></button></header>
-      <div className="sx-fp">{page}</div>
+      {page && <div className="sx-fp">{page}</div>}
       {children}
     </div>, document.body);
-}
-
-// ---------------------------------------------------------------- chỗ nhận tệp
-/** Chưa có gì để nghe: chọn tệp, ghi âm hay dán liên kết ngay tại nơi sóng sẽ hiện. */
-export function DropDeck({ title, note, source, recent, glass }: DropProps & { glass?: boolean }) {
-  return (
-    <div className={`sx-deck sx-drop ${glass ? "" : "flat"}`}>
-      <div className="sx-dz"><h1>{title}</h1><p>{note}</p><SourceButtons {...source} /></div>
-      {recent && <div className="sx-rec">{recent}</div>}
-    </div>
-  );
 }
