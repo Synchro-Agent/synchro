@@ -108,7 +108,9 @@ import { IMAGE_PLANS, allowsModel, legacyModel } from "../shared/catalog";
 import { AUTO, fitModel, modelName, modelsSettled, refreshModels, seedModels, useModels } from "./models";
 import { MODEL_MENU, ModelPicker } from "./modelpicker";
 import type { BootData } from "../server/bootdata";
-import { INBOX_CHANGED, seedInboxCount, useInboxCount, type Fresh } from "./inboxcount";
+import { seedInboxCount, useInbox, useInboxCount, useReadResult, type Fresh } from "./inboxcount";
+import { Bell } from "./bell";
+import { AUTOPILOT_TAG } from "../shared/autopilottag";
 import { pageBehind } from "./errorreport";
 import { useFitPlaceholder } from "./phfit";
 import type { Feature } from "../shared/catalog";
@@ -2721,29 +2723,27 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   // Mã lượt chạy hay mã việc mà trang Autopilot phải mở ngay khi vào.
   const [runAt, setRunAt] = useState<string | null>(null);
   const openRun = (id: string) => { setRunAt(id); setModal(null); setView("autopilot"); };
-  // Mở một mục mới của Autopilot: kết quả xong có đoạn chat thì mở thẳng đoạn chat (đánh dấu đã đọc) để hỏi tiếp, còn
-  // lại (lỗi, đề xuất, thông báo) thì mở đúng mục đó ở trang Autopilot.
+  // Mở một mục mới: kết quả xong có đoạn chat thì mở thẳng đoạn chat để hỏi tiếp, thông báo của Synchro thì mở ở nút
+  // chuông, còn lại (lỗi, đề xuất) thì mở đúng mục đó ở trang Autopilot.
   const openFresh = (x: Fresh) => {
-    if (x.chat !== undefined && x.status === "done" && !x.proposals) {
-      openAsChat(x.title, "", x.chat);
-      const body = JSON.stringify({ read: [x.run] });
-      void fetch("/api/autopilot", { method: "POST", headers: { "content-type": "application/json" }, body })
-        .then(() => window.dispatchEvent(new Event(INBOX_CHANGED)))
-        // Không đánh dấu được thì dòng chỉ còn chấm chưa đọc trong Autopilot; đoạn chat vẫn mở.
-        .catch((e) => console.warn("[autopilot] chưa đánh dấu đã đọc", e));
-    } else openRun(x.run);
+    if (x.kind === "notice") { setOpen(true); useInbox.getState().setBell(x.run); }
+    else if (x.chat !== undefined && x.status === "done" && !x.proposals) openAsChat(x.title, "", x.chat);
+    else openRun(x.run);
   };
-  // Autopilot xong một việc (hay có thông báo mới) khi người dùng đang mở app ở chỗ khác: báo một dòng có nút mở (trang
-  // Autopilot đang mở thì đã thấy ngay trên danh sách). Tab đang ẩn: thông báo của hệ thống, bấm vào cũng mở như vậy.
+  useReadResult(view === "chat" ? cur : null);
+  // Autopilot xong một việc (hay có thông báo mới): báo một dòng có nút mở. Việc cần người dùng thì trang Autopilot
+  // đang mở đã hiện ngay trên danh sách nên không báo thêm. Tab đang ẩn: thông báo của hệ thống, bấm vào cũng mở như vậy.
   const inboxN = useInboxCount(!!me, (x) => {
-    if (viewRef.current === "autopilot") return;
+    const done = x.status === "done" && !x.proposals;
+    if (viewRef.current === "autopilot" && x.kind !== "notice" && !done) return;
     const v = { title: x.kind === "notice" ? trKey(x.title) : x.title };
     const msg = x.kind === "notice" ? tf("Thông báo mới: “{title}”", v)
       : x.proposals ? tf("Autopilot: “{title}” có đề xuất chờ bạn duyệt", v)
       : x.status === "error" ? tf("Autopilot gặp lỗi khi chạy “{title}”", v)
       : tf("Autopilot đã xong “{title}”", v);
-    const chat = x.chat !== undefined && x.status === "done" && !x.proposals;
-    say(msg, { label: chat ? tr("Mở đoạn chat") : trc("Mở Autopilot", "autopilot"), run: () => openFresh(x) });
+    const label = x.kind === "notice" ? tr("Xem") : x.chat !== undefined && done ? tr("Mở đoạn chat")
+      : trc("Mở Autopilot", "autopilot");
+    say(msg, { label, run: () => openFresh(x) });
   }, (x) => openFresh(x));
   const goConnectors = useEvent(() => {
     if (allow("connectors")) { setCzTab("connectors"); setView("customize"); }
@@ -3159,9 +3159,11 @@ export default function Home({ boot }: { boot?: BootData | null }) {
         const t = e.target as HTMLElement;
         if (spOpen && t.closest(".nav-item,.chat-item,.user,.icon-btn") && !t.closest(".nav-row,.nav-sub")) setSpOpen(false);
         // Điện thoại: chọn bất cứ gì trong ngăn kéo (mục, đoạn chat, tìm kiếm, mục mở hộp thoại của menu tài khoản) thì
-        // đóng ngăn kéo, để hộp thoại / trang vừa mở không nằm trên một ngăn kéo còn mở.
-        if (narrow() && t.closest(".nav-item,.chat-item,.side-search,.usermenu .menu-item")
-          && !t.closest(".nav-row > .nav-side, .chat-item .icon-btn, .chat-item input, [data-bk]")) {
+        // đóng ngăn kéo, để hộp thoại / trang vừa mở không nằm trên một ngăn kéo còn mở. Chuông mở danh sách ngay
+        // trong ngăn kéo nên giữ ngăn kéo; nút trong một thông báo đưa sang nơi khác thì đóng.
+        if (narrow() && t.closest(".nav-item,.chat-item,.side-search,.usermenu .menu-item,.bell-body .btn")
+          && !t.closest(".side-bell > button, .nav-row > .nav-side, .chat-item .icon-btn, .chat-item input")
+          && !t.closest("[data-bk]")) {
           setTimeout(() => setOpen(false), 0);
         }
       }}>
@@ -3247,6 +3249,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
               <button className="menu-item" onClick={() => { setModal("logout"); setUserMenu(false); }}><I.Out />Đăng xuất</button>
             </Menu>
           </div>
+          <Bell say={say} />
           <button className="icon-btn side-search" onClick={() => setModal("search")} aria-label="Tìm kiếm"
             data-tip="⌘K">
             <I.Search size={16} />
@@ -3372,7 +3375,8 @@ export default function Home({ boot }: { boot?: BootData | null }) {
         )}
 
         {view === "autopilot" && <AutopilotPage workbar={workbar} lead={lead} notice={notice} say={say}
-          onOpenChat={openAsChat} at={runAt} onAt={() => setRunAt(null)} sideOpen={open} onSide={() => setOpen(true)} />}
+          onOpenChat={openAsChat} onResults={() => filterTag(AUTOPILOT_TAG)} at={runAt} onAt={() => setRunAt(null)}
+          sideOpen={open} onSide={() => setOpen(true)} />}
         {view === "customize" && <CustomizePage tab={czTab} setTab={setCzTab} connectors={<ConnectorsPanel />} feats={{ skills: me?.perms.features.skills !== false, connectors: me?.perms.features.connectors !== false }} />}
         {view === "brain" && <BrainWorkspace workbar={workbar} lead={lead} notice={notice} initial={brainAt}
           onInitial={() => setBrainAt(null)} sideOpen={open} onSide={() => setOpen(true)} />}

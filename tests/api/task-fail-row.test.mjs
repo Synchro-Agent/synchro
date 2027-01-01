@@ -40,7 +40,7 @@ ok(T.isExpired({ status: "expired" }) && T.isExpired({ status: "error", error: T
 ok(Object.prototype.hasOwnProperty.call(D.VI2EN, T.TOO_OLD) && Object.prototype.hasOwnProperty.call(D.VI2EN, T.NO_REASON) && Object.prototype.hasOwnProperty.call(D.VI2EN, "Kết quả đã quá cũ, không còn lưu"), "có bản tiếng Anh cho câu hết hạn và câu không rõ lý do");
 
 console.log("3. Chữ trên giao diện (cách hiện trên dòng và phần mở ra: tests/ui/autopilot-offline.mjs)");
-for (const s of ["Chưa xong: {why}", "Chạy lại", "Xem nguyên văn lỗi"]) ok(Object.prototype.hasOwnProperty.call(D.VI2EN, s), `có bản tiếng Anh: ${s}`);
+for (const s of ["Lần chạy gần nhất chưa xong", "Chạy lại", "Xem nguyên văn lỗi"]) ok(Object.prototype.hasOwnProperty.call(D.VI2EN, s), `có bản tiếng Anh: ${s}`);
 
 console.log(`\n${pass}/${pass + fail} đạt`);
 process.exit(fail ? 1 : 0);

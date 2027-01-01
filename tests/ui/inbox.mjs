@@ -123,25 +123,27 @@ try {
   await click(byText(".auj-chs button", "Ngay bây giờ"), "Ngay bây giờ");
   await sleep(200);
   await click(byText(".au-df .btn.dark", "Chạy ngay"), "Chạy ngay");
-  // Trang mở luôn lượt vừa chạy: xem nó làm, xong thì thấy kết quả ở ngay đó.
-  await until(`!!document.querySelector(".au-read .auj-md")`, 60000, "kết quả");
-  ok(true, "việc chạy ở máy chủ, xong thì kết quả hiện ngay trong khung đọc");
+  // Trang mở luôn lượt vừa chạy: xem nó làm, xong thì có lối sang đoạn chat kết quả.
+  const openChat = byText(".au-df .btn", "Mở đoạn chat kết quả");
+  await until(`!!${openChat}`, 60000, "chạy xong");
+  ok(true, "việc chạy ở máy chủ, xong thì khung bên phải có nút mở đoạn chat kết quả");
   await shot("2-result");
   // Kết quả chỉ để đọc không cộng vào số trên thanh bên: số đó là việc cần người dùng.
   await P("Page.reload", {});
-  await waitFor(() => ev(`!!document.querySelector(".au-row[data-go^='run:']")`), 30000);
+  const job = `[...document.querySelectorAll(".au-jr")].find((e) => e.textContent.includes("Bản tin buổi sáng"))`;
+  await until(`!!${job}`, 30000, "việc trong danh sách");
   const badge = await ev(`Number(document.querySelector(".nav-badge")?.textContent ?? 0)`);
   const needs = await ev(`fetch("/api/autopilot?count=1").then((r) => r.json()).then((j) => j.needs)`);
   ok(badge === needs, "số trên thanh bên là số việc cần bạn", { badge, needs });
-  const item = `[...document.querySelectorAll(".au-row[data-go^='run:']")].find((e) => e.textContent.includes("Bản tin buổi sáng"))`;
-  await until(`!!${item}`, 15000, "dòng kết quả");
-  await click(item, "mở kết quả");
-  ok(await waitFor(() => ev(`!!document.querySelector(".au-read .auj-md")`), 6000), "mở kết quả: hiện nội dung đầy đủ");
-  // Kết quả đã là một đoạn chat thường máy chủ tạo sẵn (đồng bộ về mọi thiết bị): Hỏi tiếp mở đúng đoạn chat đó.
-  await click(byText(".au-df .btn", "Hỏi tiếp"), "Hỏi tiếp");
+  // Kết quả đã là một đoạn chat thường máy chủ tạo sẵn (đồng bộ về mọi thiết bị): bấm ở thanh bên là mở đúng nó.
+  const made = `[...document.querySelectorAll(".sidebar .chat-item")]
+    .find((e) => e.textContent.includes("Bản tin buổi sáng"))`;
+  await until(`/Kết quả Autopilot/.test(document.querySelector(".sidebar").innerText) && !!${made}`, 15000,
+    "nhóm Kết quả Autopilot");
+  await click(made, "kết quả ở thanh bên");
   ok(await waitFor(() => ev(`document.querySelectorAll(".ai-msg").length >= 1 && /Bản tin buổi ` +
     `sáng/.test(document.body.innerText)`), 10000),
-    "mở đoạn chat kết quả để hỏi tiếp");
+    "bấm kết quả ở thanh bên: mở đoạn chat kết quả để đọc và hỏi tiếp");
   const listed = `/#c=\\d+/.test(location.hash) && [...document.querySelectorAll(".chat-item")]
     .some((e) => /Bản tin buổi sáng/.test(e.textContent))`;
   ok(await waitFor(() => ev(listed), 10000), "đoạn chat kết quả có trong danh sách đoạn chat ở thanh bên");

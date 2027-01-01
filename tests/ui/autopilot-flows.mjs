@@ -5,8 +5,8 @@
 // - Duyệt, bỏ qua, sửa SKILL.md (sai thì còn nguyên chữ đã sửa), bấm đúp không duyệt nhầm mục kế.
 // - Lần lỗi: lý do, chạy lại, đổi model, bỏ qua; gói phải đăng nhập lại; chờ Chrome.
 // - Mất mạng ở mọi nút: báo lỗi, không mất chữ, có mạng lại thì làm được. Hai tab: tab kia thấy và không làm hai lần.
-// - Sản phẩm của kết quả: thẻ, tải PowerPoint, mở đoạn chat.
-// - Thông báo, liên kết cũ và mới, Lùi và Tới, tìm, lọc, chọn nhiều, đã đọc, gỡ.
+// - Kết quả mở ở đoạn chat, thanh bên có nhóm riêng cho kết quả; sản phẩm của lần chạy nằm trong đoạn chat đó.
+// - Nút chuông, liên kết cũ và mới, Lùi và Tới, tìm, chọn nhiều, lịch sử chạy.
 // Chạy tay: BASE=http://localhost:3200 node tests/ui/autopilot-flows.mjs   ONLY=tạo,mạng: chỉ các phần có tên đó.
 // WHO=thường|quản trị   SCREEN=máy tính|điện thoại   SHOTS=<thư mục>: giữ ảnh.   CDP_PORT=9430
 import { readdirSync, rmSync, statSync } from "node:fs";
@@ -66,7 +66,7 @@ function hands(t, phone) {
     open: async (hash = "#v=autopilot") => {
       await P("Page.navigate", { url: `${B}/?t=${Math.random().toString(36).slice(2)}${hash}` });
       if (!(await until(`!!document.querySelector(".au-panel")`, 60_000))) throw new Error("không mở được Autopilot");
-      await until(`!document.querySelector(".au-ls .au-sk") && !document.querySelector(".au-say[aria-busy]")`, 15_000);
+      await until(`!document.querySelector(".au-panel [aria-busy=true]")`, 15_000);
       await sleep(300);
     },
     /** Màn hẹp: khung đọc phủ lên danh sách, phải quay lại mới thấy danh sách. */
@@ -75,15 +75,28 @@ function hands(t, phone) {
       if (await ev(`!!${b}`)) await click(b, "Quay lại");
       await sleep(200);
     },
-    tab: async (n) => {
-      await h.back();
-      await click(`document.querySelectorAll(".au-top [role=tab]")[${n}]`, "góc nhìn " + n);
-      await sleep(300);
+    job: async (title) => { await h.back(); await click(q(".au-jr", title), "việc " + title); await sleep(250); },
+    /** Mục cần quyết của một việc: mở việc, bấm Xem ở dòng nhắc có chữ này. */
+    need: async (job, text = "") => {
+      await h.job(job);
+      await click(`[...(${PANE})?.querySelectorAll(".auj-ask") ?? []]
+        .find((e) => e.innerText.includes(${JSON.stringify(text)}))?.querySelector(".btn")`, "Xem " + text);
+      await sleep(250);
     },
-    job: async (title) => { await h.tab(1); await click(q(".au-jr", title), "việc " + title); await sleep(250); },
-    /** Dòng ở "Hôm nay" có chữ này (kind: run | need). */
-    row: (kind, text) => `[...document.querySelectorAll('.au-row[data-go^="${kind}:"]')]
+    /** Việc đang nằm trong nhóm Cần bạn. */
+    waits: (title) => `[...(document.querySelector('section[aria-label="Cần bạn"]')?.querySelectorAll(".au-jr") ?? [])]
+      .find((e) => e.textContent.includes(${JSON.stringify(title)}))`,
+    /** Dòng cần quyết không thuộc việc nào. */
+    loose: (text) => `[...document.querySelectorAll('.au-row[data-go^="need:"]')]
       .find((e) => e.textContent.includes(${JSON.stringify(text)}))`,
+    /** Một lần chạy mở sẵn trong Autopilot, như khi bấm dòng báo nổi: thứ đang mở nằm trong history.state. */
+    run: async (id) => {
+      await ev(`history.replaceState({ ...history.state, au: { sel: { k: "run", id: ${JSON.stringify(id)} }, n: 0 } },
+        "", location.href)`);
+      await P("Page.reload"); await sleep(600);
+      await until(`!!document.querySelector(".au-read h2")`, 60_000);
+    },
+    chat: () => until(`/#c=/.test(location.hash) && !document.querySelector(".au-panel")`, 10_000),
     part: async (i) => {
       await click(`${PANE}.querySelectorAll(".auj-row>button")[${i}]`, "dòng " + i);
       await sleep(200);
@@ -135,7 +148,7 @@ const PARTS = {
     const m = made?.[0] ?? all[0];
     ok(m?.schedule.kind === "daily" && m.schedule.time === "07:00" && m.schedule.tz === HCM, "đúng giờ đã nói",
       m?.schedule);
-    ok(await h.until(`!!document.querySelector(".auj-hist, .auj-sheet") && /Tin giáo dục/.test(
+    ok(await h.until(`!!document.querySelector(".auj-sheet") && /Tin giáo dục/.test(
       document.querySelector(".au-read .auj-ttl")?.value ?? "")`, 8000), "tạo xong thì mở việc đó");
     ok(/Lần tới 07:00/.test(await h.said()), "việc nói lần tới", (await h.said()).slice(0, 200));
   },
@@ -201,7 +214,8 @@ const PARTS = {
     await h.open(); await h.job(t.title);
     await h.part(0);
     await h.fill(`${h.PANE}.querySelector(".auj-ed textarea")`, "Yêu cầu mới, còn dở");
-    await h.tab(0);
+    await h.back();
+    await h.click(`document.querySelector(".au-top>.btn.dark")`, "Việc mới");
     ok((await get()).prompt === t.prompt, "chưa bấm lưu thì chưa đổi gì");
     await h.job(t.title);
     ok(await h.saw(/Đã mở lại phần bạn đang gõ dở/), "đi khỏi rồi quay lại: còn phần đang sửa",
@@ -261,10 +275,11 @@ const PARTS = {
     ok(on?.next_run_at > Date.now(), "bật lại: hẹn lần tới");
     ok(await h.saw(/Lần tới 08:00/), "việc nói lần tới", (await h.said()).slice(0, 160));
     if (!h.phone) {
-      await h.t.key("Escape", "Escape", 27); await sleep(500);
+      // Khung bên phải đang là ô giao việc: bấm công tắc ở danh sách không được thay nó bằng tờ việc.
+      await h.click(`document.querySelector(".au-top>.btn.dark")`, "Việc mới"); await sleep(300);
       await h.click(`${h.q(".au-jr", t.title)}.querySelector("[role=switch]")`, "công tắc trên bảng");
       ok(await wait(async () => !(await get()).enabled, 5000), "tạm dừng ngay trên bảng");
-      ok(await h.ev(`!document.querySelector(".au-read .auj-ttl")`), "bấm công tắc thì không mở việc");
+      ok(await h.ev(`!document.querySelector(".au-read .auj-ttl") && !!document.querySelector(".au-read .auj-wr")`), "bấm công tắc thì không mở việc");
     }
     await h.job(t.title);
     await h.more("Xóa việc này");
@@ -291,17 +306,8 @@ const PARTS = {
     ok(await wait(async () => (await props(t.id)).length === 4), "việc gửi bốn đề xuất", (await props(t.id)).length);
     const st = async (title) => (await props(t.id)).find((x) => x.title === title)?.status;
     await h.open();
-    ok(/4 việc chờ bạn/.test(await h.ev(`document.querySelector(".au-say")?.innerText ?? ""`)),
-      "đầu trang nói bốn việc chờ",
-      await h.ev(`document.querySelector(".au-say")?.innerText ?? ""`));
-    const need = async (title) => {
-      await h.back();
-      if (await h.ev(`!!document.querySelector(".au-more") && !(${h.row("need", title)})`)) {
-        await h.click(`document.querySelector(".au-more")`, "Xem thêm");
-      }
-      await h.click(h.row("need", title), "mục " + title);
-      await h.saw(new RegExp(title));
-    };
+    ok(await h.until(`!!${h.waits(t.title)}`, 8000), "việc có đề xuất đứng ở nhóm Cần bạn", await h.list());
+    const need = async (title) => { await h.need(t.title, title); await h.saw(new RegExp(title)); };
     await need(S1);
     ok(await h.saw(/github\.com\/example\/radar/) && /references\/notes\.md/.test(await h.said()),
       "thấy nguồn và tệp kèm theo");
@@ -340,12 +346,10 @@ const PARTS = {
       "cho phép: chạy đúng bản đã sửa", p);
     ok(await h.saw(new RegExp(`Đã duyệt: ${act}`), 8000), "mở luôn lượt đang làm việc vừa cho phép",
       (await h.said()).slice(0, 200));
-    await h.back();
-    await h.click(`document.querySelectorAll(".au-gt [aria-haspopup=menu]")[1]`, "Thêm");
-    await h.click(h.q(".au-menu .menu-item", "Đã quyết gần đây"), "Đã quyết gần đây");
-    ok(await h.until(`document.querySelectorAll('.au-row[data-go^="need:"]').length >= 3`, 5000),
-      "xem lại được các mục đã quyết");
-    await h.click(h.row("need", no), "mục đã bỏ qua");
+    await h.job(t.title);
+    await h.click(h.q(".auj-trust>button", "Bạn đã quyết", h.PANE), "Bạn đã quyết");
+    await h.click(`[...${h.PANE}.querySelectorAll(".auj-trust .auj-ask")]
+      .find((e) => e.innerText.includes(${JSON.stringify(no)}))?.querySelector(".btn")`, "mục đã bỏ qua");
     ok(await h.saw(/Đã bỏ qua/) && !/Cho phép làm/.test(await h.said()), "mục đã quyết: có kết quả, không còn nút");
     for (const s of [S1, S2]) await api("DELETE", `/api/skills/${s}`);
   },
@@ -361,7 +365,7 @@ const PARTS = {
     put(tool, "tool", `Gửi thư ${tag}`, { connector: "Thư thử", tool: "mail_send", input: { to: "a@example.com" } });
     const st = async (id) => (await props(null)).find((x) => x.id === id);
     await h.open(); await h.back();
-    await h.click(h.row("need", host), "xin mở trang");
+    await h.click(h.loose(host), "xin mở trang");
     ok(await h.saw(new RegExp(`${host}/bang-gia`)), "nói rõ trang nào", (await h.said()).slice(0, 200));
     await h.twice(h.q("button", "Cho phép trang này", h.PANE), "Cho phép trang này");
     ok(await wait(async () => (await st(site))?.status === "done", 6000), "cho phép trang");
@@ -369,7 +373,7 @@ const PARTS = {
     await sleep(700);
     ok((await st(tool))?.status === "pending", "bấm đúp: không cho chạy công cụ kế tiếp");
     await h.back();
-    await h.click(h.row("need", `Gửi thư ${tag}`), "xin chạy công cụ");
+    await h.click(h.loose(`Gửi thư ${tag}`), "xin chạy công cụ");
     ok(await h.saw(/mail_send/) && /a@example\.com/.test(await h.said()), "thấy đúng công cụ và nội dung sẽ gửi");
     await h.btn("Gửi");
     ok(await h.told(/Công cụ này không còn/), "connector đã gỡ: nói lý do", await h.toast());
@@ -385,8 +389,8 @@ const PARTS = {
     ok(await wait(async () => failed(await runs(t.id)),
       70_000, 1000), "lỗi: tự thử lại hai lần rồi thôi", (await runs(t.id)).map((x) => x.status));
     await h.open();
-    ok(await h.until(`!!(${h.row("need", t.title)})`, 8000), "lần chưa xong nằm trong Cần bạn", await h.list());
-    await h.click(h.row("need", t.title), "lần chưa xong");
+    ok(await h.until(`!!(${h.waits(t.title)})`, 8000), "việc có lần chưa xong nằm trong Cần bạn", await h.list());
+    await h.need(t.title, "chưa xong");
     ok(await h.saw(/Đã tự thử lại 2 lần thử/), "nói đã tự thử lại mấy lần", (await h.said()).slice(0, 400));
     ok(await h.ev(`!!${h.q("button", "Chạy lại", h.PANE)} && !!${h.q("button", "Đổi model", h.PANE)}`),
       "có Chạy lại và Đổi model");
@@ -394,7 +398,7 @@ const PARTS = {
     db((d) => d.prepare("UPDATE task_runs SET result = json_set(result, '$.error', ?) WHERE task_id = ?")
       .run("Upstream frobnicator exploded", t.id));
     await h.open();
-    await h.click(h.row("need", t.title), "lần chưa xong");
+    await h.need(t.title, "chưa xong");
     await h.btn("Xem nguyên văn lỗi");
     ok(await h.saw(/Upstream frobnicator exploded/, 3000), "lỗi lạ: xem được nguyên văn", (await h.said()).slice(0,
       300));
@@ -402,20 +406,19 @@ const PARTS = {
     await h.btn("Đổi model");
     ok(await h.until(`!!document.querySelector(".auj-row.open .auj-eff, .auj-row.open .dd")`, 8000),
       "Đổi model: mở việc ngay ở dòng Model");
-    await h.tab(0);
-    await h.click(h.row("need", t.title), "lần chưa xong");
+    await h.need(t.title, "chưa xong");
     await api("PATCH", `/api/tasks/${t.id}`, { prompt: "Viết một câu chào." });
     await h.twice(h.q("button", "Chạy lại", h.PANE), "Chạy lại");
     ok(await wait(async () => { const l = await runs(t.id); return l.length === 4 && l[0].status === "done"; }, 30_000),
       "Chạy lại (bấm đúp): đúng một lượt, xong", (await runs(t.id)).map((x) => x.status));
-    ok(await h.saw(/Hỏi tiếp/, 25_000), "kết quả tự hiện khi chạy xong", (await h.said()).slice(0, 200));
+    ok(await h.saw(/Mở đoạn chat kết quả/, 25_000), "chạy xong thì khung đổi theo, có nút mở đoạn chat", (await h.said()).slice(0, 200));
     await h.back();
-    ok(await h.until(`!(${h.row("need", t.title)})`, 8000), "lần lỗi cũ rời Cần bạn");
+    ok(await h.until(`!(${h.waits(t.title)})`, 8000), "việc rời Cần bạn");
     // Việc khác cũng lỗi, lần này bỏ qua.
     const u = await mk("Việc lỗi sẽ bỏ qua", { kind: "once", tz: HCM }, { prompt: "Kiểm tra #500" });
     await wait(async () => failed(await runs(u.id)), 70_000, 1000);
-    await h.open(); await h.back();
-    await h.click(h.row("need", u.title), "lần chưa xong thứ hai");
+    await h.open();
+    await h.need(u.title, "chưa xong");
     await h.online(false);
     await h.btn("Bỏ qua");
     ok(await h.told(/mạng|kết nối|connect/i), "mất mạng: Bỏ qua thì báo lỗi", await h.toast());
@@ -434,7 +437,7 @@ const PARTS = {
     db((d) => d.prepare("UPDATE tasks SET hold = ?, enabled = 0, model = ? WHERE id IN (?, ?)")
       .run(hold, "sub-antigravity/gemini-3.5-pro", a.id, b.id));
     await h.open();
-    await h.click(h.row("need", "Đăng nhập lại gói Gemini"), "gói phải đăng nhập lại");
+    await h.need(a.title, "Đăng nhập lại gói Gemini");
     ok(await h.saw(/Việc ghim gói Gemini/) && await h.ev(`!!${h.q("button", "Đăng nhập lại", h.PANE)}`),
       "một mục cho cả gói, nêu các việc đang dừng", (await h.said()).slice(0, 300));
     await h.shot("dang-nhap-lai");
@@ -445,8 +448,7 @@ const PARTS = {
     ok(await h.until(`/#v=autopilot/.test(location.hash) && !!document.querySelector(".au-panel")`, 6000),
       "Lùi: về Autopilot");
     await sleep(500);
-    if (!(await h.saw(/Đổi sang Tự động/, 1500))) await h.click(h.row("need", "Đăng nhập lại gói Gemini"),
-      "mở lại mục");
+    if (!(await h.saw(/Đổi sang Tự động/, 1500))) await h.need(a.title, "Đăng nhập lại gói Gemini");
     await h.btn("Đổi sang Tự động");
     const done = await wait(async () => { const l = (await api("GET", "/api/tasks")).j.tasks;
       const two = [a, b].map((x) => l.find((y) => y.id === x.id));
@@ -465,14 +467,14 @@ const PARTS = {
       const t = await mk(name, { kind: "once", tz: HCM }, { browser: "user" });
       if (!ok(await wait(async () => (await get(t.id))?.wait_since, 15_000), `${name}: đang chờ`)) continue;
       await h.open();
-      await h.click(h.row("need", t.title), "việc chờ Chrome");
+      await h.need(t.title);
       ok(await h.saw(/Đã chờ/), `${name}: nói đã chờ bao lâu`, (await h.said()).slice(0, 200));
       await h.twice(h.q("button", how, h.PANE), how);
       ok(await wait(async () => !(await get(t.id)).wait_since, 6000), `${how}: hết chờ`);
       await sleep(800);
       const n = (await runs(t.id)).length;
       ok(n === (how === "Bỏ lần này" ? 0 : 1), `${how} (bấm đúp): ${n} lượt`);
-      if (n) ok(await h.saw(/Đang làm|Hỏi tiếp/, 15_000), "mở luôn lượt vừa chạy", (await h.said()).slice(0, 160));
+      if (n) ok(await h.saw(/Đang làm|Mở đoạn chat kết quả/, 15_000), "mở luôn lượt vừa chạy", (await h.said()).slice(0, 160));
     }
   },
 
@@ -483,8 +485,7 @@ const PARTS = {
       { kind: "action", title: `Việc kế ${tag}`, summary: "Mục kế.", instructions: "Làm." }) });
     await wait(async () => (await props(t.id)).length === 2);
     await h.open();
-    await h.back();
-    await h.click(h.row("need", S1), "đề xuất");
+    await h.need(t.title, S1);
     await h.btn("Xem và sửa SKILL.md");
     const md = `${h.PANE}?.querySelector(".auj-src")`, mine = SKILL(S1).replace("Đọc README.", "Bản sửa của tôi.");
     await h.fill(md, mine);
@@ -496,7 +497,7 @@ const PARTS = {
       (await h.said()).slice(0, 160));
     await h.shot("mat-mang");
     await h.online(true);
-    if (!(await h.ev(`!!${md}`))) { await h.back(); await h.click(h.row("need", S1), "đề xuất"); }
+    if (!(await h.ev(`!!${md}`))) await h.need(t.title, S1);
     await sleep(300);
     await h.btn("Tạo skill");
     ok(await wait(async () => (await props(t.id)).find((x) => x.title === S1)?.status === "done", 8000),
@@ -527,34 +528,15 @@ const PARTS = {
     ok(await wait(async () => (await api("GET", "/api/tasks")).j.tasks.find((x) => x.id === w.id).enabled, 1000),
       "việc vẫn đang bật");
 
-    // Gỡ lúc mất mạng: dòng trở lại, không biến mất khi máy chủ vẫn còn.
-    await h.open(); await h.back();
-    await h.click(h.row("run", t.title), "kết quả");
-    await h.saw(/Hỏi tiếp/);
-    await h.online(false);
-    await h.more("Gỡ khỏi danh sách");
-    ok(await h.told(/mạng|kết nối|connect/i), "mất mạng: gỡ thì báo lỗi", await h.toast());
-    await sleep(600);
-    ok(await h.ev(`!!(${h.row("run", t.title)})`), "dòng chưa gỡ được thì còn trong danh sách", await h.list());
-    await h.online(true);
-
     // Mở một kết quả cũ (không còn ở trang đầu) đúng lúc mất mạng: không được nói là nó không còn.
     const [last] = await runs(t.id);
-    await h.t.P("Network.setBlockedURLs", { urls: ["*api/autopilot?run=*"] });
-    await h.ev(`(() => { const f = window.fetch; window.fetch = async (u, o) => { const r = await f(u, o);
-      if (!/\\/api\\/autopilot$/.test(String(u)) || o?.method === "POST") return r;
-      const j = await r.json(); return new Response(JSON.stringify({ ...j, items: j.items.filter((x) => x.run !== ${
-  JSON.stringify(last.run)}) }), { status: 200, headers: { "content-type": "application/json" } }); }; return 1; })()`);
-    await h.ev(`document.dispatchEvent(new Event("visibilitychange"))`);
-    await sleep(900);
-    await h.job(t.title);
-    await h.btn("Kết quả gần nhất");
-    await sleep(900);
-    ok(!/không còn trong Autopilot/.test(await h.said()), "không tải được kết quả: không nói là nó không còn",
+    await h.open("#v=autopilot");
+    await h.t.P("Network.setBlockedURLs", { urls: ["*api/autopilot?run=*", "*api/autopilot?limit=*"] });
+    await h.run(last.run);
+    await sleep(600);
+    ok(!/không còn/.test(await h.said()), "không tải được lần chạy: không nói là nó không còn",
       (await h.said()).slice(0, 200));
     await h.t.P("Network.setBlockedURLs", { urls: [] });
-    ok(await h.saw(/Hỏi tiếp/, 1000) || (await h.btn("Thử lại").then(() => h.saw(/Hỏi tiếp/), () => false)),
-      "có mạng lại: mở được kết quả", (await h.said()).slice(0, 200));
 
     // Đi khỏi trong lúc Synchro đang lên kế hoạch: kế hoạch vẫn còn khi quay lại.
     await h.open();
@@ -567,8 +549,9 @@ const PARTS = {
       return 1; })()`);
     await h.fill(`${h.PANE}.querySelector(".auj-wr textarea")`, "Mỗi tối 9h tổng kết tin thể thao");
     await h.btn("Lên kế hoạch");
-    await h.tab(1);
+    await h.job(w.title);
     await sleep(4500);
+    await h.back();
     await h.click(`document.querySelector(".au-top>.btn.dark")`, "Việc mới");
     ok(await h.until(`!!${h.PANE}?.querySelector(".auj-sheet")`, 3000),
       "đi khỏi lúc đang lên kế hoạch: quay lại thấy kế hoạch",
@@ -583,8 +566,8 @@ const PARTS = {
     await wait(async () => (await props(t.id)).length === 1);
     const w = await other();
     for (const x of [h, w]) {
-      await x.open(); await x.back();
-      await x.click(x.row("need", A), "đề xuất"); await x.saw(new RegExp(A));
+      await x.open();
+      await x.need(t.title, A); await x.saw(new RegExp(A));
     }
     await h.btn("Cho phép làm");
     ok(await wait(async () => (await props(t.id))[0].status === "done", 8000), "tab thứ nhất cho phép");
@@ -628,55 +611,56 @@ const PARTS = {
     db((d) => d.prepare("INSERT INTO notices (id, owner, title, text, link, at) VALUES (?, ?, ?, ?, ?, ?)")
       .run(id, uid, "Autopilot cần bạn đăng nhập lại gói Gemini", "Đăng nhập lại là việc tự chạy tiếp.",
         "settings:Providers", Date.now()));
-    await h.open(); await h.back();
-    await h.click(h.row("run", "Autopilot cần bạn đăng nhập lại gói Gemini"), "thông báo");
-    ok(await h.saw(/Thông báo của Synchro/) && await h.ev(`!!${h.q("button", "Đăng nhập lại", h.PANE)}`),
-      "thông báo có nút sửa");
-    ok(await wait(async () => (await api("GET", "/api/autopilot")).j.items.find((x) => x.run === id)?.read, 5000),
+    await h.open();
+    ok(!/đăng nhập lại gói Gemini/.test(await h.list()), "thông báo không lẫn vào danh sách việc");
+    const bell = `document.querySelector(".side-bell>button")`;
+    ok(await h.until(`/1 chưa đọc/.test(${bell}?.getAttribute("aria-label"))`, 8000), "chuông ở thanh bên có chấm báo",
+      await h.ev(`${bell}?.getAttribute("aria-label")`));
+    // Trên điện thoại thanh bên là ngăn kéo: chuông mở danh sách ngay trong đó, ngăn kéo không được đóng theo.
+    const side = `!!document.querySelector(".sidebar:not(.closed)")`;
+    if (h.phone) await h.click(`document.querySelector("[aria-label='Mở thanh bên']")`, "nút mở thanh bên");
+    await h.click(bell, "chuông");
+    if (h.phone) { await sleep(600); ok(await h.ev(side), "mở chuông: thanh bên vẫn mở"); }
+    await h.click(h.q(".bell-row", "Autopilot cần bạn đăng nhập lại gói Gemini"), "thông báo");
+    await h.shot("chuong");
+    ok(await wait(async () => (await api("GET", "/api/autopilot?notices=1")).j.items[0]?.read, 5000),
       "mở thông báo là đã đọc");
-    await h.btn("Đăng nhập lại");
-    ok(await h.until(`/#s=/.test(location.hash)`, 6000), "nút mở Cài đặt");
+    await h.click(h.q(".bell-body .btn", "Mở phần model và gói"), "nút của thông báo");
+    ok(await h.until(`/#s=/.test(location.hash) && !document.querySelector(".bell-list")`, 6000),
+      "nút mở Cài đặt, chuông đóng lại");
+    if (h.phone) ok(await h.until(`!(${side})`, 3000), "sang nơi khác thì thanh bên đóng");
     await h.ev("history.back()");
     ok(await h.until(`location.hash === "#v=autopilot" && !!document.querySelector(".au-panel")`, 6000),
       "Lùi: về Autopilot");
 
-    // Lùi và Tới giữa danh sách và thứ đang mở.
-    await h.open(); await h.back(); await h.tab(1);
-    await h.click(h.q(".au-jr", t.title), "việc");
-    await h.saw(/Kết quả gần nhất/);
-    await h.btn("Kết quả gần nhất");
-    ok(await h.saw(/Hỏi tiếp/), "mở kết quả từ việc");
+    // Kết quả mở ở đoạn chat rồi quay lại.
+    await h.open(); await h.job(t.title);
+    await h.btn("Mở kết quả gần nhất");
+    ok(await h.chat(), "kết quả gần nhất mở đoạn chat của nó", await h.ev("location.hash"));
+    ok(await wait(async () => (await api("GET", "/api/autopilot")).j.items.find((x) => x.task === t.id)?.read, 8000),
+      "đọc đoạn chat là đã đọc kết quả");
+    await h.ev("history.back()");
+    ok(await h.until(`!!document.querySelector(".au-panel")`, 8000), "Lùi từ đoạn chat: về Autopilot");
+    await h.open(); await h.run((await runs(t.id))[0].run);
+    ok(await h.saw(/Kết quả nằm trong đoạn chat/), "một lần chạy mở sẵn: đúng lần đó",
+      (await h.said()).slice(0, 160));
+    await h.click(h.q("button", t.title, h.PANE), "tên việc trên lần chạy");
+    const title = `document.querySelector(".au-read .auj-ttl")?.value === ${JSON.stringify(t.title)}`;
+    ok(await h.until(title, 4000), "từ lần chạy về việc của nó");
     if (h.phone) {
-      const title = `document.querySelector(".au-read .auj-ttl")?.value === ${JSON.stringify(t.title)}`;
       const listed = `!!document.querySelector(".au-list") && !document.querySelector(".au-read")`;
-      await h.ev("history.back()");
-      ok(await h.until(title, 4000), "Lùi từ kết quả: về việc vừa xem", (await h.said()).slice(0, 120));
-      await h.ev("history.forward()");
-      ok(await h.saw(/Hỏi tiếp/, 5000), "Tới: mở lại kết quả đó", (await h.said()).slice(0, 120));
-      await h.back();
-      ok(await h.until(listed, 3000), "nút Quay lại: về thẳng danh sách");
+      await h.open();
       await h.click(h.q(".au-jr", t.title), "việc");
       await h.ev("history.back()");
       ok(await h.until(listed, 4000), "Lùi từ việc: về danh sách, không rời Autopilot", await h.ev("location.hash"));
-      await h.click(h.q(".au-jr", t.title), "việc");
+      await h.ev("history.forward()");
+      ok(await h.until(title, 5000), "Tới: mở lại việc đó");
       await sleep(300);
       await h.t.P("Page.reload");
       ok(await h.until(title, 60_000), "tải lại trang: vẫn ở việc đang xem");
       await h.ev("history.back()");
       ok(await h.until(listed, 4000), "tải lại rồi Lùi: về danh sách");
-    } else {
-      await h.click(h.q("button", t.title, `${h.PANE}.querySelector(".au-ov")`), "tên việc trên kết quả");
-      ok(await h.saw(/Kết quả gần nhất/), "từ kết quả về việc của nó");
     }
-
-    // Mở đoạn chat kết quả rồi quay lại.
-    await h.open(); await h.back();
-    await h.click(h.row("run", t.title), "kết quả");
-    await h.btn("Hỏi tiếp");
-    ok(await h.until(`/#c=/.test(location.hash) && !document.querySelector(".au-panel")`, 10_000),
-      "Hỏi tiếp: mở đoạn chat kết quả");
-    await h.ev("history.back()");
-    ok(await h.until(`!!document.querySelector(".au-panel")`, 8000), "Lùi từ đoạn chat: về Autopilot");
     // Bảng lệnh mở đúng kết quả.
     if (!h.phone) {
       await h.t.P("Page.navigate", { url: `${B}/?t=pal` });
@@ -695,89 +679,62 @@ const PARTS = {
     }
   },
 
-  async "sản phẩm"({ h, mk, runs }) {
+  async "kết quả ở thanh bên"({ h, mk, runs }) {
     const t = await mk("Bản trình bày tuần", { kind: "once", tz: HCM }, { prompt: "Làm bản trình bày #deck4" });
     ok(await wait(async () => (await runs(t.id))[0]?.status === "done", 60_000), "việc làm bản trình bày xong");
-    await h.open(); await h.back();
-    await h.click(h.row("run", t.title), "kết quả");
-    const card = `${h.PANE}?.querySelector(".auj-out>button")`;
-    ok(await h.until(`!!(${card})`, 8000), "bản trình bày là một thẻ trong kết quả", (await h.said()).slice(0, 200));
-    await h.btn("PowerPoint");
-    // Máy thử không có Chromium của workspace thì máy chủ từ chối kèm lý do; có thì tệp phải về thật.
-    let said = "";
-    await wait(async () => { said = await h.toast(); return /PowerPoint/.test(said); }, 40_000, 100);
-    if (/chưa có Chromium/.test(said)) ok(true, "không xuất được PowerPoint ở máy này: nói đúng lý do");
-    else {
-      ok(/Đã tải tệp PowerPoint/.test(said), "tải được PowerPoint", said);
-      const file = await wait(async () => readdirSync(h.t.downloads).find((f) => f.endsWith(".pptx")), 10_000);
-      ok(file && statSync(path.join(h.t.downloads, file)).size > 5000, "tệp .pptx có trong thư mục tải về", file);
-      if (file) rmSync(path.join(h.t.downloads, file));
+    await h.open();
+    ok(!/\d+ trang/.test(await h.list()), "trang Autopilot không hiện chữ kết quả", await h.list());
+    if (h.phone) {
+      await h.job(t.title); await h.btn("Mở kết quả gần nhất");
+    } else {
+      const made = `[...document.querySelectorAll(".sidebar .chat-item,.sidebar [data-id]")]
+        .find((e) => e.textContent.includes(${JSON.stringify(t.title)}))`;
+      ok(await h.until(`/Kết quả Autopilot/.test(document.querySelector(".sidebar")?.innerText) && !!(${made})`, 15_000),
+        "thanh bên: kết quả nằm ở nhóm Kết quả Autopilot",
+        await h.ev(`document.querySelector(".sidebar")?.innerText.slice(0, 600)`));
+      ok(await h.ev(`!!(${made}).querySelector(".ct-new") && !!(${made}).querySelector(".ct-at")`),
+        "kết quả chưa đọc có chấm, có ngày");
+      await h.shot("thanh-ben");
+      await h.click(made, "kết quả ở thanh bên");
     }
-    await h.click(card, "thẻ bản trình bày");
-    ok(await h.until(`/#c=/.test(location.hash) && !!document.querySelector("iframe")`, 15_000),
-      "bấm thẻ: mở đoạn chat kèm khung xem", await h.ev("location.hash"));
-    await h.ev("history.back()");
-    ok(await h.until(`!!document.querySelector(".au-panel")`, 8000), "Lùi: về Autopilot");
+    ok(await h.chat(), "mở đúng đoạn chat kết quả", await h.ev("location.hash"));
+    ok(await h.until(`!!document.querySelector(".art-card,.msgs iframe,[class*=artcard],iframe")`, 15_000),
+      "sản phẩm của lần chạy nằm trong đoạn chat");
   },
 
   async "danh sách"({ h, api, mk, runs }) {
     const a = await mk("Giá vàng sáng nay", { kind: "once", tz: HCM }, { prompt: "Viết một câu về giá vàng." });
     const b = await mk("Tin bóng đá", { kind: "once", tz: HCM }, { prompt: "Viết một câu về bóng đá." });
     await wait(async () => (await runs(a.id))[0]?.status === "done" && (await runs(b.id))[0]?.status === "done");
-    const items = async () => (await api("GET", "/api/autopilot")).j.items;
     await h.open(); await h.back();
-    const n = () => h.ev(`document.querySelectorAll('.au-row[data-go^="run:"]').length`);
-    await h.click(`document.querySelector('.au-top [aria-label="Tìm"]')`, "Tìm");
+    const n = () => h.ev(`document.querySelectorAll(".au-jr").length`);
+    await h.click(`document.querySelector('.au-top [aria-label="Tìm việc"]')`, "Tìm việc");
     await h.t.type("gia vang");
-    ok(await h.until(`document.querySelectorAll('.au-row[data-go^="run:"]').length === 1
-      && !!(${h.row("run", a.title)})`, 5000), "tìm không dấu ra đúng một kết quả", await h.list());
+    ok(await h.until(`document.querySelectorAll(".au-jr").length === 1 && !!${h.q(".au-jr", a.title)}`, 5000),
+      "tìm không dấu ra đúng một việc", await h.list());
     await h.t.key("Escape", "Escape", 27); await sleep(400);
     ok((await n()) >= 2, "Esc: bỏ tìm", await n());
-    const menu = async (i, name) => {
-      await h.click(`document.querySelectorAll(".au-gt [aria-haspopup=menu]")[${i}]`, "danh mục");
-      await h.click(h.q(".au-menu .menu-item", name), name); await sleep(400);
-    };
-    await menu(0, b.title);
-    ok(await h.ev(`!!(${h.row("run", b.title)}) && !(${h.row("run", a.title)})`), "lọc theo việc", await h.list());
-    await h.click(h.q("button", "Bỏ lọc"), "Bỏ lọc");
-    // Đọc, đánh dấu chưa đọc, gỡ.
-    await h.click(h.row("run", a.title), "kết quả");
-    ok(await wait(async () => (await items()).find((x) => x.task === a.id).read, 5000), "mở ra là đã đọc");
-    await h.more("Đánh dấu chưa đọc");
-    ok(await wait(async () => !(await items()).find((x) => x.task === a.id).read, 5000), "đánh dấu chưa đọc");
-    await sleep(500); await h.back();
-    await menu(0, "Chưa đọc");
-    ok(await h.ev(`!!(${h.row("run", a.title)})`), "lọc chưa đọc", await h.list());
-    await h.click(h.q("button", "Bỏ lọc"), "Bỏ lọc");
-    await menu(1, "Đánh dấu đã đọc hết");
-    ok(await wait(async () => (await items()).every((x) => x.read), 5000), "đánh dấu đã đọc hết");
-    await menu(1, "Chọn nhiều kết quả");
-    const all = h.q(".au-ft.pick button", "Chọn tất cả");
-    if (ok(await h.until(`!!(${all})`, 3000), "chọn nhiều: có Chọn tất cả")) {
-      await h.click(all, "Chọn tất cả");
-      const total = await n(), says = await h.ev(`document.querySelector(".au-ft.pick")?.innerText ?? ""`);
-      ok(says.includes(String(total)), "Chọn tất cả: chọn đủ mọi dòng", { total, says });
-      await h.click(h.q(".au-ft.pick button", "Bỏ chọn"), "Bỏ chọn");
-    }
-    await h.click(h.row("run", b.title), "chọn một dòng");
-    await h.shot("chon-nhieu");
-    await h.click(h.q(".au-ft.pick button", "Gỡ"), "Gỡ");
-    await h.confirm("Gỡ");
-    const only = (l) => !l.some((x) => x.task === b.id) && l.some((x) => x.task === a.id);
-    ok(await wait(async () => only(await items()),
-      6000), "gỡ đúng dòng đã chọn", (await items()).map((x) => x.title));
-    ok((await api("GET", "/api/tasks")).j.tasks.some((x) => x.id === b.id), "gỡ kết quả thì việc vẫn còn");
+    // Một lần trong lịch sử chạy: mở đoạn chat; xóa khỏi lịch sử thì việc và đoạn chat vẫn còn.
+    await h.job(b.title);
+    await h.click(h.q(".auj-trust>button", "Lịch sử chạy", h.PANE), "Lịch sử chạy");
+    await h.click(`${h.PANE}.querySelector(".auj-runs>button")`, "lần gần nhất");
+    ok(await h.chat(), "lịch sử chạy: bấm một lần thì mở đoạn chat của nó", await h.ev("location.hash"));
+    await h.open(); await h.run((await runs(b.id))[0].run);
+    await h.saw(/Kết quả nằm trong đoạn chat/);
+    await h.more("Xóa khỏi lịch sử chạy");
+    ok(await wait(async () => !(await runs(b.id)).length, 6000), "xóa một lần khỏi lịch sử", await runs(b.id));
+    ok((await api("GET", "/api/tasks")).j.tasks.some((x) => x.id === b.id), "việc vẫn còn");
     // Chọn nhiều việc: tạm dừng, bật lại, xóa.
     const two = [await mk("Nhóm một", { kind: "daily", time: "08:00", tz: HCM }),
       await mk("Nhóm hai", { kind: "daily", time: "09:00", tz: HCM })];
     const st = async () => two.map((x) => all2.find((y) => y.id === x.id)?.enabled ?? null);
     let all2 = [];
     const load = async () => { all2 = (await api("GET", "/api/tasks")).j.tasks; return st(); };
-    await h.open(); await h.tab(1);
+    await h.open(); await h.back();
     const pick = async (name) => {
       // Thao tác trước xong hẳn mới bắt đầu chọn lại, không thì bấm trúng lúc đang thoát.
       await h.until(`!document.querySelector(".au-ft.pick")`, 10_000);
-      await h.click(`document.querySelector('.au-bar [aria-label="Chọn nhiều việc"]')`, "Chọn nhiều việc");
+      await h.click(`document.querySelector('.au-top [aria-label="Chọn nhiều việc"]')`, "Chọn nhiều việc");
       for (const x of two) await h.click(h.q(".au-jr", x.title), x.title);
       await h.click(h.q(".au-ft.pick button", name), name); await sleep(400);
     };
@@ -864,6 +821,7 @@ async function tour(who, phone, port) {
       }
       return hands(second, phone);
     };
+    await clear();
     for (const [name, part] of Object.entries(PARTS)) {
       if (ONLY.length && !ONLY.includes(name)) continue;
       where = `${who}, ${phone ? "điện thoại" : "máy tính"}, ${name}`;

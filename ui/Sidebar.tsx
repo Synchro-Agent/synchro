@@ -7,7 +7,7 @@
 // danh sách này chỉ có đoạn chat.
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import * as I from "./icons";
-import { tr, useLangReady } from "./i18n";
+import { tr, trc, useLangReady } from "./i18n";
 import { Menu } from "./ui";
 import { BulkBar, BulkCheck, bulkRow, useBulk, type BulkAct } from "./bulk";
 import { Pager, usePage } from "./pager";
@@ -16,6 +16,8 @@ import { usePref, type Project } from "./store";
 import type { SpeechTool } from "../shared/speech/data";
 import { usePlan as useSpeechPlan } from "./speech/plan";
 import { allTags, cleanTags, hasTag, tagKey } from "./chattags";
+import { AUTOPILOT_TAG, splitResult } from "../shared/autopilottag";
+import { useInbox } from "./inboxcount";
 import { TagFilter, TagPicker } from "./tagsui";
 import { ChatListSkeleton } from "./skeleton";
 import { useSyncFlag } from "./chatsync";
@@ -27,6 +29,9 @@ import type { View } from "./hometypes";
 // Công cụ Speech dưới mục Speech: danh mục công cụ chỉ tải khi mở nhóm Speech.
 const SpeechSideTools = lazyView(() => import("./speech/sidetools").then((m) => m.SpeechSideTools), null);
 const ProjMenu = lazyView(() => import("./projects").then((m) => m.ProjMenu), null);
+
+/** Số kết quả Autopilot mỗi trang: mục này đứng trên danh sách đoạn chat nên giữ ngắn. */
+const MADE = 5;
 
 /** Nhãn nhóm gập được của thanh bên (Đã ghim, Đoạn chat và tác vụ…), after: nút ở cuối nhãn. */
 function SecHead({ open, toggle, label, after }: {
@@ -120,6 +125,8 @@ export const Sidebar = memo(function Sidebar({ view, cur, curProj, approvalChat,
   };
   const [pinOpen, setPinOpen] = usePref("pinOpen", true);
   const [recentOpen, setRecentOpen] = usePref("recentOpen", true);
+  const [madeOpen, setMadeOpen] = usePref("madeOpen", true);
+  const results = useInbox((s) => s.results);
   const [archOpen, setArchOpen] = usePref("archOpen", false);
   const [sideProj, setSideProj] = useState<number | null>(null);
   const sideRef = useClickAway(() => setSideProj(null));
@@ -182,7 +189,11 @@ export const Sidebar = memo(function Sidebar({ view, cur, curProj, approvalChat,
   // Thanh bên: danh sách dài chia trang gọn (20 đoạn chat / trang), không phải cuộn mãi.
   const pinPj = new Set(projects.filter((p) => p.pinned && !p.archived).map((p) => p.id));
   const pgArch = usePage(archived, 20);
-  const rest = visible.filter((c) => !c.pinned && !(c.project !== undefined && pinPj.has(c.project)));
+  // Kết quả Autopilot có mục riêng, không lẫn với đoạn chat người dùng tự mở.
+  const loose = visible.filter((c) => !c.pinned && !(c.project !== undefined && pinPj.has(c.project)));
+  const isResult = (c: SideChat) => hasTag(c.tags, AUTOPILOT_TAG);
+  const made = loose.filter(isResult), rest = loose.filter((c) => !isResult(c));
+  const pgMade = usePage(made, MADE);
   const pgRest = usePage(rest, 20);
   // Đổi tên gọi từ thanh trên: ô sửa nằm ở hàng của đoạn chat, mà hàng đó có khi ở nhóm đang gập, trang khác hay bị lọc
   // thẻ che. Mở đúng chỗ, không thì bấm Đổi tên mà không thấy gì.
@@ -190,11 +201,12 @@ export const Sidebar = memo(function Sidebar({ view, cur, curProj, approvalChat,
     const c = renaming === null ? undefined : all.find((y) => y.id === renaming);
     if (!c) return;
     if (tagFilter && (c.archived || !hasTag(c.tags, tagFilter))) setTagFilter(null);
-    const at = (l: SideChat[]) => Math.floor(Math.max(0, l.findIndex((y) => y.id === c.id)) / 20) + 1;
+    const at = (l: SideChat[], per = 20) => Math.floor(Math.max(0, l.findIndex((y) => y.id === c.id)) / per) + 1;
     if (c.archived) { sb.exit(); setArchOpen(true); pgArch.setPage(at(archived)); }
     else if (c.project !== undefined && pinPj.has(c.project)) {
       setPinOpen(true); setPjClosed({ ...pjClosed, [c.project]: false });
     } else if (c.pinned) setPinOpen(true);
+    else if (isResult(c)) { setMadeOpen(true); pgMade.setPage(at(made, MADE)); }
     else { setRecentOpen(true); pgRest.setPage(at(rest)); }
   }, [renaming]); // eslint-disable-line react-hooks/exhaustive-deps
   const sidePager = (pg: { page: number; pages: number; from: number; to: number; total: number; setPage: (n: number) => void }) => <Pager compact page={pg.page} pages={pg.pages} from={pg.from} to={pg.to} total={pg.total} onPage={pg.setPage} />;
@@ -228,7 +240,9 @@ export const Sidebar = memo(function Sidebar({ view, cur, curProj, approvalChat,
   ];
 
   const openProjs = projects.filter((p) => !p.archived);
-  const row = (c: SideChat) => (
+  const row = (c: SideChat) => {
+    const res = hasTag(c.tags, AUTOPILOT_TAG) ? splitResult(c.title) : null, unread = results.has(c.id);
+    return (
     <div key={c.id} className={rowCls(c.id)} style={rowStyle()} {...bulkRow(sb, { k: "chat" as const, c })}>
       {renaming === c.id ? (
         <input className="field" autoFocus aria-label="Đổi tên" defaultValue={c.title} style={{ margin: 0, height: 32 }}
@@ -246,7 +260,9 @@ export const Sidebar = memo(function Sidebar({ view, cur, curProj, approvalChat,
           aria-current={view === "chat" && cur === c.id ? "page" : undefined}
           onClick={() => { setCur(c.id); pickView("chat"); }}>
           {sb.on && <BulkCheck on={sb.has({ k: "chat" as const, c })} />}
-          <span key={c.title} className="ct-t" data-notr>{c.title}</span>
+          {unread && <i className="ct-new" role="img" aria-label={trc("Chưa đọc", "chuông")} />}
+          <span key={c.title} className="ct-t" data-notr>{res?.name ?? c.title}</span>
+          {res && !c.running && <time className="ct-at" data-notr>{res.at}</time>}
           {c.need || approvalChat === c.id
             ? <span className="ct-need" data-tip={tr("Đang chờ bạn duyệt")}>{tr("Cần bạn")}</span>
             : c.running && <span className="ct-run" role="img" aria-label={tr("Đang trả lời")}
@@ -281,7 +297,8 @@ export const Sidebar = memo(function Sidebar({ view, cur, curProj, approvalChat,
           )}
         </Menu>
     </div>
-  );
+    );
+  };
   const pinProjs = projects.filter((p) => p.pinned && !p.archived);
   const pjIds = new Set(pinProjs.map((p) => p.id));
   const nested = (c: SideChat) => c.project !== undefined && pjIds.has(c.project);
@@ -331,6 +348,17 @@ export const Sidebar = memo(function Sidebar({ view, cur, curProj, approvalChat,
             </div>
           </>
         )}
+        {made.length > 0 && (
+          <>
+            <SecHead open={madeOpen} toggle={() => setMadeOpen(!madeOpen)} label={tr("Kết quả Autopilot")} />
+            <div className={`fold ${madeOpen ? "open" : ""}`}>
+              <div>
+                <div className="chat-list">{pgMade.items.map(row)}</div>
+                {sidePager(pgMade)}
+              </div>
+            </div>
+          </>
+        )}
         <SecHead open={recentOpen} toggle={() => setRecentOpen(!recentOpen)} label="Đoạn chat và tác vụ"
           after={bulkBtn} />
         {/* Danh sách VÀ thanh phân trang nằm trong MỘT div là con duy nhất của .fold (như các khối .fold ở trên): .fold dùng grid-template-rows 0fr chỉ co được một hàng, để hai con thì khi gập, thanh phân trang "1-20/30" vẫn còn. */}
@@ -338,7 +366,7 @@ export const Sidebar = memo(function Sidebar({ view, cur, curProj, approvalChat,
           <div>
             <div className="chat-list">
               {/* Thiết bị mới: danh sách đang về từ máy chủ thì hiện dòng chờ đúng cỡ, chưa nói "chưa có" khi chưa biết. */}
-              {visible.length === 0 && (noChats && listWait
+              {rest.length === 0 && (noChats && listWait
                 ? <ChatListSkeleton />
                 : <div className="muted side-empty">Chưa có đoạn chat nào</div>)}
               {pgRest.items.map(row)}

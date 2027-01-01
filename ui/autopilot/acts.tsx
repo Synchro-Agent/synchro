@@ -8,22 +8,23 @@ import * as I from "../icons";
 import { useApp } from "../store";
 import { api, changed, stopRun, type useAutopilot } from "./api";
 import { zoneWhen } from "./clock";
-import { isLive } from "./feed";
 import { isOn, noticeText, trs } from "./state";
 import type { Act, Item, Need, OpenChat, Sel, Task } from "./types";
 
 type Opts = {
   ap: ReturnType<typeof useAutopilot>; say: (m: string) => void; onOpenChat: OpenChat;
-  needs: Need[]; view: "today" | "jobs"; split: boolean; opened: Sel;
+  needs: Need[]; opened: Sel;
+  /** Mở danh sách đoạn chat ở thẻ Autopilot. */
+  onResults: () => void;
   /** Báo cho danh sách: các dòng sắp đổi chỗ vì người dùng, cho trượt. */
   moved: () => void;
   setGone: (f: (s: ReadonlySet<string>) => ReadonlySet<string>) => void;
   /** swap: thay thứ đang mở, Lùi không quay lại nó. */
   go: (s: Sel, key?: boolean, swap?: boolean) => void;
-  show: (v: "today" | "jobs", s?: Sel) => void; setFilter: (f: string) => void;
 };
-const placeOf = (view: string, s: Sel) => `${view} ${s?.k ?? ""} ${s && "id" in s ? s.id : ""}`;
-const KEPT = "Kết quả cũ trong Autopilot cũng bị xóa. Đoạn chat kết quả vẫn giữ.";
+const placeOf = (s: Sel) => `${s?.k ?? ""} ${s && "id" in s ? s.id : ""}`;
+const isLive = (x: Item) => x.status === "running" || x.status === "waiting";
+const KEPT = "Lịch sử chạy của việc cũng bị xóa. Đoạn chat kết quả vẫn giữ.";
 
 export function useActs(o: Opts) {
   const { ap, say, needs } = o, app = useApp(), fail = (e: unknown) => say(tr((e as Error).message));
@@ -36,21 +37,15 @@ export function useActs(o: Opts) {
   const stuck = () => needs.filter((n) => n.kind === "error").map((n) => n.id);
 
   // Máy chủ trả lời chậm thì người dùng có thể đã sang chỗ khác: việc họ bấm vẫn chạy, nhưng không kéo họ về.
-  const was = placeOf(o.view, o.opened), place = useRef(was);
+  const was = placeOf(o.opened), place = useRef(was);
   place.current = was;
   const stayed = () => place.current === was;
-  // Bấm đúp nút trên dòng thì lần bấm sau mở chính mục đó: vẫn là chỗ cũ, không phải đã sang chỗ khác.
-  const onOwn = (t: Task) => needs.some((n) => n.task?.id === t.id
-    && place.current === placeOf(o.view, { k: "need", id: n.id }));
 
   /** quiet: trang tự đánh dấu khi mở ra xem; chưa ghi được thì không làm phiền vì một chấm chưa đọc. */
-  const read = async (runs: string[] | "all", on = true, quiet = false) => {
-    // "Đã đọc hết" không đụng tới lần chưa xong còn trong "Cần bạn": nó chờ người dùng xử lý, không phải chờ đọc.
-    const keep = runs === "all" ? stuck() : [];
-    const hit = (x: Item) => !isLive(x) && (runs === "all" ? !keep.includes(x.run) : runs.includes(x.run));
-    const undo = ap.patch((x) => (hit(x) && x.read !== on ? { ...x, read: on } : x));
+  const read = async (runs: string[], quiet = false) => {
+    const undo = ap.patch((x) => (!isLive(x) && runs.includes(x.run) ? { ...x, read: true } : x));
     let ok = true;
-    try { await api("POST", "/api/autopilot", on ? { read: runs, unread: keep } : { unread: runs }); }
+    try { await api("POST", "/api/autopilot", { read: runs }); }
     catch (e) {
       ok = false; undo();
       if (quiet) console.warn("[autopilot] chưa đánh dấu được", e); else fail(e);
@@ -63,7 +58,7 @@ export function useActs(o: Opts) {
     o.moved();
     if (o.opened && "id" in o.opened && runs.includes(o.opened.id)) o.go(null);
     const undo = ap.patch((x) => (runs.includes(x.run) ? null : x));
-    try { await api("POST", "/api/autopilot", { remove: runs }); say(tr("Đã gỡ khỏi danh sách")); }
+    try { await api("POST", "/api/autopilot", { remove: runs }); say(tr("Đã xóa khỏi lịch sử chạy")); }
     catch (e) { undo(); fail(e); }
     changed();
     await ap.load();
@@ -76,7 +71,7 @@ export function useActs(o: Opts) {
       if (r.already) say(tr("Việc này đang chạy rồi"));
       o.moved(); changed();
       await ap.load();
-      if (stayed() || onOwn(t)) o.go({ k: "run", id: r.run }); else say(tr("Đang chạy, xong sẽ có thông báo"));
+      if (stayed()) o.go({ k: "run", id: r.run }); else say(tr("Đang chạy, xong sẽ có thông báo"));
     } catch (e) { fail(e); } finally { mark(t.id, false); }
   };
   const stop = async (id: string) => {
@@ -109,36 +104,26 @@ export function useActs(o: Opts) {
       })();
     });
   const openChat = (x: Item, art?: string) => {
-    if (!x.read && !stuck().includes(x.run)) void read([x.run], true, true);
+    if (!x.read && !stuck().includes(x.run)) void read([x.run], true);
     o.onOpenChat(noticeText(x, x.title), x.text, x.chat, art);
   };
 
   const act: Act = {
     say, reload: async () => { await ap.load(); }, run, stop, flip, del, remove, openChat,
-    read: async (runs, on = true) => {
-      // Đánh dấu chưa đọc khi đang mở: đóng nó lại, không thì trang coi như vừa đọc xong lần nữa.
-      if (!on) o.go(null);
-      return read(runs, on);
-    },
-    only: (task) => {
-      o.setFilter(task);
-      o.show("today", o.split ? o.opened : null);
-    },
+    read: (runs) => read(runs), results: o.onResults,
     settled: (id, ran) => {
-      const i = needs.findIndex((n) => n.id === id), rest = needs.filter((n) => n.id !== id && !n.busy);
-      const next = rest.find((n) => needs.indexOf(n) > i) ?? rest.at(-1), task = needs[i]?.task;
+      const task = needs.find((n) => n.id === id)?.task;
       o.moved(); changed();
       o.setGone((s) => new Set(s).add(id));
       if (stayed()) {
         if (ran) o.go({ k: "run", id: ran }, false, true);
-        else if (o.view === "jobs") o.go(task ? { k: "job", id: task.id } : null, false, true);
-        else o.go(o.split && next ? { k: "need", id: next.id } : null);
+        else o.go(task ? { k: "job", id: task.id } : null, false, true);
       }
       // Danh sách mới về rồi mới bỏ dấu "đã quyết": mục lỗi còn phải xử lý thì hiện lại.
       void ap.load().finally(() => o.setGone((s) => new Set([...s].filter((x) => x !== id))));
     },
     made: (t, ran) => void (async () => {
-      o.setFilter(""); o.moved(); changed();
+      o.moved(); changed();
       const [, got] = await ap.load();
       let run = got?.tasks.find((x) => x.id === t.id)?.last?.run;
       if (ran && !run) {
@@ -150,22 +135,12 @@ export function useActs(o: Opts) {
         });
         await ap.load();
       }
-      if (ran && run) o.show("today", { k: "run", id: run });
-      else o.show("jobs", { k: "job", id: t.id });
+      o.go(ran && run ? { k: "run", id: run } : { k: "job", id: t.id }, false, true);
     })(),
   };
 
   // Chọn nhiều
   const patch = (l: Task[], enabled: boolean) => each(l, (t) => turn(t, enabled), ap.load);
-  const runActs: BulkAct<Item>[] = [
-    { id: "read", label: trc("Đã đọc", "autopilot"), icon: <I.Check size={16} />, when: (l) => l.some((x) => !x.read),
-      run: async (l) => { await read(l.map((x) => x.run)); } },
-    { id: "unread", label: trc("Chưa đọc", "autopilot"), icon: <I.Mail size={16} />, when: (l) => l.some((x) => x.read),
-      run: async (l) => { await read(l.map((x) => x.run), false); } },
-    { id: "rm", label: trc("Gỡ", "autopilot"), icon: <I.Trash size={16} />,
-      confirm: (l) => ({ title: tf("Gỡ {n} kết quả?", { n: l.length }), ok: trc("Gỡ", "autopilot"),
-        text: tr("Việc, lịch và đoạn chat kết quả giữ nguyên.") }), run: (l) => remove(l.map((x) => x.run)) },
-  ];
   const jobActs: BulkAct<Task>[] = [
     { id: "run", label: tr("Chạy ngay"), icon: <I.Play size={16} />, run: async (l) => {
       await each(l, (t) => api("POST", `/api/tasks/${t.id}/run`), ap.load);
@@ -182,5 +157,5 @@ export function useActs(o: Opts) {
         changed(); say(l.length === 1 ? tr("Đã xóa việc này") : tf("Đã xóa {n} việc", { n: l.length }));
       } },
   ];
-  return { act, sending, read, runActs, jobActs };
+  return { act, sending, read, jobActs };
 }

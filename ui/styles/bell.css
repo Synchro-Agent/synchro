@@ -1,0 +1,21 @@
+/* Danh sách thông báo mở từ nút chuông ở chân thanh bên. */
+html body .menu.bell-menu{padding:0;overflow:hidden;width:auto;max-width:none}
+.bell-list{display:flex;flex-direction:column;max-height:min(460px,calc(100dvh - 120px));outline:none;
+  font-size:var(--fs-2);color:var(--ink)}
+.bell-list>header{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;
+  min-height:44px;padding:0 8px 0 16px}
+.bell-list>header b{font-weight:var(--fw-strong)}
+.bell-all{padding:4px 8px;border-radius:8px;font-size:var(--fs-1);color:var(--text-2)}
+.bell-all:hover{background:var(--row-hover);color:var(--ink)}
+.bell-none{margin:0;padding:12px 16px 24px;color:var(--text-2)}
+.bell-list ul{margin:0;padding:0 4px 4px;list-style:none;overflow:auto;overscroll-behavior:contain}
+.bell-row{position:relative;display:flex;flex-direction:column;gap:2px;width:100%;padding:8px 28px 8px 12px;
+  border-radius:12px;text-align:left;line-height:1.4}
+.bell-row:hover{background:var(--row-hover)}
+.bell-row time{font-size:var(--fs-1);color:var(--text-3)}
+.bell-list .new .bell-row::before{content:"";position:absolute;right:12px;top:15px;width:6px;height:6px;
+  border-radius:50%;background:var(--ink)}
+.bell-body{padding:0 12px 12px;color:var(--text-2)}
+.bell-body .mdx{font-size:var(--fs-2);line-height:1.5;overflow-wrap:anywhere}
+.bell-body>div{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}
+.bell-body>div>.icon-btn:only-child{margin-left:auto}

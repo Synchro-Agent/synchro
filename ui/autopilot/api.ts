@@ -44,24 +44,19 @@ function useList<T>(url: string) {
   return { data, edit, err, load };
 }
 
-export type Past = { run: string; at: number; end?: number; status: string; line?: string; read: boolean };
-export type RunMark = { run: string; task: string; at: number; status: string };
-export type View = { marks: RunMark[]; latest: Record<string, Past>; fires: Record<string, number[]> };
 export type Chrome = { allowed: boolean; connected: boolean; devices: unknown[] };
 export type Caps = { caps: Record<string, boolean>; locks: Record<string, string> };
-type Page = { items: Item[]; more: boolean; stuck?: Item[] };
+type Page = { items: Item[]; stuck?: Item[] };
 
 const POLL_MS = 15_000;
-/** hours: trục giờ đang xem cần bao nhiêu giờ trước và sau. */
-export function useAutopilot(hours: number) {
-  const page = useList<Page>("/api/autopilot"), tasks = useList<{ tasks: Task[] }>("/api/tasks");
+/** Các lần chạy mới nhất chỉ để mở lại lần đang chạy, lần chưa xong: chữ kết quả đọc ở đoạn chat. */
+const RUNS = 12;
+export function useAutopilot() {
+  const page = useList<Page>(`/api/autopilot?limit=${RUNS}`), tasks = useList<{ tasks: Task[] }>("/api/tasks");
   const props = useList<{ proposals: Proposal[] }>("/api/autopilot/proposals?all=1");
-  const view = useList<View>(`/api/autopilot/view?back=${hours}&ahead=${hours}`);
   const chrome = useList<Chrome>("/api/browser/ext"), caps = useList<Caps>("/api/caps");
-  // Các trang cũ hơn đã mở bằng "Xem ngày trước đó"; chỉ trang đầu tự làm mới.
-  const [older, setOlder] = useState<Item[]>([]), [more, setMore] = useState<boolean | null>(null);
-  const load = useEvent(() => Promise.all([page.load(), tasks.load(), props.load(), view.load(), chrome.load()]));
-  const loadCaps = caps.load, loadView = view.load;
+  const load = useEvent(() => Promise.all([page.load(), tasks.load(), props.load(), chrome.load()]));
+  const loadCaps = caps.load;
   useEffect(() => {
     void load(); void loadCaps();
     // Tab ẩn thì thôi hỏi; quay lại tab thì cập nhật ngay.
@@ -70,26 +65,15 @@ export function useAutopilot(hours: number) {
     document.addEventListener("visibilitychange", see);
     return () => { clearInterval(t); document.removeEventListener("visibilitychange", see); };
   }, [load, loadCaps]);
-  const first = useRef(true);
-  // Đổi Ngày, Tuần: chỉ trục giờ cần tải lại.
-  useEffect(() => { if (first.current) first.current = false; else void loadView(); }, [loadView]);
-  const loadOlder = async (before: number) => {
-    const j = await api<Page>("GET", `/api/autopilot?before=${before}`);
-    setOlder((o) => [...o, ...j.items]);
-    setMore(j.more);
-  };
   /** Sửa ngay trên màn hình rồi mới đợi máy chủ: f trả null là bỏ dòng đó. Trả về hàm hoàn lại khi máy chủ từ chối. */
   const patch = (f: (x: Item) => Item | null) => {
     const go = (l: Item[]) => l.map(f).filter((x): x is Item => !!x);
-    const undo = page.edit((d) => ({ ...d, items: go(d.items), ...(d.stuck ? { stuck: go(d.stuck) } : {}) }));
-    setOlder(go);
-    return () => { undo(); setOlder(older); };
+    return page.edit((d) => ({ ...d, items: go(d.items), ...(d.stuck ? { stuck: go(d.stuck) } : {}) }));
   };
-  return { page, tasks, props, view, chrome: chrome.data, caps: caps.data, older, load, loadOlder, patch,
-    more: more ?? page.data?.more ?? false };
+  return { page, tasks, props, chrome: chrome.data, caps: caps.data, load, patch };
 }
 
-/** Lần chạy đang mở mà danh sách không có (lần cũ, mở từ thông báo hay cột nhịp): hỏi đúng lần đó. item undefined: đang
+/** Lần chạy đang mở mà danh sách không có (lần cũ, mở từ thông báo hay lịch sử chạy): hỏi đúng lần đó. item undefined: đang
  *  tải, null: không còn. again: chưa hỏi được (mất mạng), gọi để thử lại; khác với không còn. */
 export type OneRun = { item?: Item | null; again?: () => void };
 export function useOneRun(run: string | null, have: Item | undefined): OneRun {

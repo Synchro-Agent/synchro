@@ -5,8 +5,10 @@
 //   Mở ra là hỏi tiếp được ngay.
 // - Email (người dùng bật cho từng việc, chỉ tài khoản đã xác minh email): tóm tắt và nút mở đoạn chat. Lần lỗi còn
 //   được tự chạy lại thì keepResult không gọi tới đây, nên mỗi lần đến hạn chỉ có một email.
-// Lỗi ở đây chỉ ghi nhật ký: kết quả vẫn nằm trong danh sách Kết quả của Autopilot và vẫn có thông báo trong app.
+// Lỗi ở đây chỉ ghi nhật ký: kết quả vẫn đọc được từ lịch sử chạy của việc và vẫn có thông báo trong app.
 import "server-only";
+import { leadEnd } from "../shared/apline";
+import { AUTOPILOT_TAG } from "../shared/autopilottag";
 import { parseGap } from "../shared/gap";
 import { saveReplyArts } from "./artsave";
 import { db, getUser, limit } from "./authstore";
@@ -17,7 +19,8 @@ import { DEFAULT_TZ, localTime } from "./schedule";
 import type { Schedule } from "./schedule";
 import type { TaskRow } from "./tasks";
 
-export const AUTOPILOT_TAG = "Autopilot";
+export { AUTOPILOT_TAG };
+
 /** Cột schedule của tasks giữ lịch cùng cách báo kết quả: hai thứ người dùng đặt chung trong một form và đổi cùng nhau.
  *  notify "email": gửi email cho chủ việc mỗi lần chạy xong (không có: chỉ thông báo trong app);
  *  lang: ngôn ngữ giao diện lúc đặt (ngôn ngữ của email). */
@@ -32,8 +35,15 @@ type Delivery = {
 type R = Record<string, unknown>;
 const arr = (x: unknown) => (Array.isArray(x) ? x : []);
 
+/** Đoạn chat và email mở đầu bằng điều tìm được, không bằng lời kể việc model sắp làm. */
+function toldStraight(result: unknown): unknown {
+  const text = (result as R | null)?.text;
+  return typeof text === "string" ? { ...(result as R), text: text.slice(leadEnd(text)).trimStart() } : result;
+}
+
 /** Gửi kết quả; trả về mã đoạn chat đã tạo (null: lần chạy lỗi hay không tạo được). */
-export function deliverResult(o: Delivery): number | null {
+export function deliverResult(d: Delivery): number | null {
+  const o = d.status === "done" ? { ...d, result: toldStraight(d.result) } : d;
   let chat: number | null = null;
   if (o.status === "done") {
     try { chat = writeChat(o); } catch (e) { console.error("[autopilot] không tạo được đoạn chat kết quả", e); }

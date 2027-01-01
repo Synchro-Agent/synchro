@@ -1154,6 +1154,15 @@ html body .main>.scroll-down{bottom:calc(var(--dock-h,124px) + 8px)}
 .chat-item .ct-need{position:absolute;right:8px;top:50%;translate:0 -50%;max-width:72px;height:18px;padding:0 7px;border-radius:999px;background:var(--ds-warn);color:#fff;font-size:var(--fs-1);font-weight:var(--fw-title);line-height:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:opacity .15s}
 [data-theme="dark"] .chat-item .ct-need{color:#111111}
 .chat-wrap:hover .ct-need{opacity:0}
+/* Kết quả Autopilot: ngày ở cuối hàng, chấm khi chưa mở. Rê chuột thì nhường chỗ cho nút ⋮. */
+.chat-item .ct-at{flex:none;margin-left:8px;font-size:var(--fs-1);color:var(--text-3);font-variant-numeric:tabular-nums;
+  transition:opacity .15s}
+.chat-wrap:hover .ct-at{opacity:0}
+.chat-item .ct-new,.side-bell .bell-dot{width:6px;height:6px;border-radius:50%;background:var(--ink)}
+.chat-item .ct-new{flex:none;margin-right:8px}
+.sidebar .side-bell{position:static;flex:none}
+.side-bell>.icon-btn{position:relative}
+.side-bell .bell-dot{position:absolute;top:6px;right:6px}
 .turn-undo{margin-top:-14px}
 @media (prefers-reduced-motion:reduce){.chat-item .ct-run::after{animation:none}}
 html[data-motion="reduced"] .chat-item .ct-run::after{animation:none}

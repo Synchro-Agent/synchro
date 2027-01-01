@@ -7,8 +7,8 @@
 // - Bấm Chạy lại rồi sang chỗ khác khi máy chủ chưa trả lời: việc vẫn chạy, không kéo người dùng về.
 // - Kết quả của hành động đã duyệt không có nút "Chạy lại" (nút đó chạy cả việc mẹ); kết quả thường thì có.
 // - Đăng nhập Composio bị từ chối: thẻ Composio ghi lý do khi mở lại trang.
-// - Việc chạy lỗi: dòng "Cần bạn" ghi đúng lý do kèm nút "Chạy lại"; mở ra lý do là tiêu đề, không lặp lại. Kết quả quá
-//   cũ không bị coi là lỗi.
+// - Việc chạy lỗi: dòng của việc ghi đúng lý do; mở ra lý do là tiêu đề, không lặp lại, kèm nút "Chạy lại". Kết quả
+//   quá cũ không bị coi là lỗi.
 // Chạy tay: node tests/ui/autopilot-offline.mjs   SHOTS=<thư mục>: giữ ảnh.
 import fs from "node:fs";
 import http from "node:http";
@@ -34,14 +34,15 @@ const say = (m) => window.__say.push(m);
 const ME = { id: "U1", email: "a@x.test", name: "An", avatar: null, isAdmin: false, role: "member", hasPassword: true,
   methods: [], createdAt: 1, perms: { features: { code: false, chrome: true } } };
 function App() {
-  const [v, go] = useState("none");
-  window.go = go;
+  const [v, go] = useState("none"), [at, setAt] = useState(null);
+  window.go = go; window.openAt = setAt;
   // Hộp hỏi xác nhận: ghi lại lời hỏi rồi đồng ý luôn, như người dùng bấm nút đồng ý.
   const confirm = (title, text, label, f) => { window.__confirm.push({ title, text, label }); f(); };
   const app = { say, me: ME, setMe() {}, confirm, ask() {}, upgrade() {}, goCode() {}, exportData() {}, wipe() {},
     close() {}, logout() {}, openSettings() {} };
   return <AppCtx.Provider value={app}>
-    {v === "ap" ? <AutopilotPage say={say} onOpenChat={() => {}} onAt={() => {}} /> : v === "cn"
+    {v === "ap" ? <AutopilotPage say={say} onOpenChat={() => {}} onResults={() => {}} at={at}
+      onAt={() => setAt(null)} /> : v === "cn"
       ? <ConnectorsPanel /> : null}
   </AppCtx.Provider>;
 }
@@ -86,7 +87,7 @@ const route = (m, u, body) => {
     return t ? { task: t, ok: true } : { status: 404, error: "không có" };
   }
   if (p === "/api/autopilot/proposals") return { proposals: [] };
-  if (p === "/api/autopilot/view") return { marks: [], latest: {}, fires: {} };
+  if (p.endsWith("/runs")) return { runs: [] };
   if (p === "/api/runs/r-live" && m === "DELETE") {
     // Lượt dừng thật ở máy chủ: lần tải sau thấy kết quả đã dừng, thẻ việc hết "đang chạy".
     Object.assign(items[0], { status: "stopped", text: "Được một nửa." });
@@ -158,6 +159,8 @@ const load = async (view) => {
   if (await t.until("window.ready === true", 20000)) return t.ev(`window.go(${s(view)}); 1`);
   throw new Error("gói giao diện không chạy: " + t.logs.join(" | "));
 };
+/** Mở một lần chạy như từ dòng báo nổi hay bảng lệnh. */
+const openRun = async (id) => { await t.ev(`window.openAt(${s(id)}); 1`); await sleep(300); };
 const parts = [];
 const part = (name, f) => parts.push([name, f]);
 
@@ -191,15 +194,15 @@ part("1. Hẹn một lần mà để trống ngày", async () => {
 part("2. Dừng việc đang chạy, xem kết quả của hành động đã duyệt", async () => {
   await load("ap");
   sent.length = 0;
-  await click(row("run:r-act"), "kết quả hành động đã duyệt");
+  await openRun("r-act");
   ok(await t.until(`/anh Minh/.test(${READ}?.textContent ?? "")`, 5000), "mở kết quả hành động đã duyệt");
   await sleep(300);
   ok(await t.ev(`!${foot("Chạy lại")}`), "hành động đã duyệt: không có nút Chạy lại");
-  await click(row("run:r-done"), "kết quả thường");
+  await openRun("r-done");
   ok(await t.until(`!!${foot("Chạy lại")}`, 5000), "kết quả thường vẫn có nút Chạy lại");
   ok(!sent.some((x) => /\/run$/.test(x.p)), "chưa bấm gì thì không chạy việc nào", sent);
 
-  await click(row("run:r-live"), "kết quả đang chạy");
+  await openRun("r-live");
   ok(await t.until(`!!${foot("Dừng")}`, 5000), "lượt đang chạy có nút Dừng");
   await t.shot("2-dang-chay");
   await click(foot("Dừng"), "Dừng");
@@ -214,12 +217,12 @@ part("2b. Máy chủ trả lời chậm: không kéo người dùng về", async
   slowRun = 900;
   await load("ap");
   const shows = (x) => `(${READ}?.innerText ?? "").includes(${s(x)})`;
-  await click(row("run:r-done"), "kết quả thường");
+  await openRun("r-done");
   await click(foot("Chạy lại"), "Chạy lại");
   ok(await t.until(shows("anh Minh"), 5000), "chờ tại chỗ: mở lượt vừa chạy", await t.ev(`${READ}?.innerText ?? ""`));
-  await click(row("run:r-done"), "kết quả thường");
+  await openRun("r-done");
   await click(foot("Chạy lại"), "Chạy lại");
-  await click(row("run:r-live"), "kết quả khác");
+  await openRun("r-live");
   ok(await said(/xong sẽ có thông báo/), "đi chỗ khác trong lúc chờ: báo việc đang chạy", await lastSay());
   await sleep(300);
   ok(await t.ev(shows(LIVE.title)) && !(await t.ev(shows("anh Minh"))), "vẫn ở chỗ người dùng vừa mở",
@@ -232,8 +235,7 @@ part("3. Bảng việc: đang chạy, đang chờ Chrome, xóa", async () => {
   LIVE.last = { run: "r-live", status: "running", at: NOW - 5000 };
   await load("ap");
   sent.length = 0;
-  await click(`document.querySelectorAll(".au-top [role=tab]")[1]`, "Mọi việc");
-  const sw = `${row("job:t-wait")}?.querySelector("[role=switch]")`;
+  const sw = `${row("job:t-wait")}?.parentElement.querySelector("[role=switch]")`;
   ok(await t.until(`${sw}?.getAttribute("aria-checked") === "true"`, 5000), "việc đang chờ Chrome: công tắc đang bật");
   await t.shot("4-bang-viec");
   await click(sw, "công tắc");
@@ -278,17 +280,16 @@ part("5. Việc chạy lỗi: đúng lý do, một nút Chạy lại", async () 
     await load("ap");
     await t.theme(theme);
     for (const [k, title, , vi] of errs) {
-      const need = row(`need:r-${k}`), box = `${need}?.parentElement`;
-      await t.until(`!!${box}?.querySelector(".btn")`, 8000);
-      const line = (await t.ev(`${need}.querySelector(".au-tx>span").innerText`)).replace(/^[^:]+: /, "");
-      if (lang === "vi") ok(line === vi, `${k}: dòng ghi đúng lý do`, line);
-      const label = await t.ev(`${box}.querySelector(".btn").innerText.trim()`);
-      ok(label === btn && (lang === "vi" || !/[ăâđêôơư]/i.test(line)),
-        `${lang}, ${k}: dòng có lý do và một nút ${btn}`, await t.ev(`${box}.innerText`));
-      await click(need, title);
+      const job = row(`job:t-${k}`);
+      await t.until(`!!${job}?.querySelector(".au-say.error")`, 8000);
+      const line = await t.ev(`${job}.querySelector(".au-say").innerText.trim()`);
+      if (lang === "vi") ok(line === vi, `${k}: dòng của việc ghi đúng lý do`, line);
+      else ok(!/[ăâđêôơư]/i.test(line), `en, ${k}: lý do bằng tiếng Anh`, line);
+      await click(job, title);
+      await click(`${READ}.querySelector(".auj-ask .btn")`, "Xem lần chưa xong");
       await t.until(`!!${foot(btn)}`, 5000);
-      ok((await count(READ, line)) === 1, `${lang}, ${k}: mở ra lý do là tiêu đề, không lặp lại`,
-        await t.ev(`${READ}?.innerText`));
+      ok((await count(READ, line)) === 1 && (await t.ev(`!!${foot(btn)}`)),
+        `${lang}, ${k}: mở ra lý do là tiêu đề, không lặp lại, có nút ${btn}`, await t.ev(`${READ}?.innerText`));
       await t.shot(`6-loi-${lang}-${k}`);
     }
   }
@@ -297,17 +298,15 @@ part("5. Việc chạy lỗi: đúng lý do, một nút Chạy lại", async () 
   await t.size(390, 844, false);
   await load("ap");
   await t.theme("light");
-  await t.until(`!!${row("need:r-mang")}`, 8000);
-  const m = await t.ev(`(() => { const r = ${row("need:r-mang")}, b = r.parentElement.querySelector(".btn"),
-    q = b.getBoundingClientRect(), x = r.parentElement.getBoundingClientRect(); return { h: q.height,
-    inside: q.right <= x.right && q.left >= x.left, nested: !!r.querySelector("button"),
-    wide: document.documentElement.scrollWidth > innerWidth }; })()`);
-  ok(m.h >= 40 && m.inside && !m.nested && !m.wide,
-    "điện thoại: nút Chạy lại nằm trong dòng, đủ cao để chạm, không tràn", m);
+  await t.until(`!!${row("job:t-mang")}`, 8000);
+  const m = await t.ev(`(() => { const r = ${row("job:t-mang")}, x = r.getBoundingClientRect();
+    return { h: x.height, inside: x.right <= innerWidth && x.left >= 0, nested: !!r.querySelector("button"),
+      wide: document.documentElement.scrollWidth > innerWidth }; })()`);
+  ok(m.h >= 44 && m.inside && !m.nested && !m.wide, "điện thoại: dòng việc đủ cao để chạm, không tràn", m);
   await t.shot("7-loi-390");
-  const old = row("run:r-cu");
-  ok(await t.ev(`${old}?.innerText.includes("quá cũ") && !${old}.querySelector(".au-mk.error")`),
-    "kết quả quá cũ: không phải lỗi, không dấu đỏ", await t.ev(`${old}?.innerText`));
+  await openRun("r-cu");
+  ok(await t.until(`/quá cũ/.test(${READ}?.innerText) && !${READ}.querySelector(".error")`, 5000),
+    "kết quả quá cũ: không phải lỗi, không dấu đỏ", await t.ev(`${READ}?.innerText`));
   await t.size(1280, 900, false);
 });
 

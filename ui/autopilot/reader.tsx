@@ -1,6 +1,7 @@
 "use client";
 import "../styles/autopilot-job.css";
-// Khung đọc của Autopilot: chọn đúng khung cho thứ đang mở (lần chạy, việc, mục cần quyết, việc mới).
+// Khung bên phải của Autopilot: chọn đúng khung cho thứ đang mở (việc, việc mới, mục cần quyết, lần đang chạy hay
+// chưa xong).
 import { useEffect, useRef, useState } from "react";
 import { canRunAgain } from "../../shared/taskerr";
 import { tf, tr } from "../i18n";
@@ -13,9 +14,8 @@ import type { MarkState } from "./marks";
 import { JobMenu, RunMenu } from "./menus";
 import { LoginPane, ProposalPane, WaitPane } from "./need";
 import { NewPane } from "./new";
-import { NoticePane } from "./notice";
 import { Pane } from "./pane";
-import { Ask, type Go } from "./parts";
+import { Ask, Asks, Fold, type Go } from "./parts";
 import { RunPane } from "./run";
 import type { Act, Item, Need, ReadData, Sel, Task } from "./types";
 
@@ -26,7 +26,9 @@ const waits = (t?: Task): t is Task & { wait_since: number } => !!t?.wait_since;
 const needMark = (n: Need): MarkState => (n.kind === "chrome" ? "wait" : n.kind === "error" ? "error" : "ask");
 
 /** Lịch sử của một việc, tải lại khi có lần chạy mới hay lần đang chạy vừa xong. */
-const useTaskRuns = (t?: Task) => useRuns(t?.id ?? "", t ? `${t.runs} ${t.last?.run} ${t.last?.status}` : "");
+const useTaskRuns = (t?: Task, limit?: number) => (
+  useRuns(t?.id ?? "", t ? `${t.runs} ${t.last?.run} ${t.last?.status}` : "", limit));
+const FEW = 30, MOST = 100;
 
 /** Việc cần Chrome của người dùng mà Chrome chưa kết nối. Chưa hỏi được thì không nhắc gì. */
 function useNoChrome(t: Task) {
@@ -43,23 +45,26 @@ function useNoChrome(t: Task) {
 }
 
 function JobView({ t, part, data, act, go, onSel, onClose }: Shown & { t: Task; part?: "model" }) {
-  const runs = useTaskRuns(t), noChrome = useNoChrome(t), { openSettings } = useApp();
-  // Lần chưa xong đã nằm ngay ở các lần chạy bên dưới, không nhắc hai lần.
-  const mine = data.needs.filter((n) => n.kind !== "error" && (n.p?.task === t.id || n.task?.id === t.id
-    || !!n.tasks?.some((x) => x.id === t.id)));
-  const ask = mine.length ? mine.map((n) => <Ask key={n.id} st={needMark(n)} title={n.title} label={tr("Xem")}
-    sub={n.kind === "chrome" ? n.line : whenAt(n.at)} onGo={() => onSel({ k: "need", id: n.id })} />)
+  const [limit, setLimit] = useState(FEW), runs = useTaskRuns(t, limit), noChrome = useNoChrome(t), { openSettings } = useApp();
+  const mine = data.needs.filter((n) => n.p?.task === t.id || n.task?.id === t.id
+    || !!n.tasks?.some((x) => x.id === t.id));
+  const past = data.proposals.filter((p) => p.task === t.id && ["done", "rejected"].includes(p.status));
+  const ask = mine.length ? mine.map((n) => <Ask key={n.id} st={needMark(n)} title={n.kind === "error" ? tr("Lần chạy gần nhất chưa xong") : n.title}
+    label={tr("Xem")} sub={n.kind === "chrome" ? undefined : n.kind === "error" ? n.line : tf("Chờ bạn từ {t}", { t: whenAt(n.at) })} onGo={() => onSel({ k: "need", id: n.id })} />)
     : noChrome && <Ask st="wait" title={tr("Cần Chrome của bạn, lúc này chưa kết nối")} label={tr("Cài đặt Chrome")}
       onGo={() => openSettings?.("Extension")} />;
   return <JobPane t={t} runs={runs} ask={ask} part={part} sending={data.sending.has(t.id)} say={act.say}
-    onRun={() => void act.run(t)} onStop={act.stop} onFlip={() => void act.flip(t)} onSaved={act.reload} onOpen={go.run}
-    onAll={() => act.only(t.id)} onClose={onClose} menu={<JobMenu t={t} act={act} />} />;
+    onRun={() => void act.run(t)} onStop={act.stop} onFlip={() => void act.flip(t)} onSaved={act.reload}
+    onOpen={(r) => (r.chat ? act.openChat({ run: r.run, task: t.id, title: t.title, at: r.at, read: !!r.read,
+      status: r.status ?? "done", text: "", chat: r.chat }) : go.run(r.run, r.at))}
+    onMore={limit < MOST && (runs?.length ?? 0) >= limit ? () => setLimit(MOST) : undefined}
+    decided={past.length > 0 && <Fold label={tr("Bạn đã quyết")} n={past.length}>
+      <Asks asks={past.slice(0, MOST)} go={go} /></Fold>} onClose={onClose} menu={<JobMenu t={t} act={act} />} />;
 }
 
 function RunView({ x, need, pos, data, act, go, onClose }: Shown & { x: Item; need?: Need; pos?: React.ReactNode }) {
   const task = data.tasks.find((t) => t.id === x.task), runs = useTaskRuns(task);
-  const menu = <RunMenu x={x} task={task} act={act} />;
-  if (x.kind === "notice") return <NoticePane x={x} say={act.say} menu={menu} onClose={onClose} />;
+  const menu = <RunMenu x={x} act={act} />;
   // Bỏ qua một lần chưa xong là đã xem nó: đánh dấu đã đọc thì nó rời "Cần bạn".
   const skip = need && (async () => { if (await act.read([x.run])) act.settled(need.id); });
   return <RunPane x={x} task={task} runs={runs} asks={data.proposals.filter((p) => p.run === x.run)} say={act.say}
@@ -101,10 +106,10 @@ export function Reader({ sel, data, act, onSel }: ReaderProps) {
   }
   if (data.run) return <RunView {...p} x={data.run} />;
   if (data.again) {
-    return <Pane onClose={p.onClose} title={tr("Chưa tải được kết quả")}
+    return <Pane onClose={p.onClose} title={tr("Chưa tải được lần chạy này")}
       foot={<button type="button" className="btn dark" onClick={data.again}>{tr("Thử lại")}</button>} />;
   }
-  return data.run === null ? <Pane onClose={p.onClose} title={tr("Kết quả này không còn trong Autopilot")}
-    meta={tr("Kết quả có thể đã được gỡ khỏi danh sách.")} />
+  return data.run === null ? <Pane onClose={p.onClose} title={tr("Lần chạy này không còn")}
+    meta={tr("Việc của nó có thể đã bị xóa. Đoạn chat kết quả vẫn ở danh sách đoạn chat.")} />
     : <Pane onClose={p.onClose} title=""><div className="au-sk" aria-busy><i /><i /><i /></div></Pane>;
 }

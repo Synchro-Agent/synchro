@@ -6,8 +6,6 @@ import { useEvent } from "../useevent";
 export type Keys = {
   /** Dòng trước, dòng sau. */
   move: (step: 1 | -1) => void;
-  /** Lần chạy trước, lần chạy sau của việc đang mở. */
-  turn: (step: 1 | -1) => void;
   add: () => void; find: () => void;
   /** Đóng thứ trên cùng; false: không có gì để đóng. */
   close: () => boolean;
@@ -22,7 +20,6 @@ export function useKeys(k: Keys) {
     // Thanh chuyển mục và nhóm lựa chọn có phím mũi tên riêng.
     if (typing || el?.closest?.("[role=tablist],[role=radiogroup],[role=slider]")) return;
     const f = e.key === "ArrowDown" ? () => k.move(1) : e.key === "ArrowUp" ? () => k.move(-1)
-      : e.key === "ArrowLeft" ? () => k.turn(-1) : e.key === "ArrowRight" ? () => k.turn(1)
       : e.key === "/" ? k.find : e.key === "n" || e.key === "N" ? k.add : null;
     if (f) { e.preventDefault(); f(); }
   });

@@ -8,7 +8,7 @@ import { Spinner } from "../spinner";
 import { api } from "./api";
 import { dur, hm } from "./clock";
 import { Pane } from "./pane";
-import { Asks, Note, Send, upper, usual } from "./parts";
+import { Asks, JobLink, Note, Send, upper, usual } from "./parts";
 import { useRunLog, useRunOrch } from "./runlog";
 import type { RunPaneProps } from "./run";
 import { Steps, stepsOf } from "./steps";
@@ -38,7 +38,7 @@ function Steer({ run, say }: { run: string; say: (m: string) => void }) {
   </form>;
 }
 
-export function LivePane({ x, runs, asks, go, say, reload, onStop, menu, pos, onClose }: RunPaneProps) {
+export function LivePane({ x, task, runs, asks, go, say, reload, onStop, menu, pos, onClose }: RunPaneProps) {
   const events = useRunLog(x, reload), steps = stepsOf(events), orch = useRunOrch(x, events), usually = usual(runs);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -46,7 +46,8 @@ export function LivePane({ x, runs, asks, go, say, reload, onStop, menu, pos, on
     return () => clearInterval(t);
   }, []);
   const ran = now - x.at;
-  return <Pane dock onClose={onClose} over={tr("Đang làm")} title={x.title} acts={<>{pos}{menu}</>}
+  return <Pane dock onClose={onClose} over={<JobLink task={task} title={x.title} go={go} />}
+    title={tr("Đang làm")} acts={<>{pos}{menu}</>}
     meta={upper([tf("bắt đầu {t}", { t: hm(x.at) }),
       tf("đã chạy {t}", { t: ran < 10_000 ? trc("vài giây", "autopilot") : dur(ran) }),
       usually ? tf("thường mất khoảng {t}", { t: dur(usually) }) : ""].filter(Boolean).join(", "))}
