@@ -583,11 +583,12 @@ async function create() {
   ok((await t.ev(`${box(".auj-wr textarea")}.value`)).startsWith("8h30"), "Viết lại còn nguyên câu đã gõ");
   // Chưa đủ thì nút vẫn bấm được: nói thiếu gì, con trỏ ở đúng ô, chưa gửi gì.
   const lacks = async (word, at, name = "Lên lịch") => {
-    await t.ev("window.__say = []; document.activeElement?.blur(); 1");
+    await t.ev("document.activeElement?.blur(); 1");
     await btn(name);
-    ok((await said()) === word && await t.ev(`!!document.activeElement?.matches(${J(at)})`)
+    const says = await t.ev(`document.querySelector(".au-meta")?.textContent`);
+    ok(says === word && await t.ev(`!!document.activeElement?.matches(${J(at)})`)
       && !sent("POST", "/api/tasks").length, `${name}: “${word}”, con trỏ ở ô đó`,
-      [await said(), await t.ev("document.activeElement?.outerHTML.slice(0, 120)")]);
+      [says, await t.ev("document.activeElement?.outerHTML.slice(0, 120)")]);
   };
   await fill(box(".auj-wr textarea"), "");
   await btn("Tự điền từng mục");
@@ -596,6 +597,10 @@ async function create() {
   await fill(box(".auj-ttl"), "Bản tin sáng");
   await lacks("Hãy viết việc cần làm.", ".auj-ed textarea");
   await fill(box(".auj-ed textarea"), "Tóm tắt tin công nghệ.");
+  await row(1); await chip(1);
+  await fill(box(".auj-ed .auj-date"), "");
+  await lacks("Hãy chọn ngày và giờ chạy.", ".auj-ed input", "Hẹn giờ");
+  await chip(2);
   await btn("Lên lịch"); await sleep(400);
   ok(sent("POST", "/api/tasks").length === 1, "đủ tên và việc cần làm thì tạo được", S.sent);
 }

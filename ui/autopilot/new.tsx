@@ -134,22 +134,24 @@ function Writer({ s, focus }: { s: State; focus?: boolean }) {
 function PlanPane({ s, now, say, onClose }: { s: State; now: Doing; say: NewProps["say"]; onClose?: () => void }) {
   const [open, setOpen] = useState<Part | null>(now.d.title && now.d.prompt ? null : "prompt");
   const { d } = now, set = (x: Partial<JobDraft>) => s.setNow({ ...now, kept: false, d: { ...d, ...x } });
-  const off = !!s.busy;
-  // Thiếu gì thì bấm vẫn được: nói thiếu gì và đưa con trỏ tới đúng ô, thay vì để nút xám không rõ vì sao.
+  const off = !!s.busy, [asked, setAsked] = useState(false);
+  const miss = !d.title.trim() ? "Hãy đặt tên cho việc." : !d.prompt.trim() ? "Hãy viết việc cần làm."
+    : lacksTime(d) ? "Hãy chọn ngày và giờ chạy." : "";
+  // Thiếu gì thì bấm vẫn được: dòng dưới tên việc nói thiếu gì và con trỏ tới đúng ô, thay vì để nút xám không rõ vì
+  // sao. Không dùng thông báo nổi: trên điện thoại nó che đúng ô tên việc.
   const make = (run: boolean, at: HTMLElement) => {
-    const part: Part | null = !d.prompt.trim() ? "prompt" : lacksTime(d) ? "when" : null;
-    if (d.title.trim() && !part) { void s.save(run); return; }
+    if (!miss) { void s.save(run); return; }
+    setAsked(true);
     const pane = at.closest(".au-pane"), to = (q: string) => pane?.querySelector<HTMLElement>(q)?.focus();
-    if (!d.title.trim()) { say(tr("Hãy đặt tên cho việc.")); to(".auj-ttl"); return; }
-    say(tr(part === "when" ? "Hãy chọn ngày và giờ chạy." : "Hãy viết việc cần làm."));
-    setOpen(part);
+    if (!d.title.trim()) { to(".auj-ttl"); return; }
+    setOpen(d.prompt.trim() ? "when" : "prompt");
     // Ô của mục vừa mở chỉ có sau lần vẽ kế tiếp.
     requestAnimationFrame(() => to(".auj-row.open :is(textarea,input)"));
   };
   const again = d.kind !== "once" && d.kind !== "at";
   return <Pane onClose={onClose}
     title={<Title value={d.title} onChange={(title) => set({ title })} placeholder={tr("Việc chưa đặt tên")} />}
-    meta={tr(now.guess
+    meta={asked && miss ? <span role="alert">{tr(miss)}</span> : tr(now.guess
       ? "Chưa model nào trả lời. Lịch này là phỏng đoán từ câu bạn viết, xem lại trước khi tạo."
       : !now.notes ? "Điền việc cần làm và lịch chạy, rồi tạo."
         : "Chưa chạy gì cả. Chỗ nào chưa đúng ý, bấm vào để sửa.")}
