@@ -150,7 +150,7 @@ const tool = async (k) => {
   else if (!(await ev(`!!document.querySelector(".sx-ways")`))) await click(".sx-pl", "Công cụ");
   await click(`.sx-way[data-tool=${k}]`);
 };
-const chat = () => click(".nav-item", "Mới");
+const chat = () => click(".nav-item", "Đoạn chat mới");
 /** Nút chính ở chân thẻ: Bật micro, Dừng và lưu. Trong lúc nghe, bàn nghe có thêm nút tròn đỏ. */
 const MIC = ".sx-act .sx-btn.big", LISTENING = `!!document.querySelector(".sx-deck .sx-play.rec")`;
 const live = async () => {

@@ -104,7 +104,7 @@ const sendMsg = async (t) => { await click(`document.querySelector("textarea")`,
 const idle = () => until(`!document.querySelector(".ai-msg .thinking") && !document.querySelector("button.send svg rect")`, 60000, "reply done");
 try {
   await sleep(800);
-  await click(byText(".nav-item", "Mới"), "new"); await sleep(800);
+  await click(byText(".nav-item", "Đoạn chat mới"), "new"); await sleep(800);
   // Chọn hẳn một model khóa API (OpenAI giả lập): chế độ Tự động chọn gói Claude khi tài khoản thử đã đăng nhập CLI giả lập (một bộ kiểm
   // thử khác để lại), mà CLI giả lập chỉ nhại lại tin nhắn, không tạo artifact; bài kiểm này đo bàn trộn chứ không đo định tuyến.
   await click(`document.querySelector(".model-btn")`, "model"); await until(`!!document.querySelector(".model-menu .mprov")`, 10000, "model menu");

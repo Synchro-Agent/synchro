@@ -169,7 +169,7 @@ try {
   ok(!(await store()).includes("mat-rieng"), "trang dự án: tên tệp không ghi xuống trình duyệt", await store());
 
   // Đoạn chat ẩn danh đã đóng thì tệp đang soạn trong đó cũng không được ghi xuống ở lần ghi sau.
-  // "Mới" đưa về chế độ thường, nên bật ẩn danh lại cho đoạn chat này.
+  // "Đoạn chat mới" đưa về chế độ thường, nên bật ẩn danh lại cho đoạn chat này.
   await fresh();
   await ghost();
   n = S.runs.length;

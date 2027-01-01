@@ -29,7 +29,7 @@ const ProjMenu = lazyView(() => import("./projects").then((m) => m.ProjMenu), nu
 /** Số kết quả Autopilot mỗi trang: mục này đứng trên danh sách đoạn chat nên giữ ngắn. */
 const MADE = 5;
 
-/** Nhãn nhóm gập được của thanh bên (Đã ghim, Đoạn chat và tác vụ…), after: nút ở cuối nhãn. */
+/** Nhãn nhóm gập được của thanh bên (Đã ghim, Đoạn chat…), after: nút ở cuối nhãn. */
 function SecHead({ open, toggle, label, after }: {
   open: boolean; toggle: () => void; label: ReactNode; after?: ReactNode;
 }) {
@@ -339,7 +339,7 @@ export const Sidebar = memo(function Sidebar({ view, cur, curProj, approvalChat,
             </div>
           </>
         )}
-        <SecHead open={recentOpen} toggle={() => setRecentOpen(!recentOpen)} label="Đoạn chat và tác vụ"
+        <SecHead open={recentOpen} toggle={() => setRecentOpen(!recentOpen)} label={trc("Đoạn chat", "nhóm thanh bên")}
           after={bulkBtn} />
         {/* Danh sách VÀ thanh phân trang nằm trong MỘT div là con duy nhất của .fold (như các khối .fold ở trên): .fold dùng grid-template-rows 0fr chỉ co được một hàng, để hai con thì khi gập, thanh phân trang "1-20/30" vẫn còn. */}
         <div className={`fold ${recentOpen ? "open" : ""}`}>

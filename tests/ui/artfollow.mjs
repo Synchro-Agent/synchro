@@ -30,7 +30,7 @@ const sendMsg = async (text) => {
 };
 const PANEL = `!!document.querySelector("aside.art-panel:not(.fp)")`;
 const STREAMING = `!!document.querySelector(".ai-msg.ai-streaming")`;
-const newChat = async () => { await click(byText(".nav-item", "Mới"), "Mới"); await sleep(700); };
+const newChat = async () => { await click(byText(".nav-item", "Đoạn chat mới"), "Mới"); await sleep(700); };
 const toProjects = async () => { await click(byText(".nav-item", "Dự án"), "Dự án"); await until(`!document.querySelector(".thread")`, 5000); await sleep(400); };
 // Quay lại đoạn chat bằng nút Back (địa chỉ #c= của trang chat).
 const backToChat = async () => { await ev(`history.back(), 1`); return until(`!!document.querySelector(".ai-msg")`, 8000); };

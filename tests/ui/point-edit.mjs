@@ -186,7 +186,7 @@ try {
   ok(bubble[0] && !bubble[1].includes("point_edit") && /<h3>Pha thủ côngDòng \d+đổi màu đỏ/.test(bubble[1]), "tin nhắn trong chat hiện gọn: phần tử, dòng, yêu cầu (" + bubble[1] + ")", bubble[1]);
 
   // React: dòng mã lấy từ JSX (Babel), phần tử sinh từ danh sách trỏ về đúng dòng mẫu trong .map().
-  await click(byText(".nav-item", "Mới"), "new chat"); await sleep(800);
+  await click(byText(".nav-item", "Đoạn chat mới"), "new chat"); await sleep(800);
   await click(`document.querySelector("textarea")`, "composer"); await P("Input.insertText", { text: "Làm ứng dụng todo" });
   await P("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: "\r" });
   await until(`document.querySelectorAll(".art-card:not(.busy)").length > 0 && !document.querySelector(".thinking") && /Danh sách việc cần làm/.test(document.querySelector(".art-panel .art-head-t")?.textContent ?? "")`, 60000, "todo reply");

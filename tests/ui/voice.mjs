@@ -89,7 +89,7 @@ try {
   await P("Page.navigate", { url: B + "/" });
   await until(`!!document.querySelector("textarea")`, 30000, "app");
   await sleep(1200);
-  await click(byText(".nav-item", "Mới"), "new chat"); await sleep(600);
+  await click(byText(".nav-item", "Đoạn chat mới"), "new chat"); await sleep(600);
   await ev(`window.__ask = "Làm trang web cho quán cà phê"; 1`);
   await click(`document.querySelector(".vm-open")`, "voice");
   await until(`!!document.querySelector(".vm")`, 8000, "voice mode");
@@ -123,7 +123,7 @@ try {
 
   console.log("1b. Không có khóa và trình duyệt không nghe được: gõ câu hỏi, vẫn nghe câu trả lời");
   await ev(`window.__sr = window.webkitSpeechRecognition; window.webkitSpeechRecognition = undefined; window.SpeechRecognition = undefined; window.__ask = ""; window.__say.length = 0; 1`);
-  await click(byText(".nav-item", "Mới"), "new chat"); await sleep(600);
+  await click(byText(".nav-item", "Đoạn chat mới"), "new chat"); await sleep(600);
   await click(`document.querySelector(".vm-open")`, "voice no sr");
   await until(`!!document.querySelector(".vm-type input")`, 8000, "typed fallback");
   ok(await ev(`!!document.querySelector(".vm") && document.querySelector(".vm-state")?.textContent === "Gõ để hỏi"`), "màn hình giọng nói không tự đóng, mời gõ câu hỏi", await state());
@@ -157,12 +157,12 @@ try {
   await click(byText(".sx-app .sx-btn", "Đọc bằng giọng trình duyệt"), "read browser voice");
   await until(`window.__say.length >= 1`, 5000, "browser voice read");
   ok(await ev(`window.__say[0].text.includes("Xin chào")`), "nghe được ngay bằng giọng của trình duyệt, không cần khóa", await ev(`JSON.stringify(window.__say)`));
-  await click(byText(".nav-item", "Mới"), "back to chat"); await sleep(600);
+  await click(byText(".nav-item", "Đoạn chat mới"), "back to chat"); await sleep(600);
 
   console.log("2. Chế độ ElevenLabs Realtime (giả lập): giao việc qua công cụ");
   await api("POST", "/api/admin/apikeys", { id: "elevenlabs", kind: "elevenlabs", key: "sk_mock_eleven_0001", baseUrl: `${LLM}/elevenlabs` });
   await rtCfg({ tools: true, say: "Làm trang web cho quán cà phê" });
-  await click(byText(".nav-item", "Mới"), "new chat"); await sleep(600);
+  await click(byText(".nav-item", "Đoạn chat mới"), "new chat"); await sleep(600);
   await click(`document.querySelector(".vm-open")`, "voice rt");
   await until(`!!document.querySelector(".vm")`, 8000, "voice mode rt");
   let seen = "";
@@ -186,7 +186,7 @@ try {
 
   console.log("3. ElevenLabs chưa nhận công cụ: trò chuyện như cũ");
   await rtCfg({ tools: false });
-  await click(byText(".nav-item", "Mới"), "new chat"); await sleep(600);
+  await click(byText(".nav-item", "Đoạn chat mới"), "new chat"); await sleep(600);
   await click(`document.querySelector(".vm-open")`, "voice rt2");
   await until(`(document.querySelector(".vm-cap p")?.textContent ?? "").includes("bản giả lập")`, 15000, "plain rt answer");
   await sleep(1800);

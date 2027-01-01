@@ -223,7 +223,7 @@ await part("3. Thanh bên: đoạn chat gần đây không bị dự án ghim đ
     .map((e) => (e.matches(".sec-btn") ? "# " : e.matches(".tag-filter") ? "thẻ: " : "") + e.innerText.trim().replace(/\\s+/g, " "))`;
   ok(await t.until(`(${SEEN}).includes("Thực đơn tuần này")`, 15000), "danh sách về đủ");
   const want = ["# Kết quả Autopilot", "Tin công nghệ sáng nay", "# Đã ghim", "Sách ảnh Hà Giang", "Trang giới thiệu quán",
-    "Kế hoạch tháng Giêng", "# Đoạn chat và tác vụ", "thẻ: Tất cả # nhà 1 # việc 1", "Thực đơn tuần này", "Dịch thư mời họp"];
+    "Kế hoạch tháng Giêng", "# Đoạn chat", "thẻ: Tất cả # nhà 1 # việc 1", "Thực đơn tuần này", "Dịch thư mời họp"];
   ok(same(await t.ev(SEEN), want), "đúng thứ tự, dự án gập, thẻ dưới nhãn Đoạn chat", await t.ev(SEEN));
   const head = (name) => `[...document.querySelectorAll(".sidebar .chat-wrap")].find((e) => e.innerText.includes("${name}"))`;
   const inside = (on) => t.until(`(${SEEN}).includes("Bố cục trang bìa") === ${on}`, 3000);

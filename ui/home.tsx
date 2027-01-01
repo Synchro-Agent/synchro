@@ -3225,7 +3225,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
           <button className={`nav-item nav-new ${view === "new" ? "active" : ""}`}
             aria-current={view === "new" ? "page" : undefined} onClick={goNew}>
             <span className="plus"><I.Plus size={14} /></span>
-            <span className="nav-l">Mới</span><span className="sc-hint">⇧⌘O</span>
+            <span className="nav-l">Đoạn chat mới</span><span className="sc-hint">⇧⌘O</span>
           </button>
           {me?.perms.features.projects !== false && <div className="nav-row">
             {nav({ v: "projects", icon: <I.Layers />, label: "Dự án" })}

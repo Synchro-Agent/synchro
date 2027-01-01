@@ -107,7 +107,7 @@ const streams = () => fetch(`${LLM}/_debug/streams`).then((r) => r.json());
 await fetch(B + "/api/caps", { method: "PATCH", headers: { "content-type": "application/json", origin: B, cookie }, body: JSON.stringify({ art: true }) });
 try {
   await sleep(800);
-  await click(byText(".nav-item", "Mới"), "new"); await sleep(800);
+  await click(byText(".nav-item", "Đoạn chat mới"), "new"); await sleep(800);
   const s0 = await streams();
   await sendMsg("kể một câu chuyện dài #streamslow");
   await until(`${aiText}.length > 20`, 15000, "first words");
@@ -124,7 +124,7 @@ try {
   ok(s1.aborted > s0.aborted, "luồng tới nhà cung cấp bị ngắt (máy chủ hủy lượt, không tốn thêm token)", JSON.stringify({ s0, s1 }));
   await shot("2-stopped");
 
-  await click(byText(".nav-item", "Mới"), "new"); await sleep(800);
+  await click(byText(".nav-item", "Đoạn chat mới"), "new"); await sleep(800);
   await sendMsg("tạo trang web giới thiệu quán cà phê");
   await until(`[...document.querySelectorAll(".art-card:not(.busy)")].length >= 1 && !document.querySelector(".ai-msg .thinking")`, 30000, "artifact v1");
   await sleep(1500);

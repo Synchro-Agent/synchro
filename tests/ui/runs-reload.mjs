@@ -103,13 +103,13 @@ const ok = (c, n, x = "") => { c ? pass++ : fail++; console.log(c ? "  ✓" : " 
 const shot = async (n) => { const { data } = await P("Page.captureScreenshot", { format: "png" }); writeFileSync(`${SCR}ui-${n}.png`, Buffer.from(data, "base64")); };
 const sendMsg = async (t) => { await click(`document.querySelector("textarea")`, "composer"); await P("Input.insertText", { text: t }); await P("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: "\r" }); };
 await sleep(800);
-await click(byText(".nav-item", "Mới"), "new"); await sleep(800);
+await click(byText(".nav-item", "Đoạn chat mới"), "new"); await sleep(800);
 await sendMsg("Làm trang web cho quán cà phê");
 let seen = new Set();
 for (let i = 0; i < 40; i++) { const t = await ev(`document.querySelector(".wl-st-t")?.textContent ?? ""`); if (t) seen.add(t); if (await ev(`document.querySelectorAll(".art-card:not(.busy)").length > 0`)) break; await sleep(150); }
 ok(seen.size > 0, "đang chạy hiện bước: " + [...seen].join(" → "));
 await sleep(2500);
-await click(byText(".nav-item", "Mới"), "new"); await sleep(800);
+await click(byText(".nav-item", "Đoạn chat mới"), "new"); await sleep(800);
 await sendMsg("Kể ngắn về lịch sử cà phê #slow");
 ok(await waitFor(() => ev(`!!document.querySelector(".wl-status")`), 8000), "câu trả lời chậm đang chạy");
 // Dòng trạng thái hiện ngay ở trình duyệt, trước khi POST /api/llm kịp tạo lượt ở máy chủ (máy chậm: tới 3 giây). Tải lại lúc đó là hủy
