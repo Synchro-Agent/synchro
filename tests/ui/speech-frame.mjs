@@ -82,7 +82,7 @@ try {
     await lab.type(".sx-paper", STORY);
     ok(await t.ev(`[...CSS.highlights.get("sx-tag")].every((r) => String(r).startsWith("["))`),
       "dán đè đúng chữ cũ: gạch chân vẫn đúng chỗ");
-    for (const [x, want] of [["Nhạc lo-fi êm, có tiếng mưa", /Sáng tác nhạc/],
+    for (const [x, want] of [["Nhạc lo-fi êm, có tiếng mưa", /Tạo nhạc/],
       ["tiếng mưa trên mái tôn", /Tạo tiếng động/],
       ["https://example.com/bai", /Chép lời từ liên kết.*Làm podcast/], ["Tiếng Việt giàu và đẹp.", /^$/]]) {
       await lab.type(".sx-paper", x);
@@ -575,6 +575,68 @@ try {
     }
     ok(!all.length, `${Object.keys(SCREENS).length} màn`, all);
   });
+  await step("18. Bàn phím: Esc đóng tấm, tiêu điểm về nút đã mở, Tab không lọt ra sau tấm", async () => {
+    const at = (sel) => t.ev(`!!document.activeElement.closest(${s(sel)})`);
+    const P = ":is(.sx-panel, .sx-sheet)";
+    for (const [w, h] of [[1440, 900], [1024, 768], [390, 844]]) {
+      await t.size(w, h, w < 500); await tts();
+      await t.ev(`document.querySelector(".sx-opts").focus()`); await hit(".sx-opts"); await sleep(300);
+      ok(await at(P), `${w}: mở tấm thì tiêu điểm vào tấm`);
+      if (w < 1440) {
+        let out = 0;
+        // Lùi từ chính tấm vừa mở là chỗ dễ lọt nhất: 8 là phím Shift.
+        for (const shift of [8, 0]) for (let i = 0; i < 14; i++) {
+          await t.key("Tab", "Tab", 9, shift); out += await at(P) ? 0 : 1;
+        }
+        ok(!out, `${w}: Tab đi vòng trong tấm`, out);
+      }
+      await t.key("Escape"); await sleep(400);
+      ok(!(await has(P)) && await at(".sx-opts"), `${w}: Esc đóng tấm, tiêu điểm về Tùy chỉnh`);
+    }
+    await t.size(1440, 900); await tts(); await hit(".sx-opts"); await sleep(300);
+    await t.ev(`document.querySelector(".sx-paper").focus()`);
+    await t.key("Escape"); await sleep(300);
+    ok(!(await has(".sx-panel")) && await at(".sx-paper"), "đang gõ chữ, Esc đóng tấm bên cạnh và vẫn ở ô chữ");
+  });
+
+  await step("19. Giọng: danh sách hỏng, danh sách trống, một nút chính khi mở chi tiết", async () => {
+    over["GET voices"] = () => ({ http: 503, error: "ElevenLabs đang bận." });
+    await lab.open("voices", "mine"); await sleep(400);
+    ok(/ElevenLabs đang bận\..*Thử lại/.test(await text(".sx-lst")), "đọc hỏng: nói vì sao, có Thử lại",
+      await text(".sx-lst"));
+    over["GET voices"] = () => ({ voices: [] });
+    await lab.press("Thử lại", ".sx-lst"); await sleep(400);
+    ok(await text(".sx-lst") === "Chưa có giọng nào của bạn.", "tài khoản chưa có giọng", await text(".sx-lst"));
+    delete over["GET voices"];
+    for (const w of [1440, 1024]) {
+      await t.size(w, 800); await lab.open("voices", "mine"); await hit(".sx-vi .nm"); await sleep(300);
+      ok(await has(".sx-panel") && await count(".sx-btn.ink") === 1, `${w}: mở chi tiết giọng, còn một nút chính`,
+        await count(".sx-btn.ink"));
+    }
+  });
+
+  await step("20. Điện thoại: mọi chỗ bấm cao ít nhất 44px, không nút nào mất chữ", async () => {
+    await t.size(390, 844, true);
+    // Vùng bấm gồm cả phần mở rộng vô hình (::after); ô tìm tính theo cả khung vì bấm đâu trong khung cũng vào ô.
+    const SMALL = `[...document.querySelectorAll(".sx :is(button, input, select, a)")].flatMap((e) => {
+      const box = e.closest(".sx-find, label:has(input[type=checkbox])") ?? e, r = box.getBoundingClientRect();
+      if (r.width < 3 || !r.height || e.type === "file" || getComputedStyle(e).visibility === "hidden") return [];
+      const h = Math.max(r.height, ...["::before", "::after"].map((p) => getComputedStyle(e, p))
+        .filter((c) => c.content !== "none" && c.position === "absolute").map((c) => parseFloat(c.height) || 0));
+      return h < 43.5 ? [Math.round(h) + " " + (e.ariaLabel || e.innerText || e.className)] : []; })`;
+    const bad = {};
+    for (const [tool, sub] of [["", ""], ["tts", "single"], ["tts", "dialogue"], ["studio", "podcast"], ["native", ""],
+      ["stt", ""], ["dict", ""], ["sfx", ""], ["agent", ""], ["made", ""], ["voices", "mine"], ["voices", "library"]]) {
+      await lab.open(tool, sub); await sleep(250);
+      const l = await t.ev(SMALL); if (l.length) bad[`${tool} ${sub}`] = l;
+    }
+    ok(!Object.keys(bad).length, "không chỗ bấm nào thấp hơn 44px", bad);
+    await tts();
+    const bare = await t.ev(`[...document.querySelectorAll(".sx-card button, .sx-picks button")]
+      .filter((e) => e.getClientRects().length && !e.innerText.trim()).map((e) => e.ariaLabel || e.className)`);
+    ok(bare.length <= 1, "trang chữ: nút nào cũng có chữ (trừ quả cầu nghe thử)", bare);
+  });
+
   await step("15. Tiếng Anh: đủ chữ, bố cục vẫn đứng", async () => {
     const all = {}, left = `[...document.querySelectorAll(".sx, .sx *")].filter((e) => !e.closest("[data-notr]")
       && e.getClientRects().length).flatMap((e) => [...[...e.childNodes].filter((x) => x.nodeType === 3)

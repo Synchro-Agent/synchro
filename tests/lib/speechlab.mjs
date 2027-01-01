@@ -450,7 +450,7 @@ export const LAYOUT = `(() => { const r = [],
     if (b && e.scrollWidth > e.clientWidth + 1 && !e.closest(".sx-it,.sx-pick,.sx-src,.sx-dh,.sx-way small"))
       r.push("chữ bị cắt: " + e.textContent.slice(0, 34)); }
   for (const e of document.querySelectorAll(".sx-it small,.sx-way small"))
-    if (V(e) && e.offsetHeight > 30) r.push("hàng gãy dòng: " + e.textContent.slice(0, 24));
+    if (V(e) && e.offsetHeight > (e.matches(".two") ? 40 : 30)) r.push("hàng gãy dòng: " + e.textContent.slice(0, 24));
   for (const e of document.querySelectorAll(".sx-deck .sx-play")) { const b = V(e); if (!b) continue;
     const at = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
     if (at && !e.contains(at)) r.push("nút phát bị phủ bởi " + (at.className || at.tagName)); }
@@ -461,6 +461,10 @@ export const LAYOUT = `(() => { const r = [],
     if (!document.querySelector(".sx-tint,.sx-sheet,.sx-full") && at && !m.contains(at)) r.push("nút chính bị phủ"); }
   if (document.querySelectorAll(".sx-btn.ink:not(:disabled)").length > 1)
     r.push("hai nút đen trên một màn");
-  for (const e of document.querySelectorAll(".sx-pl,.sx-tb,.sx-seg button,.sx-btn"))
-    if (V(e) && e.scrollHeight > e.clientHeight + 6) r.push("nhãn xuống dòng: " + e.textContent.slice(0, 24));
+  // Đo chính chữ của nút: scrollHeight tính cả vùng bấm vô hình nới quanh nút ở điện thoại.
+  const g = document.createRange();
+  for (const e of document.querySelectorAll(".sx-pl,.sx-tb,.sx-seg button,.sx-btn")) {
+    g.selectNodeContents(e);
+    if (V(e) && g.getBoundingClientRect().height > e.clientHeight + 6)
+      r.push("nhãn xuống dòng: " + e.textContent.slice(0, 24)); }
   return [...new Set(r)]; })()`;
