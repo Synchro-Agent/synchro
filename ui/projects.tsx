@@ -455,7 +455,8 @@ export function ProjectPage({ proj, chats, composer, patch, onBack, onOpenChat, 
             <>
               {ctx.length > 0 && <button className={`icon-btn ${sq !== null ? "on" : ""}`} data-tip="Tìm kiếm tệp" aria-label="Tìm kiếm tệp" onClick={() => setSq(sq === null ? "" : null)}><I.Search size={16} /></button>}
               <div ref={aRef} style={{ position: "relative" }}>
-                <button className="btn dark" aria-expanded={add} onClick={() => setAdd(!add)}><I.Plus size={16} />{trc("Thêm tệp", "dự án")}</button>
+                <button className="btn dark" aria-expanded={add} onClick={() => setAdd(!add)}>
+                  <I.Plus size={16} />{trc("Thêm tệp", "dự án")}</button>
                 <Menu open={add} className="down" style={{ top: 42, right: 0, width: 230 }}>
                   <button className="menu-item" onClick={() => { setAdd(false); setUpl(true); }}><Clipx />Tải lên từ thiết bị</button>
                   <button className="menu-item" onClick={() => { setAdd(false); setTxt(true); }}><TextIn />Thêm nội dung văn bản</button>

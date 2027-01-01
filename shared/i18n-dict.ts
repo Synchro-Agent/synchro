@@ -360,6 +360,7 @@ export const VI2EN: Record<string, string> = {
   "Bộ nhớ dự án sẽ hiển thị ở đây sau vài đoạn chat.": "Project memory will show up here after a few chats.",
   "Bộ nhớ dự án sẽ hiển thị sau vài đoạn chat": "Project memory will show up after a few chats",
   "Ngữ cảnh": "Context",
+  "Gần đây ‹bảng lệnh›": "Recent", "Thao tác ‹bảng lệnh›": "Actions", "Đi tới ‹bảng lệnh›": "Go to",
   "Tạo mới ‹trang Artifacts›": "Create", "Của bạn ‹trang Artifacts›": "Yours", "Đã xuất bản ‹trang Artifacts›": "Published",
   "Skill của từng mục": "Skills in each category",
   "Xem, tìm, thêm hoặc bỏ skill mà Synchro dùng khi bạn tạo tài liệu, trang trình bày, thiết kế. Chỉ đổi cho riêng bạn.":

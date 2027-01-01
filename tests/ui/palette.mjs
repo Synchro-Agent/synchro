@@ -146,7 +146,7 @@ try {
   console.log("1. Bảng lệnh ⌘K");
   let rows = await palette("");
   ok(rows.some((r) => r.startsWith("Đoạn chat mới")) && rows.some((r) => r.startsWith("Autopilot")),
-    "mở bằng ⌘K, chưa gõ gì thì hiện lệnh nhanh", rows.join(" | "));
+    "mở bằng ⌘K, chưa gõ gì thì có thao tác và các trang", rows.join(" | "));
   await shot("1-open");
   ok(!rows.some((r) => r.startsWith("Lồng tiếng")), "chưa gõ gì thì không bày từng công cụ Speech", rows.join(" | "));
   ok(!rows.some((r) => /^(Tri thức|Cuộc họp)/.test(r)), "không có lệnh Tri thức, Cuộc họp", rows.join(" | "));

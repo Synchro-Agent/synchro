@@ -918,8 +918,8 @@ const ENTRY_NAME: Record<string, () => string> = {
 };
 const ENTRY = Object.keys(ENTRY_NAME);
 /** Mở Bộ não là đọc được ngay: trang chân dung, chưa có thì lối vào đầu tiên, rồi ghi chú bất kỳ. */
-const firstNote = (nodes: GNode[]) => (nodes.find((n) => n.kind === "about") ?? nodes.find((n) => ENTRY.includes(n.title))
-  ?? nodes.find((n) => n.kind !== "ghost"))?.title;
+const firstNote = (nodes: GNode[]) => (nodes.find((n) => n.kind === "about")
+  ?? nodes.find((n) => ENTRY.includes(n.title)) ?? nodes.find((n) => n.kind !== "ghost"))?.title;
 const entryName = (t: string) => ENTRY_NAME[t]?.() ?? t;
 /**
  * workbar: thanh công cụ của trang (ui/workbar.tsx), đặt cuối thanh trên của Bộ não như ở thanh trên chung. lead: nút
@@ -1005,7 +1005,9 @@ export function BrainWorkspace({ initial, onInitial, sideOpen = true, onSide, wo
   }, []);
   useEffect(() => { if (initial) { open(initial); onInitial?.(); } }, [initial, open, onInitial]);
   const first = g ? firstNote(g.nodes) : undefined;
-  useEffect(() => { if (first && !initial && hist.i < 0) setHist({ list: [{ title: first }], i: 0 }); }, [first, initial, hist.i]);
+  useEffect(() => {
+    if (first && !initial && hist.i < 0) setHist({ list: [{ title: first }], i: 0 });
+  }, [first, initial, hist.i]);
   useEffect(() => {
     if (q.trim().length < 2) { setFound(null); return; }
     const t0 = setTimeout(() => { fetch(`/api/brain?q=${encodeURIComponent(q.trim())}`, { cache: "no-store" }).then((r) => r.json()).then((j) => setFound(j.results ?? [])).catch(() => setFound([])); }, 220);

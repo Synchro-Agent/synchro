@@ -7,7 +7,9 @@ import { isAway } from "./clickaway";
 import type { CreateItem, StudioKey } from "./studio";
 import { Menu } from "./ui";
 
-export const CREATE_ICON: Record<StudioKey, (p: { size?: number }) => React.JSX.Element> = { doc: I.Article, slides: I.Slides, design: I.PenNib };
+export const CREATE_ICON: Record<StudioKey, (p: { size?: number }) => React.JSX.Element> = {
+  doc: I.Article, slides: I.Slides, design: I.PenNib,
+};
 
 export function CreateMenu({ items, onCreate }: { items: CreateItem[]; onCreate: (k: StudioKey) => void }) {
   const [open, setOpen] = useState(false);
@@ -24,7 +26,8 @@ export function CreateMenu({ items, onCreate }: { items: CreateItem[]; onCreate:
         <I.Plus size={16} />{trc("Tạo mới", "trang Artifacts")}</button>
       <Menu open={open} className="down">
         {items.map((t) => { const Ic = CREATE_ICON[t.k]; return (
-          <button key={t.k} className="menu-item" onClick={() => { setOpen(false); onCreate(t.k); }}><Ic size={18} />{t.name}</button>); })}
+          <button key={t.k} className="menu-item" onClick={() => { setOpen(false); onCreate(t.k); }}>
+            <Ic size={18} />{t.name}</button>); })}
       </Menu>
     </div>
   );

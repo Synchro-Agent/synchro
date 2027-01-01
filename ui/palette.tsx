@@ -4,7 +4,7 @@
 import { cachedJson } from "./studios";
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import * as I from "./icons";
-import { tr } from "./i18n";
+import { tr, trc } from "./i18n";
 import { plainSnippet } from "../shared/runtext";
 import { stripAppliedNotes } from "../shared/turnctx";
 import { useFitPlaceholder } from "./phfit";
@@ -12,7 +12,9 @@ import { Spinner } from "./spinner";
 
 export type PaletteCmd = { id: string; label: string; icon: ReactNode; keys?: string; hay?: string; run: () => void;
   /** Chỉ hiện khi đã gõ chữ: danh sách lúc chưa gõ giữ ngắn. */
-  typed?: boolean };
+  typed?: boolean;
+  /** Lệnh mở một trang: lúc chưa gõ gì thì xếp riêng, sau các thao tác. */
+  page?: boolean };
 export type PaletteGo = {
   chat: (id: number) => void;
   artifact: (conv: string, title: string) => void;
@@ -20,13 +22,18 @@ export type PaletteGo = {
   skillHub: (q?: string) => void;
   project: (id: number) => void;
   brain?: (title: string) => void;
-  autopilot?: (run: string) => void;
+  /** Mở một việc của Autopilot. */
+  autopilot?: (job: string) => void;
   /** Lọc thanh bên theo thẻ. */
   tag?: (t: string) => void;
 };
 export type PaletteProject = { id: number; name: string; desc?: string; archived?: boolean; ctx?: { name: string; kind: string; text?: string }[] };
 type Row = { key: string; group: string; label: string; sub?: string; icon: ReactNode; keys?: string; hay: string; run: () => void; more?: boolean };
 const PER_GROUP = 6;
+/** Nhãn ba nhóm lúc chưa gõ gì. */
+const HEAD: Record<string, () => string> = {
+  recent: () => trc("Gần đây", "bảng lệnh"), act: () => trc("Thao tác", "bảng lệnh"),
+  page: () => trc("Đi tới", "bảng lệnh") };
 
 const foldRaw = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase();
 // Bỏ dấu tốn thời gian khi nhân với mọi tin của mọi đoạn chat ở từng phím gõ (500 đoạn chat: 300-600 ms trên máy yếu). Chỉ làm một lần: tiêu đề, nhãn nhớ theo chuỗi,
@@ -68,7 +75,7 @@ type Remote = {
   apps: { id: string; title: string; visibility?: string }[];
   skills: { name: string; description: string }[];
   libs: { name: string; skillCount: number; hit?: string }[];
-  autopilot: { run: string; title: string; text?: string }[];
+  jobs: { id: string; title: string; prompt?: string }[];
 };
 
 const MAX_SHOWN = 500;
@@ -99,12 +106,12 @@ export function CommandPalette({ chats, projects, cmds, go, seed, onClose }: {
     let live = true;
     Promise.all([
       get("/api/artifacts?view=titles"), get("/api/apps"), cachedJson<{ skills?: Remote["skills"] }>("/api/skills"),
-      cachedJson<{ plugins?: Remote["libs"] }>("/api/plugins?view=lite"), get("/api/autopilot?limit=100"),
+      cachedJson<{ plugins?: Remote["libs"] }>("/api/plugins?view=lite"), get("/api/tasks"),
     ]).then(([a, ap, sk, pl, ib]) => {
       if (!live) return;
       setRem({
         arts: a.artifacts ?? [], apps: ap.apps ?? [], skills: sk.skills ?? [], libs: pl.plugins ?? [],
-        autopilot: ib.items ?? [],
+        jobs: ib.tasks ?? [],
       });
     });
     return () => { live = false; };
@@ -158,10 +165,11 @@ export function CommandPalette({ chats, projects, cmds, go, seed, onClose }: {
       add({ key: "proj:" + p.id, group: "Dự án", label: p.name, sub: doc?.name ?? p.desc?.slice(0, 80), icon: doc ? <I.Clip size={16} /> : <I.Layers size={16} />, hay: doc ? words.join(" ") : undefined, run: () => go.project(p.id) });
     }
     if (rem) {
-      for (const a of rem.autopilot) {
+      // Việc, không phải kết quả: mỗi kết quả đã là một đoạn chat, tìm thấy ở nhóm Đoạn chat.
+      for (const a of rem.jobs) {
         if (!a.title) continue;
-        add({ key: "autopilot:" + a.run, group: "Autopilot", label: a.title, hay: a.text?.slice(0, 500),
-          icon: <I.Autopilot size={16} />, run: () => go.autopilot?.(a.run) });
+        add({ key: "autopilot:" + a.id, group: "Autopilot", label: a.title, hay: a.prompt?.slice(0, 500),
+          icon: <I.Autopilot size={16} />, run: () => go.autopilot?.(a.id) });
       }
       for (const a of rem.arts) add({ key: `art:${a.conv}:${a.title}`, group: "Artifact và ứng dụng", label: a.title, sub: tr("Artifact"), icon: <I.Shapes size={16} />, run: () => go.artifact(a.conv, a.title) });
       for (const a of rem.apps) {
@@ -177,8 +185,15 @@ export function CommandPalette({ chats, projects, cmds, go, seed, onClose }: {
           run: () => go.skillHub(l.hit ?? l.name) });
       }
     }
-    // Chưa gõ gì: lệnh và vài đoạn chat gần đây. Đã gõ: mọi nhóm, mỗi nhóm trước tiên hiện 6 kết quả kèm dòng "Xem tất cả N kết quả", nhóm theo thứ tự cố định.
-    if (!words.length) return { cuts, rows: [...out.filter((r) => r.group === "Lệnh"), ...out.filter((r) => r.group === "Đoạn chat").slice(0, PER_GROUP)] };
+    // Chưa gõ gì: đoạn chat gần đây, rồi thao tác, rồi các trang (thanh bên đã có sẵn nên đứng cuối).
+    // Đã gõ: mọi nhóm, mỗi nhóm trước tiên hiện 6 kết quả kèm dòng "Xem tất cả N kết quả", nhóm theo thứ tự cố định.
+    if (!words.length) {
+      const pages = new Set(cmds.filter((c) => c.page).map((c) => "cmd:" + c.id));
+      const as = (group: string, l: Row[]) => l.map((r) => ({ ...r, group }));
+      const acts = out.filter((r) => r.group === "Lệnh");
+      return { cuts, rows: [...as("recent", out.filter((r) => r.group === "Đoạn chat").slice(0, PER_GROUP)),
+        ...as("act", acts.filter((r) => !pages.has(r.key))), ...as("page", acts.filter((r) => pages.has(r.key)))] };
+    }
     const order = [
       "Lệnh", "Thẻ", "Đoạn chat", "Dự án", "Bộ não", "Autopilot", "Artifact và ứng dụng",
       "Skill và thư viện",
@@ -216,10 +231,10 @@ export function CommandPalette({ chats, projects, cmds, go, seed, onClose }: {
             const head = r.group !== last ? (last = r.group) : null;
             return (
               <div key={r.key} role="presentation">
-                {head && <div className="pal-g" role="presentation">{tr(head)}</div>}
+                {head && <div className="pal-g" role="presentation">{HEAD[head]?.() ?? tr(head)}</div>}
                 <button id={`pal-o-${i}`} role="option" aria-selected={i === sel} tabIndex={-1} data-i={i} className={`s-row ${i === sel ? "on" : ""}`} onMouseMove={() => sel !== i && setSel(i)} onClick={() => run(r)}>
                   <span className="pal-i">{r.icon}</span>
-                  <span className="pal-t"><span data-notr={r.group === "Lệnh" || r.more ? undefined : true}>{r.label}</span>{r.sub && <span className="muted" data-notr> — {r.sub}</span>}</span>
+                  <span className="pal-t"><span data-notr={r.key.startsWith("cmd:") || r.more ? undefined : true}>{r.label}</span>{r.sub && <span className="muted" data-notr> — {r.sub}</span>}</span>
                   {r.keys && <kbd className="pal-k">{r.keys}</kbd>}
                   {i === sel && <I.Enter size={16} />}
                 </button>

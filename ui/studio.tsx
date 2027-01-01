@@ -1,6 +1,7 @@
 "use client";
 import "./styles/skills.css";
-// Sân khấu "Tạo mới" của trang Artifacts, chỉ hiện khi chưa có artifact nào (ui/createmenu.tsx lo việc hằng ngày): danh sách ba loại bên trái, cảnh hoạt hình của loại đang chọn bên phải (ui/syart.tsx).
+// Sân khấu "Tạo mới" của trang Artifacts, chỉ hiện khi chưa có artifact nào (ngày thường
+// dùng nút ở ui/createmenu.tsx): danh sách ba loại bên trái, cảnh hoạt hình của loại đang chọn bên phải (ui/syart.tsx).
 // Tự chuyển sang loại kế tiếp sau mỗi lượt cảnh (7,2 giây, có vạch tiến trình); rê chuột / chọn bằng bàn phím thì dừng ở loại đó.
 // Bấm một loại hoặc nút ở góc sân khấu để bắt đầu tạo (giống các thẻ cũ). Hai cảnh mờ chéo nhau; cảnh đang ẩn đứng yên ở khung hình cuối.
 import { useEffect, useRef, useState } from "react";

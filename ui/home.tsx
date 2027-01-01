@@ -2778,26 +2778,29 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   // Bảng lệnh ⌘K: lệnh nhanh và cách mở từng loại kết quả.
   const paletteCmds: PaletteCmd[] = [
     { id: "new", label: "Đoạn chat mới", icon: <I.Plus size={16} />, keys: "⇧⌘O", hay: "new chat tao moi", run: goNew },
-    { id: "autopilot", label: "Autopilot", icon: <I.Autopilot size={16} />, run: () => setView("autopilot"),
+    { id: "autopilot", label: "Autopilot", icon: <I.Autopilot size={16} />, page: true, run: () => setView("autopilot"),
       hay: "autopilot hop thu inbox tac vu nen lich hen cron ket qua tu dong" },
-    { id: "hub", label: "Kho kỹ năng", icon: <I.Plugins size={16} />, hay: "skill hub plugin thu vien", run: goCustom },
-    { id: "connectors", label: "Connectors", icon: <I.Connectors size={16} />, hay: "connectors mcp ket noi", run: goConnectors },
-    { id: "extension", label: "Extension", icon: <I.M icon="AppWindow" size={16} />,
+    { id: "hub", label: "Kho kỹ năng", icon: <I.Plugins size={16} />, page: true,
+      hay: "skill hub plugin thu vien", run: goCustom },
+    { id: "connectors", label: "Connectors", icon: <I.Connectors size={16} />, hay: "connectors mcp ket noi",
+      page: true, run: goConnectors },
+    { id: "extension", label: "Extension", icon: <I.M icon="AppWindow" size={16} />, page: true,
       hay: "extension tien ich chrome trinh duyet ghep noi browser",
       run: () => { setSettingsTab("Extension"); setModal("settings"); } },
-    ...(caps.art !== false ? [{ id: "artifacts", label: "Artifacts", icon: <I.Shapes size={16} />, hay: "ung dung apps", run: () => setView("artifacts") }] : []),
+    ...(caps.art !== false ? [{ id: "artifacts", label: "Artifacts",
+      icon: <I.Shapes size={16} />, page: true, hay: "ung dung apps", run: () => setView("artifacts") }] : []),
     // Mục quản trị viên đã tắt thì không có lệnh; chỉ khóa vì chưa xác minh email thì bấm vào được mời xác minh.
-    ...(viewAllowed("speech") || gated("speech") ? [{ id: "speech", label: "Speech", icon: <I.Speech size={16} />,
+    ...(viewAllowed("speech") || gated("speech") ? [{ id: "speech", label: "Speech", icon: <I.Speech size={16} />, page: true,
       hay: "speech giong noi doc van ban thanh tieng am thanh tts voice long tieng",
       run: () => { if (allow("speech")) { setSpTool("home"); setView("speech"); } } }] : []),
-    ...(viewAllowed("code") || gated("code") ? [{ id: "code", label: codeSpaceName(), icon: <I.Code size={16} />,
+    ...(viewAllowed("code") || gated("code") ? [{ id: "code", label: codeSpaceName(), icon: <I.Code size={16} />, page: true,
       hay: "levitate code lap trinh viet ma repo", run: () => { if (allow("code")) toCode(); } }] : []),
     // Cùng icon với mục Dự án ở thanh bên và menu "+".
-    { id: "projects", label: "Dự án", icon: <I.Layers size={16} />, hay: "projects",
+    { id: "projects", label: "Dự án", icon: <I.Layers size={16} />, page: true, hay: "projects",
       run: () => { setCurProj(null); setView("projects"); } },
-    { id: "brain", label: "Bộ não", icon: <I.Brain size={16} />, hay: "brain bo nao ghi chu notes graph do thi",
+    { id: "brain", label: "Bộ não", icon: <I.Brain size={16} />, page: true, hay: "brain bo nao ghi chu notes graph do thi",
       run: () => setView("brain") },
-    { id: "settings", label: "Cài đặt", icon: <I.Gear size={16} />, keys: "⇧⌘,", hay: "settings",
+    { id: "settings", label: "Cài đặt", icon: <I.Gear size={16} />, page: true, keys: "⇧⌘,", hay: "settings",
       run: () => { setSettingsTab("General"); setModal("settings"); } },
     { id: "theme", label: theme === "dark" ? "Chuyển sang giao diện sáng" : "Chuyển sang giao diện tối", icon: theme === "dark" ? <I.M icon="Sun" size={16} /> : <I.M icon="Moon" size={16} />, hay: "theme dark light toi sang", run: () => setTheme(theme === "dark" ? "light" : "dark") },
     { id: "sidebar", label: "Ẩn / hiện thanh bên", icon: <I.Panel size={16} />, keys: "⌘.", hay: "sidebar", run: () => setOpen((o) => !o) },
@@ -3389,8 +3392,8 @@ export default function Home({ boot }: { boot?: BootData | null }) {
             </header>
             <div className="ds-bar">
               <div className="ds-seg" role="tablist">
-                {[trc("Của bạn", "trang Artifacts"), trc("Đã xuất bản", "trang Artifacts")].map((t, i) => <button key={t} role="tab"
-                  aria-selected={tab === i} className={tab === i ? "on" : ""} onClick={() => setTab(i)}>{t}</button>)}
+                {[trc("Của bạn", "trang Artifacts"), trc("Đã xuất bản", "trang Artifacts")].map((t, i) => <button key={t}
+                  role="tab" aria-selected={tab === i} className={tab === i ? "on" : ""} onClick={() => setTab(i)}>{t}</button>)}
               </div>
               <div className="ds-acts">
                 <label className="ds-search"><I.Search size={16} /><input placeholder="Tìm artifact" value={artQ} onChange={(e) => setArtQ(e.target.value)} />{artQ && <button className="ds-clear" aria-label="Xóa" onClick={() => setArtQ("")}><I.X size={14} /></button>}</label>
