@@ -61,8 +61,8 @@ function audio() {
 }
 
 /**
- * Mỗi lúc một máy phát. Công cụ k vừa bày bàn nghe với các bản srcs (rỗng: đang tạo): tiếng đang chạy là một trong số đó (cùng tệp
- * gốc) thì bàn này giữ luôn, tiếng khác của công cụ trước thì dừng.
+ * Mỗi lúc một máy phát. Công cụ k vừa bày bàn nghe với các bản srcs (rỗng: đang tạo): tiếng đang chạy là một trong
+ * số đó (cùng tệp gốc) thì bàn này giữ luôn, tiếng khác của công cụ trước thì dừng.
  */
 export function takeOver(k: string, srcs: string[]) {
   if (!now.src || !now.home || now.home === k || now.home === "hear") return;
