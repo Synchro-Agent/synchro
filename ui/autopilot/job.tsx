@@ -1,5 +1,6 @@
 "use client";
-// Một việc: trạng thái và lần tới ở đầu, tờ việc đọc và sửa tại chỗ, các lần chạy ở dưới.
+// Một việc: trạng thái và lần tới ở đầu, tờ việc đọc và sửa tại chỗ. Kết quả mở ở đoạn chat; lịch sử chạy gập lại ở
+// cuối, chỉ ghi lúc nào, xong hay chưa, mất bao lâu.
 import { useEffect, useState } from "react";
 import { keepDraft, readDraft } from "../formdraft";
 import { tf, tr, trc } from "../i18n";
@@ -12,13 +13,11 @@ import { draftBody, draftName, draftOf, lacksTime, sameDraft, withKept, type Job
 import type { RunLine } from "./history";
 import { Mark, stateOf } from "./marks";
 import { Pane } from "./pane";
-import { Rhythm } from "./rhythm";
+import { Fold } from "./parts";
 import { Sheet, type Part } from "./sheet";
 import { failReason, isOn } from "./state";
 import { Title } from "./title";
 import type { Task } from "./types";
-
-const SHOWN = 6;
 
 /** Dòng dưới tên: việc đang ở đâu và bao giờ chạy tiếp. */
 function jobLine(t: Task): string {
@@ -40,10 +39,14 @@ export type JobProps = {
   ask?: React.ReactNode;
   sending: boolean; say: (m: string) => void; part?: Part | null;
   onRun: () => void; onStop: (run: string) => Promise<void>; onFlip: () => void; onSaved: () => Promise<void>;
-  onOpen: (run: string, at?: number) => void; onAll: () => void; onClose?: () => void; menu: React.ReactNode;
+  /** Mở một lần chạy: có đoạn chat thì mở đoạn chat, không thì mở lần chạy ngay đây. */
+  onOpen: (r: Pick<RunLine, "run" | "at"> & Partial<RunLine>) => void;
+  /** Còn lần cũ hơn chưa tải. */
+  onMore?: () => void;
+  decided?: React.ReactNode; onClose?: () => void; menu: React.ReactNode;
 };
-export function JobPane({ t, runs, ask, sending, say, part, onRun, onStop, onFlip, onSaved, onOpen, onAll, onClose,
-  menu }: JobProps) {
+export function JobPane({ t, runs, ask, sending, say, part, onRun, onStop, onFlip, onSaved, onOpen, onMore, decided,
+  onClose, menu }: JobProps) {
   const [lastTz, setLastTz] = usePref("autopilotTz", "");
   const code = !!useApp().me?.perms.features.code;
   const base = draftOf(t, { lastTz, code }), name = draftName(t);
@@ -57,9 +60,12 @@ export function JobPane({ t, runs, ask, sending, say, part, onRun, onStop, onFli
   useEffect(() => { keepDraft(name, dirty ? edits : null); }, [name, dirty, edits]);
   const set = (x: Partial<JobDraft>) => { setTouched(true); setEdits((e) => ({ ...e, ...x })); };
   const undo = () => { setEdits({}); setOpen(null); };
+  const miss = !d.title.trim() ? "Hãy đặt tên cho việc." : !d.prompt.trim() ? "Hãy viết việc cần làm."
+    : lacksTime(d) ? "Hãy chọn ngày và giờ chạy." : "";
   const save = async () => {
     if (busy) return;
-    if (lacksTime(d)) { say(tr("Hãy chọn ngày và giờ chạy.")); setOpen("when"); return; }
+    // Nút không xám đi mà nói thiếu gì, và mở đúng ô còn thiếu.
+    if (miss) { say(tr(miss)); if (d.title.trim()) setOpen(d.prompt.trim() ? "when" : "prompt"); return; }
     setBusy(true);
     try {
       const { task } = await api<{ task: Task }>("PATCH", `/api/tasks/${t.id}`, draftBody(d));
@@ -75,9 +81,7 @@ export function JobPane({ t, runs, ask, sending, say, part, onRun, onStop, onFli
   };
   const live = t.last?.status === "running" ? t.last.run : null, on = isOn(t);
   const stop = () => { if (live) { setStopping(true); void onStop(live).finally(() => setStopping(false)); } };
-  const ended = (runs ?? []).filter((r) => r.status !== "running"), good = ended.filter((r) => r.status === "done");
-  const timed = good.filter((r) => r.end), latest = ended[0];
-  const avg = timed.length ? timed.reduce((n, r) => n + r.end! - r.at, 0) / timed.length : 0;
+  const ended = (runs ?? []).filter((r) => r.status !== "running"), told = ended.find((r) => r.chat);
   return <Pane onClose={onClose} title={<Title value={d.title} onChange={(title) => set({ title })} />}
     meta={<span data-notr>{jobLine(t)}</span>}
     acts={<><span className="auj-swl"><span>{tr(on ? "Đang bật" : "Đang tắt")}</span>
@@ -85,40 +89,32 @@ export function JobPane({ t, runs, ask, sending, say, part, onRun, onStop, onFli
         aria-label={tr("Chạy theo lịch")} data-tip={on ? tr("Tạm dừng") : trc("Bật lại", "autopilot")}
         onClick={onFlip} /></span>{menu}</>}
     foot={dirty ? <>
-      <button type="button" className="btn dark" disabled={busy || !d.title.trim() || !d.prompt.trim()}
-        aria-busy={busy} onClick={() => void save()}>{busy && <Spinner className="art-spin sm" />}
+      <button type="button" className="btn dark" disabled={busy} aria-busy={busy}
+        onClick={() => void save()}>{busy && <Spinner className="art-spin sm" />}
         {tr("Lưu thay đổi")}</button>
       <button type="button" className="btn" disabled={busy} onClick={undo}>{tr("Bỏ")}</button>
     </> : live ? <>
       <button type="button" className="btn" disabled={stopping} aria-busy={stopping} onClick={stop}>
         {stopping ? <Spinner className="art-spin sm" /> : <I.Stop size={14} />}{tr("Dừng")}</button>
-      <button type="button" className="btn" onClick={() => onOpen(live)}>{tr("Xem đang làm gì")}</button>
+      <button type="button" className="btn" onClick={() => onOpen({ run: live, at: t.last!.at })}>{tr("Xem đang làm gì")}</button>
     </> : <>
       <button type="button" className="btn dark" disabled={sending} aria-busy={sending} onClick={onRun}>
         {sending ? <Spinner className="art-spin sm" /> : <I.Play size={14} />}{tr("Chạy ngay")}</button>
-      {latest && <button type="button" className="btn" onClick={() => onOpen(latest.run, latest.at)}>
-        {tr("Kết quả gần nhất")}</button>}
+      {told && <button type="button" className="btn" onClick={() => onOpen(told)}>
+        <I.Chat2 size={16} />{tr("Mở kết quả gần nhất")}</button>}
     </>}>
     {back && dirty && !touched && <p className="auj-kept">{tr("Đã mở lại phần bạn đang gõ dở.")}{" "}
       <button type="button" className="auj-lk" onClick={undo}>{tr("Bỏ phần này")}</button></p>}
     {ask}
     <Sheet d={d} set={set} open={open} onOpen={setOpen} init={t} say={say} />
-    {runs && <section className="auj-hist">
-      <h3 className="auj-sec">{ended.length > 1
-        ? `${tf("{a} trên {n} lần gần nhất xong", { a: good.length, n: ended.length })}${avg
-          ? tf(", mỗi lần khoảng {t}", { t: dur(avg) }) : ""}`
-        : tr(runs.length ? "Các lần chạy" : "Chưa chạy lần nào")}</h3>
-      {ended.length > 1 && <Rhythm runs={ended} wide
-        onGo={(id) => onOpen(id, ended.find((r) => r.run === id)?.at)} />}
-      {runs.length > 0 && <div className="auj-runs">{runs.slice(0, SHOWN).map((r) => (
-        <button key={r.run} type="button" onClick={() => onOpen(r.run, r.at)}>
-          <time>{new Date(r.at).toDateString() === new Date().toDateString() ? hm(r.at) : dm(r.at)}</time>
-          <Mark st={stateOf(r)} unread={!r.read} />
-          <span className="auj-one" data-notr>{r.line || (r.error ? failReason(r.error) : runWord(r))}</span>
-          <span className="auj-fig">{r.end ? dur(r.end - r.at) : ""}</span></button>))}</div>}
-      {t.runs > SHOWN && <button type="button" className="auj-lk auj-all" onClick={onAll}>
-        {tf("Xem cả {n} lần", { n: t.runs })}</button>}
-    </section>}
+    {ended.length > 0 && <Fold label={tr("Lịch sử chạy")} n={t.runs}>
+      <div className="auj-runs">{ended.map((r) => <button key={r.run} type="button" onClick={() => onOpen(r)}>
+        <time>{dm(r.at)} {hm(r.at)}</time><Mark st={stateOf(r)} />
+        <span className="auj-one" data-notr>{r.error ? failReason(r.error) : runWord(r)}</span>
+        <span className="auj-fig">{r.end ? dur(r.end - r.at) : ""}</span></button>)}
+      {onMore && <button type="button" className="auj-lk auj-all" onClick={onMore}>{tr("Xem các lần cũ hơn")}</button>}
+      </div></Fold>}
+    {decided}
   </Pane>;
 }
 const WORD: Record<string, string> = {

@@ -2,9 +2,9 @@
 // Các mảnh dùng chung của khung đọc: liên kết tới việc, dòng nhắc có nút, bảng tên và giá trị, ghi chú của lần chạy.
 import { Fragment, useState, type ReactNode } from "react";
 import { tf, tr } from "../i18n";
+import * as I from "../icons";
 import { Spinner } from "../spinner";
 import { Mark, type MarkState } from "./marks";
-import { Rhythm } from "./rhythm";
 import type { RunLine } from "./history";
 import type { Item, Proposal, Task } from "./types";
 
@@ -13,10 +13,6 @@ export type Go = {
   job: (id: string, part?: "model") => void; run: (run: string, at?: number) => void;
   need: (id: string) => void;
 };
-
-/** Các lần gần đây của việc này, để sang lần trước hay lần sau. */
-export const Past = ({ runs, cur, go }: { runs: RunLine[] | null; cur: string; go: Go }) => (runs && runs.length > 1
-  ? <Rhythm runs={runs} cur={cur} onGo={(id) => go.run(id, runs.find((r) => r.run === id)?.at)} /> : null);
 
 /** Việc đã xóa thì chỉ còn tên, không phải liên kết. */
 export const JobLink = ({ task, title, go }: { task?: Task; title: string; go: Go }) => (task
@@ -39,6 +35,15 @@ export const Asks = ({ asks, go }: { asks: Proposal[]; go: Go }) => asks.map((a)
 
 export const Facts = ({ rows }: { rows: [string, ReactNode][] }) => (rows.length ? <dl className="auj-kv">
   {rows.map(([k, v], i) => <Fragment key={i}><dt>{k}</dt><dd>{v}</dd></Fragment>)}</dl> : null);
+
+/** Phần phụ gập lại dưới tờ việc; n là số mục bên trong. */
+export function Fold({ label, n, children }: { label: string; n: number; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return <section className={`auj-trust${open ? " open" : ""}`}>
+    <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <span className="auj-tt">{label} <em>{n}</em></span><I.Chevron size={14} /></button>
+    {open && children}</section>;
+}
 
 /** Nút gửi lệnh: khóa tới khi máy chủ trả lời, bấm đúp không gửi hai lệnh. */
 export function Send({ onSend, icon, dark, ghost, label, off }: {
