@@ -804,9 +804,11 @@ async function tour(who, phone, port) {
   // Mỗi phần bắt đầu bằng tài khoản trống nên có bước dọn sạch. Tài khoản quản trị là của chung: đang có việc hay kết
   // quả của ai khác thì không đụng vào.
   if (root) {
-    const [tasks, seen, asks] = [await api("GET", "/api/tasks"), await api("GET", "/api/autopilot?limit=1"),
+    const [tasks, seen, asks] = [await api("GET", "/api/tasks"), await api("GET", "/api/autopilot?limit=100"),
       await api("GET", "/api/autopilot/proposals")];
-    if (tasks.j.tasks.length || seen.j.items.length || asks.j.proposals.length) {
+    // Thông báo ElevenLabs đổi model tự đến khi máy thử vừa bật, không phải kết quả của ai: bước dọn bỏ nó đi.
+    const left = seen.j.items.filter((x) => x.kind !== "notice");
+    if (tasks.j.tasks.length || left.length || asks.j.proposals.length) {
       where = `quản trị, ${phone ? "điện thoại" : "máy tính"}`;
       ok(false, "tài khoản quản trị phải chưa có gì trong Autopilot; dọn tay rồi chạy lại");
       return;
