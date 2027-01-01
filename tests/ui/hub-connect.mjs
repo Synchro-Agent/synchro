@@ -1,4 +1,4 @@
-// Kho kỹ năng và Cài đặt → Connectors không cần máy chủ Synchro: thành phần giao diện THẬT đóng gói bằng webpack
+// Kho kỹ năng và Connectors không cần máy chủ Synchro: thành phần giao diện THẬT đóng gói bằng webpack
 // (tests/lib/uibundle.mjs) trong Chrome ẩn, API do bài kiểm đóng vai và ghi lại mọi yêu cầu.
 // - Gói nhiều skill: "Thêm tất cả" là một yêu cầu; xem trước một skill rồi Hủy thì danh sách chọn còn nguyên; thêm một
 //   skill xong thì quay lại chọn tiếp.
@@ -277,7 +277,7 @@ try {
     }
     reset(); S.down = true;
     await open("gh");
-    await press("button", "Ngữ cảnh"); await press("button", "Thêm ngữ cảnh"); await press(".menu-item", "GitHub");
+    await press("[role=tab]", "Tệp"); await press("button", "Thêm tệp"); await press(".menu-item", "GitHub");
     await t.until(`!!document.querySelector(".gh-imp .api-err")`, 4000);
     ok(!/Đang kiểm tra/.test(await text(".gh-imp")) && !/chưa cấu hình/.test(await text(".gh-imp")),
       "trạng thái GitHub đọc hỏng: nói vậy, không ghi đang kiểm tra mãi", await text(".gh-imp"));

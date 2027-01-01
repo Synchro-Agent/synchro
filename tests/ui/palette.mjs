@@ -146,7 +146,7 @@ try {
   console.log("1. Bảng lệnh ⌘K");
   let rows = await palette("");
   ok(rows.some((r) => r.startsWith("Đoạn chat mới")) && rows.some((r) => r.startsWith("Autopilot")),
-    "mở bằng ⌘K, chưa gõ gì thì hiện lệnh nhanh", rows.join(" | "));
+    "mở bằng ⌘K, chưa gõ gì thì có thao tác và các trang", rows.join(" | "));
   await shot("1-open");
   ok(!rows.some((r) => r.startsWith("Lồng tiếng")), "chưa gõ gì thì không bày từng công cụ Speech", rows.join(" | "));
   ok(!rows.some((r) => /^(Tri thức|Cuộc họp)/.test(r)), "không có lệnh Tri thức, Cuộc họp", rows.join(" | "));
@@ -199,10 +199,10 @@ try {
   await key("Escape", "Escape", 27); await sleep(400);
 
   console.log("2. Gợi ý lưu cách làm thành skill");
-  await click(byText(".nav-item", "Mới"), "new"); await sleep(800);
+  await click(byText(".nav-item", "Đoạn chat mới"), "new"); await sleep(800);
   await ask("Kể tên ba loại cà phê phổ biến");
   ok(!(await ev(`!!document.querySelector(".ss-chip")`)), "câu hỏi thường → không gợi ý");
-  await click(byText(".nav-item", "Mới"), "new"); await sleep(800);
+  await click(byText(".nav-item", "Đoạn chat mới"), "new"); await sleep(800);
   await ask("Từ giờ luôn trả lời ngắn gọn bằng gạch đầu dòng nhé");
   await until(`!!document.querySelector(".ss-chip")`, 8000, "chip");
   ok(/lời dặn lâu dài|standing instruction/.test(await ev(`document.querySelector(".ss-chip").textContent`)), "lời dặn \"từ giờ luôn…\" → hiện gợi ý dưới câu trả lời");
@@ -222,10 +222,10 @@ try {
   await P("Page.reload"); await until(`!!document.querySelector("textarea")`, 30000, "reload"); await sleep(1500);
   ok(!(await ev(`!!document.querySelector(".ss-chip")`)), "tải lại trang, gợi ý đã xử lý không hiện lại");
   // Dặn cùng một điều ở hai đoạn chat (không có chữ "từ giờ / luôn") → gợi ý vì lặp lại.
-  await click(byText(".nav-item", "Mới"), "new"); await sleep(800);
+  await click(byText(".nav-item", "Đoạn chat mới"), "new"); await sleep(800);
   await ask("Hãy dùng bảng khi so sánh các gói sản phẩm");
   ok(!(await ev(`!!document.querySelector(".ss-chip")`)), "dặn lần đầu (không có từ chỉ lâu dài) → chưa gợi ý");
-  await click(byText(".nav-item", "Mới"), "new"); await sleep(800);
+  await click(byText(".nav-item", "Đoạn chat mới"), "new"); await sleep(800);
   await ask("Khi so sánh các gói sản phẩm hãy dùng bảng");
   await until(`!!document.querySelector(".ss-chip")`, 8000, "repeat chip");
   ok(/2 lần|2 times/.test(await ev(`document.querySelector(".ss-chip").textContent`)), "dặn lại ở đoạn chat khác → gợi ý \"đã dặn 2 lần\"");

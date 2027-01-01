@@ -259,16 +259,17 @@ try {
     same("hàng đầu (chỗ, rộng, cao)", srow, rrow, ["l", "t", "w"], 2);
     same("hàng đầu (cao: không mô tả, nút xuống dòng ở màn hẹp như hàng thật)", srow, rrow, ["h"], 1);
     await cls(`${tag} · cài đặt`);
-    // Tab tải dữ liệu riêng (Connectors): hàng chờ ngay dưới phần đầu của tab.
+    await ev(`document.querySelector(".modal .close, .modal [aria-label='Đóng']")?.click()`);
+    await sleep(400);
+    // Trang tải dữ liệu riêng (Connectors): hàng chờ ngay dưới phần đầu trang.
     await hold(/\/api\/connectors/);
-    await ev(`[...document.querySelectorAll(".s-nav .s-item")].find((b) => /Connectors/.test(b.textContent))?.click()`);
-    await sleep(500);
-    const cSk = await ev(`!!document.querySelector(".s-body .sk-srow")`);
+    await ev(`location.hash = "#v=connectors"; 1`);
+    await sleep(700);
+    const cSk = await ev(`!!document.querySelector(".cz-page .sk-srow")`);
     await t.shot(`${w}-5-connectors-wait`);
-    ok(cSk, "tab Connectors đang tải dữ liệu: hàng chờ thay chữ “Loading…”");
+    ok(cSk, "trang Connectors đang tải dữ liệu: hàng chờ thay chữ “Loading…”");
     await sleep(HOLD + 800);
     await unhold();
-    await ev(`document.querySelector(".modal .close, .modal [aria-label='Đóng']")?.click()`);
   }
 
   // Giao diện tối: khung chờ vẫn thấy được (nền ánh khác màu nền).

@@ -286,8 +286,8 @@ part("5. Gửi email khi email chưa xác minh", async () => {
 
 part("6. Dự án: hộp văn bản, hướng dẫn", async () => {
   await load("pj", { q: { full: "1" } });
-  await click(by(".pj-tabbar [role=tab]", "Ngữ cảnh"), "thẻ Ngữ cảnh");
-  const open = async () => { await click(by(".pj-tabbar button", "Thêm ngữ cảnh"), "Thêm ngữ cảnh");
+  await click(by(".pj-tabbar [role=tab]", "Tệp"), "thẻ Tệp");
+  const open = async () => { await click(by(".pj-tabbar button", "Thêm tệp"), "Thêm tệp");
     await click(by(".menu-item", "Thêm nội dung văn bản"), "Thêm nội dung văn bản"); await see(PJ); await sleep(300); };
   const TXT = `${PJ}?.querySelector("textarea")`;
   await open(); await fill(TXT, "Biên bản họp dài hơn chỗ còn lại"); await sleep(150);
@@ -323,18 +323,11 @@ part("7. Dự án: công tắc skill, thẻ ở 390px, dấu chấm", async () =
   S.patch = 200;
   await click(sw, "công tắc skill"); await sleep(300);
   ok(await t.ev(`${sw}.getAttribute("aria-checked") === "true"`), "lưu được thì bật");
-  await click(by(".pj-tabbar [role=tab]", "Ngữ cảnh"), "thẻ Ngữ cảnh"); await sleep(900);
+  await click(by(".pj-tabbar [role=tab]", "Tệp"), "thẻ Tệp"); await sleep(900);
   const box = await t.ev(`(() => { const r = document.querySelector(".pj-tabbar .ds-seg").getBoundingClientRect(),
     b = document.querySelector(".pj-tabbar [aria-selected=true]").getBoundingClientRect();
     return [b.left - r.left, r.right - b.right]; })()`);
   ok(box.every((x) => x >= 0), "thẻ vừa chọn hiện trọn", box);
-  // Dấu chấm vẽ bằng ::before: mục đứng đầu một hàng thì chấm phải nằm ngoài khung (bị cắt).
-  const dots = await t.ev(`(() => { const f = document.querySelector(".pj-facts"), L = f.getBoundingClientRect().left;
-    return [...f.children].map((e) => { const c = getComputedStyle(e, "::before"), b = e.getBoundingClientRect();
-      return [e.textContent, b.left - L, c.content === "none" ? null : b.left - L
-        + parseFloat(c.marginLeft)]; }); })()`);
-  ok(dots.filter(([, x]) => x < 1).length > 1 && dots.every(([, x, d]) => x >= 1 || d === null || d + 3 <= 0),
-    "hàng mới không bắt đầu bằng dấu chấm lẻ", dots);
   await t.size(1440, 900);
 });
 
@@ -364,11 +357,11 @@ part("9. Giao diện tiếng Anh", async () => {
   ok(!/Tự động|[Tt]ạm dừng/.test(job) && /sign in to the Grok plan again/i.test(job), "tờ việc không còn tiếng Việt",
     job);
   await load("pj", { lang: "en" });
-  const facts = await t.ev(`document.querySelector(".pj-facts").innerText`);
-  ok(/\b1 context file\b/.test(facts) && /\b0 memories\b/.test(facts), "một tệp là số ít, còn lại số nhiều", facts);
+  const head = await t.ev(`[...document.querySelectorAll(".pj-facts, .pj-tabbar")].map((e) => e.innerText).join(" ")`);
+  ok(/Updated /.test(head) && /Files/.test(head) && /Memory/.test(head), "đầu trang dự án và các thẻ", head);
   await load("brain", { lang: "en" });
-  await click(by(".bw-entry button", "Brain"), "Brain");
-  ok(await see(by(".bn-title", "Brain")), "tên trang", await t.ev(`document.querySelector(".bn-title")?.textContent`));
+  await click(by(".bw-entry button", "Start page"), "Start page");
+  ok(await see(by(".bn-title", "Start page")), "tên trang", await t.ev(`document.querySelector(".bn-title")?.textContent`));
   const note = await t.ev(`document.querySelector(".bn-note").innerText`);
   ok(/Start here/.test(note) && /your portrait and habits/.test(note) && /#brain/.test(note) && /#rieng-toi/.test(note),
     "khung và thẻ dịch, thẻ riêng giữ nguyên", note);
@@ -386,9 +379,9 @@ if (process.env.SHOTS) part("Ảnh", async () => {
     const shot = (n) => t.shot(`${n}-${w}-${theme}-${lang}`), o = { lang, q: { theme } };
     await load("ap", o); await shot("viec");
     await load("pj", { lang, q: { theme, full: "1" } });
-    await click(`[...document.querySelectorAll(".pj-tabbar [role=tab]")].at(-1)`, "thẻ cuối"); await sleep(700);
+    await click(`document.querySelectorAll(".pj-tabbar [role=tab]")[1]`, "thẻ Tệp"); await sleep(700);
     await shot("du-an");
-    await click(`[...document.querySelectorAll(".pj-tabbar .ds-acts .btn.dark")].at(-1)`, "Thêm ngữ cảnh");
+    await click(`[...document.querySelectorAll(".pj-tabbar .ds-acts .btn.dark")].at(-1)`, "Thêm tệp");
     await click(`document.querySelectorAll(".pj-tabbar .menu-item")[1]`, "văn bản"); await sleep(300);
     await fill(`${PJ}.querySelector("textarea")`, "Biên bản họp dài hơn chỗ còn lại"); await sleep(150);
     await click(`${PJ}.querySelector(".btn.dark")`, "Thêm"); await sleep(300); await shot("van-ban");

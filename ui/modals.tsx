@@ -2,6 +2,7 @@
 
 import { Fragment, useEffect, useId, useRef, useState } from "react";
 import { searchSettings } from "./settingsindex";
+import { settingsPage } from "./hashnav";
 import * as I from "./icons";
 import { UsageIcon } from "./usagering";
 import { lazyView } from "./lazy";
@@ -271,7 +272,9 @@ export function Settings({ onClose, theme, setTheme, initial = "General", onTab 
   const setTab = (t: string) => { setTabState(t); onTab?.(t); };
   useEffect(() => { setTabState(initial); }, [initial]);
   const [q, setQ] = useState("");
-  const { me, allow } = useApp();
+  const { me, openSettings } = useApp();
+  // Kho kỹ năng và Connectors là trang riêng: openSettings đóng Cài đặt, hỏi quyền rồi mở trang đó.
+  const go = (t: string) => { if (settingsPage(t)) openSettings?.(t); else setTab(t); };
   // Đọc thẳng (không qua hook có effect): hộp Cài đặt chỉ dựng ở trình duyệt, và mục "This Mac" phải có ngay ở lần vẽ
   // đầu, nếu không #s=This%20Mac bị coi là mục lạ và đổi về General.
   const onDesk = !!desk();
@@ -280,33 +283,34 @@ export function Settings({ onClose, theme, setTheme, initial = "General", onTab 
   const feat = me?.perms.features;
   type It = [string, React.ReactNode];
   const items: It[] = [
-    ["General", <I.Gear key="g" />],
-    ...(admin ? [["Administrator", <I.Users key="ad" />] as It,
-      ["Health", <I.Alert key="hl" size={18} />] as It] : []),
-    ...(owner ? [["Bug reports", <BugNav key="br" owner />] as It] : []),
-    ["Account", <I.SetAccount key="a" />], ["Privacy", <I.SetPrivacy key="p" />],
-    ["Capabilities", <I.SetCapabilities key="c" />], ["Usage", <UsageIcon key="u" size={18} />], ["Brain", <I.Brain key="m" size={18} />],
-    ["Providers", <I.Sparkle key="pv" />],
-    // Báo lỗi: người dùng gửi ở đây; chủ sở hữu không thấy mẫu gửi mà nhận ở Hộp thư báo lỗi (sau Sức khỏe).
-    ...(me && !owner ? [["Report a bug", <BugNav key="br" owner={false} />] as It] : []),
+    ["General", <I.Gear key="g" />], ["Account", <I.SetAccount key="a" />], ["Providers", <I.Sparkle key="pv" />],
+    ["Usage", <UsageIcon key="u" size={18} />], ["Brain", <I.Brain key="m" size={18} />],
+    ["Capabilities", <I.SetCapabilities key="c" />], ["Extension", <I.AppWindow key="ex" />],
     // Chỉ khi trang chạy trong Synchro Desktop: trạng thái máy, Hỏi trước khi thao tác, thư mục, hoạt động, cập nhật.
-    ...(onDesk ? [["This Mac", <I.Monitor key="mac" size={18} />] as [string, React.ReactNode]] : []),
+    ...(onDesk ? [["This Mac", <I.Monitor key="mac" size={18} />] as It] : []),
+    ["Privacy", <I.SetPrivacy key="p" />],
+    // Báo lỗi: người dùng gửi ở đây; chủ sở hữu không thấy mẫu gửi mà nhận ở Hộp thư báo lỗi (nhóm Quản trị).
+    ...(me && !owner ? [["Report a bug", <BugNav key="br" owner={false} />] as It] : []),
   ];
-  // Tài khoản chưa xác minh email: mục vẫn còn đó kèm ổ khóa như ở thanh bên và menu +, bấm thì mời xác minh.
+  // Việc của quản trị viên đứng riêng, sau mọi thứ của chính mình.
+  const tools: It[] = admin ? [
+    ["Administrator", <I.Users key="ad" />], ["Shared models and keys", <I.Key key="mk" />],
+    ["Health", <I.Alert key="hl" size={18} />],
+    ...(owner ? [["Bug reports", <BugNav key="br" owner />] as It] : []),
+  ] : [];
+  // Trang riêng chỉ hiện khi ô tìm gọi tới. Chưa xác minh email: Connectors kèm ổ khóa như ở thanh bên và menu +.
   const waits = !!me?.verifyGated?.includes("connectors");
-  const custom: [string, React.ReactNode][] = [
-    ...(feat?.skills !== false ? [["Skill Hub", <I.Plugins key="pl" />] as [string, React.ReactNode]] : []),
-    ...(feat?.connectors !== false || waits
-      ? [["Connectors", <I.Connectors key="cn" />] as [string, React.ReactNode]] : []),
-    ["Extension", <I.AppWindow key="ex" />],
-  ];
+  const pages: It[] = q.trim() ? [
+    ...(feat?.skills !== false ? [["Skill Hub", <I.Plugins key="pl" />] as It] : []),
+    ...(feat?.connectors !== false || waits ? [["Connectors", <I.Connectors key="cn" />] as It] : []),
+  ] : [];
   // Tìm theo tên mục và từng dòng cài đặt (settingsindex.ts), cả chữ gốc lẫn chữ đang hiện. Dòng khớp hiện ngay dưới mục, bấm là tới đúng chỗ.
-  const names = [...items, ...custom].map(([n]) => n);
+  const names = [...items, ...tools].map(([n]) => n);
   // R6: mục lạ (#s=Foo) hoặc không được phép (#s=Administrator khi không phải quản trị, tính năng bị tắt) thì về General, cả địa chỉ.
-  const known = !me || (names.includes(tab) && !(waits && tab === "Connectors"));
+  const known = !me || names.includes(tab);
   useEffect(() => { if (!known) setTab("General"); }, [known]); // eslint-disable-line react-hooks/exhaustive-deps
-  const found = searchSettings(q, names, (s) => tr(s));
-  const f = (l: [string, React.ReactNode][]) => l.filter(([n]) => found.some((x) => x.tab === n));
+  const found = searchSettings(q, [...names, ...pages.map(([n]) => n)], (s) => tr(s));
+  const f = (l: It[]) => l.filter(([n]) => found.some((x) => x.tab === n));
   const [goRow, setGoRow] = useState<{ row: string; n: number } | null>(null);
   useEffect(() => {
     if (!goRow) return;
@@ -323,7 +327,7 @@ export function Settings({ onClose, theme, setTheme, initial = "General", onTab 
     const locked = waits && n === "Connectors";
     return <Fragment key={n}>
     <button className={`s-item ${tab === n ? "on" : ""}`} aria-current={tab === n ? "page" : undefined}
-      onClick={() => { if (!locked || allow("connectors")) setTab(n); }}
+      onClick={() => go(n)}
       title={locked ? "Xác minh email để dùng" : n}>{ic}<span className="s-lbl">{n}</span>
       {locked && <span className="s-lock"><I.Lock size={14} /></span>}</button>
     {found.find((x) => x.tab === n)?.rows.slice(0, 6).map((r) => <button key={r} className="s-found"
@@ -336,15 +340,16 @@ export function Settings({ onClose, theme, setTheme, initial = "General", onTab 
         <div className="s-nav">
           <div className="sy-snav-h"><b>Settings</b></div>
           <div className="s-search"><I.Search size={16} /><input placeholder="Search" aria-label="Search" value={q} onChange={(e) => setQ(e.target.value)} /></div>
-          <div className="s-group">Settings</div>
-          {f(items).map(([n, ic]) => item(n, ic))}
-          <div className="s-group">Customize</div>
-          {f(custom).map(([n, ic]) => item(n, ic))}
+          {([["Yours", items], ["Administration", tools], ["Other pages", pages]] as const).map(([name, list]) => {
+            const shown = f(list);
+            return shown.length > 0 && <Fragment key={name}><div className="s-group">{name}</div>
+              {shown.map(([n, ic]) => item(n, ic))}</Fragment>;
+          })}
           {q.trim() && !found.length && <div className="s-none" role="status">No results</div>}
         </div>
         <div className="s-body" key={known ? tab : "General"}>
           <header className="sy-sbody-h"><h2>{known ? tab : "General"}</h2><button className="icon-btn close" onClick={onClose} aria-label="Đóng"><I.X size={16} /></button></header>
-          <Boundary resetKey={known ? tab : "General"}><SettingsBody tab={known ? tab : "General"} theme={theme} setTheme={setTheme} go={setTab} /></Boundary>
+          <Boundary resetKey={known ? tab : "General"}><SettingsBody tab={known ? tab : "General"} theme={theme} setTheme={setTheme} go={go} /></Boundary>
         </div>
       </div>
     </div>

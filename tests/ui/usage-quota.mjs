@@ -201,7 +201,7 @@ try {
       await t.P("Page.navigate", { url: `${B}/?uqa=${w}${th}` });
       if (!ok(await t.until(`!!document.querySelector("textarea")`, 180_000), `${label} ${th}: trang chủ mở được (quản trị)`)) continue;
       await t.theme(th);
-      await t.ev(`location.hash = "#s=Administrator"`);
+      await t.ev(`location.hash = "#s=Shared%20models%20and%20keys"`);
       const found = await t.until(`[...document.querySelectorAll(".modal.settings .adm-card-h b")].some((e) => /Khóa API chung cho tài khoản thường|Shared API key for regular accounts/.test(e.textContent))`, 40_000);
       if (!ok(found, `${label} ${th}: thấy phần Khóa API chung cho tài khoản thường`)) { await t.shot(`admin-missing-${w}-${th}`); continue; }
       await t.ev(`[...document.querySelectorAll(".modal.settings .adm-card-h b")].find((e) => /Hạn mức mặc định|Default limits|Giới hạn mặc định/.test(e.textContent))?.scrollIntoView({ block: "start" })`);

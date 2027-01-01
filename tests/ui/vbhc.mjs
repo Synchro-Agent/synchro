@@ -93,7 +93,7 @@ await until(`!!document.querySelector("textarea")`, 30000, "app loaded");
 await sleep(1500);
 
 async function ask(text) {
-  await click(byText("button", "Mới"), "new chat"); await sleep(800);
+  await click(byText("button", "Đoạn chat mới"), "new chat"); await sleep(800);
   const before = await ev(`document.querySelectorAll(".art-card:not(.busy)").length`);
   await click(`document.querySelector("textarea")`, "composer");
   await P("Input.insertText", { text });

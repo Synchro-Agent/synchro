@@ -13,6 +13,13 @@ export function settingsTab(name: string): string {
   return EXTENSION.test(t) ? "Extension" : t || "General";
 }
 
+/** Kho kỹ năng và Connectors là trang riêng, không còn là mục Cài đặt. Liên kết cũ, lúc quay về sau khi đăng nhập
+ *  connector và bản app máy Mac đã cài vẫn gửi tên mục cũ: cho biết trang cần mở, null khi là mục Cài đặt thật. */
+export function settingsPage(tab: string): "hub" | "connectors" | null {
+  if (/^connectors?$/i.test(tab)) return "connectors";
+  return /^(skill hub|skills|plugins)$/i.test(tab) ? "hub" : null;
+}
+
 /** Mục Cài đặt "Synchro Code" của trang chat đã chuyển sang Cài đặt của không gian Code: địa chỉ cũ (dấu trang, liên
  *  kết trong tài liệu) mở trang đó thay vì rơi về General. */
 export function settingsRedirect(raw: string): string | null {

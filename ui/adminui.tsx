@@ -10,7 +10,6 @@ import { useApp } from "./store";
 import { getLang, tf, tr, locale } from "./i18n";
 import * as I from "./icons";
 import { Dropdown } from "./listbox";
-import { UsageAdmin, UsageIcon } from "./usageui";
 import type { AuthUser, Providers } from "./auth";
 import {
   ALL, allowsModel, clampEffort, FEATURES, FULL_CONN, modelEfforts, NO_CAP, type ConnPolicy, type Effort, type Perms,
@@ -20,7 +19,6 @@ import { DIRECTORY } from "../shared/connectordir";
 const COMPOSIO = "composio";
 import { ModelLogo } from "./brands";
 import type { ApiState } from "./apiui";
-import { refreshModels } from "./models";
 import { BulkBar, BulkButton, BulkCheck, bulkRow, each, useBulk, type BulkAct } from "./bulk";
 import { Pager } from "./pager";
 import { BotProtection, type TurnstileState } from "./botadmin";
@@ -29,7 +27,7 @@ import { copySay } from "./copytext";
 
 type U = AuthUser & { status: "active" | "suspended"; verified: boolean; lastLogin: number | null; lastSeen: number | null; sessions: number; protected: boolean; customPerms: boolean; role: "owner" | "admin" | "member"; roleFixed?: boolean };
 type Log = { id: number; at: number; action: string; actor_email: string | null; target_email: string | null; ip: string | null; detail: string | null };
-type Data = {
+export type Data = {
   providerFailures?: Partial<Record<keyof Providers, { at: number; detail: string }>>;
   stats: { users: number; active7: number; new7: number; suspended: number; sessions: number; failed24: number; runs24?: number; runsFailed24?: number };
   users: U[]; audit: Log[]; settings: { signupOpen: boolean; defaultPerms: Perms; verifyGate?: boolean; speechBudget?: { user: number; unverified: number; global: number | null }; speechToday?: number; speechShared?: number; turnstile?: TurnstileState;
@@ -89,10 +87,10 @@ const LOG_FILTER: Record<string, (a: string) => boolean> = {
 };
 const ENV: Record<keyof Providers, string> = { google: "GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET", github: "GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET", apple: "APPLE_CLIENT_ID, APPLE_TEAM_ID, APPLE_KEY_ID, APPLE_PRIVATE_KEY" };
 
-type ToggleT = (p: { on: boolean; set: (v: boolean) => void; label?: string; disabled?: boolean }) => React.ReactElement;
+export type ToggleT = (p: { on: boolean; set: (v: boolean) => void; label?: string; disabled?: boolean }) => React.ReactElement;
 
 // Chọn nhiều model theo từng nhà cung cấp; "*" = mọi model (kể cả model hãng ra sau này).
-function ModelChips({ catalog, value, onChange, allLabel, allHint, Toggle }: { catalog: ProviderInfo[]; value: string[]; onChange: (v: string[]) => void; allLabel: string; allHint: string; Toggle: ToggleT }) {
+export function ModelChips({ catalog, value, onChange, allLabel, allHint, Toggle }: { catalog: ProviderInfo[]; value: string[]; onChange: (v: string[]) => void; allLabel: string; allHint: string; Toggle: ToggleT }) {
   const [q, setQ] = useState("");
   const all = value.includes(ALL);
   const keys = catalog.flatMap((p) => p.models.map((m) => m.key));
@@ -301,11 +299,8 @@ export function AdminPanel({ Toggle }: { Toggle: ToggleT }) {
   const [resetFor, setResetFor] = useState<null | { email: string; url: string }>(null);
 
   const [api, setApi] = useState<ApiState | null>(null);
-  const [showLimits, setShowLimits] = useState(false);
   const load = useCallback(() => call<Data>("GET", "/api/admin").then((x) => { setD(x); setErr(""); setMore(x.audit.length >= 100); }).catch((e) => setErr(e.message)), []);
   useEffect(() => { call<ApiState>("GET", "/api/admin/apikeys").then(setApi).catch(() => {}); }, []);
-  const saveMain = (main: string[]) => { if (!api) return; setApi({ ...api, main }); call<ApiState>("POST", "/api/admin/apikeys", { action: "main", main }).then((s) => { setApi(s); refreshModels(); }).catch((e) => app.say(e.message)); };
-  const saveDefault = (model: string) => { if (!api) return; call<ApiState>("POST", "/api/admin/apikeys", { action: "default", model }).then((s) => { setApi(s); refreshModels(); app.say("Default model saved"); }).catch((e) => app.say(e.message)); };
   useEffect(() => { load(); }, [load]);
   const loadDetail = (id: string) => call<Detail>("GET", `/api/admin/users/${id}`).then(setDetail).catch((e) => app.say(e.message));
   const toggle = (id: string) => { setDetail(null); if (open === id) { setOpen(null); return; } setOpen(id); loadDetail(id); };
@@ -358,8 +353,6 @@ export function AdminPanel({ Toggle }: { Toggle: ToggleT }) {
   const lPages = Math.max(1, Math.ceil(logs.length / L_PER)), lp = Math.min(lPage, lPages);
   const pageUsers = users.slice((up - 1) * U_PER, up * U_PER), pageLogs = logs.slice((lp - 1) * L_PER, lp * L_PER);
   const loadMore = () => call<{ audit: Log[] }>("GET", `/api/admin?before=${d.audit[d.audit.length - 1].id}`).then((x) => { setD({ ...d, audit: [...d.audit, ...x.audit] }); setMore(x.audit.length >= 100); if (x.audit.length) setLPage(lp + 1); }).catch((e) => app.say(e.message));
-  const sharedHint = tf("Leave empty to use one tenth of the plan's credit, never more than a third of what is left. Limit today: {n}.",
-    { n: (d.settings.speechShared ?? 0).toLocaleString(locale()) });
   const stats: [string, number, boolean?][] = [["Users", s.users], ["Active in last 7 days", s.active7], ["New in last 7 days", s.new7], ["Active sessions", s.sessions], ["Suspended", s.suspended, s.suspended > 0], ["Failed sign-ins (24h)", s.failed24, s.failed24 > 20], ["Replies started (24h)", s.runs24 ?? 0], ["Replies failed (24h)", s.runsFailed24 ?? 0, (s.runsFailed24 ?? 0) * 5 > (s.runs24 ?? 0)]];
 
   return (
@@ -375,86 +368,6 @@ export function AdminPanel({ Toggle }: { Toggle: ToggleT }) {
 
       <div className="adm-stats">
         {stats.map(([l, n, warn]) => <div key={l} className={`adm-stat ${warn ? "warn" : ""}`}><b data-notr>{n.toLocaleString(locale())}</b><span>{l}</span></div>)}
-      </div>
-
-      <h3 className="sec">Sign-in</h3>
-      <div className="row">
-        <div><div className="t">New sign-ups</div><div className="d">Allow new accounts to be created. People who already have an account can still sign in.</div></div>
-        <Toggle on={d.settings.signupOpen} label="New sign-ups" set={(v) => act(() => call("PATCH", "/api/admin/settings", { signupOpen: v }), v ? "Sign-ups opened" : "Sign-ups closed")} />
-      </div>
-      <div className="row">
-        <div><div className="t">Require a verified email</div><div className="d">
-          New accounts that sign up with a password must confirm their email before using uploads, connectors,
-          voice and Levitate. Chat always works. Turn this off if email is failing. Accounts from before
-          this setting aren&apos;t affected.
-        </div></div>
-        <Toggle on={d.settings.verifyGate !== false} label="Require a verified email" set={(v) => act(() => call("PATCH", "/api/admin/settings", { verifyGate: v }), "Saved")} />
-      </div>
-      {d.settings.turnstile && <BotProtection s={d.settings.turnstile} act={act} call={call} Toggle={Toggle} owner={owner} />}
-      <div className="row"><div><div className="t">Email and password</div><div className="d">Passwords are hashed with scrypt. Accounts lock for 15 minutes after repeated failed attempts.</div></div><span className="s-badge ok">On</span></div>
-      {(["google", "github", "apple"] as const).map((p) => (
-        <div key={p} className="row">
-          <div><div className="t">{METHOD[p]}</div><div className="d">{d.providers[p] ? (d.providerFailures?.[p] ? <>Last sign-in failed {ago(d.providerFailures[p]!.at)}: <span data-notr>{d.providerFailures[p]!.detail}</span></> : "Ready. Users can sign in with this provider.") : <>Not set up. Add <span className="mono" data-notr>{ENV[p]}</span> to the server environment.</>}</div></div>
-          <span className={`s-badge ${d.providers[p] && !d.providerFailures?.[p] ? "ok" : ""}`}>{d.providers[p] ? (d.providerFailures?.[p] ? "Sign-in failing" : "Ready") : "Not set up"}</span>
-        </div>
-      ))}
-
-      <h3 className="sec">Model picker</h3>
-      <p className="d adm-privacy"><I.Sparkle size={16} />Choose which models appear in the model picker on the main screen, and which model new chats start with.</p>
-      <div className="adm-card">
-        <div className="adm-card-h"><b>Models on the main screen</b><span className="d">Hidden models can&apos;t be picked by anyone. Per-person access below still applies.</span></div>
-        {!api ? <div className="muted" style={{ fontSize: "var(--fs-1)" }}>Loading…</div> : (
-          <>
-            <ModelChips catalog={api.catalog} value={api.main} onChange={saveMain} allLabel="Show every model" allHint="New models appear automatically when a provider adds them." Toggle={Toggle} />
-            {api.catalog.length > 0 && (() => {
-              const shown = api.catalog.map((p) => ({ ...p, models: p.models.filter((m) => allowsModel(api.main, m.key)) })).filter((p) => p.models.length);
-              return (
-                <div className="adm-perm-row">
-                  <div><div className="t">Default model</div><div className="d">Used for new chats and when someone&apos;s chosen model is no longer available.</div></div>
-                  <Dropdown label="Default model" className="adm-def" align="end" minWidth={240} notr value={api.default ?? ""} onChange={saveDefault}
-                    options={[{ value: "", label: `${tr("Automatic")}${api.effectiveDefault ? ` (${api.catalog.flatMap((p) => p.models).find((m) => m.key === api.effectiveDefault)?.name ?? ""})` : ""}` }, ...shown.flatMap((p) => p.models.map((m) => ({ value: m.key, label: m.name, group: p.name })))]} />
-                </div>
-              );
-            })()}
-          </>
-        )}
-      </div>
-
-      <h3 className="sec">Usage limits</h3>
-      {/* Hạn mức ở đây chỉ tính chi phí khóa API dùng chung; model chạy bằng gói của từng người theo hạn mức của gói (chatengine, /api/llm bỏ qua overLimit). */}
-      <p className="d adm-privacy"><UsageIcon size={14} />{api?.catalog.some((p) => p.models.length) ? "These limits cover models reached through a shared API key, where usage is the real API cost of each call. Models a person signs in to with their own plan follow that plan's limits instead." : "No shared API key is linked, so these limits have no effect right now. Everyone uses their own AI plan, and that plan's limits apply."}</p>
-      {/* Không có khóa dùng chung: ô đô la không chặn được gì, gập lại để quản trị viên không tưởng đã giới hạn được ai. Vẫn mở được để đặt sẵn. */}
-      {!api || api.catalog.some((p) => p.models.length) || showLimits ? <UsageAdmin say={app.say} Toggle={Toggle} /> : <button className="btn sm" onClick={() => setShowLimits(true)}>Set limits for later</button>}
-
-      {d.settings.speechBudget && (
-        <div className="adm-card">
-          <div className="adm-card-h"><b>AI voice credit per day</b><span className="d">The ElevenLabs key is shared, so these caps stop one account from using all of it. Past a cap, people get the browser&apos;s voice until the next day (UTC). Used today: <span data-notr>{(d.settings.speechToday ?? 0).toLocaleString(locale())}</span>.</span></div>
-          {!owner && <p className="api-own top"><I.Lock size={14} /><span>Only the Owner can change these caps, since the credit is paid by the Owner.</span></p>}
-          {([["user", "Verified account", "Credit each account with a verified email can use."], ["unverified", "Unverified account", "Credit each account without a verified email can use."], ["global", "Whole server", sharedHint]] as const).map(([k, t, hint]) => {
-            const cur = d.settings.speechBudget![k];
-            return <div key={k} className="adm-perm-row"><div><div className="t">{t}</div><div className="d">{hint}</div></div><input key={String(cur)} className="field adm-num" inputMode="numeric" aria-label={t} disabled={!owner} defaultValue={cur ?? ""} onBlur={(e) => { const raw = e.target.value.trim(), n = raw === "" ? null : Number(raw); if ((n === null && k === "global") || (n !== null && Number.isFinite(n) && n >= 0)) { if (n !== cur) act(() => call("PATCH", "/api/admin/settings", { speechBudget: { [k]: n } }), "AI voice credit saved"); } else e.target.value = String(cur ?? ""); }} /></div>;
-          })}
-        </div>
-      )}
-
-      {d.settings.replicateBudget && (
-        <div className="adm-card" style={{ marginTop: 12 }}>
-          <div className="adm-card-h"><b>Replicate images per day</b><span className="d">{d.settings.replicateKey
-            ? <>Images made with the shared Replicate key are billed to its account, about $0.06 each. Past a cap, people make images with their own plan until the next day (UTC). Made today: <span data-notr>{`${(d.settings.replicateToday?.images ?? 0).toLocaleString(locale())} (≈ $${(d.settings.replicateToday?.usd ?? 0).toFixed(2)})`}</span>.</>
-            : <>Waiting for a Replicate key in Providers. Until then images use each person&apos;s own plan and these caps have no effect.</>}</span></div>
-          {!owner && <p className="api-own top"><I.Lock size={14} /><span>Only the Owner can change these caps, since the images are paid by the Owner.</span></p>}
-          {([["user", "Verified account", "Images each account with a verified email can make per day."], ["unverified", "Unverified account", "Images each account without a verified email can make per day."], ["global", "Whole server", "Images all accounts together can make per day. Administrators count toward this cap only."]] as const).map(([k, t, hint]) => {
-            const cur = d.settings.replicateBudget![k];
-            return <div key={k} className="adm-perm-row"><div><div className="t">{t}</div><div className="d">{hint}</div></div><input key={String(cur)} className="field adm-num" inputMode="numeric" aria-label={`${t} · Replicate`} disabled={!owner} defaultValue={cur} onBlur={(e) => { const n = Number(e.target.value.trim()); if (e.target.value.trim() !== "" && Number.isFinite(n) && n >= 0) { if (n !== cur) act(() => call("PATCH", "/api/admin/settings", { replicateBudget: { [k]: Math.floor(n) } }), "Image limits saved"); } else e.target.value = String(cur); }} /></div>;
-          })}
-        </div>
-      )}
-
-      <h3 className="sec">Access</h3>
-      <p className="d adm-privacy"><I.Lock size={16} />Choose which models and features people can use. Administrators always have full access. This page has no view of anyone&apos;s conversations or files, though chat data needed to answer, uploads and memory are stored on this server.</p>
-      <div className="adm-card">
-        <div className="adm-card-h"><b>Default for everyone</b><span className="d">Applies to every account without custom access.</span></div>
-        <PermsEditor catalog={api?.catalog ?? []} Toggle={Toggle} value={d.settings.defaultPerms} onChange={(p) => { setD({ ...d, settings: { ...d.settings, defaultPerms: p } }); act(() => call("PATCH", "/api/admin/settings", { defaultPerms: p }), "Default access saved"); }} />
       </div>
 
       <h3 className="sec">Users</h3>
@@ -512,7 +425,7 @@ export function AdminPanel({ Toggle }: { Toggle: ToggleT }) {
                         <div className="adm-card-h"><b>Access</b><Seg value={u.customPerms ? "Custom" : "Default"} options={["Default", "Custom"]} onChange={(v) => act(() => call("PATCH", `/api/admin/users/${u.id}`, { action: "set_perms", perms: v === "Default" ? null : u.perms }), v === "Default" ? "Using default access" : "Custom access on")} /></div>
                         {u.customPerms
                           ? <PermsEditor catalog={api?.catalog ?? []} Toggle={Toggle} value={u.perms} onChange={(p) => { setD({ ...d, users: d.users.map((x) => (x.id === u.id ? { ...x, perms: p } : x)) }); act(() => call("PATCH", `/api/admin/users/${u.id}`, { action: "set_perms", perms: p }), "Access saved"); }} />
-                          : <p className="d" style={{ margin: 0 }}>Follows the default access above. Switch to Custom to choose models and features just for this person.</p>}
+                          : <p className="d" style={{ margin: 0 }}>Follows the default access for everyone. Switch to Custom to choose models and features just for this person.</p>}
                       </div>
                     )}
                     <div className="adm-card adm-card-in adm-role-card">
@@ -551,6 +464,35 @@ export function AdminPanel({ Toggle }: { Toggle: ToggleT }) {
       </div>
       <Pager page={up} pages={uPages} from={users.length ? (up - 1) * U_PER + 1 : 0} to={Math.min(up * U_PER, users.length)} total={users.length} onPage={(n) => { setUPage(n); setOpen(null); }} />
       <BulkBar b={bk} acts={userActs} noun="người dùng" />
+
+      <h3 className="sec">Access</h3>
+      <p className="d adm-privacy"><I.Lock size={16} />Choose which models and features people can use. Administrators always have full access. This page has no view of anyone&apos;s conversations or files, though chat data needed to answer, uploads and memory are stored on this server.</p>
+      <div className="adm-card">
+        <div className="adm-card-h"><b>Default for everyone</b><span className="d">Applies to every account without custom access.</span></div>
+        <PermsEditor catalog={api?.catalog ?? []} Toggle={Toggle} value={d.settings.defaultPerms} onChange={(p) => { setD({ ...d, settings: { ...d.settings, defaultPerms: p } }); act(() => call("PATCH", "/api/admin/settings", { defaultPerms: p }), "Default access saved"); }} />
+      </div>
+
+      <h3 className="sec">Sign-in</h3>
+      <div className="row">
+        <div><div className="t">New sign-ups</div><div className="d">Allow new accounts to be created. People who already have an account can still sign in.</div></div>
+        <Toggle on={d.settings.signupOpen} label="New sign-ups" set={(v) => act(() => call("PATCH", "/api/admin/settings", { signupOpen: v }), v ? "Sign-ups opened" : "Sign-ups closed")} />
+      </div>
+      <div className="row">
+        <div><div className="t">Require a verified email</div><div className="d">
+          New accounts that sign up with a password must confirm their email before using uploads, connectors,
+          voice and Levitate. Chat always works. Turn this off if email is failing. Accounts from before
+          this setting aren&apos;t affected.
+        </div></div>
+        <Toggle on={d.settings.verifyGate !== false} label="Require a verified email" set={(v) => act(() => call("PATCH", "/api/admin/settings", { verifyGate: v }), "Saved")} />
+      </div>
+      {d.settings.turnstile && <BotProtection s={d.settings.turnstile} act={act} call={call} Toggle={Toggle} owner={owner} />}
+      <div className="row"><div><div className="t">Email and password</div><div className="d">Passwords are hashed with scrypt. Accounts lock for 15 minutes after repeated failed attempts.</div></div><span className="s-badge ok">On</span></div>
+      {(["google", "github", "apple"] as const).map((p) => (
+        <div key={p} className="row">
+          <div><div className="t">{METHOD[p]}</div><div className="d">{d.providers[p] ? (d.providerFailures?.[p] ? <>Last sign-in failed {ago(d.providerFailures[p]!.at)}: <span data-notr>{d.providerFailures[p]!.detail}</span></> : "Ready. Users can sign in with this provider.") : <>Not set up. Add <span className="mono" data-notr>{ENV[p]}</span> to the server environment.</>}</div></div>
+          <span className={`s-badge ${d.providers[p] && !d.providerFailures?.[p] ? "ok" : ""}`}>{d.providers[p] ? (d.providerFailures?.[p] ? "Sign-in failing" : "Ready") : "Not set up"}</span>
+        </div>
+      ))}
 
       <ShareReports />
 

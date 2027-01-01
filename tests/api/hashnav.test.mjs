@@ -9,7 +9,7 @@ const { hashnav: H } = await loadTs(["hashnav"]);
 
 ok(H.decodeSettingsTab("%") === "General" && H.decodeSettingsTab("%E0") === "General", "R6: mã hóa hỏng về General, không ném lỗi");
 ok(H.decodeSettingsTab("Synchro%20Code") === "Synchro Code" && H.decodeSettingsTab("") === "General", "giải mã tên có dấu cách, rỗng về General");
-ok(H.settingsHash("Skill Hub") === "#s=Skill%20Hub", "địa chỉ mã hóa, so được với location.hash");
+ok(H.settingsHash("This Mac") === "#s=This%20Mac", "địa chỉ mã hóa, so được với location.hash");
 ok(H.hashStep("#c=17", "#s=General", null, false) === "push", "LIVE-8: mở Cài đặt từ đoạn chat thêm mục lịch sử");
 ok(H.hashStep("#s=General", "#s=Usage", "#c=17", false) === "replace", "R5: đổi mục chỉ thay địa chỉ");
 ok(H.hashStep("#s=Usage", "#c=17", "#c=17", false) === "back", "đóng về đúng trang cũ: history.back()");
@@ -24,6 +24,9 @@ const at = (h) => JSON.stringify(H.readViewHash(h));
 ok(at(H.viewHash("projects", 17)) === '{"view":"projects","project":17}' && at("#v=brain") === '{"view":"brain","project":null}',
   "tải lại trang: đọc lại đúng mục, đúng dự án", at("#v=projects&p=17"));
 ok([at("#v=projects&p=x"), at("#v=projects&p="), at("#c=1"), at("")].every((x) => x === "null"), "địa chỉ hỏng: bỏ qua");
+
+ok(["Skill Hub", "Skills", "Plugins"].every((x) => H.settingsPage(x) === "hub")
+  && H.settingsPage("Connectors") === "connectors" && H.settingsPage("General") === null, "mục cũ của Kho kỹ năng và Connectors trỏ tới trang riêng");
 
 const page = fs.readFileSync("ui/home.tsx", "utf8"), mo = fs.readFileSync("ui/modals.tsx", "utf8");
 ok(!/decodeURIComponent\(h\.slice\(3\)\)/.test(page), "page.tsx không còn giải mã #s= trần");

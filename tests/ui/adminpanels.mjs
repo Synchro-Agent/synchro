@@ -107,11 +107,11 @@ for (const { who, theme, size } of runs) {
     await shot(name + "-2");
   };
   try {
-    await section(["Providers", "Nhà cung cấp"], "Cập nhật CLI", "cli-updates");
+    await section(["Shared models and keys", "Model và khóa chung"], "Cập nhật CLI", "cli-updates");
     const lock = await ev(`(() => { const h = [...document.querySelectorAll(".modal.settings h3.sec")].find((e) => e.textContent.trim() === "Cập nhật CLI"), box = h?.nextElementSibling; if (!box) return null;
       return { sw: box.querySelector(".toggle")?.disabled, run: [...box.querySelectorAll("button")].find((b) => /Cập nhật ngay|Đang cập nhật/.test(b.textContent))?.disabled, note: !!box.querySelector(".api-own"), rows: box.querySelectorAll(".mr-row").length }; })()`);
     check(`${key} · Cập nhật CLI: ${who === "owner" ? "chủ sở hữu bấm được" : "quản trị viên thấy bị khóa kèm lời giải thích"}`, !!lock && lock.rows === 4 && (who === "owner" ? !lock.sw && !lock.run && !lock.note : lock.sw && lock.run && lock.note), JSON.stringify(lock));
-    await section(["Providers", "Nhà cung cấp"], "Model mới", "new-models");
+    await section(["Shared models and keys", "Model và khóa chung"], "Model mới", "new-models");
     const ml = await ev(`(() => { const h = [...document.querySelectorAll(".modal.settings h3.sec")].find((e) => e.textContent.trim() === "Model mới"), box = h?.nextElementSibling; if (!box) return null;
       return { sw: box.querySelector(".mr-auto .toggle")?.disabled, check: [...box.querySelectorAll("button")].find((b) => /Kiểm tra ngay|Đang kiểm tra/.test(b.textContent))?.disabled, note: !!box.querySelector(".api-own") }; })()`);
     check(`${key} · Model mới: ${who === "owner" ? "chủ sở hữu bấm được" : "tự nhận / Kiểm tra ngay bị khóa kèm lời giải thích"}`, !!ml && (who === "owner" ? !ml.sw && !ml.check && !ml.note : ml.sw && ml.check && ml.note), JSON.stringify(ml));

@@ -401,10 +401,10 @@ html body .sidebar .chat-wrap .dots{top:3px;right:4px;width:24px;height:24px;bor
 /* Thanh phân trang dưới danh sách: số trang thẳng cột chữ của hàng (cách mép tấm 28px), nút sau cùng thẳng mép phải
    hàng. */
 html body .sidebar .adm-pager.compact{margin:6px 8px 2px 18px}
-/* Hàng thẻ lọc: chip đầu tiên thẳng cột chữ của hàng (cách mép tấm 28px), chừa 4px cho vòng tiêu điểm. Hàng lọc danh
-   sách đoạn chat nên đứng gần danh sách hơn mục điều hướng: cách Kho kỹ năng 16px, nhãn nhóm ngay dưới chỉ cách 4px
-   (trước đây 8px trên, 27px dưới: trông như một phần của mục điều hướng). */
-html body .sidebar .tag-filter{margin:12px 8px 0 14px;padding:4px 4px 2px}
+/* Hàng thẻ lọc: chip đầu tiên thẳng cột chữ của hàng (cách mép tấm 28px), chừa 4px cho vòng tiêu điểm. Nằm dưới nhãn
+   Đoạn chat, ngay trên danh sách mà nó lọc; đang lọc thì lên đầu vùng cuộn, cách mục điều hướng 16px. */
+html body .sidebar .tag-filter{margin:0 8px 4px 14px;padding:4px 4px 2px}
+html body .sidebar .chat-scroll>.tag-filter{margin-top:12px}
 .sidebar .chat-scroll>.tag-filter+.section-label{margin-top:4px}
 /* Đáy tấm: tài khoản (menu mở lên trên) và tìm kiếm. */
 html body .sidebar .side-bottom{flex:none;height:52px;display:flex;align-items:center;gap:4px;padding:0 12px;
@@ -614,6 +614,14 @@ html body .ds-page>.page-in>:nth-child(3){animation-delay:.1s}
 html body .ds-page>.page-in>:nth-child(n+4){animation-delay:.15s}
 
 /* ---------------------------------------------------------------- Artifacts: sân khấu Tạo mới */
+.art-new{position:relative}
+.art-new .menu{top:calc(100% + 8px);right:0;width:220px}
+@media (max-width:640px){
+  .art-new .menu{left:0;right:auto}
+  .ds-art .ds-bar{flex-wrap:wrap}
+  .ds-art .ds-bar>.ds-acts{flex:1 1 100%}
+  html body .ds-art .ds-bar .ds-search{flex:1;width:100%;max-width:none}
+}
 /* Phần còn lại của sân khấu (danh sách, cảnh, giá) nạp cùng ui/studio.tsx, ở ui/styles/skills.css. Ở đây chỉ còn tấm
    nền và khung chờ: khung chờ hiện trước khi mã của sân khấu tải xong. */
 /* section.st, không phải .st: tên lớp ngắn này còn là nhãn mục ở Kho kỹ năng (.pl-b.st); trước đây nhãn đó bị thêm lề dưới 32px và lệch dòng. */
@@ -1288,6 +1296,15 @@ html body .scan-modal .scan-tabs>button{display:inline-flex;align-items:center;g
 @media (pointer:coarse){
   html body :is(.icon-btn,.menu-item,.nav-item):not(.auth-root *),.auth-root :is(.icon-btn,.menu-item,.nav-item){min-width:44px;min-height:44px}
   .sk-act{min-width:44px;min-height:44px}
+  /* Hàng của thanh bên và bảng lệnh, nút và ô tìm của trang Artifacts, nút và thẻ của trang dự án. */
+  html body :is(.sidebar .chat-item,.pal .s-row,.art-new>.btn,.ds-art .ds-search,.pj-tabbar .btn,
+    .pv-shared .btn){min-height:44px}
+  html body .sidebar .chat-wrap .dots{top:0;min-width:36px}
+  .sidebar :is(.tag-chip,.sec-btn),:is(.ds-art,.pj-tabbar) .ds-seg>button{position:relative}
+  .sidebar :is(.tag-chip,.sec-btn)::after{content:"";position:absolute;inset:-11px -2px}
+  :is(.ds-art,.pj-tabbar) .ds-seg{height:44px}
+  :is(.ds-art,.pj-tabbar) .ds-seg>button{height:38px}
+  :is(.ds-art,.pj-tabbar) .ds-seg>button::after{content:"";position:absolute;inset:-3px 0}
   /* Thanh công cụ artifact: nhóm nút 44px co lại theo khung, chật quá mới xuống dòng (canh phải), không bao giờ tràn
      ra ngoài. */
   html body .art-acts:not(.auth-root *){flex:0 1 auto;min-width:0;max-width:100%;flex-wrap:wrap;justify-content:flex-end;row-gap:4px}
@@ -1408,6 +1425,7 @@ html body .sy-settings .s-nav{width:64px;padding:14px 10px}
    .s-search và phải còn tìm được ở màn hẹp. */
 .sy-settings :is(.sy-snav-h,.s-nav .s-search,.s-item .s-lbl,.s-item .s-lock,.s-search+.s-group){display:none}
 .sy-settings .s-group{display:block;padding:0;margin:10px 6px;font-size:0}
+.sy-settings .s-nav .s-group+.s-item{margin-top:0}
 html body .sy-settings .s-item{padding:0;height:44px}
 .sy-settings .s-body{padding:0 16px 32px}
 .sy-sbody-h{padding:0 12px 0 16px}

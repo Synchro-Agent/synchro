@@ -69,7 +69,7 @@ export function useDeskPluginCount(chat: string | null): number {
   return n;
 }
 
-// Mở Cài đặt → Connectors với mục Nâng cao → Trên máy này đã trải sẵn và cuộn tới (từ menu Plugin trên máy): một cờ
+// Mở Connectors với mục Nâng cao → Trên máy này đã trải sẵn và cuộn tới (từ menu Plugin trên máy): một cờ
 // dùng một lần, mục LocalMcp đọc khi dựng hay khi nhận sự kiện (Cài đặt đang mở sẵn ở Connectors).
 let wantLocal = false;
 export const LOCAL_MCP_EVENT = "synchro:local-mcp";

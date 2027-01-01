@@ -305,18 +305,23 @@ try {
   await shot("phone-intro");
   await key("Escape", "Escape", 27);
 
-  // ---------------- Cài đặt → Kho kỹ năng (khung hẹp)
+  // ---------------- Tìm Kho kỹ năng trong Cài đặt: đóng Cài đặt, mở trang đó
   await view(1280, 800, false);
   await P("Page.reload"); await until(APP, 30000, "app"); await sleep(800);
   await click(`document.querySelector(".sidebar .user, [aria-label='Tài khoản']")`, "user menu"); await sleep(500);
   await click(byText(".menu-item", "Cài đặt"), "settings");
   await until(`document.querySelectorAll(".modal.settings .s-item").length > 0`, 20000, "Cài đặt"); await sleep(300);
-  await click(byText(".s-nav button", "Kho kỹ năng"), "settings hub"); await until(`!!document.querySelector(".modal.settings .pl-scan")`, 15000, "nút quét trong Cài đặt");
+  // Trang Kho kỹ năng phía sau cũng có ô tìm cùng kiểu: chỉ gõ vào ô của hộp Cài đặt.
+  await ev(`(() => { const e = document.querySelector(".modal.settings .s-search input"); e.focus();
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(e, "plugin");
+    e.dispatchEvent(new Event("input", { bubbles: true })); })()`);
+  await sleep(300);
+  await click(byText(".modal.settings .s-item", "Kho kỹ năng"), "settings hub");
+  await until(`!document.querySelector(".modal.settings") && !!document.querySelector(".cz-page .pl-scan")`, 15000,
+    "Kho kỹ năng mở thành trang");
   await sleep(500);
-  lay = await ev(LAYOUT(".modal.settings .pl-top"));
-  check("Cài đặt → Kho kỹ năng: thanh công cụ không tràn, không đè", !lay.length, lay.join(" | "));
-  await click(`document.querySelector(".modal.settings .pl-scan")`, "scan in settings"); await until(`!!document.querySelector(".scan-modal")`, 10000, "modal in settings"); await sleep(400);
-  check("Cài đặt: hộp thoại quét nằm trên khung Cài đặt", await ev(onTop(".scan-modal")));
+  lay = await ev(LAYOUT(".cz-page .pl-top"));
+  check("Kho kỹ năng: thanh công cụ không tràn, không đè", !lay.length, lay.join(" | "));
   await shot("settings");
 } catch (e) { check("lỗi khi chạy", false, e.stack?.split("\n").slice(0, 3).join(" | ")); await shot("fail").catch(() => {}); }
 

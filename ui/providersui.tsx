@@ -4,16 +4,15 @@ import "./styles/settings.css";
 // - Đăng nhập gói subscription của chính mình: máy chủ chạy CLI chính chủ (Claude Code, Codex, Antigravity, Grok CLI), Synchro chỉ hiện link
 //   đăng nhập và nhận mã người dùng dán vào; thông tin đăng nhập nằm trong thư mục riêng của tài khoản trên máy chủ.
 // - Liên kết khóa API (chỉ quản trị viên): khóa dùng chung cho cả hệ thống, kèm số dư đã nạp.
-// Chọn cách nào thì mới hiện các bước của cách đó. DeepSeek (không có gói đăng nhập) và ElevenLabs chỉ dùng khóa API.
+// Chọn cách nào thì mới hiện các bước của cách đó. DeepSeek (không có gói đăng nhập) chỉ dùng khóa API. Khóa của dịch vụ khác
+// (ElevenLabs, Replicate), model mới, bản CLI và ô thử model ở mục "Model và khóa chung" (adminmodels.tsx).
 import { useCallback, useEffect, useRef, useState } from "react";
 import * as I from "./icons";
 import { useApp } from "./store";
 import { call } from "./adminui";
 import { modelsAt, refreshModels, useModels } from "./models";
 import { BrandLogo } from "./brands";
-import { ProviderCard, TestBox, type ApiProvider, type ApiState } from "./apiui";
-import { ModelRegistry } from "./modelregui";
-import { CliUpdates } from "./cliupdateui";
+import { ProviderCard, type ApiProvider, type ApiState } from "./apiui";
 import { getLang } from "./i18n";
 import { resetClock } from "./resetfmt";
 import { Spinner } from "./spinner";
@@ -33,7 +32,7 @@ export type EngineStatus = {
 // cli: null khi hãng không có gói đăng nhập (DeepSeek chỉ có khóa API).
 // plan: tài khoản cần có. Chỉ Claude Code đòi gói trả phí; ChatGPT, Gemini, Grok dùng được tài khoản miễn phí.
 // img: khả năng tạo ảnh, chỉ nói điều đã kiểm chứng trên tài khoản thật: ChatGPT Plus, Grok Pro và Antigravity miễn phí đều ra ảnh thật.
-const VENDORS: { id: string; cli: Cli | null; name: string; vendor: string; plan: string; via: string; img?: string }[] = [
+export const VENDORS: { id: string; cli: Cli | null; name: string; vendor: string; plan: string; via: string; img?: string }[] = [
   { id: "anthropic", cli: "claude", name: "Claude", vendor: "Anthropic", plan: "Claude Pro or Max plan", via: "Claude Code" },
   { id: "openai", cli: "codex", name: "ChatGPT", vendor: "OpenAI", plan: "ChatGPT account, free or paid", via: "Codex CLI", img: "Creates images in chat. Tested on ChatGPT Plus; the Free plan has no image tool." },
   { id: "google", cli: "agy", name: "Gemini", vendor: "Google", plan: "Google account, free or paid", via: "Antigravity CLI", img: "Creates images in chat when you ask for a photo, illustration, logo or poster. Tested on a free account." },
@@ -383,7 +382,7 @@ function VendorItem({ v, admin, api, apiState, setApi }: { v: Vendor; admin: boo
 }
 
 export function ProvidersPanel() {
-  const me = useApp().me;
+  const { me, openSettings } = useApp();
   const admin = !!me?.isAdmin;
   // Máy chủ chỉ chạy bằng gói (không có khóa API dùng chung): không nói về khóa dùng chung như thể đang có.
   const shared = useModels().sharedApi;
@@ -391,7 +390,6 @@ export function ProvidersPanel() {
   const [apiErr, setApiErr] = useState("");
   useEffect(() => { if (admin) call<ApiState>("GET", "/api/admin/apikeys").then(setApi).catch((e) => setApiErr(e.message)); }, [admin]);
   const update = (s: ApiState) => { setApi(s); refreshModels(); };
-  const others = api?.providers.filter((p) => !VENDORS.some((v) => v.id === p.id)) ?? [];
   return (
     <>
       <div className="adm-head">
@@ -405,31 +403,11 @@ export function ProvidersPanel() {
       {admin && api && !api.owner && <p className="api-own top"><I.Lock size={14} /><span>Only the Owner can add, change or remove shared API keys and prepaid balances. As an administrator you can refresh model lists and send test messages.</span></p>}
       {/* Hãng chỉ có khóa API (DeepSeek): chỉ quản trị viên nối được nên chỉ hiện cho quản trị viên. */}
       <div className="api-list">{VENDORS.filter((v) => admin || v.cli).map((v) => <VendorItem key={v.id} v={v} admin={admin} api={api?.providers.find((p) => p.id === v.id)} apiState={api} setApi={update} />)}</div>
-      {admin && api && others.length > 0 && (
-        <>
-          <h3 className="sec">Other providers</h3>
-          <p className="d pv-shared-d">API key only. Speech (ElevenLabs) and paid image generation (Replicate) work with an API key only.</p>
-          <div className="api-list">{others.map((p) => <ProviderCard key={p.id} p={p} onChange={update} credit={p.id === "elevenlabs" || p.id === "replicate" ? undefined : api.credits?.find((c) => c.provider === p.id) ?? null} />)}</div>
-        </>
-      )}
-      {admin && api && (
-        <>
-          <h3 className="sec">New models</h3>
-          <ModelRegistry />
-        </>
-      )}
-      {admin && api && (
-        <>
-          <h3 className="sec">CLI updates</h3>
-          <CliUpdates />
-        </>
-      )}
-      {admin && api && (
-        <>
-          <h3 className="sec">Test a model</h3>
-          <TestBox catalog={api.catalog} />
-        </>
-      )}
+      {admin && <div className="row pv-shared">
+        <div><div className="t">Shared models and keys</div>
+          <div className="d">ElevenLabs and Replicate keys, limits, new models, CLI updates and model tests.</div></div>
+        <button className="btn" onClick={() => openSettings?.("Shared models and keys")}>Open</button>
+      </div>}
       <h3 className="sec">How it works</h3>
       <ol className="api-steps pv-how">
         <li><b>Pick a provider, then how to connect it</b><span>{admin && shared ? "Sign in with your own plan, or link an API key that everyone on this Synchro can use." : "Sign in with your own account. Synchro runs the provider's official app on the server and shows you its sign-in link. Your password never passes through Synchro."}</span></li>

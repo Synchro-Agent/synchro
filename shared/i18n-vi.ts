@@ -207,7 +207,15 @@ export const EN2VI: Record<string, string> = {
   "Your password must be at least 8 characters long.": "Mật khẩu phải có ít nhất 8 ký tự.",
   "Signing you in...": "Đang đăng nhập...",
   "Something went wrong. Please try again.": "Đã có lỗi xảy ra. Vui lòng thử lại.",
-  "Administrator": "Quản trị viên",
+  "Administrator": "Quản trị viên", "Other pages": "Trang khác",
+  "Administration": "Quản trị", "Shared models and keys": "Model và khóa chung",
+  "What everyone on this Synchro shares: the models people can pick, spending limits and API keys.":
+    "Những thứ mọi người trên Synchro này dùng chung: model chọn được, hạn mức chi tiêu và khóa API.",
+  "ElevenLabs and Replicate keys, limits, new models, CLI updates and model tests.":
+    "Khóa ElevenLabs và Replicate, hạn mức, model mới, cập nhật CLI và thử model.",
+  "Other shared API keys": "Khóa API dùng chung khác",
+  "Speech (ElevenLabs) and paid image generation (Replicate) work with an API key only. Keys for Claude, ChatGPT and the other chat models are in each row of Providers.":
+    "Speech (ElevenLabs) và tạo ảnh tính phí (Replicate) chỉ chạy bằng khóa API. Khóa của Claude, ChatGPT và các model chat khác nằm ở từng hãng trong Nhà cung cấp.",
   "Manage accounts, sessions and sign-in for Synchro. Every action here is recorded in the audit log.": "Quản lý tài khoản, phiên đăng nhập và cách đăng nhập của Synchro. Mọi thao tác ở đây đều được ghi vào nhật ký.",
   "Owner": "Chủ sở hữu",
   "This email is reserved for the administrator. Sign in with Google, or create the admin account on the server.": "Email này dành riêng cho quản trị viên. Hãy đăng nhập bằng Google, hoặc tạo tài khoản quản trị trên máy chủ.",
@@ -387,7 +395,7 @@ export const EN2VI: Record<string, string> = {
   "Custom": "Tùy chỉnh",
   "Using default access": "Đang dùng quyền mặc định",
   "Custom access on": "Đã bật quyền riêng",
-  "Follows the default access above. Switch to Custom to choose models and features just for this person.": "Theo quyền mặc định ở trên. Chuyển sang Tùy chỉnh để chọn model và tính năng riêng cho người này.",
+  "Follows the default access for everyone. Switch to Custom to choose models and features just for this person.": "Theo quyền mặc định cho mọi người. Chuyển sang Tùy chỉnh để chọn model và tính năng riêng cho người này.",
   "Access saved": "Đã lưu quyền",
   "Default access saved": "Đã lưu quyền mặc định",
   "Set new password": "Đặt mật khẩu mới",
@@ -497,9 +505,9 @@ Object.assign(EN2VI, {
   "Model": "Model", "Message (optional)": "Tin nhắn (không bắt buộc)", "Message": "Tin nhắn", "Sending…": "Đang gửi…", "Send test": "Gửi thử", "Works": "Hoạt động tốt",
   "Create a key": "Tạo khóa", "Sign in to the provider's console, add billing, and create an API key.": "Đăng nhập trang quản lý của nhà cung cấp, thêm phương thức thanh toán rồi tạo khóa API.",
   "Paste it here": "Dán khóa vào đây", "Synchro checks the key and loads every model it can use.": "Synchro kiểm tra khóa và tải mọi model mà khóa đó dùng được.",
-  "Choose what people see": "Chọn model mọi người thấy", "In Administrator, pick which models appear in the model picker and who may use them.": "Ở mục Quản trị viên, chọn model nào hiện trong bộ chọn model và ai được dùng.",
+  "Choose what people see": "Chọn model mọi người thấy", "In Shared models and keys, pick which models appear in the model picker. In Administrator, choose who may use them.": "Ở Model và khóa chung, chọn model hiện trong bộ chọn model. Ở Quản trị viên, chọn ai được dùng.",
   "Model picker": "Bộ chọn model", "Choose which models appear in the model picker on the main screen, and which model new chats start with.": "Chọn model nào hiện trong bộ chọn model ở màn hình chính, và model mặc định cho đoạn chat mới.",
-  "Models on the main screen": "Model ở màn hình chính", "Hidden models can't be picked by anyone. Per-person access below still applies.": "Model bị ẩn thì không ai chọn được. Quyền riêng của từng người ở bên dưới vẫn được áp dụng.",
+  "Models on the main screen": "Model ở màn hình chính", "Hidden models can't be picked by anyone. Per-person access still applies.": "Model bị ẩn thì không ai chọn được. Quyền riêng của từng người vẫn được áp dụng.",
   "Show every model": "Hiện mọi model", "New models appear automatically when a provider adds them.": "Model mới tự xuất hiện khi nhà cung cấp bổ sung.",
   "Default model": "Model mặc định", "Used for new chats and when someone's chosen model is no longer available.": "Dùng cho đoạn chat mới và khi model ai đó đã chọn không còn dùng được.",
   "Default model saved": "Đã lưu model mặc định", "Automatic": "Tự động",
@@ -530,7 +538,7 @@ RULES_VI.push(
   [/^Effort limit for (.+)$/, (m) => `Giới hạn mức nỗ lực cho ${m[1]}`],
 );
 
-// ===== Connectors (Cài đặt → Connectors, thẻ duyệt công cụ trong chat, lỗi từ máy chủ) =====
+// ===== Connectors (Kho kỹ năng → Connectors, thẻ duyệt công cụ trong chat, lỗi từ máy chủ) =====
 Object.assign(EN2VI, {
   "Let Synchro use your other apps and services for more context, and take actions in them for you.": "Cho Synchro dùng các ứng dụng và dịch vụ khác của bạn để có thêm ngữ cảnh, và thay bạn thao tác trong đó.",
   "Browse connectors": "Duyệt connector", "Add custom connector": "Thêm connector tùy chỉnh", "No connectors yet": "Chưa có connector nào",
@@ -827,7 +835,7 @@ Object.assign(EN2VI, {
 });
 Object.assign(EN2VI, {
   "ElevenLabs voice for reading answers aloud and voice conversation. Auto picks a voice in the answer's language.": "Giọng ElevenLabs để đọc to câu trả lời và trò chuyện bằng giọng nói. Tự động: chọn giọng theo ngôn ngữ của câu trả lời.",
-  "Using your browser's voice. Add an ElevenLabs key in Settings → Providers for natural AI voices.": "Đang dùng giọng của trình duyệt. Thêm khóa ElevenLabs ở Cài đặt → Providers để có giọng AI tự nhiên.",
+  "Using your browser's voice. Add an ElevenLabs key in Settings → Shared models and keys for natural AI voices.": "Đang dùng giọng của trình duyệt. Thêm khóa ElevenLabs ở Cài đặt → Model và khóa chung để có giọng AI tự nhiên.",
   "Browser": "Trình duyệt",
 });
 // Bộ nhớ (Cài đặt → Bộ nhớ, giao diện tiếng Việt).
@@ -1090,7 +1098,7 @@ Object.assign(EN2VI, { "Only change it once you've confirmed who they are. The n
 // Xác minh hai bước.
 Object.assign(EN2VI, { "Two-step verification": "Xác minh hai bước", "Enter the 6-digit code from your authenticator app, or a recovery code.": "Nhập mã 6 số trong ứng dụng tạo mã, hoặc một mã dự phòng.", "Verification code": "Mã xác minh", "Submit code": "Gửi mã", "Two-step verification turned off": "Đã tắt xác minh hai bước", "Ask for a code from an authenticator app each time you sign in.": "Mỗi lần đăng nhập, hỏi thêm mã từ ứng dụng tạo mã.", "Turn off": "Tắt", "Turn on": "Bật", "Turn on two-step verification": "Bật xác minh hai bước", "Add this key to your authenticator app (Google Authenticator, Authy, 1Password…), then enter the code it shows.": "Thêm khóa này vào ứng dụng tạo mã (Google Authenticator, Authy, 1Password…), rồi nhập mã ứng dụng hiện ra.", "Open in authenticator app": "Mở trong ứng dụng tạo mã", "Save your recovery codes": "Lưu các mã dự phòng", "Each code works once if you lose your authenticator app. They are shown only now. Without them or the app, you can't sign in.": "Mỗi mã dùng được một lần khi bạn mất ứng dụng tạo mã. Các mã chỉ hiện lúc này. Không có chúng hoặc ứng dụng thì bạn không đăng nhập được.", "I saved them": "Tôi đã lưu", "Turn off two-step verification": "Tắt xác minh hai bước", "Enter a code from your authenticator app, or a recovery code.": "Nhập mã trong ứng dụng tạo mã, hoặc một mã dự phòng.", "Couldn't copy": "Không sao chép được" });
 RULES_VI.push([/^On\. (\d+) recovery codes? left\.$/, (m) => `Đang bật. Còn ${m[1]} mã dự phòng.`]);
-// Composio: connector chính (Cài đặt → Connectors, Providers, Quản trị viên).
+// Composio: connector chính (Kho kỹ năng → Connectors, Providers, Quản trị viên).
 for (const [k, v] of Object.entries({
   "Connectors for everyone: Gmail, Slack, GitHub, Notion and 1000+ apps": "Connector cho mọi người: Gmail, Slack, GitHub, Notion và hơn 1000 ứng dụng",
   "Use a project API key from Composio settings. Everyone on this Synchro gets Composio in Connectors and connects their own apps from chat; their sign-ins stay separate.": "Dùng khóa API của một dự án trong phần cài đặt của Composio. Mọi người trên Synchro này đều có Composio trong Connectors và tự kết nối ứng dụng của mình ngay trong chat; đăng nhập của mỗi người được giữ riêng.",
@@ -1120,7 +1128,7 @@ for (const [k, v] of Object.entries({
   "Active": "Hoạt động",
 })) if (!Object.prototype.hasOwnProperty.call(EN2VI, k)) EN2VI[k] = v;
 RULES_VI.push([/^Active · (\d+) apps connected$/, (m) => `Đang hoạt động · đã kết nối ${m[1]} ứng dụng`]);
-// Zapier: cổng kết nối thứ hai (Cài đặt → Connectors, Quản trị viên).
+// Zapier: cổng kết nối thứ hai (Kho kỹ năng → Connectors, Quản trị viên).
 for (const [k, v] of Object.entries({
   "Link Zapier": "Liên kết Zapier", "Linked Zapier": "Đã liên kết Zapier", "Unlinked Zapier": "Đã ngắt liên kết Zapier",
   "Unlink Zapier?": "Ngắt liên kết Zapier?", "Turn off Zapier": "Tắt Zapier", "Turn on Zapier": "Bật Zapier",
@@ -1143,7 +1151,7 @@ for (const [k, v] of Object.entries({
   "Each person links their own Zapier account as a second way to reach their apps.":
     "Mỗi người liên kết tài khoản Zapier của mình làm đường thứ hai tới các ứng dụng.",
 })) if (!Object.prototype.hasOwnProperty.call(EN2VI, k)) EN2VI[k] = v;
-// Composio: quyền thao tác thay đổi dữ liệu theo từng ứng dụng (Cài đặt → Connectors).
+// Composio: quyền thao tác thay đổi dữ liệu theo từng ứng dụng (Kho kỹ năng → Connectors).
 for (const [k, v] of Object.entries({
   "Changes in each app": "Thay đổi trong từng ứng dụng",
   "Creating, editing, sending or deleting in an app asks first unless you allow that app here or on the approval card.": "Tạo, sửa, gửi hay xóa trong một ứng dụng đều hỏi trước, trừ khi bạn cho phép ứng dụng đó ở đây hoặc trên thẻ duyệt.",

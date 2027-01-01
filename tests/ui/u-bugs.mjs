@@ -283,23 +283,23 @@ try {
     }
   });
 
-  // U4 — gập mục "Đoạn chat và tác vụ" thì cả danh sách lẫn thanh phân trang "1-20/…" cùng ẩn.
+  // U4 — gập mục "Đoạn chat" thì cả danh sách lẫn thanh phân trang "1-20/…" cùng ẩn.
   await run("U4", "gập mục ẩn cả thanh phân trang", async () => {
     await home("desktop");
-    const SEC = `[...document.querySelectorAll(".sec-btn")].find((b) => b.textContent.includes("Đoạn chat và tác vụ"))`;
+    const SEC = `[...document.querySelectorAll(".sec-btn")].find((b) => b.textContent.includes("Đoạn chat"))`;
     const FOLD = `${SEC}?.closest(".section-label")?.nextElementSibling`;
     // Thanh bên có thêm mục khác phía trên (Đã ghim, Code với dữ liệu các bộ khác để lại) thì thanh phân trang nằm dưới mép màn hình:
     // mục đang mở thì cuộn tới nó như người dùng rồi mới đo (mục đã gập không cuộn, vẫn phải không thấy).
     const PAGER = `(() => { const f = ${FOLD}, p = f?.querySelector(".adm-pager"); if (!p) return null; if (f.classList.contains("open")) p.scrollIntoView({ block: "nearest" }); const q = p.getBoundingClientRect(), r = f.getBoundingClientRect();
       const h = Math.max(0, Math.min(q.bottom, r.bottom) - Math.max(q.top, r.top)); return { open: f.classList.contains("open"), fold: Math.round(r.height), seen: q.height > 0 && ${VIS}(p) ? Math.round(h) : 0 }; })()`;
-    if (!(await ev(`${FOLD}?.classList.contains("open")`))) { await click(SEC, "mục Đoạn chat và tác vụ"); await sleep(600); }
+    if (!(await ev(`${FOLD}?.classList.contains("open")`))) { await click(SEC, "mục Đoạn chat"); await sleep(600); }
     const a = await ev(PAGER);
     ok(a && a.open && a.seen > 0, "hơn 20 đoạn chat: mục đang mở có thanh phân trang", a);
-    await click(SEC, "mục Đoạn chat và tác vụ"); await sleep(700);
+    await click(SEC, "mục Đoạn chat"); await sleep(700);
     const b = await ev(PAGER);
     ok(b && !b.open && b.fold <= 1 && b.seen === 0, "gập mục → danh sách và thanh phân trang cùng ẩn", b);
     await shot("U4-folded");
-    await click(SEC, "mục Đoạn chat và tác vụ"); await sleep(600);
+    await click(SEC, "mục Đoạn chat"); await sleep(600);
     ok((await ev(PAGER))?.seen > 0, "mở lại → thanh phân trang hiện lại");
   });
 

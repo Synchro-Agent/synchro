@@ -1,7 +1,7 @@
 // Bảo mật T7: model không được mở trang đăng nhập của bên thứ ba (accounts.google.com, login.microsoftonline.com, github.com/login,
 // appleid.apple.com…) trong trình duyệt của Synchro (chạy trên máy chủ, giữ cookie). Chặn trước khi mở; trang tự chuyển tới trang đăng nhập
 // thì đóng (về trang trắng); trang đăng nhập đang mở sẵn thì không đọc, không gõ / bấm. Chrome của chính người dùng (browser="user") không bị chặn.
-// Lời dặn model trỏ tới Cài đặt → Connectors (Composio). Không cần máy chủ web: dịch vụ workspace giả chạy ngay trong bài thử (cổng ngẫu nhiên).
+// Lời dặn model trỏ tới Kho kỹ năng → Connectors (Composio). Không cần máy chủ web: dịch vụ workspace giả chạy ngay trong bài thử (cổng ngẫu nhiên).
 import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
@@ -78,7 +78,7 @@ try {
     ok(r.is_error && r.signin && calls.length === 0, `${name} ${JSON.stringify(input).slice(0, 80)}: chặn, không mở`, { r, calls });
   }
   const blocked = await B.runBrowserTool("u1", "browser_navigate", { url: "https://accounts.google.com/" }, ctx());
-  ok(/Cài đặt → Connectors/.test(blocked.content) && /connector_reconnect/.test(blocked.content) && /browser="user"/.test(blocked.content), "lời dặn: Cài đặt → Connectors (Composio), nút liên kết, Chrome của người dùng", blocked.content);
+  ok(/Kho kỹ năng → Connectors/.test(blocked.content) && /connector_reconnect/.test(blocked.content) && /browser="user"/.test(blocked.content), "lời dặn: Kho kỹ năng → Connectors (Composio), nút liên kết, Chrome của người dùng", blocked.content);
   ok(/Không bảo người dùng đăng nhập trong trình duyệt của Synchro/.test(blocked.content), "lời dặn: không bảo người dùng đăng nhập ở trình duyệt của Synchro");
   ok(blocked.summary === "Đã chặn trang đăng nhập", "tóm tắt cố định (có bản dịch)", blocked.summary);
 
@@ -149,14 +149,14 @@ try {
   ok(!r5.is_error && calls.length === 1 && calls[0].path === "/ext", "mở trang đăng nhập trên Chrome của người dùng: chạy bình thường", { r5, calls });
 
   console.log("6. Lời dặn model");
-  ok(/trang đăng nhập/.test(B.BROWSER_RULES) && /Cài đặt → Connectors/.test(B.BROWSER_RULES), "BROWSER_RULES: không mở trang đăng nhập bên thứ ba, trỏ tới Cài đặt → Connectors");
+  ok(/trang đăng nhập/.test(B.BROWSER_RULES) && /Kho kỹ năng → Connectors/.test(B.BROWSER_RULES), "BROWSER_RULES: không mở trang đăng nhập bên thứ ba, trỏ tới Kho kỹ năng → Connectors");
   ok(!/đăng nhập bằng Google \/ Facebook/.test(B.BROWSER_RULES), "BROWSER_RULES không còn gợi ý đăng nhập bằng Google / Facebook trong cửa sổ bật lên");
-  ok(/Cài đặt → Connectors/.test(X.COMPOSIO_LINK_PROMPT) && /không mở trang đăng nhập/.test(X.COMPOSIO_LINK_PROMPT) && /connector_reconnect/.test(X.COMPOSIO_LINK_PROMPT), "Composio chưa liên kết: dặn gọi connector_reconnect, nhắc Cài đặt → Connectors, không mở trang đăng nhập", X.COMPOSIO_LINK_PROMPT);
+  ok(/Kho kỹ năng → Connectors/.test(X.COMPOSIO_LINK_PROMPT) && /không mở trang đăng nhập/.test(X.COMPOSIO_LINK_PROMPT) && /connector_reconnect/.test(X.COMPOSIO_LINK_PROMPT), "Composio chưa liên kết: dặn gọi connector_reconnect, nhắc Kho kỹ năng → Connectors, không mở trang đăng nhập", X.COMPOSIO_LINK_PROMPT);
 
-  console.log("7. Mã nguồn: khung chat hiện nút liên kết khi bị chặn; thẻ có lối tới Cài đặt → Connectors");
+  console.log("7. Mã nguồn: khung chat hiện nút liên kết khi bị chặn; thẻ có lối tới Kho kỹ năng → Connectors");
   const tools = fs.readFileSync("server/chat/tools.ts", "utf8"), card = fs.readFileSync("ui/connectorsui.tsx", "utf8");
   ok(/r\.signin \? x\.sess\?\.offline\.find\(\(o\) => o\.why === "link"\)/.test(tools) && /if \(link\) showReconnect\(x, link\)/.test(tools), "chat: chặn trang đăng nhập mà Composio chưa liên kết → tự hiện nút Liên kết Composio");
-  ok(/openSettings\("Connectors"\)/.test(card) && /Mở Cài đặt → Connectors/.test(card), "thẻ Liên kết Composio có nút Mở Cài đặt → Connectors");
+  ok(/openSettings\("Connectors"\)/.test(card) && /Mở trang Connectors/.test(card), "thẻ Liên kết Composio có nút Mở trang Connectors");
 
   console.log("8. browser_batch: bước giữa lô dẫn tới trang đăng nhập thì dịch vụ workspace dừng lô ngay, không gõ tiếp trên trang đó");
   calls.length = 0;

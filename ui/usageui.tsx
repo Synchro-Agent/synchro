@@ -30,7 +30,7 @@ export function UsageSettings({ go }: { go?: (t: string) => void }) {
       <div className="us-foot">
         {providers && <button onClick={providers}>{tr("Kết nối thêm hãng")}</button>}
         {st.admin && go && live.some((v) => v.mode === "api")
-          && <button onClick={() => go("Administrator")}>{tr("Hạn mức chi tiêu và bảng giá")}</button>}
+          && <button onClick={() => go("Shared models and keys")}>{tr("Hạn mức chi tiêu và bảng giá")}</button>}
         <button onClick={reload} disabled={busy}>{busy ? trc("Đang đọc…", "hạn mức") : tr("Làm mới")}</button>
         {err && !busy && <span role="alert">{tr("Chưa làm mới được, đang hiện số cũ.")}</span>}
       </div>
@@ -38,7 +38,7 @@ export function UsageSettings({ go }: { go?: (t: string) => void }) {
   );
 }
 
-// ---------------------------------------------------------------- Quản trị viên → Hạn mức sử dụng
+// ---------------------------------------------------------------- Model và khóa chung → Hạn mức sử dụng
 // Giá của yêu cầu dài (server/usage.ts Price.long). Mốc "trên 100.000" của hãng lưu là 100.001 nên làm tròn khi hiện.
 type Long = { from: number; in: number; out: number; cache: number };
 const longFrom = (l: Long) => (Math.floor(l.from / 1000) * 1000).toLocaleString(locale());
@@ -98,7 +98,7 @@ export function UsageAdmin({ say, Toggle }: { say: (m: string) => void; Toggle: 
   const patch = (body: unknown, ok: string) => adm("PATCH", body).then((x) => { setD(x); say(ok); refreshUsage(); }).catch((e) => say(e.message));
   if (!d) return <div className="muted" style={{ fontSize: "var(--fs-1)" }}>Loading…</div>;
   // Mọi người chạy bằng gói của chính họ: hạn mức đô la không áp vào đâu, hiện ra chỉ làm quản trị viên tưởng đã giới hạn được.
-  if (d.apiKeys === false) return <div className="adm-card"><div className="adm-card-h"><b>Limits come from each person&apos;s AI plan</b><span className="d">Everyone here runs models through the plan they signed in with, so each vendor&apos;s plan limits apply and Synchro has no cost to cap. Spending limits appear here if you add a shared API key in Settings → Providers. To stop someone using a model, change their access below.</span></div></div>;
+  if (d.apiKeys === false) return <div className="adm-card"><div className="adm-card-h"><b>Limits come from each person&apos;s AI plan</b><span className="d">Everyone here runs models through the plan they signed in with, so each vendor&apos;s plan limits apply and Synchro has no cost to cap. Spending limits appear here if you add a shared API key in Settings → Providers. To stop someone using a model, change their access in Administrator.</span></div></div>;
   const c = d.config;
   // Bảng giá, "áp cho quản trị viên" và hạn mức riêng của quản trị viên: chỉ chủ sở hữu (Owner) đổi được (máy chủ cũng tự chặn).
   const owner = d.owner !== false;

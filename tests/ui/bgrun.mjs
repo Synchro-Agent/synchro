@@ -1,6 +1,6 @@
 // Kiểm thử giao diện bằng Chrome ẩn (hồ sơ riêng) trên npm run dev:mock. Chạy tay: node tests/ui/bgrun.mjs
 // Câu trả lời đang chạy không bị dừng khi người dùng chuyển mục (Speech), bấm lại đoạn chat ở thanh bên, mở đoạn chat khác hay đoạn chat mới:
-// trước đây bấm vào một đoạn chat ở thanh bên (kể cả chính đoạn đang chạy, cách duy nhất để quay lại từ Speech) hay bấm "Mới" là hủy lượt
+// trước đây bấm vào một đoạn chat ở thanh bên (kể cả chính đoạn đang chạy, cách duy nhất để quay lại từ Speech) hay bấm "Đoạn chat mới" là hủy lượt
 // ở máy chủ, câu trả lời chỉ còn các câu dẫn ghép lại rồi im. Nay: lượt chạy tiếp ở nền, chấm nhịp ở thanh bên, xong thì báo một dòng;
 // hai đoạn chat trả lời song song; chỉ nút Dừng mới dừng, và câu trả lời bị dừng ghi rõ "Đã dừng".
 import { spawn } from "node:child_process";

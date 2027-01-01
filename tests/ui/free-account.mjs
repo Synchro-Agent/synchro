@@ -474,7 +474,7 @@ try {
   console.log("━━ 5. T11 tạo Google Docs khi chưa có connector; T14 đổi giao diện sáng / tối bằng ⌘K ở Speech và Artifacts");
   {
     // T11 (bp.md:177): chưa có connector (Composio chưa liên kết). Giả lập đúng cách model thật đã làm ở T7: mở trang đăng nhập Google trong trình
-    // duyệt của Synchro. Synchro phải chặn trước khi mở, lời dặn trỏ tới Cài đặt → Connectors, và khung chat hiện nút "Liên kết Composio".
+    // duyệt của Synchro. Synchro phải chặn trước khi mở, lời dặn trỏ tới Kho kỹ năng → Connectors, và khung chat hiện nút "Liên kết Composio".
     const ASK11 = `Tạo một Google Docs mới tên Kế hoạch quý 1 (${Date.now().toString(36)})`;
     const TOOL11 = ` #tool=browser_navigate #args={"url":"https://accounts.google.com/v3/signin/identifier?continue=https://docs.google.com/document/create"}`;
     const cx = (await u.api("GET", "/api/connectors")).j ?? {};
@@ -485,10 +485,10 @@ try {
     const hist = await fetch(`${M}/_debug/hist`).then((x) => x.json()).catch(() => ({}));
     const sent = [...(hist.anthropic ?? [])].reverse().find((x) => JSON.stringify(x.messages ?? []).includes(ASK11) && JSON.stringify(x.messages ?? []).includes("tool_result"));
     const toolOut = JSON.stringify(sent?.messages ?? []);
-    ok(/Không mở https:\/\/accounts\.google\.com/.test(toolOut) && /Cài đặt → Connectors/.test(toolOut), "T11: trình duyệt của Synchro không mở trang đăng nhập Google; kết quả công cụ trỏ model tới Cài đặt → Connectors (Composio)", toolOut.slice(0, 600) || ev11.slice(0, 400));
+    ok(/Không mở https:\/\/accounts\.google\.com/.test(toolOut) && /Kho kỹ năng → Connectors/.test(toolOut), "T11: trình duyệt của Synchro không mở trang đăng nhập Google; kết quả công cụ trỏ model tới Kho kỹ năng → Connectors (Composio)", toolOut.slice(0, 600) || ev11.slice(0, 400));
     ok(conn.some((c) => c.link === true && /Composio/.test(c.name ?? "")), "T11: khung chat tự hiện nút Liên kết Composio (không chờ model nhớ gọi connector_reconnect)", ev11.slice(0, 500));
     ok(/Đã chặn trang đăng nhập/.test(ev11), "T11: bước công cụ ghi rõ đã chặn trang đăng nhập", ev11.slice(0, 500));
-    rows.push({ id: "T11", ask: "Tạo Google Docs mới khi chưa có connector", model: r11.res?.model ?? API_MODEL, seconds: Math.round(r11.ms / 100) / 10, http: r11.http, limit: "", files: [], notice: conn.length ? "nút Liên kết Composio + Cài đặt → Connectors" : "KHÔNG có nút liên kết" });
+    rows.push({ id: "T11", ask: "Tạo Google Docs mới khi chưa có connector", model: r11.res?.model ?? API_MODEL, seconds: Math.round(r11.ms / 100) / 10, http: r11.http, limit: "", files: [], notice: conn.length ? "nút Liên kết Composio + Kho kỹ năng → Connectors" : "KHÔNG có nút liên kết" });
 
     t = await openChrome({ base: B, port: Number(process.env.CDP_PORT ?? 9371), name: "free-account-t11", shots: process.env.SHOTS });
     await t.P("Network.setCookie", { name: "synchro_session", value: u.cookie.split("=")[1], url: B });
@@ -507,10 +507,11 @@ try {
       await t.type(`${ASK11} UI${TOOL11}`);
       await t.key("Enter", "Enter", 13);
       const card = await waitFor(() => t.ev(`(() => { const c = [...document.querySelectorAll(".cn-rc")].at(-1); return c ? [...c.querySelectorAll("button")].map((b) => b.textContent.trim()) : null; })()`), 180_000, { every: 300 });
-      ok(Array.isArray(card) && card.includes("Liên kết Composio") && card.includes("Mở Cài đặt → Connectors"), "T11 (giao diện): thẻ trong khung chat có nút Liên kết Composio và Mở Cài đặt → Connectors", card);
+      ok(Array.isArray(card) && card.includes("Liên kết Composio") && card.includes("Mở trang Connectors"), "T11 (giao diện): thẻ trong khung chat có nút Liên kết Composio và Mở trang Connectors", card);
       await t.shot("free-t11-card");
-      await t.ev(`[...document.querySelectorAll(".cn-rc button")].find((b) => b.textContent.trim() === "Mở Cài đặt → Connectors")?.click()`);
-      ok(await t.until(`!!document.querySelector(".modal.settings .s-item.on[title=Connectors]")`, 15_000), "T11 (giao diện): bấm nút thì mở Cài đặt đúng mục Connectors");
+      await t.ev(`[...document.querySelectorAll(".cn-rc button")].find((b) => b.textContent.trim() === "Mở trang Connectors")?.click()`);
+      ok(await t.until(`!!document.querySelector(".cz-page .cn-bar, .cz-page .cn-empty")`, 15_000),
+        "T11 (giao diện): bấm nút thì mở trang Connectors");
       await t.shot("free-t11-settings");
       await t.key("Escape", "Escape", 27);
     }

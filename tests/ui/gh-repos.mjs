@@ -413,9 +413,9 @@ try {
   await type(`document.querySelector("#sy-pj-name")`, pjName);
   await click(`document.querySelector(".sy-modal .sy-mf .btn.dark")`, "create project");
   await until(`!!document.querySelector(".pj-tabbar")`, 10000, "project page");
-  await click(`[...document.querySelectorAll(".pj-tabbar [role=tab]")].find((b) => /Ngữ cảnh/.test(b.textContent))`,
+  await click(`[...document.querySelectorAll(".pj-tabbar [role=tab]")].find((b) => /Tệp/.test(b.textContent))`,
     "context tab");
-  await click(`document.querySelector("[aria-label='Thêm ngữ cảnh']")`, "add context");
+  await click(`document.querySelector(".pj-tabbar .ds-acts .btn.dark")`, "add files");
   // Menu mở có hiệu ứng: chờ mục GitHub hiện hẳn rồi mới bấm (các menu khác của trang cũng có mục cùng tên).
   const ghItem = `[...document.querySelectorAll(".menu-item")].find((b) => b.textContent.trim() === "GitHub"
     && b.getBoundingClientRect().width > 0 && getComputedStyle(b.closest(".menu") ?? b).opacity === "1")`;
