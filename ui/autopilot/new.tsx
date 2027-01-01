@@ -168,7 +168,8 @@ function PlanPane({ s, now, say, onClose }: { s: State; now: Doing; say: NewProp
     </>}>
     {now.kept && <p className="auj-kept">{tr("Đã mở lại phần bạn đang gõ dở.")}{" "}
       <button type="button" className="auj-lk" onClick={s.drop}>{tr("Bỏ phần này")}</button></p>}
-    <Week schedule={draftSchedule(d)} />
+    {/* Bảng tuần của việc chưa có ngày cũng chỉ là câu nhắc chọn ngày: không nói hai lần. */}
+    {!(asked && miss && d.title.trim() && d.prompt.trim()) && <Week schedule={draftSchedule(d)} />}
     <Sheet d={d} set={set} open={open} onOpen={setOpen} plan={now.notes} say={say} />
   </Pane>;
 }

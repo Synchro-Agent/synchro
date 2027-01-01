@@ -121,6 +121,9 @@ async function emptyDate() {
   await btn("Hẹn giờ");
   const ask = `${PANE}?.querySelector(".au-meta")?.textContent ?? ""`;
   ok(await until(`/Hãy chọn ngày và giờ chạy/.test(${ask})`, 5000), "nhắc chọn ngày và giờ chạy", await ev(ask));
+  ok(await ev(`${PANE}.innerText.split("Hãy chọn ngày và giờ chạy").length`) === 2, "câu nhắc chỉ nói một lần");
+  const ink = (q) => ev(`getComputedStyle(${PANE}.querySelector(${JSON.stringify(q)})).color`);
+  ok(await ink(".au-meta [role=alert]") === await ink(".auj-ttl"), "câu nhắc rõ như tên việc, không mờ như gợi ý");
   await sleep(1000);
   ok(await ev(`!!${PANE}.querySelector("input[type=date]")`), "để trống ngày: tờ việc vẫn mở, không lưu");
   ok((await jobs(TITLE)).length === 0, "không có việc nào được tạo hay chạy ngay", await jobs(TITLE));
