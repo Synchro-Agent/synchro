@@ -458,7 +458,6 @@ html body .sy-settings .bn-stats>span{display:flex;padding:12px 9px 12px 11px;bo
    tượng trang nhường chỗ, để nút kính lúp không đè lên hai nút lùi, tiến. */
 @media (pointer:coarse){
   html body .bw-item{min-height:44px}
-  .bw-views button,.bw-grp-h button{position:relative}
   .bw-views button::after{content:"";position:absolute;inset:-9px 0}
   .bw-grp-h button::after{content:"";position:absolute;inset:-9px 0}
 }
@@ -467,4 +466,8 @@ html body .sy-settings .bn-stats>span{display:flex;padding:12px 9px 12px 11px;bo
   .bw-nav{padding-left:0}
   html body .bw-nav .icon-btn{width:34px;min-width:34px}
 }
+}
+/* Neo cho vùng chạm nới thêm ở trên. Ở lớp thường: không luật nào tranh vị trí của hai loại nút này. */
+@layer syn{
+@media (pointer:coarse){.bw-views button,.bw-grp-h button{position:relative}}
 }

@@ -259,6 +259,7 @@ try {
     .find((v) => /assistant/i.test(v)) ?? ""`);
   ok(nick === "Synchro assistant", "tên trợ lý mặc định ở tiếng Anh: “Synchro assistant”", nick);
   await shot("2-agent-mic");
+  await key("Escape", 27); await sleep(400); // Tùy chỉnh thành tấm đáy ở điện thoại, mở sẵn thì phủ lời báo.
   await phone(".sx-card [role=alert]", "lời báo micro bị chặn");
   await shot("3-agent-phone");
   await desk();
@@ -285,6 +286,9 @@ try {
 } finally {
   await el({ noCost: false, tier: "free", used: 0 }).catch(() => {});
   ws.close(); chrome.kill();
+  // Ngôn ngữ đi theo tài khoản: trả về tiếng Việt, nếu không bài chạy sau mở ra giao diện tiếng Anh.
+  const uid = (await api("GET", "/api/prefs")).j?.uid;
+  await api("POST", "/api/prefs", { uid, items: { uilang: { v: "vi", age: 0 } } });
 }
 const bad = results.filter(([c]) => !c).length;
 console.log(`\n${results.length - bad} passed, ${bad} failed`);
