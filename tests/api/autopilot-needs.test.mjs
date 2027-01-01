@@ -37,6 +37,58 @@ try {
   const cut = L.firstLine("từ ".repeat(100));
   ok(cut.length <= 161 && cut.endsWith("từ…"), "một câu quá dài: cắt ở ranh giới từ", cut);
 
+  console.log("1b. Lời kể của model trước kết quả");
+  const TOLD = ["Mình sẽ tìm trong kho skill xem có công cụ hỗ trợ học từ vựng nào phù hợp không, đồng thời đọc lại "
+    + "ghi chú các đợt trước.",
+    "Mình chưa thấy skill chuyên biệt nào cho bộ từ vựng này, nên mình sẽ kiểm tra thêm trang chủ đề "
+    + "và nhật ký hai ngày gần đây.", "Mình sẽ đọc nhanh nhật ký ngày 29/12 và 30/12 để xem chi tiết các từ đã học."];
+  const REAL = "Hôm nay (31/12/2026) là bộ **30 từ/cụm từ học thuật** theo chủ đề chính **Đô thị hóa**, nối tiếp mạch "
+    + "chủ đề.";
+  const WANT = REAL.replaceAll("**", "");
+  for (const glue of ["\n", "\n\n", " "]) {
+    const text = [...TOLD, REAL].join(glue);
+    ok(L.firstLine(text) === WANT && text.slice(L.leadEnd(text)).trim() === REAL,
+      `ba câu kể nối bằng ${JSON.stringify(glue)}: tiêu đề và bài bắt đầu từ kết quả`, L.firstLine(text));
+  }
+  const R1 = "FPT tăng 2,1%.";
+  for (const say of ["Mình đang đọc trang cafef.vn.",
+    "Để mình kiểm tra giá mới nhất.", "Trước hết, mình sẽ tra giá FPT.",
+    "Tiếp theo, mình đọc báo cáo quý.", "Tôi cần xem lại bảng giá hôm qua.", "Em sẽ thử mở trang của sàn.",
+    "Để có số mới nhất, mình sẽ tra trên web.", "Chúng ta sẽ bắt đầu với FPT.", "Chào bạn! Mình sẽ tìm tin về FPT.",
+    "Được rồi, mình sẽ tra giá ở TP. HCM trước.", "**Mình sẽ chạy code để tính.**", "- Mình sẽ tìm trên web.",
+    "1. Mình sẽ tìm trên web.", "Mình sẽ tra hai nguồn: cafef và vietstock.",
+    "Kho skill không có gì hợp, nên mình sẽ tìm trên web.", "Đang tìm trên web…",
+    "I'll search for the latest price.",
+    "I will check two sources.", "Let me look at the log.", "I'm going to read the report.",
+    "First, I need to open the page.",
+    "First I check the notes.", "Now I’ll compare both days.",
+    "I found no skill for this, so I'll search the web.",
+  ]) ok(L.firstLine(`${say}\n${R1}`) === R1, `bỏ “${say}”`, L.firstLine(`${say}\n${R1}`));
+  for (const keep of ["Giá xăng sẽ tăng từ 15 giờ chiều nay.", "Bạn sẽ nhận bản tin lúc 8 giờ sáng mai.",
+    "Mình sẽ nhắc bạn uống nước lúc 15 giờ.", "Mình sẽ kiểm tra lại giá vào sáng mai.",
+    "Mình cần bạn đăng nhập lại Shopee.",
+    "Mình đang chờ bạn duyệt ba thư.", "Mình tìm thấy ba chuyến bay dưới 2 triệu.",
+    "FPT sẽ họp cổ đông, mình đã ghi vào lịch.",
+    "Let me know which one you prefer.", "I will remind you at 3 PM.",
+    "I'm unable to open the page.", "I'm ready for the next list.", "Prices will rise.",
+  ]) {
+    const text = `${keep}\nChi tiết bên dưới.`;
+    ok(L.firstLine(text) === keep && !L.leadEnd(text), `giữ “${keep}”`, L.firstLine(text));
+  }
+  for (const [text, want] of [
+    [`${TOLD[2]}\n\n## Từ vựng hôm nay\n\n- **urban sprawl**: đô thị lan rộng`, "Urban sprawl: đô thị lan rộng"],
+    [`${TOLD[2]}\n- **Chip mới** giảm nửa điện năng\n- Khác`, "Chip mới giảm nửa điện năng"],
+    [`${TOLD[2]}\n\n## Bảng giá\n\n| a | b |\n|---|---|\n| 1 | 2 |`, "Bảng giá"],
+    [`${R1}\nMình sẽ đọc thêm báo cáo quý.`, R1], [TOLD[2], TOLD[2]],
+    [`${TOLD[2]}\n<artifact identifier="a" type="text/html" title="A">\n<p>x</p>\n</artifact>`, TOLD[2]],
+  ]) ok(L.firstLine(text) === want, `“${want.slice(0, 60)}”`, L.firstLine(text));
+  ok(!L.leadEnd(`Mình đã gửi ba thư, mình sẽ tổng hợp phản hồi sau.\n${R1}`), "việc đã làm xong không phải lời kể");
+  ok(!L.leadEnd(TOLD.join("\n")) && !L.leadEnd(""), "chỉ có lời kể thì không cắt gì");
+  const t0 = Date.now();
+  L.firstLine(`${"Mình chưa thấy gì, để rồi, nên ".repeat(1900)}\n${R1}`);
+  L.firstLine(`Ảnh: ${"a".repeat(60_000)}`);
+  ok(Date.now() - t0 < 200, "chữ dài nhất được giữ: vẫn nhanh", Date.now() - t0);
+
   console.log("2. Số việc cần người dùng");
   const u = A.createUser({ email: "n@synchro.test", name: "N", verified: true }), d = A.db();
   R.getRun("", u.id);

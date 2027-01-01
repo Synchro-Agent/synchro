@@ -1,6 +1,5 @@
 // Câu đầu của một kết quả Autopilot: dòng kết quả mở đầu bằng điều tìm được, không phải tên việc. Bỏ tiêu đề, bảng,
-// khối
-// mã, artifact, lời chào và câu dẫn ("Dưới đây là…:"); chỉ có những thứ đó thì lấy tiêu đề đầu tiên.
+// khối mã, artifact, lời chào và câu dẫn ("Dưới đây là…:"); chỉ có những thứ đó thì lấy tiêu đề đầu tiên.
 // Hàm thuần, dùng chung cho máy chủ, giao diện và kiểm thử.
 const GREET = new RegExp("^(?:(?:xin )?chào|dạ|vâng|được rồi|dưới đây|sau đây|đây là|mình đã|tôi đã (?:hoàn|làm|tổng)|hi\\b|"
   + "hello\\b|sure\\b|okay\\b|ok\\b|here(?:'s| is| are)\\b|below (?:is|are)\\b|i(?:'ve| have) (?:completed|finished))",
@@ -15,7 +14,75 @@ const plain = (s: string) => s
   .replace(/^\s*(?:>+|[-*+]|\d+[.)])\s+/, "").replace(/\s+/g, " ").trim();
 const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-export function firstLine(text: string, max = 160): string {
+// Lời kể việc sắp làm hay đang làm ("Mình sẽ tìm…", "Để mình đọc…", "Let me check…"): có CLI gộp mọi câu model nói
+// giữa các lần gọi công cụ vào đầu câu trả lời, không có dấu nào tách chúng với kết quả. Chỉ nhận ra bằng chữ, nên kể
+// rõ từng động từ tra cứu, làm việc: câu không chắc thì coi là kết quả ("Mình sẽ nhắc bạn lúc 8 giờ").
+const END = "(?=[\\s,.:;!?…)]|$)";
+const ME = "(?:mình|tôi|em|chúng (?:ta|tôi|mình|em))";
+const DO = "(?:tìm|tra|kiểm|xem|đọc|mở|tải|lấy|chạy|phân tích|tổng hợp|so sánh|đối chiếu|viết|tạo|dùng|sử dụng|gọi|thử|"
+  + "bắt đầu|chuẩn bị|rà|xác minh|truy cập|thu thập|lọc|tính|soạn|dựng|khám phá|nghiên cứu|khảo sát|quét|nạp|"
+  + "kết nối|vào|ghé|liệt kê|lập|lên|tham khảo|cập nhật|làm|thực hiện|trích|xử lý|dò|nhìn|điều tra|tóm tắt|sắp xếp|"
+  + `bổ sung|xây dựng|thiết kế|vẽ|ghi|lưu|đi sâu)${END}(?! (?:thấy|được|ra|xong)${END})`;
+const HOW = "(?:(?:sẽ|đang|cần|phải|muốn|xin|sắp|định|cùng|cũng|tiếp tục|tiến hành|lần lượt|nhanh chóng|nhanh|"
+  + "đồng thời|trực tiếp|song song|giờ|ngay|đi|thử) )";
+// Chữ nối đứng trước: "Trước hết, mình…", "Để có số mới nhất, mình…".
+const THEN = "(?:trước (?:hết|tiên)|đầu tiên|tiếp (?:theo|đến|tục)|sau đó|bây giờ|giờ|hiện tại|rồi|nên|vậy|"
+  + "vì (?:vậy|thế)|do đó|cuối cùng|ngoài ra|đồng thời|song song)";
+const ASIDE = "(?:(?:được rồi|ok|okay|dạ|vâng|tốt|tuyệt vời|chắc chắn rồi|(?:để|nhằm|theo|dựa|với|sau khi|trước khi) "
+  + `[^,]{1,120}|${THEN})(?:[,:!.] ?| ))`;
+const MINE = `(?:${ME} ${HOW}{1,4}${DO}|để ${ME} ${HOW}{0,3}${DO})`;
+const VI = new RegExp(`^${ASIDE}{0,3}(?:${MINE}|đang ${DO})|^${ASIDE}{0,2}${THEN},? ${ME} ${DO}|`
+  + `^${ME} (?!đã ).*[,;] ?(?:${THEN},? ){0,2}${MINE}|[,;] ?${THEN},? ${MINE}`);
+const WORK = "(?:search|look|check|read(?!y)|find|fetch|open|gather|collect|analy|review|compar|verify|explor|"
+  + "brows|us(?:e|ing)\\b|start|begin|try|run|see\\b|scan|pull|query|examin|inspect|load|writ|creat|build|draft|"
+  + "prepar|compil|summari|get|tak|visit|access|dig|continu|proceed|investigat|research|retriev|calculat|consult|"
+  + "cross|doubl|go(?:ing)? through|put(?:ting)? together)(?!ing forward)";
+const I_DO = "(?:(?:i'll|i will|i'm|i am|i need to|i should|i want to|i'd like to|let me|let's|we'll|we will|"
+  + `we need to) (?:(?:going to|now|first|also|then|next|just|quickly|be|need to|start by) ){0,3}${WORK})`;
+const EN_THEN = "(?:first(?: of all)?|now|next|then|so|and|finally|also|okay|ok|sure|great|alright|(?:to|based on|"
+  + "before|after|since) [^,]{1,120})";
+const EN = new RegExp(`^(?:${EN_THEN}[,:!.]? ){0,3}(?:${I_DO})|^(?:first|now|next|then),? i ${WORK}|`
+  + `^i .*[,;] ?(?:${EN_THEN},? ){0,2}${I_DO}|[,;] ?(?:so|now|next|then),? ${I_DO}`);
+// Việc hẹn cho lúc khác hay chờ người đọc là nội dung của kết quả: "Mình sẽ kiểm tra lại vào sáng mai".
+const LATER = new RegExp("(?:vào|lúc|từ) (?:\\d{1,2} ?(?:h|:|giờ)|[^,.]{0,20}(?:mai|sau|tới)"
+  + `${END})|lần (?:sau|tới)${END}|khi có |(?:khi|nếu) (?:bạn|anh|chị) |mỗi (?:khi|ngày|sáng|tối|tuần|giờ)${END}|`
+  + "\\b(?:tomorrow|next (?:week|month|time|run)|every (?:day|morning|week|hour)|when you|if you)\\b");
+const HELLO = new RegExp("^(?:(?:xin )?chào|dạ|vâng|được rồi|chắc chắn|tất nhiên|tuyệt vời|hi|hello|hey|sure|ok|okay|"
+  + "of course|great)(?=[\\s,.!…]|$)");
+const narrates = (s: string) => (VI.test(s) || EN.test(s)) && !LATER.test(s);
+// Hết câu, trừ dấu chấm của số thứ tự đầu dòng và của chữ viết tắt.
+const STOP = /[.!?…]+[*_)"”]*(?=\s|$)/g;
+const SHORT = /^\s*\d+$|(?:^|\s)(?:tp|ths|ts|pgs|gs|bs|mr|mrs|dr|vs|v\.v|e\.g|i\.e|no)$/i;
+// Lời kể là vài câu ngắn: dòng dài hơn nữa (dữ liệu dán thẳng) chỉ xét chừng này chữ.
+const LINE = 2000;
+
+/** Lời kể của model dẫn đầu một kết quả dài tới đâu (số ký tự), 0 khi không có. Dừng ở câu đầu tiên không phải lời
+ *  kể, ở tiêu đề, bảng, khối mã hay artifact. Cả bài chỉ có lời kể thì cũng là 0: đó là tất cả những gì có để đọc. */
+export function leadEnd(text: string): number {
+  let end = 0, at = 0;
+  scan: for (const row of text.split("\n")) {
+    const from = at, raw = row.slice(0, LINE);
+    at += row.length + 1;
+    if (!raw.trim()) continue;
+    if (/^\s*(?:#{1,6}\s|[|<]|```|~~~|(?:[-*_=]\s*){3,}$)/.test(raw)) break;
+    const stops = [...raw.matchAll(STOP)].filter((m) => !SHORT.test(raw.slice(Math.max(0, m.index - 12), m.index)))
+      .map((m) => m.index + m[0].length);
+    let a = 0;
+    for (const b of [...stops, raw.length]) {
+      const s = plain(raw.slice(a, b)).normalize("NFC").toLowerCase().replace(/’/g, "'");
+      if (!s) continue;
+      if (narrates(s)) end = b >= row.trimEnd().length ? at : from + b;
+      else if (s.length > 40 || !HELLO.test(s)) break scan;
+      a = b;
+    }
+  }
+  return end && lineOf(text.slice(end), 160) ? Math.min(end, text.length) : 0;
+}
+
+/** Câu đầu của kết quả, sau lời kể của model. */
+export const firstLine = (text: string, max = 160) => lineOf(text.slice(leadEnd(text)), max);
+
+function lineOf(text: string, max: number): string {
   const body = text.replace(/<artifact[\s\S]*?(?:<\/artifact>|$)/g, "\n")
     .replace(/^(```|~~~)[\s\S]*?(?:^\1.*$|$(?![\s\S]))/gm, "");
   let head = "", intro = "";

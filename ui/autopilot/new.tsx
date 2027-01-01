@@ -71,7 +71,6 @@ function useNew({ say, onMade }: NewProps) {
   const save = async (run: boolean) => {
     if (!now || busy) return;
     const { d } = now;
-    if (lacksTime(d)) { say(tr("Hãy chọn ngày và giờ chạy.")); return; }
     setBusy(run ? "run" : "save");
     try {
       const { task } = await api<{ task: Task }>("POST", "/api/tasks", draftBody(d));
@@ -135,7 +134,18 @@ function Writer({ s, focus }: { s: State; focus?: boolean }) {
 function PlanPane({ s, now, say, onClose }: { s: State; now: Doing; say: NewProps["say"]; onClose?: () => void }) {
   const [open, setOpen] = useState<Part | null>(now.d.title && now.d.prompt ? null : "prompt");
   const { d } = now, set = (x: Partial<JobDraft>) => s.setNow({ ...now, kept: false, d: { ...d, ...x } });
-  const lack = !d.title.trim() || !d.prompt.trim(), off = !!s.busy || lack;
+  const off = !!s.busy;
+  // Thiếu gì thì bấm vẫn được: nói thiếu gì và đưa con trỏ tới đúng ô, thay vì để nút xám không rõ vì sao.
+  const make = (run: boolean, at: HTMLElement) => {
+    const part: Part | null = !d.prompt.trim() ? "prompt" : lacksTime(d) ? "when" : null;
+    if (d.title.trim() && !part) { void s.save(run); return; }
+    const pane = at.closest(".au-pane"), to = (q: string) => pane?.querySelector<HTMLElement>(q)?.focus();
+    if (!d.title.trim()) { say(tr("Hãy đặt tên cho việc.")); to(".auj-ttl"); return; }
+    say(tr(part === "when" ? "Hãy chọn ngày và giờ chạy." : "Hãy viết việc cần làm."));
+    setOpen(part);
+    // Ô của mục vừa mở chỉ có sau lần vẽ kế tiếp.
+    requestAnimationFrame(() => to(".auj-row.open :is(textarea,input)"));
+  };
   const again = d.kind !== "once" && d.kind !== "at";
   return <Pane onClose={onClose}
     title={<Title value={d.title} onChange={(title) => set({ title })} placeholder={tr("Việc chưa đặt tên")} />}
@@ -145,10 +155,10 @@ function PlanPane({ s, now, say, onClose }: { s: State; now: Doing; say: NewProp
         : "Chưa chạy gì cả. Chỗ nào chưa đúng ý, bấm vào để sửa.")}
     foot={<>
       <button type="button" className="btn dark" disabled={off} aria-busy={s.busy === "save"}
-        onClick={() => void s.save(false)}>{s.busy === "save" && <Spinner className="art-spin sm" />}
+        onClick={(e) => make(false, e.currentTarget)}>{s.busy === "save" && <Spinner className="art-spin sm" />}
         {d.kind === "once" ? tr("Chạy ngay") : d.kind === "at" ? trc("Hẹn giờ", "autopilot") : tr("Lên lịch")}</button>
       {again && <button type="button" className="btn" disabled={off} aria-busy={s.busy === "run"}
-        onClick={() => void s.save(true)}>
+        onClick={(e) => make(true, e.currentTarget)}>
         {s.busy === "run" ? <Spinner className="art-spin sm" /> : <I.Play size={14} />}{tr("Tạo và chạy thử")}</button>}
       <span className="au-gap" />
       <button type="button" className="btn ghost" disabled={!!s.busy} onClick={s.drop}>

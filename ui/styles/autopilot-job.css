@@ -55,6 +55,7 @@
 .auj-trust>button>svg:last-child,.auj-row>button>svg{flex:none;color:var(--ds-faint);
   transition:transform var(--sy-dur-2) var(--sy-ease-out)}
 .auj-trust.open>button>svg:last-child,.auj-row.open>button>svg{transform:rotate(180deg)}
+.auj-told{padding:0 0 12px;color:var(--ds-ink-2)}
 .auj-steps{margin:0;padding:2px 0 10px;list-style:none}
 .auj-steps.live{padding-top:8px;border-top:1px solid var(--ds-line)}
 .auj-steps li{display:grid;grid-template-columns:52px 26px minmax(0,1fr);align-items:start;padding:6px 0;
