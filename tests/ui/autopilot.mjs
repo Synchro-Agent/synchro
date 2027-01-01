@@ -19,6 +19,10 @@ const SHOTS = process.env.SHOTS ?? path.join(os.tmpdir(), "synchro-ui", "autopil
 const TITLE = "Bản tin đầu tháng (thử Autopilot)";
 const RUN_TITLE = "Câu chào (thử kết quả Autopilot)";
 const HCM = "Asia/Ho_Chi_Minh";
+// Ngày chạy luôn cách hôm nay hơn một tuần: trang ghi lần tới bằng ngày tháng, không thành "09:00" hay "ngày mai" khi
+// bài này chạy đúng ngày hẹn. Không quá 28 để tháng nào cũng có.
+const vnDay = (t) => Number(new Date(t).toLocaleString("en-US", { timeZone: HCM, day: "numeric" }));
+const DUE = Math.min(28, vnDay(Date.now() + 10 * 86_400_000)), CRON = `0 9 ${DUE} * *`;
 let pass = 0, fail = 0;
 const ok = (c, n, x = "") => {
   c ? pass++ : fail++;
@@ -105,7 +109,7 @@ async function editAndPlan() {
   ok(await until(`/Đã lưu, dùng từ lần chạy tới/.test(${toast})`, 8000), "sửa yêu cầu, lịch giữ nguyên: lưu được",
     await ev(toast));
   const saved = ((await api("/api/tasks")).tasks ?? []).find((x) => x.title === TITLE);
-  ok(/kèm nguồn/.test(saved?.prompt ?? "") && saved?.schedule.cron === "0 9 1 * *", "máy chủ có yêu cầu mới", saved);
+  ok(/kèm nguồn/.test(saved?.prompt ?? "") && saved?.schedule.cron === CRON, "máy chủ có yêu cầu mới", saved);
 
   await ev(`(() => { window.__plan = null; const f = window.fetch;
     window.fetch = (u, o) => { if (String(u).includes("/api/tasks/plan")) window.__plan = o?.body ?? null;
@@ -242,13 +246,13 @@ try {
         ok(await until(`/mỗi giờ một lần/.test(${toast})`, 8000) && (await ev(`!!document.querySelector(".auj-sheet")`)),
           "cron chạy mỗi phút bị từ chối, tờ việc vẫn mở", await ev(toast));
         await part(1);
-        await fill(cron, "0 9 1 * *");
+        await fill(cron, CRON);
         await click(mail, "Gửi thêm email");
         await click(inRead(".au-df .btn", "Lên lịch"), "Lên lịch");
         ok(await until(`!!document.querySelector(".auj-hist")`, 8000), "lưu cron hợp lệ: mở luôn việc vừa tạo");
         const saved = ((await api("/api/tasks")).tasks ?? []).find((x) => x.title === TITLE);
         const s = saved?.schedule;
-        ok(s?.kind === "cron" && s.cron === "0 9 1 * *" && s.tz === HCM && saved.email === true,
+        ok(s?.kind === "cron" && s.cron === CRON && s.tz === HCM && saved.email === true,
           "máy chủ lưu đúng lịch, múi giờ và email", saved);
         first = false;
       } else {
@@ -261,7 +265,7 @@ try {
       // Dòng dùng content-visibility: chữ chỉ đọc được sau lần vẽ đầu tiên của nó.
       await until(`(${jobText}) !== ""`, 5000);
       const line = await ev(jobText);
-      ok(/Ngày 1 hằng tháng lúc 09:00/.test(line) && /09:00 (01\/\d\d|ngày mai|còn )/.test(line),
+      ok(line.includes(`Ngày ${DUE} hằng tháng lúc 09:00`) && line.includes(`09:00 ${String(DUE).padStart(2, "0")}/`),
         `${tag}: dòng việc ghi lịch và lần tới 09:00 theo múi giờ của việc (máy ở New York)`, line);
       await shot(`${tag}-3-viec`);
       await click(job, "mở việc");

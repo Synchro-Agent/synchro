@@ -66,7 +66,7 @@ try {
   await t.key("Enter", 13);
   let r = await next(1);
   const id2 = [...S.files].find(([, f]) => String(f.data) === "bản khác hẳn")?.[0];
-  ok(id2 && s(r.body.messages).includes(`<file name=\\"${other}\\">`), "gửi: tệp của nháp sau khi tải lại vẫn tới model",
+  ok(id2 && s(r.body.messages).includes(`"type":"file_ref","id":"${id2}","name":"${other}"`), "gửi: tệp của nháp sau khi tải lại vẫn tới model",
     { other, body: r.body.messages });
   ok(await shows(""), "gửi xong: ô trống", await seen());
   r.write("Xong.");

@@ -1,5 +1,3 @@
-import type { Feat } from "../types/speech";
-
 // Định dạng thuần của Speech (không React, không từ điển): ui/speech/client.ts gọi kèm ngôn ngữ giao diện; kiểm thử chạy thẳng không cần trình duyệt.
 
 /** Thời lượng “m:ss” (hoặc “h:mm:ss”), làm tròn tới giây. */
@@ -27,6 +25,11 @@ export function itemTitleKey(it: { kind: string; meta: Record<string, unknown> }
   if (it.kind === "music" && m.video) return ["Nhạc cho {name}", { name: String(m.video) }];
   return null;
 }
+/** "MP3 44,1 kHz · 128 kbps", "PCM 48 kHz (dữ liệu thô)": danh mục viết theo tiếng Việt, đổi dấu thập phân và phần trong
+ *  ngoặc theo ngôn ngữ giao diện. */
+export const formatLabelOf = (label: string, loc: string, tr: (s: string) => string) => label
+  .replace(/(\d+),(\d+)/, (_, a, b) => Number(`${a}.${b}`).toLocaleString(loc))
+  .replace(/\((.+)\)$/, (_, w: string) => `(${tr(w)})`);
 /** Lời báo khi không mở được micro, theo tên lỗi của trình duyệt (DOMException.name), kèm cách cho phép micro. */
 export function micErrorOf(name: string): string {
   if (name === "NotFoundError" || name === "OverconstrainedError") return "Không tìm thấy micro trên máy này. Cắm micro hoặc tai nghe có micro rồi thử lại.";
@@ -34,16 +37,4 @@ export function micErrorOf(name: string): string {
   if (name === "TimeoutError") return "Trình duyệt chưa cho phép micro. Bấm Cho phép khi trình duyệt hỏi, hoặc bật micro cho trang này trong phần cài đặt trang web, rồi thử lại.";
   if (name === "NoMic") return "Trình duyệt này không cho trang dùng micro. Hãy mở Synchro bằng Chrome, Edge, Safari hoặc Firefox bản mới (qua https).";
   return "Trình duyệt đang chặn micro. Bấm biểu tượng ổ khóa hoặc micro cạnh thanh địa chỉ, chọn Cho phép micro cho trang này, rồi thử lại.";
-}
-/** (Ở đây, không ở data.ts: client.ts nạp tệp này trong phần tải đầu, data.ts thì không.) Các cách tạo giọng, đúng thứ tự thẻ trên trang Tạo giọng: hướng dẫn “là gì” chỉ kể những cách gói đang có (thẻ nào ẩn thì câu không nhắc tới). */
-export const CREATE_WAYS: [Feat, string][] = [["ivc", "nhân bản nhanh từ vài phút ghi âm"], ["pvc", "nhân bản chuyên sâu giống thật nhất"], ["design", "thiết kế giọng từ một câu mô tả"], ["remix", "remix một giọng sẵn có"]];
-
-/** Đoạn “là gì” của hướng dẫn Tạo giọng chỉ kể những cách tạo giọng gói đang có, khớp số thẻ trên trang (gói Starter không có nhân bản chuyên sâu:
- *  ba cách, không phải bốn — G6.5). Chưa biết gói hoặc có đủ bốn cách: giữ câu gốc full. tr / tf: hàm dịch của nơi gọi. */
-export function createWhatOf(has: ((f: Feat) => boolean) | null, full: string, tr: (s: string) => string, tf: (k: string, v: Record<string, string | number>) => string) {
-  const ways = has ? CREATE_WAYS.filter(([f]) => has(f)).map(([, w]) => tr(w)) : [];
-  if (!ways.length || ways.length === CREATE_WAYS.length) return full;
-  if (ways.length === 1) return tf("Tạo giọng của riêng bạn bằng cách {list}.", { list: ways[0] });
-  const list = tf("{a} hoặc {b}", { a: ways.slice(0, -1).join(", "), b: ways[ways.length - 1] });
-  return ways.length === 2 ? tf("Tạo giọng của riêng bạn theo hai cách: {list}.", { list }) : tf("Tạo giọng của riêng bạn theo ba cách: {list}.", { list });
 }

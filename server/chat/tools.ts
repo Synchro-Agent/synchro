@@ -36,7 +36,8 @@ import { foldFix, foldPatches } from "../../shared/turnfold";
 import { typedText } from "../router";
 import { recordPluginUse } from "../plugins";
 import { markConvUntrusted, markDeskTaint } from "../convtrust";
-import { execRun, LANGS, queueNote, queueReporter, runner, RUN_LIMITS, type Lang, type RecalcReport, type RunOutput } from "../coderun";
+import { execRun, keptInputs, LANGS, queueNote, queueReporter, runner, RUN_LIMITS, type Lang, type RecalcReport,
+  type RunOutput } from "../coderun";
 import { plainSummary, runBlocks } from "../../shared/runtext";
 import { markGenFailed, OUTPUT_QUOTA_MB, outputByName, outputRoom, outputsFull, readOutput, removeOutput, replaceOutput, saveOutputs, type OutFile } from "../outputs";
 import { mergeOuts, previewNote, previewOf } from "../runpreview";
@@ -90,7 +91,7 @@ import { sendRule, type TaskCtx } from "../tasks";
 import type { HeldCall } from "../../shared/sendcard";
 import { answer as answerAsk, siteOf, siteRule } from "../approvals";
 import { callArgs, compactSchema, rankTools, resolveTool } from "../connproxy";
-import { INPUTS_MAX, runInputs } from "../runinputs";
+import { runInputs, type Inputs } from "../runinputs";
 import { browserTargetOf, chatFiles, describeBrowser, isBrowserTool, releaseBrowser, runBrowserTool, type BrowserCtx } from "../browsertools";
 import { deskLabel, runDesktopTool, type DeskTurn } from "../desktop/turn";
 import { withCacheMark, lastUserText } from "./prompt";
@@ -381,7 +382,8 @@ function noteSkipped(x: Exec, list: string[]) {
     if (!x.outs.some((o) => o.skipped && o.name === name)) x.outs.push({ id: `skip-${name}`, name, size: Number(mb ?? 0) * 1048576, mime: "", skipped: true });
   }
 }
-const inputsNote = (i: { names: string[]; over: string[] }) => (i.names.length || i.over.length ? `\n<inputs>\n${i.names.length ? `Bản gốc tệp của đoạn chat vừa chép vào inputs/: ${i.names.join(", ")}.` : ""}${i.over.length ? ` Quá lớn nên không chép được (tổng ${INPUTS_MAX / 1048576} MB một lần chạy): ${i.over.join(", ")}; phải nói rõ với người dùng nếu cần tới các tệp này.` : ""}\n</inputs>` : "");
+const inputsNote = (i: Pick<Inputs, "names" | "over" | "max">) =>
+  (i.names.length || i.over.length ? `\n<inputs>\n${i.names.length ? `Bản gốc tệp của đoạn chat đã có trong inputs/: ${i.names.join(", ")}.` : ""}${i.over.length ? ` Quá lớn nên không chép được (tổng ${i.max / 1048576} MB một lần chạy): ${i.over.join(", ")}; phải nói rõ với người dùng nếu cần tới các tệp này.` : ""}\n</inputs>` : "");
 async function runCode(x: Exec, input: Record<string, unknown>): Promise<Run> {
   const lang = (typeof input.language === "string" && input.language in LANGS ? input.language : "python") as Lang;
   const used = { kind: "code" as const, name: lang };
@@ -397,7 +399,8 @@ async function runCode(x: Exec, input: Record<string, unknown>): Promise<Run> {
     const cap = pictureRunCap(code, x.build);
     const timeout = cap === null ? asked : Math.min(asked ?? cap, cap);
     // Tệp người dùng gửi và ảnh đã tạo nằm ở inputs/. Chỉ máy giữ thư mục giữa các lần chạy mới không phải chép lại trong lượt này (E2B mỗi lần một máy mới).
-    const inp = await runInputs(x.uid, x.msgs, x.madeImgs ?? [], keep && runner() !== "e2b" ? (x.inputsSent ??= new Set()) : undefined);
+    const inp = await runInputs(x.uid, x.msgs, x.madeImgs ?? [], keep && runner() !== "e2b" ? (x.inputsSent ??= new Set()) : undefined,
+      keep && runner() !== "e2b" ? () => keptInputs(x.uid, keep, runSignal()) : undefined);
     // Phải xếp hàng (máy chủ bận, thiếu RAM, đang dựng video khác): người dùng thấy vị trí trong hàng ở dòng tiến trình NGAY TRONG LÚC chờ (dịch vụ
     // workspace gửi từng lần vị trí đổi, W23-4). AsyncResource.bind: lời gọi tới từ sự kiện của kết nối HTTP vẫn ghi vào đúng lượt (progress dùng AsyncLocalStorage).
     const waitLine = queueReporter(AsyncResource.bind((t: string) => { progress("note", t); }));

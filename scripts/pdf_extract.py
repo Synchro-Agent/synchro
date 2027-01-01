@@ -3,7 +3,7 @@ Dùng: python pdf_extract.py <file.pdf> <maxPages> <scale> <textPages> <imgDir> 
 maxPages: số trang render ảnh; textPages: số trang lấy chữ (mặc định bằng maxPages); imgDir: thư mục ghi ảnh trang (page_<i>.jpg),
 stdout chỉ trả tên tệp ảnh — KHÔNG nhét base64 vào ống, để ống luôn nhỏ (ảnh nặng ghi ra đĩa tạm, phía gọi đọc lại rồi xoá).
 Tệp hỏng hoặc có mật khẩu: {"bad": "lý do"}, không phải lỗi của máy chủ."""
-import sys, os, json, resource
+import sys, os, json, resource, time
 
 # Trần bộ nhớ (địa chỉ ảo) cho tiến trình đọc tệp: PDF độc hại / khổng lồ chỉ làm chết tiến trình này, không ngốn hết RAM máy chủ web.
 # Mặc định rộng rãi để PDF bình thường không hỏng; chỉnh bằng PDF_RLIMIT_MB. Hệ không hỗ trợ (Windows) hoặc đặt lỗi thì bỏ qua.
@@ -24,6 +24,9 @@ import pypdfium2 as pdfium
 path, max_pages, scale = sys.argv[1], int(sys.argv[2]), float(sys.argv[3])
 text_pages = int(sys.argv[4]) if len(sys.argv) > 4 else max_pages
 img_dir = sys.argv[5] if len(sys.argv) > 5 else None
+# Phía gọi dừng tiến trình ở giây 120: PDF rất nặng thì trả phần đã đọc được, thay vì mất cả lần đọc.
+_text_until = time.monotonic() + float(os.environ.get("PDF_TEXT_SECONDS", "70"))
+_all_until = _text_until + 30
 texts = []
 total = None
 why = ""
@@ -31,10 +34,14 @@ try:
     with pdfplumber.open(path) as pdf:
         total = len(pdf.pages)
         for pg in pdf.pages[:text_pages]:
+            if time.monotonic() > _text_until:
+                break
             try:
                 texts.append(pg.extract_text() or "")
             except Exception:
                 texts.append("")
+            # pdfplumber giữ mọi chữ, nét và ảnh của các trang đã đọc: PDF nhiều hình ăn hết trần bộ nhớ.
+            pg.close()
 except Exception as e:
     why = str(e) or type(e).__name__
 imgs = []
@@ -43,6 +50,8 @@ try:
     if total is None:
         total = len(doc)
     for i in range(min(total, max_pages)):
+        if time.monotonic() > _all_until:
+            break
         im = doc[i].render(scale=scale).to_pil().convert("RGB")
         buf = io.BytesIO()
         im.save(buf, "JPEG", quality=72)

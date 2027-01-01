@@ -66,7 +66,7 @@ try {
   let n = S.runs.length;
   await t.send("Gửi tệp chung");
   let r = await next(n);
-  ok(s(r.body.messages).includes(`<file name=\\"chung.txt\\">`) && !r.body.rejected?.length,
+  ok(/"type":"file_ref","id":"f\d+","name":"chung\.txt"/.test(s(r.body.messages)) && !r.body.rejected?.length,
     "gửi từ Alpha: tệp tới model", { m: r.body.messages, x: r.body.rejected });
   r.done();
   await t.busy(false);
@@ -84,7 +84,8 @@ try {
   for (const u of S.uploads.splice(0)) u.go();
   S.holdUploads = false;
   r = await next(n);
-  ok(r && s(r.body.messages).includes(`<file name=\\"sau.txt\\">`), "tin đã gửi còn chờ tệp: tệp vẫn tới model",
+  ok(r && /"type":"file_ref","id":"f\d+","name":"sau\.txt"/.test(s(r.body.messages)),
+    "tin đã gửi còn chờ tệp: tệp vẫn tới model",
     r?.body);
   r?.done();
 

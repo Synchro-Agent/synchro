@@ -46,7 +46,7 @@ export type FolderScan = FolderChip & {
   at: number;
   error?: string;
 };
-// bytes: tệp ≤ 30 MB (đưa vào luồng đính kèm sẵn có). ref: tệp lớn hơn, model đọc dần qua fs_read (cấp quyền chỉ đọc).
+// bytes: tệp ≤ 100 MB (đưa vào luồng đính kèm sẵn có). ref: tệp lớn hơn, model đọc dần qua fs_read (cấp quyền chỉ đọc).
 export type PickedFile = { name: string; mime: string; size: number; bytes?: ArrayBuffer; ref?: string };
 // chat: khóa đoạn chat (hay khóa nháp "new:…") mà thư mục trong folder đã được cấp theo; đoạn chat mới tạo xong thì web
 // gọi rebindChat(chat, id thật) để quyền đi theo.

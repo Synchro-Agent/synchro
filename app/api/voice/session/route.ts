@@ -8,9 +8,8 @@ import { topRule } from "../../../../server/brain";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-// Khóa ElevenLabs lấy từ Cài đặt → Providers (hoặc ELEVENLABS_API_KEY). Model mặc định: Eleven Realtime v1 Max (giọng tự nhiên nhất, suy luận tốt,
-// 90+ ngôn ngữ, tự nhận ngôn ngữ người nói). Cố định ở máy chủ, người dùng không tự chọn.
-const MODEL = "eleven_realtime_v1_max";
+// Khóa ElevenLabs lấy từ Cài đặt → Providers (hoặc ELEVENLABS_API_KEY). Model trò chuyện là mặc định của danh mục tự
+// theo dõi: hãng ra bản mới thì dùng bản mới, người dùng không tự chọn ở đây.
 const VOICE = process.env.ELEVENLABS_VOICE_MODE_VOICE || "";
 
 const INSTRUCTIONS = `Bạn là Synchro, trợ lý trò chuyện bằng giọng nói. Luôn trả lời bằng đúng ngôn ngữ người dùng vừa nói (họ nói tiếng Việt thì trả lời tiếng Việt, nói tiếng Anh thì trả lời tiếng Anh, đổi ngôn ngữ thì đổi theo).
@@ -48,8 +47,10 @@ export const POST = handle(async (req: Request) => {
   if (p?.connected && (!p.realtime || !p.features.agent) && !p.perms.tts && !p.perms.stt) return Response.json({ fallback: true, cascade: true });
   try {
     // Không đặt ngôn ngữ: Eleven Realtime tự nhận ngôn ngữ người nói và trả lời đúng ngôn ngữ đó.
-    const s = await mintRealtime({ model: MODEL, voice, instructions: [topRule(c.user.id), INSTRUCTIONS + DELEGATE, userContext(c.user, { memory: true })].filter(Boolean).join("\n\n"), eagerness: "medium", maxSeconds: 900, tools: TOOLS });
-    const hold = openHold(c.user.id, "call");
+    const s = await mintRealtime({ voice, instructions: [topRule(c.user.id), INSTRUCTIONS + DELEGATE,
+      userContext(c.user, { memory: true })].filter(Boolean).join("\n\n"), eagerness: "medium", maxSeconds: 900,
+      tools: TOOLS });
+    const hold = openHold(c.user.id, "call", s.model);
     return Response.json({ value: s.value, expiresAt: s.expiresAt, model: s.model, url: s.url, tools: s.tools, hold });
   } catch (e) {
     const err = e as SpeechErr;

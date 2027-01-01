@@ -374,6 +374,8 @@ nhật).
 - Khi dừng vì vượt hạn mức hoặc đĩa sắp đầy, dịch vụ xóa thêm bộ nhớ đệm của workspace đó (`.cache`, `.npm/_cacache`, thư mục giữ lại giữa các lần chạy). Không đụng tệp của người dùng.
 - Đây là kiểm tra định kỳ, không phải hạn mức của hệ thống tệp: một lệnh `dd` nhanh vẫn ghi được vài GB trong một phút. Muốn chặn cứng cần đặt `/srv/synchro-ws` trên phân vùng riêng có project quota (XFS / ext4).
 - Tệp tải lên: 2 GB mỗi tài khoản (`SYNCHRO_UPLOAD_QUOTA_MB`), 300 tệp mỗi giờ; đĩa dưới 2 GB trống (`SYNCHRO_MIN_FREE_MB`) thì từ chối tệp mới. Người dùng tự xóa tệp ở Cài đặt → Quyền riêng tư.
+- Tệp trên 8 MB (tối đa 100 MB) gửi theo khúc vào `.cache/uploads/<mã phiên>/`, ghép xong thì chuyển sang `.cache/files`. Phiên bỏ dở
+  tự xóa sau 2 giờ (10 phút nếu chưa có khúc nào), không nằm trong bản sao lưu. Mỗi yêu cầu không quá 8 MB nên giữ nguyên trần 40 MB của nginx.
 - Tệp do code tạo: 5 GB mỗi tài khoản (`SYNCHRO_OUTPUT_QUOTA_MB`), vượt thì từ chối tệp mới và báo trong tin nhắn, không xóa tệp cũ; đĩa dưới mức trên thì không lưu tệp mới và báo cho model. Tệp quá 30 ngày được dọn mỗi ngày.
 
 ## Đọc tệp đặc biệt (HEIC, Office cũ, OCR)
@@ -420,6 +422,9 @@ ngay, cũ hơn 1 phút thì đo lại ở nền: vừa cài xong, bấm Làm m�
 ## Giới hạn và theo dõi khác
 
 - Giọng nói (khóa ElevenLabs dùng chung): có trần credit mỗi ngày cho tài khoản đã xác minh, chưa xác minh và cả máy chủ, sửa ở Cài đặt → Quản trị (`speechBudget`), quản trị viên không tính. Hết trần thì dùng giọng của trình duyệt.
+- Speech tự theo ElevenLabs: máy chủ đọc model của tài khoản mỗi 2 giờ và ba nguồn công khai (mô tả API, trang model, mô tả kênh chép trực tiếp) thưa hơn, rồi tự thêm model, giọng, định dạng, thông số và công cụ mới; thứ đã ngừng thì đổi sang bản kế và báo người dùng một dòng. Xem ở Speech → Có gì mới (quản trị viên): nguồn nào hỏng, đổi gì, nút Kiểm tra ngay, ghim model mặc định, chặn model. Một nguồn hỏng thì danh mục cũ vẫn dùng.
+- Công cụ mới ElevenLabs vừa thêm chỉ quản trị viên thấy; thử xong thì bấm mở cho mọi người. Chưa rõ giá thì mỗi lần chạy giữ trước 3.000 credit rồi tính lại. Công cụ trả kết quả ở máy chủ khác (như Lipsync) chỉ liệt kê, chưa chạy được.
+- Nhật ký: `[speech-follow] <nguồn>: … giữ bản cũ` là một lần đọc hỏng, tự thử lại; `ElevenLabs từ chối …` là thứ vừa bị tạm ngừng dùng (24 giờ, vì gói thì tới khi đổi gói, nhiều nhất 7 ngày). Tắt hẳn: `SYNCHRO_SPEECH_FOLLOW=0`.
 - Chủ của giọng riêng (`speech_voice_owner`): giọng tạo trên Synchro tự có chủ; giọng cũ gán một lần theo lịch sử dùng, không suy được thì thành viên vẫn thấy cho tới khi quản trị viên bấm "Chưa có chủ" trên thẻ giọng để gán email hoặc nhập `shared`. Xóa tài khoản thì xóa giọng người đó tạo trên ElevenLabs; lỗi thì giữ dòng `*purge` và thử lại mỗi giờ, nhật ký có dòng `[speech] chưa xóa được giọng`. Giọng chỉ suy từ lịch sử không tự xóa: hiện "Không còn chủ", quản trị viên tự xem rồi xóa hoặc gán.
 - CSP script chạy thử (`Content-Security-Policy-Report-Only` trong `next.config.ts`): chỉ báo vào trang Sức khỏe hệ thống, chưa chặn. Báo cáo sạch một thời gian thì chuyển thành chặn thật.
 - Người dùng tải được mọi dữ liệu máy chủ giữ của họ ở Cài đặt → Quyền riêng tư (`/api/auth/account/export`).

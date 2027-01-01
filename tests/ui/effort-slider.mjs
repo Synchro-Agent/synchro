@@ -3,6 +3,7 @@
 // - Kéo bằng chuột và ngón tay: núm bám con trỏ, chữ đổi theo, ra ngoài menu vẫn kéo, thả ra mới lưu và chỉ một lần.
 // - Bấm rãnh, bấm tên mức, bàn phím; mức bị quản trị viên khóa không chọn được.
 // - Mức theo từng hãng và từng model; đổi model giữ mức gần nhất; model không có mức thì nói một dòng.
+// - Rê chéo từ tên hãng sang danh sách model của nó: không đổi hãng giữa đường; rê dọc thì đổi ngay.
 // - Luôn có mặt: cửa sổ thấp thì danh sách hãng cuộn, thanh vẫn thấy trọn; không tràn, không đè chữ ở mọi khổ.
 // Chạy tay: node tests/ui/effort-slider.mjs   SHOTS=<thư mục>: giữ ảnh.   FILM=<tệp mp4>: quay một lần kéo.
 import fs from "node:fs";
@@ -116,7 +117,7 @@ const open = async (model, o = {}) => {
     window.show(${JSON.stringify(model)}, ${JSON.stringify(models)}, ${JSON.stringify(o.view ?? {})})`);
   await sleep(150);
   await t.ev(`window.writes = []; document.querySelector(".model-btn").click()`);
-  await t.until(`document.querySelector(".model-menu:not(.out) :is(.et,.eff-n)")`, 8000);
+  await t.until(`!!document.querySelector(".model-menu:not(.out) :is(.et,.eff-n)")`, 8000);
   await sleep(450);
   return read();
 };
@@ -268,6 +269,86 @@ try {
   await t.size(1440, 380);
   s = await open("sub-claude/opus");
   ok(await t.ev(`(() => { const l = document.querySelector(".mm-list"); return l.scrollHeight > l.clientHeight + 4; })()`), "cửa sổ thấp: danh sách hãng cuộn");
+  await shut();
+
+  console.log("7. Rê chéo sang danh sách model");
+  const SUB = `document.querySelector(".model-sub:not(.out)")`;
+  const many = Array.from({ length: 12 }, (_, i) => m(`sub-claude/x${i}`, `Model thử ${i + 1}`));
+  const spot = (e, fx = 0.5, fy = 0.5) => t.ev(`(() => { const r = ${e}.getBoundingClientRect();
+    return [r.x + r.width * ${fx}, r.y + r.height * ${fy}]; })()`);
+  const prov = (i) => `document.querySelectorAll(".mprov")[${i}]`;
+  const shown = () => t.ev(`[...document.querySelectorAll(".mprov")].findIndex((e) => e.ariaExpanded === "true")`);
+  const glide = async (a, b, ms, each) => {
+    const n = Math.max(2, Math.round(ms / 16));
+    for (let i = 1; i <= n; i++) {
+      await t.hover(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n);
+      await sleep(12); await each?.();
+    }
+  };
+  for (const [w, side] of [[1440, "phải"], [1100, "trái"]]) {
+    await t.size(w, 900);
+    models = { ...models, providers: [{ ...PROVIDERS[0], models: many }, ...PROVIDERS.slice(1)] };
+    for (const ms of [120, 450, 1100]) {
+      await t.hover(5, 5);
+      await open("auto");
+      const from = await spot(prov(0), side === "phải" ? 0.25 : 0.75);
+      await t.hover(...from); await sleep(300);
+      if (await t.ev(`!!${SUB}?.querySelector(".mall")`)) {
+        await t.ev(`${SUB}.querySelector(".mall").click()`); await sleep(300);
+      }
+      const r = await t.ev(`(() => { const r = ${SUB}.getBoundingClientRect();
+        return [r.left, r.right, r.bottom]; })()`);
+      const to = [side === "phải" ? r[0] + 30 : r[1] - 30, Math.min(r[2] - 30, from[1] + 170)], saw = new Set();
+      await glide(from, to, ms, async () => saw.add(await shown()));
+      await sleep(350); saw.add(await shown());
+      ok([...saw].join() === "0" && await t.ev(`!!document.elementFromPoint(${to}).closest(".model-sub")`),
+        `danh sách bên ${side}, đi trong ${ms}ms: vẫn là hãng đã chỉ`, [...saw]);
+      await shut();
+    }
+  }
+  await open("auto");
+  const top = await spot(prov(0)), low = await spot(prov(4)), late = [];
+  await t.hover(...top); await sleep(250);
+  // Tay người không đi thẳng tuyệt đối: lệch vài điểm về phía danh sách model mà vẫn phải đổi ngay.
+  await glide(top, [low[0] + 8, low[1]], 500, async () => {
+    const on = await t.ev(`[...document.querySelectorAll(".mprov")].findIndex((e) => e.matches(":hover"))`);
+    if (on >= 0 && on !== await shown()) late.push(on);
+  });
+  ok(!late.length && await shown() === 4, "rê dọc: dòng nào dưới con trỏ thì danh sách của dòng đó hiện ngay", late);
+  await glide([low[0] + 8, low[1]], top, 300);
+  await glide(top, [top[0] + 40, top[1] + 40], 60); await sleep(400);
+  ok(await shown() === 1, "đi chéo rồi dừng ở hãng khác: đổi sang hãng đó", await shown());
+  await shut();
+  // Cửa sổ thấp, tay đi vòng cung: lúc đầu hướng quá mép danh sách rồi mới vòng vào.
+  await t.size(1440, 480);
+  for (const [i, fy] of [[0, 0.92], [1, 0.92], [2, 0.08]]) {
+    await t.hover(5, 5); await open("auto");
+    const a = await spot(prov(i), 0.4); await t.hover(...a); await sleep(300);
+    const b = await spot(SUB, 0.1, fy), saw = new Set();
+    for (let k = 1; k <= 24; k++) {
+      const q = k / 24, e = q * q * (3 - 2 * q), bow = Math.sin(q * Math.PI) * (fy > 0.5 ? 10 : -10);
+      await t.hover(a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e + bow);
+      await sleep(12); saw.add(await shown());
+    }
+    await sleep(300); saw.add(await shown());
+    ok([...saw].join() === String(i), `cửa sổ thấp, đường cong từ hãng ${i + 1}: không đổi hãng`, [...saw]);
+    await shut();
+  }
+  // Chạm trên máy tính bảng: không có con trỏ lướt qua, mỗi lần chạm đổi hãng ngay.
+  await t.size(1024, 768, true); await t.P("Emulation.setTouchEmulationEnabled", { enabled: true });
+  await open("auto");
+  for (const i of [0, 3, 1]) {
+    const [x, y] = await spot(prov(i));
+    await t.P("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+    await t.P("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await sleep(120);
+    ok(await shown() === i, `chạm hãng ${i + 1}: danh sách của nó hiện`, await shown());
+  }
+  await shut(); await t.P("Emulation.setTouchEmulationEnabled", { enabled: false });
+  // Bàn phím sau khi chuột đã lướt qua: hướng đi cũ của chuột không giữ lại lựa chọn.
+  await t.size(1440, 900); await open("auto");
+  await t.ev(`${prov(2)}.focus()`); await t.key(" ", "Space", 32); await sleep(120);
+  ok(await shown() === 2, "phím cách trên tên hãng: danh sách của nó hiện", await shown());
   await shut();
   ok(!t.logs.length, "không có lỗi trong trang", t.logs);
 } finally {

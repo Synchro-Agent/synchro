@@ -168,7 +168,9 @@ const openPicker = async () => {
 };
 const showProv = async (name) => { await hover(provRow(name), name); await sleep(450); return ev(rows); };
 const expand = async () => {
-  // Chụp ảnh ở cỡ điện thoại làm con trỏ giả rời trang trong chớp mắt: menu con khép rồi mở lại, đợi nó mở hẳn.
+  // Chụp ảnh ở cỡ điện thoại làm con trỏ giả lướt qua dòng Tự động trong chớp mắt: menu con khép. Màn hẹp thì rê
+  // không mở lại, phải bấm tên hãng.
+  if (!(await ev(`!!${openSub}`))) await click(provRow("Gemini"), "Gemini");
   await until(`!!${openSub}`, 5000, "menu con");
   await click(`${openSub}.querySelector(".mall")`, "Xem tất cả model");
   await sleep(400);

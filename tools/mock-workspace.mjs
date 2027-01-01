@@ -158,7 +158,8 @@ export function startMockWs(port, root, secret) {
         case "/status": return json(res, 200, { running: true, idleMin: 0 });
         case "/exec": return json(res, 200, await exec(b.u, b));
         case "/run": return json(res, 200, await run(b.u, b));
-        case "/browser": if (b.cookies) cookieMode.set(String(b.u), b.cookies); return json(res, 200, CHROME ? await core.tool(String(b.u), b) : fake(b.u, b));
+        // Đường dẫn tệp trong container thành thư mục thật của người dùng trên máy này.
+        case "/browser": if (b.paths) b.paths = b.paths.map((x) => String(x).replace(W, dirOf(b.u))); if (b.cookies) cookieMode.set(String(b.u), b.cookies); return json(res, 200, CHROME ? await core.tool(String(b.u), b) : fake(b.u, b));
         case "/ext": dirOf(b.u); return json(res, 200, await relay.http(b));
         case "/desktop": dirOf(b.u); return void (await desk.http(b, res));
         // Dừng workspace như container bị tắt: trình duyệt của người dùng tắt theo.

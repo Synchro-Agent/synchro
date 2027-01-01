@@ -17,6 +17,7 @@ import { useDev } from "../devstore";
 import { BrowserPane, docTitle, FilesPane, TerminalPane, useFileDocs } from "../codepanes";
 import { readGit, useCodeUi, wsStatus, type AgentEvent, type PaneKind } from "../wsclient";
 import { runNode, runPython, runServer, type RunResult } from "../heavy";
+import { useTreeUp } from "./treeup";
 import { useWebTabs } from "./webtabs";
 import { autoFixAgain, clampPaneW, PANE_W, panelFor, previewDoc, tierOf, type Panel } from "./work";
 
@@ -188,7 +189,7 @@ export function PaneHost({ w, sid, say, onFix, rail }: {
   rail: boolean;
 }) {
   const [drag, setDrag] = useState<number | null>(null);
-  const files = useFileDocs(sid, say);
+  const files = useFileDocs(sid, say), up = useTreeUp(sid, say);
   if (!w.pane) return null;
   const startDrag = (e: React.PointerEvent) => {
     e.preventDefault();
@@ -280,7 +281,7 @@ export function PaneHost({ w, sid, say, onFix, rail }: {
         ))}
         {sid !== null && w.mounted.includes("files") && (
           <div className="cs-pane-in" data-testid="cs-files" hidden={w.pane !== "files"}>
-            <FilesPane sid={sid} visible={w.pane === "files"} say={say} files={files} /></div>
+            <FilesPane sid={sid} visible={w.pane === "files"} say={say} files={files} up={up} /></div>
         )}
         {w.panel && (
           <div className="cs-pane-in" hidden={w.pane !== "block"}>

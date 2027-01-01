@@ -5,6 +5,8 @@
 .auj-lk{display:inline;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;
   text-decoration:underline;text-decoration-color:var(--ds-line-2);text-decoration-thickness:1px;
   text-underline-offset:3px;overflow-wrap:anywhere}
+/* Vừa bấm mà còn thiếu: câu nhắc phải nổi hơn dòng gợi ý vẫn đứng ở đó. */
+.au-meta [role=alert]{color:var(--ds-ink)}
 .auj-lk:hover{color:var(--ds-ink);text-decoration-color:currentColor}
 .auj-lk:focus-visible{outline:1.5px solid var(--ds-ink);outline-offset:2px;border-radius:4px}
 .auj-bad,.auj-note.bad,.auj-cons.bad{color:var(--ds-bad)}
@@ -55,6 +57,8 @@
 .auj-trust>button>svg:last-child,.auj-row>button>svg{flex:none;color:var(--ds-faint);
   transition:transform var(--sy-dur-2) var(--sy-ease-out)}
 .auj-trust.open>button>svg:last-child,.auj-row.open>button>svg{transform:rotate(180deg)}
+.auj-told{padding:0 0 12px}
+.auj-told .auj-md{color:var(--ds-ink-2);font-size:var(--fs-3);line-height:22px}
 .auj-steps{margin:0;padding:2px 0 10px;list-style:none}
 .auj-steps.live{padding-top:8px;border-top:1px solid var(--ds-line)}
 .auj-steps li{display:grid;grid-template-columns:52px 26px minmax(0,1fr);align-items:start;padding:6px 0;

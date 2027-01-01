@@ -10,7 +10,7 @@ import os from "node:os";
 import path from "node:path";
 import crypto from "node:crypto";
 import JSZip from "jszip";
-import { measureZip, SKILL_ZIP_MAX } from "../scripts/zipguard.mjs";
+import { checkEntries, measureZip, SKILL_ZIP_MAX } from "../scripts/zipguard.mjs";
 import { db, findByEmail, OWNER_EMAILS } from "./authstore";
 import { queueSkillEmbed, registerSkillVecSource } from "./vecstore";
 import { download, enabledSkillsByIds, isAllowed, isText, lenientSkillMd, parseEntries, parseSkillMd, ROOT, type Entry, type Skill } from "./skillstore";
@@ -403,6 +403,7 @@ export async function addZipToPlugin(id: string, buf: Buffer) {
   const pl = d.prepare("SELECT * FROM plugins WHERE id = ?").get(id) as Row | undefined;
   if (!pl) fail("Không tìm thấy plugin.", 404);
   if (buf.length > PLUGIN_LIMITS.zip) fail("File zip quá lớn.");
+  try { checkEntries(buf); } catch { fail("Gói có quá nhiều tệp. Hãy bỏ bớt rồi tải lên lại."); }
   const zip = await JSZip.loadAsync(buf).catch(() => fail("Không đọc được file zip."));
   await measureZip(zip, SKILL_ZIP_MAX).catch(() => fail("Dung lượng sau khi giải nén quá lớn hoặc file nén bị hỏng"));
   const files = Object.values(zip.files).filter((f) => !f.dir).map((f) => ({ f, p: f.name.replace(/\\/g, "/") })).filter(({ p }) => !p.split("/").includes("..") && !p.startsWith("/") && p.split("/").every(okSeg));

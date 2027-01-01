@@ -1,5 +1,5 @@
 // Chữ đang gõ dở và thứ người dùng vừa chọn không biến mất khi đổi mục: Cài đặt, báo lỗi, trả lời báo lỗi, Bộ não,
-// Speech, ảnh đại diện; kèm trang đường dẫn xác minh hết hạn. Thành phần giao diện THẬT đóng gói bằng webpack
+// ảnh đại diện; kèm trang đường dẫn xác minh hết hạn. Thành phần giao diện THẬT đóng gói bằng webpack
 // (tests/lib/uibundle.mjs) trong Chrome ẩn, API do bài kiểm đóng vai.
 // Chạy tay: node tests/ui/drafts.mjs   SHOTS=<thư mục>: giữ ảnh. Không cần máy chủ Synchro.
 import fs from "node:fs";
@@ -18,7 +18,6 @@ import { createRoot } from "react-dom/client";
 import { useState } from "react";
 import { SettingsBody } from "./ui/settings";
 import { BrainWorkspace } from "./ui/brainui";
-import { SpeechView } from "./ui/speech/view";
 import { Avatar } from "./ui/avatar";
 import { AvatarButton } from "./ui/avataredit";
 import { AppCtx } from "./ui/store";
@@ -42,8 +41,6 @@ function App() {
     <div id="rail"><Avatar name="An" /></div>
     {v.k === "set" ? <SettingsBody tab={v.x} theme="light" setTheme={() => {}} go={() => {}} />
       : v.k === "brain" ? <BrainWorkspace key={v.x} initial={v.x} />
-      : v.k === "speech" ? <SpeechView say={say} tool={v.x} sideOpen
-        setTool={(t) => go({ k: "speech", x: t })} onSide={() => {}} />
       : v.k === "avatar" ? <AvatarButton name="An" /> : v.k === "verify" ? <VerifyEmail /> : null}
   </AppCtx.Provider>;
 }
@@ -51,27 +48,13 @@ createRoot(document.getElementById("app")).render(<App />);
 window.ready = true;
 `);
 const CSS = ["app/_shell/tokens.css", "app/_shell/globals.css", "app/_shell/glass.css", "app/_shell/synchro-ds.css",
-  "app/_shell/features.css", "ui/styles/bugreport.css", "ui/styles/brainview.css", "ui/styles/speech.css"]
+  "app/_shell/features.css", "ui/styles/bugreport.css", "ui/styles/brainview.css"]
   .map((f) => fs.readFileSync(f, "utf8").replace(/^@import .*$/gm, "")).join("\n");
 
 // ---------------------------------------------------------------- API đóng vai
 const voice = { id: "v1", name: "Mai", desc: "", lang: "Tiếng Việt", langCode: "vi", accent: "", gender: "", age: "",
   use: "",
   category: "premade", preview: null, mine: true };
-const FEATS = ["tts", "dialogue", "stt", "align", "changer", "sts", "live", "sfx", "music", "isolate"];
-const models = [{ id: "eleven_v4", name: "Eleven v4", max: 40000, langs: [] }];
-const plan = { connected: true, owner: true, tier: "creator", tierName: "Creator", credits: { used: 0, limit: 1e5 },
-  voices: {},
-  features: Object.fromEntries(FEATS.map((f) => [f, true])), formats: [], tts: models, sts: models, reasons: {} };
-const LONG = "Đoạn văn dài phải còn nguyên. ".repeat(250).trim();
-const item = (id, kind, title, meta) => ({ id, kind, title, meta, mime: null, size: 0, createdAt: 1_797_000_000_000,
-  url: null });
-const items = [
-  item("t1", "stt", "Họp tuần", { lang: "vi", speakers: 2 }),
-  item("h1", "tts", "Đoạn văn dài", { text: LONG.slice(0, 5000), more: true, voice: "v1", chars: LONG.length }),
-];
-const words = [["Chào ", "speaker_0"], ["bạn.", "speaker_0"], ["Vâng.", "speaker_1"]]
-  .map(([t, sp], i) => ({ t, sp, s: i, e: i + 0.8 }));
 const bug = { id: "b1", title: "Nút đứng im", body: "Bấm không chạy", steps: "", expected: "", category: "other",
   severity: "minor", status: "new", tech: null, reply: "", replyAt: null, replyNew: false, unread: false,
     createdAt: 1, updatedAt: 1,
@@ -108,17 +91,6 @@ const route = async (m, u, body) => {
   if (p === "/api/brain/note" && m === "PUT") { notes[j.title] = j.body; return noteOf(j.title); }
   const note = u.searchParams.get("title");
   if (p === "/api/brain/note") return notes[note] ? noteOf(note) : { status: 404, error: "không có" };
-  if (p === "/api/speech/plan") return plan;
-  if (p === "/api/speech/voices") return { voices: [voice] };
-  if (p === "/api/speech/items/names") { items[0].meta = { ...items[0].meta, names: j.names };
-    return { item: items[0] }; }
-  if (p === "/api/speech/items") {
-    const id = u.searchParams.get("id"), it = items.find((x) => x.id === id);
-    if (id) return { item: it, data: id === "t1" ? { text: "Chào bạn Vâng", words } : { text: LONG } };
-    const kinds = (u.searchParams.get("kinds") ?? "").split(",");
-    return { items: items.filter((x) => kinds.includes(x.kind)) };
-  }
-  if (p === "/api/speech/changer") return { item: { ...item("c1", "changer", "Giọng mới", {}), url: "/am.wav" } };
   return { status: 404, error: "không có" };
 };
 const me = { id: "U1", email: "a@x.test", name: "An", avatar: null, isAdmin: true, role: "owner", hasPassword: true,
@@ -236,54 +208,7 @@ try {
   await press("Lưu"); await sleep(400);
   ok(notes["Kế hoạch"] === "Đoạn mới đang viết dở", "lưu được", notes);
 
-  console.log("5. Speech");
-  await go("speech", "tts");
-  const TXT = ".sp textarea";
-  await put(TXT, "Bài đọc tôi vừa sửa"); await go("speech", "stt"); await has(".sp"); await go("speech", "tts");
-  ok((await val(TXT)) === "Bài đọc tôi vừa sửa", "Đọc văn bản: đổi công cụ rồi quay lại vẫn còn bài", await val(TXT));
-  await press("Lịch sử"); await press("Dùng lại văn bản và giọng"); await sleep(400);
-  ok((await val(TXT)) === LONG, "Dùng lại: đủ văn bản dài", (await val(TXT))?.length);
-  await t.shot("05-doc-van-ban");
-  // Cột Lịch sử luôn có trong trang Chép lời, kể cả khi đang ở tab Trực tiếp hay Căn lời có sẵn.
-  const openT = async () => {
-    await press("Lịch sử"); await has(".sp-hitem"); await t.ev(`document.querySelector(".sp-hitem").click(); 1`);
-  };
-  await go("speech", "stt"); await press("Căn lời có sẵn");
-  await openT();
-  ok(await has(".sp-spkname input", 4000), "đang ở Căn lời, bấm một bản chép gần đây: bản chép hiện ra");
-  await put(".sp-spkname input", "Chị Lan"); await go("none"); await sleep(400);
-  ok(items[0].meta.names?.speaker_0 === "Chị Lan", "sửa tên rồi đóng ngay: tên đã được lưu", items[0].meta);
-  await go("speech", "stt"); await openT();
-  ok((await val(".sp-spkname input")) === "Chị Lan", "mở lại bản chép: vẫn là tên đã đặt",
-    await val(".sp-spkname input"));
-  await t.shot("06-chep-loi");
-
-  await go("speech", "changer");
-  // Tệp WAV 5 giây im lặng: đủ dài để Đổi giọng nhận.
-  const choose = async (name) => {
-    await has(".sp input[type=file]");
-    await t.ev(`(() => {
-      const n = 40000, b = new DataView(new ArrayBuffer(44 + n));
-      const w = (o, x) => [...x].forEach((c, i) => b.setUint8(o + i, c.charCodeAt(0)));
-      const u32 = (o, v) => b.setUint32(o, v, true), u16 = (o, v) => b.setUint16(o, v, true);
-      w(0, "RIFF"); u32(4, 36 + n); w(8, "WAVEfmt "); u32(16, 16); u16(20, 1); u16(22, 1); u32(24, 8000); u32(28, 8000);
-      u16(32, 1); u16(34, 8); w(36, "data"); u32(40, n);
-      for (let i = 0; i < n; i++) b.setUint8(44 + i, 128);
-      const d = new DataTransfer(); d.items.add(new File([b], ${s(name)}, { type: "audio/wav" }));
-      const i = document.querySelector(".sp input[type=file]"); i.files = d.files;
-      i.dispatchEvent(new Event("change", { bubbles: true })); })()`);
-    await t.until(`document.body.innerText.includes(${s(name)})`, 6000);
-  };
-  const origSrc = () => t.ev(`window.__players.map((a) => a.src).filter((x) => /^blob:/.test(x)).at(-1) ?? null`);
-  await choose("ban-mot.wav"); await t.ev(`document.querySelector(".sp-go").click(); 1`);
-  await t.until(`document.body.innerText.includes("Bản gốc")`, 8000); await sleep(200);
-  const first = await origSrc();
-  await choose("ban-hai.wav"); await sleep(200);
-  ok(!!first && /Bản gốc/.test(await text()) && await t.ev(`fetch(${s(first)}).then(() => true, () => false)`),
-    "Đổi giọng: chọn tệp khác, bản gốc của kết quả cũ vẫn phát được", first);
-  await t.shot("07-doi-giong");
-
-  console.log("6. Nhập bộ nhớ");
+  console.log("5. Nhập bộ nhớ");
   const IMP = ".modal textarea";
   const openImp = async () => {
     await go("set", "Brain"); await t.until(`document.body.innerText.includes("Import memory from other")`, 8000);
@@ -294,7 +219,7 @@ try {
   await press("Add to memory"); await sleep(300); await openImp();
   ok((await val(IMP)) === "", "thêm xong: ô trống lại", await val(IMP));
 
-  console.log("7. Ảnh đại diện");
+  console.log("6. Ảnh đại diện");
   const img = () => t.ev(`document.querySelector("#rail img")?.getAttribute("src") ?? null`);
   await t.ev(`localStorage.setItem("u:U1:p:avatar", JSON.stringify("data:image/png;base64,CU")); 1`);
   await load();
@@ -313,7 +238,7 @@ try {
   avatarDown = false; await drop(); await sleep(400);
   ok((await img()) === null, "lưu được: ảnh đã xóa", await img());
 
-  console.log("8. Đường dẫn xác minh email đã hết hạn");
+  console.log("7. Đường dẫn xác minh email đã hết hạn");
   await go("verify"); await t.until(`document.body.innerText.includes("Đường dẫn đã hết hiệu lực")`, 8000);
   const ways = await t.ev(`[...document.querySelectorAll("#app a")].map((a) => a.getAttribute("href"))`);
   ok(ways.includes("/reset") && !/đăng nhập rồi gửi lại/i.test(await text()),

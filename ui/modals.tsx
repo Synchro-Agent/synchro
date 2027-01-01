@@ -16,7 +16,7 @@ import { tr, type Lang } from "./i18n";
 import { createPortal } from "react-dom";
 import { Boundary } from "./ui";
 import { Spinner } from "./spinner";
-import { postTurn } from "./turnretry";
+import { sendText } from "./sending";
 
 // Hộp xác nhận (Đăng xuất?, Xóa…?): tên và mô tả gắn thẳng vào hộp (alertdialog + aria-labelledby / describedby), trình đọc màn hình đọc
 // "Đăng xuất?" cùng câu hỏi ngay khi hộp mở, không phụ thuộc lúc cơ chế hộp thoại chung (a11y.ts) kịp gắn tên.
@@ -204,26 +204,28 @@ export function UploadModal({ onClose, onFiles, onConverted }: { onClose: () => 
   const inp = useRef<HTMLInputElement>(null);
   const mdIn = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
-  const [busy, setBusy] = useState("");
+  const [busy, setBusy] = useState(""), [step, setStep] = useState("");
   const [err, setErr] = useState("");
+  // Đóng hộp thoại là thôi, không gửi tiếp cả trăm MB ở nền.
+  const stop = useRef<AbortController | null>(null);
+  useEffect(() => () => stop.current?.abort(), []);
   useEffect(() => {
     const h = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     document.addEventListener("keydown", h);
     return () => document.removeEventListener("keydown", h);
   }, [onClose]);
   const convert = async (f: File) => {
-    setErr(""); setBusy(f.name);
+    const { signal } = stop.current = new AbortController();
+    setErr(""); setBusy(f.name); setStep("");
     try {
-      const fd = new FormData(); fd.append("file", f);
-      const r = await postTurn("/api/markitdown", { method: "POST", body: fd });
-      const j = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(j.error || "Không chuyển được tệp");
-      const md = String(j.markdown || "");
+      const { toMarkdown } = await import("./chunkup");
+      const md = await toMarkdown(f, { signal, onProgress: (n, of) => setStep(sendText(n / of)),
+        onWait: () => setStep(sendText("wait")), onReading: () => setStep("") });
       const out = new File([md], f.name.replace(/\.[^.]+$/, "") + ".md", { type: "text/markdown" });
       setBusy("");
       if (onConverted) onConverted(out, md); else onFiles([out]);
       return;
-    } catch (e) { setErr((e as Error).message); }
+    } catch (e) { if (signal.aborted) return; setErr((e as Error).message); }
     setBusy("");
   };
   return createPortal(
@@ -239,7 +241,8 @@ export function UploadModal({ onClose, onFiles, onConverted }: { onClose: () => 
           <input ref={mdIn} type="file" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) convert(f); }} />
           <button className="btn" onClick={() => inp.current?.click()} disabled={!!busy}>Chọn tệp</button>
           <button className="btn upl-md" onClick={() => mdIn.current?.click()} disabled={!!busy}>
-            {busy ? <><Spinner className="upl-spin" />Đang chuyển {busy}… (tệp quét sẽ qua OCR, có thể mất ~1 phút)</>
+            {busy ? <><Spinner className="upl-spin" />{step
+              || <>Đang chuyển {busy}… (tệp quét sẽ qua OCR, có thể mất ~1 phút)</>}</>
               : "Chọn tệp và chuyển thành markdown"}
           </button>
           {err && <em className="upl-err">{err}</em>}

@@ -29,7 +29,7 @@ export const MEASURE = `(() => {
       right: edge - r.right, name: el.getAttribute("aria-label") || el.className || el.tagName };
   };
   const html = document.documentElement;
-  const rowSel = ".deskrow .dr-btn, .main>.topbar :is(button,.btn), :is(.cv-bar,.sp-bar,.bw-top,.au-top) button";
+  const rowSel = ".deskrow .dr-btn, .main>.topbar :is(button,.btn), :is(.cv-bar,.sx-top,.bw-top,.au-top) button";
   const rowEls = [...document.querySelectorAll(rowSel)].filter((b) => vis(b) && !b.closest(".menu"));
   const row = rowEls.map(box);
   // Nút icon của hàng: cỡ (mọi nút icon cùng cỡ) và hình (không hai nút cùng một hình, ví dụ hai nút Terminal).

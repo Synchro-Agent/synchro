@@ -108,6 +108,11 @@ const TABLE = "| Mã | Đóng cửa | So với hôm trước | Khối lượng |
   + "| FPT | 146.200đ | +2,1% | 5,1 triệu |\n| VNM | 64.900đ | -0,1% | 2,8 triệu |";
 const DECK = ["<!doctype html><html><body>", '<section class="slide"><h1>Tuần 52</h1></section>'.repeat(8),
   "</body></html>"].join("");
+// Một CLI trả cả lượt trong một khối chữ: lời model kể từng bước đứng ngay trước kết quả.
+const TOLD = ["Mình sẽ tìm trong kho skill xem có công cụ hỗ trợ học từ vựng nào phù hợp không, đồng thời đọc lại ghi "
+  + "chú các đợt trước.",
+  "Mình chưa thấy skill chuyên biệt nào cho bộ từ vựng này, nên mình sẽ kiểm tra thêm trang chủ "
+  + "đề và nhật ký hai ngày gần đây.", "Mình sẽ đọc nhanh nhật ký ngày 29/12 và 30/12 để xem chi tiết các từ đã học."];
 const R = {
   stock: item("r-stock", "stock", { line: "FPT giữ xu hướng tăng, VNM đi ngang.", chat: 7,
     text: `FPT giữ xu hướng tăng, VNM đi ngang.\n\n${TABLE}\n\n#### Gợi ý\n\nCó thể mua thêm FPT quanh 144.000 đến 145.000, cắt lỗ `
@@ -119,6 +124,10 @@ const R = {
     text: `Tuần 52 đạt 1,284 tỷ đồng, tăng 8,2%.\n\nBản trình bày có tám trang.\n\n<artifact identifier="deck" type="text/html" `
       + `title="Doanh thu tuần 52">\n${DECK}\n</artifact>`,
     used: [{ k: "connector", n: 1, name: "Google Sheets" }, { k: "code", n: 1 }] }),
+  told: item("r-told", "stock", { line: "Hôm nay (31/12/2026) là bộ 30 từ học thuật theo chủ đề Đô thị hóa.",
+    text: `${TOLD.join("\n")}\nHôm nay (31/12/2026) là bộ **30 từ học thuật** theo chủ đề **Đô thị hóa**.\n\n`
+      + "#### Nhóm 1\n\n- **urban sprawl**: đô thị lan rộng\n- **commute**: đi làm hằng ngày",
+    used: [{ k: "skill", n: 1 }] }),
   live: item("r-shopee", "shopee", { status: "running", at: NOW - 12 * MIN, end: undefined, text: "",
     model: undefined }),
   stopped: item("r-stop", "shopee", { status: "stopped", line: "Đã đọc 40 trên 128 đơn.",
@@ -196,7 +205,8 @@ const orch = (live) => ({ v: 1, title: LONG, surface: "chat", phase: live ? "wor
     status: live ? "run" : "done", ms: 40_000 })) });
 const run = (x, o) => ({ sel: { k: "run", id: x.run }, data: data({ run: x, proposals: [], ...o }) });
 const STATES = {
-  "02-ket-qua": run(R.stock), "02c-ket-qua-dang-hoi": run({ ...R.stock }, { proposals: [P.action] }),
+  "02-ket-qua": run(R.stock), "02e-loi-ke": run(R.told),
+  "02c-ket-qua-dang-hoi": run({ ...R.stock }, { proposals: [P.action] }),
   "02d-dai-co-nhom": run({ ...R.stock, title: LONG, line: `${LONG}, kèm việc cần bạn quyết trước thứ Sáu.`,
     orch: orch() },
     { proposals: Array.from({ length: 6 }, (_, i) => ({ ...P.action, id: `p${i}`, run: R.stock.run, title: LONG })) }),
@@ -249,6 +259,7 @@ Object.assign(STATES, {
   // Lỗi của hãng viết bằng tiếng Anh: bản tiếng Anh hiện thẳng nguyên văn, chỉ bản tiếng Việt mới có dòng mở ra.
   "04c-nguyen-van": { ...run(R.error), vi: true, go: () => click(`document.querySelector(".auj-raw")`,
     "Xem nguyên văn lỗi") },
+  "02f-loi-ke-mo": { ...run(R.told), go: fold },
   "07b-sua-skill": { ...STATES["07-duyet-skill"], go: fold }, "08d-sua-viec": { ...STATES["08-duyet-viec"], go: fold },
   "12b-sua-lich": { ...JOB, go: async () => { await row(1); await chip(5); } }, "12c-sua-model": { ...JOB, go: () =>
     row(3) },
@@ -447,6 +458,14 @@ async function results() {
   ok(J(await acted("run")) === J([["run", "stock"]]), "bấm đúp Chạy lại chỉ gửi một lần", await acted("run"));
   await btn("Hỏi tiếp");
   ok((await acted("openChat"))[0]?.[1] === "r-stock", "Hỏi tiếp mở đoạn chat của kết quả");
+  await load("02e-loi-ke");
+  const told = await text();
+  ok(!told.includes("Mình sẽ") && told.includes("Nhóm 1")
+    && told.indexOf("Nhóm 1") < told.indexOf("Các bước đã làm"),
+    "lời model kể từng bước không đứng trước kết quả, chỉ còn một dòng ở dưới", told);
+  await fold();
+  const open = await text();
+  ok(TOLD.every((x) => open.includes(x)), "mở dòng đó thì đọc được đủ lời kể", open);
   await load("09-trinh-bay");
   await btn("PowerPoint"); await sleep(300);
   ok(J(sent("POST", "/api/artifacts/pptx")) === J([{ run: "r-deck", identifier: "deck" }]),
@@ -608,6 +627,28 @@ async function create() {
     "thiếu gì thì nói đúng chỗ đó", x);
   await btn("Viết lại");
   ok((await t.ev(`${box(".auj-wr textarea")}.value`)).startsWith("8h30"), "Viết lại còn nguyên câu đã gõ");
+  // Chưa đủ thì nút vẫn bấm được: nói thiếu gì, con trỏ ở đúng ô, chưa gửi gì.
+  const lacks = async (word, at, name = "Lên lịch") => {
+    await t.ev("document.activeElement?.blur(); 1");
+    await btn(name);
+    const says = await t.ev(`document.querySelector(".au-meta")?.textContent`);
+    ok(says === word && await t.ev(`!!document.activeElement?.matches(${J(at)})`)
+      && !sent("POST", "/api/tasks").length, `${name}: “${word}”, con trỏ ở ô đó`,
+      [says, await t.ev("document.activeElement?.outerHTML.slice(0, 120)")]);
+  };
+  await fill(box(".auj-wr textarea"), "");
+  await btn("Tự điền từng mục");
+  await lacks("Hãy đặt tên cho việc.", ".auj-ttl");
+  await lacks("Hãy đặt tên cho việc.", ".auj-ttl", "Tạo và chạy thử");
+  await fill(box(".auj-ttl"), "Bản tin sáng");
+  await lacks("Hãy viết việc cần làm.", ".auj-ed textarea");
+  await fill(box(".auj-ed textarea"), "Tóm tắt tin công nghệ.");
+  await row(1); await chip(1);
+  await fill(box(".auj-ed .auj-date"), "");
+  await lacks("Hãy chọn ngày và giờ chạy.", ".auj-ed input", "Hẹn giờ");
+  await chip(2);
+  await btn("Lên lịch"); await sleep(400);
+  ok(sent("POST", "/api/tasks").length === 1, "đủ tên và việc cần làm thì tạo được", S.sent);
 }
 
 async function live() {

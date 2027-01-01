@@ -180,7 +180,7 @@ console.log("6. ops/ (máy chủ, root chạy), tools/ (dev, kiểm thử, bộ 
 // Tệp web chạy lúc chạy (spawn / import theo đường dẫn, bản đang chạy của màu cũ vẫn gọi trong lúc chuyển màu) ở lại scripts/.
 // media-probe.heic: ảnh mẫu server/fileproc/mediacaps.ts giải thử để trang Sức khỏe biết máy giải được HEIC.
 const RUNTIME_SCRIPTS = [
-  "extract-worker.mjs", "zipguard.mjs", "zipguard.d.mts", "ocr.py", "pdf_extract.py", "media-probe.heic",
+  "extract-worker.mjs", "bigtext.mjs", "zipguard.mjs", "zipguard.d.mts", "ocr.py", "pdf_extract.py", "media-probe.heic",
 ];
 // Lớp chuyển tiếp một bản phát hành: lệnh ngoài repo còn gọi đường dẫn cũ (/root/deploy-<sha>.sh, cron, SYNCHRO_BACKUP_HOOK).
 const SHIMS = {
@@ -275,7 +275,7 @@ console.log("7. Tệp bản trước đọc theo đường dẫn lúc chạy cò
     "db/disposable-email-domains.txt",                    // app/turnstile.ts
     "catalog/claude-directory.json",                      // app/claudedir.ts
     "scripts/ocr.py", "scripts/pdf_extract.py",           // app/fileproc/extractors.ts, app/api/markitdown/route.ts
-    "scripts/extract-worker.mjs", "scripts/zipguard.mjs", // app/fileproc/sandbox.ts (worker nhập ./zipguard.mjs)
+    "scripts/extract-worker.mjs", "scripts/bigtext.mjs", "scripts/zipguard.mjs", // app/fileproc/sandbox.ts
     "extension/build.mjs", "workspace/browser-act.mjs",   // app/api/browser/ext/download/route.ts (extensionFiles đọc extension/, workspace/)
     // Chữ thường của bản trước (app/_shell/globals.css, app/layout.tsx): trả lại bản đó bằng tay không trả public/ về,
     // thiếu các tệp này thì trang chạy bằng phông của máy. Không chỗ nào của bản này tải chúng.
