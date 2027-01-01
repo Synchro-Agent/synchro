@@ -25,7 +25,8 @@ export const regionOf = (v: Pick<Voice, "accent" | "desc">): "north" | "south" |
 const PLACES = new Map([["northern", "Miền Bắc"], ["southern", "Miền Nam"], ["central", "Miền Trung"],
   ["american", "Mỹ"], ["british", "Anh"], ["australian", "Úc"], ["indian", "Ấn Độ"]]);
 export const placeOf = (v: Pick<Voice, "accent" | "langCode">) => {
-  const name = PLACES.get(v.accent.trim().toLowerCase());
+  // Giọng nhân bản có khi ghi kèm mã tiếng: "vi-northern".
+  const name = PLACES.get(v.accent.trim().toLowerCase().replace(/^[a-z]{2}-/, ""));
   // "Southern" ở giọng tiếng Anh là miền Nam nước Mỹ, không phải miền Nam Việt Nam.
   return name && (!name.startsWith("Miền") || v.langCode.startsWith("vi")) ? trc(name, "Speech") : v.accent;
 };

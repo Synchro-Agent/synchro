@@ -74,11 +74,14 @@ export function ChangesTool({ say }: ToolProps) {
     } catch (e) { say((e as Error).message); } finally { setBusy(""); }
   };
   const checking = busy === "check" || !!d?.state.running;
+  // Máy chủ trả tên đã dịch sang tiếng Việt kèm nguyên văn của ElevenLabs: giao diện tiếng Anh dùng nguyên văn.
+  const said = (t: AdminTool) => (locale() === "en-US" ? t.orig : t);
   const tool = (t: AdminTool) => (
     <div key={t.id} className={`sx-ft ${t.state === "listed" || t.state === "gone" ? "off" : ""}`}>
-      <span><b data-notr>{t.name}</b><small data-notr={t.why ? undefined : true}>{t.why ?? t.desc}</small></span>
+      <span><b data-notr>{said(t).name}</b>
+        <small data-notr={t.why ? undefined : true}>{t.why ?? said(t).desc}</small></span>
       {t.state !== "listed" && t.state !== "gone" && (
-        <Seg label={t.name} showLabel={false} value={t.state}
+        <Seg label={said(t).name} showLabel={false} value={t.state}
           onChange={(state) => void send(t.id, { action: "tool", id: t.id, state })}
           options={[["off", trc("Tắt", "Speech")], ["admin", trc("Quản trị", "Speech")],
             ["open", trc("Mọi người", "Speech")]]} />)}
