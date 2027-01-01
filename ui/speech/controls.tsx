@@ -1,5 +1,5 @@
 "use client";
-// Mảnh của giá (cột cài đặt): hàng gấp, thanh trượt, công tắc, đoạn chọn, ô chữ. Phần viết tay của từng công cụ và phần
+// Mảnh của tấm Tùy chỉnh: hàng gấp, thanh trượt, công tắc, đoạn chọn, ô chữ. Phần viết tay của từng công cụ và phần
 // dựng từ danh mục ElevenLabs dùng chung đúng các mảnh này.
 import { createContext, useContext, useId, useLayoutEffect, useRef, useState } from "react";
 import { getLang, locale, tf, tr, trc } from "../i18n";
@@ -47,7 +47,7 @@ export function Line({ label, value, icon, bad, quiet, isNew, onClick }: {
   return onClick ? <button type="button" className={cls} onClick={onClick}>{body}</button> : <div
     className={cls}>{body}</div>;
 }
-/** Tiêu đề của một nhóm trong giá, và việc nhỏ ở bên phải. */
+/** Tiêu đề của một nhóm trong tấm, và việc nhỏ ở bên phải. */
 export const H2 = ({ children, right }: { children: React.ReactNode; right?: React.ReactNode }) =>
   <h2>{children}{right}</h2>;
 
@@ -234,24 +234,24 @@ export function FormatRow({ formats, value, onChange }: {
   formats: ToolInfo["formats"]; value: string; onChange: (id: string) => void;
 }) {
   if (!formats.length) return null;
-  return <Pick id="format" label="Tệp tải về" value={formats.some((f) => f.id === value) ? value : formats[0].id}
+  return <Pick id="format" label={trc("Loại tệp", "Speech")}
+    value={formats.some((f) => f.id === value) ? value : formats[0].id}
     onChange={onChange} options={formats.map((f) =>
       ({ k: f.id, name: <span data-notr>{f.label}</span>, need: f.need }))} />;
 }
-/** codes: mã ngôn ngữ mà model đang chọn nhận; trống thì mọi ngôn ngữ. */
-export function LangRow({ value, onChange, codes, label = "Ngôn ngữ", id = "lang", auto = true }: {
-  value: string; onChange: (code: string) => void; codes?: string[] | null; label?: string; id?: string; auto?: boolean;
-}) {
+/** Các thứ tiếng để chọn. codes: mã ngôn ngữ mà model đang chọn nhận; trống thì mọi ngôn ngữ. */
+export function langOptions(codes?: string[] | null, auto = true): { k: string; name: string }[] {
   const ok = LANGS.filter(([c]) => (c ? !codes?.length || codes.some((x) => x.split(/[-_]/)[0] === c) : auto));
   const rest = (codes ?? []).map((c) => c.split(/[-_]/)[0]).filter((c, i, l) => l.indexOf(c) === i)
     .filter((c) => c.length === 2 && !LANGS.some((x) => x[0] === c));
   const names = new Intl.DisplayNames([locale()], { type: "language" });
   const up = (s: string) => s.charAt(0).toLocaleUpperCase(locale()) + s.slice(1);
-  return <Pick id={id} label={label} value={value} onChange={onChange} options={[
-    ...ok.map(([k, n]) => ({ k, name: tr(k ? n : "Tự nhận ra") })),
-    ...rest.map((k) => ({ k, name: up(names.of(k) ?? k) })),
-  ]} />;
+  return [...ok.map(([k, n]) => ({ k, name: tr(k ? n : "Tự nhận ra") })),
+    ...rest.map((k) => ({ k, name: up(names.of(k) ?? k) }))];
 }
+export const LangRow = ({ value, onChange, codes, label = "Ngôn ngữ", id = "lang", auto = true }: {
+  value: string; onChange: (code: string) => void; codes?: string[] | null; label?: string; id?: string; auto?: boolean;
+}) => <Pick id={id} label={label} value={value} onChange={onChange} options={langOptions(codes, auto)} />;
 
 // ---- thông số dựng từ danh mục ----
 export type Values = Record<string, string | number | boolean | File | undefined>;

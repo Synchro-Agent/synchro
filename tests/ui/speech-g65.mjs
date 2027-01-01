@@ -93,20 +93,22 @@ const viLeft = () => ev(`(() => { const VI = /[ạảãâầấậẩẫăằắ
   const w = document.createTreeWalker(document.querySelector(".sx-app") ?? document.body, NodeFilter.SHOW_TEXT);
   let n; while ((n = w.nextNode())) { const p = n.parentElement; if (!p || p.closest("[data-notr],textarea,input,script,style,pre") || !p.getClientRects().length) continue; if (VI.test(n.nodeValue)) out.push(n.nodeValue.trim().slice(0, 60)); }
   return [...new Set(out)]; })()`);
-// Mở công cụ như người dùng: mục Speech ở thanh bên, việc ở hàng trên, rồi mục con. Mỗi lần tải lại trang để bắt đầu sạch.
-const openTool = async (job, sub) => {
+// Mở công cụ như người dùng: mục Speech ở thanh bên, rồi hàng của nó ở trang Công cụ (khóa: ui/speech/tabs.ts).
+// Mỗi lần tải lại trang để bắt đầu sạch.
+const openTool = async (k) => {
   await P("Page.navigate", { url: B + "/" });
   await until(`!!document.querySelector('[data-nav="speech"]')`, 40000, "app");
   await sleep(600);
   await click(`document.querySelector('[data-nav="speech"]')`, "speech");
-  await until(`!!${byText(".sx-verbs button", job)}`, 30000, "việc " + job);
-  // Gói tới sau thì hàng việc đổi theo tính năng: chờ số credit hiện rồi mới bấm.
-  await until(`!!document.querySelector(".sx-top .sx-cr")`, 20000, "credit");
-  await click(byText(".sx-verbs button", job), job);
-  await sleep(300);
-  if (sub) await click(byText(".sx-tabl .sx-tab", sub), sub);
+  // Gói tới sau thì danh sách đổi theo tính năng: chờ số credit hiện rồi mới bấm.
+  await until(`!!document.querySelector(".sx-top .sx-tb.num")`, 20000, "credit");
+  await click(`document.querySelector(".sx-way[data-tool=${k}]")`, k);
   await sleep(700);
 };
+/** Mở tấm Tùy chỉnh cạnh thẻ. */
+const options = async () => { await click(`document.querySelector(".sx-opts")`, "options"); await sleep(400); };
+/** Mở một lựa chọn ở chân thẻ theo nhãn của nó. */
+const pickOf = async (label) => { await click(byText(".sx-pick", label), label); await sleep(300); };
 /** Nút chính ở góc phải dưới, và giá đứng cạnh nó. */
 const MAIN = `document.querySelector(".sx-act .sx-btn.big:not(:disabled)")`;
 const run = async (what) => { await until(`!!${MAIN}`, 8000, "nút chính: " + what); await click(MAIN, what); };
@@ -127,43 +129,46 @@ const phone = async (sel, what) => {
   ok(!seen, `điện thoại: thấy ${what} (không bị ngăn kéo phủ)`, seen);
   ok(await ev(`document.documentElement.scrollWidth <= innerWidth + 1`), `điện thoại: ${what} không tràn ngang`);
 };
-const credit = () => ev(`document.querySelector(".sx-top .sx-tb:has(.sx-cr)")?.innerText ?? ""`);
+const key = async (k, code) => { for (const type of ["keyDown", "keyUp"])
+  await P("Input.dispatchKeyEvent", { type, key: k, code: k, windowsVirtualKeyCode: code }); };
+const credit = () => ev(`document.querySelector(".sx-top .sx-tb.num")?.innerText ?? ""`);
 const num = (s) => Number(String(s).replace(/[^\d]/g, "")) || 0;
 
 /** Sửa ô chữ lớn: đặt con trỏ rồi gõ như bàn phím. */
 const write = async (v) => {
-  await ev(`(() => { const e = document.querySelector(".sx-page .sx-paper"); e.focus(); getSelection().selectAllChildren(e); return 1; })()`);
+  await ev(`(() => { const e = document.querySelector(".sx-card .sx-paper"); e.focus();
+    getSelection().selectAllChildren(e); return 1; })()`);
   await P("Input.insertText", { text: v });
   await sleep(300);
 };
 const slide = async (label, v) => {
-  const done = await ev(`(() => { const e = [...document.querySelectorAll(".sx-rack .sx-sld")]
+  const done = await ev(`(() => { const e = [...document.querySelectorAll(".sx-menu .sx-sld, .sx-panel .sx-sld")]
     .find((x) => x.innerText.trim().startsWith(${JSON.stringify(label)}))?.querySelector("input[type=range]");
     if (!e) return false;
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(e, "${v}");
     e.dispatchEvent(new Event("input", { bubbles: true })); return true; })()`);
-  if (!done) throw new Error(`không có thanh kéo ${label}: ${await text(".sx-rack")}`);
+  if (!done) throw new Error(`không có thanh kéo ${label}: ${await text(".sx-menu, .sx-panel")}`);
 };
 const items = async (kinds) => (await api("GET", `/api/speech/items?kinds=${kinds}`)).j?.items ?? [];
 
 try {
   console.log("1. Đọc văn bản: ước tính theo bảng giá model, định dạng 44.1 kHz");
-  await openTool("Read");
+  await openTool("tts");
   await write("a".repeat(71));
   await sleep(500);
   ok(/\b28 credits/.test(await price()), `Eleven v4, 71 ký tự: “${await price()}” (bản thật tốn 28; trước đây 71)`, await price());
-  await click(byText(".sx-rack .sx-set", "File type"), "file type"); await sleep(300);
+  await options(); await click(byText(".sx-panel .sx-set", "File type"), "file type"); await sleep(300);
   const fmts = await text(".sx-fold");
   ok(/44\.1 kHz/.test(fmts) && !/44,1/.test(fmts), "định dạng tải xuống viết theo tiếng Anh: 44.1 kHz", fmts);
   ok(!(await viLeft()).length, "không còn chữ Việt ở Đọc văn bản", await viLeft());
 
   console.log("2. Nhạc: ước tính 30 giây và chi phí thật, số credit cập nhật");
-  await openTool("Compose", "Music");
+  await openTool("music");
   await write("Upbeat lo-fi for studying");
   ok(/\b375 credits/.test(await price()), `ước tính nhạc 30 giây: “${await price()}” (bản thật 375)`, await price());
-  await slide("Duration", 120); await sleep(300);
+  await pickOf("Length"); await slide("Length", 120); await sleep(300);
   ok(/\b1,500 credits/.test(await price()), `ước tính nhạc 2 phút: “${await price()}”`, await price());
-  await slide("Duration", 30); await sleep(300);
+  await slide("Length", 30); await key("Escape", 27); await sleep(300);
   // Số credit đo theo gói thật của mock (đọc lại sau lần gọi): mọi lần gói tăng đều phải hiện ở hàng trên.
   const used = async () => (await api("GET", "/api/speech/plan?fresh=1")).j?.credits?.used ?? NaN;
   const u0 = await used(), c0 = num(await credit());
@@ -171,7 +176,8 @@ try {
   await until(`!!document.querySelector(".sx-deck .sx-lane")`, 30000, "music lane");
   await until(`!document.querySelector(".sx-deck .sx-wv.run")`, 30000, "music done");
   const u1 = await used();
-  await until(`Number(document.querySelector(".sx-top .sx-tb:has(.sx-cr)").innerText.replace(/\\D/g, "")) === ${c0 - 375}`, 8000,
+  await until(`Number(document.querySelector(".sx-top .sx-tb.num").innerText.replace(/\\D/g, "")) === ${c0 - 375}`,
+    8000,
     "số credit mới").catch(() => {});
   const c1 = num(await credit());
   ok(c0 > 0 && u1 - u0 === 375 && c0 - c1 === 375, `số credit cập nhật ngay sau Nhạc: ${c0} → ${c1} (gói ${u0} → ${u1})`,
@@ -182,9 +188,9 @@ try {
   await shot("1-music");
 
   console.log("3. Tách nhạc, Nhạc cho video: tên các phần bằng tiếng Anh, chi phí");
-  await openTool("Edit", "Split");
-  await upload(".sx-deck input[type=file]", SONG); await sleep(500);
-  await click(byText(".sx-rack .sx-seg button", "2 parts"), "2 parts");
+  await openTool("stems");
+  await upload(".sx-dz input[type=file]", SONG); await sleep(500);
+  await pickOf("Split into"); await click(byText(".sx-menu button", "2 parts"), "2 parts"); await sleep(300);
   await run("split");
   // Máy chủ giả trả gói rỗng: phải nói rõ là không mở được, vẫn tải cả gói về được. Đủ các phần: xem speech-follow.mjs.
   await until(`!!${byText(".sx-act button", "Download all")}`, 30000, "stems");
@@ -195,8 +201,8 @@ try {
     [await credit(), u1, u2]);
   ok((await items("stems"))[0]?.meta.cost === 300, "Tách nhạc lưu chi phí thật", (await items("stems"))[0]?.meta);
   ok(!(await viLeft()).length, "không còn chữ Việt ở Tách nhạc", await viLeft());
-  await openTool("Compose", "Music for video");
-  await upload(".sx-deck input[type=file]", VIDEO); await sleep(500);
+  await openTool("vmusic");
+  await upload(".sx-dz input[type=file]", VIDEO); await sleep(500);
   await run("video music");
   await until(`!!document.querySelector(".sx-deck .sx-lane") && !document.querySelector(".sx-deck .sx-wv.run")`,
     30000, "video music");
@@ -205,14 +211,15 @@ try {
   ok(u4 - u2 === 600 && vm?.meta.cost === 600, `Nhạc cho video lưu đúng độ tăng gói (${u4 - u2})`, [vm?.meta, u2, u4]);
   ok(!(await viLeft()).length, "không còn chữ Việt ở Nhạc cho video", await viLeft());
 
-  console.log("4. Tiếng động dưới một giây và gần 10 giây: độ dài đúng ở Gần đây và ở bàn nghe");
+  console.log("4. Tiếng động dưới một giây và gần 10 giây: độ dài đúng ở Đã tạo và ở bàn nghe");
   await api("POST", "/api/speech/sfx", { text: "Almost ten seconds", duration: 9.97 });
   await api("POST", "/api/speech/sfx", { text: "Short click", duration: 0.5 });
-  await openTool("Compose", "Sounds");
-  await until(`document.querySelectorAll(".sx-rec .sx-hr").length >= 2`, 15000, "recent");
-  const rows = await ev(`[...document.querySelectorAll(".sx-rec .sx-hr")].map((e) => e.innerText.replace(/\\s+/g, " "))`);
-  ok(/0:00\.5/.test(rows[0]) && /0:10/.test(rows[1]), `Gần đây: “${rows.slice(0, 2).join("” và “")}”`, rows);
-  await click(byText(".sx-rec .sx-hr", "Short click"), "short"); await sleep(600);
+  await openTool("sfx");
+  await click(byText(".sx-pl", "Created"), "created");
+  await until(`document.querySelectorAll(".sx-it").length >= 2`, 15000, "created list");
+  const rows = await ev(`[...document.querySelectorAll(".sx-it")].map((e) => e.innerText.replace(/\\s+/g, " "))`);
+  ok(/0:00\.5/.test(rows[0]) && /0:10/.test(rows[1]), `Đã tạo: “${rows.slice(0, 2).join("” và “")}”`, rows);
+  await click(byText(".sx-it .nm", "Short click"), "short"); await sleep(600);
   ok(/0:00\.5/.test(await text(".sx-deck")), "bàn nghe ghi 0:00.5, không phải 0:00", await text(".sx-deck"));
   await phone(".sx-deck .sx-play", "bàn nghe tiếng động");
   await shot("4b-sfx-phone");
@@ -220,40 +227,45 @@ try {
 
   console.log("5. Từ điển: “1 word”");
   await api("POST", "/api/speech/dicts", { name: "G65 one", rules: [{ word: "Synchro", say: "sin-crow" }] });
-  await openTool("Voices", "Dictionaries");
-  await until(`/\\d word/.test(document.querySelector(".sx-rack")?.innerText ?? "")`, 15000, "dict list");
-  const dl = await ev(`document.querySelector(".sx-rack").innerText`);
+  await openTool("dict");
+  await until(`!!${byText(".sx-foot .sx-tb", "G65 one")}`, 15000, "dict");
+  await click(byText(".sx-foot .sx-tb", "G65 one"), "dict list"); await sleep(300);
+  await until(`/\\d word/.test(document.querySelector(".sx-menu")?.innerText ?? "")`, 15000, "dict list");
+  const dl = await ev(`document.querySelector(".sx-menu").innerText`);
   ok(/\b1 word\b/.test(dl) && !/\b1 words/.test(dl), "số từ đúng số ít", dl);
 
   console.log("6. Tạo giọng: chỉ những cách gói Starter có");
-  await openTool("Voices", "New voice");
-  const ways = await ev(`document.querySelectorAll(".sx-page .sx-bl").length`);
-  ok(ways === 3, `${ways} cách (không có Giọng của tôi, giống nhất)`, await text(".sx-page"));
+  await openTool("tts"); await click(byText(".sx-pl", "Voices"), "voices"); await sleep(400);
+  await click(byText(".sx-seek .sx-btn", "New voice"), "new voice"); await sleep(500);
+  const ways = await ev(`document.querySelectorAll(".sx-card .sx-bl").length`);
+  ok(ways === 3, `${ways} cách (không có Giọng của tôi, giống nhất)`, await text(".sx-card"));
   ok(!(await viLeft()).length, "không còn chữ Việt ở Tạo giọng", await viLeft());
 
   console.log("7. Nhúng web: xem trước trình phát");
-  await openTool("Read", "Web embed");
+  await openTool("native");
   const pv = await text(".sx-embed b");
   ok(pv === "Listen to this article", `xem trước: “${pv}”`, pv);
 
   console.log("8. Trợ lý giọng nói: micro bị chặn thì báo rõ");
-  await openTool("Talk");
+  await openTool("agent");
   await ev(`window.__micDeny = true; 1`);
   await run("call");
-  await until(`!!document.querySelector(".sx-page [role=alert]")`, 25000, "mic error");
-  const me = await text(".sx-page [role=alert]");
+  await until(`!!document.querySelector(".sx-card [role=alert]")`, 25000, "mic error");
+  const me = await text(".sx-card [role=alert]");
   ok(/blocking the microphone/.test(me) && /address bar/.test(me), `lỗi ngay trên trang: “${me.slice(0, 90)}…”`, me);
   ok(await ev(`!!${MAIN}`), "nút gọi quay lại, gọi lại được sau khi cho phép micro");
-  const nick = await ev(`[...document.querySelectorAll(".sx-rack input")].map((e) => e.value).find((v) => /assistant/i.test(v)) ?? ""`);
+  await options();
+  const nick = await ev(`[...document.querySelectorAll(".sx-panel input")].map((e) => e.value)
+    .find((v) => /assistant/i.test(v)) ?? ""`);
   ok(nick === "Synchro assistant", "tên trợ lý mặc định ở tiếng Anh: “Synchro assistant”", nick);
   await shot("2-agent-mic");
-  await phone(".sx-page [role=alert]", "lời báo micro bị chặn");
+  await phone(".sx-card [role=alert]", "lời báo micro bị chặn");
   await shot("3-agent-phone");
   await desk();
 
   console.log("9. Lồng tiếng: tự chuyển sang xong, có tiến độ, tên ngôn ngữ tiếng Anh");
-  await openTool("Edit", "Dub");
-  await upload(".sx-deck input[type=file]", CLIP); await sleep(500);
+  await openTool("dub");
+  await upload(".sx-dz input[type=file]", CLIP); await sleep(500);
   await run("dub");
   await until(`!!document.querySelector(".sx-deck .sx-wv.run")`, 20000, "progress");
   await until(`/English/.test(document.querySelector(".sx-deck").innerText)`, 15000, "dub language").catch(() => {});

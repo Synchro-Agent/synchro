@@ -3,7 +3,7 @@
 export type Help = { steps: string[]; tips: string[] };
 export const HELP: Record<string, Help> = {
   tts: {
-    steps: ["Gõ hoặc dán chữ", "Chọn giọng ở bên phải", "Tạo, nghe, tải về"],
+    steps: ["Gõ hoặc dán chữ", "Bấm Giọng đọc để chọn giọng", "Tạo, nghe, tải về"],
     tips: ["Dấu phẩy và xuống dòng giúp giọng nghỉ tự nhiên.",
       "Bấm số để sang bản khác, vẫn ở đúng từ đang đọc."],
   },
@@ -13,7 +13,7 @@ export const HELP: Record<string, Help> = {
       "Ghi ý chính ở Tập trung vào để podcast không lan man."],
   },
   book: {
-    steps: ["Chọn sách hoặc tài liệu", "Chọn người đọc và chất lượng", "Chuyển, mỗi chương xong là nghe được"],
+    steps: ["Chọn sách hoặc tài liệu", "Chọn người đọc và chất lượng", "Tạo, mỗi chương xong là nghe được"],
     tips: ["Rời trang vẫn chạy, xong Synchro sẽ báo.", "Chất lượng càng cao càng tốn credit."],
   },
   native: {
@@ -38,7 +38,7 @@ export const HELP: Record<string, Help> = {
   },
   isolate: {
     steps: ["Chọn tệp hoặc ghi âm", "Lọc tạp âm", "So trước và sau, rồi tải về"],
-    tips: ["Chỉ giữ lại giọng nói, nhạc nền sẽ mất.", "Muốn giữ nhạc thì dùng Tách nhạc."],
+    tips: ["Chỉ giữ lại giọng nói, nhạc nền sẽ mất.", "Muốn giữ nhạc thì dùng Tách giọng hát và nhạc."],
   },
   dub: {
     steps: ["Chọn video hoặc dán liên kết", "Chọn các thứ tiếng muốn có", "Lồng tiếng, mỗi thứ tiếng một làn"],
@@ -54,23 +54,23 @@ export const HELP: Record<string, Help> = {
   },
   sfx: {
     steps: ["Tả tiếng động cần có", "Chỉnh độ dài nếu cần", "Tạo, mỗi lần ra một bản khác"],
-    tips: ["Tả cả nơi chốn và khoảng cách.", "Làm nền dài thì bật nối liền để lặp."],
+    tips: ["Tả cả nơi chốn và khoảng cách.", "Làm nền dài thì bật Lặp liền mạch."],
   },
   vmusic: {
     steps: ["Chọn một video", "Tả nhạc bạn muốn, hoặc để trống", "Tạo nhạc khớp với cảnh"],
     tips: ["Để trống thì AI tự xem video và chọn nhạc."],
   },
   agent: {
-    steps: ["Chọn mẫu hoặc tự viết hướng dẫn", "Chọn giọng và lời chào", "Gọi thử bằng micro"],
+    steps: ["Chọn mẫu hoặc tự viết hướng dẫn", "Chọn giọng và lời chào", "Gọi bằng micro"],
     tips: ["Hướng dẫn càng cụ thể thì trợ lý càng đúng ý.", "Lời thoại của mỗi cuộc gọi được giữ lại."],
   },
   mine: {
     steps: ["Bấm quả cầu để nghe thử", "Bấm một hàng để xem chi tiết", "Dùng giọng này để đọc văn bản"],
-    tips: ["Nghe thử không tốn credit.", "Dán Voice ID vào ô tìm để mở đúng giọng đó."],
+    tips: ["Nghe thử không tốn credit.", "Dán mã giọng vào ô tìm để mở đúng giọng đó."],
   },
   lib: {
-    steps: ["Tìm hoặc lọc giọng", "Bấm quả cầu để nghe thử", "Thêm vào Của tôi, hoặc thêm và dùng luôn"],
-    tips: ["Mỗi giọng thêm vào chiếm một chỗ lưu giọng.", "Dán Voice ID vào ô tìm để mở đúng giọng đó."],
+    steps: ["Tìm hoặc lọc giọng", "Bấm quả cầu để nghe thử", "Thêm vào Giọng của tôi, hoặc thêm và dùng luôn"],
+    tips: ["Mỗi giọng thêm vào chiếm một chỗ lưu giọng.", "Dán mã giọng vào ô tìm để mở đúng giọng đó."],
   },
   create: {
     steps: ["Chọn cách tạo giọng", "Đưa bản thu, hoặc tả bằng lời", "Nghe thử rồi lưu"],

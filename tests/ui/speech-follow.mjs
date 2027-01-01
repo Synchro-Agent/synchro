@@ -26,6 +26,8 @@ const row = (id) => t.ev(`(() => { const b = [...document.querySelectorAll(".sx-
   .find((x) => x.innerText.trim().startsWith(${JSON.stringify(id)}));
     b?.click(); return b?.innerText.replace(/\\s+/g, " "); })()`)
   .then(async (s) => { await sleep(200); return s; });
+/** Tấm đang mở cạnh thẻ: Tùy chỉnh, chọn giọng, chi tiết giọng. */
+const PANEL = ".sx-panel";
 const RECORD = ["Chuyện con hẻm.m4a", 15, "audio/wav", 2];
 const tool = (k) => state.catalog.tools[k];
 
@@ -35,11 +37,11 @@ try {
   await step("1. Model mới tự có mặt, chọn được và gửi đi đúng mã", async () => {
     const m = tool("changer").models[0];
     tool("changer").models.unshift({ ...m, id: "vendor_new_1", name: "Model Vừa Ra", isNew: true });
-    await lab.open("changer");
+    await lab.open("changer"); await lab.file(...RECORD); await lab.rack();
     await row("Model");
     ok(await has("Model Vừa Ra", ".sx-fold"), "hàng Model có model vừa ra", await lab.text(".sx-fold"));
     await lab.press("Model Vừa Ra", ".sx-fold");
-    await lab.file(...RECORD); await lab.main(); await sleep(500);
+    await lab.main(); await sleep(500);
     ok(lab.last("POST changer")?.model === "vendor_new_1", "gửi đúng model đã chọn", lab.last("POST changer"));
   });
 
@@ -47,23 +49,27 @@ try {
     const heir = tool("changer").models[0];
     state.catalog.replaced.vendor_old = { to: heir.id, name: heir.name };
     await lab.open("changer", "", { prefs: { spModels: { changer: "vendor_old" } } });
-    ok(await t.until(`/đã chuyển sang/.test(document.querySelector(".sx-rack").innerText)`, 5000),
+    await lab.file(...RECORD);
+    ok(await t.until(`/đã chuyển sang/.test(document.querySelector(".sx-note")?.innerText)`, 5000),
       "có câu báo đã chuyển",
-      await lab.text(".sx-rack"));
-    await lab.file(...RECORD); await lab.main(); await sleep(500);
+      await lab.text());
+    await lab.main(); await sleep(500);
     ok(lab.last("POST changer")?.model === heir.id, "gửi model thay", lab.last("POST changer"));
   });
 
   await step("3. Thông số mới của hãng hiện thành ô chỉnh và được gửi kèm", async () => {
     tool("changer").extras.push({ name: "pitch_shift", label: "Cao độ mới", kind: "range", required: false, min: -12,
       max: 12, step: 1, def: 0, isNew: true });
-    await lab.open("changer");
-    ok(/Mặc định/.test(await row("Chi tiết giọng")), "chưa chỉnh thì ghi Mặc định");
-    ok(await has("Cao độ mới", ".sx-rack"), "ô mới nằm trong Chi tiết giọng", await lab.text(".sx-rack"));
-    await t.ev(`(() => { const i = [...document.querySelectorAll(".sx-fold input[type=range]")].at(-1);
+    await lab.open("changer"); await lab.file(...RECORD);
+    ok(!/\d/.test(await lab.text(".sx-opts")), "chưa chỉnh: nút Tùy chỉnh không ghi số", await lab.text(".sx-opts"));
+    await lab.rack();
+    ok(await has("Cao độ mới", PANEL), "ô mới nằm trong Tùy chỉnh", await lab.text(PANEL));
+    await t.ev(`(() => { const i = [...document.querySelectorAll(".sx-panel input[type=range]")].at(-1);
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(i, "5");
       i.dispatchEvent(new Event("input", { bubbles: true })); })()`);
-    await lab.file(...RECORD); await lab.main(); await sleep(500);
+    ok((await lab.text(".sx-opts")).startsWith("Tùy chỉnh · 1"), "chỉnh một thứ: nút đếm một",
+      await lab.text(".sx-opts"));
+    await lab.main(); await sleep(500);
     ok(JSON.parse(lab.last("POST changer")?.extra ?? "{}").pitch_shift === 5, "gửi kèm giá trị vừa chỉnh",
       lab.last("POST changer"));
   });
@@ -74,14 +80,15 @@ try {
       swaps: [{ kind: "model", from: a.name, to: "Model Thay", toId: "vendor_2", why: "gone" }] });
     await lab.open("changer");
     await lab.file(...RECORD); await lab.main();
-    ok(await t.until(`/đã ngừng, đã chuyển sang Model Thay/.test(document.querySelector(".sx-rack").innerText)`, 5000),
-      "nói rõ đã chuyển sang gì", await lab.text(".sx-rack"));
+    ok(await t.until(`/đã ngừng, đã chuyển sang Model Thay/.test(document.querySelector(".sx-note")?.innerText)`, 5000),
+      "nói rõ đã chuyển sang gì", await lab.text());
   });
 
   await step("5. Công cụ hãng vừa mở: mẫu nhập dựng từ danh mục", async () => {
     await lab.open("more", "lipsync");
     ok(await t.ev(`document.querySelectorAll(".sx-file").length`) === 2, "hai ô tệp");
-    ok(await has("Độ khớp", ".sx-rack") && await has("Hình nét nhất", ".sx-rack"), "thông số còn lại ở cột cài đặt");
+    await lab.rack();
+    ok(await has("Độ khớp", PANEL) && await has("Hình nét nhất", PANEL), "thông số còn lại ở Tùy chỉnh");
     ok(await has("Hiện chỉ quản trị thấy"), "nói rõ mới có quản trị thấy");
     await lab.main();
     ok(await has("Còn thiếu: Video có mặt người."), "thiếu tệp bắt buộc thì chỉ đúng ô", await lab.text());
@@ -112,7 +119,7 @@ try {
         : q.id.startsWith("goi") ? { voice: { ...SHELF[4], id: q.id } }
           : q.id.startsWith("mang") ? { http: 502, error: "ElevenLabs không trả lời." }
             : { http: 404, error: "Không có giọng nào với mã này." });
-    for (const [q, re] of [["co", /Lan Nhi[^]*(Thêm|Dùng)/], ["goi", /Creator/], ["khong",
+    for (const [q, re] of [["co", /Lan Nhi/], ["goi", /Creator/], ["khong",
       /Không có giọng nào với mã này/],
       ["mang", /thử lại|không trả lời/i]]) {
       await lab.open("voices", "lib");
@@ -126,6 +133,7 @@ try {
     over.admin = (f) => { if (f?.action) seen.push(f); return state.admin; };
     await lab.open("changes");
     ok(await has("Eleven v4 Turbo") && await has("Sắp ngừng") && await has("Đã ngừng"), "thay đổi theo ngày");
+    await lab.press("Nguồn và mặc định");
     ok(await has("Tốt") || await has("tốt"), "nguồn đang đọc được");
     ok(await has("lỗi từ"), "nguồn hỏng ghi rõ từ lúc nào");
     ok(seen.some((x) => x.action === "seen"), "mở trang là đã xem", seen);
@@ -145,26 +153,27 @@ try {
 
   await step("9. Chép lời: gửi đủ lựa chọn, đặt tên người nói, che tên, mở lại từ Đã tạo", async () => {
     await lab.open("stt", "file");
-    await lab.press("Nhận vai", ".sx-rack").catch(() => t.ev(`[...document.querySelectorAll(".sx-tog")]
-      .find((x) => x.innerText.includes("Nhận vai")).querySelector("[role=switch],input").click()`));
-    await lab.file("Họp tuần 52.m4a", 18); await lab.main(); await sleep(700);
+    await lab.file("Họp tuần 52.m4a", 18); await lab.rack();
+    await t.ev(`[...document.querySelectorAll(".sx-tog")].find((x) => x.innerText.includes("Ghi vai từng người"))
+      .querySelector("[role=switch],input").click()`);
+    await lab.main(); await sleep(700);
     const f = lab.last("POST stt");
     ok(f?.file.name === "Họp tuần 52.m4a" && f.diarize === "true" && f.granularity === "word" && f.model,
       "tệp, tách người nói, mốc từng từ, model", f);
     ok(await has("Dạ, em Minh Quân, số của em là 0912 345 678."), "bản chép có khoảng trắng đúng chỗ",
       await lab.text());
-    await lab.type(".sx-nm input", "Lan");
+    await lab.press("Người nói", ".sx-picks"); await lab.type(".sx-nm input", "Lan");
     await t.ev(`document.querySelector(".sx-nm input").blur()`); await sleep(300);
     ok(Object.values(lab.last("POST items/names")?.names ?? {}).includes("Lan"), "tên người nói được lưu",
       lab.sent.at(-1));
     ok(await t.ev(`document.querySelector(".sx-scr").innerText.includes("Lan")`), "tên mới hiện ngay trong bản chép");
+    await lab.rack();
     await t.ev(`[...document.querySelectorAll(".sx-tog")].find((x) => x.innerText.includes("Che tên"))
       .querySelector("[role=switch],input").click()`);
     await sleep(200);
     ok(!(await has("0912 345 678", ".sx-scr")) && !(await has("Minh Quân", ".sx-scr")), "che tên và số điện thoại",
       await lab.text(".sx-scr"));
-    await t.ev(`document.querySelector('.sx-top [aria-pressed]').click()`); await sleep(500);
-    await t.ev(`[...document.querySelectorAll(".sx-hi")].find((x) => x.innerText.includes("hop-tuan.m4a")).click()`);
+    await lab.made("hop-tuan.m4a");
     ok(await t.until(`document.querySelector(".sx-dh")?.innerText.includes("hop-tuan.m4a")
       && !!document.querySelector(".sx-scr")`,
       6000), "mở lại một bản chép từ Đã tạo", await lab.text());
@@ -175,7 +184,7 @@ try {
     const lanes = () => t.ev(`document.querySelectorAll(".sx-lane").length`);
     ok(await lanes() === 2, "đổi giọng: bản mới và bản gốc");
     await show(lab, "loc-tap-am");
-    await lab.press("Đổi giọng", ".sx-rack"); await sleep(500);
+    await lab.press("Dùng ở công cụ khác"); await lab.press("Đổi sang giọng khác"); await sleep(500);
     ok(await t.ev("window.tool") === "changer" && await has("Tệp khác"), "bản đã lọc sang Đổi giọng làm tệp nguồn",
       await lab.text());
     await show(lab, "tach-nhac");
@@ -187,7 +196,7 @@ try {
       "đang lồng: còn bao lâu",
       await lab.text(".sx-deck"));
     await lab.press("Xem hình"); await sleep(200);
-    ok(await t.ev(`!!document.querySelector(".sx-page video")`), "xem được hình cạnh tiếng");
+    ok(await t.ev(`!!document.querySelector(".sx-card video")`), "xem được hình cạnh tiếng");
     await lab.main(); await sleep(400);
     ok(lab.last("POST dub")?.target === "en", "gửi đúng thứ tiếng", lab.last("POST dub"));
   });
@@ -208,19 +217,20 @@ try {
       await t.ev(`document.querySelector(".sx-vi .nm").click()`); await sleep(200);
     };
     await lab.open("voices", "mine");
-    await lab.press("Chọn nhiều");
+    await lab.press("Thêm", ".sx-seek"); await lab.press("Chọn nhiều", ".sx-menu");
     await first();
-    ok(/1 giọng đã chọn/.test(await lab.text(".sx-act")), "đếm giọng đã chọn", await lab.text(".sx-act"));
+    ok(/1 giọng đã chọn/.test(await lab.text(".sx-bar")), "đếm giọng đã chọn", await lab.text(".sx-bar"));
     await lab.open("voices", "mine");
     await first();
-    ok(/Xóa giọng/.test(await lab.text(".sx-rack")), "giọng của tài khoản xóa được", await lab.text(".sx-rack"));
+    ok(/Xóa giọng/.test(await lab.text(PANEL)), "giọng của tài khoản xóa được", await lab.text(PANEL));
     await lab.type(".sx-find input", "ongbaAAAAAAAAAAAAAAA");
-    ok(await t.until(`document.querySelector(".sx-rack b")?.textContent === "Ông Ba Huế"`, 5000)
-      && !/Xóa giọng|Phối lại|Nhân bản|Ai dùng được/.test(await lab.text(".sx-rack")),
-    "mã của giọng ngoài tài khoản: không mời xóa, giao hay phối lại", await lab.text(".sx-rack"));
+    await t.until(`document.querySelector(".sx-vi .nm")?.innerText.includes("Ông Ba Huế")`, 5000); await first();
+    ok(await t.until(`document.querySelector(".sx-panel")?.innerText.includes("Ông Ba Huế")`, 5000)
+      && !/Xóa giọng|Phối lại|Nhân bản|Ai dùng được/.test(await lab.text(PANEL)),
+    "mã của giọng ngoài tài khoản: không mời xóa, giao hay phối lại", await lab.text(PANEL));
     await lab.open("voices", "lib");
     await first();
-    await lab.main(); await sleep(400);
+    await lab.press("Thêm và dùng", PANEL); await sleep(400);
     ok(!!lab.last("POST voices/add"), "thêm và dùng một giọng của thư viện", lab.sent);
     await lab.open("dict");
     ok(await t.until(`!!document.querySelector(".sx-work input")`, 5000), "từ điển mở sẵn bảng", await lab.text());
@@ -269,26 +279,28 @@ try {
     state.plan = { ...state.plan, rev: state.plan.rev + 1 };
     await t.ev(`(() => { const now = Date.now; Date.now = () => now() + 60_000;
       window.dispatchEvent(new Event("focus")); })()`);
-    await sleep(900); await row("Model");
+    await sleep(900); await lab.rack(); await row("Model");
     ok(await has("Model Tới Sau", ".sx-fold"), "model mới trong trang đang mở", await lab.text(".sx-fold"));
-    ok(await has("Giọng Tới Sau"), "giọng mới trong trang đang mở", await lab.text(".sx-rack"));
+    await lab.hit(".sx-pick.v>button:last-child");
+    ok(await has("Giọng Tới Sau", PANEL), "giọng mới trong trang đang mở", await lab.text(PANEL));
     const asked = () => lab.sent.filter((x) => x.key === "GET plan").length, was = asked();
     await t.ev(`window.dispatchEvent(new Event("focus"))`); await sleep(300);
     ok(asked() === was && await t.ev("window.__same") === 1, "bấm qua lại liên tục không hỏi dồn", [was, asked()]);
   });
 
   await step("17. Giọng đang dùng: giọng mới không chen vào, giọng đã chọn còn nguyên khi mở lại", async () => {
-    const now = () => t.ev(`document.querySelector(".sx-rack .sx-vn b")?.textContent`);
+    const now = () => t.ev(`document.querySelector(".sx-pick.v .sx-pt b")?.innerText.trim()`);
     const [head, second] = state.voices.filter((v) => v.langCode === "vi");
     await lab.open("tts"); await sleep(400);
     const was = await now();
     state.voices.unshift({ ...head, id: "giongmoinhat1", name: "Giọng Mới Nhất", isNew: true });
     await lab.open("tts", "", { stay: true }); await sleep(400);
-    ok(!!was && await now() === was && await has("Giọng Mới Nhất"), "chưa chọn bao giờ: giọng cũ đứng yên",
+    await lab.hit(".sx-pick.v>button:last-child");
+    ok(!!was && await now() === was && await has("Giọng Mới Nhất", PANEL), "chưa chọn bao giờ: giọng cũ đứng yên",
       [was, await now()]);
     const other = second.name === was ? head.name : second.name;
-    await t.ev(`[...document.querySelectorAll(".sx-rack .sx-vr")].find((b) => b.innerText.includes(${
-      JSON.stringify(other)})).click()`);
+    await t.ev(`[...document.querySelectorAll(".sx-panel .sx-vi")].find((b) => b.innerText.includes(${
+      JSON.stringify(other)})).querySelector(".nm").click()`);
     await sleep(200);
     ok(await now() === other, "chọn giọng khác", [other, await now()]);
     await lab.open("tts", "", { stay: true }); await sleep(400);
@@ -296,33 +308,34 @@ try {
     state.voices.shift();
   });
 
-  await step("18. Bản không kèm sóng và độ dài: đo khi hàng hiện, tải lại trang không tải tệp lần nữa", async () => {
+  await step("18. Bản không kèm độ dài: đo khi hàng hiện, tải lại trang không tải tệp lần nữa", async () => {
     const it = { ...item("khongsong", "changer", "ban-doi-giong.mp3", 9), createdAt: Date.now() };
     it.meta = { voiceName: "Mai Anh" };
     state.items.unshift(it);
     const pull = () => t.ev(`performance.getEntriesByType("resource").filter((x) => x.name.includes("khongsong")).length`);
-    const line = `[...document.querySelectorAll(".sx-hr")].find((e) => e.innerText.includes("ban-doi-giong"))`;
-    await lab.open("changer");
-    ok(await t.until(`${line}?.innerText.includes("0:09") && !!${line}.querySelector("canvas")`, 8000),
-      "hàng có độ dài và sóng", await t.ev(`${line}?.innerText`));
-    await lab.open("changer", "", { stay: true }); await sleep(600);
-    ok(await t.ev(`!!${line}?.querySelector("canvas") && ${line}.innerText.includes("0:09")`) && !(await pull()),
+    const line = `[...document.querySelectorAll(".sx-it")].find((e) => e.innerText.includes("ban-doi-giong"))`;
+    await lab.open("made");
+    ok(await t.until(`${line}?.innerText.includes("0:09")`, 8000),
+      "hàng có độ dài", await t.ev(`${line}?.innerText`));
+    await lab.open("made", "", { stay: true }); await sleep(600);
+    ok(await t.ev(`!!${line}?.innerText.includes("0:09")`) && !(await pull()),
       "mở lại: có ngay, không tải tệp", await pull());
     state.items.shift();
   });
 
   await step("16. Điện thoại: tắt micro khi gọi, một nút kết thúc, đổi tệp thì tiếng cũ dừng", async () => {
-    const low = () => t.ev(`[...document.querySelectorAll(".sx-low button")].map((b) => b.innerText || b.ariaLabel)`);
+    const low = () => t.ev(`[...document.querySelectorAll(".sx-card button")].map((b) => b.innerText || b.ariaLabel)`);
     await t.size(390, 844);
     await show(lab, "tro-chuyen");
     // Micro mở mãi chưa xong: cuộc gọi đứng ở bước nối, đủ để thấy các nút.
     await t.ev("navigator.mediaDevices.getUserMedia = () => new Promise(() => {}), 1");
-    await lab.press("Gọi thử", ".sx-act"); await sleep(400);
-    ok((await low()).filter((x) => x === "Kết thúc").length === 1, "một nút kết thúc", await low());
-    await lab.press("Tắt micro", ".sx-low"); await sleep(200);
+    await lab.press("Gọi", ".sx-act"); await sleep(400);
+    ok((await low()).filter((x) => x.startsWith("Kết thúc")).length === 1, "một nút kết thúc", await low());
+    await lab.press("Tắt micro", ".sx-card"); await sleep(200);
     ok((await low()).includes("Bật micro"), "tắt rồi thì nút thành Bật micro", await low());
     await show(lab, "phoi-giong");
-    ok(await has("Chọn giọng gốc ở Tùy chỉnh trước", ".sx-low"), "nút mờ có lý do", await lab.text(".sx-low"));
+    await lab.type(".sx-paper", "Trẻ hơn mười tuổi");
+    ok(await has("Chọn giọng gốc trước", ".sx-card"), "nút mờ có lý do", await lab.text(".sx-card"));
     await t.size(1440, 900);
     await show(lab, "doi-giong");
     const stop = () => t.ev(`!!document.querySelector('.sx-play[aria-label="Tạm dừng"]')`);

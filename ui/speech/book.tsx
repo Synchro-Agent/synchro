@@ -4,14 +4,14 @@ import { PROJECT_HOLD } from "../../shared/speech/data";
 import { usePref } from "../store";
 import { tf, tr, trc } from "../i18n";
 import { ago, fmtNum, itemTitle, running, postForm, type Item } from "./client";
-import { useVoiceBox } from "./choose";
-import { Seg } from "./controls";
+import { useVoicePick } from "./choose";
 import { useFrameInfo } from "./frame";
-import { Recent, jobLane, useJob } from "./made";
+import { jobLane, useJob } from "./made";
+import { PickOne } from "./picks";
 import { hush } from "./player";
 import { chaptersOf, projectLane, useProjects } from "./projects";
 import { In, Screen } from "./shell";
-import { MAX_MB, SourceRow, fits, sizeText, useSourceFile } from "./source";
+import { MAX_MB, SourceDrop, SourceRow, fits, sizeText, useSourceFile } from "./source";
 import type { ToolProps } from "./view";
 
 const ACCEPT = ".epub,.pdf,.docx,.txt,.html";
@@ -22,7 +22,7 @@ export function BookTool({ say, go, voice, setVoice }: ToolProps) {
   const [any, setFile] = useSourceFile(), file = any && fits(any, ACCEPT) ? any : null;
   const all = useProjects("book", say), job = useJob("book", say), [q, setQ] =
     usePref<Quality>("spBookQuality", "high");
-  const box = useVoiceBox({ label: trc("Người đọc", "Speech"), voice, onVoice: setVoice,
+  const reader = useVoicePick({ label: trc("Người đọc", "Speech"), voice, onVoice: setVoice,
     onCreate: () => go("create") });
   const home = useFrameInfo().tab.k;
   const take = (f: File) => { hush(home); job.setErr(""); all.close(); setFile(f); };
@@ -49,23 +49,20 @@ export function BookTool({ say, go, voice, setVoice }: ToolProps) {
       deck={{ lanes: [lane], active: lane.id, onActive: () => {} }} />;
   }
   const lanes = jobLane(job, { name: trc("Cả cuốn", "Speech"), title: file?.name ?? "", again: run });
+  const grades: { k: Quality; name: string }[] = [{ k: "standard", name: trc("Thường", "Speech") },
+    { k: "high", name: trc("Cao", "Speech") }, { k: "ultra", name: trc("Rất cao", "Speech") },
+    { k: "ultra_lossless", name: trc("Gốc", "Speech") }];
+  if (!file) {
+    return <Screen page={<SourceDrop title={tr("Đưa sách vào đây")} icon="book-open" {...source}
+      note={tf("EPUB, PDF, DOCX, TXT, HTML, tối đa {n} MB.", { n: MAX_MB })} />}
+      deck={lanes.length ? { lanes, onActive: () => {} } : null} />;
+  }
   return <Screen
-    page={box.page || (file ? <><SourceRow name={file.name} info={sizeText(file.size)} source={source}
-      onOther={() => setFile(null)} />
-      {!lanes.length && <In><p className="sx-lead">
-        ElevenLabs sẽ đọc cả cuốn. Sách dài có thể mất vài chục phút.</p></In>}</> : null)}
-    voice={box.bare ? null : voice} rack={box.bare ? null : <>{box.box}<section><Seg label={trc("Chất lượng", "Speech")}
-      value={q} onChange={setQ}
-      options={[["standard", trc("Thường", "Speech")], ["high", trc("Cao", "Speech")],
-        ["ultra", trc("Rất cao", "Speech")], ["ultra_lossless", trc("Gốc", "Speech")]]} /></section></>}
-    act={box.bare ? null : { label: trc("Chuyển sách", "Speech"), short: trc("Chuyển", "Speech"), icon: "book-open",
-      run,
-      busy: job.busy, disabled: !file || !voice,
-      price: file ? tf("Giữ trước {n} credit", { n: fmtNum(PROJECT_HOLD) }) : undefined }}
-    deck={box.page ? null : lanes.length ? { lanes, onActive: () => {} } : file ? null
-      : { lanes: [], onActive: () => {},
-      drop: { title: tr("Sách nào thành sách nói?"),
-        note: tf("EPUB, PDF, DOCX, TXT, HTML, tối đa {n} MB.", { n: MAX_MB }),
-        source,
-        recent: <Recent kinds={["book"]} icon="book-open" onOpen={all.open} /> } }} />;
+    page={<SourceRow name={file.name} source={source} onOther={() => setFile(null)}
+      info={`${sizeText(file.size)} · ${tr("Sách dài có thể mất vài chục phút.")}`} />}
+    picks={<>{reader.pick}<PickOne label={trc("Chất lượng", "Speech")} value={q} options={grades} onChange={setQ} /></>}
+    sides={[reader.side]}
+    act={{ label: "Tạo sách nói", icon: "book-open", run, busy: job.busy, disabled: !voice,
+      price: tf("Giữ trước {n} credit", { n: fmtNum(PROJECT_HOLD) }) }}
+    deck={lanes.length ? { lanes, onActive: () => {} } : null} />;
 }

@@ -367,10 +367,6 @@ html body .sidebar .nav-row>.nav-item{flex:1;min-width:0;padding-right:36px}
   outline-offset:-2px}
 .sidebar .nav-plus{opacity:0}
 .sidebar .nav-row:hover .nav-plus,.sidebar .nav-plus:focus-visible{opacity:1}
-.sidebar .nav-chev{opacity:.55}
-.sidebar .nav-row:hover .nav-chev,.sidebar .nav-chev:focus-visible,.sidebar .nav-chev.open{opacity:1}
-.sidebar .nav-chev svg{transition:transform var(--ds-mid) var(--ds-ease)}
-.sidebar .nav-chev.open svg{transform:rotate(90deg)}
 /* Mục đang khóa chờ xác minh email. */
 .sidebar .nav-lock{margin-left:auto;display:grid;color:var(--text-3)}
 /* Số chưa đọc của Autopilot: nét chữ vừa, không đậm, trên viên thuốc mực. */
@@ -378,18 +374,6 @@ html body .sidebar .nav-badge{margin-left:auto;min-width:18px;height:18px;paddin
   display:inline-grid;
   place-items:center;font-size:var(--fs-1);font-weight:var(--fw-label);line-height:1;background:var(--ds-ink);
     color:var(--ds-inv-fg)}
-/* Công cụ Speech gập dưới mục Speech: vạch dẫn mảnh bên trái, hàng 28px. */
-html body .sidebar .nav-sub{position:relative;display:flex;flex-direction:column;gap:1px;padding:1px 0 3px 21px}
-.sidebar .nav-sub::before{content:"";position:absolute;left:19px;top:3px;bottom:5px;width:1px;
-  background:var(--ds-line-2)}
-/* flex:none: lúc nhóm đang trải ra, khung thấp hơn danh sách, các hàng co lại theo khung (chữ chồng lên nhau) thay
-   vì giữ cao 28px và chỉ lộ dần. */
-html body .sidebar .nav-sub .nav-item{flex:none;height:28px;gap:10px;font-size:var(--fs-label);color:var(--text-2)}
-html body .sidebar .nav-sub .nav-item svg{--ics:16;width:16px;height:16px;color:var(--text-3)}
-html body .sidebar .nav-sub .nav-item:is(:hover,.active){color:var(--text)}
-/* Speech xếp công cụ theo việc: mỗi nhóm một nhãn nhỏ, chữ thẳng mép icon của các hàng dưới nó. */
-.sidebar .nav-sub>[role=group]{display:flex;flex-direction:column;gap:1px}
-.sidebar .nav-job{flex:none;padding:8px 10px 3px;font-size:var(--fs-1);line-height:16px;color:var(--text-3)}
 /* Danh sách: nhãn nhóm 12.5px chữ cách mép tấm 18px; hàng đoạn chat 30px, chữ cách mép tấm 28px. Đáy mờ dần để hàng
    cuối không bị góc bo của tấm cắt cụt. */
 html body .sidebar .chat-scroll{flex:1;min-height:0;padding:0 0 18px;
@@ -478,7 +462,7 @@ html body .side-toggle:focus-visible{outline:0;box-shadow:var(--ds-ring)}
 }
 @media (prefers-reduced-motion:reduce){
   html body .app>aside.sidebar,html body .app>aside.sidebar.closed{transition:none}
-  .side-mark>span,.side-toggle>span,.sidebar .nav-chev svg,.sidebar .sc-hint,html body .side-toggle{transition:none;
+  .side-mark>span,.side-toggle>span,.sidebar .sc-hint,html body .side-toggle{transition:none;
     animation:none}
 }
 html[data-motion="reduced"] body .app>aside.sidebar{transition:none}

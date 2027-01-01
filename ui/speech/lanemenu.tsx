@@ -1,6 +1,6 @@
 "use client";
-// Việc thêm với một bản đọc đã tạo, trong menu của bàn nghe: đưa sang công cụ khác, lấy phụ đề, làm chữ chạy theo tiếng
-// cho bản cũ chưa có mốc từ, kiểm tra tiếng có phải do AI tạo.
+// Việc thêm với một bản đã tạo, trong menu của bàn nghe và của trang Đã tạo: đưa sang công cụ khác, lấy phụ đề,
+// làm chữ chạy theo tiếng cho bản cũ chưa có mốc từ, kiểm tra tiếng có phải do AI tạo.
 import { useState } from "react";
 import { STT_CREDIT_PER_MIN } from "../../shared/speech/data";
 import { tf, tr, trc } from "../i18n";
@@ -8,7 +8,7 @@ import { useApp } from "../store";
 import { fmtNum, itemTitle, on, postForm, saveText, usePlan, type Item } from "./client";
 import { useFrameInfo } from "./frame";
 import { MenuItem } from "./layers";
-import { fileOfItem, secOfItem } from "./made";
+import { fileOfItem, readItem, secOfItem } from "./made";
 import { baseName, cuesOf, placeWords, srt } from "./transcript";
 import type { Words } from "./words";
 
@@ -28,6 +28,18 @@ export function useLaneMenu() {
       setFound((o) => ({ ...o, [it.id]: placeWords(text, j.data.words) }));
     } catch (e) { say((e as Error).message); }
   };
+  /** Danh sách Đã tạo chỉ ghi là bản này có mốc từ: đọc mốc và chữ đủ về rồi mới lưu phụ đề. */
+  const fetchSubs = async (it: Item) => {
+    try {
+      const d = (await readItem<{ words?: Words; text?: string }>(it.id)).data, text = d?.text ?? "";
+      const w = d?.words ?? [];
+      if (!w.length || !text) { say(tr("Bản này chưa có mốc từ.")); return; }
+      subtitles(it, w, text);
+    } catch (e) { say((e as Error).message); }
+  };
+  const subtitles = (it: Item, words: Words, text: string) => saveText(
+    `${baseName(itemTitle(it), "phu-de").slice(0, 80)}.srt`,
+    srt(cuesOf(words.map(([a, b, s, e]) => ({ t: text.slice(a, b), s, e })))));
   /** words, text: mốc từ và chữ đã đọc của bản này, nếu có. */
   const menu = (it: Item, words?: Words, text?: string) => function LaneMenu(close: () => void) {
     const act = (f: () => void) => () => { close(); f(); };
@@ -35,10 +47,10 @@ export function useLaneMenu() {
     return <>
       <MenuItem icon="arrow-right" label="Dùng ở công cụ khác"
         onClick={act(() => { fileOfItem(it).then(use, (e: Error) => say(e.message)); })} />
-      {!!words?.length && text && <MenuItem icon="subtitles" label="Lấy phụ đề" onClick={act(() => saveText(
-        `${baseName(itemTitle(it), "phu-de").slice(0, 80)}.srt`,
-        srt(cuesOf(words.map(([a, b, s, e]) => ({ t: text.slice(a, b), s, e }))))))} />}
-      {!words?.length && text && on(plan, "align") && <MenuItem icon="text-aa" label="Làm chữ chạy theo tiếng"
+      {text && (!!words?.length || !!it.meta.timed) && <MenuItem icon="subtitles" label="Lấy phụ đề"
+        onClick={act(() => { if (words?.length) subtitles(it, words, text); else void fetchSubs(it); })} />}
+      {!words?.length && !it.meta.timed && text && on(plan, "align") &&
+        <MenuItem icon="text-aa" label="Làm chữ chạy theo tiếng"
         onClick={act(() => app.confirm(tr("Làm chữ chạy theo tiếng?"),
           tf("ElevenLabs nghe lại bản này để biết từng từ ở giây nào, khoảng {n} credit.", { n: fmtNum(cost) }),
           trc("Tạo", "Speech"), () => void align(it, text)))} />}

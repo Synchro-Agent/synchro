@@ -8,7 +8,7 @@ import { useApp, usePref, VOICE_RATE } from "../store";
 import { toSpeech, VI } from "../voiceflow";
 import { usePlan } from "./client";
 import { Paper, type EditorHandle } from "./script";
-import { In, Screen } from "./shell";
+import { In, Stage } from "./shell";
 import { stripTags } from "../../shared/speech/data";
 
 /** Đọc chữ này, hoặc dừng nếu đang đọc. */
@@ -34,7 +34,7 @@ export function NotConnected({ admin }: { admin: boolean }) {
   useEffect(() => { if (open) paper.current?.focus(); }, [open]);
   const hear = () => { if (open && text.trim()) voice.read(text); else { setOpen(true); paper.current?.focus(); } };
   return (
-    <Screen page={<In>
+    <Stage scroll><In className="sx-start">
       <h1>{admin ? "Nối ElevenLabs để bắt đầu" : "Speech chưa sẵn sàng"}</h1>
       <p className="sx-lead">{plan?.note ?? tr(admin
         ? "Dán khóa một lần trong Cài đặt, mục Nhà cung cấp. Mọi công cụ ở đây chạy được ngay sau đó."
@@ -49,6 +49,6 @@ export function NotConnected({ admin }: { admin: boolean }) {
           <PhIcon ph={voice.on ? "stop" : "play"} />
           <span>{voice.on ? trc("Dừng", "Speech") : tr("Đọc bằng giọng trình duyệt")}</span></button>
       </div>
-    </In>} />
+    </In></Stage>
   );
 }

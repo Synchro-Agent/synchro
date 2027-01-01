@@ -248,7 +248,10 @@ try {
   ok(!(await ev(hasRule(".sx-top"))) && !(await ev(hasRule(".cv-hello"))), "trang chat không tải CSS của Speech và Code");
   await click(`[...document.querySelectorAll(".nav-item")].find((e) => e.textContent.trim().startsWith("Speech"))`);
   ok(await until(hasRule(".sx-top"), 15000), "mở Speech: CSS của Speech về cùng màn hình");
-  ok(await until(`(() => { const c = document.querySelector(".sx-verbs button:not(.on)"); return !!c && getComputedStyle(c).cursor === "pointer" && getComputedStyle(c).backgroundColor === "rgba(0, 0, 0, 0)"; })()`, 5000), "nút trong Speech có kiểu đúng, không nháy kiểu mặc định");
+  ok(await until(`(() => { const c = document.querySelector(".sx-pl:not(.on)"); if (!c) return false;
+    const s = getComputedStyle(c);
+    return s.cursor === "pointer" && s.backgroundColor === "rgba(0, 0, 0, 0)"; })()`, 5000),
+    "nút trong Speech có kiểu đúng, không nháy kiểu mặc định");
 
   // Enter thật của bàn phím (kèm ký tự): bấm được nút, gửi được biểu mẫu; key() ở trên chỉ tới onKeyDown.
   const enter = async () => { await P("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: "\r" }); await P("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 }); };

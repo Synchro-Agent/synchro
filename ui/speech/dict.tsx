@@ -6,8 +6,9 @@ import { useApp, usePref } from "../store";
 import { tf, tr, trc } from "../i18n";
 import { PhIcon } from "../phicon";
 import { api, post, setDicts, useDicts, type Dict, type Item, type Rule } from "./client";
-import { Field, H2, Line, Row, Toggle } from "./controls";
+import { Field, Line, Toggle } from "./controls";
 import { creditsFor, savedModel, useCatalog } from "./follow";
+import { useFrameInfo } from "./frame";
 import { MenuButton } from "./layers";
 import { itemLane, jobLane, useJob, useMade } from "./made";
 import { In, Screen } from "./shell";
@@ -28,6 +29,7 @@ type Edit = { id: string | null; name: string; rows: R[]; saved: string; version
 const print = (rows: Rule[]) => JSON.stringify(rulesOf(rows));
 
 export function DictTool({ say, voice }: ToolProps) {
+  const { phone } = useFrameInfo();
   const app = useApp(), list = useDicts(true), made = useMade("dict", say), job = useJob("dict", say),
     cat = useCatalog();
   const [sel, setSel] = usePref<Sel[]>("spDicts", []), [last, setLast] = usePref("spDictOpen", "");
@@ -127,7 +129,7 @@ export function DictTool({ say, voice }: ToolProps) {
   const text = (l: Rule[]) => tf("Đọc thử: {words}.", { words: l.map((r) => r.word).join(", ") });
   // Nghe bằng giọng đang chọn, có áp từ điển: tốn credit như đọc văn bản. Lưu trước để nghe đúng cách đọc vừa gõ.
   const hear = (l: Rule[]) => job.run(async (signal) => {
-    if (!voice) throw new Error(tr("Chọn giọng ở trang Văn bản trước."));
+    if (!voice) throw new Error(tr("Chọn giọng ở Đọc văn bản trước."));
     await save();
     const e = now.current;
     if (!e?.id) return;
@@ -141,38 +143,34 @@ export function DictTool({ say, voice }: ToolProps) {
   const lanes = [...jobLane(job, { name: tr("Nghe thử"), title: edit?.name ?? "" }),
     ...made.items.slice(0, 1).map((it) => itemLane(it, { name: tr("Nghe thử"), fresh: it.id === made.fresh }))];
   const kinds: [Rule["type"], string][] = [["alias", trc("Đọc thay", "Speech")], ["phoneme", "IPA"]];
-  const rack = <>
-    <section>
-      <H2 right={<button type="button" className="sx-lk" onClick={() => fresh()}>{trc("Tạo",
-        "từ điển")}</button>}>{trc("Từ điển", "Speech")}</H2>
-      {list?.map((d) => { const here = edit?.id === d.id; return (
-        <div key={d.id} data-notr><Toggle label={d.name} checked={sel.some((s) => s.id === d.id)}
-          onChange={() => flip(d)} hint={here ? tf("{n} từ, đang mở", { n: d.count })
-          : <button type="button" className="sx-lk" onClick={() => void open(d)}>
-            {tf("{n} từ", { n: d.count })}, {tr("mở")}</button>} /></div>); })}
-    </section>
-    {edit && <section>
-      {edit.id ? <Row id="this" label="Từ điển này" value={<span data-notr>{edit.name}</span>}>
-        <Line label="Cất từ điển" bad onClick={() => archive({ id: edit.id!, name: edit.name })} /></Row>
-        : <Field label="Tên" value={name || edit.name} maxLength={100}
-          onChange={(v) => { setName(v); setEdit({ ...edit, name: v.trim() || tr("Từ của tôi") }); }} />}
-    </section>}
-    <section><p className="sx-p">Bật tối đa ba. Bôi đen một chữ khi đang soạn rồi bấm Sửa cách đọc để thêm nhanh.</p>
-      </section>
-  </>;
+  const menu = (close: () => void) => <>
+    {list?.map((d) => { const here = edit?.id === d.id; return (
+      <div key={d.id} data-notr><Toggle label={d.name} checked={sel.some((s) => s.id === d.id)}
+        onChange={() => flip(d)} hint={here ? tf("{n} từ, đang mở", { n: d.count })
+        : <button type="button" className="sx-lk" onClick={() => { close(); void open(d); }}>
+          {tf("{n} từ", { n: d.count })}, {tr("mở")}</button>} /></div>); })}
+    {edit && !edit.id && <Field label="Tên" value={name || edit.name} maxLength={100}
+      onChange={(v) => { setName(v); setEdit({ ...edit, name: v.trim() || tr("Từ của tôi") }); }} />}
+    <Line label={trc("Tạo từ điển", "Speech")} icon="plus" onClick={() => { close(); fresh(); }} />
+    {edit?.id && <Line label="Cất từ điển" bad onClick={() => { close();
+      archive({ id: edit.id!, name: edit.name }); }} />}
+    <p className="sx-p">Bật tối đa ba. Bôi đen một chữ khi đang soạn rồi bấm Sửa cách đọc để thêm nhanh.</p></>;
   const blank = !list?.length && !words.length;
-  return <Screen rack={rack} deck={lanes.length ? { lanes, onActive: () => {}, active: lanes[0].id } : null}
-    act={{ label: "Nghe cả bảng", icon: "play", tone: "plain", run: () => void hear(words), busy: job.busy,
+  return <Screen deck={lanes.length ? { lanes, onActive: () => {}, active: lanes[0].id } : null}
+    act={{ label: "Nghe thử cả bảng", icon: "play", tone: "plain", run: () => void hear(words), busy: job.busy,
       disabled: !words.length, price: words.length ? creditsFor(cost, { chars: text(words).length }) ?? undefined
         : undefined }}
-    foot={<span className={state === "bad" ? "sx-bad" : "mut"} role="status">{state === "bad" ? why : state === "save"
+    foot={<><MenuButton className="sx-tb" width={320} pad label={trc("Từ điển", "Speech")}
+      sheet={phone && trc("Từ điển", "Speech")} menu={menu}><PhIcon ph="book-open" />
+      <span className="cut" data-notr>{edit?.name ?? trc("Từ điển", "Speech")}</span>
+      <PhIcon ph="caret-down" size={12} /></MenuButton><span className="grow" />
+      <span className={state === "bad" ? "sx-bad" : "mut"} role="status">{state === "bad" ? why : state === "save"
       ? trc("Đang lưu", "Speech")
       : gone ? <>{tf("Đã bỏ {word}", { word: gone.r.word || trc("dòng trống", "Speech") })}{" "}
         <button type="button" className="sx-lk" onClick={undo}>{trc("Lấy lại", "Speech")}</button></>
-        : "Tự lưu khi bạn gõ xong"}</span>}
+        : "Tự lưu khi bạn gõ xong"}</span></>}
     page={<In>
-      {blank && <><h1>Dạy Synchro đọc đúng một chữ</h1>
-        <p className="sx-lead">Tên riêng, chữ viết tắt, đơn vị. Bật từ điển nào thì mọi bản đọc theo từ điển đó.</p></>}
+      {blank && <p className="sx-lead">Bật từ điển nào thì mọi bản đọc theo từ điển đó.</p>}
       {!edit ? <div className="sx-sk" role="status" aria-label={tr("Đang mở từ điển")}><i /><i /><i /><i /></div>
         : <div className="sx-dt"><span>{trc("Gặp chữ", "Speech")}</span><span>{trc("Cách dạy", "Speech")}</span>
           <span>{trc("Đọc là", "Speech")}</span><span />

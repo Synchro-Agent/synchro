@@ -39,7 +39,7 @@ export const TOOLS_VI2EN: Record<string, string> = {
     "Click the lock next to the page address, allow the microphone, then start again.",
   "Hợp để ghi biên bản họp hay đọc nháp. Chữ được giữ lại khi bạn rời trang.":
     "Good for meeting notes or dictation. The text is kept when you leave the page.",
-  "Dừng và lưu": "Stop and save", "Chép chữ ‹Speech›": "Copy text", "Lưu vào Đã tạo": "Save to Made",
+  "Dừng và lưu": "Stop and save", "Chép chữ ‹Speech›": "Copy text", "Lưu vào Đã tạo": "Save to Created",
   "Xóa chữ này": "Clear this text", "Đang nối ‹Speech›": "Connecting",
 
   // Khớp lời
@@ -211,7 +211,8 @@ export const TOOLS_VI2EN: Record<string, string> = {
 
   // Trang của quản trị
   "ElevenLabs đổi gì": "What changed at ElevenLabs", "Công cụ mới": "New tools", "Tắt ‹Speech›": "Off",
-  "Quản trị ‹Speech›": "Admins", "Mọi người ‹Speech›": "Everyone", "Công cụ ‹Speech›": "Tool",
+  "Quản trị ‹Speech›": "Admins", "Mọi người ‹Speech›": "Everyone", "Công cụ ‹Speech›": "Tools",
+  "Công cụ ‹thay đổi›": "Tool",
   "Thông số ‹Speech›": "Setting",
   "Tệp ‹Speech›": "Format",
   "Giá ‹Speech›": "Price", "đổi ‹Speech›": "changed", "sắp ngừng ‹Speech›": "ending", "đã ngừng ‹Speech›": "gone",
@@ -253,9 +254,9 @@ export const TOOLS_VI2EN: Record<string, string> = {
   "Bản thu dài {n} giây, cần ít nhất {m} giây.": "The recording is {n} s long; at least {m} s is needed.",
   "Bản thu dài hơn {n} phút. Cắt ngắn rồi thử lại.": "The recording is longer than {n} min. Trim it and try again.",
   "Tệp này lớn hơn {n} MB.": "This file is larger than {n} MB.",
-  "Lời đã chép chưa lưu vào Đã tạo sẽ mất.": "Text not yet saved to Made will be lost.",
+  "Lời đã chép chưa lưu vào Đã tạo sẽ mất.": "Text not yet saved to Created will be lost.",
   "Nói đi, đang nghe": "Go ahead, listening", "Đã xong “{name}”": "“{name}” is ready", "Bản {n} ‹Speech›": "Take {n}",
-  "Đã thôi chờ. Bản đang làm dở sẽ vào Đã tạo khi xong.": "Stopped waiting. It will appear in Made when it is done.",
+  "Đã thôi chờ. Bản đang làm dở sẽ vào Đã tạo khi xong.": "Stopped waiting. It will appear in Created when it is done.",
   "Tệp đang tải lên, đừng đóng trang.": "The file is uploading. Keep this page open.",
   "Đã thôi tải tệp lên.": "Upload stopped.",
   "Rời trang vẫn chạy.": "It keeps running if you leave.",

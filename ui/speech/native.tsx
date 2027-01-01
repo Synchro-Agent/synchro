@@ -8,9 +8,10 @@ import { useTextDraft } from "../formdraft";
 import { tf, tr, trc } from "../i18n";
 import { PhIcon } from "../phicon";
 import { ago, fmtNum, itemTitle, running, type Item } from "./client";
-import { priceFor, useModel, useVoiceBox } from "./choose";
-import { Field, H2, Row } from "./controls";
-import { Failed, Recent, sendJson, useJob } from "./made";
+import { priceFor, useModel, useVoicePick } from "./choose";
+import { Field, H2 } from "./controls";
+import { Failed, sendJson, useJob } from "./made";
+import { PickMenu } from "./picks";
 import { player, usePlaying } from "./player";
 import { projectLane, useProjects } from "./projects";
 import { Paper } from "./script";
@@ -40,7 +41,7 @@ export function NativeTool({ say, go, voice, setVoice }: ToolProps) {
   const [text, setText] = useTextDraft("native", ""), [title, setTitle] = useState(""),
     [author, setAuthor] = useState("");
   const [ink, setInk] = useState(INK), [paper, setPaper] = useState(PAPER);
-  const box = useVoiceBox({ label: tr("Giọng"), voice, onVoice: setVoice, note: m.note("voice"),
+  const reader = useVoicePick({ label: trc("Giọng đọc", "Speech"), voice, onVoice: setVoice,
     onCreate: () => go("create") });
   const run = () => void job.run(async (signal) => {
     const j = await sendJson<{ item: Item }>("native", { title, author, text, voice: voice?.id, voiceName: voice?.name,
@@ -55,7 +56,8 @@ export function NativeTool({ say, go, voice, setVoice }: ToolProps) {
     const lane = projectLane(cur, { name: d.voiceName || tr("Giọng AI"),
       note: tr("Mã dùng được ngay, tiếng có sau vài phút."),
       fail: tr("ElevenLabs không đọc được bài này."), onDelete: () => all.remove(cur) });
-    return <Screen page={<In><h1 data-notr>{itemTitle(cur)}</h1><p className="sx-lead">{ago(cur.createdAt)}</p>
+    return <Screen page={<In><h2 className="sx-nam" data-notr>{itemTitle(cur)}</h2>
+      <p className="sx-lead">{ago(cur.createdAt)}</p>
       <div className="sx-col"><H2 right={d.snippet && <button type="button" className="sx-lk"
         onClick={() => void copySay(d.snippet!, say, "Đã chép mã nhúng")}>
         {trc("Chép", "Speech")}</button>}>{trc("Mã nhúng", "Speech")}</H2>
@@ -69,29 +71,25 @@ export function NativeTool({ say, go, voice, setVoice }: ToolProps) {
         ? { lanes: [{ ...lane, ...(d.audioUrl ? { src: d.audioUrl } : {}) }], active: lane.id, onActive: () => {} }
         : null} />;
   }
-  const cost = m.model?.cost, colours = ink === INK && paper === PAPER;
+  const colours = ink === INK && paper === PAPER;
   return <Screen
-    page={box.page || <In><h1>Bài viết đọc được trên web của bạn</h1>
+    page={<In className="write">
+      <div className="sx-two"><Field label={trc("Tiêu đề", "Speech")} value={title} onChange={setTitle}
+        maxLength={200} />
+        <Field label={trc("Tác giả", "Speech")} value={author} onChange={setAuthor} maxLength={100} /></div>
       <Paper value={text} onChange={setText} placeholder="Dán bài viết vào đây" label={trc("Bài viết", "Speech")}
-        fixed="md"
-        maxLength={MOST} />
+        fixed="md" maxLength={MOST} />
       <h2 className="sx-gap">Người đọc web thấy</h2><Embed title={title} voice={voice?.name ?? ""} src={voice?.preview}
         ink={ink} paper={paper} />
-      {job.err && <Failed text={job.err} />}
-      {!text.trim() && <div className="sx-rec"><Recent kinds={["native"]} icon="browser"
-        onOpen={all.open} /></div>}</In>}
-    foot={!box.page && !!text && <><span className="grow" /><span className="mut num">
+      {job.err && <Failed text={job.err} />}</In>}
+    foot={!!text && <><span className="grow" /><span className="mut num">
       {tf("{n} ký tự", { n: fmtNum(text.length) })}</span>
       <button type="button" className="sx-tb" onClick={() => setText("")}>{trc("Xóa hết", "Speech")}</button></>}
-    voice={box.bare ? null : voice} rack={box.bare ? null : <>{box.box}
-      <section><Field label={trc("Tiêu đề", "Speech")} value={title} onChange={setTitle} maxLength={200} />
-        <Field label={trc("Tác giả", "Speech")} value={author} onChange={setAuthor} maxLength={100} /></section>
-      <section>{m.row}<Row id="colour" label="Màu trình phát" value={colours ? "Mực trên giấy"
-        : trc("Tự chọn", "Speech")}>
-        <ColorField label={trc("Nền", "Speech")} value={paper} onChange={setPaper} /><ColorField label="Chữ và nút"
-          value={ink}
-          onChange={setInk} /></Row></section></>}
-    act={box.bare ? null : { label: trc("Tạo mã", "Speech"), icon: "browser", run, busy: job.busy,
-      disabled: !text.trim(),
-      price: text.trim() ? priceFor(cost, { chars: text.length }) : cost }} />;
+    picks={<>{reader.pick}<PickMenu label={trc("Màu", "Speech")} pad width={280} value={colours ? "Mực trên giấy"
+      : trc("Tự chọn", "Speech")} menu={() => <>
+        <ColorField label={trc("Nền", "Speech")} value={paper} onChange={setPaper} />
+        <ColorField label="Chữ và nút" value={ink} onChange={setInk} /></>} /></>}
+    sides={[reader.side]} notes={m.notes} set={{ more: m.row }} changed={m.changed} isNew={m.isNew} onReset={m.reset}
+    act={{ label: trc("Tạo mã", "Speech"), icon: "browser", run, busy: job.busy, disabled: !text.trim(),
+      price: text.trim() ? priceFor(m.model?.cost, { chars: text.length }) : undefined }} />;
 }

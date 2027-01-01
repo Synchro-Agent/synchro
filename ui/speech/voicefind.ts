@@ -6,7 +6,7 @@ import { AGES, GENDERS } from "../../shared/speech/data";
 import { trc } from "../i18n";
 import { fold } from "../listbox";
 import { SpeechError, api } from "./plan";
-import { useMyVoices, type Voice } from "./client";
+import { reloadVoices, useMyVoices, voicesError, type Voice } from "./client";
 
 export type VoiceMode = "pick" | "manage" | "library";
 export type VoiceFilter = { chip: string; age: string; use: string; kind: string; lang: string };
@@ -133,6 +133,9 @@ export function useVoiceFind(mode: VoiceMode, enabled = true) {
   const mine = useMyVoices(enabled && !lib), id = useVoiceId(enabled ? q : "");
   const shelf = useLibrary(enabled && lib && id.k === "none", q, f);
   const list = lib ? shelf.voices : mine?.filter((v) => voiceFits(v, f) && voiceMatches(v, q)) ?? null;
-  return { mode, q, setQ, f, setF, id, list, mine, shelf };
+  // Còn giọng đã đọc từ trước thì cứ hiện, chỉ báo lỗi khi không có gì để hiện.
+  const err = lib ? shelf.err : mine && !mine.length ? voicesError() : "";
+  const again = lib ? shelf.again : () => void reloadVoices();
+  return { mode, q, setQ, f, setF, id, list, mine, shelf, err, again };
 }
 export type VoiceFind = ReturnType<typeof useVoiceFind>;

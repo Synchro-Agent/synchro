@@ -1,11 +1,11 @@
 @layer properties, theme, base, components, utilities, syn, syn-over;
 @layer syn {
-/* Phần riêng của các công cụ Speech: chép lời, chỉnh tiếng, sáng tác, trợ lý, giọng, từ điển, công cụ mới, trang thay
-   đổi. Khung, nút, giá và bàn nghe nằm ở speech.css. */
+/* Phần riêng của các công cụ Speech: chép lời, chỉnh tiếng, nhạc, trợ lý, giọng, từ điển, công cụ mới, trang thay
+   đổi. Khung, nút, thẻ và bàn nghe nằm ở speech.css. */
 
 /* ---- hàng chọn lớn: làm gì với tệp, mẫu trợ lý, cách tạo giọng ---- */
 .sx-bl{display:grid;grid-template-columns:auto minmax(0,auto) minmax(0,1fr) auto;align-items:center;gap:14px;
-  width:calc(100% + 24px);max-width:748px;min-height:54px;padding:0 12px;margin:0 -12px;border-radius:16px;
+  width:calc(100% + 24px);min-height:54px;padding:0 12px;margin:0 -12px;border-radius:16px;
   color:var(--ds-ink);text-align:left}
 .sx-bl:hover{background:var(--sx-hov)}
 .sx-bl.on{background:var(--sx-on)}
@@ -15,15 +15,15 @@
 .sx-bl.bare{grid-template-columns:minmax(0,auto) minmax(0,1fr) 18px}
 
 /* ---- chữ thêm nhanh vào câu tả ---- */
-.sx-words{display:grid;grid-template-columns:76px minmax(0,1fr);gap:6px 14px;margin-top:30px;max-width:740px}
+.sx-words{display:grid;grid-template-columns:76px minmax(0,1fr);gap:6px 14px;margin-top:16px}
+.sx-menu .sx-words,.sx-sheet .sx-words{grid-template-columns:minmax(0,1fr);gap:0;margin-top:4px}
+:is(.sx-menu,.sx-sheet) .sx-words>span{line-height:24px;margin-top:8px}
 .sx-words>span{font-size:var(--fs-label);color:var(--ds-muted);line-height:32px}
 .sx-words>p{display:flex;flex-wrap:wrap;gap:0 2px;margin-left:-9px}
 .sx-words button{height:32px;padding:0 9px;border-radius:999px;color:var(--ds-ink-2);font-size:var(--sx-t5)}
 .sx-words button:hover,.sx-words button.on{background:var(--sx-on);color:var(--ds-ink)}
 .sx-words button:disabled{color:var(--ds-faint);background:none}
 .sx-words+.sx-words{margin-top:14px}
-.sx-words~.sx-rec,.sx-bl~.sx-rec{margin-top:36px;max-width:724px}
-.sx-words~.sx-btn{margin-top:16px}
 
 /* ---- ba bước của giọng chuyên sâu ---- */
 .sx-stp{display:flex;gap:16px;align-items:flex-start;padding:12px 0;max-width:640px}
@@ -51,45 +51,48 @@
 .sx-livet .part{color:var(--ds-muted)}
 
 /* ---- giọng ---- */
-.sx-vbar{display:flex;gap:8px;align-items:center;padding:0 10px 10px calc(var(--sx-x) - 4px)}
-.sx-fil{display:flex;gap:2px;padding:0 0 8px calc(var(--sx-x) - 6px);flex-wrap:wrap;position:relative}
+.sx-vbar{flex:none;display:flex;gap:4px;align-items:center;padding:0 12px 10px 16px}
+.sx-tb.set{color:var(--ds-ink);background:var(--sx-on)}
 .sx .sx-find input:focus-visible{outline:0;box-shadow:none}
-.sx-vlist{padding:0 8px 20px calc(var(--sx-x) - 12px)}
+.sx-vlist{flex:1;min-height:0;overflow:auto;padding:0 8px 16px;scrollbar-width:thin;
+  scrollbar-color:var(--ds-line-2) transparent}
 /* Phần sóng đã nghe trượt ra ngoài bên trái, đè lên nút phát và tên làn: không được nhận chạm. */
 .sx .sx-pd{pointer-events:none}
-/* Giờ kiểu 12 tiếng ("03:43 AM") rộng hơn cột: lấn sang khoảng trống bên trái, không xuống dòng. */
-.sx .sx-hr small:last-child{margin-left:-8px;white-space:nowrap}
-.sx-vlist>.sx-lk{display:inline-block;margin:16px 12px 0}
-.sx-vi{position:relative;display:grid;grid-template-columns:40px minmax(0,1.15fr) minmax(0,1fr) auto;
-  align-items:center;gap:16px;height:60px;padding:0 12px;border-radius:18px}
+.sx-vi{position:relative;display:grid;grid-template-columns:40px minmax(0,1fr) 120px auto;
+  align-items:center;gap:14px;height:62px;padding:0 16px}
+.sx-lst .sx-vi+.sx-vi::before{content:"";position:absolute;left:70px;right:16px;top:0;height:1px;
+  background:var(--sx-line)}
+.sx-vi.tight{grid-template-columns:40px minmax(0,1fr) auto;padding:0 10px;border-radius:16px}
+.sx-vi.lib{grid-template-columns:40px minmax(0,1fr) 120px 88px}
+.sx-lst>.sx-lk.pad{display:inline-block;margin:10px 22px 14px;padding:0}
 .sx-vi:hover{background:var(--sx-hov)}
 .sx-vi.on{background:var(--sx-on)}
 .sx-vi.fix{opacity:.45}
-.sx-vi b{display:flex;align-items:center;font-size:var(--fs-4);font-weight:400;min-width:0}
+.sx-vi b{display:flex;align-items:center;font-size:var(--sx-t5);line-height:20px;min-width:0}
 .sx-vi small{display:block}
 /* Cả hàng bấm được: nút tên phủ kín hàng, nút nghe và nút việc nằm trên nó. */
 .sx-vi .nm{display:block;text-align:left;min-width:0;color:inherit}
-.sx-vi .nm::after{content:"";position:absolute;inset:0;border-radius:18px}
+.sx-vi .nm::after{content:"";position:absolute;inset:0;border-radius:16px}
 .sx-vi .nm:focus-visible{box-shadow:none}
-.sx-vi .nm:focus-visible::after{box-shadow:0 0 0 2px color-mix(in srgb,var(--ds-ink) 62%,transparent)}
+.sx-vi .nm:focus-visible::after{box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--ds-ink) 62%,transparent)}
 .sx-vi .sx-hear,.sx-vi .ac{position:relative;z-index:1}
-.sx-vi .rg{min-width:0;pointer-events:none}
-.sx-vi .ac{display:flex;justify-content:flex-end;align-items:center;min-width:78px}
-/* Có chuột thì nút việc chỉ hiện ở hàng đang chọn và hàng đang trỏ, cho danh sách yên. */
-@media (hover:hover) and (min-width:761px){
-  .sx-vi:not(.on,:hover,:focus-within) .ac .sx-btn{opacity:0}
-}
+.sx-vi .rg{min-width:0;color:var(--ds-muted);pointer-events:none}
+.sx-vi .ac{display:flex;justify-content:flex-end;align-items:center;min-width:16px;color:var(--ds-muted)}
+.sx-who{display:flex;flex-direction:column;align-items:center;text-align:center;gap:2px;padding:8px 0 18px}
+.sx-who b{margin-top:14px;font-size:var(--sx-t4)}
+.sx-cardtop{flex:none;padding:16px 20px 0 24px}
+.sx-cardtop .sx-find{max-width:320px}
+.sx-form{margin-top:26px;max-width:520px;display:grid;gap:10px}
+.sx-nam{display:block}
+.sx .sx-in h2.sx-nam{font-size:var(--fs-5);line-height:1.4;font-weight:380;color:var(--ds-ink);margin:0 0 4px}
 .sx-need{display:flex;align-items:center;gap:6px;color:var(--ds-muted);font-size:var(--fs-label);white-space:nowrap}
 .sx-dl{display:grid;grid-template-columns:140px 1fr;row-gap:10px;font-size:var(--sx-t4);max-width:560px}
 dl.sx-dl{margin:14px 0 30px}
 .sx-dl dt{color:var(--ds-muted);font-size:var(--fs-3);line-height:25px}
 .sx-dl dd{line-height:25px;overflow-wrap:anywhere}
 
-/* Không có giá (chưa chọn giọng nào): danh sách giữ bề rộng dễ đọc, không giãn hết trang. */
-.bare .sx-vbar,.bare .sx-fil,.bare .sx-vlist{width:100%;max-width:calc(752px + var(--sx-x))}
-
 /* ---- từ điển, sửa tại chỗ ---- */
-.sx-dt{display:grid;grid-template-columns:minmax(0,1fr) 118px minmax(0,1.35fr) 64px;gap:0 18px;max-width:740px;
+.sx-dt{display:grid;grid-template-columns:minmax(0,1fr) 118px minmax(0,1.35fr) 64px;gap:0 18px;
   font-size:var(--sx-t4);font-weight:370;align-items:center}
 .sx-dt>span{font-size:var(--fs-label);color:var(--ds-muted);padding-bottom:4px}
 .sx-dt input{height:46px;border:0;background:none;border-bottom:1px solid var(--sx-line);min-width:0;width:100%;
@@ -116,23 +119,24 @@ dl.sx-dl{margin:14px 0 30px}
 .sx-got{display:flex;align-items:center;gap:14px;max-width:724px;min-height:60px}
 
 /* ---- trang của quản trị ---- */
-.sx-fl{max-width:740px}
+
 .sx-ft{display:flex;align-items:center;gap:20px;padding:12px 0}
 .sx-ft>span{flex:1;min-width:0}
 .sx-ft b,.sx-ft small{display:block}
 .sx-ft b{font-size:var(--fs-4);font-weight:400}
 .sx-ft .sx-seg{width:272px;flex:none;margin:0}
 .sx-ft.off{color:var(--ds-muted)}
-.sx-ch{list-style:none;max-width:740px;margin:0;padding:0}
+.sx-ch{list-style:none;margin:0;padding:0}
 .sx-ch li{display:grid;grid-template-columns:92px minmax(0,1fr) auto;gap:18px;padding:7px 0;font-size:var(--sx-t5)}
 .sx-ch span{color:var(--ds-muted);font-size:var(--fs-3)}
 
 /* ---- hình của video lồng tiếng ---- */
-.sx-vid{height:clamp(120px,24vh,220px);aspect-ratio:16/9;margin:0 0 14px var(--sx-x);border-radius:18px;
+.sx-vid{height:clamp(120px,24vh,220px);aspect-ratio:16/9;margin:0 24px 16px;border-radius:18px;
   background:#0b0b0d;box-shadow:var(--sx-edge);flex:none;align-self:flex-start;object-fit:contain}
 
 /* ---- điện thoại ---- */
 @media (max-width:760px){
+  .sx-vid{height:auto;width:calc(100% - 36px);margin:0 18px 14px}
   .sx-bl,.sx-bl.bare{grid-template-columns:auto minmax(0,1fr) auto;row-gap:0;min-height:60px;align-content:center}
   .sx-bl small{grid-column:2;grid-row:2;text-align:left}
   .sx-bl small:empty{display:none}
@@ -144,10 +148,7 @@ dl.sx-dl{margin:14px 0 30px}
   .sx-words{grid-template-columns:minmax(0,1fr);gap:0}
   .sx-words>span{line-height:24px;margin-top:10px}
   .sx-words button{height:44px}
-  .sx-vbar{padding:0 14px 8px}
-  .sx-fil{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-left:12px}
-  .sx-vlist{padding:0 8px 16px}
-  .sx-vi{grid-template-columns:40px minmax(0,1fr) auto;gap:14px;height:64px;padding:0 10px}
+  .sx-vi,:is(.sx-vi.tight,.sx-vi.lib){grid-template-columns:40px minmax(0,1fr) auto;height:64px;padding:0 12px}
   .sx-vi .rg{display:none}
   .sx-vi .ac{min-width:0}
   .sx-nm input,.sx-dt input{font-size:var(--fs-4)}
@@ -156,8 +157,9 @@ dl.sx-dl{margin:14px 0 30px}
   /* Chữ, cách đọc và nút trên một hàng; cách dạy xuống dòng dưới, trải hết bề ngang. */
   .sx-dt{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) 88px;grid-auto-flow:dense;font-size:var(--fs-4);gap:0 12px}
   .sx-dt>span:nth-child(2){display:none}
-  .sx-dt input{height:42px}
-  .sx-dt .k{grid-column:1/-1;height:36px;margin-bottom:6px;border:0;justify-self:start;font-size:var(--fs-label)}
+  .sx-dt input{height:44px}
+  .sx-dt .ac .sx-ib{width:44px;height:44px}
+  .sx-dt .k{grid-column:1/-1;height:44px;border:0;justify-self:start;font-size:var(--fs-label)}
   .sx-ft{flex-direction:column;align-items:stretch;gap:10px}
   .sx-ft .sx-seg{width:auto}
   .sx-ch li{grid-template-columns:minmax(0,1fr) auto;gap:0 12px}

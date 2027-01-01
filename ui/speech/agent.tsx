@@ -1,5 +1,5 @@
 "use client";
-// Trợ lý giọng nói: gọi thử bằng micro theo cấu hình của người dùng. Có Eleven Realtime thì nghe, nghĩ, nói đều ở
+// Trợ lý giọng nói: gọi bằng micro theo cấu hình của người dùng. Có Eleven Realtime thì nghe, nghĩ, nói đều ở
 // ElevenLabs; không thì chạy nối tiếp (chép lời, model chat của Synchro, giọng ElevenLabs đọc). Lời thoại hiện ngay
 // thành kịch bản và được lưu khi gác máy.
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -16,10 +16,10 @@ import type { Swap } from "../../shared/types/speechfollow";
 import { checkMic, del, fmtDur, micError, post, refreshPlan, useMyVoices, usePlan, type Item,
   type Voice } from "./client";
 import { Area, Field, LangRow, Line, Pick, Slider, Toggle } from "./controls";
-import { perMin, priceFor, useModel, useVoiceBox } from "./choose";
+import { perMin, priceFor, useModel, useVoicePick } from "./choose";
 import { flushCalls, queueCall } from "./keep";
 import { useLevels } from "./levels";
-import { Failed, Recent, openMade, readItem, useMade } from "./made";
+import { Failed, readItem, useMade } from "./made";
 import { Script } from "./script";
 import { In, Pearl, Screen } from "./shell";
 import type { ToolProps } from "./view";
@@ -68,7 +68,7 @@ export function AgentTool({ say, go, voice: shared }: ToolProps) {
 
   const voiceId = c.voiceId || shared?.id || "";
   const voice = mine?.find((v) => v.id === voiceId) ?? (shared?.id === voiceId ? shared : null);
-  const box = useVoiceBox({ label: "Giọng trợ lý", voice, note: m.note("voice"), onCreate: () => go("create"),
+  const who = useVoicePick({ label: trc("Giọng trợ lý", "Speech"), voice, onCreate: () => go("create"),
     onVoice: (v: Voice) => set({ voiceId: v.id, voiceName: v.name }) });
 
   useEffect(() => {
@@ -184,64 +184,60 @@ export function AgentTool({ say, go, voice: shared }: ToolProps) {
   const text = shown.map((l) => `${l.who === "me" ? trc("Bạn", "Speech") : c.name}: ${l.text}`).join("\n");
   const cost = rt ? m.model?.cost ?? perMin(AGENT_CREDIT_PER_MIN) : null, open = live || !!old || !!lines.length;
   const eager = c.eager < 34 ? tr("Kiên nhẫn") : c.eager < 67 ? tr("Vừa") : tr("Nhanh");
-  const copy = <section><Line label="Chép lời thoại" icon="copy"
-    onClick={() => void copySay(text, say, "Đã sao chép")} />
-    {old && <Line label="Xóa cuộc gọi này" bad onClick={() => drop(old)} />}</section>;
-  const rack = live || box.bare ? null : <>
-    {open && !!shown.length && copy}
-    {box.box}
-    <section>
-      <Field label="Tên" value={c.name} onChange={(name) => set({ name })} maxLength={60} />
-      <Area label={trc("Lời chào", "Speech")} value={c.first} onChange={(first) => set({ first })} rows={2}
-        maxLength={1000}
-        placeholder={tr("Để trống thì trợ lý chờ bạn nói trước")} />
-      <Area label="Cách làm việc" value={c.prompt} onChange={(prompt) => set({ prompt })} rows={4} maxLength={8000} />
-    </section>
-    <section>
-      <Toggle label="Cho nói chen" checked={c.interrupt} onChange={(interrupt) => set({ interrupt })} />
-      <Slider label="Chờ bạn nói hết" min={0} max={100} step={1} value={c.eager} show={eager} left={tr("Kiên nhẫn")}
-        right={tr("Nhanh")} onChange={(v) => set({ eager: v })} />
-      {rt && m.row}
-      <LangRow value={c.lang} onChange={(lang) => set({ lang, langSet: true })} />
-      <Pick id="max" label="Gọi tối đa" value={String(c.maxMin)} onChange={(v) => set({ maxMin: Number(v) })}
-        options={LENGTHS.map((n) => ({ k: String(n), name: tf("{n} phút", { n }) }))} />
-      <Line label="Về mặc định" icon="arrow-counter-clockwise" onClick={() => setCfg(CFG0)} />
-    </section>
-  </>;
-  const pick = AGENT_TEMPLATES.find((t) => same(c.prompt, t.prompt) && same(c.first, t.first))?.label;
+  const keys: (keyof Cfg)[] = ["name", "first", "prompt", "lang", "interrupt", "eager", "maxMin"];
+  // Chọn một trợ lý khác không phải là tùy chỉnh: so với đúng trợ lý đang chọn.
+  const chosen = AGENT_TEMPLATES.find((t) => same(c.prompt, t.prompt) && same(c.first, t.first));
+  const base = { ...CFG0, ...(chosen && { name: tr(chosen.name), first: tr(chosen.first),
+    prompt: tr(chosen.prompt) }) };
+  const changed = m.changed + keys.filter((k) => c[k] !== base[k]
+    && !(typeof base[k] === "string" && same(c[k] as string, base[k] as string))).length;
   const list = <><Pearl /><In>
-    <h1>Bạn muốn nói chuyện với ai?</h1>
     {micErr && <Failed text={micErr} />}
     {AGENT_TEMPLATES.map((t) => (
-      <button key={t.label} type="button" className={`sx-bl bare ${pick === t.label ? "on" : ""}`}
-        aria-pressed={pick === t.label}
+      <button key={t.label} type="button" className={`sx-bl bare ${chosen === t ? "on" : ""}`}
+        aria-pressed={chosen === t}
         onClick={() => set({ name: tr(t.name), first: tr(t.first), prompt: tr(t.prompt) })}>
         <b className="cut">{t.label}</b><small className="cut">{ABOUT[t.label]}</small>
-        {pick === t.label ? <PhIcon ph="check" /> : <span />}</button>))}
-    <div className="sx-rec"><Recent kinds={["call"]} icon="phone" title="Cuộc gọi gần đây"
-      onOpen={(it) => openMade("agent", it)} /></div>
+        {chosen === t ? <PhIcon ph="check" /> : <span />}</button>))}
   </In></>;
   const call = <>{live && <Pearl level={both} on={talking} />}<In>
-    {live && !shown.length && <><h1>{phase === "connecting" ? trc("Đang nối", "Speech") : "Nói đi, đang nghe"}</h1>
+    {live && !shown.length && <><h2>{phase === "connecting" ? trc("Đang nối", "Speech") : "Nói đi, đang nghe"}</h2>
       <p className="sx-lead">Lời của hai bên hiện ở đây.</p></>}
     {!live && !shown.length && <p className="sx-p">{old && past?.id !== old.id ? "Đang mở lời thoại"
       : "Cuộc gọi này không có lời thoại."}</p>}
     <div aria-live="polite"><Script lines={shown.map((l, i) => ({ id: String(i), who: l.who, text: l.text }))}
       names={{ me: trc("Bạn", "Speech"), ai: old ? old.title.split(" · ")[0] : c.name }} /></div>
   </In></>;
-  return <Screen voice={live ? undefined : voice ?? undefined} rack={rack} page={box.page ?? (open ? call : list)}
-    tools={open && !live && <button type="button" className="sx-btn" onClick={back}>Trợ lý khác</button>}
-    act={box.bare ? null : live
+  return <Screen page={open ? call : list} onBack={open && !live ? back : undefined} notes={m.notes}
+    picks={!live && who.pick} sides={[!live && who.side]}
+    foot={live ? <button type="button" className="sx-tb" aria-pressed={muted} onClick={() => setMuted(!muted)}>
+      <PhIcon ph={muted ? "microphone" : "microphone-slash"} /><span>{muted ? "Bật micro" : "Tắt micro"}</span></button>
+      : open && !!shown.length && <><button type="button" className="sx-tb"
+        onClick={() => void copySay(text, say, "Đã sao chép")}><PhIcon ph="copy" /><span>Chép lời thoại</span></button>
+        <span className="grow" />{old && <button type="button" className="sx-tb" onClick={() => drop(old)}>
+          Xóa cuộc gọi này</button>}</>}
+    set={live ? null : { say: <>
+      <Field label="Tên" value={c.name} onChange={(name) => set({ name })} maxLength={60} />
+      <Area label={trc("Lời chào", "Speech")} value={c.first} onChange={(first) => set({ first })} rows={2}
+        maxLength={1000} placeholder={tr("Để trống thì trợ lý chờ bạn nói trước")} />
+      <Area label="Cách làm việc" value={c.prompt} onChange={(prompt) => set({ prompt })} rows={4} maxLength={8000} />
+      <Toggle label="Cho nói chen" checked={c.interrupt} onChange={(interrupt) => set({ interrupt })} />
+      <Slider label="Chờ bạn nói hết" min={0} max={100} step={1} value={c.eager} show={eager} left={tr("Kiên nhẫn")}
+        right={tr("Nhanh")} onChange={(v) => set({ eager: v })} />
+      <LangRow value={c.lang} onChange={(lang) => set({ lang, langSet: true })} />
+      <Pick id="max" label="Gọi tối đa" value={String(c.maxMin)} onChange={(v) => set({ maxMin: Number(v) })}
+        options={LENGTHS.map((n) => ({ k: String(n), name: tf("{n} phút", { n }) }))} /></>, more: rt && m.row }}
+    changed={changed} isNew={m.isNew}
+    onReset={() => { setCfg({ ...base, voiceId: c.voiceId, voiceName: c.voiceName }); m.reset(); }}
+    act={live
       ? { label: trc("Kết thúc", "Speech"), icon: "phone-x", tone: "plain", run: () => end(),
         price: cost ? priceFor(cost, { sec }) : undefined }
-      : { label: open ? trc("Gọi lại", "Speech") : trc("Gọi thử", "Speech"), icon: "phone", run: () => void start(),
+      : { label: open ? trc("Gọi lại", "Speech") : trc("Gọi", "Speech"), icon: "phone", run: () => void start(),
         price: cost ?? undefined }}
     deck={live ? { lanes: [{ id: "call", name: c.name, sub: "", title: c.name, peaks: wave, live: true,
       voice: voiceId || undefined }],
       onActive: () => {}, title: phase === "connecting" ? trc("Đang nối", "Speech")
         : tf("Đang nói chuyện với {name}", { name: c.name }),
-      actions: <button type="button" className="sx-btn" aria-pressed={muted} onClick={() => setMuted(!muted)}>
-        <PhIcon ph={muted ? "microphone" : "microphone-slash"} size={16} />{muted ? "Bật micro" : "Tắt micro"}</button>,
       rec: { on: true, label: trc("Kết thúc", "Speech"), icon: "phone-x", onClick: () => end(), time: fmtDur(sec),
         twin: true } }
         : null} />;

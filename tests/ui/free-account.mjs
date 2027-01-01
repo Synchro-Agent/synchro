@@ -68,7 +68,7 @@ async function beforeVerify() {
     await n.admin("PATCH", `/api/admin/users/${row.id}`, { action: "mark_verified" });
     await c.P("Page.navigate", { url: "about:blank" });
     await c.P("Page.navigate", { url: `${B}/#v=speech` });
-    ok(await c.until(`!!document.querySelector(".sx-verbs") && !document.querySelector(".nav-lock")`, 40_000),
+    ok(await c.until(`!!document.querySelector(".sx-ways") && !document.querySelector(".nav-lock")`, 40_000),
       "xác minh xong: Speech mở được, không còn ổ khóa");
     await c.shot("t0-xong");
     ok(!c.logs.length, "trang không có lỗi script", c.logs);
@@ -289,10 +289,10 @@ try {
     const before = await waitFor(() => t.ev(live), 5_000, { every: 250 });
     sharedOut(true);
     await t.ev(`location.hash = "#v=speech"`);
-    const credit = await waitFor(() => t.ev(`document.querySelector('.sx-top .sx-tb:has(.sx-cr)')?.innerText.trim() ?? ""`), 60_000, { every: 300 });
+    const credit = await waitFor(() => t.ev(`document.querySelector('.sx-top .sx-tb.num')?.innerText.trim() ?? ""`), 60_000, { every: 300 });
     ok(!(await t.ev(live)), `${label}: sang Speech thì vùng aria-live không còn lời báo của đoạn chat trước`, { before, after: await t.ev(live) });
     ok(/^(Hết credit|No credit left)/.test(credit), `${label}: mức giọng AI chung đã cạn → đầu trang Speech ghi hết credit, không hiện số riêng còn nguyên (${credit || "không hiện thẻ credit"})`, credit);
-    await t.ev(`document.querySelector(".sx-top .sx-tb:has(.sx-cr)").click()`);
+    await t.ev(`document.querySelector(".sx-top .sx-tb.num").click()`);
     ok(await t.until(`/phần chung|shared/i.test(document.querySelector(".sx-menu")?.innerText ?? "")`, 5000),
       `${label}: bảng credit nói phần chung của máy chủ đã hết`);
     await t.key("Escape");

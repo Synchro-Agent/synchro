@@ -10,7 +10,9 @@ import { stripAppliedNotes } from "../shared/turnctx";
 import { useFitPlaceholder } from "./phfit";
 import { Spinner } from "./spinner";
 
-export type PaletteCmd = { id: string; label: string; icon: ReactNode; keys?: string; hay?: string; run: () => void };
+export type PaletteCmd = { id: string; label: string; icon: ReactNode; keys?: string; hay?: string; run: () => void;
+  /** Chỉ hiện khi đã gõ chữ: danh sách lúc chưa gõ giữ ngắn. */
+  typed?: boolean };
 export type PaletteGo = {
   chat: (id: number) => void;
   artifact: (conv: string, title: string) => void;
@@ -132,7 +134,8 @@ export function CommandPalette({ chats, projects, cmds, go, seed, onClose }: {
     const deep = words.join("").length >= 2;
     const add = (r: Omit<Row, "hay"> & { hay?: string }) => out.push({ ...r, hay: fold(`${r.label} ${r.sub ?? ""} ${r.hay ?? ""}`) });
     for (const n of notes) if (go.brain) add({ key: "note:" + n.title, group: "Bộ não", label: n.title, sub: n.snippet?.replace(/\s+/g, " ").slice(0, 80), hay: words.join(" "), icon: <I.Brain size={16} />, run: () => go.brain!(n.title) });
-    for (const c of cmds) add({ key: "cmd:" + c.id, group: "Lệnh", label: c.label, icon: c.icon, keys: c.keys, hay: c.hay, run: c.run });
+    for (const c of cmds) if (!c.typed || words.length)
+      add({ key: "cmd:" + c.id, group: "Lệnh", label: c.label, icon: c.icon, keys: c.keys, hay: c.hay, run: c.run });
     const tagN = new Map<string, { tag: string; n: number }>();
     for (const c of chats) {
       const any = deep && words.every((w) => foldAll(c.msgs).includes(w));

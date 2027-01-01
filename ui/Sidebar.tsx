@@ -13,8 +13,6 @@ import { BulkBar, BulkCheck, bulkRow, useBulk, type BulkAct } from "./bulk";
 import { Pager, usePage } from "./pager";
 import { lazyView } from "./lazy";
 import { usePref, type Project } from "./store";
-import type { SpeechTool } from "../shared/speech/data";
-import { usePlan as useSpeechPlan } from "./speech/plan";
 import { allTags, cleanTags, hasTag, tagKey } from "./chattags";
 import { AUTOPILOT_TAG, splitResult } from "../shared/autopilottag";
 import { useInbox } from "./inboxcount";
@@ -26,8 +24,6 @@ import { countRender } from "./perfmark";
 import { sameList, selectSideList, useChatState, useChatStore, useSideUi, type SideChat } from "./chatstore.client";
 import type { View } from "./hometypes";
 
-// Công cụ Speech dưới mục Speech: danh mục công cụ chỉ tải khi mở nhóm Speech.
-const SpeechSideTools = lazyView(() => import("./speech/sidetools").then((m) => m.SpeechSideTools), null);
 const ProjMenu = lazyView(() => import("./projects").then((m) => m.ProjMenu), null);
 
 /** Số kết quả Autopilot mỗi trang: mục này đứng trên danh sách đoạn chat nên giữ ngắn. */
@@ -46,28 +42,6 @@ function SecHead({ open, toggle, label, after }: {
     </div>
   );
 }
-
-/** Nhóm công cụ Speech gập dưới mục Speech (pref spOpen); tool: công cụ đang mở (null khi không ở Speech). */
-export const SpeechFold = memo(function SpeechFold({ open, tool, pick }: {
-  open: boolean; tool: SpeechTool | null; pick: (t: SpeechTool) => void;
-}) {
-  // Công cụ hiện theo gói ElevenLabs: chỉ quét khi nhóm đang mở hoặc đang ở Speech.
-  const plan = useSpeechPlan(open || tool !== null);
-  // Đã mở một lần thì giữ nội dung lúc gập lại, để nhóm co dần thay vì biến mất ngay.
-  const [seen, setSeen] = useState(open);
-  if (open && !seen) setSeen(true);
-  // Lần mở đầu tiên phần mã các công cụ còn đang tải: nhóm chỉ trải ra khi các hàng đã có, không thì khung mở rỗng
-  // rồi mười mấy hàng hiện ra cùng một khung hình, đẩy cả danh sách xuống.
-  const [shown, setShown] = useState(false);
-  const onShown = useCallback(() => setShown(true), []);
-  return (
-    <div className={`fold ${open && shown ? "open" : ""}`} inert={!open}>
-      <div className="nav-sub" aria-label="Công cụ Speech">
-        {seen && <SpeechSideTools plan={plan} tool={tool ?? "home"} pick={pick} onShown={onShown} />}
-      </div>
-    </div>
-  );
-});
 
 /** Các thao tác của Home mà thanh bên gọi (lúc bấm). */
 export type SideActs = {

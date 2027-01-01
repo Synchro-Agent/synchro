@@ -263,7 +263,7 @@ try {
       // Dòng dùng content-visibility: chữ chỉ đọc được sau lần vẽ đầu tiên của nó.
       await until(`(${jobText}) !== ""`, 5000);
       const line = await ev(jobText);
-      ok(line.includes(`Ngày ${DUE} hằng tháng lúc 09:00`) && line.includes(`09:00 ${String(DUE).padStart(2, "0")}/`),
+      ok(line.includes(`Ngày ${DUE} hằng tháng lúc 09:00`) && line.includes(`lần tới ${String(DUE).padStart(2, "0")}/`),
         `${tag}: dòng việc ghi lịch và lần tới 09:00 theo múi giờ của việc (máy ở New York)`, line);
       await shot(`${tag}-3-viec`);
       await click(job, "mở việc");
