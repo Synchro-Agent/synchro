@@ -119,6 +119,8 @@ Files:
     of a session, search in session titles and messages, deleting a session everywhere. Nothing secret is written to disk.
   - `filedocs.ts`, `fileops.ts`, `filespane.tsx`, `fileview.tsx`: the Files pane. Open files live outside React, so edits
     survive a session change; a save names the version it was based on and the server refuses to overwrite a newer one.
+  - `../treeup.tsx`: uploads into the file tree (button, drag and drop, folders): in parts up to 100 MB, with Cancel,
+    sent through `/api/ws/upload` like every other upload.
   - `changes.tsx`, `difflines.tsx`, `pane.ts`: the Changes pane, a turn or the whole session against the snapshots of
     `server/codesnap.ts`.
   - `accept.ts`, `gitacts.tsx`: writing a code block into the workspace; commit, push, pull and pull request from the

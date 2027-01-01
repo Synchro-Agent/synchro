@@ -12,7 +12,7 @@ import { stripPhases } from "../agentui";
 import { Markdown, MdHost, type DevCtx } from "../md";
 import { localizeNote } from "../../shared/agentfold";
 import { MODES, guessMode } from "../codeconst";
-import { tf, tr, trCx, useLangVer } from "../i18n";
+import { tf, tr, useLangVer } from "../i18n";
 import { useRestStatus } from "../filestate";
 import { sendText } from "../sending";
 import { unredact } from "../devtools";
