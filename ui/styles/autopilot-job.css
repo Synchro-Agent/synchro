@@ -165,7 +165,7 @@
 /* Đầu tờ việc, các lần chạy */
 .auj-swl{display:flex;align-items:center;gap:8px;margin-right:4px;color:var(--ds-muted);font-size:var(--fs-label);
   white-space:nowrap}
-.auj-ttl{display:block;width:100%;margin:0;padding:0;overflow:hidden;border:0;border-radius:4px;outline:0;
+.auj-ttl{display:block;width:100%;margin:0;padding:0;overflow:hidden;border:0;outline:0;
   background:none;color:var(--ds-ink);font-size:var(--fs-5);font-weight:var(--fw-body);letter-spacing:-.015em;
   line-height:28px;resize:none}
 .auj-ttl::placeholder{color:var(--ds-muted)}

@@ -1450,7 +1450,7 @@ html body textarea.field:not(.auth-root *),html body .sy-settings textarea.field
 :where(textarea){border-radius:var(--r-field)}
 /* Ô soạn không viền, không nền (khung bên ngoài mới là ô): bo góc chỉ cắt chữ gợi ý ở góc trên trái (textarea cuộn bên trong, nội dung bị
    góc bo cắt) mà không vẽ gì. tests/ui/polish.mjs bước 7 bắt lỗi này. */
-:where(.composer, .sp-compose, .sp-editor) > :where(textarea){border-radius:0}
+:where(.composer, .sp-compose, .sp-editor, .auj-wr) > :where(textarea),:where(.auj-ttl){border-radius:0}
 /* Một ngôn ngữ rê chuột cho cả app (thay cho kiểu phóng to nút khi rê chuột): không gì đổi cỡ hay nhích lên.
    - Nút trong (nút icon, mục danh sách / menu, nút của nút chọn đoạn): nền --ds-hover, chữ / icon từ nhạt sang
      đậm; bấm: --ds-press.
