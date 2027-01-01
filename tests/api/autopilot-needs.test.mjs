@@ -93,6 +93,7 @@ try {
   for (const [text, want] of [
     ["Mình đã kiểm tra 12 trang, không có gì thay đổi.\n\nChi tiết bên dưới.",
       "Mình đã kiểm tra 12 trang, không có gì thay đổi."],
+    ["- [x] Gửi thư cho khách\n- [ ] Gọi lại", "Gửi thư cho khách"],
     ["Mình đã tổng hợp tin hôm nay.\n\nGiá xăng giảm.", "Giá xăng giảm."],
     ["Chào bạn! Hôm nay có 5 thư cần trả lời.\n\n- Thư của An", "Hôm nay có 5 thư cần trả lời."],
     ["Chào cờ đầu tuần, học sinh xếp hàng lúc 7 giờ.\nHết.", "Chào cờ đầu tuần, học sinh xếp hàng lúc 7 giờ."],
@@ -102,6 +103,7 @@ try {
   // Chỗ cắt không được làm hỏng định dạng của phần còn lại.
   for (const [text, main] of [
     ["Mình sẽ đọc `a.b. c` rồi báo. Kết quả là 5.", "Kết quả là 5."],
+    ["🔍 Mình sẽ tìm trên web.\n\n---\n\nGiá tăng.", "Giá tăng."],
     ["Mình sẽ đọc [bài này](https://a.vn/x. y). Giá tăng.", "Giá tăng."],
     ["**Mình sẽ tìm tin. Giá vàng tăng** 2%.", "**Mình sẽ tìm tin. Giá vàng tăng** 2%."],
     [`${TOLD[2]} <artifact identifier="a" type="text/html" title="A">\n<p>x</p>\n</artifact>\n\n${R1}`,

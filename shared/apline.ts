@@ -17,7 +17,7 @@ const LABEL = /^(?:tóm tắt|kết luận|kết quả|điều chính|điểm ch
 const plain = (s: string) => s
   .replace(/!\[[^\]]*\]\([^)]*\)/g, "").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/<[^>]+>/g, "")
   .replace(/(\*\*|__|~~|`)/g, "").replace(/(^|\s)[*_](\S[^*_]*)[*_](?=[\s.,;:!?)]|$)/g, "$1$2")
-  .replace(/^\s*(?:>+|[-*+]|\d+[.)])\s+/, "").replace(/\s+/g, " ").trim();
+  .replace(/^\s*(?:>+|[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?/, "").replace(/\s+/g, " ").trim();
 const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 // Lời kể việc sắp làm hay đang làm ("Mình sẽ tìm…", "Để mình đọc…", "Let me check…"): có CLI gộp mọi câu model nói
@@ -78,13 +78,16 @@ export function leadEnd(text: string): number {
     const from = at, art = row.indexOf("<artifact"), raw = row.slice(0, art < 0 ? LINE : Math.min(art, LINE));
     at += row.length + 1;
     if (!raw.trim()) continue;
+    // Đường kẻ giữa lời kể và kết quả đi theo lời kể, không đứng trơ ở đầu bài.
+    if (end && /^\s*(?:[-*_]\s*){3,}$/.test(raw)) { end = at; continue; }
     if (/^\s*(?:#{1,6}\s|[|<]|```|~~~|(?:[-*_=]\s*){3,}$)/.test(raw)) break;
     const stops = [...veil(raw).matchAll(STOP)]
       .filter((m) => !SHORT.test(raw.slice(Math.max(0, m.index - 12), m.index)))
       .map((m) => m.index + m[0].length);
     let a = 0;
     for (const b of [...stops, raw.length]) {
-      const s = plain(raw.slice(a, b)).normalize("NFC").toLowerCase().replace(/’/g, "'");
+      const s = plain(raw.slice(a, b)).normalize("NFC").toLowerCase().replace(/’/g, "'")
+        .replace(/^[^\p{L}\p{N}]+/u, "");
       if (!s) continue;
       // Câu bị cắt ở giới hạn, hay chỗ cắt nằm giữa một cụm in đậm: không chắc thì để nguyên.
       if (b === LINE || (raw.slice(0, b).match(/\*\*/g)?.length ?? 0) % 2) break scan;
