@@ -137,13 +137,14 @@ try {
     const box = await t.ev(`(() => { const e = document.querySelector("${sel} .s-search"),
       r = e.getBoundingClientRect(); return { w: r.width, r: r.right, see: e.checkVisibility() }; })()`);
     ok(box.see && box.w >= 120 && box.r <= w, `${w}px: ${tab} còn ô tìm`, box);
-    // Ô tìm hiện lại thì chật thêm: hai thẻ của Kho kỹ năng vẫn một dòng chữ, nút Thêm không đứng lẻ một hàng.
+    // Ô tìm hiện lại thì chật thêm: hai thẻ của Kho kỹ năng vẫn một dòng chữ, nút Thêm cùng hàng với ô
+    // tìm hoặc với hai thẻ, không đứng lẻ.
     if (tab !== "Skill Hub") continue;
     const top = await t.ev(`(() => { const q = (s) => document.querySelector(".cz-page .pl-top " + s),
       y = (e) => { const r = e.getBoundingClientRect(); return (r.top + r.bottom) / 2; };
       return { tabs: [...q(".pl-seg").children].map((b) => b.scrollHeight - b.clientHeight),
-        add: Math.abs(y(q(".pl-addw")) - y(q(".pl-search"))) }; })()`);
-    ok(top.tabs.every((n) => n <= 0) && top.add <= 2, `${w}px: ${tab}, thẻ một dòng, Thêm cạnh ô tìm`, top);
+        add: Math.min(...[".pl-search", ".pl-seg"].map((x) => Math.abs(y(q(".pl-addw")) - y(q(x))))) }; })()`);
+    ok(top.tabs.every((n) => n <= 0) && top.add <= 2, `${w}px: ${tab}, thẻ một dòng, Thêm không đứng lẻ`, top);
   }
   // Cột chữ ở điện thoại chỉ còn chừng 270px: chữ không bị nút ép thành cột một hai từ, không tràn khỏi thẻ.
   await t.size(390, 844, true);

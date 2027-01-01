@@ -311,11 +311,12 @@ try {
   await click(`document.querySelector(".sidebar .user, [aria-label='Tài khoản']")`, "user menu"); await sleep(500);
   await click(byText(".menu-item", "Cài đặt"), "settings");
   await until(`document.querySelectorAll(".modal.settings .s-item").length > 0`, 20000, "Cài đặt"); await sleep(300);
-  await ev(`(() => { const e = document.querySelector(".s-search input"); e.focus();
+  // Trang Kho kỹ năng phía sau cũng có ô tìm cùng kiểu: chỉ gõ vào ô của hộp Cài đặt.
+  await ev(`(() => { const e = document.querySelector(".modal.settings .s-search input"); e.focus();
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(e, "plugin");
     e.dispatchEvent(new Event("input", { bubbles: true })); })()`);
   await sleep(300);
-  await click(byText(".s-nav button", "Kho kỹ năng"), "settings hub");
+  await click(byText(".modal.settings .s-item", "Kho kỹ năng"), "settings hub");
   await until(`!document.querySelector(".modal.settings") && !!document.querySelector(".cz-page .pl-scan")`, 15000,
     "Kho kỹ năng mở thành trang");
   await sleep(500);
