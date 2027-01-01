@@ -20,12 +20,15 @@ const label = (f: SendField) => names()[f.key || f.name] ?? f.name;
 export const heldWords = (c: HeldCall) => (c.via === "git" ? {
   yes: trc("Đẩy code", "autopilot"), again: trc("Đẩy lại", "autopilot"), done: trc("Đã đẩy code", "autopilot"),
   running: tr("Synchro đang đẩy code"), failed: tr("Chưa đẩy được code"), unsure: tr("Không rõ đã đẩy code chưa"),
+  look: tr("Xem trên repo đã có commit chưa rồi hãy đẩy lại."),
 } : c.via || c.read ? {
   yes: tr("Chạy"), again: tr("Chạy lại"), done: tr("Đã chạy xong"), running: tr("Synchro đang chạy"),
   failed: tr("Chưa chạy được"), unsure: tr("Đã chạy nhưng không rõ kết quả"),
+  look: tr("Lệnh có thể vẫn đang chạy. Xem đã có kết quả chưa rồi hãy chạy lại."),
 } : {
   yes: tr("Gửi"), again: tr("Gửi lại"), done: tr("Đã gửi"), running: tr("Synchro đang gửi"),
   failed: tr("Chưa gửi được"), unsure: tr("Không rõ đã gửi chưa"),
+  look: tr("Mở ứng dụng nhận xem đã có chưa rồi hãy bấm lại, để không gửi hai lần."),
 });
 /** Tên của một mục chờ duyệt: xin bấm trên trang thì nói rõ là bấm, khác với xin mở trang. */
 export const askTitle = (p: Proposal) => (p.kind === "site" && (p.payload as { act?: boolean }).act

@@ -231,6 +231,8 @@ const STATES = {
   "42-giu-thu": { sel: { k: "need", id: "p-mail" }, data: data({ needs: [need(P.mail)] }) },
   "42c-khong-ro": { sel: { k: "need", id: "p-mail" }, data: data({ needs: [need({ ...P.mail, status: "unsure",
     decidedAt: NOW, result: "Lần gửi bị ngắt giữa chừng." })] }) },
+  "42g-code-khong-ro": { sel: { k: "need", id: "p-code" }, data: data({ needs: [need({ ...P.code, status: "unsure",
+    decidedAt: NOW, result: "Lần chạy bị ngắt giữa chừng." })] }) },
   "42d-day-code": { sel: { k: "need", id: "p-push" }, data: data({ needs: [need(P.push)] }) },
   "42e-chay-code": { sel: { k: "need", id: "p-code" }, data: data({ needs: [need(P.code)] }) },
   "42f-bam-trang": { sel: { k: "need", id: "p-click" }, data: data({ needs: [need(P.click)] }) },

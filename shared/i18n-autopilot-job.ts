@@ -141,6 +141,9 @@ export const AUTOJOB_VI2EN: Record<string, string> = {
   "Bỏ sửa ‹autopilot›": "Undo edits",
   "Mở ứng dụng nhận xem đã có chưa rồi hãy bấm lại, để không gửi hai lần.":
     "Check the receiving app first, then press again, so nothing goes out twice.",
+  "Xem trên repo đã có commit chưa rồi hãy đẩy lại.": "Check the repo for the commits before pushing again.",
+  "Lệnh có thể vẫn đang chạy. Xem đã có kết quả chưa rồi hãy chạy lại.":
+    "It may still be running. Check for a result before running it again.",
   "Đồng ý thì riêng việc này bấm và gõ được trên trang này từ lần chạy tới.":
     "If you agree, this job alone can click and type on this site from its next run.",
   "Synchro không phân biệt được nút nào là nút gửi, nên đồng ý cũng là cho việc này gửi và đăng ở đây.":

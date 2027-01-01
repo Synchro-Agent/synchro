@@ -51,7 +51,6 @@ const CONS = {
   // Bấm hay gõ trên trang có thể chính là gửi: nói thẳng là không tách được.
   act: "Đồng ý thì riêng việc này bấm và gõ được trên trang này từ lần chạy tới.",
   acts: "Synchro không phân biệt được nút nào là nút gửi, nên đồng ý cũng là cho việc này gửi và đăng ở đây.",
-  unsure: "Mở ứng dụng nhận xem đã có chưa rồi hãy bấm lại, để không gửi hai lần.",
 };
 const STATE: Record<Proposal["status"], string> = {
   pending: "", running: "Synchro đang làm", done: "Đã duyệt", rejected: "Đã bỏ qua",
@@ -142,7 +141,7 @@ export function ProposalPane({ p, task, say, go, pos, onClose, onDone, onFail }:
     </> : undefined}>
     {p.status !== "pending" && <p className={`auj-note${open ? " bad" : ""}`}>
       {p.status === "running" && <Spinner className="art-spin sm" />}{held ? heldState(p) : tr(STATE[p.status])}</p>}
-    {p.status === "unsure" && <p className="auj-cons">{tr(CONS.unsure)}</p>}
+    {p.status === "unsure" && word && <p className="auj-cons">{word.look}</p>}
     {result && <p className={`auj-cons${open ? " bad" : ""}`} data-notr>{result.slice(0, 600)}</p>}
     {p.kind === "skill" ? pl.description && (p.summary === pl.description || !p.summary?.startsWith(pl.description))
       && <p className="auj-cons" data-notr>{pl.description}</p>
