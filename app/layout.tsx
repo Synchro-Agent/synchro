@@ -1,8 +1,8 @@
-import { PAINT_BOOT } from "../shared/accountprefs";
 import GlassFX from "./_shell/glass";
 import { I18n } from "./_shell/i18n";
 import { ChunkGuard } from "./_shell/chunkguard";
 import { langScript } from "../server/langdetect";
+import { PAINT_BOOT } from "../shared/accountprefs";
 import type { Metadata, Viewport } from "next";
 // Unbounded của bộ nhận diện (tự lưu trên máy chủ, đủ dấu tiếng Việt): chỉ cho logo và tiêu đề; chữ thường là Google Sans Flex (globals.css).
 import "@fontsource-variable/unbounded/wght.css";
