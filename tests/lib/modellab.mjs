@@ -21,7 +21,8 @@ Object.assign(process.env, { DATA_DIR: path.join(tmp, "data"), SYNCHRO_ENGINE_HO
 delete process.env.SYNCHRO_ENGINE_USER;
 fs.mkdirSync(process.env.DATA_DIR, { recursive: true });
 fs.mkdirSync(BIN, { recursive: true });
-const PORT = 6300 + Math.floor(Math.random() * 500);
+// Dải cổng này không chứa cổng nào fetch từ chối gọi (6566, 6665 tới 6669, 6679, 6697: "bad port").
+const PORT = 7100 + Math.floor(Math.random() * 490);
 export const V = `http://127.0.0.1:${PORT}`;
 await startMock(PORT);
 for (const f of fs.readdirSync("tools/mock-cli")) {
