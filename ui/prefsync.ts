@@ -15,7 +15,7 @@ type Meta = { t: number; known: Record<string, string>; dirty: Record<string, nu
 const OWNER = "prefOwner", NOBODY = "-", AUTO = "uilangAuto";
 const SHARED = ["theme", "uilang"] as const;
 const isShared = (k: string) => k === "theme" || k === "uilang";
-const PUSH_WAIT = 600, PULL_GAP = 15_000, RETRY = 30_000, RETRY_MAX = 600_000;
+const PUSH_WAIT = 600, PULL_GAP = 15_000, RETRY = 30_000, RETRY_MAX = 600_000, HANG = 20_000;
 
 // Trình duyệt chặn bộ nhớ (chế độ riêng tư chặt): app vẫn chạy, lựa chọn chỉ giữ trong tab này.
 let warned = false;
@@ -34,9 +34,22 @@ const own = (uid: string, k: string) => `u:${uid}:p:${k}`;
 /** undefined khi chữ đã lưu không phải JSON (bản cũ ghi khác dạng, bị cắt giữa chừng): coi như chưa có. */
 const parse = (v: string): unknown => { try { return JSON.parse(v); } catch { return undefined; } };
 
+const valid = (k: string, v: string) => prefOk(k, parse(v));
+const isMap = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+const DAY = 86_400_000;
+/** Sổ trên máy có thể hỏng (hết chỗ, tiện ích khác sửa): chỉ lấy những mục đọc được, phần còn lại hỏi lại máy chủ. */
 function load(uid: string): Meta {
-  const m = parse(get(scopedFor(uid, "prefSync")) ?? "null") as Partial<Meta> | null | undefined;
-  return { t: m?.t ?? 0, known: { ...m?.known }, dirty: { ...m?.dirty } };
+  const m = parse(get(scopedFor(uid, "prefSync")) ?? "null"), out: Meta = { t: 0, known: {}, dirty: {} };
+  if (!isMap(m)) return out;
+  // Mốc ở tương lai thì mọi bản sau này của máy chủ đều bị coi là cũ.
+  if (typeof m.t === "number" && m.t < Date.now() + DAY) out.t = m.t;
+  for (const [k, v] of Object.entries(isMap(m.known) ? m.known : {})) {
+    if (typeof v === "string" && valid(k, v)) out.known[k] = v;
+  }
+  for (const [k, v] of Object.entries(isMap(m.dirty) ? m.dirty : {})) {
+    if (isPrefKey(k) && typeof v === "number") out.dirty[k] = v;
+  }
+  return out;
 }
 const save = (uid: string, m: Meta) => put(scopedFor(uid, "prefSync"), JSON.stringify(m));
 
@@ -79,8 +92,6 @@ function setLocal(uid: string, k: string, v: string) {
 const stash = (uid: string) => {
   for (const k of SHARED) { const v = sharedGet(k); if (v !== null) put(own(uid, k), v); }
 };
-const valid = (k: string, v: string) => prefOk(k, parse(v));
-
 /** Chuyển khóa chung sang tài khoản uid: cất của người trước, lấy ra của người này. */
 function own2shared(uid: string) {
   const owner = get(OWNER);
@@ -144,11 +155,12 @@ function apply(s: PrefSnap, sent: Record<string, number> = {}) {
 let timer: ReturnType<typeof setTimeout> | undefined, busy = false, wait = RETRY, pulled = 0;
 const later = (ms: number) => { clearTimeout(timer); timer = setTimeout(() => void sync(true), ms); };
 
-/** Gửi phần chưa gửi; không có gì để gửi thì hỏi máy chủ bản mới nhất (pull). */
-async function sync(pull: boolean) {
+/** Gửi phần chưa gửi; không có gì để gửi thì hỏi máy chủ bản mới nhất (pull). now: đang rời đi, không chờ lần gửi
+ *  trước xong được; máy chủ xét theo lúc đổi nên hai lần gửi chồng nhau không đè lên nhau. */
+async function sync(pull: boolean, now = false) {
   const uid = userScope();
   if (uid === "anon") return;
-  if (busy) { later(PUSH_WAIT); return; }
+  if (busy && !now) { later(PUSH_WAIT); return; }
   const m = load(uid), sent: Record<string, number> = {}, items: Record<string, PrefWrite> = {};
   scan(uid, m);
   save(uid, m);
@@ -165,8 +177,10 @@ async function sync(pull: boolean) {
   pulled = Date.now();
   try {
     // keepalive: đổi xong đóng tab ngay thì yêu cầu vẫn tới nơi.
-    const r = await fetch("/api/prefs", push ? { method: "POST", keepalive: true,
-      headers: { "content-type": "application/json" }, body: JSON.stringify({ uid, items }) } : { cache: "no-store" });
+    // Có hạn chờ: một yêu cầu treo mà cứ bị coi là đang gửi thì thẻ này không đồng bộ gì nữa.
+    const r = await fetch("/api/prefs", { signal: AbortSignal.timeout(HANG), ...(push ? { method: "POST",
+      keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify({ uid, items }) }
+      : { cache: "no-store" as const }) });
     if (r.ok) {
       const s = await r.json() as PrefSnap;
       if (s.uid === uid) apply(s, sent);
@@ -175,7 +189,7 @@ async function sync(pull: boolean) {
     // 401, 409: phiên đã hết hoặc trình duyệt đã sang tài khoản khác. Phần chưa gửi nằm trong sổ của đúng người này.
   } catch (e) {
     console.warn("[prefs] chưa gửi được, sẽ thử lại:", (e as Error).message);
-    if (push) { later(wait); wait = Math.min(wait * 2, RETRY_MAX); }
+    if (push && uid === userScope()) { later(wait); wait = Math.min(wait * 2, RETRY_MAX); }
   } finally { busy = false; }
 }
 
@@ -202,7 +216,7 @@ function start() {
   window.addEventListener("focus", back);
   document.addEventListener("visibilitychange", back);
   window.addEventListener("online", () => void sync(true));
-  window.addEventListener("pagehide", () => void sync(false));
+  window.addEventListener("pagehide", () => void sync(false, true));
   // Tab khác của cùng trình duyệt vừa đổi.
   window.addEventListener("storage", (e) => {
     const uid = userScope(), mine = own(uid, "");
@@ -219,7 +233,7 @@ export function enterPrefs(uid: string, snap?: PrefSnap | null) {
   start();
   own2shared(uid);
   if (snap?.uid === uid) { apply(snap); pulled = Date.now(); }
-  void sync(!snap);
+  void sync(!snap, true); // lần gửi nốt của người trước có thể chưa xong, không chờ nó
 }
 
 /** Đăng xuất (gọi TRƯỚC khi đổi vùng lưu và trước khi xóa phiên): gửi nốt, rồi trả màu và ngôn ngữ về mặc định. */
@@ -228,7 +242,7 @@ export function leavePrefs() {
   if (uid === "anon") return;
   // Không còn sổ: tài khoản vừa bị xóa cùng mọi dữ liệu trên máy, không ghi lại gì của nó.
   const kept = get(scopedFor(uid, "prefSync")) !== null;
-  if (kept) void sync(false);
+  if (kept) void sync(false, true);
   clearTimeout(timer);
   if (get(OWNER) !== uid) return;
   if (kept) stash(uid);
@@ -237,4 +251,4 @@ export function leavePrefs() {
 }
 
 /** Gửi phần chưa gửi ngay (hộp đăng xuất, đăng nhập lại sau khi phiên hết hạn). */
-export const flushPrefs = () => sync(false);
+export const flushPrefs = () => sync(false, true);

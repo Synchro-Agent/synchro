@@ -8,10 +8,17 @@ export function readPrefs(uid: string): PrefSnap {
   const rows = db().prepare("SELECT key, value FROM user_prefs WHERE user_id = ?").all(uid) as
     { key: string; value: string }[];
   const items: PrefSnap["items"] = {};
+  const read = (k: string, v: string): unknown => {
+    try { return JSON.parse(v); } catch (e) {
+      // Một dòng hỏng chỉ mất đúng lựa chọn đó (chọn lại là ghi đè), không được làm hỏng cả trang.
+      console.error(`[prefs] dòng ${k} của ${uid} không đọc được:`, (e as Error).message);
+      return undefined;
+    }
+  };
   // Dòng của một bản khác (khóa đã bỏ, giá trị bản này không hiểu) thì để yên trong bảng, không đưa cho trình duyệt.
   for (const r of rows) {
     if (!isPrefKey(r.key)) continue;
-    const v: unknown = JSON.parse(r.value);
+    const v = read(r.key, r.value);
     if (prefOk(r.key, v)) items[r.key] = v;
   }
   return { uid, t: Date.now(), items };

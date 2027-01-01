@@ -2,6 +2,7 @@
 // "u:<userId>:", nên hai tài khoản dùng chung một trình duyệt không thấy chat, dự án, ảnh đại diện… của nhau.
 // Giao diện sáng/tối và ngôn ngữ dùng khóa chung vì trang cần chúng trước khi biết ai đăng nhập; ui/prefsync.ts đổi hai
 // khóa đó theo người đang dùng.
+import { PREF_KEYS } from "../shared/accountprefs";
 import { dbName } from "./chatidbcore";
 const GLOBAL = new Set(["theme", "p:uilang"]);
 let scope = "anon";
@@ -40,9 +41,8 @@ export const ls = {
  */
 // Lựa chọn về giao diện, giọng đọc và thông báo: không có chữ nào của người dùng trong đó. Vài thứ chỉ có ở trình duyệt
 // này, phần theo tài khoản (prefSync là sổ của ui/prefsync.ts) có thể còn chưa gửi được: xóa đi là mất hẳn.
-const LOOK = new Set(["theme", "uilang", "font", "uiFont", "size", "width", "threadWidth", "motion", "bg", "vlang",
-  "vvoice", "vspeed", "vmBarge", "micId", "notif", "effort", "breakH", "breakM", "qdays", "qtimes"]
-  .map((k) => `p:${k}`).concat("model", "prefSync"));
+const LOOK = new Set([...PREF_KEYS, "uiFont", "width", "micId", "notif", "effort"].map((k) => `p:${k}`)
+  .concat("model", "prefSync"));
 
 export function clearAccountData(uid: string): number {
   if (!uid || uid === "anon") return 0;

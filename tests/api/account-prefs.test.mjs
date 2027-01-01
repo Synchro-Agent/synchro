@@ -262,6 +262,69 @@ try {
     } catch (e) { err = e; }
     ok(!err, "không ném lỗi", String(err?.stack));
   }
+
+  console.log("10. Dữ liệu hỏng, máy chủ chậm, rời đi giữa lúc đang gửi");
+  {
+    const u = person(), db = AS.db();
+    db.prepare("INSERT INTO user_prefs (user_id, key, value, at) VALUES (?, 'theme', '\"da', 5)").run(u.id);
+    db.prepare("INSERT INTO user_prefs (user_id, key, value, at) VALUES (?, 'size', '\"Large\"', 5)").run(u.id);
+    console.error = () => {}; console.warn = () => {};
+    const bad = await call(u.cookie, "GET").catch((e) => ({ status: String(e) }));
+    ok(bad.status === 200 && J(bad.json.items) === '{"size":"Large"}', "một dòng hỏng không làm mất các lựa chọn khác",
+      bad);
+    const fix = await call(u.cookie, "POST", { uid: u.id, items: { theme: { v: "dark", age: 0 } } })
+      .catch((e) => ({ status: String(e) }));
+    ok(fix.status === 200 && fix.json.items.theme === "dark", "chọn lại thì dòng hỏng được thay", fix);
+    for (const junk of ['{"t":"x","known":"abc","dirty":7}',
+      '{"t":1,"known":{"theme":"{","uilang":5},"dirty":{"size":"a"}}',
+      "[]", "7", '{"t":1e18}', "{"]) {
+      const br = browser(server), t = await br.tab();
+      br.store.set("prefOwner", u.id); br.store.set(`u:${u.id}:prefSync`, junk);
+      let err = null;
+      try { sign(br, t, u); await settle(); t.set("bg", "mist"); await settle(); } catch (e) { err = e; }
+      ok(!err && t.get("theme") === "dark" && t.get("size") === "Large" && saved(u).bg === "mist",
+        `sổ trên máy hỏng (${junk.slice(0, 24)}): vẫn nhận và gửi được`, [String(err?.stack), [...br.store]]);
+      UP.writePrefs(u.id, { bg: { v: "off", age: 0 } });
+    }
+
+    const w = person(), br = browser(server), t = await br.tab();
+    sign(br, t, w); await settle();
+    br.delay = 300;
+    t.set("theme", "dark"); await settle(100);
+    t.set("size", "Small"); t.leave();
+    await settle(600);
+    ok(saved(w).theme === "dark" && saved(w).size === "Small",
+      "đổi thêm một thứ rồi đăng xuất khi lần gửi trước chưa xong: cả hai tới máy chủ", saved(w));
+    br.delay = 0; sign(br, t, w); await settle(); br.delay = 300;
+    t.set("theme", "light"); await settle(100);
+    t.set("size", "Large"); t.close(); await settle(600);
+    ok(saved(w).size === "Large", "đóng thẻ khi lần gửi trước chưa xong: phần đổi sau vẫn tới nơi", saved(w));
+    br.delay = 0;
+
+    const y = person(), br2 = browser(server), t2 = await br2.tab();
+    sign(br2, t2, y); await settle(); t2.set("codeView", "normal"); await settle();
+    br2.online = false; t2.set("codeView", "verbose"); t2.set("codeThinking", true); await settle();
+    t2.leave(true); br2.online = true; sign(br2, t2, y); await settle();
+    ok(saved(y).codeView === "verbose" && saved(y).codeThinking === true,
+      "lựa chọn của Levitate chưa gửi được cũng còn sau khi xóa dữ liệu trên máy", saved(y));
+
+    const k1 = person(), k2 = person(), br3 = browser(server), t3 = await br3.tab();
+    sign(br3, t3, k1); await settle(); UP.writePrefs(k2.id, { theme: { v: "dark", age: 0 } });
+    br3.delay = 500; t3.set("bg", "mist"); await settle(60); t3.leave(); sign(br3, t3, k2);
+    t3.set("size", "Small"); await settle(800);
+    ok(t3.get("theme") === "dark" && saved(k2).size === "Small" && saved(k2).bg === undefined
+      && saved(k1).bg === "mist", "máy chủ chậm, người sau vào ngay: mỗi người nhận và gửi đúng phần mình",
+    [saved(k1), saved(k2)]);
+
+    // Bản đọc xuất phát trước lúc bấm mà về sau: không kéo lựa chọn lùi lại.
+    const a = browser(server), ta = await a.tab(), tb = await a.tab();
+    sign(a, ta, y); sign(a, tb, y, true); await settle();
+    a.delay = 400; ta.focus(); await settle(50); ta.set("theme", "dark"); tb.set("font", "Serif"); await settle(1200);
+    a.delay = 0; ta.focus(); tb.focus(); await settle();
+    ok(saved(y).theme === "dark" && saved(y).font === "Serif" && ta.get("theme") === "dark"
+      && ta.get("font") === "Serif" && tb.get("font") === "Serif",
+    "máy chủ chậm, hai thẻ cùng đổi: không thẻ nào đè thẻ kia", saved(y));
+  }
 } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 console.log(`\n${pass} đạt, ${fail} lỗi`);
 process.exit(fail ? 1 : 0);
