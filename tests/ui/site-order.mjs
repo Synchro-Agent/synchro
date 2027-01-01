@@ -3,6 +3,7 @@
 // - Cài đặt: việc của mình trước, việc của quản trị viên thành nhóm riêng ở cuối; model và khóa chung gom một mục.
 // - Thanh bên: dự án ghim gập lại để thấy đoạn chat gần đây; thẻ lọc nằm dưới nhãn Đoạn chat.
 // - Bộ não mở ra là đọc được: trang Về bạn trước, đồ thị ở tab cuối.
+// - Một dự án: việc và tệp trước, bộ nhớ xóa ngay tại hàng.
 // Chạy tay: node tests/ui/site-order.mjs [số phần]   SHOTS=<thư mục>: giữ ảnh.
 import { openHome } from "../lib/homepage.mjs";
 import { sleep } from "../lib/wait.mjs";
@@ -278,6 +279,38 @@ await part("4. Bộ não mở ra là đọc được", async (t) => {
   ok(await t.until(`${title} === "Hà Giang"`), "liên kết tới một ghi chú mở đúng ghi chú đó");
   await t.click(`document.querySelector(".bw-nav button")`);
   ok(await t.until(`${title} === "Về bạn"`), "Lùi về trang trước");
+});
+
+await part("5. Trang một dự án", async (t) => {
+  account();
+  await seed();
+  await t.load(`#v=project&p=${P1}`);
+  if (!(await t.until(`!!document.querySelector(".pj-tabbar")`, 4000))) {
+    await t.click(`[...document.querySelectorAll(".sidebar .pj-row")].find((e) => e.innerText.includes("Sách ảnh"))`);
+  }
+  await t.until(`!!document.querySelector(".pj-tabbar")`);
+  const tab = (n) => `document.querySelectorAll(".pj-tabbar [role=tab]")[${n}]`;
+  const tabs = await t.ev(`[...document.querySelectorAll(".pj-tabbar [role=tab]")].map((b) => b.innerText.replace(/\\s+/g, " ").trim())`);
+  ok(same(tabs, ["Đoạn chat 2", "Tệp 1", "Hướng dẫn", "Bộ nhớ 2", "Skill"]), "thứ tự thẻ", tabs);
+  ok(await t.ev(`/^Cập nhật [^\\n]+$/.test(document.querySelector(".pj-facts").innerText.trim())`), "dưới tên chỉ còn ngày cập nhật");
+  await pics(t, "5-du-an");
+  await t.click(tab(1));
+  ok(await t.until(`/Thêm tệp/.test(document.querySelector(".pj-tabbar .btn.dark")?.innerText)
+    && /Đã dùng 1%/.test(document.querySelector(".pj-usage").innerText) && !document.querySelector(".pj-bar")`), "Tệp: nút Thêm tệp, còn rộng thì không vẽ thanh");
+  await t.click(`document.querySelector(".pj-tabbar .btn.dark")`);
+  await sleep(300);
+  const ways = await t.ev(`[...document.querySelectorAll(".pj-tabbar .ds-acts .menu-item")].map((b) => b.innerText.trim())`);
+  ok(same(ways, ["Tải lên từ thiết bị", "Thêm nội dung văn bản", "GitHub"]), "đủ ba cách thêm", ways);
+  await t.key("Escape", 27);
+  await t.click(`document.querySelector(".pj-hero h1")`);
+  await pics(t, "5-du-an-tep");
+  await t.click(tab(3));
+  await t.until(`document.querySelectorAll(".pj-mem li").length === 2`);
+  await pics(t, "5-du-an-bo-nho");
+  await t.click(`document.querySelector(".pj-mem li button")`);
+  ok(await t.until(`/Xóa mục bộ nhớ này\\?/.test(document.querySelector(".overlay")?.innerText)`), "xóa một mục: hỏi lại");
+  await t.click(`[...document.querySelectorAll(".overlay button")].find((b) => b.innerText.trim() === "Xóa")`);
+  ok(await t.until(`document.querySelectorAll(".pj-mem li").length === 1`), "xóa đúng một mục");
 });
 
 ok(!H.errors.length, "trang không có lỗi script", H.errors.join(" | "));
