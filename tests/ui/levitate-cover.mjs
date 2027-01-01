@@ -128,16 +128,21 @@ try {
       { tool: "bash", args: { command: `echo lenh-${w} && sleep 7`, description: "Đóng gói" } }]);
     await until(`!!${tid("step-plan")}?.offsetWidth`, 20000, "thẻ danh sách việc");
     // Linh vật đi lại trên mép ô soạn: nhìn nhiều lần trong lúc lượt chạy.
-    let looks = 0, hit = 0, auto = false, mascots = 0;
+    // Thẻ trôi theo hội thoại: lúc luồng đang tự cuộn xuống nó đi ngang dưới linh vật, nên chỉ tính khi nó đã nằm yên.
+    let looks = 0, hit = 0, auto = false, mascots = 0, last = -1;
     for (let i = 0; i < 20 && await ev(`!!${tid("input-cancel-button")}`); i++) {
       const s = await ev(`(() => {
         const c = [...document.querySelectorAll('[data-testid="step-plan"]')].at(-1), a = c?.getBoundingClientRect();
         if (!a?.width) return null;
         const m = [...document.querySelectorAll('canvas[class*="mascot"],canvas[class*="crab"]')]
           .map((e) => e.getBoundingClientRect()).filter((b) => b.width);
-        return { n: m.length, hit: m.some((b) => b.left < a.right && b.right > a.left && b.top < a.bottom - 1
+        return { n: m.length, top: Math.round(a.top), hit: m.some((b) => b.left < a.right && b.right > a.left && b.top < a.bottom - 1
           && b.bottom > a.top + 1), pane: !!${tid("cs-pane")} }; })()`);
-      if (s) { looks++; mascots = Math.max(mascots, s.n); if (s.hit) hit++; auto ||= s.pane; }
+      if (s) {
+        looks++; mascots = Math.max(mascots, s.n); auto ||= s.pane;
+        if (s.hit && s.top === last) hit++;
+        last = s.top;
+      }
       if (i === 8) await t.shot(`viec-${w}-light`);
       if (i === 9) { await t.theme("dark"); await sleep(700); await t.shot(`viec-${w}-dark`); await t.theme("light"); }
       await sleep(250);

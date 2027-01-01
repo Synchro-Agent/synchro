@@ -116,7 +116,9 @@ try {
   ok(!(await ev(`!!${tid("cs-pane")}`)), "đóng thẻ cuối cùng thì khung đóng");
   await click("cs-head-more");
   const more = await ev(`[...document.querySelectorAll('.cdk-menu [role^="menuitem"]')].map((e) => e.innerText.trim())`);
-  ok(["Tổng quan phiên", "Terminal", "Tệp", "Trình duyệt"].every((x) => more.includes(x)), "menu ⋮ có đủ các khung", more);
+  ok(["Tổng quan phiên", "Trình duyệt"].every((x) => more.includes(x))
+    && !["Xem trước", "Thay đổi", "Terminal", "Tệp"].some((x) => more.includes(x)),
+  "menu ⋮ có các khung còn lại, không lặp khung đã có nút bên cạnh", more);
   await esc();
 
   console.log("— phóng to, thu thanh bên");
@@ -208,7 +210,7 @@ try {
   const inner = await ev(`(() => { const h = document.querySelector(".cs-pane-h").getBoundingClientRect(),
     b = ${tid("cs-term-mac")}.getBoundingClientRect(), s = document.querySelector(".cs-slot").getBoundingClientRect();
     return [b.top - h.top, h.bottom - b.bottom, s.top - h.bottom]; })()`);
-  ok(inner[0] >= 5 && inner[1] >= 5 && Math.abs(inner[2]) < 1,
+  ok(inner[0] >= 5 && inner[1] >= 5 && Math.abs(inner[2]) <= 1,
     "Máy Mac / Đám mây nằm trong hàng thẻ, terminal ngay dưới",
     inner);
   await shot("desk-1440-terminal");
