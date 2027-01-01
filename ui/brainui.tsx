@@ -950,7 +950,13 @@ export function BrainWorkspace({ initial, onInitial, sideOpen = true, onSide, wo
   const [findOpen, setFindOpen] = useState(false);
   // Cột liên kết bên phải ẩn / hiện được trên màn rộng (nhớ theo trình duyệt); trên điện thoại nó là ngăn kéo.
   const [rightOff, setRightOff] = useState(false);
-  useEffect(() => { try { setRightOff(localStorage.getItem("bn:right-off") === "1"); } catch {} }, []);
+  const root = useRef<HTMLDivElement>(null);
+  // Chưa từng chọn mà khung hẹp (máy tính bảng, cửa sổ nhỏ): ẩn cột này, không thì phần chữ đang đọc chỉ còn vài từ một dòng.
+  useEffect(() => {
+    let kept: string | null = null;
+    try { kept = localStorage.getItem("bn:right-off"); } catch { /* trình duyệt chặn lưu: coi như chưa chọn */ }
+    setRightOff(kept ? kept === "1" : (root.current?.clientWidth ?? 1200) < 900);
+  }, []);
   const setRight = (off: boolean) => { setRightOff(off); try { localStorage.setItem("bn:right-off", off ? "1" : "0"); } catch {} };
   const narrow = () => typeof window !== "undefined" && window.matchMedia(maxW("md")).matches;
   const [sel, setSel] = useState(0);
@@ -1085,7 +1091,7 @@ export function BrainWorkspace({ initial, onInitial, sideOpen = true, onSide, wo
     <button role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} disabled={disabled} onClick={() => setTab(k)}>{label}</button>
   );
   return (
-    <div className={`bw ${side ? `show-${side}` : ""} ${rightOff ? "no-right" : ""}`}>
+    <div ref={root} className={`bw ${side ? `show-${side}` : ""} ${rightOff ? "no-right" : ""}`}>
       <Peek onOpen={open} />
       <header className="bw-top">
         <div className="bw-top-l">

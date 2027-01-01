@@ -373,6 +373,14 @@ await part("4. Bộ não mở ra là đọc được", async (t) => {
   await t.until(`!!document.querySelector(".overlay")`);
   await t.click(`[...document.querySelectorAll(".overlay button")].find((b) => b.innerText.trim() === "Xóa")`);
   ok(await t.until(`${title} === "Về bạn"`), "xóa ghi chú đang mở: về ghi chú xem trước nó");
+  await size(t, 1024);
+  await t.load("#v=brain");
+  await t.until(`${title} === "Về bạn"`);
+  const wide = `document.querySelector(".bw-main").clientWidth`;
+  ok(await t.until(`${wide} > 420`), "1024px: phần đọc đủ rộng", await t.ev(wide));
+  await t.shot("4-bo-nao-1024");
+  await t.click(`document.querySelector(".bw-rt")`);
+  ok(await t.until(`document.querySelector(".bw-right").clientWidth > 200`), "cột liên kết vẫn mở được");
   broken.add("/api/brain");
   await size(t, 390, 844);
   await t.load("#v=brain");
