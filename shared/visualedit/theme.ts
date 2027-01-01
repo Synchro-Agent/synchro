@@ -61,6 +61,8 @@ export function scale(value: string, k: number): string {
 
 const GENERIC = new RegExp("^(?:inherit|initial|unset|serif|sans-serif|monospace|cursive|fantasy|system-ui|ui-[a-z-]+"
   + "|-apple-system|)$", "i");
+// font: 500 17px/1.6 "Inter", sans-serif → chỉ phần tên phông. Từ khóa (inherit, menu…) thì không có tên nào.
+const FAMILY = /^(?:[^,]*?\s)?[\d.]+(?:px|r?em|%|pt|v[wh]|ch)(?:\s*\/\s*[\w.%]+)?\s+([\s\S]+)$/;
 /** Phông mà dự án đang nạp hay đang dùng: chỉ gợi ý phông chắc chắn hiện được trên trang. */
 export function fonts(pr: Project): string[] {
   const out = new Map<string, string>();
@@ -70,9 +72,11 @@ export function fonts(pr: Project): string[] {
       v.trim());
   };
   for (const f of pr.files) {
-    for (const { from, to } of treeOf(f).css) for (const r of rules(f.text, from, to)) for (const d of r.decls)
-      if (d.prop === "font-family" || kind(d.prop, f.text.slice(d.from, d.to)) === "font") put(f.text.slice(d.from,
-        d.to));
+    for (const { from, to } of treeOf(f).css) for (const r of rules(f.text, from, to)) for (const d of r.decls) {
+      const v = f.text.slice(d.from, d.to);
+      if (d.prop === "font") put(FAMILY.exec(v.trim())?.[1] ?? "");
+      else if (d.prop === "font-family" || kind(d.prop, v) === "font") put(v);
+    }
     for (const m of f.text.matchAll(/@font-face\s*\{[^}]*font-family\s*:\s*([^;}]+)/g)) put(m[1]);
     // Google Fonts: ...css2?family=Inter:wght@400;600&family=Lora
     for (const m of f.text.matchAll(/fonts\.googleapis\.com\/css2?\?([^"')\s]+)/g))

@@ -283,6 +283,13 @@ console.log("— bộ slide, biến màu, và dữ liệu từ trang");
     && p.inline["background-image"] === "url(/a.png)", "địa chỉ tạm trở về đúng chữ trong tệp", p);
 }
 {
+  // Dạng viết gọn "font:" có cả cỡ và giãn dòng: danh sách phông chỉ lấy tên.
+  const text = 'body{font:17px/1.6 "Inter",system-ui}h1{font:italic 500 2rem Lora,serif}button{font:inherit}'
+    + "p{font:16px system-ui}small{font-family:Karla,sans-serif}";
+  const got = V.theme.fonts({ files: [{ path: "a.css", text }] });
+  ok(got.join("|") === '"Inter",system-ui|Lora,serif|Karla,sans-serif', "danh sách phông không lẫn cỡ chữ", got);
+}
+{
   const { parseMsg, parsePick } = V.protocol;
   ok(parseMsg({ t: "ready", rev: "a", w: 1280 }).w === 1280, "trang báo bề rộng thật của nội dung",
     parseMsg({ t: "ready", rev: "a", w: 1280 }));
