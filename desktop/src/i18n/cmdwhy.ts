@@ -15,6 +15,9 @@ export const SHELL_EN: Record<string, string> = {
   "open chạy tệp lệnh, ứng dụng hay mở liên kết ra ngoài máy.":
     "open runs a command file or an app, or opens a link outside this Mac.",
   "Lệnh gửi dữ liệu lên mạng.": "Sends data over the network.",
+  "Lệnh đưa nội dung ra công khai hay gửi cho nơi khác.": "Makes something public or sends it somewhere else.",
+  "git push tới một địa chỉ lạ, hay ghi đè, xóa nhánh ở nơi nhận.":
+    "git push to an unfamiliar address, or one that overwrites or deletes branches there.",
   "Lệnh chép tệp sang máy khác.": "Copies files to another computer.",
   "awk chạy lệnh shell.": "awk runs shell commands.",
   "Lệnh gỡ dấu cách ly của macOS: tệp tải về sẽ chạy không qua kiểm tra.":

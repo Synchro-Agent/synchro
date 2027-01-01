@@ -416,3 +416,31 @@ test("lý do phải hỏi có bản tiếng Anh, lệnh giữ nguyên", () => {
   }
   assert.ok(all.size > 25, `các lệnh thử đi qua nhiều lý do khác nhau: ${[...all].join(" | ")}`);
 });
+
+test("gửi thư, đăng gói, đưa trang lên mạng, đẩy code ghi đè hay tới địa chỉ lạ: exec-danger", () => {
+  for (const cmd of [
+    "mail -s x a@b.example < a.txt", "sendmail a@b.example", "npm publish", "npm run publish",
+    "pnpm publish --access public",
+    "gh gist create a.txt", "gh repo edit --visibility public",
+    "gh api repos/a/b/issues -f title=x", "gh pr create --fill",
+    "npx vercel deploy --prod", "npx -y vercel@latest", "pnpm dlx wrangler deploy", "vercel", "netlify deploy --prod",
+    "firebase deploy", "npx surge dist", "ngrok http 3000", "aws s3 cp a.txt s3://x/a.txt", "docker push a/b",
+    "git push --force", "git push -f origin main", "git push https://git.example/x.git main", "git push origin +main",
+    "git push origin :main", "git push --mirror", "git push git@git.example:x/y",
+    "tccutil reset All", "cd src && npm publish",
+  ]) assert.equal(top(cls(cmd)).cls, "exec-danger", cmd);
+  for (const cmd of [
+    "git push", "git push origin main", "git push -u origin HEAD", "npm run build", "npm install", "npx tsc --noEmit",
+    "gh pr view 3", "gh gist list", "docker build .", "npx vercel dev", "vercel logs", "netlify dev", "wrangler dev",
+    "aws s3 ls", "npm run deploy:check",
+  ]) assert.equal(top(cls(cmd)).cls, "exec", cmd);
+  // "Luôn cho phép git push" cho thư mục này không mở đường đẩy tới nơi khác.
+  const p = sessionWith("git push");
+  assert.ok(p.auto("git push origin main") && !p.auto("git push https://git.example/x.git"));
+  // Toàn quyền, đoạn chat vừa đọc một trang web: việc gửi ra ngoài vẫn hỏi, lệnh thường thì không.
+  const full = new Policy(path.join(tmpDir("pol"), "policy.json"), () => "k");
+  full.setFull(true);
+  const env = { conv: "code-7", origin: "desktop", taint: true } as CallEnvelope;
+  assert.equal(full.decide(cls("npm publish"), env).kind, "ask");
+  assert.equal(full.decide(cls("npm test"), env).kind, "auto");
+});

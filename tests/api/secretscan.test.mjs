@@ -112,7 +112,8 @@ console.log("5b. Khóa trải nhiều dòng, khóa nằm trong tệp khó đọc
   ok(file("a.js", js).includes("block:stripe"), "khóa trong bản đồ mã nguồn nhúng");
   ok(file("kho.dat", `\0\0SQLite ${KEYS.github}\0`).includes("block:github")
     && file("a.wasm", `\0asm ${KEYS.aws} `).includes("block:aws"), "khóa trong tệp không phải chữ");
-  ok(!file("a.css", `a{src:url(data:font/woff2;base64,${R(200, "d09GMgABAAAAAD")})}`).length, "phông chữ nhúng không bị báo nhầm");
+  const font = `a{src:url(data:font/woff2;base64,${R(200, "d09GMgABAAAAAD")})}`;
+  ok(!file("a.css", font).length, "phông chữ nhúng không bị báo nhầm");
 }
 
 console.log("6. Ô soạn Code che như trước");
