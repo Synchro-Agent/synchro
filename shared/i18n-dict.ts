@@ -1,4 +1,5 @@
 import { SPEECH_RULES_EN, SPEECH_VI2EN } from "./speech/i18n";
+import { FOLLOW_RULES_EN, FOLLOW_VI2EN } from "./speech/i18n-follow";
 import { DIRECTORY } from "./connectordir";
 import { UX_RULES_EN, UX_VI2EN } from "./i18n-ux";
 import { OPS_RULES_EN, OPS_VI2EN } from "./i18n-ops";
@@ -9,6 +10,7 @@ import { AUTH_VI2EN } from "./i18n-auth";
 import { FX_VI2EN } from "./i18n-features";
 import { ORCH_RULES_EN, ORCH_VI2EN } from "./i18n-orchestra";
 import { BUG_RULES_EN, BUG_VI2EN } from "./i18n-bugreport";
+import { UPLOAD_RULES_EN, UPLOAD_VI2EN } from "./i18n-upload";
 import { CODESPACE_RULES_EN, CODESPACE_SAME, CODESPACE_VI2EN } from "./i18n-codespace";
 import { ERR_RULES_EN, ERR_VI2EN } from "./i18n-chaterr";
 import { PLANLOGIN_RULES_EN, PLANLOGIN_VI2EN } from "./i18n-planlogin";
@@ -302,9 +304,9 @@ export const VI2EN: Record<string, string> = {
   "Tôi tạo một thiết kế trực quan như màn hình ứng dụng, poster, landing page hay mockup, dựng bằng mã; ảnh chụp hay tranh trong thiết kế thì tạo bằng AI qua gói đã đăng nhập. Nó hiện trên canvas để bạn xem, chỉnh và chia sẻ.": "I create a visual design such as an app screen, poster, landing page or mockup, built with code; photos and paintings in the design are made with AI through your signed-in plan. It appears on a canvas for you to view, adjust and share.",
   "Tôi tạo một tài liệu soạn thảo bằng công cụ Docs, gồm tiêu đề và nội dung các phần. Tài liệu này có thể xuất ra Word, PDF hoặc Markdown.": "I'm creating a document with the Docs tool, made up of a title and section content. It can be exported to Word, PDF or Markdown.",
   "Kéo tệp hoặc ảnh vào đây": "Drag files or images here", "Tài liệu, hình ảnh, bảng tính và tệp mã": "Documents, images, spreadsheets and code files", "Chọn tệp": "Choose files", "Thả tệp vào đây": "Drop files here",
-  "Tải ảnh đại diện": "Upload profile photo", "Kéo ảnh vào đây": "Drag an image here", "Chỉ hỗ trợ ảnh JPG hoặc PNG, tối đa 10MB": "JPG or PNG only, up to 10MB", "Chỉ hỗ trợ một ảnh JPG hoặc PNG.": "Only a single JPG or PNG image is supported.",
+  "Tải ảnh đại diện": "Upload profile photo", "Kéo ảnh vào đây": "Drag an image here", "Chỉ hỗ trợ ảnh JPG hoặc PNG, tối đa 100MB": "JPG or PNG only, up to 100MB", "Chỉ hỗ trợ một ảnh JPG hoặc PNG.": "Only a single JPG or PNG image is supported.",
   "Chọn ảnh": "Choose image", "Chọn ảnh khác": "Choose another image", "Xóa ảnh hiện tại": "Remove current photo", "Căn chỉnh ảnh đại diện": "Adjust profile photo", "Đổi ảnh đại diện": "Change profile photo",
-  "Thả ảnh vào đây": "Drop the image here", "Ảnh quá lớn (tối đa 10MB).": "Image is too large (max 10MB).", "Không đọc được ảnh này.": "Couldn't read this image.",
+  "Thả ảnh vào đây": "Drop the image here", "Ảnh quá lớn (tối đa 100MB).": "Image is too large (max 100MB).", "Không đọc được ảnh này.": "Couldn't read this image.",
   "Giúp tôi viết một email xin nghỉ phép": "Help me write a leave-request email", "Soạn bài đăng LinkedIn về thành tựu mới": "Draft a LinkedIn post about a new achievement", "Viết lời mở đầu hấp dẫn cho bài blog": "Write a catchy intro for a blog post", "Chỉnh sửa đoạn văn này cho mạch lạc hơn": "Edit this paragraph to flow better",
   "Giải thích khái niệm blockchain đơn giản": "Explain blockchain in simple terms", "Tạo bộ thẻ ghi nhớ cho từ vựng tiếng Anh": "Make flashcards for English vocabulary", "Lập kế hoạch học lập trình trong 30 ngày": "Plan a 30-day learn-to-code schedule", "Giúp tôi hiểu đạo hàm là gì": "Help me understand what a derivative is",
   "Viết hàm Python sắp xếp danh sách từ điển": "Write a Python function to sort a list of dicts", "Tìm bug trong đoạn code React này": "Find the bug in this React code", "Giải thích cách hoạt động của async/await": "Explain how async/await works", "Tối ưu truy vấn SQL chậm": "Optimize a slow SQL query",
@@ -582,6 +584,8 @@ export const RULES_EN: [RegExp, (m: RegExpMatchArray) => string][] = [
 // Mục Speech: chỉ thêm chuỗi chưa có, không ghi đè bản dịch sẵn có.
 for (const [k, v] of Object.entries(SPEECH_VI2EN)) if (!Object.prototype.hasOwnProperty.call(VI2EN, k)) VI2EN[k] = v;
 RULES_EN.push(...SPEECH_RULES_EN);
+for (const [k, v] of Object.entries(FOLLOW_VI2EN)) VI2EN[k] ??= v;
+RULES_EN.push(...FOLLOW_RULES_EN);
 RULES_EN.push(...DESKB_RULES_EN);
 
 // Bổ sung sau lượt quét toàn web (giao diện tiếng Anh).
@@ -1265,7 +1269,7 @@ Object.assign(VI2EN, {
   "Nội dung văn bản không phải JSON hợp lệ.": "The document content isn't valid JSON.",
   // Tệp, MarkItDown
   "Chưa cài MarkItDown. Chạy: python3 -m venv .mkvenv && .mkvenv/bin/pip install 'markitdown[all]'": "MarkItDown isn't installed. Run: python3 -m venv .mkvenv && .mkvenv/bin/pip install 'markitdown[all]'",
-  "Tệp quá lớn (tối đa 50MB)": "File too large (50MB max)", "Không chuyển được:": "Couldn't convert:",
+  "Tệp quá lớn (tối đa 100MB)": "File too large (100MB max)", "Không chuyển được:": "Couldn't convert:",
   // Skill, plugin
   "Không tìm thấy plugin.": "Plugin not found.", "Chỉ quản trị viên mới đổi được plugin của tổ chức.": "Only administrators can change organization plugins.",
   "Chỉ quản trị viên mới gỡ được plugin của tổ chức.": "Only administrators can remove organization plugins.", "Chỉ quản trị viên mới cập nhật được plugin của tổ chức.": "Only administrators can update organization plugins.",
@@ -1310,7 +1314,7 @@ Object.assign(VI2EN, {
   "Đọc to quá nhiều lần trong thời gian ngắn.": "Read aloud too many times in a short time.", "Chưa có lời nào để lưu.": "No transcript to save yet.", "Quản trị viên chưa cho phép tài khoản của bạn dùng Speech.": "An administrator hasn't allowed your account to use Speech.",
   "Chỉ quản trị viên được xóa giọng khỏi tài khoản ElevenLabs.": "Only administrators can delete voices from the ElevenLabs account.", "Lỗi máy chủ khi xử lý âm thanh. Thử lại sau.": "Server error while processing audio. Try again later.",
   "ElevenLabs phản hồi quá lâu. Thử lại sau.": "ElevenLabs took too long to respond. Try again later.", "Gói ElevenLabs hiện tại chưa có tính năng này.": "Your current ElevenLabs plan doesn't include this feature.",
-  "Không mở được nghe bằng ElevenLabs Scribe.": "Couldn't start listening with ElevenLabs Scribe.", "MP4, MOV, WEBM · tối đa 40 MB": "MP4, MOV, WEBM · up to 40 MB", "MP3, WAV, M4A · tối đa 40 MB": "MP3, WAV, M4A · up to 40 MB",
+  "Không mở được nghe bằng ElevenLabs Scribe.": "Couldn't start listening with ElevenLabs Scribe.", "MP4, MOV, WEBM · tối đa 100 MB": "MP4, MOV, WEBM · up to 100 MB", "MP3, WAV, M4A · tối đa 100 MB": "MP3, WAV, M4A · up to 100 MB",
   "MP3 22 kHz · 32 kbps (nhẹ)": "MP3 22 kHz · 32 kbps (small)", "PCM 44,1 kHz (thô)": "PCM 44.1 kHz (raw)", "và thư viện cộng đồng": "and the community library", "ây ai": "ay eye",
   "Gói Free chỉ hiện các giọng thư viện cho phép người dùng miễn phí. Mỗi giọng thêm vào dùng một chỗ lưu giọng (": "The Free plan only shows library voices open to free users. Each voice you add uses one voice slot (",
 });
@@ -1331,7 +1335,8 @@ RULES_EN.push(
   [/^Model báo lỗi \((.*)\): (.*)$/, (m) => `The model reported an error (${m[1]}): ${m[2]}`], [/^Lỗi không mong muốn: (.*)$/, (m) => `Unexpected error: ${m[1]}`],
   [/^Không xử lý được "(.*)": (.*)$/, (m) => `Couldn't process "${m[1]}": ${m[2]}`],
   [/^Tệp "(.*)" lớn hơn (.*) MB\. Dán liên kết tới tệp thay vì tải lên, hoặc cắt ngắn tệp\.$/, (m) => `"${m[1]}" is larger than ${m[2]} MB. Paste a link to the file instead of uploading it, or shorten it.`],
-  [/^Mẫu "(.*)" lớn hơn 10 MB\.$/, (m) => `Sample "${m[1]}" is larger than 10 MB.`], [/^Clone thất bại: (.*)$/, (m) => `Clone failed: ${m[1]}`],
+  [/^Mẫu "(.*)" lớn hơn 10 MB \(ElevenLabs chỉ nhận mẫu giọng tới cỡ này\)\.$/,
+    (m) => `Sample "${m[1]}" is larger than 10 MB (the most ElevenLabs accepts for a voice sample).`], [/^Clone thất bại: (.*)$/, (m) => `Clone failed: ${m[1]}`],
   [/^Đang ở nhánh (.*)\. Hãy tạo nhánh mới trước khi mở pull request\.$/, (m) => `You're on branch ${m[1]}. Create a new branch before opening a pull request.`],
   [/^Mật khẩu cần ít nhất (\d+) ký tự\.$/, (m) => `The password needs at least ${m[1]} characters.`], [/^Nhật ký (\d+-\d+-\d+)$/, (m) => `Daily note ${m[1]}`],
   [/^Đường dẫn tệp không hợp lệ: (.*)$/, (m) => `Invalid file path: ${m[1]}`], [/^\(Tài liệu liên kết\) (.*)$/, (m) => `(Linked document) ${m[1]}`],
@@ -1509,11 +1514,12 @@ SAME.add("≈{k} token"); SAME.add("≈ {n} credit");
 RULES_EN.push(...ORCH_RULES_EN);
 // Báo lỗi (Cài đặt → Báo lỗi / Hộp thư báo lỗi).
 addNew(VI2EN, BUG_VI2EN);
+addNew(VI2EN, UPLOAD_VI2EN);
 // Không gian Code riêng (/code).
 addNew(VI2EN, CODESPACE_VI2EN);
 for (const w of CODESPACE_SAME) SAME.add(w);
 RULES_EN.push(...CODESPACE_RULES_EN);
-RULES_EN.push(...BUG_RULES_EN);
+RULES_EN.push(...BUG_RULES_EN, ...UPLOAD_RULES_EN);
 // Lỗi của lượt chat và dòng báo đổi model.
 addNew(VI2EN, ERR_VI2EN);
 RULES_EN.push(...ERR_RULES_EN);

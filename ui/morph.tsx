@@ -27,7 +27,6 @@ const reduced = () => typeof document !== "undefined" && (document.documentEleme
 const CLEAN = new Set([
   "play|pause", "sun|moon", "push-pin|push-pin-slash", "arrows-out-simple|arrows-in-simple", "caret-right|caret-down",
   "arrow-clockwise|check", "file|folder-simple", "terminal-window|pencil-simple", "arrow-up|arrow-elbow-down-left",
-  "text-aa|speaker-high", "user-sound|users", "squares-four|house-simple", "speaker-simple-high|sparkle",
 ]);
 const clean = (a: string, b: string) => CLEAN.has(`${a}|${b}`) || CLEAN.has(`${b}|${a}`);
 const SETTLE_MS = 600;

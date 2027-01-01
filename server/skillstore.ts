@@ -6,8 +6,9 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import crypto from "node:crypto";
 import JSZip from "jszip";
-import { measureZip, SKILL_ZIP_MAX } from "../scripts/zipguard.mjs";
+import { checkEntries, measureZip, SKILL_ZIP_MAX } from "../scripts/zipguard.mjs";
 import { parse as parseYaml } from "yaml";
+import { MAX_FILE_BYTES } from "../shared/fileproc/types";
 import { db, DATA_DIR } from "./authstore";
 import { runner } from "./coderun";
 import { classify, dropTag, getTag, refine, userKey } from "./skillstudio";
@@ -15,8 +16,8 @@ import { classify, dropTag, getTag, refine, userKey } from "./skillstudio";
 export const ROOT = process.env.SKILLS_DIR ?? path.join(DATA_DIR, "skills");
 
 export const LIMITS = {
-  zip: 20 * 1024 * 1024,
-  unzipped: 100 * 1024 * 1024,
+  zip: MAX_FILE_BYTES,
+  unzipped: 200 * 1024 * 1024,
   files: 5000,        // số tệp tối đa mỗi skill (skill thật có thể kèm cả nghìn ảnh / biểu tượng mẫu); dung lượng giới hạn ở unzipped
   fileRead: 100_000, // ký tự tối đa trả cho model mỗi lần đọc
   bodyTokens: 5000,
@@ -248,6 +249,7 @@ async function openPack(filename: string, buf: Buffer, opts: { maxZip?: number }
     return { single: buf, all: [], roots: [] };
   }
   if (buf.length > maxZip) fail(`File zip quá lớn (${(buf.length / 1048576).toFixed(1)}MB, tối đa ${maxZip / 1048576}MB)`);
+  try { checkEntries(buf); } catch { fail("Gói có quá nhiều tệp. Hãy bỏ bớt rồi tải lên lại."); }
   let zip: JSZip;
   // JSZip tự chuẩn hóa ".." nên phải kiểm tra tên gốc ngay lúc đọc.
   let unsafe = "";

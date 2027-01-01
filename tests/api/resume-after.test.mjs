@@ -16,7 +16,8 @@ const ok = (c, n, x = "") => {
   console.log(c ? "  ✓" : "  ✗", n, c ? "" : JSON.stringify(x ?? null).slice(0, 900));
 };
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "synchro-resume-")));
-const PORT = 5800 + Math.floor(Math.random() * 300);
+// Dải cổng này không chứa cổng nào fetch từ chối gọi (6000: "bad port").
+const PORT = 5800 + Math.floor(Math.random() * 190);
 await startMock(PORT);
 Object.assign(process.env, {
   DATA_DIR: path.join(tmp, "data"), SYNCHRO_ENGINE_HOME: path.join(tmp, "engine"), DATA_KEY: "resume-test",

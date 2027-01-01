@@ -16,4 +16,6 @@ export type Plan = {
   note: string | null; checkedAt: number;
   /** true khi người xem là chủ sở hữu: chỉ chủ sở hữu thấy số credit dùng chung của cả hệ thống; người khác thấy "credits" là hạn mức riêng của họ trong ngày. */
   owner?: boolean;
+  /** Số bản của danh mục (Catalog.rev): khác số đang giữ thì trang tải lại danh mục. */
+  rev?: number;
 };

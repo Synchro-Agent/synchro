@@ -48,7 +48,15 @@ import { UploadedFiles } from "./filesui";
 import { saveCodePrefs, useCodePrefs, type CodePrefs } from "./codesync";
 import { Spinner } from "./spinner";
 import { copySay } from "./copytext";
-const voiceLabel = (v: Voice | undefined) => (v ? `${v.name}${v.lang ? ` · ${v.lang}` : ""}` : "Auto");
+/** Tên hiện của từng giọng, không trùng nhau: hai giọng cùng tên cùng tiếng thì thêm mấy ký tự đầu của Voice ID. */
+function voiceOptions(voices: Voice[], saved: string): [id: string, label: string][] {
+  const name = (v: Voice) => `${v.name}${v.lang ? ` · ${v.lang}` : ""}`, seen = new Map<string, number>();
+  voices.forEach((v) => seen.set(name(v), (seen.get(name(v)) ?? 0) + 1));
+  // Giọng cần gói cao hơn thì đọc sẽ bị từ chối, nên không mời chọn; giọng đang lưu vẫn hiện để thấy mình đã chọn gì.
+  const list = voices.filter((v) => !v.need || v.id === saved);
+  return [["", "Auto"], ...list.map((v): [string, string] =>
+    [v.id, seen.get(name(v))! > 1 ? `${name(v)} · ${v.id.slice(0, 4)}` : name(v)])];
+}
 
 function useAway(close: () => void) {
   const ref = useRef<HTMLDivElement>(null);
@@ -185,6 +193,7 @@ function General({ theme, setTheme }: { theme: string; setTheme: (t: string) => 
   const speechOk = app.me?.perms.features.speech !== false;
   const plan = useSpeechPlan(speechOk), noPlan = usePlanFailed();
   const voices = useMyVoices(speechOk && !!plan?.connected);
+  const voiceList = voiceOptions(voices ?? [], voice);
   const [tg, setTg] = usePref("notif", [false, true, true, true]);
   const set = (i: number) => (v: boolean) => {
     if (i === 0 && v) {
@@ -220,7 +229,8 @@ function General({ theme, setTheme }: { theme: string; setTheme: (t: string) => 
           <span className="sk-blk" style={{ width: 100, height: 34, borderRadius: 999 }} aria-hidden /></Row>)}
       {plan?.connected && voices && (
         <Row t="Voice" d="ElevenLabs voice for reading answers aloud and voice conversation. Auto picks a voice in the answer's language.">
-          <Select search width={260} value={voiceLabel(voices.find((x) => x.id === voice))} options={[voiceLabel(undefined), ...voices.map((x) => voiceLabel(x))]} onChange={(l) => setVoice(voices.find((x) => voiceLabel(x) === l)?.id ?? "")} />
+          <Select search width={260} value={voiceList.find((x) => x[0] === voice)?.[1] ?? "Auto"}
+            options={voiceList.map((x) => x[1])} onChange={(l) => setVoice(voiceList.find((x) => x[1] === l)?.[0] ?? "")} />
         </Row>
       )}
       {plan && !plan.connected && <Row t="Voice" d={app.me?.isAdmin ? "Using your browser's voice. Add an ElevenLabs key in Settings → Providers for natural AI voices." : "Using your browser's voice."}><span className="d">Browser</span></Row>}
@@ -329,7 +339,7 @@ function Account() {
   return (
     <>
       <H first>Profile</H>
-      <Row t="Profile photo" d="PNG or JPG up to 10MB." top><AvatarButton name={name || me?.profile.fullName || me?.name || ""} /></Row>
+      <Row t="Profile photo" d="PNG or JPG up to 100MB." top><AvatarButton name={name || me?.profile.fullName || me?.name || ""} /></Row>
       {/* Gợi ý trong ô là tên của chính người dùng (nội dung, không dịch: data-notr); nhãn đọc màn hình thì dịch bằng tr. */}
       <Row t="Full name"><input className="field" data-notr aria-label={tr("Full name")} style={{ width: 280, margin: 0 }} value={name} placeholder={me?.profile.fullName || me?.name || undefined} onChange={(e) => setName(e.target.value)} onBlur={() => name.trim() && name.trim() !== me?.profile.fullName && saveProfile({ fullName: name })} /></Row>
       <Row t="What should Synchro call you?"><input className="field" data-notr aria-label={tr("What should Synchro call you?")} style={{ width: 280, margin: 0 }} value={call} placeholder={me?.profile.nickname || shortName(me?.profile.fullName || me?.name) || undefined} onChange={(e) => setCall(e.target.value)} onBlur={() => call.trim() !== (me?.profile.nickname ?? "") && saveProfile({ nickname: call })} /></Row>

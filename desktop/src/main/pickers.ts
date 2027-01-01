@@ -5,7 +5,7 @@ import { open, stat } from "node:fs/promises";
 import { basename, extname } from "node:path";
 import type { PickedPath } from "../contracts";
 import type { PickedFile } from "../../../shared/desktop/webapi";
-import { MAX_ATTACH_BYTES } from "../../../shared/fileproc/types";
+import { MAX_FILE_BYTES, MAX_MESSAGE_BYTES } from "../../../shared/fileproc/types";
 import { t } from "../i18n";
 
 const PICKED = new WeakSet<object>();
@@ -22,10 +22,10 @@ function mint(path: string): PickedPath {
 }
 
 // Tệp lớn hơn mức này không đọc vào bộ nhớ để gửi qua luồng đính kèm: thành tham chiếu, model đọc dần qua fs_read.
-export const INLINE_MAX = 30 * 1048576;
-// Tổng byte đọc vào một lần chọn: đúng mức web nhận cho một tin (MAX_ATTACH_BYTES). Đọc thêm chỉ tốn RAM (20 tệp × 30
-// MB trên máy 8 GB) rồi bị web từ chối; tệp vượt mức thành tham chiếu như tệp lớn.
-export const INLINE_BUDGET = MAX_ATTACH_BYTES;
+export const INLINE_MAX = MAX_FILE_BYTES;
+// Tổng byte đọc vào một lần chọn: đúng mức web nhận cho một tin. Đọc thêm chỉ tốn RAM rồi bị web từ chối; tệp vượt mức
+// thành tham chiếu như tệp lớn.
+export const INLINE_BUDGET = MAX_MESSAGE_BYTES;
 const MAX_FILES = 20;
 
 const MIME: Record<string, string> = {

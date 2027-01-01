@@ -1,9 +1,8 @@
-// Bảng nổi và ô soạn ở khung hẹp, không cần máy chủ Synchro: trang chat THẬT (ui/home.tsx) và trình soạn lời đọc THẬT
-// (ui/speech/tts.tsx) đóng gói bằng webpack (tests/lib/uibundle.mjs) trong Chrome ẩn, API do bài kiểm đóng vai.
+// Bảng nổi ở khung hẹp, không cần máy chủ Synchro: trang chat THẬT (ui/home.tsx) đóng gói bằng webpack
+// (tests/lib/uibundle.mjs) trong Chrome ẩn, API do bài kiểm đóng vai.
 // - Bàn trộn ngữ cảnh: đứng trên ô soạn tin, trong màn hình, không che thanh trên; cả khi ô có nhiều dòng,
 //   có tin chờ gửi.
 // - Bộ chọn model: lần bấm đầu vào một hãng đã thấy danh sách; tệp về chậm thì thấy dòng đang tải ngay cạnh hãng.
-// - Hội thoại ở Đọc văn bản: mỗi lời thoại chỉ cao bằng chữ của nó, ô một giọng vẫn cao.
 // Chạy tay: node tests/ui/narrow-pops.mjs   SHOTS=<thư mục>: giữ ảnh.
 import fs from "node:fs";
 import http from "node:http";
@@ -19,29 +18,16 @@ const ok = (c, n, x = "") => {
 const bundle = await bundleUi(`
 import { createRoot } from "react-dom/client";
 import Home from "./ui/home";
-import { TTS } from "./ui/speech/tts";
 import { useChatStore } from "./ui/chatstore.client";
-import { keepDraft } from "./ui/formdraft";
-import { setUserScope } from "./ui/userscope";
 import { FULL_PERMS } from "./shared/catalog";
 window.store = useChatStore;
-const boot = window.BOOT, sub = new URL(location.href).searchParams.get("tts");
+const boot = window.BOOT;
 boot.user.perms = FULL_PERMS;
-if (sub) {
-  setUserScope("U1");
-  keepDraft("tts", { text: "Xin chào", speakers: [], lines: [{ id: 1, sp: 0, text: "Ê, cậu nghe tin gì chưa?" },
-    { id: 2, sp: 1, text: "Tin gì thế? ".repeat(24) }] });
-}
-const nop = () => {};
-createRoot(document.getElementById("app")).render(sub
-  ? <div className="app"><main className="main"><div className="sp"><TTS say={nop} sub={sub} setSub={nop} go={nop}
-      draft="" auto={0} voice={null} setVoice={nop} admin /></div></main></div>
-  : <Home boot={boot} />);
+createRoot(document.getElementById("app")).render(<Home boot={boot} />);
 window.ready = true;
 `);
 const CSS = ["app/_shell/tokens.css", "app/_shell/globals.css", "app/_shell/glass.css", "app/_shell/synchro-ds.css",
-  "app/_shell/features.css", "ui/backdrop/backdrop.css", "ui/styles/toprow.css", "ui/styles/efforttrack.css",
-  "ui/styles/speech.css"]
+  "app/_shell/features.css", "ui/backdrop/backdrop.css", "ui/styles/toprow.css", "ui/styles/efforttrack.css"]
   .map((f) => fs.readFileSync(f, "utf8").replace(/^@import .*$/gm, "")).join("\n");
 const IDS = { anthropic: ["claude-opus-5-6", "claude-sonnet-5-6", "claude-haiku-5-5"],
   openai: ["gpt-6.3-sol", "gpt-6.3-astra", "gpt-6-luna"], google: ["gemini-4-pro", "gemini-4-flash"] };
@@ -55,12 +41,8 @@ const BOOT = { user: { id: "U1", email: "an@synchro.test", name: "An", isAdmin: 
   support: null, models, caps: null, studios: null, inboxCount: 0, codePrefs: null };
 const blocks = [["system", "static", 7200], ["skills", "static", 9200], ["history", "history", 112],
   ["artifacts", "dynamic", 286]].map(([key, tier, tokens]) => ({ key, tier, tokens }));
-const voice = (id, name) => ({ id, name, desc: "", lang: "Tiếng Việt", langCode: "vi", preview: null, mine: true });
-const PLAN = { connected: true, features: { tts: true, dialogue: true }, formats: [], tier: "x", tierName: "",
-  credits: { used: 0, limit: 10000 }, tts: [{ id: "eleven_v3", name: "Eleven v3", desc: "", max: 5000, langs: [] }] };
 const API = { "/api/llm": { blocks, total: 16798, dropped: 0 }, "/api/models": models,
-  "/api/auth/me": BOOT, "/api/speech/plan": PLAN, "/api/speech/items": { items: [] },
-  "/api/speech/voices": { voices: [voice("a", "Rachel"), voice("b", "Minh")] } };
+  "/api/auth/me": BOOT };
 let slow = 0;
 const server = http.createServer(async (q, r) => {
   const { pathname } = new URL(q.url, "http://x");
@@ -220,21 +202,6 @@ try {
   slow = 0;
   await t.P("Emulation.setTouchEmulationEnabled", { enabled: false });
 
-  console.log("Đọc văn bản");
-  for (const w of [390, 620, 900, 1440]) for (const theme of ["light", "dark"]) {
-    await open("tts=dialogue", w, 844, theme);
-    await wait(`document.querySelectorAll(".sp-dline").length === 2`, "các lời thoại");
-    await sleep(500);
-    const [one, long] = await t.ev(`[...document.querySelectorAll(".sp-dline")].map((e) => {
-      const a = e.querySelector("textarea");
-      return { h: e.offsetHeight, ta: a.offsetHeight, cut: a.scrollHeight - a.clientHeight }; })`);
-    ok(one.h <= (w <= 600 ? 90 : 50) && one.ta < 40, `${w}px ${theme}: lời thoại một dòng thấp`, one);
-    ok(long.ta > one.ta && long.cut <= 1, `${w}px ${theme}: lời dài cao theo chữ`, long);
-    await t.shot(`tts-${w}-${theme}`);
-    await open("tts=single", w, 844, theme);
-    const single = await rect(".sp-editor>textarea");
-    ok(single?.h >= 260, `${w}px ${theme}: ô một giọng vẫn cao`, single);
-  }
   if (t.logs.length) console.log("Lỗi trong trang:", t.logs.join(" | ").slice(0, 600));
 } catch (e) {
   fail++;

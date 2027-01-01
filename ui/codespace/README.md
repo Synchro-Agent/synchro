@@ -69,6 +69,8 @@ Files:
   host `data-icon` images; the Orchestra choice sent with the next turn (`team: true`).
 - `panes.tsx`, `work.ts`: the right pane (Terminal, Browser, Files of the workspace and the code block editor / runner
   with Auto-Fix), its resize and maximize; `work.ts` holds the pure parts.
+- `treeup.tsx`: files from the user's own computer into the session's file tree (drop on a folder, Upload button), up to
+  100 MB each through Synchro's chunked upload (`ui/chunkup.ts`), one after another, with progress and cancel.
 - `review.tsx`: the session overview (workspace status and stop, git status, commit, pull, push, new branch, pull
   request, open pull requests, context files).
 - `repo.tsx`: the GitHub repo button and branch chip in the header, and the one-line question dialog.

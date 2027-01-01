@@ -29,7 +29,8 @@ export async function saveLines(b: Lines): Promise<Item> {
 }
 
 // ---- chép lời trực tiếp ----
-export type LiveDraft = { lines: string[]; sec: number; lang: string; saved?: boolean };
+/** at: giây bắt đầu của từng câu; bản nháp lưu từ trước không có. */
+export type LiveDraft = { lines: string[]; at?: number[]; sec: number; lang: string; saved?: boolean };
 const LIVE = "sp:live", NONE: LiveDraft = { lines: [], sec: 0, lang: "" };
 let draft = NONE, who: string | null | undefined;
 const cur = () => {
@@ -46,7 +47,10 @@ const set = (d: LiveDraft) => {
 export const useLiveDraft = () => useSyncExternalStore(sub, cur, () => NONE);
 export const liveDraft = {
   get: cur,
-  add: (text: string, lang: string) => set({ ...cur(), lines: [...cur().lines, text], lang, saved: false }),
+  add: (text: string, lang: string, at = cur().sec) => {
+    const { lines, at: had = [] } = cur();
+    set({ ...cur(), lines: [...lines, text], at: [...lines.map((_, i) => had[i] ?? -1), at], lang, saved: false });
+  },
   sec: (n: number) => { draft = { ...cur(), sec: n }; emit(); },
   clear: () => set(NONE),
   /** Lưu vào lịch sử; trong lúc lưu có thêm lời mới thì bản nháp vẫn là chưa lưu. */

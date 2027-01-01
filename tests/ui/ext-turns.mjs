@@ -17,7 +17,8 @@ const ok = (c, n, x = "") => {
   console.log(c ? "  ✓" : "  ✗", n, c ? "" : JSON.stringify(x ?? null).slice(0, 900));
 };
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "synchro-extturns-"));
-const PORT = 5800 + Math.floor(Math.random() * 300);
+// Dải cổng này không chứa cổng nào fetch từ chối gọi (6000: "bad port").
+const PORT = 5800 + Math.floor(Math.random() * 190);
 Object.assign(process.env, {
   DATA_DIR: path.join(tmp, "data"), DATA_KEY: "ext-turns-key", WS_AGENT_SECRET: "x".repeat(40), CODE_RUN: "local",
   SYNCHRO_ENGINE_HOME: path.join(tmp, "engine"), SYNCHRO_MODEL_CHECK: "0", SYNCHRO_ORCHESTRA: "0",

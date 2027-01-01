@@ -1,7 +1,7 @@
 "use client";
-// Nghe và chép lời trực tiếp bằng ElevenLabs Scribe v2 Realtime: máy chủ cấp khóa dùng một lần, trình duyệt gửi PCM 16 kHz
-// qua WebSocket và nhận câu tạm (partial) rồi câu chốt (committed) ngay khi người nói ngừng. Dùng cho Chép lời trực tiếp,
-// nhập bằng giọng nói trong khung chat và chế độ trò chuyện khi không mở được Eleven Realtime.
+// Nghe và chép lời trực tiếp bằng ElevenLabs Scribe: máy chủ cấp khóa dùng một lần kèm model và tham số nối, trình
+// duyệt gửi PCM 16 kHz qua WebSocket và nhận câu tạm (partial) rồi câu chốt (committed) ngay khi người nói ngừng. Dùng
+// cho Chép lời trực tiếp, nhập bằng giọng nói trong khung chat và chế độ trò chuyện khi không mở được Eleven Realtime.
 import type { LevelRef } from "./voicefx";
 import { gone, openMic, tapMic, type Mic } from "./mic";
 import { endHold } from "./livehold";
@@ -28,7 +28,8 @@ export async function startScribe(
 ): Promise<Scribe | null> {
   const { signal } = o;
   const r = await fetch("/api/speech/live/token", {
-    method: "POST", headers: { "content-type": "application/json" }, body: "{}", signal,
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ lang: o.lang ?? "" }),
+      signal,
   }).catch((e: Error) => {
     if (signal?.aborted) throw gone();
     console.warn("[scribe] không xin được khóa chép lời:", e.message);
@@ -40,7 +41,8 @@ export async function startScribe(
     if (r && r.status !== 503 && r.status !== 403) h.onError?.(j?.error ?? "Không mở được chép lời trực tiếp.");
     return null;
   }
-  const { token, url, hold } = (await r.json()) as { token: string; url: string; hold?: string };
+  const { token, url, hold, model, params } = (await r.json()) as { token: string; url: string; hold?: string;
+    model: string; params: Record<string, string> };
   let finish: (why?: string) => void = () => {};
   const mic: Mic = await openMic({
     audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
@@ -50,11 +52,9 @@ export async function startScribe(
   const ctx = mic.ctx!;
   const port = await tapMic(mic);
   const rate = ctx.sampleRate;
-  const q = new URLSearchParams({ model_id: "scribe_v2_realtime", token, audio_format: `pcm_${rate}`, commit_strategy: "vad", vad_silence_threshold_secs: "0.8" });
-  // Tự nhận ngôn ngữ: câu chốt kèm language_code chỉ có ở bản có mốc thời gian, nên lấy câu chốt từ bản đó (bỏ bản không có mốc để không gửi hai lần).
-  const auto = !o.lang;
-  if (o.lang) q.set("language_code", o.lang);
-  else { q.set("include_language_detection", "true"); q.set("include_timestamps", "true"); }
+  const q = new URLSearchParams({ ...params, model_id: model, token, audio_format: `pcm_${rate}` });
+  // Xin mốc thời gian thì hãng gửi mỗi câu chốt hai bản; bản có mốc kèm cả mã ngôn ngữ nên lấy bản đó, bỏ bản kia.
+  const auto = params.include_timestamps === "true";
   for (const k of (o.keyterms ?? []).slice(0, 50)) q.append("keyterms", k);
   let ws: WebSocket;
   try { ws = new WebSocket(`${url}?${q}`); } catch (e) { mic.close(); endHold(hold, 0); throw e; }

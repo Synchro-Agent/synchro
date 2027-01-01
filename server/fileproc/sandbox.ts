@@ -3,10 +3,11 @@
 // - Chạy ưu tiên thấp, giới hạn bộ nhớ và thời gian; chết thì chỉ mất lần đọc đó. Biến môi trường (khóa bí mật) không truyền sang tiến trình con.
 import "server-only";
 import { spawn } from "node:child_process";
-import fs from "node:fs";
+import fs, { createReadStream } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { FileError, MAX_FILES_PER_MESSAGE } from "../../shared/fileproc/types";
+import { pipeline } from "node:stream/promises";
+import { FileError, FileTooHard, MAX_FILES_PER_MESSAGE } from "../../shared/fileproc/types";
 
 const MAX_RUN = Number(process.env.SYNCHRO_PARSE_MAX) || 2;
 const MAX_WAIT = 30, MAX_USER = 4, WAIT_MS = Number(process.env.SYNCHRO_PARSE_WAIT_MS) || 90_000;
@@ -27,7 +28,7 @@ type Pool = { running: number; queue: (() => void)[]; perUser: Map<string, numbe
 const pools = ((globalThis as unknown as { __synchroParse?: Record<string, Pool> }).__synchroParse ??= {});
 const poolOf = (name: string) => (pools[name] ??= { running: 0, queue: [], perUser: new Map() });
 // userWait: số tệp chờ tối đa của một người; allWait: tổng số tệp đang chờ theo lượt riêng của mọi người trong hàng (mỗi tệp chờ giữ nguyên bộ
-// nhớ của nó tới 30 MB, nên có trần chung: quá thì báo máy chủ bận như trước).
+// nhớ của nó tới IN_MEMORY_BYTES, nên có trần chung: quá thì báo máy chủ bận như trước).
 type Lim = { run: number; wait: number; user: number; userWait: number; allWait: number; waitMs: number };
 const userWaiting = (p: Pool) => { let n = 0; for (const q of p.userQ?.values() ?? []) n += q.length; return n; };
 
@@ -75,7 +76,15 @@ async function withSlot<T>(name: string, lim: Lim, uid: string | undefined, fn: 
     else { const n = (p.perUser.get(who) ?? 1) - 1; if (n > 0) p.perUser.set(who, n); else p.perUser.delete(who); }
   }
 }
-export const withParseSlot = <T>(uid: string | undefined, fn: () => Promise<T>, signal?: AbortSignal) => withSlot("parse", { run: MAX_RUN, wait: MAX_WAIT, user: MAX_USER, userWait: MAX_FILES_PER_MESSAGE, allWait: MAX_WAIT, waitMs: WAIT_MS }, uid, fn, signal);
+/** long: tệp lớn đọc ở nền (staged.ts), trình duyệt hỏi thăm chứ không giữ một yêu cầu: năm tệp 100 MB của một tin chờ
+ *  nhau được lâu như tệp ghi âm, không báo lỗi sau 90 giây. */
+export const withParseSlot = <T>(uid: string | undefined, fn: () => Promise<T>, signal?: AbortSignal, long = false) =>
+  withSlot("parse", { run: MAX_RUN, wait: MAX_WAIT, user: MAX_USER, userWait: MAX_FILES_PER_MESSAGE, allWait: MAX_WAIT,
+    waitMs: long ? CONVERT_WAIT_MS : WAIT_MS }, uid, fn, signal);
+/** Gói skill lớn giải nén ngay trong máy chủ web (gói 90 MB thêm khoảng 200 MB bộ nhớ): cả máy hai gói cùng lúc, mỗi
+ *  người một, các gói khác chờ. */
+export const withPackSlot = <T>(uid: string, fn: () => Promise<T>) =>
+  withSlot("pack", { run: 2, wait: 10, user: 1, userWait: 6, allWait: 20, waitMs: WAIT_MS }, uid, fn);
 /** MarkItDown, OCR, Office cũ và chép lời chạy tới hàng chục phút: hàng riêng, mỗi người một việc chạy cùng lúc (các tệp sau của họ xếp hàng),
  *  để không chiếm chỗ của tệp đính kèm trong chat. Chờ tối đa WAIT_MS (90 giây, như trước: trình duyệt chỉ chờ tệp thường 2 phút); riêng tệp ghi âm /
  *  video (long, khung soạn chờ AV_TIMEOUT_MS = 16 phút) chờ tối đa CONVERT_WAIT_MS cho cả hai hàng, cộng một lần chép lời (tối đa ~5 phút) vẫn
@@ -95,6 +104,10 @@ export const withConvertSlot = <T>(uid: string | undefined, fn: () => Promise<T>
 /** Nhường CPU cho web và các lượt chat. Không đặt được cũng không sao. */
 export function lowPriority(pid?: number) {
   try { if (pid) os.setPriority(pid, 10); } catch { /* không có quyền */ }
+  // Một tệp 100 MB làm bộ đọc phình tới hết RAM thì Linux dừng đúng nó, không dừng máy chủ web.
+  if (pid && process.platform === "linux") {
+    try { fs.writeFileSync(`/proc/${pid}/oom_score_adj`, "1000"); } catch { /* tiến trình đã xong */ }
+  }
 }
 
 /** Python của các script đọc PDF / OCR: PYTHON_BIN, không đặt thì .mkvenv của app (ops/server-build.sh cài gói). */
@@ -113,16 +126,18 @@ export function permArgs(root: string) {
   return [flag, ...[...new Set(dirs)].map((d) => `--allow-fs-read=${d}${path.sep}*`), `--allow-fs-read=${path.join(root, "package.json")}`];
 }
 
-/** Đọc tệp trong tiến trình riêng (scripts/extract-worker.mjs), trả về chữ trích được. */
-export function parseInWorker(kind: string, buf: Buffer, name: string, uid?: string) {
+/** Đọc tệp trong tiến trình riêng (scripts/extract-worker.mjs), trả về chữ trích được. src: nội dung, hay đường dẫn
+ * của tệp lớn (đưa vào ống dần dần, không đọc cả tệp vào bộ nhớ máy chủ web). extra: tham số riêng của loại đó. */
+export function parseInWorker(kind: string, src: Buffer | string, name: string, uid?: string, signal?: AbortSignal,
+  extra: string[] = []) {
   return withParseSlot(uid, () => new Promise<string>((ok, no) => {
     const root = process.cwd();
-    const child = spawn(process.execPath, [`--max-old-space-size=${HEAP_MB}`, ...permArgs(root), path.join(root, "scripts", "extract-worker.mjs"), kind, name.slice(0, 200)], { stdio: ["pipe", "pipe", "ignore"], env: parserEnv() });
+    const child = spawn(process.execPath, [`--max-old-space-size=${HEAP_MB}`, ...permArgs(root), path.join(root, "scripts", "extract-worker.mjs"), kind, name.slice(0, 200), ...extra], { stdio: ["pipe", "pipe", "ignore"], env: parserEnv() });
     lowPriority(child.pid);
     const out: Buffer[] = [];
     let size = 0, overflow = false;
     const timer = setTimeout(() => child.kill("SIGKILL"), RUN_MS);
-    const tooHard = () => new FileError(`"${name}" quá lớn hoặc quá phức tạp để đọc. Hãy chia nhỏ tệp rồi tải lên lại.`);
+    const tooHard = () => new FileTooHard(`"${name}" quá lớn hoặc quá phức tạp để đọc. Hãy chia nhỏ tệp rồi tải lên lại.`);
     child.stdout.on("data", (c: Buffer) => {
       size += c.length;
       if (size > OUT_MAX) { overflow = true; child.kill("SIGKILL"); return; }
@@ -136,8 +151,15 @@ export function parseInWorker(kind: string, buf: Buffer, name: string, uid?: str
       try { r = !overflow && code === 0 ? JSON.parse(Buffer.concat(out).toString("utf8")) : null; } catch { /* kết quả dở dang */ }
       if (!r) return no(tooHard());
       if (typeof r.text === "string") return ok(r.text);
-      no(r.error === "too_big" ? new FileError(`"${name}" giải nén ra quá lớn (trên 200 MB) nên Synchro không đọc. Hãy chia nhỏ tệp rồi tải lên lại.`) : new FileError(`"${name}" bị hỏng hoặc không đúng định dạng, không mở được.`));
+      no(r.error === "too_big" ? new FileTooHard(`"${name}" giải nén ra quá lớn (trên 200 MB) nên Synchro không đọc. Hãy chia nhỏ tệp rồi tải lên lại.`) : new FileError(`"${name}" bị hỏng hoặc không đúng định dạng, không mở được.`));
     });
-    child.stdin.end(buf);
-  }));
+    if (typeof src !== "string") child.stdin.end(src);
+    else pipeline(createReadStream(src), child.stdin).catch((e) => {
+      // Tiến trình dừng trước khi đọc hết ống (hết giờ, đã đủ): close ở trên báo kết quả. Lỗi khác là lỗi đọc đĩa.
+      if (!["EPIPE", "ERR_STREAM_PREMATURE_CLOSE", "ECONNRESET"].includes(e?.code)) {
+        console.error("[fileproc] không đọc được tệp để trích", e);
+        child.kill("SIGKILL");
+      }
+    });
+  }), signal, typeof src === "string");
 }

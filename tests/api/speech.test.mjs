@@ -77,7 +77,8 @@ ok(r.s === 200 && r.j.item.kind === "dialogue" && r.j.item.meta.speakers.length 
 r = await admin("POST", "/api/speech/tts", { text: "Xin chào bằng giọng thư viện.", voice: libVoice });
 ok(r.s === 200 && r.j.item.meta.voice !== libVoice && viIds.includes(r.j.item.meta.voice), "giọng đã lưu không dùng được với gói → tự đổi sang giọng dùng được, không báo lỗi", JSON.stringify(r.j?.item?.meta ?? r.j));
 r = await admin("POST", "/api/speech/tts", { text: "Giọng thư viện chưa thêm.", voice: "lib-vi-02" });
-ok(r.s === 402 && r.j.code === "voice", "ElevenLabs từ chối giọng Thư viện → lỗi của giọng", JSON.stringify(r.j));
+ok(r.s === 200 && r.j.item.meta.voice !== "lib-vi-02" && r.j.swaps?.[0]?.kind === "voice",
+  "ElevenLabs từ chối giọng Thư viện → giọng gần giống đọc thay, nói rõ đã đổi", JSON.stringify(r.j));
 p = (await admin("GET", "/api/speech/plan")).j;
 ok(p.features.tts === true && !p.locked.tts, "không khóa cả tính năng Đọc văn bản chỉ vì một giọng", JSON.stringify(p.locked));
 

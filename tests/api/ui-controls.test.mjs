@@ -39,7 +39,7 @@ console.log("4. Thanh cuộn của dải");
 ok(!/html body \.app \*\{scrollbar-width/.test(ds) && /:where\(\.app \*\)\{scrollbar-width:thin/.test(ds), "thanh cuộn mảnh toàn app có độ ưu tiên 0 (:where(.app *))");
 const strip = ds.match(/:where\((\.hstrip[^)]*)\)\{\s*overflow-x:auto;overflow-y:hidden;scrollbar-width:none/);
 ok(!!strip, "luật dải cuộn ngang chung: overflow-y:hidden, scrollbar-width:none");
-for (const c of [".sp-seg", ".sp-utabs", ".sp-catrow", ".sp-tags", ".ds-seg"]) ok(!!strip && strip[1].split(",").includes(c), `dải ${c} nằm trong luật chung`);
+for (const c of [".ds-seg", ".ds-tabs"]) ok(!!strip && strip[1].split(",").includes(c), `dải ${c} nằm trong luật chung`);
 ok(/:where\(\.hstrip[^{]*\)::-webkit-scrollbar\{display:none\}/.test(ds), "ẩn cả ::-webkit-scrollbar của dải");
 
 console.log("5. Dropdown (ui/listbox.tsx)");
@@ -96,8 +96,6 @@ console.log("7. Nút kéo thanh trượt tách khỏi nền ở cả hai chế �
   const t = hex(v(dark, "ds-thumb")), p = hex(v(dark, "ds-plate"));
   ok(t && p && cr(t, p) >= 3, `chế độ tối: nút kéo / tấm tương phản ≥ 3:1 (${t && p ? cr(t, p).toFixed(1) : "?"}:1)`);
   ok(/--ds-thumb-ring:/.test(root) && /--ds-thumb-ring:/.test(dark), "viền nút kéo (--ds-thumb-ring) có ở cả hai chế độ");
-  const sp = fs.readFileSync("ui/styles/speech.css", "utf8");
-  ok(!/\.sp-range::-webkit-slider-thumb \{[^}]*background:var\(--card\)/.test(sp), "thanh trượt Speech (.sp-range) không dùng --card cho nút kéo");
 }
 
 console.log("8. Dropdown mở bằng chạm không tự focus ô tìm (không bật bàn phím ảo)");
@@ -113,19 +111,8 @@ console.log("8. Dropdown mở bằng chạm không tự focus ô tìm (không b�
   } else ok(false, "đọc được autoFocusSearch");
 }
 
-console.log("9. Từ điển phát âm: không nháy \"Chọn một từ điển…\" khi đang tự mở từ điển");
+console.log("9. Nút màu hai dòng");
 {
-  const dc = code("ui/speech/dict.tsx");
-  ok(/openFail \? \(\s*<div className="sp-card sp-detect">/.test(dc), "câu \"Chọn một từ điển…\" chỉ hiện khi tự mở bị lỗi (openFail)");
-  ok(/sp-dict-wait" aria-busy="true"/.test(dc), "lúc chờ: khung giả của trình sửa (aria-busy)");
-  ok(/catch \(e\) \{ setOpenFail\(true\)/.test(dc), "tải từ điển lỗi thì đặt openFail");
-}
-
-console.log("10. Ngăn Cài đặt của Speech và nút màu hai dòng");
-{
-  const sp = fs.readFileSync("ui/styles/speech.css", "utf8");
-  // 761–768px thanh điều hướng còn hiện: ngăn trượt từ dưới lên rộng hết màn thì chữ của thanh đè lên ngăn (ảnh polish.mjs ở 768px).
-  ok(/@media \(max-width:760px\)\{\.sp-aside,\.sp-aside\.wide \{top:auto;left:0;right:0/.test(sp) && !/@media \(max-width:768px\)\{\.sp-aside,\.sp-aside\.wide \{top:auto/.test(sp), "ngăn Cài đặt trượt từ dưới lên chỉ ở ≤ 760px (cùng mốc ẩn thanh điều hướng)");
   // Luật của ô chọn màu ở ui/styles/colorpick.css (nạp cùng ui/colorpick.tsx, ngoài CSS tải đầu).
   ok(/\.cp:not\(\.sm\)\{border-radius:var\(--r-plate\)\}/.test(fs.readFileSync("ui/styles/colorpick.css", "utf8")), "nút màu cỡ md (tên + mã màu, hai dòng) bo góc tấm, không bo viên thuốc");
 }

@@ -70,7 +70,9 @@ const pool = (() => {
   let gl: WebGLRenderingContext | null = null, canvas: HTMLCanvasElement | null = null;
   let u: Record<string, WebGLUniformLocation | null> = {};
   let raf = 0, last = 0, io: IntersectionObserver | null = null;
-  const still = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // Giảm chuyển động: của hệ điều hành, hoặc Cài đặt → Chung. Hỏi lại mỗi khung hình vì người dùng đổi được lúc đang mở.
+  const calmer = typeof window === "undefined" ? null : window.matchMedia("(prefers-reduced-motion: reduce)");
+  const still = () => !!calmer?.matches || document.documentElement.dataset.motion === "reduced";
   const init = () => {
     canvas = document.createElement("canvas");
     canvas.width = canvas.height = 512;
@@ -103,7 +105,7 @@ const pool = (() => {
       // Lò xo giảm chấn tới mức hoạt động mục tiêu, cho chuyển động mềm như bản gốc.
       const goal = Math.max(0, Math.min(1, o.target()));
       o.vel += ((goal - o.act) * 260 - o.vel * 30) * dt; o.act += o.vel * dt;
-      if (!still) o.t += dt * (1 + o.act * 0.6);
+      if (!still()) o.t += dt * (1 + o.act * 0.6);
       const w = Math.max(8, Math.min(512, Math.round(o.el.clientWidth * dpr)));
       if (o.el.width !== w) { o.el.width = w; o.el.height = w; }
       gl.viewport(0, 0, w, w);
@@ -115,7 +117,7 @@ const pool = (() => {
       o.ctx.clearRect(0, 0, w, w);
       o.ctx.drawImage(canvas, 0, canvas.height - w, w, w, 0, 0, w, w);
     }
-    if (any && !still) raf = requestAnimationFrame(frame); else last = 0;
+    if (any && !still()) raf = requestAnimationFrame(frame); else last = 0;
   };
   const wake = () => { if (!raf) raf = requestAnimationFrame(frame); };
   if (typeof document !== "undefined") document.addEventListener("visibilitychange", wake);

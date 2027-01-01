@@ -467,20 +467,22 @@ try {
       await click(`document.querySelector(".sidebar .nav [data-nav=speech]")`, "Speech");
       // Chờ mã trang Speech (tải chậm, trước đó là vòng xoay chung) thay vì 700ms cố định; gói vẫn đang bị giữ nên vẫn đo đúng lúc chờ.
       // Vẫn giữ đúng ngưỡng của U12: bố cục phải hiện trong 2 giây kể từ lúc bấm.
-      await until(`!!document.querySelector(".sp-home")`, 10000);
+      await until(`!!document.querySelector(".sx-app .sx-sk")`, 10000);
       const took = Date.now() - t0;
       ok(took <= 2000, `bố cục Speech hiện trong 2 giây sau khi bấm (${took} ms)`, { took });
-      const r = await ev(`(() => { const h = document.querySelector(".sp-home"); if (!h) return null; const q = h.getBoundingClientRect();
-        return { busy: h.getAttribute("aria-busy") === "true", h: Math.round(q.height), skel: h.querySelectorAll(".sk-blk").length, input: !!h.querySelector("textarea, input, [contenteditable=true]") }; })()`);
+      const r = await ev(`(() => { const h = document.querySelector(".sx-app"); if (!h) return null;
+        return { busy: !!h.querySelector(".sx-sk[role=status]"), h: h.offsetHeight,
+          skel: h.querySelectorAll(".sx-sk i").length, input: !!h.querySelector("textarea, [contenteditable]") }; })()`);
       ok(held.length > 0 || r?.busy, "gói ElevenLabs còn đang đọc lúc mở trang", { held: held.length, r });
-      ok(r && r.h > 200 && (r.skel > 0 || r.input), "trong lúc chờ: bố cục và khung chờ đã hiện (không trang trống)", r);
+      ok(r && r.h > 200 && r.skel > 0 && r.input, "trong lúc chờ: bố cục và khung chờ đã hiện (không trang trống)", r);
       await shot("U12-waiting");
     } finally {
       release = true;
       for (const id of held.splice(0)) await P("Fetch.continueRequest", { requestId: id }).catch(() => {});
       await P("Fetch.disable").catch(() => {});
     }
-    ok(await until(`!!document.querySelector(".sp-home") && !document.querySelector(".sp-home[aria-busy=true]")`, 15000) || (await ev(`!document.querySelector(".sp-home")`)), "đọc gói xong: trang Speech điền phần còn lại");
+    ok(await until(`!!document.querySelector(".sx-app") && !document.querySelector(".sx-sk")`, 15000),
+      "đọc gói xong: trang Speech điền phần còn lại");
   });
 
   // U13 — sơ đồ mermaid không cao quá min(70vh, 520px); có nút phóng to (hộp thoại có tên, Esc đóng).
