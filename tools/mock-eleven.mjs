@@ -246,7 +246,8 @@ export async function elevenHandler(req, res, p, b, raw, valid, elevenNo) {
     // Tệp có chữ "slow-stt" chép lời mất 2 giây như tệp thật dài: bài thử xếp hàng hai tệp ghi âm của một người (tests/ui/free-account.mjs, lỗi 5).
     const file = f.get("file");
     if (file && typeof file.text === "function" && (await file.text()).includes("slow-stt")) await new Promise((r) => setTimeout(r, 2000));
-    EL.last.stt = { model_id: f.get("model_id"), detect_speaker_roles: f.get("detect_speaker_roles"), use_speaker_library: f.get("use_speaker_library"), transcript_edit: f.get("transcript_edit") };
+    EL.last.stt = { bytes: file?.size, model_id: f.get("model_id"), detect_speaker_roles: f.get("detect_speaker_roles"),
+      use_speaker_library: f.get("use_speaker_library"), transcript_edit: f.get("transcript_edit") };
     const lines = [[0, "Xin chào, cảm ơn chị Hà đã dành thời gian cho buổi phỏng vấn hôm nay."], [1, "Dạ không có gì, tôi rất vui được chia sẻ về dự án ở Đà Nẵng."], [0, "Dự án bắt đầu từ khi nào ạ?"], [1, "Chúng tôi bắt đầu từ tháng 3 năm 2025."]];
     let at = 0;
     const words = lines.flatMap(([sp, line]) => line.split(" ").flatMap((w, i, a) => { const s = at; at += 0.32; const out = [{ text: w, start: s, end: s + 0.28, type: "word", speaker_id: `speaker_${sp}`, logprob: -0.1 }]; if (i < a.length - 1) out.push({ text: " ", start: s + 0.28, end: s + 0.32, type: "spacing", speaker_id: `speaker_${sp}` }); return out; }).concat([{ text: " ", start: at, end: at + 0.4, type: "spacing", speaker_id: `speaker_${sp}` }]));

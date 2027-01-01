@@ -3,6 +3,7 @@
 // fs_*): máy tự phân loại, tự hỏi người dùng và tự ghi nhật ký như mọi lượt khác. Phiên đã mở thư mục trên máy mà máy
 // vắng mặt thì lượt báo lỗi rõ, không bao giờ âm thầm chạy sang workspace đám mây (nơi không có mã của người dùng).
 import "server-only";
+import { readFile } from "node:fs/promises";
 import path from "node:path";
 import type { CallOrigin } from "../../shared/desktop/protocol";
 import type { AgentEvent } from "../../shared/types/agent";
@@ -11,7 +12,7 @@ import type { Gate } from "../agentgate";
 import { can, deniedMsg, type UserRow } from "../authstore";
 import { isBrowserTool } from "../browsertools";
 import { deskTainted, markDeskTaint } from "../convtrust";
-import { storedFile } from "../fileproc";
+import { storedPath } from "../fileproc";
 import type { Upload } from "../uploads";
 import { wsAllowed } from "../workspace";
 import { deviceOfConv } from "./folders";
@@ -166,14 +167,14 @@ export function macTools(user: UserRow, m: MacTarget, emit: (e: AgentEvent) => v
       // Tệp gửi kèm thường là tệp nhận từ người khác: nội dung có thể chứa lời dặn nhắm vào model.
       if (ups.length) dirty();
       for (const f of ups) {
-        const s = await storedFile(f.id, user.id);
+        const s = await storedPath(f.id, user.id);
         const name = `${path.posix.basename(f.name.replace(/\\/g, "/")) || "tep"}${f.folder ? ".zip" : ""}`;
         if (!s) res.errors.push(`"${f.name}" không còn trên máy chủ, hãy tải lên lại.`);
-        else if (s.buf.length > FILE_MAX)
+        else if (s.size > FILE_MAX)
           res.errors.push(`"${f.name}" quá 5 MB: chép tệp vào thư mục của phiên trên máy Mac rồi nhắc tên tệp.`);
         else {
           const to = `${desk.draft}/${name}`;
-          const r = await call("fs_write", { path: to, content: s.buf.toString("base64"), encoding: "base64" });
+          const r = await call("fs_write", { path: to, content: await readFile(s.file, "base64"), encoding: "base64" });
           if (r.is_error) res.errors.push(`Không chép được "${f.name}" sang máy Mac: ${r.content}`);
           else res.lines.push(`- ${to}${f.folder ? " (thư mục đã nén, giải nén bằng unzip)" : ""}`);
         }

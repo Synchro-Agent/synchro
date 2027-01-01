@@ -16,14 +16,16 @@ import { useApp, usePref, VOICE_RATE } from "../store";
 import { toSpeech, VI } from "../voiceflow";
 import { CAT_LABEL, LANGS, api, fmtDur, fmtNum, hueOf, micError, on, post, refreshPlan, reloadVoices, useMyVoices, usePlan, usePlanFailed, type Voice } from "./client";
 import { AGES, CATEGORIES, GENDERS } from "../../shared/speech/data";
+import { MAX_FILE_BYTES } from "../../shared/fileproc/types";
 import { Spinner } from "../spinner";
+import { useSending } from "../sending";
 import {
   AudioPlayer, clockPair, DURATION_EVENT, mediaDuration, saveAudioUrl, type AudioPlayerProps,
 } from "../audioplayer";
 
 // Mức hoạt động khi đang phát (âm tiết và quãng nghỉ), dùng chung cho các quả cầu.
 const talking = () => { const t = performance.now() / 1000; return Math.max(0, Math.sin(t * 0.85) + 0.35) * (0.12 + Math.max(0, Math.sin(t * 9.3 + Math.sin(t * 2.1))) ** 2 * 0.6); };
-export const MAX_UPLOAD = 40 * 1024 * 1024;
+export const MAX_UPLOAD = MAX_FILE_BYTES;
 
 export function Seg<T extends string>({ items, value, onChange, label, small }: { items: { k: T; label: string }[]; value: T; onChange: (v: T) => void; label: string; small?: boolean }) {
   const ref = useStripActive<HTMLDivElement>(value);
@@ -68,7 +70,7 @@ export function Field({ label, hint, children, htmlFor }: { label: string; hint?
 const size = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1).replace(".", ",")} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 // Vùng thả tệp: bấm để chọn, kéo thả, hiện tên và dung lượng tệp đã chọn; tệp quá giới hạn tải lên thì báo ngay.
 export function Drop({ title, sub, accept, file, onFile, multiple, compact, say, max = MAX_UPLOAD }: { title: string; sub: string; accept?: string; file?: File | null; onFile: (f: File[]) => void; multiple?: boolean; compact?: boolean; say?: (m: string) => void; max?: number }) {
-  const ref = useRef<HTMLInputElement>(null);
+  const ref = useRef<HTMLInputElement>(null), sending = useSending("speech");
   const [over, setOver] = useState(false);
   const take = (fl: File[]) => {
     const big = fl.find((f) => f.size > max);
@@ -82,7 +84,7 @@ export function Drop({ title, sub, accept, file, onFile, multiple, compact, say,
       <input ref={ref} type="file" hidden accept={accept} multiple={multiple} onChange={(e) => { take(Array.from(e.target.files ?? [])); e.target.value = ""; }} />
       <span className="sp-drop-ic"><I.Upload size={18} /></span>
       <b>{file ? file.name : title}</b>
-      <span>{file ? `${size(file.size)} · bấm để chọn tệp khác` : sub}</span>
+      <span>{!file ? sub : sending || `${size(file.size)} · bấm để chọn tệp khác`}</span>
     </button>
   );
 }

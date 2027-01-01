@@ -67,7 +67,18 @@ const send = async (text) => {
   await t.type(text);
   await t.key("Enter", "Enter", 13);
 };
-const lastBody = () => ev(`window.__llmBodies[window.__llmBodies.length - 1] ?? ""`);
+// Trình duyệt chỉ gửi mã tệp, máy chủ đặt nội dung vào: xem đúng yêu cầu đã tới hãng (API giả lập).
+const M = process.env.MOCK_URL ?? "http://127.0.0.1:4010";
+const vendorGot = async (mark) => {
+  let hit;
+  for (let i = 0; i < 60 && !hit; i++) {
+    const h = await (await fetch(`${M}/_debug/hist`)).json();
+    hit = Object.values(h).flat().map((b) => JSON.stringify(b)).findLast((b) =>
+      b.includes(mark) && !b.includes("<brain_rerank>"));
+    if (!hit) await sleep(500);
+  }
+  return hit ?? "";
+};
 
 try {
   await size(1440, 900);
@@ -87,7 +98,7 @@ try {
   await shot("1-hai-the");
   await send("Hai tệp này khác nhau thế nào?");
   ok(await until(`window.__llmBodies.length > 0`, 30000), "đã gửi lượt lên /api/llm");
-  const body = await lastBody();
+  const body = await vendorGot(`DAUHIEU_A_${tag}`);
   ok(body.includes(`DAUHIEU_A_${tag}`) && body.includes(`DAUHIEU_B_${tag}`), "model nhận nội dung của cả hai tệp",
     body.slice(0, 300));
   ok(body.includes(`<file name=\\"ghichu.txt\\"`) && body.includes(`<file name=\\"ghichu (2).txt\\"`),
@@ -110,8 +121,8 @@ try {
     const before = await ev(`window.__llmBodies.length`);
     await send("Ảnh này màu gì?");
     ok(await until(`window.__llmBodies.length > ${before}`, 30000), "đã gửi lượt kèm ảnh HEIC");
-    const b2 = await lastBody();
-    ok(/"media_type":\s*"image\/png"/.test(b2) && b2.includes(`IMG_${tag}.HEIC`), "model nhận ảnh PNG giải từ HEIC",
+    const b2 = await vendorGot(`IMG_${tag}.HEIC`);
+    ok(/image\/png/.test(b2) && b2.includes(`IMG_${tag}.HEIC`), "model nhận ảnh PNG giải từ HEIC",
       b2.slice(0, 300));
     await until(`!document.querySelector(".ai-msg.ai-streaming")`, 60000);
   }

@@ -4,7 +4,8 @@
 // màn hẹp. Bấm "+N" thì trải ra lưới nhiều hàng; "Thu gọn" của lưới đứng ngoài khung cuộn. Logic đo đạc ở ui/composerchips.ts.
 import { useLayoutEffect, useRef, type ReactElement, type ReactNode } from "react";
 import { CHIP_LIMIT, hiddenCards, useEdgeFade, useFitCount } from "./composerchips";
-import { tr } from "./i18n";
+import { useRestStatus } from "./filestate";
+import { tf, tr } from "./i18n";
 
 export function AttachStrip({ cards, open, setOpen, lead, className = "" }: {
   /** Thẻ theo thứ tự (mỗi thẻ có key riêng, gốc là .ft hoặc .pick-chip). */
@@ -36,12 +37,23 @@ export function AttachStrip({ cards, open, setOpen, lead, className = "" }: {
     if (document.activeElement === e.currentTarget) refocus.current = to ? "less" : "more";
     setOpen(to);
   };
+  // Tệp đang tải hay tệp lỗi nằm trong "+N" vẫn phải thấy được, nhất là trên điện thoại: dải chỉ hiện hai thẻ.
+  const rest = useRestStatus((chipsHidden > 0 ? cards.slice(-chipsHidden) : [])
+    .flatMap((c) => (c.props as { name?: string }).name ?? []));
+  const more = [`${tr("Hiện thêm")} ${chipsHidden} ${tr("mục")}`,
+    rest.pct !== null && tf("đang tải lên {n}%", { n: rest.pct }), rest.bad && tr("có tệp chưa tải lên được")]
+    .filter(Boolean).join(" · ");
   if (!cards.length) return null;
   return (
     <div className={`attach-wrap${chipsExpanded ? " open" : ""}`}>
       <div ref={stripRef} className={`attach${className ? ` ${className}` : ""}${chipsExpanded ? " attach-grid" : ""}${stripFade ? ` ${stripFade}` : ""}`}>{lead}
         {chipsHidden > 0 ? cards.slice(0, cards.length - chipsHidden) : cards}
-        {chipsHidden > 0 && <button ref={moreRef} type="button" className="attach-more" onClick={(e) => flip(true, e)} aria-label={`${tr("Hiện thêm")} ${chipsHidden} ${tr("mục")}`} data-tip={`${tr("Hiện thêm")} ${chipsHidden} ${tr("mục")}`}>+{chipsHidden}</button>}</div>
+        {chipsHidden > 0 && <button ref={moreRef} type="button" data-bad={rest.bad || undefined}
+          className="attach-more" onClick={(e) => flip(true, e)} aria-label={more} data-tip={more}>+{chipsHidden}
+          {rest.pct !== null && (
+            <span className="attach-more-p" aria-hidden><i style={{ width: `${rest.pct}%` }} /></span>
+          )}
+        </button>}</div>
       {chipsExpanded && <button ref={lessRef} type="button" className="attach-more attach-less" onClick={(e) => flip(false, e)}>{tr("Thu gọn")}</button>}
     </div>
   );

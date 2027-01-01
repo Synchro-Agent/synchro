@@ -1,9 +1,12 @@
 // Báo lỗi: giới hạn, loại, mức độ, trạng thái dùng chung cho máy chủ (server/bugreports.ts) và giao diện
 // (ui/bugreportui.tsx, ui/buginbox.tsx). Nhãn viết tiếng Việt, giao diện dịch bằng tr().
 
+import { MAX_FILE_BYTES } from "./fileproc/types";
+
 export const BUG_LIMITS = {
   maxImages: 6,
-  maxImageBytes: 10 * 1024 * 1024,
+  // Máy chủ thu nhỏ ảnh trước khi lưu nên ảnh gốc lớn cỡ tệp đính kèm vẫn nhận.
+  maxImageBytes: MAX_FILE_BYTES,
   perDay: 10,
   titleMax: 140,
   bodyMax: 5000,

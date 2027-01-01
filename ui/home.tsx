@@ -2488,7 +2488,13 @@ export default function Home({ boot }: { boot?: BootData | null }) {
       stop(false, id);
       doneAway(id, true);
     };
-    fileContext(f, t).then(({ blocks, errors, rejected, failed }) => {
+    // Còn tệp đang lên thì nói đúng việc đang chờ: model chưa bắt đầu nghĩ.
+    const lift = f.some((n) => getStatus(n)?.state === "uploading");
+    const wait = (prog?: string) => patch(id, (ms) => ms.map((m, i) => (i === ms.length - 1 && !m.done
+      ? { ...m, prog } : m)));
+    if (lift) wait("Đang chờ tệp tải lên xong…");
+    fileContext(f).then(({ blocks, errors, rejected, failed }) => {
+      if (lift && gens.current.get(id) === gen) wait();
       errors.forEach((m) => say(m));
       // Nhớ mã tệp trên máy chủ: các lượt sau (kể cả khi chế độ Tự động đổi model) gửi lại tệp này cùng lịch sử. Nhớ
       // cả khi đã bấm Dừng, để "Thử lại" còn tệp.

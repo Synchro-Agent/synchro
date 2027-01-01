@@ -159,7 +159,7 @@ export function STT({ say, sub, setSub }: ToolProps) {
         : mode === "align" ? <Align say={say} />
         : (
           <>
-            <Drop title="Thả tệp âm thanh hoặc video vào đây" sub="MP3, WAV, M4A, MP4, MOV, WEBM… tối đa 40 MB khi tải lên" accept="audio/*,video/*" file={file} onFile={(f) => { setFile(f[0]); setUrl(""); }} say={say} />
+            <Drop title="Thả tệp âm thanh hoặc video vào đây" sub="MP3, WAV, M4A, MP4, MOV, WEBM… tối đa 100 MB khi tải lên" accept="audio/*,video/*" file={file} onFile={(f) => { setFile(f[0]); setUrl(""); }} say={say} />
             <div className="sp-or"><span>hoặc dán liên kết (tệp lớn, YouTube, TikTok…)</span></div>
             <div className="sp-urlrow"><input className="sp-input" value={url} onChange={(e) => { setUrl(e.target.value); if (e.target.value) setFile(null); }} placeholder="https://… liên kết tới âm thanh / video" aria-label="Liên kết" /></div>
             <div className="sp-gen">
@@ -379,7 +379,7 @@ function Align({ say }: { say: (m: string) => void }) {
   };
   return (
     <>
-      <Drop title="Thả tệp âm thanh hoặc video" sub="Tối đa 40 MB" accept="audio/*,video/*" file={file} onFile={(f) => setFile(f[0])} compact say={say} />
+      <Drop title="Thả tệp âm thanh hoặc video" sub="Tối đa 100 MB" accept="audio/*,video/*" file={file} onFile={(f) => setFile(f[0])} compact say={say} />
       <Field label="Lời có sẵn" hint="Đúng lời nói trong tệp" htmlFor="al-t"><textarea id="al-t" className="sp-input ta" rows={7} value={text} onChange={(e) => setText(e.target.value)} placeholder="Dán lời thoại, kịch bản hoặc lời bài hát…" /></Field>
       <div className="sp-gen"><span className="sp-muted">Dùng làm phụ đề karaoke, đồng bộ lời bài hát, căn kịch bản lồng tiếng</span><Cost n={estMinCredits(sec, STT_CREDIT_PER_MIN)} perMin={STT_CREDIT_PER_MIN} /><button className="btn dark sp-go" style={{ marginLeft: "auto" }} disabled={!file || !text.trim() || busy} onClick={go}>{busy ? <Spin /> : <I.Subtitle size={16} />}{busy ? "Đang căn…" : "Căn chỉnh"}</button></div>
       <ErrBox msg={err} />

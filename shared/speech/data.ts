@@ -98,7 +98,7 @@ export const GUIDES: Record<Exclude<SpeechTool, "home">, Guide> = {
   isolate: {
     what: "Tách giọng nói ra khỏi nhạc nền, tiếng gió, tiếng xe, tiếng vang phòng… cho bản thu sạch như phòng thu. Dùng cho podcast, phỏng vấn, video quay ngoài trời.",
     steps: ["Thả tệp âm thanh hoặc video, hoặc bấm Ghi âm", "Bấm Lọc tạp âm", "Nghe so sánh Gốc / Đã lọc rồi tải về"],
-    tips: ["Kết quả chỉ giữ lại giọng nói; nhạc nền bị bỏ.", "Tệp tải lên tối đa 40 MB.", "Muốn tách nhạc thành từng nhạc cụ, dùng Nhạc → Tách stem."],
+    tips: ["Kết quả chỉ giữ lại giọng nói; nhạc nền bị bỏ.", "Tệp tải lên tối đa 100 MB.", "Muốn tách nhạc thành từng nhạc cụ, dùng Nhạc → Tách stem."],
     cost: "1.000 credit mỗi phút âm thanh",
   },
   dict: {

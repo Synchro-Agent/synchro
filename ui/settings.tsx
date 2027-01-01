@@ -329,7 +329,7 @@ function Account() {
   return (
     <>
       <H first>Profile</H>
-      <Row t="Profile photo" d="PNG or JPG up to 10MB." top><AvatarButton name={name || me?.profile.fullName || me?.name || ""} /></Row>
+      <Row t="Profile photo" d="PNG or JPG up to 100MB." top><AvatarButton name={name || me?.profile.fullName || me?.name || ""} /></Row>
       {/* Gợi ý trong ô là tên của chính người dùng (nội dung, không dịch: data-notr); nhãn đọc màn hình thì dịch bằng tr. */}
       <Row t="Full name"><input className="field" data-notr aria-label={tr("Full name")} style={{ width: 280, margin: 0 }} value={name} placeholder={me?.profile.fullName || me?.name || undefined} onChange={(e) => setName(e.target.value)} onBlur={() => name.trim() && name.trim() !== me?.profile.fullName && saveProfile({ fullName: name })} /></Row>
       <Row t="What should Synchro call you?"><input className="field" data-notr aria-label={tr("What should Synchro call you?")} style={{ width: 280, margin: 0 }} value={call} placeholder={me?.profile.nickname || shortName(me?.profile.fullName || me?.name) || undefined} onChange={(e) => setCall(e.target.value)} onBlur={() => call.trim() !== (me?.profile.nickname ?? "") && saveProfile({ nickname: call })} /></Row>

@@ -8,7 +8,7 @@ import type { SlashId } from "./slash";
 type Say = (m: string) => void;
 
 /**
- * Hộp chọn tệp gốc: tệp nhỏ vào luồng đính kèm sẵn có; tệp quá 30 MB, hay vượt tổng 34 MB của một tin, thì nhắc thêm
+ * Hộp chọn tệp gốc: tệp nhỏ vào luồng đính kèm sẵn có; tệp quá 100 MB, hay vượt tổng 500 MB của một tin, thì nhắc thêm
  * thư mục chứa nó.
  */
 export async function pickDeskFiles(attach: (f: File[]) => void, say: Say, images = false): Promise<void> {

@@ -68,11 +68,11 @@ try {
     await t.P("Page.navigate", { url: `${B}/?ctf=${w}` });
     await t.until(`!!document.querySelector("input[type=file][multiple]")`, 60_000);
     const dir = path.join(tmpdir(), "synchro-ui"); mkdirSync(dir, { recursive: true });
-    const big = path.join(dir, "qua-lon-31mb.bin");
-    const fd = openSync(big, "w"); ftruncateSync(fd, 31 * 1024 * 1024); closeSync(fd);
+    const big = path.join(dir, "qua-lon-101mb.bin");
+    const fd = openSync(big, "w"); ftruncateSync(fd, 101 * 1024 * 1024); closeSync(fd);
     const inp = await t.P("Runtime.evaluate", { expression: `document.querySelector("input[type=file][multiple]")` });
     await t.P("DOM.setFileInputFiles", { files: [big], objectId: inp.result.objectId });
-    ok(await t.until(`!!document.querySelector(".ft.ft-err")`, 15_000), `${label}: thẻ tệp báo lỗi (quá 30 MB)`);
+    ok(await t.until(`!!document.querySelector(".ft.ft-err")`, 15_000), `${label}: thẻ tệp báo lỗi (quá 100 MB)`);
     const tb2 = await t.ev(`(() => { const r = document.querySelector("textarea").getBoundingClientRect();
       return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
     await t.click(tb2[0], tb2[1]);

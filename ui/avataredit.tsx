@@ -8,6 +8,7 @@ import { apiFetch, statusText } from "./apierr";
 import { Avatar } from "./avatar";
 import { useApp } from "./store";
 import { tr } from "./i18n";
+import { MAX_FILE_BYTES } from "../shared/fileproc/types";
 import { ls } from "./userscope";
 
 const OK = ["image/png", "image/jpeg"];
@@ -54,7 +55,7 @@ function AvatarFlow({ onClose }: { onClose: () => void }) {
     const f = files[0];
     if (!f) return;
     if (files.length > 1 || !isOk(f)) { setErr("Chỉ hỗ trợ một ảnh JPG hoặc PNG."); return; }
-    if (f.size > 10 * 1024 * 1024) { setErr("Ảnh quá lớn (tối đa 10MB)."); return; }
+    if (f.size > MAX_FILE_BYTES) { setErr("Ảnh quá lớn (tối đa 100MB)."); return; }
     const url = URL.createObjectURL(f);
     const im = new Image();
     im.onload = () => { setErr(""); setSrc({ url, w: im.naturalWidth, h: im.naturalHeight }); };
@@ -92,7 +93,7 @@ function AvatarFlow({ onClose }: { onClose: () => void }) {
               onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
               onDrop={() => setOver(false)}>
               <b>Kéo ảnh vào đây</b>
-              <span>Chỉ hỗ trợ ảnh JPG hoặc PNG, tối đa 10MB</span>
+              <span>Chỉ hỗ trợ ảnh JPG hoặc PNG, tối đa 100MB</span>
               {err && <em className="upl-err">{err}</em>}
               <input ref={inp} type="file" accept="image/png,image/jpeg" hidden onChange={(e) => { const f = Array.from(e.target.files ?? []); e.target.value = ""; take(f); }} />
               <div className="av-actions">

@@ -19,7 +19,8 @@ process.env.CODE_RUN = "local"; // run_code chạy ngay trên máy (kiểm thử
 delete process.env.SYNCHRO_ENGINE_USER;
 fs.mkdirSync(process.env.DATA_DIR, { recursive: true });
 fs.mkdirSync(BIN, { recursive: true });
-const PORT = 4800 + Math.floor(Math.random() * 500);
+// Dải cổng này không chứa cổng nào fetch từ chối gọi (5060, 5061: "bad port").
+const PORT = 4800 + Math.floor(Math.random() * 240);
 await startMock(PORT);
 const M = `http://127.0.0.1:${PORT}`;
 for (const f of fs.readdirSync("tools/mock-cli")) { fs.copyFileSync(path.join("tools/mock-cli", f), path.join(BIN, f)); fs.chmodSync(path.join(BIN, f), 0o755); }

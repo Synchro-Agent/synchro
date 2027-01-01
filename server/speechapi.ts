@@ -424,20 +424,30 @@ export async function spentMeasured(r: Response, before: number | null, est = 0,
 }
 /** Thời lượng ước chừng (giây) của tệp người dùng tải lên, để ước lượng credit của công cụ tính theo thời lượng (Tách stem): WAV đọc đúng từ header,
  *  định dạng khác coi như MP3 128 kbps (tệp nén mạnh hơn thì ước lượng thấp hơn thật, tệp không nén thì cao hơn — chỉ dùng làm mốc và dự phòng). */
-export function audioSecOf(buf: Buffer): number {
+export function audioSecOf(buf: Buffer, total = buf.length): number {
   if (buf.length >= 44 && buf.toString("latin1", 0, 4) === "RIFF" && buf.toString("latin1", 8, 12) === "WAVE") {
     for (let o = 12; o + 8 <= buf.length;) {
       const id = buf.toString("latin1", o, o + 4), size = buf.readUInt32LE(o + 4);
-      if (id === "fmt " && o + 20 <= buf.length) { const rate = buf.readUInt32LE(o + 16); if (rate > 0) { const data = findChunk(buf, "data"); return (data ?? buf.length - 44) / rate; } }
+      if (id === "fmt " && o + 20 <= buf.length) {
+        const rate = buf.readUInt32LE(o + 16);
+        if (rate > 0) return (findChunk(buf, "data", total) ?? total - 44) / rate;
+      }
       o += 8 + size + (size & 1);
     }
   }
-  return (buf.length * 8) / 128_000;
+  return (total * 8) / 128_000;
 }
-function findChunk(buf: Buffer, want: string): number | null {
-  for (let o = 12; o + 8 <= buf.length;) { const id = buf.toString("latin1", o, o + 4), size = buf.readUInt32LE(o + 4); if (id === want) return Math.min(size, buf.length - o - 8); o += 8 + size + (size & 1); }
+function findChunk(buf: Buffer, want: string, total: number): number | null {
+  for (let o = 12; o + 8 <= buf.length;) {
+    const id = buf.toString("latin1", o, o + 4), size = buf.readUInt32LE(o + 4);
+    if (id === want) return Math.min(size, total - o - 8);
+    o += 8 + size + (size & 1);
+  }
   return null;
 }
+/** Như audioSecOf, chỉ đọc phần đầu tệp: tệp 100 MB không phải nằm trong bộ nhớ để biết dài bao nhiêu. */
+export const blobSecOf = async (f: Blob) =>
+  audioSecOf(Buffer.from(await f.slice(0, 256 * 1024).arrayBuffer()), f.size);
 
 // ---- hạn mức credit trong ngày ----
 // Khóa ElevenLabs là một khóa dùng chung của chủ máy chủ, trong khi đăng ký đang mở: không có hạn mức thì vài tài khoản rác có thể tiêu hết credit, giọng nói hỏng với mọi người.

@@ -1,7 +1,7 @@
 "use client";
 // Các khung bên phải của Synchro Code: terminal (PTY thật trong workspace), trình duyệt (Chromium của workspace,
 // người dùng và agent cùng điều khiển), file (cây thư mục + Monaco) và session rail (môi trường, ngữ cảnh, thay đổi git).
-import { tr } from "./i18n";
+import { tf, tr } from "./i18n";
 import { termDown } from "./apierr";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isAway } from "./clickaway";
@@ -596,7 +596,10 @@ function FileDocView({ files }: { files: FileDocs }) {
     return <pre className="fp-diff" data-notr>{cur.content.split("\n").map((l, i) => (
       <div key={i} className={diffClass(l)}>{l || " "}</div>))}</pre>;
   }
-  return (
+  return <>
+    {cur.truncated && <div className="fp-note" role="note">{tf(
+      "Tệp dài {mb} MB: ở đây chỉ hiện 2 MB đầu và không sửa được. Tệp trong phiên vẫn nguyên vẹn.",
+      { mb: Math.round((cur.size ?? 0) / 1048576) })}</div>}
     <div className="fp-ed">
       <Monaco height="100%" theme={isDark() ? "vs-dark" : "light"} path={cur.path} language={langOf(cur.path)}
         value={cur.content} onChange={(v) => files.edit(cur.path, v ?? "")}
@@ -604,11 +607,18 @@ function FileDocView({ files }: { files: FileDocs }) {
           wordWrap: "on", padding: { top: 8 }, readOnly: cur.truncated }} />
       {cur.content !== cur.orig && <button className="btn dark fp-save" onClick={files.save}>Lưu (⌘S)</button>}
     </div>
-  );
+  </>;
 }
 
+/** Đưa tệp từ máy vào cây. Nơi dùng khung lo việc gửi; cây chỉ báo thả vào thư mục nào. landed: đổi khi có tệp vừa
+ *  vào. */
+export type TreeUp = { bar: React.ReactNode; landed: number; pick: () => void;
+  drop: (d: DataTransfer, dir: string) => void };
+
 /** Khung Tệp: cây thư mục của workspace, hoặc tệp đang mở (chọn bằng thẻ của khung bên phải) chiếm cả khung. */
-export function FilesPane({ sid, visible, say, files }: { sid: number; visible: boolean; say: Say; files: FileDocs }) {
+export function FilesPane({ sid, visible, say, files, up }: {
+  sid: number; visible: boolean; say: Say; files: FileDocs; up?: TreeUp;
+}) {
   const [dirs, setDirs] = useState<Record<string, Ent[] | undefined>>({});
   const [loadErr, setLoadErr] = useState("");
   const [exp, setExp] = useState<Set<string>>(new Set(["."]));
@@ -630,7 +640,21 @@ export function FilesPane({ sid, visible, say, files }: { sid: number; visible: 
   // Quay lại cây thư mục: đọc lại các thư mục đang mở, vẫn hiện danh sách cũ trong lúc đọc.
   useEffect(() => {
     if (visible && tree) for (const p of exp) void load(p);
-  }, [visible, tree, sid]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [visible, tree, sid, up?.landed]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Thư mục đang nằm dưới tệp kéo từ máy vào; thả lên một tệp là vào thư mục chứa nó.
+  const [into, setInto] = useState<string | null>(null);
+  const over = (e: React.DragEvent) => {
+    if (!up || !e.dataTransfer.types.includes("Files")) return;
+    e.preventDefault();
+    setInto((e.target as Element).closest<HTMLElement>("[data-dir]")?.dataset.dir ?? ".");
+  };
+  const drop = (e: React.DragEvent) => {
+    if (!up || into === null) return;
+    e.preventDefault();
+    setExp((x) => new Set([...x, into]));
+    setInto(null);
+    up.drop(e.dataTransfer, into);
+  };
   // Có nơi xin đưa một tệp ra trước: về cây thư mục, mở các thư mục chứa nó, cuộn tới và đánh dấu dòng của nó.
   const at = useCodeUi((s) => s.treeAt);
   const mark = at?.sid === sid ? at.path : "";
@@ -656,6 +680,7 @@ export function FilesPane({ sid, visible, say, files }: { sid: number; visible: 
       rows.push(
         <button key={e.path} className="fp-row" style={{ paddingLeft: 8 + depth * 14 }} title={e.path}
           ref={e.path === mark ? markRow : undefined} aria-current={e.path === mark || undefined}
+          data-dir={e.dir ? e.path : p} data-into={(e.dir && e.path === into) || undefined}
           onClick={() => (e.dir ? toggle(e.path) : void files.open(e.path))}>
           {e.dir ? <span className={`ag-chev ${exp.has(e.path) ? "on" : ""}`}><I.ChevronR size={11} /></span>
             : <span className="fp-sp" />}
@@ -681,11 +706,15 @@ export function FilesPane({ sid, visible, say, files }: { sid: number; visible: 
           data-active-file-uri={files.cur && files.cur.diff === undefined ? fileUri(sid, files.cur.path) : undefined}>
           <FileDocView files={files} /></div>
       ) : (
-        <div className="fp-tree">
+        <div className="fp-tree" data-into={into === "." || undefined} onDragOver={over} onDrop={drop}
+          onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setInto(null); }}>
           <div className="fp-search"><I.Search size={14} />
             <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Lọc file" />
+            {up && <button className="icon-btn" onClick={up.pick} aria-label={tr("Tải tệp lên")}
+              title={tr("Tải tệp lên")}><I.Upload size={13} /></button>}
             <button className="icon-btn" onClick={refresh} aria-label="Làm mới" title="Làm mới"><I.Retry size={13} />
             </button></div>
+          {up?.bar}
           <div className="fp-rows">{dirs["."] === undefined
             ? <div className="fp-note"><Spinner className="ag-spin" />Đang tải…</div> : loadErr
             ? <div className="fp-note" role="alert"><span>{tr("Chưa đọc được danh sách file.")} <span>{loadErr}</span>
