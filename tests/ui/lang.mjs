@@ -144,7 +144,8 @@ for (const lang of LANGS) {
     await look(v); });
   await step("skill hub · connectors", async () => { await click(`[...document.querySelectorAll("button, [role=tab]")].find((e) => /^(Connectors|Kết nối)$/.test(e.textContent.trim()))`, "connectors tab"); await sleep(1200); await look("skill hub · connectors"); });
   // Bộ não: đồ thị, ô tìm nhanh, một ghi chú (kèm cột liên kết), Bảng, Hoạt động.
-  await step("bộ não", async () => { await nav("brain"); await sleep(1500); await look("bộ não · đồ thị"); });
+  await step("bộ não", async () => { await nav("brain"); await sleep(1500); await look("bộ não · mở đầu");
+    await click(`[...document.querySelectorAll(".bw-views [role=tab]")].at(-1)`, "graph tab"); await sleep(1200); await look("bộ não · đồ thị"); });
   await step("bộ não · tìm", async () => { await click(`document.querySelector(".bw-find input")`, "brain search"); await sleep(600); await look("bộ não · tìm"); await esc(); });
   await step("bộ não · ghi chú", async () => { await click(`document.querySelector(".bw-entry .bw-item")`, "brain note"); await sleep(2000); await look("bộ não · ghi chú"); });
   for (const [i, name] of [[2, "bảng"], [3, "hoạt động"]]) await step(`bộ não · ${name}`, async () => { await click(`document.querySelectorAll(".bw-views button")[${i}]`, name); await sleep(1800); await look(`bộ não · ${name}`); });

@@ -2,7 +2,8 @@
 // - Kho kỹ năng và Connectors là trang riêng; địa chỉ cũ của Cài đặt (#s=, ?settings=) vẫn mở đúng chỗ.
 // - Cài đặt: việc của mình trước, việc của quản trị viên thành nhóm riêng ở cuối; model và khóa chung gom một mục.
 // - Thanh bên: dự án ghim gập lại để thấy đoạn chat gần đây; thẻ lọc nằm dưới nhãn Đoạn chat.
-// Chạy tay: node tests/ui/site-order.mjs   SHOTS=<thư mục>: giữ ảnh.
+// - Bộ não mở ra là đọc được: trang Về bạn trước, đồ thị ở tab cuối.
+// Chạy tay: node tests/ui/site-order.mjs [số phần]   SHOTS=<thư mục>: giữ ảnh.
 import { openHome } from "../lib/homepage.mjs";
 import { sleep } from "../lib/wait.mjs";
 
@@ -55,8 +56,25 @@ Object.assign(DATA, {
     clis: [] },
   "/api/share/report": { reports: [] },
 });
+const node = (id, title, kind, over = {}) => ({ id, title, kind, tags: [], created: Date.now() - 1e7, links: 2, ...over });
+const BRAIN = { nodes: [node("1", "Quy tắc hàng đầu", "rule"), node("2", "Bộ não", "hub"), node("3", "Về bạn", "about"),
+  node("4", "Mục lục", "index"), node("5", "Hoạt động bộ não", "log"), node("6", "Sách ảnh", "topic"), node("7", "Hà Giang", "entity")],
+edges: [{ s: "3", t: "6" }, { s: "6", t: "7" }, { s: "2", t: "3" }],
+stats: { notes: 7, links: 3, chats: 2, topics: 1, entities: 1, maps: 0, pending: 0, failed: 2, memories: 3, learnedAt: Date.now(),
+  gardenAt: null }, cfg: { gen: true, sens: false, autoIns: true } };
+const brain = (u) => {
+  if (u.pathname === "/api/brain/note") {
+    const title = u.searchParams.get("title"), n = BRAIN.nodes.find((x) => x.title === title) ?? node("x", title, "note");
+    return { note: { ...n, body: `Bạn đang làm [[Sách ảnh]] về [[Hà Giang]].\n\n## Cách làm việc\n\n- Thích câu ngắn, rõ ý`, createdAt: 1,
+      updatedAt: Date.now(), editable: true, generated: true, props: {} }, outgoing: [{ title: "Sách ảnh", exists: true }],
+    backlinks: [], unlinked: [], similar: [] };
+  }
+  if (u.pathname !== "/api/brain") return null;
+  return u.searchParams.has("tags") ? { tags: [] } : u.searchParams.has("log") ? { log: [] }
+    : u.searchParams.has("table") ? { rows: [] } : BRAIN;
+};
 S.extra = async (q, w, u) => {
-  const j = q.method === "GET" && DATA[u.pathname];
+  const j = q.method === "GET" && (DATA[u.pathname] ?? brain(u));
   if (!j) return false;
   w.writeHead(200, { "content-type": "application/json" });
   w.end(JSON.stringify(j));
@@ -64,7 +82,9 @@ S.extra = async (q, w, u) => {
 };
 const size = (t, width, height = 900) =>
   t.P("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 500 });
+const only = process.argv[2];
 const part = async (title, f) => {
+  if (only && !title.startsWith(`${only}.`)) return;
   console.log(title);
   const d = await H.device();
   try {
@@ -236,6 +256,28 @@ await part("3. Thanh bên: đoạn chat gần đây không bị dự án ghim đ
       await t.shot(`3-thanh-ben-${w}-${th}`);
     }
   }
+});
+
+await part("4. Bộ não mở ra là đọc được", async (t) => {
+  account();
+  await t.load("#v=brain");
+  const title = `document.querySelector(".bn-title")?.innerText.trim()`;
+  ok(await t.until(`${title} === "Về bạn" && /Cách làm việc/.test(document.querySelector(".bw-reader").innerText)`), "mở ra ở Về bạn");
+  const tabs = await t.ev(`[...document.querySelectorAll(".bw-views [role=tab]")].map((b) => b.innerText.trim() + (b.disabled ? "!" : ""))`);
+  ok(same(tabs, ["Ghi chú", "Danh sách", "Hoạt động", "Đồ thị"]), "tab: đọc trước, đồ thị sau cùng", tabs);
+  const entry = await t.ev(`[...document.querySelectorAll(".bw-entry .bw-item")].map((b) => b.innerText.trim())`);
+  ok(entry.includes("Trang đầu") && !entry.includes("Bộ não"), "lối vào không trùng tên trang", entry);
+  ok(await t.ev(`(() => { const l = document.querySelector(".bw-left"), b = l.querySelector(".bw-bk"), g = [...l.querySelectorAll(".bw-grp")].at(-1);
+    return !!(g.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING); })()`), "Chọn hàng loạt ở cuối cột");
+  await pics(t, "4-bo-nao");
+  await t.click(`[...document.querySelectorAll(".bw-views [role=tab]")].at(-1)`);
+  ok(await t.until(`document.querySelector(".bw-graph canvas")?.getBoundingClientRect().width > 300`), "Đồ thị vẫn dựng đủ cỡ");
+  await sleep(1500);
+  await t.shot("4-bo-nao-do-thi");
+  await t.ev(`window.dispatchEvent(new CustomEvent("synchro:brain", { detail: { title: "Hà Giang" } })); 1`);
+  ok(await t.until(`${title} === "Hà Giang"`), "liên kết tới một ghi chú mở đúng ghi chú đó");
+  await t.click(`document.querySelector(".bw-nav button")`);
+  ok(await t.until(`${title} === "Về bạn"`), "Lùi về trang trước");
 });
 
 ok(!H.errors.length, "trang không có lỗi script", H.errors.join(" | "));

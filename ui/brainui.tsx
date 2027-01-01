@@ -6,7 +6,7 @@
 //   nối với nó bị kéo theo; cuộn để phóng to êm, chữ hiện dần khi phóng to. Bảng cài đặt: lọc, nhóm màu, hiển thị, lực.
 // - Ghi chú: thuộc tính, nội dung với [[liên kết]] (rê chuột để xem nhanh), nhúng ![[...]], đề mục, liên kết đến đây, gần nghĩa,
 //   đồ thị cục bộ. Synchro tự viết các trang; bạn thêm "Ghi chú của bạn" hoặc ghi chú riêng.
-// - Bảng, Hoạt động: việc dang dở, đoạn chat, chủ đề, tên riêng; những gì bộ não vừa tự học.
+// - Danh sách, Hoạt động: việc dang dở, đoạn chat, chủ đề, tên riêng; những gì bộ não vừa tự học.
 import "./styles/brainview.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isAway } from "./clickaway";
@@ -807,7 +807,7 @@ function NoteSide({ d, graph, exists, onOpen }: { d: NoteData; graph: Graph; exi
   );
 }
 
-// ---------------------------------------------------------------- Bảng: xem ghi chú theo thuộc tính
+// ---------------------------------------------------------------- Danh sách: xem ghi chú theo thuộc tính
 type ChatRow = { title: string; kind: Kind; date: number; models: string[]; topics: string[]; importance: number | null; turns: number; tasks: number; distilled: boolean };
 type TaskRow = { task: string; title: string; kind: Kind; date: number; done?: boolean };
 type WikiRow = { title: string; links: number; aliases: string[]; updatedAt: number; facts: number; type: string; up: string; desc: string };
@@ -830,7 +830,7 @@ function Bases({ onOpen, version }: { onOpen: Open; version: number }) {
   return (
     <div className="bn-bases">
       <header className="bw-page-h">
-        <h2>{trc("Bảng", "trang bộ não")}</h2>
+        <h2>{trc("Danh sách", "trang bộ não")}</h2>
         <p>{tr("Xem cả bộ não theo hàng và cột: việc còn dang dở, đoạn chat, chủ đề, tên riêng. Bấm tiêu đề cột để sắp xếp.")}</p>
       </header>
       <div className="bn-filter">
@@ -911,12 +911,15 @@ function Activity({ onOpen, version }: { onOpen: Open; version: number }) {
 // "Về bạn", "Mục lục" là chữ ngắn dễ trùng (tiêu đề người dùng đặt): dịch theo ngữ cảnh, không để khóa trần cho bộ dịch trang.
 const ENTRY_NAME: Record<string, () => string> = {
   "Quy tắc hàng đầu": () => tr("Quy tắc hàng đầu"),
-  "Bộ não": () => tr("Bộ não"),
+  "Bộ não": () => trc("Trang đầu", "lối vào bộ não"),
   "Về bạn": () => trc("Về bạn", "lối vào bộ não"),
   "Mục lục": () => trc("Mục lục", "lối vào bộ não"),
   "Hoạt động bộ não": () => tr("Hoạt động bộ não"),
 };
 const ENTRY = Object.keys(ENTRY_NAME);
+/** Mở Bộ não là đọc được ngay: trang chân dung, chưa có thì lối vào đầu tiên, rồi ghi chú bất kỳ. */
+const firstNote = (nodes: GNode[]) => (nodes.find((n) => n.kind === "about") ?? nodes.find((n) => ENTRY.includes(n.title))
+  ?? nodes.find((n) => n.kind !== "ghost"))?.title;
 const entryName = (t: string) => ENTRY_NAME[t]?.() ?? t;
 /**
  * workbar: thanh công cụ của trang (ui/workbar.tsx), đặt cuối thanh trên của Bộ não như ở thanh trên chung. lead: nút
@@ -930,7 +933,10 @@ export function BrainWorkspace({ initial, onInitial, sideOpen = true, onSide, wo
   const app = useApp();
   const [g, setG] = useState<Graph | null>(null);
   const [ver, setVer] = useState(0);
-  const [tab, setTab] = useState<"graph" | "note" | "bases" | "activity">("graph");
+  const [tab, setTab] = useState<"graph" | "note" | "bases" | "activity">("note");
+  // Đồ thị chỉ dựng từ lần đầu được xem (khung ẩn thì không có cỡ để canh giữa), rồi chạy tiếp khi ẩn.
+  const [drawn, setDrawn] = useState(false);
+  if (tab === "graph" && !drawn) setDrawn(true);
   const [hist, setHist] = useState<{ list: { title: string; sub?: string }[]; i: number }>({ list: [], i: -1 });
   const [cur, setCur] = useState<NoteData | null>(null);
   const [q, setQ] = useState("");
@@ -972,7 +978,7 @@ export function BrainWorkspace({ initial, onInitial, sideOpen = true, onSide, wo
     { id: "unpin", label: tr("Bỏ ghim"), icon: <I.M icon="PinOff" size={16} />, when: (l) => l.some((n) => n.pinned), run: async (l) => { await each(l.filter((n) => n.pinned), (n) => api("PUT", "/api/brain/note", { title: n.title, pinned: false }), load); } },
     { id: "del", label: tr("Xóa"), icon: <I.Trash size={16} />, danger: true,
       confirm: (l) => ({ title: tf("Xóa {n} ghi chú?", { n: l.length }), text: tr("Các liên kết tới chúng sẽ thành ghi chú chưa có. Synchro có thể viết lại các trang này khi học thêm."), ok: tr("Xóa") }),
-      run: async (l) => { await each(l, (n) => api("DELETE", `/api/brain/note?title=${encodeURIComponent(n.title)}`), load); if (at && l.some((n) => n.title === at.title)) setTab("graph"); app.say(tf("Đã xóa {n} ghi chú", { n: l.length })); } },
+      run: async (l) => { await each(l, (n) => api("DELETE", `/api/brain/note?title=${encodeURIComponent(n.title)}`), load); if (at && l.some((n) => n.title === at.title)) open(""); app.say(tf("Đã xóa {n} ghi chú", { n: l.length })); } },
   ];
   useEffect(() => { void load(); fetch("/api/brain?tags=1", { cache: "no-store" }).then((r) => r.json()).then((j) => setTags(j.tags ?? [])).catch(() => {}); }, [load]);
   // Bộ não tự học ở nền: đọc lại định kỳ (dày hơn khi còn đoạn chat chờ học) để thấy nó lớn dần.
@@ -993,11 +999,13 @@ export function BrainWorkspace({ initial, onInitial, sideOpen = true, onSide, wo
   }, [inDesk, hist]);
   const open: Open = useCallback((title, sub) => {
     peek(null);
-    if (!title) { setTab("graph"); setCur(null); return; }
+    if (!title) { setCur(null); setHist({ list: [], i: -1 }); setTab("note"); return; } // về trang mở đầu (effect dưới)
     setHist((h) => (h.list[h.i]?.title === title && h.list[h.i]?.sub === sub ? h : { list: [...h.list.slice(0, h.i + 1), { title, sub }].slice(-50), i: Math.min(h.i + 1, 49) }));
     setCur((c) => (c && fold(c.note.title) === fold(title) ? c : null)); setTab("note"); setSide("");
   }, []);
   useEffect(() => { if (initial) { open(initial); onInitial?.(); } }, [initial, open, onInitial]);
+  const first = g ? firstNote(g.nodes) : undefined;
+  useEffect(() => { if (first && !initial && hist.i < 0) setHist({ list: [{ title: first }], i: 0 }); }, [first, initial, hist.i]);
   useEffect(() => {
     if (q.trim().length < 2) { setFound(null); return; }
     const t0 = setTimeout(() => { fetch(`/api/brain?q=${encodeURIComponent(q.trim())}`, { cache: "no-store" }).then((r) => r.json()).then((j) => setFound(j.results ?? [])).catch(() => setFound([])); }, 220);
@@ -1083,7 +1091,8 @@ export function BrainWorkspace({ initial, onInitial, sideOpen = true, onSide, wo
           </span>
         </div>
         <div className="bw-views" role="tablist" aria-label={tr("Chế độ xem")}>
-          {view("graph", trc("Đồ thị", "trang bộ não"))}{view("note", trc("Ghi chú", "trang bộ não"), !at)}{view("bases", trc("Bảng", "trang bộ não"))}{view("activity", trc("Hoạt động", "trang bộ não"))}
+          {view("note", trc("Ghi chú", "trang bộ não"), !at)}{view("bases", trc("Danh sách", "trang bộ não"))}
+          {view("activity", trc("Hoạt động", "trang bộ não"))}{view("graph", trc("Đồ thị", "trang bộ não"))}
         </div>
         <div className="bw-top-r">
           <div className={`bw-find ${findOpen ? "open" : ""}`} ref={findRef}>
@@ -1140,7 +1149,6 @@ export function BrainWorkspace({ initial, onInitial, sideOpen = true, onSide, wo
           <button className="btn sm" onClick={() => { setLoadErr(false); void load(); }}>{tr("Thử lại")}</button></div>
           : <div className="us-empty"><Spinner className="art-spin sm" /></div>) : (
           <>
-            {pickable.length > 0 && <div className="bk-head bw-bk"><BulkButton b={bkN} compact /></div>}
             <nav className="bw-entry">
               {ENTRY.map((t) => { const n = g.nodes.find((x) => x.title === t); return n ? <button key={t} className={`bw-item ${at?.title === t && tab === "note" ? "on" : ""}`} onClick={() => open(t)}><KindIcon k={n.kind} size={14} /><span>{entryName(t)}</span>{n.pinned && <I.Pin size={12} />}</button> : null; })}
               {g.nodes.some((n) => n.title === today()) && <button className={`bw-item ${at?.title === today() && tab === "note" ? "on" : ""}`} onClick={() => open(today())}><KindIcon k="daily" size={14} /><span>{tr("Hôm nay")}</span></button>}
@@ -1157,6 +1165,7 @@ export function BrainWorkspace({ initial, onInitial, sideOpen = true, onSide, wo
               <div className="bw-grp-h"><button aria-expanded={!fold0.tags} onClick={() => setFold0({ ...fold0, tags: !fold0.tags })}><I.ChevronR size={11} /><span>{tr("Thẻ")}</span></button><em>{tags.length}</em></div>
               {!fold0.tags && <div className="bw-tags">{tags.slice(0, 40).map((t) => <button key={t.tag} className="bn-tag" onClick={() => { setQ(`tag:${t.tag}`); setFindOpen(true); search.current?.focus(); }} data-notr>#{tagName(t.tag)}<em>{t.count}</em></button>)}</div>}
             </section>}
+            {pickable.length > 0 && <div className="bk-head bw-bk"><BulkButton b={bkN} compact /></div>}
             <BulkBar b={bkN} acts={noteActs} noun="ghi chú" compact />
             {g.stats.chats === 0 && <p className="bw-hint">{tr("Bộ não tự lớn lên sau mỗi đoạn chat: chủ đề, tên riêng và chân dung của bạn sẽ hiện ở đây.")}</p>}
           </>
@@ -1165,15 +1174,15 @@ export function BrainWorkspace({ initial, onInitial, sideOpen = true, onSide, wo
       <div className="bw-main">
         <h1 className="sr-only">{tr("Bộ não")}</h1>
         {!g ? <div className="us-empty"><Spinner className="art-spin sm" /></div> : <>
-          {/* Đồ thị luôn chạy (ẩn khi xem tab khác) để quay lại vẫn y nguyên như lúc rời đi. */}
-          <div className="bw-graph" hidden={tab !== "graph"}>
+          {/* Đã xem thì đồ thị luôn chạy (ẩn khi xem tab khác) để quay lại vẫn y nguyên như lúc rời đi. */}
+          {drawn && <div className="bw-graph" hidden={tab !== "graph"}>
             <BrainGraph data={g} gs={gs} cutoff={cut} active={null} height="100%" onOpen={(t) => open(t)} onBg={() => setPanel(false)} />
             <button className={`bw-gear ${panel ? "on" : ""}`} aria-expanded={panel} onClick={() => setPanel(!panel)}><I.Sliders size={16} />{tr("Tùy chỉnh")}</button>
             {panel && <GraphPanel gs={gs} set={setGs} onAnimate={animate} onClose={() => setPanel(false)} />}
             {s && <div className="bw-count"><span><b>{s.notes}</b>{COUNT.notes(s.notes)}</span>
               <span><b>{s.links}</b>{COUNT.links(s.links)}</span><span><b>{s.topics}</b>{COUNT.topics(s.topics)}</span>
               <span><b>{s.entities}</b>{COUNT.entities(s.entities)}</span></div>}
-          </div>
+          </div>}
           {tab === "note" && at ? <div className="bw-reader"><NoteView key={`${at.title}`} title={at.title} sub={at.sub} exists={exists} onOpen={open} onChanged={() => void load()} onLoaded={setCur} /></div>
             : tab === "bases" ? <div className="bw-pad"><Bases onOpen={open} version={ver} /></div> : tab === "activity" ? <div className="bw-pad"><Activity onOpen={open} version={ver} /></div> : null}
         </>}

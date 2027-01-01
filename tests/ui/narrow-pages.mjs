@@ -85,6 +85,9 @@ try {
     await sleep(700);
     const r = await t.ev(OVERLAP(".bw-top button, .bw-top .bw-find, .bw-top .bw-failed, .bw-top .bw-status, .bw-brand"));
     ok(r.n > 5 && !r.out.length, `${w}px: thanh trên không đè nhau`, r);
+    await t.ev(`[...document.querySelectorAll(".bw-views [role=tab]")].at(-1).click(); 1`);
+    await must(`!!document.querySelector(".bw-count")`, 20000, "đồ thị");
+    await sleep(500);
     const g = await t.ev(OVERLAP(".bw-graph .bn-zoom button, .bw-count"));
     ok(g.n > 2 && !g.out.length, `${w}px: ô số liệu không đè nút phóng`, g);
     ok(await t.ev(`/2/.test(document.querySelector(".bw-failed").dataset.tip)`), `${w}px: gợi ý nói đủ số đoạn chat`);
