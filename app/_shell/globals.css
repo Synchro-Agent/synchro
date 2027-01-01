@@ -1419,13 +1419,6 @@ b,strong,th{font-weight:var(--fw-strong)}
 .aud-wave-row.on{clip-path:inset(0 100% 0 0)}
 .aud-wave-row.on i{background:var(--text)}
 
-/* các mục con ở thanh bên */
-.nav-sub{position:relative;display:flex;flex-direction:column;gap:1px;padding:1px 0 3px 21px}
-.nav-sub::before{content:"";position:absolute;left:19px;top:3px;bottom:5px;width:1px;background:var(--border-strong)}
-.nav-sub .nav-item{height:28px;font-size:var(--fs-label);color:var(--text-2);padding-left:10px}
-.nav-sub .nav-item svg{color:var(--text-3)}
-.nav-sub .nav-item:hover,.nav-sub .nav-item.active{color:var(--text)}
-
 /* Độ đậm theo vai trò, giống claude.ai */
 .sel,.btn,.chip,.tab,.sec-btn{font-weight:var(--fw-ui)}
 .btn.dark{font-weight:var(--fw-ui)}
@@ -1460,7 +1453,6 @@ b,strong,th{font-weight:var(--fw-strong)}
 .nav-row{position:relative;display:flex;align-items:center}
 .nav-row>.nav-item{flex:1;min-width:0;padding-right:34px}
 
-.nav-sub .ph-hover svg{width:18px;height:18px;--ics:18}
 .vm-state.connecting i{background:rgba(255,255,255,.7);box-shadow:none;animation:pjpulse .8s ease-in-out infinite}
 .vm-state.work i{background:#8fe3b0;box-shadow:0 0 10px #8fe3b0;animation:pjpulse 1s ease-in-out infinite}
 

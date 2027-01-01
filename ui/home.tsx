@@ -69,7 +69,10 @@ import {
 import { slashQuery, useSlashKit, type SlashCmd } from "./desktop/slash";
 import type { Composed } from "./desktop/compose";
 import type { CodeItem, Say, View } from "./hometypes";
-import { Sidebar, SpeechFold, useTagsAll, type SideActs } from "./Sidebar";
+import { PhIcon } from "./phicon";
+import { setSub as setSpeechSub } from "./speech/place";
+import { TABS as SPEECH_TABS } from "./speech/tabs";
+import { Sidebar, useTagsAll, type SideActs } from "./Sidebar";
 import {
   ChatThread, openLastProduct, stickToBottom, togglePanel, useLiveArtFollow, type BrwState, type ThreadActs,
 } from "./Thread";
@@ -1318,9 +1321,6 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   const [tw] = usePref<"narrow" | "medium" | "wide">("threadWidth", "medium");
   useEffect(() => { document.documentElement.dataset.tw = tw; }, [tw]);
   const [spTool, setSpTool] = usePref<SpeechTool>("spTool", "home");
-  const [spOpen, setSpOpen] = usePref("spOpen", false);
-  // Rời Speech sang mục khác thì tự thu gọn danh sách công cụ.
-  useEffect(() => { if (view !== "speech") setSpOpen(false); }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
   const [delId, setDelId] = useState<number | null>(null);
   const delInc = useChatState((st) => delId !== null && !!st.chats.find((c) => c.id === delId)?.inc);
   const [delArts, setDelArts] = useState(false);
@@ -2688,13 +2688,12 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   const drag = useDragDrop(say, files, setFiles, () => setModal((m) => (m === "upload" ? null : m)));
 
   // Mục trên thanh điều hướng: gọi như một hàm trả về JSX (không phải component định nghĩa lại mỗi lần vẽ), nên bấm vào không dựng lại
-  // cả mục; biểu tượng cố định, không đổi hình khi rê / bấm. on: Speech chỉ sáng khi đang ở trang chủ Speech (công cụ
-  // con đang mở thì công cụ đó sáng, không phải cả hai).
-  const nav = ({ v, icon, label, badge, onPick, on }: {
-    v: View; icon: React.ReactNode; label: string; badge?: number; onPick?: () => void; on?: boolean;
+  // cả mục; biểu tượng cố định, không đổi hình khi rê / bấm.
+  const nav = ({ v, icon, label, badge, onPick }: {
+    v: View; icon: React.ReactNode; label: string; badge?: number; onPick?: () => void;
   }) => {
     const need = VIEW_NEEDS[v], locked = !!need && gated(need);
-    const act = on ?? (view === v || (v === "projects" && view === "project"));
+    const act = view === v || (v === "projects" && view === "project");
     return (
       <button key={v} data-nav={v} onPointerEnter={() => PRELOAD[v]?.()} onFocus={() => PRELOAD[v]?.()}
         aria-current={act ? "page" : undefined} className={`nav-item ${act ? "active" : ""}`}
@@ -2775,6 +2774,15 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     { id: "theme", label: theme === "dark" ? "Chuyển sang giao diện sáng" : "Chuyển sang giao diện tối", icon: theme === "dark" ? <I.M icon="Sun" size={16} /> : <I.M icon="Moon" size={16} />, hay: "theme dark light toi sang", run: () => setTheme(theme === "dark" ? "light" : "dark") },
     { id: "sidebar", label: "Ẩn / hiện thanh bên", icon: <I.Panel size={16} />, keys: "⌘.", hay: "sidebar", run: () => setOpen((o) => !o) },
     { id: "keys", label: "Phím tắt", icon: <I.Keyboard size={16} />, keys: "⌘/", hay: "shortcuts", run: () => setModal("keys") },
+    // Từng công cụ Speech: gõ đúng việc cần làm là tới thẳng màn của nó. Chưa gõ gì thì không kể ra cho đỡ dài.
+    ...(viewAllowed("speech") || gated("speech") ? SPEECH_TABS.filter((t) => t.group !== "voice").map((t) => ({
+      id: `speech-${t.k}`, label: trc(t.name, "Speech"), icon: <PhIcon ph={t.icon} size={16} />, typed: true,
+      hay: `speech ${t.name} ${t.about}`,
+      run: () => {
+        if (!allow("speech")) return;
+        if (t.sub) setSpeechSub(t.tool, t.sub);
+        setSpTool(t.tool); setView("speech");
+      } })) : []),
   ];
   const paletteGo: PaletteGo = {
     chat: (id) => { setCur(id); setView("chat"); },
@@ -3155,9 +3163,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
           nổi trên lớp phủ, chọn một mục thì tự đóng. */}
       <aside className={`sidebar ${open ? "" : "closed"}`} aria-label="Điều hướng và đoạn chat" inert={!open}
         onClickCapture={(e) => {
-        // Bấm vào một mục khác (không thuộc nhóm Speech) thì thu gọn danh sách công cụ Speech.
         const t = e.target as HTMLElement;
-        if (spOpen && t.closest(".nav-item,.chat-item,.user,.icon-btn") && !t.closest(".nav-row,.nav-sub")) setSpOpen(false);
         // Điện thoại: chọn bất cứ gì trong ngăn kéo (mục, đoạn chat, tìm kiếm, mục mở hộp thoại của menu tài khoản) thì
         // đóng ngăn kéo, để hộp thoại / trang vừa mở không nằm trên một ngăn kéo còn mở.
         if (narrow() && t.closest(".nav-item,.chat-item,.side-search,.usermenu .menu-item")
@@ -3198,19 +3204,8 @@ export default function Home({ boot }: { boot?: BootData | null }) {
           {caps.art !== false && nav({ v: "artifacts", icon: <I.Shapes />, label: "Artifacts" })}
           {nav({ v: "autopilot", icon: <I.Autopilot />, label: "Autopilot", badge: inboxN })}
           {gated("speech") && nav({ v: "speech", icon: <I.Speech />, label: "Speech" })}
-          {me?.perms.features.speech !== false && <>
-            <div className="nav-row">
-              {nav({
-                v: "speech", icon: <I.Speech />, label: "Speech",
-                on: view === "speech" && (spTool === "home" || !spOpen), onPick: () => setSpTool("home"),
-              })}
-              <button className={`nav-side nav-chev ${spOpen ? "open" : ""}`} aria-expanded={spOpen}
-                aria-label={spOpen ? "Thu gọn công cụ Speech" : "Mở công cụ Speech"}
-                onClick={() => setSpOpen(!spOpen)}><I.ChevronR size={14} /></button>
-            </div>
-            <SpeechFold open={spOpen} tool={view === "speech" ? spTool : null}
-              pick={(k) => { setView("speech"); setSpTool(k); }} />
-          </>}
+          {me?.perms.features.speech !== false && nav({ v: "speech", icon: <I.Speech />, label: "Speech",
+            onPick: () => setSpTool("home") })}
           {me?.perms.features.skills !== false && nav({ v: "customize", icon: <I.Plugins />, label: "Kho kỹ năng" })}
         </nav>
         <Sidebar view={view} cur={cur} curProj={curProj} approvalChat={approval?.chat ?? null} hx={sideHx} />

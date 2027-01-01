@@ -297,16 +297,6 @@ html body .btn.danger::before{background:rgba(214,64,48,.86)}
 html body :is(.btn.dark,.btn.danger)::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,0) 55%);mix-blend-mode:screen}
 html[data-theme="dark"] .btn.dark::after{background:linear-gradient(180deg,rgba(255,255,255,.5),rgba(255,255,255,0) 60%);mix-blend-mode:normal;opacity:.5}
 @media (prefers-reduced-transparency:reduce){html body :is(.btn.dark,.btn.danger)::before{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--btn-dark)}}
-/* Danh sách con trong thanh điều hướng (Speech) cũng thu gọn được như danh sách chat */
-.nav .fold>*{min-height:0;overflow:hidden;transition:padding .28s}
-/* Như nhóm của danh sách chat: chỉ tràn ra khi đã trải xong, không thì các công cụ đè lên Kho kỹ năng lúc đang mở. */
-.nav .fold.open>*{overflow:visible;transition:padding .28s,overflow 0s .28s allow-discrete}
-.nav .fold:not(.open)>*{padding-block:0}
-/* Gói Speech đóng cao 0 nhưng vẫn ăn một khe 2px của .nav (synchro-ds.css): bù lại để Kho kỹ năng cách Speech đúng 34px
-   như các mục khác (trước đây 36px). */
-.nav>.fold{transition:grid-template-rows .28s cubic-bezier(.3,.9,.3,1),margin-top .28s cubic-bezier(.3,.9,.3,1)}
-.nav>.fold:not(.open){margin-top:-2px}
-
 /* ===== Kính mực: nút mang màu logo (nút gửi, "+" của Mới) =====
    Giao diện sáng: khối mực đen hơi trong, sâu dần xuống dưới, vệt sáng bóng phía trên, viền phản quang và bóng đổ;
    giao diện tối: cùng cấu trúc nhưng là kính sáng màu ngà. Lớp khúc xạ (#container-glass) vẫn giữ ở ::before. */
