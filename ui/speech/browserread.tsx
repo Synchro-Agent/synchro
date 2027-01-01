@@ -37,13 +37,13 @@ export function NotConnected({ admin }: { admin: boolean }) {
     <Stage scroll><In className="sx-start">
       <h1>{admin ? "Nối ElevenLabs để bắt đầu" : "Speech chưa sẵn sàng"}</h1>
       <p className="sx-lead">{plan?.note ?? tr(admin
-        ? "Dán khóa một lần trong Cài đặt, mục Nhà cung cấp. Mọi công cụ ở đây chạy được ngay sau đó."
+        ? "Dán khóa một lần trong Cài đặt, mục Model và khóa chung. Mọi công cụ ở đây chạy được ngay sau đó."
         : "Người quản trị chưa nối ElevenLabs. Trong lúc chờ, trình duyệt vẫn đọc chữ cho bạn nghe, miễn phí.")}
       </p>
       {open && <Paper ref={paper} value={text} onChange={setText} label="Chữ cần đọc"
         placeholder="Gõ hoặc dán chữ vào đây" />}
       <div className={`sx-btns ${open ? "sx-gap" : ""}`}>
-        {admin && <button type="button" className="sx-btn big ink" onClick={() => app.openSettings?.("Providers")}>
+        {admin && <button type="button" className="sx-btn big ink" onClick={() => app.openSettings?.("Shared models and keys")}>
           <span>Mở Cài đặt</span></button>}
         <button type="button" className={`sx-btn big ${admin ? "" : "ink"}`} onClick={hear}>
           <PhIcon ph={voice.on ? "stop" : "play"} />

@@ -193,8 +193,8 @@ Object.assign(SPEECH_VI2EN, {
   "Không có giọng khớp.": "No matching voices.", "Đa ngôn ngữ": "Multilingual", "Lượt nhân bản": "Clones", "Đã dùng hết chỗ lưu giọng của gói": "All voice slots in your plan are used",
   "Đang đọc gói ElevenLabs…": "Reading your ElevenLabs plan…", "Gói ElevenLabs hiện tại chưa có tính năng này": "Your ElevenLabs plan doesn't include this feature",
   "Chưa kết nối ElevenLabs": "ElevenLabs isn't connected", "Tính năng sẽ tự hiện khi gói được nâng.": "It will appear automatically when the plan is upgraded.",
-  "Thêm khóa API ElevenLabs ở Cài đặt → Providers để dùng giọng nói thật.": "Add an ElevenLabs API key in Settings → Providers to use real voices.",
-  "Nhờ quản trị viên thêm khóa API ElevenLabs ở Cài đặt → Providers.": "Ask an admin to add an ElevenLabs API key in Settings → Providers.",
+  "Thêm khóa API ElevenLabs ở Cài đặt → Model và khóa chung để dùng giọng nói thật.": "Add an ElevenLabs API key in Settings → Shared models and keys to use real voices.",
+  "Nhờ quản trị viên thêm khóa API ElevenLabs ở Cài đặt → Model và khóa chung.": "Ask an admin to add an ElevenLabs API key in Settings → Shared models and keys.",
   "Biến văn bản thành giọng nói tự nhiên. Với Eleven v3 / v4, thêm thẻ trong ngoặc vuông để điều khiển cảm xúc.": "Turn text into natural speech. With Eleven v3 / v4, add tags in square brackets to control emotion.",
   "Giọng trong tài khoản ElevenLabs": "Voice in your ElevenLabs account", "· nửa giá": "· half price", "Chưa có bản đọc nào.": "No generations yet.",
   "Scribe v2 chép lời 90+ ngôn ngữ, tách người nói, mốc thời gian tới từng từ.": "Scribe v2 transcribes 90+ languages with speaker labels and word timestamps.",
@@ -250,8 +250,8 @@ Object.assign(SPEECH_VI2EN, {
   "Gói ElevenLabs hiện tại chưa có tính năng này. Synchro đã ẩn nó cho tới khi gói được nâng.": "Your ElevenLabs plan doesn't include this feature. Synchro has hidden it until the plan is upgraded.",
   "ElevenLabs đang bận hoặc bạn đang chạy quá nhiều yêu cầu cùng lúc. Thử lại sau vài giây.": "ElevenLabs is busy or you're running too many requests at once. Try again in a few seconds.",
   "Đã dùng hết chỗ lưu giọng của gói. Xóa bớt giọng trong Giọng của tôi rồi thử lại.": "All voice slots in your plan are used. Delete some voices in My voices and try again.",
-  "Chưa gắn khóa ElevenLabs. Quản trị viên vào Cài đặt → Providers để thêm khóa.": "No ElevenLabs key yet. An admin can add one in Settings → Providers.",
-  "Khóa ElevenLabs không còn hợp lệ. Quản trị viên vào Cài đặt → Providers để thay khóa.": "The ElevenLabs key is no longer valid. An admin can replace it in Settings → Providers.",
+  "Chưa gắn khóa ElevenLabs. Quản trị viên vào Cài đặt → Model và khóa chung để thêm khóa.": "No ElevenLabs key yet. An admin can add one in Settings → Shared models and keys.",
+  "Khóa ElevenLabs không còn hợp lệ. Quản trị viên vào Cài đặt → Model và khóa chung để thay khóa.": "The ElevenLabs key is no longer valid. An admin can replace it in Settings → Shared models and keys.",
   "Khóa chưa bật quyền User nên Synchro chưa đọc được gói và credit. Bật quyền này cho khóa để giao diện khớp đúng gói.": "The key doesn't have the User permission, so Synchro can't read your plan and credits. Turn it on so the interface matches your plan.",
 });
 SPEECH_RULES_EN.push(

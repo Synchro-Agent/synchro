@@ -132,8 +132,8 @@ export const FRAME_VI2EN: Record<string, string> = {
     "Upgrade the plan at ElevenLabs and the tool returns here by itself.",
   "Đang đọc gói": "Reading the plan", "Giọng {name}, đổi giọng": "Voice {name}, change voice",
   "Nối ElevenLabs để bắt đầu": "Connect ElevenLabs to start", "Speech chưa sẵn sàng": "Speech is not ready yet",
-  "Dán khóa một lần trong Cài đặt, mục Nhà cung cấp. Mọi công cụ ở đây chạy được ngay sau đó.":
-    "Paste the key once in Settings, under Providers. Every tool here works right after that.",
+  "Dán khóa một lần trong Cài đặt, mục Model và khóa chung. Mọi công cụ ở đây chạy được ngay sau đó.":
+    "Paste the key once in Settings, under Shared models and keys. Every tool here works right after that.",
   "Người quản trị chưa nối ElevenLabs. Trong lúc chờ, trình duyệt vẫn đọc chữ cho bạn nghe, miễn phí.":
     "An administrator has not connected ElevenLabs. Until then your browser can read text aloud, free.",
   "Đọc bằng giọng trình duyệt": "Use the browser voice", "Giọng trình duyệt": "Browser voice",

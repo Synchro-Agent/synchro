@@ -891,7 +891,7 @@ Object.assign(VI2EN, {
   "Đến hạn mà chưa xong, Synchro gửi lời nhắc vào Autopilot lúc 8 giờ sáng.":
     "When an item is due and not done, Synchro sends a reminder to Autopilot at 8 am.",
   "Mở cuộc họp": "Open meeting", "Đã tải biên bản": "Minutes downloaded",
-  "Máy chủ chưa có dịch vụ chép lời (cần khóa ElevenLabs hoặc OpenAI ở Cài đặt → Providers). Hãy dán nội dung cuộc họp.": "The server has no transcription service yet (needs an ElevenLabs or OpenAI key in Settings → Providers). Paste the meeting content instead.",
+  "Máy chủ chưa có dịch vụ chép lời (cần khóa ElevenLabs hoặc OpenAI ở Cài đặt → Model và khóa chung). Hãy dán nội dung cuộc họp.": "The server has no transcription service yet (needs an ElevenLabs or OpenAI key in Settings → Shared models and keys). Paste the meeting content instead.",
 });
 // Bảng lệnh ⌘K, điểm skill, lưu cách làm thành skill
 Object.assign(VI2EN, {
@@ -1375,7 +1375,7 @@ Object.assign(VI2EN, {
   "Ngữ cảnh gửi cho model": "Context sent to the model", "12 tin gần nhất": "Last 12 messages", "6 tin gần nhất": "Last 6 messages",
   "Quay lại xem trước": "Back to preview", "Xem trong mã": "View in code", "Chạy server tĩnh cho trang demo": "Run a static server for the demo page",
   "Không kết nối được tới ElevenLabs. Tạm thời dùng giọng của trình duyệt.": "Couldn't connect to ElevenLabs. Using the browser's voice for now.",
-  "Khóa ElevenLabs không còn hợp lệ. Nhà cung cấp dự phòng đang phục vụ Đọc văn bản và Chép lời; các tính năng khác tạm ẩn cho tới khi quản trị viên thay khóa ở Cài đặt → Providers.": "The ElevenLabs key is no longer valid. The backup provider is serving Text to Speech and Speech to Text; other features are hidden until an admin replaces the key in Settings → Providers.",
+  "Khóa ElevenLabs không còn hợp lệ. Nhà cung cấp dự phòng đang phục vụ Đọc văn bản và Chép lời; các tính năng khác tạm ẩn cho tới khi quản trị viên thay khóa ở Cài đặt → Model và khóa chung.": "The ElevenLabs key is no longer valid. The backup provider is serving Text to Speech and Speech to Text; other features are hidden until an admin replaces the key in Settings → Shared models and keys.",
   "Không kết nối được tới ElevenLabs. Nhà cung cấp dự phòng đang phục vụ Đọc văn bản và Chép lời; các tính năng khác tạm ẩn cho tới khi kết nối lại.": "Couldn't connect to ElevenLabs. The backup provider is serving Text to Speech and Speech to Text; other features are hidden until the connection is back.",
   "Đã thêm tài liệu vào ngữ cảnh": "Added the document to the context", "Cập nhật lần cuối:": "Last updated:", "Không kết nối được tới máy chủ.": "Couldn't connect to the server.",
   "Không kết nối được tới Synchro. Kiểm tra mạng rồi thử lại.": "Couldn't connect to Synchro. Check your network and try again.",

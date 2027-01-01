@@ -306,7 +306,7 @@ test("synchro://settings mở Cài đặt của trang Synchro (không cửa sổ
   await web.evaluate(() => window.open("synchro://settings/general"));
   await waitFor(async () => (await web.evaluate(() => location.hash)) === "#s=This%20Mac", "mục This Mac của trang");
   await web.evaluate(() => window.open("synchro://settings/extensions"));
-  await waitFor(async () => (await web.evaluate(() => location.hash)) === "#s=Connectors", "mục Connectors");
+  await waitFor(async () => (await web.evaluate(() => location.hash)) === "#v=connectors", "trang Connectors");
   assert.equal(await windows(), before, "không mở thêm cửa sổ nào");
   assert.equal(pageOf((u) => u.startsWith("app://local/settings/")), undefined, "không còn trang cài đặt cục bộ");
   const shellPages = await app.evaluate(({ webContents }) =>
