@@ -2,7 +2,7 @@
 // Nút chuông ở chân thanh bên: thông báo của chính Synchro (bản mới, đăng nhập lại, lời nhắc trong bình luận). Tách khỏi
 // Autopilot: trang đó chỉ có việc. Danh sách chỉ tải khi mở.
 import { useEffect, useRef } from "react";
-import { tf, tr } from "./i18n";
+import { tf, trc } from "./i18n";
 import * as I from "./icons";
 import { useInbox } from "./inboxcount";
 import { lazyView } from "./lazy";
@@ -26,7 +26,7 @@ export function Bell({ say }: { say: (m: string) => void }) {
       document.removeEventListener("pointerdown", out); document.removeEventListener("keydown", esc, true);
     };
   }, [open, setBell]);
-  const label = notes ? tf("Thông báo, {n} chưa đọc", { n: notes }) : tr("Thông báo");
+  const label = notes ? tf("Thông báo, {n} chưa đọc", { n: notes }) : trc("Thông báo", "chuông");
   return <div ref={box} className="side-bell">
     <button type="button" className="icon-btn side-search" aria-label={label} data-tip={open ? undefined : label}
       aria-haspopup="dialog" aria-expanded={open} onClick={() => setBell(open ? null : "")}>

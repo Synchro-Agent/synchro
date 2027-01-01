@@ -1,7 +1,8 @@
 // Từ điển tiếng Anh của nút chuông và của các thông báo Synchro tự ghép câu (cập nhật CLI, model, bình luận).
 // Câu về ElevenLabs nằm ở từ điển của Speech.
 export const BELL_VI2EN: Record<string, string> = {
-  "Thông báo": "Notifications", "Chưa đọc": "Unread", "Thông báo, {n} chưa đọc": "Notifications, {n} unread", "Đánh dấu đã đọc hết": "Mark all as read",
+  "Thông báo ‹chuông›": "Notifications", "Chưa đọc ‹chuông›": "Unread",
+  "Thông báo, {n} chưa đọc": "Notifications, {n} unread", "Đánh dấu đã đọc hết": "Mark all as read",
   "Chưa tải được thông báo.": "Notifications could not be loaded.", "Chưa có thông báo nào.": "No notifications yet.",
   "Gỡ thông báo này": "Remove this notification", "Mở phần model và gói": "Open models and plans",
   "Kết quả Autopilot": "Autopilot results",

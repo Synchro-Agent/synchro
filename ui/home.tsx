@@ -3165,9 +3165,11 @@ export default function Home({ boot }: { boot?: BootData | null }) {
         onClickCapture={(e) => {
         const t = e.target as HTMLElement;
         // Điện thoại: chọn bất cứ gì trong ngăn kéo (mục, đoạn chat, tìm kiếm, mục mở hộp thoại của menu tài khoản) thì
-        // đóng ngăn kéo, để hộp thoại / trang vừa mở không nằm trên một ngăn kéo còn mở.
-        if (narrow() && t.closest(".nav-item,.chat-item,.side-search,.usermenu .menu-item")
-          && !t.closest(".nav-row > .nav-side, .chat-item .icon-btn, .chat-item input, [data-bk]")) {
+        // đóng ngăn kéo, để hộp thoại / trang vừa mở không nằm trên một ngăn kéo còn mở. Chuông mở danh sách ngay
+        // trong ngăn kéo nên giữ ngăn kéo; nút trong một thông báo đưa sang nơi khác thì đóng.
+        if (narrow() && t.closest(".nav-item,.chat-item,.side-search,.usermenu .menu-item,.bell-body .btn")
+          && !t.closest(".side-bell > button, .nav-row > .nav-side, .chat-item .icon-btn, .chat-item input")
+          && !t.closest("[data-bk]")) {
           setTimeout(() => setOpen(false), 0);
         }
       }}>
