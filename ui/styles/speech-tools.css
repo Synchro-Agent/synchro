@@ -84,7 +84,7 @@
 .sx-cardtop .sx-find{max-width:320px}
 .sx-form{margin-top:26px;max-width:520px;display:grid;gap:10px}
 .sx-nam{display:block}
-.sx .sx-in h2.sx-nam{font-size:18px;line-height:1.4;font-weight:380;color:var(--ds-ink);margin:0 0 4px}
+.sx .sx-in h2.sx-nam{font-size:var(--fs-5);line-height:1.4;font-weight:380;color:var(--ds-ink);margin:0 0 4px}
 .sx-need{display:flex;align-items:center;gap:6px;color:var(--ds-muted);font-size:var(--fs-label);white-space:nowrap}
 .sx-dl{display:grid;grid-template-columns:140px 1fr;row-gap:10px;font-size:var(--sx-t4);max-width:560px}
 dl.sx-dl{margin:14px 0 30px}
