@@ -134,18 +134,19 @@ try {
   await until(`!!document.querySelector(".nav-item")`, 60000, "trang chủ");
   await sleep(800);
 
-  // Trang Artifacts
-  await click(byText(".nav-item", "Artifacts"), "Artifacts");
-  await until(`!!document.querySelector(".st-tag")`, 20000, "các mục");
-  const tags = await ev(`[...document.querySelectorAll(".st-opt")].map((o) => o.innerText.replace(/\\s+/g, " "))`);
-  const design = tags.find((x) => x.includes("Thiết kế")) ?? "";
-  check("số skill có phân cách hàng nghìn", /\b\d\.\d{3} skill/.test(design), design);
-  await ev(`(() => { const o = ${byText(".st-opt", "Thiết kế")}; o.dispatchEvent(new MouseEvent("mouseover", { bubbles: true })); return 1; })()`);
-  await until(`(document.querySelector(".st-capb")?.textContent ?? "").includes("tự nhận diện")`, 5000, "dòng nói rõ tự nhận diện");
-  const cap = await ev(`document.querySelector(".st-capb").textContent`);
-  check("nói rõ gồm skill tự nhận diện", /\d\.\d{3} skill, gồm [\d.]+ skill Synchro tự nhận diện/.test(cap), cap);
-  await shot("artifacts");
-  await ev(`document.querySelector(".st-capb").click(), 1`);
+  // Danh sách skill của từng mục: mở từ chi tiết thư viện.
+  const shelf = `[...document.querySelectorAll(".st-shelves button")].find((b) => b.textContent.includes("Thiết kế"))`;
+  const openLib = async () => {
+    await P("Page.navigate", { url: `${B}/#v=skills` });
+    await P("Page.reload");
+    await until(`!!${byText(".pl-row2", "Studio Select Fixture")}`, 60000, "thư viện mẫu");
+    await click(byText(".pl-row2", "Studio Select Fixture"), "thư viện mẫu");
+    await until(`!!${shelf}`, 20000, "nút của các mục");
+  };
+  await openLib();
+  const design = await ev(`${shelf}.textContent`);
+  check("số skill có phân cách hàng nghìn", /\d\.\d{3}/.test(design), design);
+  await ev(`${shelf}.click(), 1`);
   await until(`document.querySelectorAll(".st-shelf-row").length === 40`, 10000, "trang đầu của danh sách");
   check("danh sách theo trang: 40 dòng đầu", true);
   await shot("shelf");
@@ -164,19 +165,8 @@ try {
   await P("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
   await until(`!document.querySelector(".st-shelf")`, 5000, "đóng bằng Esc");
   check("đóng bằng Esc", true);
-  // Mở lại ở khổ điện thoại (thanh bên đóng): dòng số skill không đè nút tạo.
-  await P("Page.navigate", { url: B });
-  await until(`!!document.querySelector(".nav-item")`, 60000, "trang chủ");
-  await sleep(600);
-  await ev(`[...document.querySelectorAll(".nav-item")].find((e) => e.textContent.includes("Artifacts")).click(), 1`);
-  await until(`!!document.querySelector(".st-tag")`, 20000, "các mục");
-  await sleep(600);
-  await ev(`(() => { const o = ${byText(".st-opt", "Thiết kế")}; o.dispatchEvent(new MouseEvent("mouseover", { bubbles: true })); return 1; })()`);
-  await until(`!!document.querySelector(".st-capb")`, 5000, "dòng số skill");
-  await sleep(400);
-  await shot("artifacts-phone");
-  const oc = await ev(`(() => { const b = document.querySelector(".st-capb").getBoundingClientRect(), g = document.querySelector(".st-go").getBoundingClientRect(); return b.right <= g.left + 1 && b.left >= 0 && document.documentElement.scrollWidth <= innerWidth + 1; })()`);
-  check("điện thoại: dòng số skill không đè nút tạo", oc);
+  const oc = await ev(`[...document.querySelectorAll(".st-shelves button")].every((b) => b.getBoundingClientRect().right <= innerWidth)`);
+  check("điện thoại: nút của các mục nằm trọn trong hộp", oc);
   check("không có lỗi JavaScript", !errs.length, errs.join(" | "));
 } catch (e) {
   fails++;

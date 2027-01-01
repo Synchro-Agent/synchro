@@ -4,6 +4,7 @@
 // - Thanh bên: dự án ghim gập lại để thấy đoạn chat gần đây; thẻ lọc nằm dưới nhãn Đoạn chat.
 // - Bộ não mở ra là đọc được: trang Về bạn trước, đồ thị ở tab cuối.
 // - Một dự án: việc và tệp trước, bộ nhớ xóa ngay tại hàng.
+// - Artifacts: việc của mình lên đầu, tạo mới ở một nút; skill của từng mục nằm trong Kho kỹ năng.
 // Chạy tay: node tests/ui/site-order.mjs [số phần]   SHOTS=<thư mục>: giữ ảnh.
 import { openHome } from "../lib/homepage.mjs";
 import { sleep } from "../lib/wait.mjs";
@@ -57,6 +58,22 @@ Object.assign(DATA, {
     clis: [] },
   "/api/share/report": { reports: [] },
 });
+const art = (id, title, type, preview) => ({ id, conv: "1", ident: id, title, type, lang: null, updated_at: Date.now() - 1e7, count: 1,
+  preview, full: true });
+const ARTS = [art("a1", "Bìa sách Hà Giang", "svg", `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 260"><rect width="400"
+  height="260" fill="#dfe8e2"/><path d="M0 200 120 90 210 170 300 60 400 190V260H0Z" fill="#5f7f6e"/></svg>`),
+art("a2", "Thực đơn tuần này", "markdown", "# Thực đơn\n\n- Thứ hai: canh chua, cá kho\n- Thứ ba: bún riêu"),
+art("a3", "Kế hoạch tháng Giêng", "markdown", "# Tháng Giêng\n\nBa việc lớn và người phụ trách."),
+art("a4", "Thư mời họp", "markdown", "# Thư mời\n\nKính gửi anh chị trong nhóm.")];
+const OFFICE = { id: "L1", scope: "personal", slug: "bo-van-phong", catalogId: null, name: "Bộ văn phòng",
+  description: "Việc giấy tờ hằng ngày.",
+  enabled: true, everywhere: false, mine: { enabled: true, everywhere: false }, studio: null, studioMode: "auto", skillCount: 2,
+  skills: ["bao-cao", "slide-gon"].map((name) => ({ id: name, name, enabled: true, useCount: 0 })), risk: "none", licenses: ["MIT"], commits: {}, updateAvailable: false, updatedAt: Date.now(), createdAt: 1 };
+const rep = (name) => ({ id: name, name, description: "Mô tả ngắn của skill.", enabled: true, useCount: 0, report: { name, risk: "none",
+  license: "MIT", repo: "a/b", dir: ".", files: 1, size: 1, scripts: 0, licenseKind: "open", flags: [], description: "Mô tả ngắn của skill." } });
+const SHELF = { matched: 2, skills: [{ name: "bao-cao", description: "Viết báo cáo tuần." }, { name: "bien-ban", description: "Ghi biên bản họp." }],
+  more: [{ name: "hop-dong", description: "Soạn hợp đồng đơn giản." }] };
+const sent = [];
 const node = (id, title, kind, over = {}) => ({ id, title, kind, tags: [], created: Date.now() - 1e7, links: 2, ...over });
 const BRAIN = { nodes: [node("1", "Quy tắc hàng đầu", "rule"), node("2", "Bộ não", "hub"), node("3", "Về bạn", "about"),
   node("4", "Mục lục", "index"), node("5", "Hoạt động bộ não", "log"), node("6", "Sách ảnh", "topic"), node("7", "Hà Giang", "entity")],
@@ -74,8 +91,14 @@ const brain = (u) => {
   return u.searchParams.has("tags") ? { tags: [] } : u.searchParams.has("log") ? { log: [] }
     : u.searchParams.has("table") ? { rows: [] } : BRAIN;
 };
+const shelf = (q, u) => {
+  if (u.pathname === "/api/plugins/studio") { sent.push(q.method); return { ok: true }; }
+  if (u.pathname === "/api/plugins/L1") return { plugin: { ...OFFICE, skills: OFFICE.skills.map((x) => rep(x.name)),
+    detected: { docs: 1240, slides: 3 } } };
+  return u.pathname === "/api/plugins" && u.searchParams.get("view") === "studio" ? SHELF : null;
+};
 S.extra = async (q, w, u) => {
-  const j = q.method === "GET" && (DATA[u.pathname] ?? brain(u));
+  const j = shelf(q, u) ?? (q.method === "GET" && (DATA[u.pathname] ?? brain(u)));
   if (!j) return false;
   w.writeHead(200, { "content-type": "application/json" });
   w.end(JSON.stringify(j));
@@ -311,6 +334,66 @@ await part("5. Trang một dự án", async (t) => {
   ok(await t.until(`/Xóa mục bộ nhớ này\\?/.test(document.querySelector(".overlay")?.innerText)`), "xóa một mục: hỏi lại");
   await t.click(`[...document.querySelectorAll(".overlay button")].find((b) => b.innerText.trim() === "Xóa")`);
   ok(await t.until(`document.querySelectorAll(".pj-mem li").length === 1`), "xóa đúng một mục");
+});
+
+await part("6. Artifacts: việc của mình trước", async (t) => {
+  account();
+  DATA["/api/artifacts"] = { artifacts: ARTS };
+  DATA["/api/apps"] = { apps: [{ id: "p1", title: "Sổ chi tiêu", type: "react", visibility: "org", conv: "1", ident: "x", created_at: 1,
+    updated_at: Date.now(), opens: 12, mine: true, ownerName: "An" }] };
+  await t.load("#v=artifacts");
+  ok(await t.until(`document.querySelectorAll(".art-tile").length === 4`), "các artifact của mình hiện ngay");
+  const y = await t.ev(`Math.round(document.querySelector(".art-tile").getBoundingClientRect().top)`);
+  ok(y < 300 && !(await t.ev(`!!document.querySelector("section.st")`)), "không còn khối minh họa phía trên", y);
+  const tabs = await t.ev(`[...document.querySelectorAll(".ds-art [role=tab]")].map((b) => b.innerText.trim())`);
+  ok(same(tabs, ["Của bạn", "Đã xuất bản"]), "hai thẻ", tabs);
+  await pics(t, "6-artifacts");
+  const rows = `[...document.querySelectorAll(".art-new .menu-item")]`;
+  for (const w of [1440, 390]) {
+    await size(t, w, w < 500 ? 844 : 900);
+    await sleep(300);
+    await t.click(`document.querySelector(".art-new .btn")`);
+    await sleep(350);
+    const got = await t.ev(`${rows}.map((b) => [b.innerText.trim(), b.getBoundingClientRect().left >= 0 && b.getBoundingClientRect().right <= innerWidth])`);
+    ok(same(got, [["Tài liệu", true], ["Trang trình bày", true], ["Thiết kế", true]]), `${w}px: ba loại, menu nằm trọn trong màn`, got);
+    await t.shot(`6-artifacts-tao-moi-${w}`);
+    if (w === 1440) { await t.click(`document.querySelector(".art-new .btn")`); await sleep(300); }
+  }
+  await t.click(`${rows}[2]`);
+  ok(await t.until(`/Synchro Design|Thiết kế/.test(document.querySelector(".composer, .mode-chip, main")?.innerText ?? document.body.innerText)
+    && !document.querySelector(".ds-art")`), "chọn Thiết kế: sang trang tạo");
+  DATA["/api/artifacts"] = { artifacts: [] };
+  await size(t, 1440, 900);
+  await t.load("#v=artifacts");
+  ok(await t.until(`!!document.querySelector("section.st .st-go")`), "chưa có gì: các mẫu hiện kèm minh họa");
+  await pics(t, "6-artifacts-trong");
+});
+await part("7. Skill của từng mục nằm trong Kho kỹ năng", async (t) => {
+  account();
+  const old = DATA["/api/plugins"];
+  DATA["/api/plugins"] = { ...old, plugins: [OFFICE], studios: { docs: { name: "Bộ văn phòng", skills: 1240, autoTotal: 40 },
+    slides: { name: "Bộ văn phòng", skills: 3 } } };
+  await t.load("#v=skills");
+  await t.until(`!!document.querySelector(".pl-row2")`);
+  await t.click(`[...document.querySelectorAll(".pl-row2")].find((e) => e.innerText.includes("Bộ văn phòng"))`);
+  const keys = `[...document.querySelectorAll(".st-shelves button")]`;
+  ok(await t.until(`${keys}.length === 2`), "chi tiết thư viện: đúng các mục nó góp skill", await t.ev(`${keys}.map((b) => b.innerText)`));
+  ok(await t.ev(`${keys}[0].innerText.replace(/\\s+/g, " ").includes("Tài liệu 1.240")`), "kèm số skill", await t.ev(`${keys}[0].innerText`));
+  await pics(t, "7-thu-vien");
+  await t.click(`${keys}[0]`);
+  ok(await t.until(`document.querySelectorAll(".st-shelf-row").length === 3`), "mở danh sách của mục Tài liệu");
+  await pics(t, "7-skill-cua-muc");
+  await t.click(`document.querySelector(".st-shelf-row .lnk")`);
+  ok(await t.until(`/Hoàn tác/.test(document.querySelector(".st-shelf-row").innerText)`) && sent.length === 1, "bỏ khỏi mục, có Hoàn tác");
+  await t.click(`document.querySelector(".st-shelf-row .lnk")`);
+  ok(await t.until(`/Bỏ khỏi mục này/.test(document.querySelector(".st-shelf-row").innerText)`) && sent.length === 2, "hoàn tác được");
+  await t.key("Escape", 27);
+  ok(await t.until(`!document.querySelector(".st-shelf") && !!document.querySelector(".pl-modal")`), "Esc chỉ đóng danh sách, chi tiết ở lại");
+  DATA["/api/plugins"] = { ...old, plugins: [], catalogInstalled: { libraries: 40, skills: 900 } };
+  await t.load("#v=skills");
+  await t.click(`[...document.querySelectorAll(".cz-page [role=tab], .cz-page button")].find((b) => b.innerText.trim() === "Của bạn")`);
+  ok(await t.until(`${keys}.length === 3`), "chưa có thư viện riêng: vẫn mở được cả ba mục");
+  DATA["/api/plugins"] = old;
 });
 
 ok(!H.errors.length, "trang không có lỗi script", H.errors.join(" | "));

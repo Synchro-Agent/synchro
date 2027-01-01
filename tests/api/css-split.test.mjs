@@ -27,7 +27,8 @@ const SHEETS = [
   { css: "ui/styles/projects.css", entries: ["ui/projects.tsx"], prefix: /^pj-(?!(row|tg|ic|kids)$)/ },
   { css: "ui/styles/settings.css", entries: ["ui/settings.tsx", "ui/exttab.tsx", "ui/adminui.tsx", "ui/adminmodels.tsx", "ui/healthui.tsx", "ui/backupui.tsx", "ui/botadmin.tsx", "ui/usageui.tsx", "ui/latencyui.tsx", "ui/cliupdateui.tsx", "ui/modelregui.tsx", "ui/providersui.tsx", "ui/connectorsui.tsx"],
     prefix: /^(perm-|cap-(?!ext$)|adm-(?!(pager|pg|pg-n|pg-b)$)|pv-(?!open$)|cn-(?!(logo|mono|link)$)|us-(?!(note|wrap|ring|ring-n|pop|h|row|row-t|bar|empty|more|v|v-h|tag|money|ctx|sub)$))/ },
-  { css: "ui/styles/skills.css", entries: ["ui/pluginsui.tsx", "ui/skillsui.tsx", "ui/skillscanui.tsx", "ui/claudedirui.tsx", "ui/studio.tsx", "ui/appsui.tsx"], prefix: /^pl-/ },
+  { css: "ui/styles/skills.css", entries: ["ui/pluginsui.tsx", "ui/skillsui.tsx", "ui/skillscanui.tsx", "ui/claudedirui.tsx", "ui/studio.tsx",
+    "ui/studioshelf.tsx", "ui/appsui.tsx"], prefix: /^pl-/ },
   // Autopilot (ui/autopilot): khung trang và danh sách, rồi khung đọc.
   { css: "ui/styles/autopilot.css", entries: ["ui/autopilot/page.tsx"], prefix: /^au-/ },
   { css: "ui/styles/autopilot-job.css", entries: ["ui/autopilot/reader.tsx"], prefix: /^auj-/ },

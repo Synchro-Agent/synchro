@@ -138,6 +138,7 @@ import { chatHistory, continuable, mixExtra } from "./history";
 import { saveArtifacts } from "./artifactcard";
 import { GEN_IMG_EVENT } from "../shared/artgen";
 import { UsageRing } from "./usagering";
+import { CreateMenu } from "./createmenu";
 import { cachedJson, clearJsonCache, fmtCount, HUB_DISCOVER, HUB_SEARCH, seedMeta, useStudios } from "./studios";
 import type { CzTab } from "./pluginsui";
 import { ConnLogo } from "./connlogo";
@@ -212,7 +213,7 @@ const IntroFilm = lazyView(() => import("./introfilm").then((m) => m.IntroFilm),
 // Khách chưa đăng nhập lần nào: tải sẵn màn hình đăng nhập ngay từ đầu.
 if (typeof document !== "undefined" && !document.documentElement.dataset.sess) AuthComponent.preload();
 const PRELOAD: Partial<Record<View, () => void>> = {
-  artifacts: () => { ArtifactsGallery.preload(); Studio.preload(); }, speech: SpeechView.preload,
+  artifacts: ArtifactsGallery.preload, speech: SpeechView.preload,
   brain: BrainWorkspace.preload, autopilot: AutopilotPage.preload, customize: CustomizePage.preload,
   projects: ProjectsPage.preload,
 };
@@ -1335,6 +1336,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   const [theme, setThemeS] = useState("light");
   const [banner, setBanner] = useState(true);
   const [tab, setTab] = useState(0);
+  const startTpl = (k: TplKey) => { setTplMode(k); setView("new"); };
   const [tplMode, setTplMode] = useState<TplKey | null>(null);
   const [toast, setToast] = useState<ToastMsg>({ text: "", ms: 0, n: 0 });
   const [model, setModel] = useState("");
@@ -3383,16 +3385,19 @@ export default function Home({ boot }: { boot?: BootData | null }) {
           <div className="page ds-page ds-art"><div className="page-in">
             <header className="ds-head">
               <div className="ds-head-t"><h1>Artifacts</h1><p>Tài liệu, trang trình bày, thiết kế và ứng dụng bạn làm cùng Synchro.</p></div>
-              <label className="ds-search"><I.Search size={16} /><input placeholder="Tìm artifact" value={artQ} onChange={(e) => setArtQ(e.target.value)} />{artQ && <button className="ds-clear" aria-label="Xóa" onClick={() => setArtQ("")}><I.X size={14} /></button>}</label>
+              <div className="ds-acts"><CreateMenu items={TPLS} onCreate={startTpl} /></div>
             </header>
-            <Studio items={TPLS.map((t) => ({ k: t.k, name: t.name, desc: t.desc, lib: studios[STUDIO_OF[t.k]] ?? null }))} onCreate={(k) => { setTplMode(k); setView("new"); }} />
             <div className="ds-bar">
               <div className="ds-seg" role="tablist">
-                {["Tất cả", "Ứng dụng"].map((t, i) => <button key={t} role="tab" aria-selected={tab === i}
-                  className={tab === i ? "on" : ""} onClick={() => setTab(i)}>{t}</button>)}
+                {[trc("Của bạn", "trang Artifacts"), trc("Đã xuất bản", "trang Artifacts")].map((t, i) => <button key={t} role="tab"
+                  aria-selected={tab === i} className={tab === i ? "on" : ""} onClick={() => setTab(i)}>{t}</button>)}
+              </div>
+              <div className="ds-acts">
+                <label className="ds-search"><I.Search size={16} /><input placeholder="Tìm artifact" value={artQ} onChange={(e) => setArtQ(e.target.value)} />{artQ && <button className="ds-clear" aria-label="Xóa" onClick={() => setArtQ("")}><I.X size={14} /></button>}</label>
               </div>
             </div>
             {tab === 1 ? <AppsGallery q={artQ} say={say} /> : <ArtifactsGallery q={artQ} ai={caps.ai}
+              empty={<Studio items={TPLS} onCreate={startTpl} />}
               say={say} refreshKey={artRefresh}
               onOpenChat={(conv) => { const c = chatsRef.current.find((x) => String(x.id) === conv); if (!c) return false; setCur(c.id); setView("chat"); return true; }} />}
           </div></div>

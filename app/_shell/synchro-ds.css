@@ -614,6 +614,14 @@ html body .ds-page>.page-in>:nth-child(3){animation-delay:.1s}
 html body .ds-page>.page-in>:nth-child(n+4){animation-delay:.15s}
 
 /* ---------------------------------------------------------------- Artifacts: sân khấu Tạo mới */
+.art-new{position:relative}
+.art-new .menu{top:42px;right:0;width:220px}
+@media (max-width:640px){
+  .art-new .menu{left:0;right:auto}
+  .ds-art .ds-bar{flex-wrap:wrap}
+  .ds-art .ds-bar>*{flex:1 1 100%}
+  html body .ds-art .ds-bar .ds-search{flex:1;width:100%;max-width:none}
+}
 /* Phần còn lại của sân khấu (danh sách, cảnh, giá) nạp cùng ui/studio.tsx, ở ui/styles/skills.css. Ở đây chỉ còn tấm
    nền và khung chờ: khung chờ hiện trước khi mã của sân khấu tải xong. */
 /* section.st, không phải .st: tên lớp ngắn này còn là nhãn mục ở Kho kỹ năng (.pl-b.st); trước đây nhãn đó bị thêm lề dưới 32px và lệch dòng. */
