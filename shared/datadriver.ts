@@ -230,8 +230,10 @@ async function main() {
     };
     if (q.op === "query") {
       const sql = q.sql.trim().replace(/;\s*$/, ""), skip = q.offset || 0, want = skip + q.limit + 1;
-      // Chú thích có dấu ! vẫn được MySQL chạy như lệnh, nên từ chối cả câu; chú thích thường thì bỏ rồi mới xét.
-      if (/\/\*M?!/i.test(sql) || /\binto\s+(?:out|dump)file\b/i.test(sql.replace(/\/\*[^]*?\*\//g, " "))) {
+      // Chú thích có dấu ! vẫn được MySQL chạy như lệnh, nên từ chối cả câu. Ghi ra tệp thì xét cả câu nguyên văn lẫn
+      // câu đã bỏ chú thích: dấu mở chú thích nằm trong chuỗi '/*' giấu được phần sau nó.
+      const file = /\binto\s+(?:out|dump)file\b/i;
+      if (/\/\*M?!/i.test(sql) || file.test(sql) || file.test(sql.replace(/\/\*[^]*?\*\//g, " "))) {
         throw new Bad("denied");
       }
       let r;

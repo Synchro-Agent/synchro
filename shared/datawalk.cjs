@@ -45,9 +45,18 @@ function isSqlite(f) {
 
 const KIND = { "postgres:": "postgres", "postgresql:": "postgres", "mysql:": "mysql", "mariadb:": "mysql" };
 const PORT = { postgres: 5432, mysql: 3306 };
+// Mật khẩu viết nguyên dấu @ / # ? làm địa chỉ bị cắt sai chỗ: một khúc mật khẩu rơi vào tên máy hay tên cơ sở dữ liệu,
+// là những thứ được hiện ra. Mã hóa lại phần trước dấu @ cuối cùng rồi mới đọc.
+function parseUrl(v) {
+  const read = (s) => { try { return new URL(s); } catch { return null; } }; // không phải địa chỉ.
+  const u = read(v);
+  if (u && !/@/.test(u.pathname + u.hash) && !/^[^=]*@/.test(u.search)) return u;
+  const m = /^([a-z][a-z0-9+.-]*:\/\/)([^:@/?#]*):(.*)@((?:[\w.-]+|\[[\da-f:]+\])(?::\d+)?(?:[/?].*)?)$/i.exec(v);
+  return m ? read(m[1] + m[2] + ":" + encodeURIComponent(m[3]).replace(/%25(?=[\da-f]{2})/gi, "%") + "@" + m[4]) : null;
+}
 function fromUrl(v) {
-  let u;
-  try { u = new URL(v); } catch { return null; } // không phải địa chỉ.
+  const u = parseUrl(v);
+  if (!u) return null;
   const kind = KIND[u.protocol];
   if (!kind || !u.hostname) return null;
   const dec = (s) => { try { return decodeURIComponent(s); } catch { return s; } }; // dấu % lẻ trong mật khẩu.

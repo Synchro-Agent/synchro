@@ -5,6 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { createHash } from "node:crypto";
+import { createRequire } from "node:module";
 import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { loadTs } from "../lib/ts.mjs";
@@ -282,9 +283,33 @@ ok(sqls(r).some((s) => s.startsWith("SELECT `id`, `name`, `org` FROM `users` WHE
   "MySQL: tên bao bằng dấu của nó", sqls(r));
 r = db(MY, { op: "query", sql: "SELECT 1 INTO OUTFILE '/tmp/x'" });
 ok(r.error === "denied" && !sqls(r).some((s) => /outfile/i.test(s)), "INTO OUTFILE không được gửi đi", r);
+r = db(MY, { op: "query", sql: "SELECT '/*' INTO OUTFILE '/tmp/x' LINES TERMINATED BY '*/'" });
+ok(r.error === "denied" && !sqls(r).some((s) => /outfile/i.test(s)), "dấu chú thích trong chuỗi không giấu được nó", r);
 r = db(MY, { op: "query", sql: "SELECT * FROM users", limit: 1 });
 ok(r.rows.length === 1 && r.more && r.log.some((l) => l.destroy),
   "MySQL: đủ dòng thì cắt kết nối, không đọc hết bảng", r);
+
+console.log("6b. Mật khẩu viết nguyên dấu lạ trong địa chỉ");
+{
+  const Q = path.join(ROOT, "mat-khau-la"), at = { cwd: Q, encoding: "utf8" };
+  fs.mkdirSync(Q);
+  const urls = ["p@ss/w0rdXYZ", "99/w0rdXYZ", "p#w0rdXYZ", "p?w0rdXYZ", "12?w0rdXYZ", "a%2Fw0rdXYZ"];
+  fs.writeFileSync(path.join(Q, ".env"), urls
+    .map((p, i) => `U${i}=postgres://an:${p}@db${i}.example.com/kho${i}`).join("\n")
+    + "\nU9=postgres://db9.example.com/kho9?mail=a@b.c\n");
+  const list = spawnSync("node", ["-e", FIND, "data-run"], at).stdout;
+  const got = JSON.parse(list).conns;
+  const right = (i) => got.find((c) => c.id === `.env#U${i}` && c.host === `db${i}.example.com` && c.db === `kho${i}`);
+  ok(urls.every((_, i) => right(i))
+    && got.find((c) => c.id === ".env#U9")?.host === "db9.example.com", "máy và tên cơ sở dữ liệu đọc đúng", got);
+  ok(!/w0rd|ss\/|XYZ/.test(list), "không khúc mật khẩu nào rơi vào danh sách", list);
+  const box = { exports: {} };
+  new Function("module", "exports", "require", "process", FIND)(box, box.exports, createRequire(import.meta.url),
+    { argv: [] });
+  const pass = (id) => box.exports.connOf(Q, id).pass;
+  ok(pass(".env#U0") === "p@ss/w0rdXYZ" && pass(".env#U5") === "a/w0rdXYZ",
+    "mật khẩu vẫn đọc đúng để mở kết nối");
+}
 
 console.log("7. Câu nhắc, CSV");
 ok(["SELECT 1", "with a as (select 1) select * from a", "EXPLAIN SELECT 1", "show tables", "-- ghi chú\nselect 1",
@@ -294,6 +319,21 @@ ok(["INSERT INTO a VALUES(1)", "drop table a", "WITH a AS (SELECT 1) DELETE FROM
   "/* select */ update a set b=1",
   "SELECT 1 INTO OUTFILE 'x'", "COPY a TO '/tmp/x'", "CALL f()", "DO $$ $$"].every((s) => !T.readsOnly(s)),
     "câu ghi bị nhắc sớm");
+for (const s of [
+  "SELECT '/*', lo_export(1, '/tmp/x'), '*/'", "SELECT '--', lo_export(1, '/tmp/x')",
+  "SELECT 1 # lo_export(1, '/tmp/x')",
+  "SELECT E'\\'', lo_export(1, '/tmp/x'), ''", "SELECT $$'$$, lo_export(1, '/tmp/x'), $$'$$",
+  "SELECT \"lo_export\"/**/(1, '/tmp/x')", "SELECT '/*' INTO OUTFILE '/tmp/p' LINES TERMINATED BY '*/'",
+  "SELECT 1--1 INTO OUTFILE '/tmp/p'", "SELECT 'a\\'', 'b' INTO/**/OUTFILE '/tmp/p'",
+  "SELECT \"'\", 1 INTO DUMPFILE '/tmp/p' -- '", "SELECT query_to_xml('select lo_export(1,''/x'')', true, true, '')",
+  "SELECT * FROM crosstab('select 1')", "SELECT ts_stat('select dblink_exec(1)')", "SELECT load_file('/etc/passwd')",
+  "SELECT pg_notify('a', 'b')", "SELECT http_post('http://a.example', 'x', 'y')",
+  "SELECT /* /* */ lo_export(1,'x') -- */",
+]) ok(!T.readsOnly(s), `hàm ghi ra ngoài giấu sau nháy hay chú thích: ${s}`);
+ok(["SELECT 'into outfile' AS a", "# ghi chú\nSELECT 1", "SELECT \"it's\" AS a", "SELECT '#', \"b\" FROM t -- xong",
+  "SELECT note FROM t WHERE note = 'gọi lo_export(1)'", "SELECT data #> '{a,b}' FROM t", "SELECT lo_get(5)",
+  "SELECT '/* không phải chú thích' FROM t", "SELECT $1$ FROM t"].every((s) => T.readsOnly(s)
+    || !console.log("   bị từ chối oan:", s)), "chữ trong nháy vẫn là dữ liệu, chú thích của mỗi loại đều nhận");
 ok(C.csvRow(["=1+1", "+a", "-b", "@c", -5, 'a"b', "x,y", null,
   { blob: 3 }]) === `'=1+1,'+a,'-b,'@c,-5,"a""b","x,y",,[3 byte]\r\n`,
   "CSV: chữ giống công thức được vô hiệu, số âm giữ nguyên", C.csvRow(["=1+1", -5]));

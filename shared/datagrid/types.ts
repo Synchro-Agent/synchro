@@ -50,24 +50,74 @@ export const dataError = (code: string, detail = "") => {
 // Chú thích mà MySQL, MariaDB vẫn chạy như lệnh: /*! … */ và /*M! … */. Tên viết bằng mã U&"…" của Postgres
 // giấu được tên hàm khỏi danh sách dưới đây.
 const HIDDEN = /\/\*M?!|\bu&"/i;
-// Hàm của Postgres có tác dụng ra ngoài giao dịch chỉ đọc: ghi tệp trên máy chủ, mở kết nối khác, cắt phiên khác.
-const REACH = new RegExp("\\b(?:lo_export|lo_import|dblink\\w*|pg_(?:terminate|cancel)_backend|pg_reload_conf"
-  + "|pg_rotate_logfile|pg_promote|pg_switch_wal|pg_create_\\w+|pg_file_\\w+|pg_read_\\w*file|pg_ls_\\w+)\\s*\\(", "i");
+// Hàm có tác dụng ra ngoài giao dịch chỉ đọc: ghi hay đọc tệp trên máy chủ, mở kết nối khác, cắt phiên khác, gửi đi,
+// đổi thiết lập. Kèm hàm nhận cả câu SQL trong chuỗi: chúng chạy được các hàm còn lại mà tên chỉ nằm trong dấu nháy.
+const REACH = new RegExp("\\b(?:lo_(?!get\\b)\\w+|dblink\\w*|pg_(?:terminate|cancel)_backend|pg_reload_conf"
+  + "|pg_rotate_logfile|pg_promote|pg_switch_wal|pg_create_\\w+|pg_file_\\w+|pg_read_\\w*file|pg_ls_\\w+|pg_stat_file"
+  + "|pg_stat_\\w*reset\\w*|pg_logical_\\w+|pg_replication_\\w+|pg_drop_\\w+|pg_copy_\\w+|pg_wal_replay_\\w+"
+  + "|pg_import_\\w+|pg_notify|set_config|query_to_xml\\w*|cursor_to_xml\\w*|ts_stat|ts_rewrite|crosstab\\w*"
+  + "|connectby|xpath_table|http|http_\\w+|query_export_to_s3|table_import_from_s3|load_file|sys_(?:exec|eval))\\s*\\(",
+  "i");
+// Cùng một câu, mỗi cơ sở dữ liệu thấy chuỗi và chú thích ở chỗ khác nhau: # là chú thích của MySQL mà là phép tính của
+// Postgres, "…" là tên hay là chuỗi, \' có khi không đóng chuỗi. Câu chỉ được nhận khi đọc theo cách nào cũng sạch.
+type Dialect = { hash: boolean; slash: boolean; text: boolean; nest: boolean; money: boolean };
+const PG = { hash: false, text: false, money: true }, MY = { hash: true, nest: false, money: false };
+const DIALECTS: Dialect[] = [
+  { ...PG, slash: false, nest: true }, { ...PG, slash: true, nest: true },
+  { ...PG, slash: false, nest: false, money: false },
+  { ...MY, slash: true, text: true }, { ...MY, slash: true, text: false },
+  { ...MY, slash: false, text: true }, { ...MY, slash: false, text: false },
+];
+/** Bỏ chú thích và chữ trong chuỗi, giữ tên (không kèm dấu bao) và từ khóa. */
+function bareSql(s: string, d: Dialect): string {
+  let out = "", i = 0;
+  while (i < s.length) {
+    const c = s[i], two = s.slice(i, i + 2);
+    // MySQL chỉ coi -- là chú thích khi có khoảng trắng theo sau.
+    if ((two === "--" && (!d.hash || /^(?:\s|$)/.test(s.slice(i + 2, i + 3)))) || (d.hash && c === "#")) {
+      const end = s.indexOf("\n", i);
+      i = end < 0 ? s.length : end;
+      out += " ";
+    } else if (two === "/*") {
+      let deep = 1;
+      for (i += 2; i < s.length && deep; i++) {
+        const at = s.slice(i, i + 2);
+        if (at === "*/") { deep--; i++; } else if (d.nest && at === "/*") { deep++; i++; }
+      }
+      out += " ";
+    } else if (c === "'" || c === "\"" || c === "`") {
+      const str = c === "'" || (c === "\"" && d.text);
+      // E'…' của Postgres luôn hiểu gạch chéo ngược.
+      const esc = str && (d.slash || (c === "'" && /(?:^|[^\w$])e$/i.test(s.slice(Math.max(0, i - 2), i))));
+      const from = ++i;
+      while (i < s.length && (s[i] !== c || s[i + 1] === c)) i += s[i] === c || (esc && s[i] === "\\") ? 2 : 1;
+      out += str ? "''" : s.slice(from, i);
+      i++;
+    } else {
+      const tag = d.money && c === "$" && !/[\w$]/.test(s[i - 1] ?? "")
+        ? /^\$(?:[A-Za-z_]\w*)?\$/.exec(s.slice(i, i + 70)) : null;
+      if (!tag) { out += c; i++; continue; }
+      const end = s.indexOf(tag[0], i + tag[0].length);
+      i = end < 0 ? s.length : end + tag[0].length;
+      out += "''";
+    }
+  }
+  return out.trim();
+}
 /** Lỗi đọc dữ liệu đi từ nơi đọc tới lưới: mã và phần chi tiết của cơ sở dữ liệu, chữ do lưới dịch. */
 export class DataFail extends Error {
   constructor(public code: string, public detail = "") {
     super(dataError(code, detail));
   }
 }
-/** Báo sớm khi câu tự viết không phải câu đọc. Chỉ để có lời nhắc tốt: lớp chặn thật nằm ở phía cơ sở dữ liệu. */
+/** Câu tự viết có phải câu đọc không. Việc ghi bảng do giao dịch chỉ đọc chặn; ghi tệp trên máy chủ và gọi ra ngoài thì
+ *  giao dịch đó không chặn, nên phải dừng ở đây. */
 export function readsOnly(sql: string): boolean {
   if (HIDDEN.test(sql)) return false;
-  const s = sql.replace(/\/\*[\s\S]*?\*\/|--[^\n]*|#[^\n]*/g, " ").trim();
-  if (!/^(?:select|with|explain|show|describe|desc|values|table)\b/i.test(s)) return false;
-  // Chữ trong nháy là dữ liệu, không phải lệnh.
-  const bare = s.replace(/'[^']*'/g, "''");
-  return !/\binto\s+(?:out|dump)file\b/i.test(bare) && !REACH.test(bare.replace(/"/g, ""))
-    && (!/^with\b/i.test(s) || !/\b(?:insert\s+into|update\s+\S+\s+set|delete\s+from)\b/i.test(bare));
+  const views = DIALECTS.map((d) => bareSql(sql, d));
+  return views.some((s) => /^(?:select|with|explain|show|describe|desc|values|table)\b/i.test(s))
+    && views.every((s) => !/\binto\s+(?:out|dump)file\b/i.test(s) && !REACH.test(s)
+      && (!/^with\b/i.test(s) || !/\b(?:insert\s+into|update\s+\S+\s+set|delete\s+from)\b/i.test(s)));
 }
 /** Cột có tên như thể giữ bí mật: hiện chấm cho tới khi bấm. */
 export const secretColumn = (name: string) =>
