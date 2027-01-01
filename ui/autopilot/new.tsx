@@ -71,7 +71,6 @@ function useNew({ say, onMade }: NewProps) {
   const save = async (run: boolean) => {
     if (!now || busy) return;
     const { d } = now;
-    if (lacksTime(d)) { say(tr("Hãy chọn ngày và giờ chạy.")); return; }
     setBusy(run ? "run" : "save");
     try {
       const { task } = await api<{ task: Task }>("POST", "/api/tasks", draftBody(d));
@@ -135,20 +134,33 @@ function Writer({ s, focus }: { s: State; focus?: boolean }) {
 function PlanPane({ s, now, say, onClose }: { s: State; now: Doing; say: NewProps["say"]; onClose?: () => void }) {
   const [open, setOpen] = useState<Part | null>(now.d.title && now.d.prompt ? null : "prompt");
   const { d } = now, set = (x: Partial<JobDraft>) => s.setNow({ ...now, kept: false, d: { ...d, ...x } });
-  const lack = !d.title.trim() || !d.prompt.trim(), off = !!s.busy || lack;
+  const off = !!s.busy, [asked, setAsked] = useState(false);
+  const miss = !d.title.trim() ? "Hãy đặt tên cho việc." : !d.prompt.trim() ? "Hãy viết việc cần làm."
+    : lacksTime(d) ? "Hãy chọn ngày và giờ chạy." : "";
+  // Thiếu gì thì bấm vẫn được: dòng dưới tên việc nói thiếu gì và con trỏ tới đúng ô, thay vì để nút xám không rõ vì
+  // sao. Không dùng thông báo nổi: trên điện thoại nó che đúng ô tên việc.
+  const make = (run: boolean, at: HTMLElement) => {
+    if (!miss) { void s.save(run); return; }
+    setAsked(true);
+    const pane = at.closest(".au-pane"), to = (q: string) => pane?.querySelector<HTMLElement>(q)?.focus();
+    if (!d.title.trim()) { to(".auj-ttl"); return; }
+    setOpen(d.prompt.trim() ? "when" : "prompt");
+    // Ô của mục vừa mở chỉ có sau lần vẽ kế tiếp.
+    requestAnimationFrame(() => to(".auj-row.open :is(textarea,input)"));
+  };
   const again = d.kind !== "once" && d.kind !== "at";
   return <Pane onClose={onClose}
     title={<Title value={d.title} onChange={(title) => set({ title })} placeholder={tr("Việc chưa đặt tên")} />}
-    meta={tr(now.guess
+    meta={asked && miss ? <span role="alert">{tr(miss)}</span> : tr(now.guess
       ? "Chưa model nào trả lời. Lịch này là phỏng đoán từ câu bạn viết, xem lại trước khi tạo."
       : !now.notes ? "Điền việc cần làm và lịch chạy, rồi tạo."
         : "Chưa chạy gì cả. Chỗ nào chưa đúng ý, bấm vào để sửa.")}
     foot={<>
       <button type="button" className="btn dark" disabled={off} aria-busy={s.busy === "save"}
-        onClick={() => void s.save(false)}>{s.busy === "save" && <Spinner className="art-spin sm" />}
+        onClick={(e) => make(false, e.currentTarget)}>{s.busy === "save" && <Spinner className="art-spin sm" />}
         {d.kind === "once" ? tr("Chạy ngay") : d.kind === "at" ? trc("Hẹn giờ", "autopilot") : tr("Lên lịch")}</button>
       {again && <button type="button" className="btn" disabled={off} aria-busy={s.busy === "run"}
-        onClick={() => void s.save(true)}>
+        onClick={(e) => make(true, e.currentTarget)}>
         {s.busy === "run" ? <Spinner className="art-spin sm" /> : <I.Play size={14} />}{tr("Tạo và chạy thử")}</button>}
       <span className="au-gap" />
       <button type="button" className="btn ghost" disabled={!!s.busy} onClick={s.drop}>
@@ -156,7 +168,8 @@ function PlanPane({ s, now, say, onClose }: { s: State; now: Doing; say: NewProp
     </>}>
     {now.kept && <p className="auj-kept">{tr("Đã mở lại phần bạn đang gõ dở.")}{" "}
       <button type="button" className="auj-lk" onClick={s.drop}>{tr("Bỏ phần này")}</button></p>}
-    <Week schedule={draftSchedule(d)} />
+    {/* Bảng tuần của việc chưa có ngày cũng chỉ là câu nhắc chọn ngày: không nói hai lần. */}
+    {!(asked && miss && d.title.trim() && d.prompt.trim()) && <Week schedule={draftSchedule(d)} />}
     <Sheet d={d} set={set} open={open} onOpen={setOpen} plan={now.notes} say={say} />
   </Pane>;
 }

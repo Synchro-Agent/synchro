@@ -2,7 +2,7 @@
 // Một lần chạy đã xong: kết luận, chữ và sản phẩm, đã dùng gì, hỏi tiếp.
 import { useState } from "react";
 import { canRunAgain, isExpired } from "../../shared/taskerr";
-import { afterLine } from "../../shared/apline";
+import { afterLine, leadEnd } from "../../shared/apline";
 import { tf, tr, trc } from "../i18n";
 import * as I from "../icons";
 import { lazyView } from "../lazy";
@@ -47,10 +47,14 @@ function OldPane({ x, task, runs, go, menu, pos, onClose, onRetry }: RunPaneProp
 
 function DonePane({ x, task, runs, asks, say, go, reload, menu, pos, onClose, onRetry, onChat }: RunPaneProps) {
   const events = useRunLog(x, reload), orch = useRunOrch(x, events), [log, setLog] = useState(false);
+  const [told, setTold] = useState(false);
   const stopped = x.status === "stopped", took = x.end ? dur(x.end - x.at) : "";
+  // Có CLI chỉ trả một khối chữ, lời model kể từng bước đứng trước kết quả (shared/apline.ts): xếp lời kể xuống dưới,
+  // mở ra là đọc được, để khung đọc bắt đầu bằng kết quả. Kết quả lưu từ trước cũng vậy.
+  const cut = leadEnd(x.text), lead = x.text.slice(0, cut), main = x.text.slice(cut);
   // Tiêu đề là câu đầu của kết quả, nên chữ bên dưới bắt đầu từ sau câu đó.
   const title = x.line || (stopped ? tr("Bạn đã dừng việc này, phần đã làm vẫn còn.") : trc("Đã xong", "autopilot"));
-  const body = x.line ? afterLine(x.text, x.line) : x.text;
+  const body = x.line ? afterLine(main, x.line) : main;
   return <Pane onClose={onClose} over={<JobLink task={task} title={x.title} go={go} />} title={title}
     acts={<>{pos}{menu}</>}
     meta={[`${dayName(x.at)} ${hm(x.at)}`, took && tf(stopped ? "bạn đã dừng sau {t}" : "xong sau {t}", { t: took }),
@@ -69,6 +73,11 @@ function DonePane({ x, task, runs, asks, say, go, reload, menu, pos, onClose, on
     {stopped && x.line && <p className="auj-note">{tr("Bạn đã dừng việc này, phần đã làm vẫn còn.")}</p>}
     {body.trim() && <ResultText run={x.run} text={body} say={say} onArt={onChat} />}
     {orch && <OrchestraCard s={orch} live={false} />}
+    {lead && <section className={`auj-trust${told ? " open" : ""}`}>
+      <button type="button" aria-expanded={told} onClick={() => setTold(!told)}>
+        <span className="auj-tt">{tr("Các bước đã làm")}</span><I.Chevron size={14} /></button>
+      {told && <div className="auj-told"><ResultText run={x.run} text={lead} say={say} onArt={onChat} /></div>}
+    </section>}
     <Trust used={x.used} steps={stepsOf(events)} open={log} onOpen={() => setLog(!log)} />
   </Pane>;
 }

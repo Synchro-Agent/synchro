@@ -555,12 +555,13 @@ try {
       && e.getClientRects().length).flatMap((e) => [...[...e.childNodes].filter((x) => x.nodeType === 3)
         .map((x) => x.data), ...["aria-label", "title", "placeholder"].map((a) => e.getAttribute(a) ?? "")])
       .filter((x) => ${VI}.test(x))`;
-    const NAMES = /Mai Anh|Hoàng Nam|Út Miền Tây|Bác Sáu|Khớp môi|Nhận biết giọng AI/g;
+    const NAMES = /Thu Hà|Minh Quân|Mai Anh|Hoàng Nam|Út Miền Tây|Bác Sáu|Khớp môi|Nhận biết giọng AI/g;
     for (const [w, h] of [[1440, 900], [1024, 768], [390, 844]]) {
       lab.reset(); await t.size(w, h, w < 500);
       await tts([...READS(), ...state.items], { lang: "en" });
       const seen = [...await t.ev(left), ...await t.ev(LAYOUT)];
-      for (const [tool, sub] of [["studio", "podcast"], ["studio", "book"], ["native", ""]]) {
+      for (const [tool, sub] of [["studio", "podcast"], ["studio", "book"], ["native", ""], ["voices", "mine"],
+        ["changes", ""]]) {
         await lab.open(tool, sub, { lang: "en" });
         seen.push(...await t.ev(left), ...await t.ev(LAYOUT));
       }

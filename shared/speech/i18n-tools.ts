@@ -290,6 +290,8 @@ export const TOOLS_VI2EN: Record<string, string> = {
   "Đã lưu giọng “{name}”": "Voice “{name}” saved", "Đã đọc xong, có thay đổi mới": "Checked; there are changes",
   "Đã đổi người dùng giọng này": "Changed who can use this voice", "đã trở lại": "back",
   "gói không có tệp âm thanh nào": "there is no audio file in it",
-  "Miền Trung": "Central", "Úc ‹Speech›": "Australian", "Ấn Độ ‹Speech›": "Indian", "dữ liệu thô": "raw",
+  "Miền Trung": "Central",
+  "Miền Bắc ‹Speech›": "Northern", "Miền Nam ‹Speech›": "Southern", "Miền Trung ‹Speech›": "Central",
+  "Mỹ ‹Speech›": "American", "Anh ‹Speech›": "British", "Úc ‹Speech›": "Australian", "Ấn Độ ‹Speech›": "Indian", "dữ liệu thô": "raw",
   "cho điện thoại": "phone",
 };

@@ -174,7 +174,9 @@ part("1. Hẹn một lần mà để trống ngày", async () => {
   await t.until(`!!${day}`, 5000);
   await fill(day, "");
   await click(foot("Hẹn giờ"), "Hẹn giờ");
-  ok(await said(/Hãy chọn ngày và giờ chạy/), "nhắc chọn ngày và giờ chạy", await lastSay());
+  // Câu nhắc đứng ngay dưới tên việc, không phải thông báo nổi.
+  const ask = `${READ}.querySelector(".au-meta [role=alert]")?.textContent ?? ""`;
+  ok(await t.until(`/Hãy chọn ngày và giờ chạy/.test(${ask})`, 5000), "nhắc chọn ngày và giờ chạy", await t.ev(ask));
   await sleep(300);
   ok(!posts("/api/tasks").length && (await t.ev(`!!${day}`)), "không gửi việc nào lên máy chủ, tờ việc vẫn mở",
     posts("/api/tasks"));

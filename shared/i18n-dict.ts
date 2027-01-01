@@ -1672,7 +1672,8 @@ addNew(VI2EN, {
     "This cron expression has no run in the next 18 months.",
   "Giờ hẹn đã qua. Hãy chọn một thời điểm trong tương lai, hoặc chọn \"Một lần, chạy ngay\".":
     "That time has already passed. Pick a time in the future, or choose \"Once, run now\".",
-  "Nhật ký": "Log", "Ẩn nhật ký": "Hide log", "Lỗi:": "Error:",
+  "Nhật ký": "Log", "Ẩn nhật ký": "Hide log", "Các bước đã làm": "Steps taken",
+  "Hãy đặt tên cho việc.": "Give the job a name.", "Hãy viết việc cần làm.": "Write what needs doing.", "Lỗi:": "Error:",
   "Đã tạo, Synchro chạy trong vòng một phút": "Created, Synchro will run it within a minute",
   "Đã tạo và đang chạy thử, kết quả vào Autopilot":
     "Created and running a test now, the result will arrive in Autopilot",
