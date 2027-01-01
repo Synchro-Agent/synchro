@@ -85,7 +85,11 @@ export const Sidebar = memo(function Sidebar({ view, cur, curProj, approvalChat,
   const { setChats, setCur, togglePin, setChatTags, archiveChats } = useChatStore.getState();
   const { chatMenu, pickTag, pickProj, renaming, tagFilter } = useSideUi();
   const { setChatMenu, setPickTag, setPickProj, setRenaming, setTitleMenu, setTagFilter } = useSideUi.getState();
+  // Chỉ ghi lựa chọn của người dùng: true là đã gập, false là đã mở. Chưa chọn thì dự án gập, trừ khi đang ở trong nó,
+  // để dự án ghim (dự án mới nào cũng ghim) không đẩy các đoạn chat gần đây xuống khuất.
   const [pjClosed, setPjClosed] = usePref<Record<number, boolean>>("pjClosed", {});
+  const inProj = view === "project" ? curProj : view === "chat" ? all.find((c) => c.id === cur)?.project : undefined;
+  const pjOpen = (id: number) => (id in pjClosed ? !pjClosed[id] : id === inProj);
   // Menu ⋮ (và khung Gắn thẻ thay vào chỗ nó) của hàng gần đáy danh sách mở lên trên: mở xuống thì bị đáy vùng cuộn cắt
   // và nằm dưới hàng tài khoản. Đo lúc bấm, khung Gắn thẻ cao nhất khoảng 300px.
   const [menuUp, setMenuUp] = useState(false);
@@ -155,6 +159,8 @@ export const Sidebar = memo(function Sidebar({ view, cur, curProj, approvalChat,
   const rowStyle = () => ({ "--i": order++ }) as React.CSSProperties;
 
   const tagsAll = useMemo(() => allTags(visible), [visible]);
+  // Kết quả Autopilot đã có nhóm riêng: không thêm một lối nữa ở hàng thẻ.
+  const chips = tagsAll.filter((t) => tagKey(t.tag) !== tagKey(AUTOPILOT_TAG));
   // Thẻ đang lọc không còn đoạn chat nào (vừa gỡ thẻ cuối): thôi lọc.
   const tagOn = tagFilter && tagsAll.some((t) => tagKey(t.tag) === tagKey(tagFilter)) ? tagFilter : null;
   // Chọn hàng loạt ở thanh bên: ghim, đưa vào dự án, xóa nhiều đoạn chat cùng lúc.
@@ -178,7 +184,8 @@ export const Sidebar = memo(function Sidebar({ view, cur, curProj, approvalChat,
     const at = (l: SideChat[], per = 20) => Math.floor(Math.max(0, l.findIndex((y) => y.id === c.id)) / per) + 1;
     if (c.archived) { sb.exit(); setArchOpen(true); pgArch.setPage(at(archived)); }
     else if (c.project !== undefined && pinPj.has(c.project)) {
-      setPinOpen(true); setPjClosed({ ...pjClosed, [c.project]: false });
+      setPinOpen(true);
+      if (!pjOpen(c.project)) setPjClosed({ ...pjClosed, [c.project]: false });
     } else if (c.pinned) setPinOpen(true);
     else if (isResult(c)) { setMadeOpen(true); pgMade.setPage(at(made, MADE)); }
     else { setRecentOpen(true); pgRest.setPage(at(rest)); }
@@ -278,7 +285,7 @@ export const Sidebar = memo(function Sidebar({ view, cur, curProj, approvalChat,
   const nested = (c: SideChat) => c.project !== undefined && pjIds.has(c.project);
   const projRow = (p: Project) => {
     const kids = visible.filter((c) => c.project === p.id);
-    const open = !pjClosed[p.id];
+    const open = pjOpen(p.id);
     return (
       <div key={p.id}>
         <div className="chat-wrap" style={rowStyle()} ref={sideProj === p.id ? sideRef : undefined}>
@@ -305,7 +312,7 @@ export const Sidebar = memo(function Sidebar({ view, cur, curProj, approvalChat,
       const hit = visible.filter((c) => hasTag(c.tags, tagOn));
       return (
         <div className={`chat-scroll${rowsIn ? " rows-in" : ""}`}>
-          <TagFilter all={tagsAll} cur={tagOn} onPick={setTagFilter} />
+          <TagFilter all={chips} cur={tagOn} onPick={setTagFilter} />
           <div className="section-label tag-sec"><span><span aria-hidden>#</span><span data-notr>{tagOn}</span> · {hit.length}</span><button className="icon-btn" onClick={() => setTagFilter(null)} aria-label="Bỏ lọc theo thẻ" data-tip="Bỏ lọc theo thẻ"><I.X size={14} /></button></div>
           <div className="chat-list">{hit.map(row)}</div>
         </div>
@@ -313,15 +320,6 @@ export const Sidebar = memo(function Sidebar({ view, cur, curProj, approvalChat,
     }
     return (
       <div className={`chat-scroll${rowsIn ? " rows-in" : ""}`}>
-        <TagFilter all={tagsAll} cur={null} onPick={setTagFilter} />
-        {(pinned.length > 0 || pinProjs.length > 0) && (
-          <>
-            <SecHead open={pinOpen} toggle={() => setPinOpen(!pinOpen)} label="Đã ghim" />
-            <div className={`fold ${pinOpen ? "open" : ""}`}>
-              <div className="chat-list">{pinProjs.map(projRow)}{pinned.map(row)}</div>
-            </div>
-          </>
-        )}
         {made.length > 0 && (
           <>
             <SecHead open={madeOpen} toggle={() => setMadeOpen(!madeOpen)} label={tr("Kết quả Autopilot")} />
@@ -333,11 +331,21 @@ export const Sidebar = memo(function Sidebar({ view, cur, curProj, approvalChat,
             </div>
           </>
         )}
+        {(pinned.length > 0 || pinProjs.length > 0) && (
+          <>
+            <SecHead open={pinOpen} toggle={() => setPinOpen(!pinOpen)} label="Đã ghim" />
+            <div className={`fold ${pinOpen ? "open" : ""}`}>
+              <div className="chat-list">{pinProjs.map(projRow)}{pinned.map(row)}</div>
+            </div>
+          </>
+        )}
         <SecHead open={recentOpen} toggle={() => setRecentOpen(!recentOpen)} label="Đoạn chat và tác vụ"
           after={bulkBtn} />
         {/* Danh sách VÀ thanh phân trang nằm trong MỘT div là con duy nhất của .fold (như các khối .fold ở trên): .fold dùng grid-template-rows 0fr chỉ co được một hàng, để hai con thì khi gập, thanh phân trang "1-20/30" vẫn còn. */}
         <div className={`fold ${recentOpen ? "open" : ""}`}>
           <div>
+            {/* Thẻ lọc các đoạn chat nên đứng dưới nhãn của chúng. */}
+            <TagFilter all={chips} cur={null} onPick={setTagFilter} />
             <div className="chat-list">
               {/* Thiết bị mới: danh sách đang về từ máy chủ thì hiện dòng chờ đúng cỡ, chưa nói "chưa có" khi chưa biết. */}
               {rest.length === 0 && (noChats && listWait

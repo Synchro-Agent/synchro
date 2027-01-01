@@ -401,10 +401,10 @@ html body .sidebar .chat-wrap .dots{top:3px;right:4px;width:24px;height:24px;bor
 /* Thanh phân trang dưới danh sách: số trang thẳng cột chữ của hàng (cách mép tấm 28px), nút sau cùng thẳng mép phải
    hàng. */
 html body .sidebar .adm-pager.compact{margin:6px 8px 2px 18px}
-/* Hàng thẻ lọc: chip đầu tiên thẳng cột chữ của hàng (cách mép tấm 28px), chừa 4px cho vòng tiêu điểm. Hàng lọc danh
-   sách đoạn chat nên đứng gần danh sách hơn mục điều hướng: cách Kho kỹ năng 16px, nhãn nhóm ngay dưới chỉ cách 4px
-   (trước đây 8px trên, 27px dưới: trông như một phần của mục điều hướng). */
-html body .sidebar .tag-filter{margin:12px 8px 0 14px;padding:4px 4px 2px}
+/* Hàng thẻ lọc: chip đầu tiên thẳng cột chữ của hàng (cách mép tấm 28px), chừa 4px cho vòng tiêu điểm. Nằm dưới nhãn
+   Đoạn chat, ngay trên danh sách mà nó lọc; đang lọc thì lên đầu vùng cuộn, cách mục điều hướng 16px. */
+html body .sidebar .tag-filter{margin:0 8px 4px 14px;padding:4px 4px 2px}
+html body .sidebar .chat-scroll>.tag-filter{margin-top:12px}
 .sidebar .chat-scroll>.tag-filter+.section-label{margin-top:4px}
 /* Đáy tấm: tài khoản (menu mở lên trên) và tìm kiếm. */
 html body .sidebar .side-bottom{flex:none;height:52px;display:flex;align-items:center;gap:4px;padding:0 12px;

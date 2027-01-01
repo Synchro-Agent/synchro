@@ -1,6 +1,7 @@
 // Thứ tự các trang, trên trang chat thật (tests/lib/homepage.mjs), không cần máy chủ Next:
 // - Kho kỹ năng và Connectors là trang riêng; địa chỉ cũ của Cài đặt (#s=, ?settings=) vẫn mở đúng chỗ.
 // - Cài đặt: việc của mình trước, việc của quản trị viên thành nhóm riêng ở cuối; model và khóa chung gom một mục.
+// - Thanh bên: dự án ghim gập lại để thấy đoạn chat gần đây; thẻ lọc nằm dưới nhãn Đoạn chat.
 // Chạy tay: node tests/ui/site-order.mjs   SHOTS=<thư mục>: giữ ảnh.
 import { openHome } from "../lib/homepage.mjs";
 import { sleep } from "../lib/wait.mjs";
@@ -169,6 +170,72 @@ await part("2. Cài đặt: việc của mình trước, việc quản trị ri�
   ok(await t.until(`document.querySelector(".sy-sbody-h h2").innerText.trim() === "Model và khóa chung"`), "từ đó mở thẳng mục chung");
   await seek(t, "ElevenLabs");
   ok((await t.ev(NAV)).includes("Model và khóa chung"), "tìm ElevenLabs ra mục chung", await t.ev(NAV));
+});
+
+/** Đoạn chat và dự án có sẵn trên máy chủ. */
+const NOW = Date.now(), DAY = 864e5;
+const chat = (id, title, over = {}) => ({ id, title, named: true,
+  msgs: [{ role: "user", text: title, time: id }, { role: "ai", text: "Đây.", time: id }], ...over });
+const at = (n) => NOW - n * DAY;
+const P1 = at(20), P2 = at(21), IN_P1 = at(4);
+const CHATS = [chat(at(1), "Thực đơn tuần này", { tags: ["nhà"] }), chat(at(2), "Dịch thư mời họp", { tags: ["việc"] }),
+  chat(at(3), "Kế hoạch tháng Giêng", { pinned: true }), chat(IN_P1, "Bố cục trang bìa", { project: P1 }),
+  chat(at(5), "Chọn phông cho tựa", { project: P1 }), chat(at(6), "Lời giới thiệu", { project: P2 }),
+  chat(at(7), "Tin công nghệ sáng nay", { tags: ["Autopilot"] })];
+const PROJECTS = [
+  { id: P1, name: "Sách ảnh Hà Giang", desc: "Ảnh và chữ cho cuốn sách mùa xuân.", pinned: true, upd: at(1), ins: "Viết ngắn.",
+    mem: [{ id: 1, content: "Khổ sách 20 × 25 cm" }, { id: 2, content: "Giọng văn ấm, không khoa trương" }],
+    ctx: [{ id: 3, name: "Dàn ý.md", kind: "text", text: "Mở đầu\nMùa hoa", chars: 15, size: 15 }] },
+  { id: P2, name: "Trang giới thiệu quán", desc: "", pinned: true, upd: at(2) }];
+const seed = async () => {
+  const item = (kind, x) => ({ kind, id: String(x.id), upd: x.upd ?? x.id, data: JSON.stringify(x) });
+  const r = await fetch(`${S.base}/api/chats`, { method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ items: [...CHATS.map((c) => item("chat", c)), ...PROJECTS.map((p) => item("project", p))] }) });
+  ok((await r.json()).results.every((x) => x.ok), "dữ liệu thử vào được máy chủ");
+};
+await part("3. Thanh bên: đoạn chat gần đây không bị dự án ghim đẩy khuất", async (t) => {
+  account();
+  await seed();
+  await t.load();
+  const SEEN = `[...document.querySelectorAll(".sidebar .chat-scroll :is(.sec-btn, .tag-filter, .pj-row, .ct-t)")]
+    .filter((e) => !e.parentElement.closest(".fold:not(.open)"))
+    .map((e) => (e.matches(".sec-btn") ? "# " : e.matches(".tag-filter") ? "thẻ: " : "") + e.innerText.trim().replace(/\\s+/g, " "))`;
+  ok(await t.until(`(${SEEN}).includes("Thực đơn tuần này")`, 15000), "danh sách về đủ");
+  const want = ["# Kết quả Autopilot", "Tin công nghệ sáng nay", "# Đã ghim", "Sách ảnh Hà Giang", "Trang giới thiệu quán",
+    "Kế hoạch tháng Giêng", "# Đoạn chat và tác vụ", "thẻ: Tất cả # nhà 1 # việc 1", "Thực đơn tuần này", "Dịch thư mời họp"];
+  ok(same(await t.ev(SEEN), want), "đúng thứ tự, dự án gập, thẻ dưới nhãn Đoạn chat", await t.ev(SEEN));
+  const head = (name) => `[...document.querySelectorAll(".sidebar .chat-wrap")].find((e) => e.innerText.includes("${name}"))`;
+  const inside = (on) => t.until(`(${SEEN}).includes("Bố cục trang bìa") === ${on}`, 3000);
+  await t.click(`${head("Sách ảnh")}.querySelector(".pj-row")`);
+  ok(await inside(true), "vào dự án: đoạn chat của nó hiện ra");
+  await t.click(`document.querySelector(".sidebar .nav-new")`);
+  ok(await inside(false), "rời dự án: gập lại");
+  await t.load(`#c=${IN_P1}`);
+  ok(await inside(true), "đang mở một đoạn chat của dự án: dự án mở");
+  await t.click(`document.querySelector(".sidebar .nav-new")`);
+  await inside(false);
+  await t.click(`${head("Sách ảnh")}.querySelector(".pj-tg")`);
+  await t.load();
+  ok(await inside(true), "tự mở thì nhớ sau khi tải lại");
+  await t.click(`${head("Sách ảnh")}.querySelector(".pj-tg")`);
+  await t.click(`${head("Sách ảnh")}.querySelector(".pj-row")`);
+  await sleep(300);
+  ok(await inside(false), "tự gập thì giữ gập, kể cả khi vào dự án");
+  await t.click(`document.querySelector(".sidebar .nav-new")`);
+  await t.click(`[...document.querySelectorAll(".sidebar .tag-chip")].find((b) => b.innerText.includes("việc"))`);
+  ok(await t.until(`document.querySelectorAll(".sidebar .ct-t").length === 1`), "bấm thẻ: lọc đúng đoạn chat");
+  await t.click(`[...document.querySelectorAll(".sidebar .tag-chip")][0]`);
+  if (process.env.SHOTS) for (const w of [1440, 390]) {
+    await size(t, w, w < 500 ? 844 : 900);
+    await sleep(300);
+    if (w < 500) await t.click(`[...document.querySelectorAll("button")].find((b) => /thanh bên/i.test(b.getAttribute("aria-label") ?? "")
+      && b.checkVisibility() && !b.closest(".sidebar"))`);
+    for (const th of ["light", "dark"]) {
+      await t.ev(`document.documentElement.dataset.theme = "${th}"; 1`);
+      await sleep(500);
+      await t.shot(`3-thanh-ben-${w}-${th}`);
+    }
+  }
 });
 
 ok(!H.errors.length, "trang không có lỗi script", H.errors.join(" | "));
