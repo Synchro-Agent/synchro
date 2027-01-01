@@ -16,11 +16,11 @@ import { coerceArgs } from "../shared/connschema";
 import { authorizeRejected, authorizeUrl, checkIssuer, discover, exchangeCode, metadataHint, parseWww, randomToken, refreshTokens, registerClient, TokenRejected, type AsMeta, type OAuthClient, type Tokens } from "./mcpauth";
 import { checkUrl, FetchBlocked, TempFail } from "./safefetch";
 import {
-  annotate, appName, askOnlyTool, COMPOSIO, COMPOSIO_COLOR, cxLinkedKits, COMPOSIO_LINK_PROMPT, COMPOSIO_NAME,
+  annotate, appName, argsOf, askOnlyTool, COMPOSIO, COMPOSIO_COLOR, cxLinkedKits, COMPOSIO_LINK_PROMPT, COMPOSIO_NAME,
   COMPOSIO_PROMPT, CONNECT_URL, EXEC_TOOL, cxKnownPrompt, cxLearn, execKind, execPlan, invalidateSchemaCache,
   isMetaRead, isSchemaRead, KEY_HEADER, keyOk, MANAGE_URL, maskKey, PROXY_TOOL, schemaCacheLookup, schemaCachePut, strictCall,
 } from "./composio";
-import { actWords, isDraftAct, startsWrite } from "../shared/outact";
+import { actWords, createsToo, isDraftAct, namesWrite } from "../shared/outact";
 import { ZAPIER, ZAPIER_PROMPT, ZAPIER_URL, zapAnnotate, zapAskOnly } from "./zapier";
 
 export type Perm = "allow" | "chat" | "ask" | "block";
@@ -929,7 +929,7 @@ export class ConnectorSession {
     return !readLike(ct.tool);
   }
   /** Lời gọi này đọc, soạn nháp, hay gửi / ghi ra ngoài (khóa gửi của Autopilot). Không chắc thì là gửi. Chặt hơn
-   *  mutating: tên bắt đầu bằng động từ gửi thì không tin máy chủ khai là chỉ đọc, connector tự thêm không có
+   *  mutating: tên nói việc gửi thì không tin máy chủ khai là chỉ đọc, connector tự thêm không có
    *  "nháp". */
   outKind(name: string, input: unknown): "read" | "draft" | "send" {
     const ct = this.by.get(name);
@@ -943,11 +943,12 @@ export class ConnectorSession {
     const args = (input && typeof input === "object" ? input : {}) as { action?: unknown; params?: unknown };
     if (ct.zapier && /^execute_zapier_(read|write)_action$/.test(tool)) {
       const act = actWords(String(args.action ?? ""));
-      if (readLike(ct.tool)) return startsWrite(act) ? "send" : "read";
+      // Thao tác tìm của Zapier có loại "không thấy thì tạo": nằm ở tên hay ở tham số.
+      if (readLike(ct.tool)) return namesWrite(act, true) || createsToo(argsOf(args.params)) ? "send" : "read";
       return isDraftAct(act, args.params) ? "draft" : "send";
     }
     const words = actWords(tool);
-    if (readLike(ct.tool)) return startsWrite(words) ? "send" : "read";
+    if (readLike(ct.tool)) return namesWrite(words) ? "send" : "read";
     return !ct.tool.untrusted && isDraftAct(words, input) ? "draft" : "send";
   }
   /** Đã "Cho phép trong cuộc trò chuyện này" (trong lượt này, hoặc trong cuộc trò chuyện, nhớ 7 ngày). key: tên công cụ, hoặc app:<ứng dụng> với thao tác ghi của Composio. */

@@ -73,10 +73,12 @@ function multi(text: string): "done" | "failed" | "unsure" {
   const flags = [...text.matchAll(FLAG)].map((m) => m[1]);
   return !flags.includes("false") ? "done" : flags.includes("true") ? "unsure" : "failed";
 }
+// Ngắn hơn mốc coi là bị ngắt của recoverProposals: quá mốc đó mục hiện nút gửi lại, không được để lời gọi cũ còn chạy.
+const CONN_MS = 10 * 60_000;
 async function runConn(user: UserRow, call: HeldCall): Promise<HeldResult> {
   const sess = new ConnectorSession(user.id, { pol: connPolicy(permsOf(user)) });
   try {
-    const r = await sess.call(call.tool, call.input, undefined, undefined, true);
+    const r = await sess.call(call.tool, call.input, undefined, CONN_MS, true);
     const status = r.unsure ? "unsure" : r.is_error ? "failed"
       : sess.get(call.tool)?.composio ? multi(r.content) : "done";
     return { status, text: r.content };

@@ -76,22 +76,38 @@ const stepsOf = (name: string, input: R): { action: string; a: R }[] => {
 };
 /** Lời gọi chỉ xem trang (mở trang, đọc, cuộn, chụp). */
 export const onlyLooks = (name: string, input: R) => stepsOf(name, input).every((s) => looks(s.action, s.a));
+const SPLIT = "Việc này chưa được tự gửi: mỗi lần chỉ bấm hoặc gõ trên trang đang mở. Mở trang bằng một lời gọi riêng, "
+  + "rồi gõ các ô và bấm một lần ở lời gọi sau; bấm xong xem trang rồi mới bấm tiếp.";
+/** Thao tác không thể đưa trang đi nơi khác: xem, chọn giá trị, gõ chữ mà không gửi. */
+const stays = (action: string, a: R) => looks(action, a) || action === "select"
+  || (action === "type" && !a.submit && !/[\r\n]/.test(String(a.text ?? "")));
+/** Trang của chính Synchro (APP_URL). Không đọc được địa chỉ thì coi như không phải: vẫn phải xin phép theo trang. */
+function isOwn(url: string): boolean {
+  const at = (u: string) => new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(u) ? u : `https://${u}`).host.replace(/^www\./, "");
+  try { return at(url.trim()) === at(process.env.APP_URL || "https://synchro.net.nz"); } catch { return false; }
+}
 /** null: được làm. Chuỗi: lời đáp cho model. at: địa chỉ trang đang mở, hỏi thẳng trình duyệt vì trang có thể đã tự
  *  chuyển sang nơi khác sau lần bấm trước. */
 export async function holdBrowser(uid: string, t: Pick<TaskCtx, "id">, name: string, input: R,
   at: () => Promise<string | undefined>): Promise<string | null> {
   if (!locked(uid, t) || onlyLooks(name, input)) return null;
   const hostOf = (url: unknown) => siteOf("browser_navigate", { url }, null);
-  const steps = stepsOf(name, input), url = await at() ?? "", here = url ? hostOf(url) : null;
-  const goes = steps.filter((s) => (s.action === "navigate" || s.action === "tabs") && typeof s.a.url === "string");
-  // Loạt thao tác mở trang rồi mới bấm: xét trang nó sẽ mở. Mở nhiều trang khác nhau thì phải tách ra.
-  const hosts = new Set(goes.length ? goes.map((s) => hostOf(s.a.url)) : [here]);
-  const host = [...hosts][0];
-  if (hosts.size > 1 || steps.some((s) => s.action === "tabs" && s.a.op === "switch")) {
-    return "Việc này chưa được tự gửi: mỗi lần chỉ bấm hoặc gõ trên một trang. Tách loạt thao tác theo từng trang.";
+  const steps = stepsOf(name, input), first = steps.findIndex((s) => !looks(s.action, s.a));
+  // Trang mà lần bấm đầu tiên rơi vào: trang đang mở, hay trang mà loạt thao tác mở ra ngay trước đó.
+  const moves = steps.slice(0, first).filter((s) => s.action === "navigate" || s.action === "tabs");
+  const url = moves.length ? String(moves.at(-1)!.a.url ?? "") : await at() ?? "";
+  const host = url ? hostOf(url) : null;
+  if (moves.length && !host) return SPLIT;
+  if (!host || host === "about") return "Chưa mở trang nào nên chưa bấm hay gõ được.";
+  // Trong chính Synchro thì bấm được nút Gửi của Cần duyệt và công tắc Tự gửi: không ai cho phép thay người dùng được.
+  if (isOwn(url)) return "Việc chạy nền không bấm hay gõ được trong Synchro. Chỉ mở và đọc trang.";
+  if (actSites(uid, t.id).includes(host)) {
+    // Chỉ làm trên đúng trang vừa hỏi: địa chỉ mở ra có thể tự chuyển sang nơi khác, và một lần bấm có thể rời trang,
+    // nên sau đó không bấm tiếp trong cùng loạt.
+    const acts = steps.flatMap((s, k) => (looks(s.action, s.a) ? [] : [k]));
+    const gone = steps.findIndex((s) => s.action === "navigate" || s.action === "tabs" || !stays(s.action, s.a));
+    return gone >= 0 && acts.some((k) => k > gone) ? SPLIT : null;
   }
-  if (!host || host.startsWith("about")) return "Chưa mở trang nào nên chưa bấm hay gõ được.";
-  if (actSites(uid, t.id).includes(host)) return null;
   let was: Proposal | undefined;
   try {
     was = propose(uid, { task: t.id, run: currentRun(), kind: "site", key: actSiteKey(t.id, host), title: host,
@@ -123,19 +139,29 @@ export const deskSafe = (name: string, input: R) =>
   DESK_OK.has(name) || !!DESK_ACT[name]?.has(String(input.action ?? ""));
 
 // ---------------------------------------------------------------- Levitate chạy nền
+// Danh sách đóng như ở máy Mac: công cụ thêm sau này mà chưa ai xét thì không dùng được khi bị khóa.
+const CODE_OK = new Set([
+  "update_plan", "read_file", "write_file", "edit_file", "list_files", "grep", "open_pane", "load_skill",
+  "read_skill_file", "search_skills", "run_skill_script", "autopilot_propose",
+]);
 /** Lệnh, đẩy code, mở pull request của việc chạy bằng Levitate. null: được làm. Lệnh trong workspace có mạng và chạy
  *  được chương trình bất kỳ, nên chỉ lệnh chắc chắn chỉ đọc được chạy ngay. Việc không bị khóa vẫn dừng ở đây khi chế
  *  độ quyền của Levitate bảo phải hỏi, như từ trước tới nay. */
 async function holdCode(uid: string, t: Pick<TaskCtx, "id">, sid: string, perm: Perm, name: string, input: R):
 Promise<string | null> {
-  const git = name === "git_push" || name === "create_pull_request";
-  if (!git && name !== "bash") return null;
-  if (sendRule(uid, t.id) !== "lock" && !needAsk(perm, name, input)) return null;
+  const git = name === "git_push" || name === "create_pull_request", lock = sendRule(uid, t.id) === "lock";
+  if (!git && name !== "bash") {
+    // Chế độ quyền chốt từ đầu lượt, còn quyền gửi có thể vừa bị tắt giữa chừng: khóa thì xét như khi không có Auto.
+    const asks = needAsk({ ...perm, mode: "edits" }, name, input);
+    return !lock || (CODE_OK.has(name) && (!asks || !!needAsk(perm, name, input))) ? null
+      : `Chưa làm. Việc này chưa được tự gửi nên không dùng được ${name} ở đây. Làm phần còn lại và ghi rõ phần thiếu.`;
+  }
+  if (!lock && !needAsk(perm, name, input)) return null;
   if (name === "bash") {
     const command = String(input.command ?? "");
     if (!command.trim() || readOnlyCmd(command)) return null;
-    const why = typeof input.description === "string" ? input.description.trim() : "";
-    return hold(uid, t, { via: "bash", tool: "bash", connector: "Levitate", act: why || "Chạy lệnh", sid,
+    // Tên mục lấy từ chính lệnh, không lấy lời mô tả của model: lời đó có thể nói khác việc lệnh làm.
+    return hold(uid, t, { via: "bash", tool: "bash", connector: "Levitate", act: "Chạy lệnh", sid,
       input: { command, ...(typeof input.timeout === "number" ? { timeout: input.timeout } : {}) } });
   }
   const p = await gitPoint(uid, sdir(sid));

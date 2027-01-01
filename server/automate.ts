@@ -108,16 +108,21 @@ const MOVED = "Mục này vừa đổi ở nơi khác. Xem lại rồi bấm.";
 async function sendHeld(user: UserRow, p: Proposal, edit: unknown, seen: number | null) {
   const call = prepareHeld(user, p.payload as HeldCall, edit);
   if (!claimProposal(user.id, p.id, "running", seen)) throw new TaskError(MOVED, 409);
+  const claim = getProposal(user.id, p.id)?.decidedAt ?? null;
+  const settle = (status: Proposal["status"], text: string, next: HeldCall) => {
+    const wrote = settleProposal(user.id, p.id, status, text, next, claim);
+    if (!wrote) console.warn(`[automate] mục ${p.id} đã được bấm lần nữa, bỏ kết quả muộn: ${status}`);
+    return wrote;
+  };
   if (call.edited && edit !== undefined) {
     audit("tool_args_edited", { actor: user, detail: JSON.stringify({ tool: call.tool, proposal: p.id }) });
   }
   try {
     const r = await runHeld(user, call), next = r.call ?? call;
-    settleProposal(user.id, p.id, r.status, r.text, next);
-    if (next !== p.payload) renameProposal(user.id, p.id, heldTitle(next));
+    if (settle(r.status, r.text, next) && next !== p.payload) renameProposal(user.id, p.id, heldTitle(next));
   } catch (e) {
     console.error(`[automate] gửi mục ${p.id} bị ngắt:`, e);
-    settleProposal(user.id, p.id, "unsure", `${SEND_CUT} (${(e as Error).message})`, call);
+    settle("unsure", `${SEND_CUT} (${(e as Error).message})`, call);
   }
   return { proposal: getProposal(user.id, p.id)! };
 }

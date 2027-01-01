@@ -779,10 +779,16 @@ export function recoverProposals(now = Date.now()) {
   }
   return rows.length;
 }
-export function settleProposal(uid: string, id: string, status: ProposalStatus, result: string | null, payload?: Record<string, unknown>) {
-  init().prepare(`UPDATE proposals SET status = ?, result = ?,
-    decided_at = MAX(?, COALESCE(decided_at, 0) + 1)${payload ? ", payload = ?" : ""} WHERE id = ? AND owner = ?`)
-    .run(...[status, result?.slice(0, 8000) ?? null, Date.now(), ...(payload ? [JSON.stringify(payload)] : []), id, uid]);
+/** Ghi kết quả. claim: mốc của lần bấm đã giành mục này; mục đã được bấm lần nữa (lần đầu quá lâu nên bị coi là ngắt)
+ *  thì kết quả muộn không được đè lên lần sau. Trả về có ghi được không. */
+export function settleProposal(uid: string, id: string, status: ProposalStatus, result: string | null,
+  payload?: Record<string, unknown>, claim?: number | null): boolean {
+  return init().prepare(`UPDATE proposals SET status = ?, result = ?,
+    decided_at = MAX(?, COALESCE(decided_at, 0) + 1)${payload ? ", payload = ?" : ""} WHERE id = ? AND owner = ?
+    ${claim === undefined ? ""
+    : "AND ((status = 'running' AND decided_at = ?) OR (status = 'unsure' AND result = ?))"}`)
+    .run(...[status, result?.slice(0, 8000) ?? null, Date.now(), ...(payload ? [JSON.stringify(payload)] : []), id, uid,
+      ...(claim === undefined ? [] : [claim, SEND_CUT])]).changes === 1;
 }
 
 /** Nội dung của mục đã đổi (người dùng sửa, code có commit mới) thì tên trong danh sách đổi theo. */

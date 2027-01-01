@@ -60,16 +60,20 @@ function fieldsOf(args: Rec, at: (string | number)[]): SendField[] {
   return out.sort((a, b) => ORDER.indexOf(a.key) - ORDER.indexOf(b.key));
 }
 
+const CORE = new Set(["tool_slug", "arguments"]);
 /** Từng thứ sẽ gửi trong một lời gọi. Composio gộp nhiều thao tác vào một lời gọi: mỗi thao tác một phần. */
 export function sendParts(c: Pick<HeldCall, "tool" | "input" | "connector" | "act">): SendPart[] {
   const input = obj(c.input) ?? {}, tools = input.tools;
   if (c.tool.endsWith("COMPOSIO_MULTI_EXECUTE_TOOL") && Array.isArray(tools)) {
     return tools.map((x, i) => {
       const o = obj(x) ?? {}, slug = String(o.tool_slug ?? ""), p = slugParts(slug), args = parsed(o.arguments);
+      // Thứ đi kèm ngoài tham số (tài khoản sẽ gửi chẳng hạn): người duyệt phải thấy, nhưng không đổi được ở đây.
+      const beside = fieldsOf(Object.fromEntries(Object.entries(o).filter(([k]) => !CORE.has(k))), ["tools", i])
+        .map((f) => ({ ...f, key: "" as const, fixed: true }));
       return { app: appName(p.kit), act: actionWords(actRest(p)) || slug,
-        fields: args ? fieldsOf(args, ["tools", i, "arguments"])
+        fields: [...(args ? fieldsOf(args, ["tools", i, "arguments"])
           : [{ key: "" as const, name: "arguments", path: ["tools", i, "arguments"], value: String(o.arguments ?? ""),
-            fixed: true }] };
+            fixed: true }]), ...beside] };
     });
   }
   const zap = /(^|_)execute_zapier_write_action$/.test(c.tool) ? parsed(input.params) : null;
@@ -95,6 +99,7 @@ export function sendTitle(parts: SendPart[]): string {
   const p = parts[0];
   if (!p) return "";
   const pick = (k: SendKey) => p.fields.find((f) => f.key === k)?.value.replace(/\s+/g, " ").trim().slice(0, 80);
-  const more = parts.length > 1 ? ` (+${parts.length - 1})` : "", what = pick("subject") || pick("to");
+  const more = parts.length > 1 ? ` (+${parts.length - 1})` : "", what = pick("subject") || pick("to")
+    || p.fields.find((f) => f.name === "command")?.value.replace(/\s+/g, " ").trim().slice(0, 120);
   return `${p.app}: ${p.act}${more}${what ? ` · ${what}` : ""}`.slice(0, 200);
 }
