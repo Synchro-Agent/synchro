@@ -67,7 +67,8 @@ try {
     await t.ev(`(() => { const i = [...document.querySelectorAll(".sx-panel input[type=range]")].at(-1);
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(i, "5");
       i.dispatchEvent(new Event("input", { bubbles: true })); })()`);
-    ok((await lab.text(".sx-opts")).startsWith("Tùy chỉnh · 1"), "chỉnh một thứ: nút đếm một", await lab.text(".sx-opts"));
+    ok((await lab.text(".sx-opts")).startsWith("Tùy chỉnh · 1"), "chỉnh một thứ: nút đếm một",
+      await lab.text(".sx-opts"));
     await lab.main(); await sleep(500);
     ok(JSON.parse(lab.last("POST changer")?.extra ?? "{}").pitch_shift === 5, "gửi kèm giá trị vừa chỉnh",
       lab.last("POST changer"));

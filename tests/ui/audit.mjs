@@ -228,7 +228,8 @@ const CHECK = `(() => {
     } }
   // Dải tab / bộ chọn đoạn / hàng thẻ cuộn ngang mà vẫn hiện thanh cuộn (Windows: thanh cổ điển có mũi tên) hay cuộn dọc vì tràn lẻ px.
   { let k = 0;
-    for (const el of document.querySelectorAll("[role=tablist], [role=group], .sx-seg, .sx-pls, .ds-seg, .ds-tabs, .pl-seg, .group, .hstrip")) {
+    for (const el of document.querySelectorAll("[role=tablist], [role=group], .sx-seg, .sx-pls, " +
+      ".ds-seg, .ds-tabs, .pl-seg, .group, .hstrip")) {
       if (k > 4 || !vis(el)) continue; const cs = getComputedStyle(el);
       const sx = /(auto|scroll)/.test(cs.overflowX), sy = /(auto|scroll)/.test(cs.overflowY);
       if ((sx || sy) && cs.scrollbarWidth !== "none") { out.push("dải cuộn còn thanh cuộn (scrollbar-width " + cs.scrollbarWidth + "): " + name(el)); k++; continue; }

@@ -156,7 +156,8 @@ for (const lang of LANGS) {
   await nav("speech").catch(() => {});
   const spTools = await ev(`[...document.querySelectorAll(".sx-way")].map((e) => e.dataset.tool)`).catch(() => []);
   for (const t of spTools) await step(`speech · ${t}`, async () => { await nav("speech");
-    await click(`document.querySelector('.sx-way[data-tool="${t}"]')`, t); await sleep(600); await look(`speech · ${t}`); });
+    await click(`document.querySelector('.sx-way[data-tool="${t}"]')`, t); await sleep(600);
+    await look(`speech · ${t}`); });
   await step("menu người dùng", async () => { await click(`document.querySelector(".sidebar .user")`, "user");
     await sleep(500); await look("menu người dùng"); });
   await step("cài đặt", async () => {

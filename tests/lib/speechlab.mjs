@@ -383,7 +383,9 @@ export async function openLab({ port, name = "speechlab", shots, api = {} }) {
     },
     /** Bấm phần tử đầu tiên khớp, chờ nó hiện. */
     hit: async (sel, ms = 250) => {
-      if (!(await t.until(`!!document.querySelector(${JSON.stringify(sel)})`, 5000))) throw new Error(`không thấy ${sel}`);
+      if (!(await t.until(`!!document.querySelector(${JSON.stringify(sel)})`, 5000))) {
+        throw new Error(`không thấy ${sel}`);
+      }
       await t.ev(`document.querySelector(${JSON.stringify(sel)}).click()`); await sleep(ms);
     },
     /** Mở tấm Tùy chỉnh, nếu chưa mở. */
@@ -428,12 +430,14 @@ export { dubItem };
 export const LAYOUT = `(() => { const r = [],
   V = (e) => { const b = e.getBoundingClientRect(); return b.width && b.height ? b : null; };
   if (document.documentElement.scrollWidth > innerWidth) r.push("trang tràn ngang");
-  for (const e of document.querySelectorAll(".sx button,.sx h1,.sx-lab,.sx-price,.sx-set,.sx-tog>label,.sx-pl,.sx-way,.sx-it")) {
+  for (const e of document.querySelectorAll(".sx button,.sx h1,.sx-lab,.sx-price,.sx-set,"
+    + ".sx-tog>label,.sx-pl,.sx-way,.sx-it")) {
     const b = V(e); if (!b || e.closest("[aria-hidden]")) continue;
     if (b.right > innerWidth + 1 || b.left < -1) r.push("ngoài màn: "
       + e.className + " " + e.textContent.slice(0, 24)); }
   for (const c of document.querySelectorAll(".sx-top,.sx-foot,.sx-dh,.sx-act,.sx-src,.sx-vi,.sx-it,.sx-set,.sx-sld>div,"
-    + ".sx-tog,.sx-lab,.sx-opt,.sx-dzb,.sx-ft,.sx-bl,.sx-kept,.sx-nm,.sx-dt,.sx-got,.sx-stp,.sx-head,.sx-seek,.sx-bar,.sx-picks,.sx-pick,.sx-way")) {
+    + ".sx-tog,.sx-lab,.sx-opt,.sx-dzb,.sx-ft,.sx-bl,.sx-kept,.sx-nm,.sx-dt,.sx-got,"
+    + ".sx-stp,.sx-head,.sx-seek,.sx-bar,.sx-picks,.sx-pick,.sx-way")) {
     if (!V(c)) continue;
     const k = [...c.children].filter((x) => V(x) && getComputedStyle(x).position !== "absolute");
     for (let i = 1; i < k.length; i++) { const a = V(k[i - 1]), b = V(k[i]);

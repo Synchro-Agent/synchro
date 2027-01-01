@@ -188,7 +188,7 @@ const CASES = {
     await quiet("rời mục Speech");
     await live();
     ok((await lines()).some((l) => l.includes("Xin chào Synchro")), "quay lại: lời đã chép còn nguyên", await lines());
-    ok(await ev(`!!${at(".sx-work button", "Lưu vào Đã tạo")}`), "vẫn lưu được vào lịch sử");
+    ok(await ev(`!!${at(".sx-foot .sx-tb", "Lưu")}`), "vẫn lưu được vào lịch sử");
     ok(!(await now()).tracks && !(await ev(LISTENING)),
       "quay lại không tự bật micro");
   },
@@ -224,7 +224,7 @@ const CASES = {
     await liveOn();
     await ev(`window.__mic.cut()`);
     await quiet("hãng đóng kết nối");
-    ok(!(await ev(LISTENING)), "nút chính về Bắt đầu");
+    ok(!(await ev(LISTENING)), "nút chính về Bật micro");
     ok((await lines()).length > 0, "lời đã chép còn nguyên", await lines());
   },
   "chép trực tiếp: dừng rồi bật lại ngay": async () => {

@@ -166,7 +166,8 @@ try {
   }
   // Speech và Levitate là hai không gian riêng: gõ tên hay việc của chúng đều ra lệnh mở.
   for (const [q, want] of [["speech", "Speech"], ["giong noi", "Speech"],
-    ["long tieng", "Lồng tiếng"], ["chep loi tu tep", "Chép lời từ tệp"], ["tao nhac", "Tạo nhạc"], ["levitate", "Levitate"],
+    ["long tieng", "Lồng tiếng"], ["chep loi tu tep", "Chép lời từ tệp"],
+    ["tao nhac", "Tạo nhạc"], ["levitate", "Levitate"],
     ["lap trinh", "Levitate"]]) {
     rows = await palette(q);
     ok(rows.some((r) => r.startsWith(want)), `gõ "${q}" → có lệnh ${want}`, rows.join(" | "));

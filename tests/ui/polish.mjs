@@ -430,7 +430,8 @@ for (const theme of THEMES) for (const size of SIZES) {
           await click(`document.querySelector(".sx-head>.sx-ib")`, "quay lại");
           await until(`!!document.querySelector(".sx-ways")`, 5000, "danh sách công cụ");
         }
-        const row = `document.querySelector('.sx-way[data-tool="${k}"]')`, name = await ev(`${row}.querySelector("b").innerText`);
+        const row = `document.querySelector('.sx-way[data-tool="${k}"]')`;
+        const name = await ev(`${row}.querySelector("b").innerText`);
         await click(row, name); await ready(600);
         if (!name.startsWith(await ev(`document.querySelector(".sx-head h1")?.innerText ?? "-"`))) {
           throw new Error(`bấm “${name}” nhưng công cụ đang mở không phải nó`);

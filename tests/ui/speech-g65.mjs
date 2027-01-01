@@ -93,7 +93,8 @@ const viLeft = () => ev(`(() => { const VI = /[ạảãâầấậẩẫăằắ
   const w = document.createTreeWalker(document.querySelector(".sx-app") ?? document.body, NodeFilter.SHOW_TEXT);
   let n; while ((n = w.nextNode())) { const p = n.parentElement; if (!p || p.closest("[data-notr],textarea,input,script,style,pre") || !p.getClientRects().length) continue; if (VI.test(n.nodeValue)) out.push(n.nodeValue.trim().slice(0, 60)); }
   return [...new Set(out)]; })()`);
-// Mở công cụ như người dùng: mục Speech ở thanh bên, rồi hàng của nó ở trang Công cụ (khóa: ui/speech/tabs.ts). Mỗi lần tải lại trang để bắt đầu sạch.
+// Mở công cụ như người dùng: mục Speech ở thanh bên, rồi hàng của nó ở trang Công cụ (khóa: ui/speech/tabs.ts).
+// Mỗi lần tải lại trang để bắt đầu sạch.
 const openTool = async (k) => {
   await P("Page.navigate", { url: B + "/" });
   await until(`!!document.querySelector('[data-nav="speech"]')`, 40000, "app");
@@ -135,7 +136,8 @@ const num = (s) => Number(String(s).replace(/[^\d]/g, "")) || 0;
 
 /** Sửa ô chữ lớn: đặt con trỏ rồi gõ như bàn phím. */
 const write = async (v) => {
-  await ev(`(() => { const e = document.querySelector(".sx-card .sx-paper"); e.focus(); getSelection().selectAllChildren(e); return 1; })()`);
+  await ev(`(() => { const e = document.querySelector(".sx-card .sx-paper"); e.focus();
+    getSelection().selectAllChildren(e); return 1; })()`);
   await P("Input.insertText", { text: v });
   await sleep(300);
 };
@@ -174,7 +176,8 @@ try {
   await until(`!!document.querySelector(".sx-deck .sx-lane")`, 30000, "music lane");
   await until(`!document.querySelector(".sx-deck .sx-wv.run")`, 30000, "music done");
   const u1 = await used();
-  await until(`Number(document.querySelector(".sx-top .sx-tb.num").innerText.replace(/\\D/g, "")) === ${c0 - 375}`, 8000,
+  await until(`Number(document.querySelector(".sx-top .sx-tb.num").innerText.replace(/\\D/g, "")) === ${c0 - 375}`,
+    8000,
     "số credit mới").catch(() => {});
   const c1 = num(await credit());
   ok(c0 > 0 && u1 - u0 === 375 && c0 - c1 === 375, `số credit cập nhật ngay sau Nhạc: ${c0} → ${c1} (gói ${u0} → ${u1})`,
@@ -252,7 +255,8 @@ try {
   ok(/blocking the microphone/.test(me) && /address bar/.test(me), `lỗi ngay trên trang: “${me.slice(0, 90)}…”`, me);
   ok(await ev(`!!${MAIN}`), "nút gọi quay lại, gọi lại được sau khi cho phép micro");
   await options();
-  const nick = await ev(`[...document.querySelectorAll(".sx-panel input")].map((e) => e.value).find((v) => /assistant/i.test(v)) ?? ""`);
+  const nick = await ev(`[...document.querySelectorAll(".sx-panel input")].map((e) => e.value)
+    .find((v) => /assistant/i.test(v)) ?? ""`);
   ok(nick === "Synchro assistant", "tên trợ lý mặc định ở tiếng Anh: “Synchro assistant”", nick);
   await shot("2-agent-mic");
   await phone(".sx-card [role=alert]", "lời báo micro bị chặn");

@@ -256,7 +256,8 @@ try {
       `${ways.length} công cụ trong danh sách, kể cả công cụ mới của hãng`, ways);
     ok(new Set(ways.map(([, name]) => name)).size === ways.length, "tên không trùng");
     // Khung Speech hỏi năm loại việc dài để đếm ở mục Đã tạo; công cụ mới của hãng hiện kết quả gần nhất của nó.
-    over["GET items"] = (q) => { if (q.kinds && !/,|^more$/.test(q.kinds)) asks.push(q); return { items: q.id ? undefined : state.items }; };
+    over["GET items"] = (q) => {
+      if (q.kinds && !/,|^more$/.test(q.kinds)) asks.push(q); return { items: q.id ? undefined : state.items }; };
     for (const [k, name] of ways) {
       await lab.go(k); await sleep(150);
       const r = await t.ev(`({ name: document.querySelector(".sx-head h1")?.innerText.trim(), n: document
