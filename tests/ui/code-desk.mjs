@@ -154,7 +154,8 @@ try {
   const [id, title] = (await t.ev("window.__made"))[0] ?? [];
   ok(title === "ung-dung", "phiên mới mang tên thư mục", title);
   ok((await calls("addFolder")).at(-1)[0] === `code-${id}`, "quyền thư mục gắn đúng phiên vừa tạo");
-  ok((await said()).join().includes("ung-dung"), "báo phiên làm việc trong thư mục nào");
+  ok(/ung-dung/.test(await t.ev(`document.querySelector('[data-testid="cs-context"]')?.innerText ?? ""`))
+    && !(await said()).join().includes("ung-dung"), "chip dưới ô soạn nói phiên ở thư mục nào, không kèm thông báo");
   ok((await calls("setView")).at(-1)[0].chat === `code-${id}`, "khung của app đi theo phiên đang mở");
   for (const [set, want] of [["dark", "dark"], ["auto", "system"], ["light", "light"]]) {
     await t.ev(`window.setHostTheme(${J(set)})`);
@@ -238,8 +239,8 @@ try {
     const l = await t.ev(`[...document.querySelectorAll(".cdk-menu button")].map((e) => e.innerText.trim())`);
     return l; };
   let menu = await more();
-  ok(!menu.includes("Xcode") && menu.includes("Terminal") && menu.includes("Tổng quan phiên"),
-    "menu ⋮ có mọi khung; không có dự án Xcode thì không có mục đó", menu);
+  ok(!menu.includes("Xcode") && !menu.includes("Terminal") && menu.includes("Tổng quan phiên"),
+    "menu ⋮ có các khung chưa có nút bên cạnh; không có dự án Xcode thì không có mục đó", menu);
   await t.key("Escape", "Escape", 27); await sleep(200);
   await t.ev(`window.__deskSet({ shell: { panels: ["terminal", "files", "diff", "simulator"] } })`); await sleep(150);
   menu = await more();

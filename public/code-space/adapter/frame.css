@@ -210,6 +210,8 @@ html[data-code-space]:not(#_) .cs-turn :is(.cs-changed,.cs-changed-h){padding-in
   .cs-pane[data-over] .cs-pane-h{padding-left:calc(var(--cs-lead,8px) + 42px)}
   /* Vùng chạm 40px của nút đóng rộng hơn chỗ của nó: chỉ thẻ đang xem có nút, và nút đứng trên thẻ kế bên. */
   .cs-aux>.cs-tab-x{opacity:1;z-index:1;margin-right:2px}
+  /* Thẻ cuối: vùng chạm của nút đóng không bị mép dải cắt. */
+  .cs-aux:last-of-type>.cs-tab-x{margin-right:8px}
   .cs-aux:not([aria-selected="true"])>.cs-tab-x{display:none}
   .cs-crumb-w{margin-left:-12px}
   /* Vùng chạm vẫn 40px, nền chỉ vẽ 34px ở giữa để không dính vào quầng sáng quanh ô soạn. */
