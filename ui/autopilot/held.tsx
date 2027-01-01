@@ -12,7 +12,7 @@ const names = (): Record<string, string> => ({
   to: trc("Gửi tới", "autopilot"), cc: trc("Đồng gửi Cc", "autopilot"), bcc: trc("Gửi ẩn Bcc", "autopilot"),
   subject: trc("Tiêu đề", "autopilot"), body: trc("Nội dung", "autopilot"), files: trc("Tệp kèm", "autopilot"),
   when: trc("Thời gian", "autopilot"), command: trc("Lệnh", "autopilot"), code: trc("Code", "autopilot"),
-  language: trc("Ngôn ngữ", "autopilot"), network: trc("Mạng", "autopilot"),
+  account: tr("Tài khoản"), language: trc("Ngôn ngữ", "autopilot"), network: trc("Mạng", "autopilot"),
 });
 const label = (f: SendField) => names()[f.key || f.name] ?? f.name;
 

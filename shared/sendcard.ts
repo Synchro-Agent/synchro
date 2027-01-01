@@ -98,8 +98,11 @@ export function withField(input: Rec, f: Pick<SendField, "path" | "list">, value
 export function sendTitle(parts: SendPart[]): string {
   const p = parts[0];
   if (!p) return "";
-  const pick = (k: SendKey) => p.fields.find((f) => f.key === k)?.value.replace(/\s+/g, " ").trim().slice(0, 80);
+  const line = (v?: string) => v?.replace(/\s+/g, " ").trim() ?? "";
+  const pick = (k: SendKey) => line(p.fields.find((f) => f.key === k)?.value).slice(0, 80);
+  // Lệnh dài bị cắt thì phải thấy là còn nữa: phần đuôi có thể là phần gửi đi.
+  const cmd = line(p.fields.find((f) => f.name === "command")?.value);
   const more = parts.length > 1 ? ` (+${parts.length - 1})` : "", what = pick("subject") || pick("to")
-    || p.fields.find((f) => f.name === "command")?.value.replace(/\s+/g, " ").trim().slice(0, 120);
+    || (cmd.length > 60 ? `${cmd.slice(0, 59)}…` : cmd);
   return `${p.app}: ${p.act}${more}${what ? ` · ${what}` : ""}`.slice(0, 200);
 }
