@@ -200,6 +200,10 @@ html body .sy-settings .bn-stats b{line-height:24px;color:var(--ds-ink);font-var
   .bw-top-r {gap:6px}
   .bw-views button {padding:0 9px}
 }}
+@media (min-width:861px){@container bwtop (max-width:600px){
+  .bw-views button {padding:0 6px}
+  .bw-top-r:has(.bw-failed) .bw-status {display:none}
+}}
 .bw-dot {width:6px;height:6px;border-radius:50%;flex:none;background:color-mix(in srgb,#4f9a6a 75%,var(--text-3))
 }
 .bw-left {grid-area:left;display:flex;flex-direction:column;gap:16px;min-width:0;padding:12px 8px 24px 16px;border-right:.5px solid var(--border);overflow:auto;scrollbar-width:thin

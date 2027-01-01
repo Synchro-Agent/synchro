@@ -395,7 +395,7 @@ try {
   }
   await t.theme("light");
   await t.ev(`document.querySelector(".side-toggle")?.click()`); await sleep(700);
-  await t.ev(`document.querySelector(".sidebar .side-search").click()`); await sleep(900);
+  await t.ev(`document.querySelector(".sidebar .side-search[aria-label='Tìm kiếm']").click()`); await sleep(900);
   const srch = await t.ev(`({ closed: !!document.querySelector(".app>aside.sidebar.closed"),
     pal: !!document.querySelector(".overlay") })`);
   ok(srch.closed && srch.pal, "điện thoại: mở tìm kiếm từ ngăn kéo thì ngăn kéo đóng", srch);

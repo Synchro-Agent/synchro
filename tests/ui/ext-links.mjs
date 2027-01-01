@@ -269,8 +269,8 @@ try {
       rows: [...document.querySelectorAll(".s-body .row .t")].map((e) => e.textContent) })`);
   };
   let m = await modal("Extension");
-  ok(m.nav.indexOf("Extension") === m.nav.indexOf("Connectors") + 1
-    && m.h === "Extension", "mục riêng, ngay sau Connectors", m.nav);
+  ok(m.nav.indexOf("Extension") === m.nav.indexOf("Khả năng") + 1
+    && m.h === "Extension", "mục riêng, ngay sau Khả năng", m.nav);
   ok(["Điều khiển trình duyệt", "Ưu tiên Chrome của bạn", "Tiện ích Synchro", "Thêm trình duyệt", "Nhóm tab Synchro", "Mọi tab đang mở",
     "Giữ cookie"].every((x) => m.rows.includes(x)), "đủ công tắc, cài đặt, quyền, dữ liệu trình duyệt", m.rows);
   ok(/Bản mới nhất 1\.2\.1/.test(m.text) && /đang dùng bản cũ/.test(m.text), "bản cũ thì nhắc, kèm số bản mới", m.text);

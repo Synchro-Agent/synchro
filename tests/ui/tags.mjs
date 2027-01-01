@@ -99,7 +99,7 @@ try {
   await t.key("Escape", "Escape", 27); await t.click(700, 400); await sleep(200);
 
   console.log("Bảng lệnh ⌘K");
-  await ev(`document.querySelector(".side-search").click()`);
+  await ev(`document.querySelector(".side-search[aria-label='Tìm kiếm']").click()`);
   await until(`!!document.querySelector(".pal input")`, 3000);
   await t.type(`#${WF}`);
   await sleep(500);
