@@ -82,6 +82,33 @@ try {
     [`${R1}\nMình sẽ đọc thêm báo cáo quý.`, R1], [TOLD[2], TOLD[2]],
     [`${TOLD[2]}\n<artifact identifier="a" type="text/html" title="A">\n<p>x</p>\n</artifact>`, TOLD[2]],
   ]) ok(L.firstLine(text) === want, `“${want.slice(0, 60)}”`, L.firstLine(text));
+  // Câu kể về việc của chính người đọc hay của nhóm trông giống lời kể của model: thà để nguyên còn hơn giấu kết quả.
+  for (const keep of ["We will start the meeting at 9:00 on Monday.", "We need to start hiring two engineers.",
+    "Chúng ta cần chuẩn bị tài liệu trước buổi họp.", "Tôi sẽ làm việc từ xa trong tuần này.",
+    "Đang mở: 5 yêu cầu.", "Đang chạy 3 chiến dịch.", "Tôi cần xem giấy tờ gì khi mua nhà?",
+    "Em sẽ làm bài kiểm tra vào thứ Hai.", "Tôi đang đọc sách thì trời đổ mưa.",
+    "Mình xin tóm tắt: giá vàng tăng 2%.", "Let's look at the numbers: revenue rose 12%.",
+  ]) ok(L.firstLine(`${keep}\nChi tiết.`) === keep && !L.leadEnd(`${keep} Chi tiết.`), `giữ “${keep}”`,
+    L.firstLine(`${keep}\nChi tiết.`));
+  for (const [text, want] of [
+    ["Mình đã kiểm tra 12 trang, không có gì thay đổi.\n\nChi tiết bên dưới.",
+      "Mình đã kiểm tra 12 trang, không có gì thay đổi."],
+    ["Mình đã tổng hợp tin hôm nay.\n\nGiá xăng giảm.", "Giá xăng giảm."],
+    ["Chào bạn! Hôm nay có 5 thư cần trả lời.\n\n- Thư của An", "Hôm nay có 5 thư cần trả lời."],
+    ["Chào cờ đầu tuần, học sinh xếp hàng lúc 7 giờ.\nHết.", "Chào cờ đầu tuần, học sinh xếp hàng lúc 7 giờ."],
+  ]) ok(L.firstLine(text) === want, `“${want}”`, L.firstLine(text));
+  ok(L.afterLine("Chào bạn! Hôm nay có 5 thư. Một thư gấp.", "Hôm nay có 5 thư.") === "Chào bạn! Một thư gấp.",
+    "câu đầu sau lời chào: bài giữ lời chào, không lặp câu đầu");
+  // Chỗ cắt không được làm hỏng định dạng của phần còn lại.
+  for (const [text, main] of [
+    ["Mình sẽ đọc `a.b. c` rồi báo. Kết quả là 5.", "Kết quả là 5."],
+    ["Mình sẽ đọc [bài này](https://a.vn/x. y). Giá tăng.", "Giá tăng."],
+    ["**Mình sẽ tìm tin. Giá vàng tăng** 2%.", "**Mình sẽ tìm tin. Giá vàng tăng** 2%."],
+    [`${TOLD[2]} <artifact identifier="a" type="text/html" title="A">\n<p>x</p>\n</artifact>\n\n${R1}`,
+      `<artifact identifier="a" type="text/html" title="A">\n<p>x</p>\n</artifact>\n\n${R1}`],
+    [`Mình sẽ tìm ${"rất ".repeat(900)}lâu. ${R1}`, `Mình sẽ tìm ${"rất ".repeat(900)}lâu. ${R1}`],
+  ]) ok(text.slice(L.leadEnd(text)).trim() === main, `cắt không hỏng “${main.slice(0, 50)}”`,
+    text.slice(L.leadEnd(text)).slice(0, 80));
   ok(!L.leadEnd(`Mình đã gửi ba thư, mình sẽ tổng hợp phản hồi sau.\n${R1}`), "việc đã làm xong không phải lời kể");
   ok(!L.leadEnd(TOLD.join("\n")) && !L.leadEnd(""), "chỉ có lời kể thì không cắt gì");
   const t0 = Date.now();
