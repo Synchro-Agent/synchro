@@ -121,10 +121,12 @@ export const RULES = [{ word: "AI", type: "alias", say: "ây ai" }, { word: "Syn
   { word: "Nguyễn", type: "phoneme", alphabet: "ipa", say: "ŋʷiən" }];
 export const ADMIN = {
   state: { last: NOW - 6 * MIN, next: NOW + 54 * MIN, running: false, off: false, unseen: 2 },
-  tools: [{ ...LIPS, state: "admin", path: "/v1/lipsync", orig: { name: "", desc: "" } },
-    { ...CHECK, state: "open", path: "/v1/detect", orig: { name: "", desc: "" } },
+  tools: [{ ...LIPS, state: "admin", path: "/v1/lipsync",
+    orig: { name: "Create Lipsync Job", desc: "Syncs a voice to a video." } },
+    { ...CHECK, state: "open", path: "/v1/detect",
+      orig: { name: "Detect AI speech", desc: "Checks a recording." } },
     { ...CHECK, id: "stream", name: "Speech Engine", desc: "", state: "listed", path: "/v1/engine",
-      why: "Chưa chạy được ở đây: cần một kiểu kết nối Synchro chưa có.", orig: { name: "", desc: "" } }],
+      why: "kiểu gửi lên không hỗ trợ", orig: { name: "Speech Engine", desc: "" } }],
   changes: [
     { at: NOW - 2 * 3600_000, items: [
       { kind: "price", what: "new", text: "Eleven v4 Turbo: giá đo được 0,5 credit mỗi ký tự" },

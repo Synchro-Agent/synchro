@@ -19,6 +19,7 @@ test("vùng đọc được từ nhãn tiếng Anh, tiếng Việt, tên thành 
 });
 test("vùng hiện bằng tiếng Việt; nhãn lạ và miền Nam nước Mỹ để nguyên", () => {
   assert.equal(F.placeOf(voice()), "Miền Bắc");
+  assert.equal(F.placeOf(voice({ accent: "vi-northern" })), "Miền Bắc");
   assert.equal(F.placeOf(voice({ accent: "american", langCode: "en" })), "Mỹ");
   assert.equal(F.placeOf(voice({ accent: "Southern", langCode: "en" })), "Southern");
   assert.equal(F.placeOf(voice({ accent: "Đà Nẵng" })), "Đà Nẵng");
