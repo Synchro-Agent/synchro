@@ -13,6 +13,7 @@ import { getLang, tf, tr } from "./i18n";
 import * as I from "./icons";
 import { lazyView } from "./lazy";
 import { setActiveEffort } from "./llm";
+import { useMenuAim } from "./menuaim";
 import { AUTO, modelName, refreshModels, useModels } from "./models";
 import { resetClock } from "./resetfmt";
 import { Spinner } from "./spinner";
@@ -109,6 +110,8 @@ export function ModelPicker({ model, setModel, prefix }: { model: string; setMod
     const r = mref.current?.querySelector(".model-menu")?.getBoundingClientRect();
     return !!r && (r.right + 276 <= window.innerWidth || r.left >= 276);
   };
+  // Rê chéo từ tên hãng sang danh sách model của nó lướt qua các hãng khác: chưa đổi khi con trỏ còn hướng tới đó.
+  const aim = useMenuAim(mm, () => mref.current?.querySelector(".model-sub:not(.out)"));
   const hoverProv = (id: string, el: HTMLElement) => {
     const r = el.getBoundingClientRect(), menu = el.closest(".model-menu")?.getBoundingClientRect() ?? r;
     const below = window.innerHeight - r.top - 12;
@@ -234,7 +237,8 @@ export function ModelPicker({ model, setModel, prefix }: { model: string; setMod
             mất chỗ neo nên đóng lại. */}
         <div className="mm-list" onScroll={() => setSub(null)}>
         {!none && (
-          <button className="menu-item mline mauto" onClick={() => pick(AUTO)} onMouseEnter={() => setSub(null)}>
+          <button className="menu-item mline mauto" onClick={() => pick(AUTO)}
+            onMouseEnter={(e) => aim.enter(e, () => setSub(null))}>
             <span className="vlogo mauto-ic" style={{ width: 16, height: 16 }} aria-hidden>
               <I.Sparkle size={16} /></span>
             <span className="mauto-t"><b>Tự động</b><em>{autoDesc(autoKind, names)}</em></span>
@@ -247,8 +251,11 @@ export function ModelPicker({ model, setModel, prefix }: { model: string; setMod
         {providers.map((pv) => (
           <button key={pv.id} aria-haspopup="menu" aria-expanded={sub === pv.id}
             className={`menu-item mline mprov ${sub === pv.id ? "is-sel" : ""}`}
-            onClick={(e) => hoverProv(pv.id, e.currentTarget)}
-            onMouseEnter={(e) => { if (beside()) hoverProv(pv.id, e.currentTarget); }}>
+            onClick={(e) => { aim.drop(); hoverProv(pv.id, e.currentTarget); }}
+            onMouseEnter={(e) => {
+              const el = e.currentTarget;
+              if (beside()) aim.enter(e, () => hoverProv(pv.id, el));
+            }}>
             <ProviderLogo p={pv} /><span className="mname-t" data-notr>{gname(pv)}</span>
             <span className="sc">
               {pv.models.some((m) => m.key === model) && <i className="dot" />}<I.ChevronR size={16} /></span>
@@ -257,7 +264,7 @@ export function ModelPicker({ model, setModel, prefix }: { model: string; setMod
         </div>
         {!none && <hr />}
         {!none && loaded && <EffortTrack levels={levels} vendor={model === AUTO ? AUTO : kind} cap={cap}
-          value={autoEff ? AUTO : eff} onPick={setEffort} onEnter={() => setSub(null)} />}
+          value={autoEff ? AUTO : eff} onPick={setEffort} onEnter={(e) => aim.enter(e, () => setSub(null))} />}
         {providers.map((pv) => (
           <Menu key={pv.id} open={sub === pv.id} className="model-sub msub-models" style={{ ...subX, ...subPos,
             width: 260 }}>

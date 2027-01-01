@@ -61,7 +61,7 @@ export function EffortTrack({ levels, vendor, cap, value, onPick, onEnter }: {
   value: EffortPick;
   onPick: (k: EffortPick) => void;
   /** Chuột vào thanh (đóng menu con đang mở cạnh menu). */
-  onEnter?: () => void;
+  onEnter?: (e: React.MouseEvent) => void;
 }) {
   const box = useRef<HTMLDivElement>(null), rail = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
