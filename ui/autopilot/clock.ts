@@ -51,8 +51,8 @@ export const sameZone = (a: string, b: string) => a === b || canon(a) === canon(
 const date = (x: Local) => (getLang() === "en" ? `${MO[x.mo - 1]} ${x.d}` : `${p2(x.d)}/${p2(x.mo)}`);
 export const wdShort = (wd: number) => WD[getLang()][wd][1];
 export const hm = (t: number) => here(t).hm;
-/** "28/12", tiếng Anh "Dec 28". */
-export const dm = (t: number) => date(here(t));
+/** "28/12", tiếng Anh "Dec 28". zone: theo múi giờ của việc, để đứng cạnh giờ cũng lấy ở đó. */
+export const dm = (t: number, zone?: string) => date(zone ? zoned(zone, t) : here(t));
 // Lệch bao nhiêu ngày so với hôm nay ở cùng múi giờ, chỉ xét hôm qua, hôm nay, ngày mai.
 const near = (x: Local, at: (t: number) => Local) => {
   const now = Date.now();
