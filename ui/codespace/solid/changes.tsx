@@ -148,8 +148,10 @@ export function ChangesPane({ sid, active, arg, c, say }: PaneProps) {
   const first = files.some((f) => f.path === path) ? path : files[0]?.path;
   const say1 = !diff ? null : "bad" in diff ? diff.bad : "none" in diff
     ? diff.none === "big" ? tr("Thư mục của phiên quá lớn nên Levitate không chụp lại thay đổi của từng lượt.")
-      : node === WHOLE ? tr("Chưa có lượt nào sửa tệp trong phiên này.") :
-        tr("Levitate không còn bản chụp của lượt này.")
+      : node === WHOLE ? tr("Chưa có lượt nào sửa tệp trong phiên này.")
+      // Lượt không gọi công cụ nào (mất mạng, chỉ trả lời) chưa từng có bản chụp để mà mất.
+      : mine?.idle ? tr("Lượt này không đổi tệp nào.")
+      : tr("Levitate không còn bản chụp của lượt này.")
     : files.length ? null : node === WHOLE ? tr("Phiên này chưa đổi tệp nào.") : tr("Lượt này không đổi tệp nào.");
   return (
     <div className="cs-chg" data-testid="cs-changes">

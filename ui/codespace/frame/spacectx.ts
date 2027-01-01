@@ -18,7 +18,7 @@ export type SpaceCtx = {
   project: ProjRef | null;
   setProject: (p: ProjRef | null) => void;
   /** Các lượt của nhánh đang xem, cũ trước mới sau: mã lượt và tin của người dùng. */
-  turns: () => { id: number; text: string }[];
+  turns: () => { id: number; text: string; idle?: boolean }[];
   /** Bước công cụ gần nhất của lượt cuối. */
   step: ToolStep | null;
   perm: { mode: PermMode; set: (m: PermMode) => void };

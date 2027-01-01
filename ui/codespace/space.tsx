@@ -492,7 +492,7 @@ function Space({ me }: { me: BootData["user"] }) {
     desk: !!desk, folder: macFolder, narrow, say, send: s.sendOrLater,
     stop: s.stop, go,
     seed: (text, atts) => setSeed({ text, atts, n: Date.now() }), openSettings,
-    turns: () => s.path.map((n) => ({ id: n.id, text: n.user })),
+    turns: () => s.path.map((n) => ({ id: n.id, text: n.user, idle: !n.steps?.some((x) => x.k === "tool") })),
     openPane: w.show, step: lastStep(s.path.at(-1)?.steps), perm: { mode: s.perm.mode, set: s.setPermMode },
   };
   // Bám đáy: đo "đang ở đáy" lúc người dùng cuộn (không phải sau khi nội dung mới đã làm khung cao thêm, lúc đó thẻ
