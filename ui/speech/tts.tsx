@@ -279,7 +279,7 @@ export function TTS({ say, sub, setSub, go, voice, setVoice }: ToolProps) {
       <span>{phone ? trc("Cảm xúc", "Speech") : trc("Thêm cảm xúc", "Speech")}</span></MenuButton>}
     {canTalk && <button type="button" className="sx-tb" onClick={talk ? toOne : toTalk}>
       <PhIcon ph={talk ? "user" : "chats-circle"} />
-      <span>{talk ? "Về một giọng" : phone ? "Thêm người" : "Thêm người nói"}</span></button>}
+      <span>{talk ? "Về một giọng" : phone ? trc("Thêm người", "speech") : "Thêm người nói"}</span></button>}
     <span className="grow" />
     {out && has && <button type="button" className="sx-tb" aria-label={phone ? readWith : undefined}
       onClick={() => browser.read(talk ? lines.map((l) => l.text).join("\n") : text)}>

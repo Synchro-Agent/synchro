@@ -111,7 +111,7 @@ export const FRAME_VI2EN: Record<string, string> = {
   "Mã để tạo lại đúng bản cũ": "Code to repeat a take", "Làm giọng khác từ giọng này": "Make a variant",
   "Biến đổi một giọng có sẵn": "Change an existing voice", "Dùng để đọc văn bản": "Use to read text",
   "Đã chép mã giọng": "Voice ID copied", "Đã thêm “{name}” vào Giọng của tôi": "“{name}” added to My voices",
-  "Đổi giọng của {name}": "Change the voice of {name}", "Bỏ lọc": "Clear filters",
+  "Đổi giọng của {name}": "Change the voice of {name}", "Bỏ lọc ‹speech›": "Clear filters",
   "Chọn giọng gốc trước.": "Choose the voice to start from first.",
   "Chọn giọng ở Đọc văn bản trước.": "Choose a voice in Read text aloud first.",
   "Bật từ điển nào thì mọi bản đọc theo từ điển đó.": "Every reading follows the dictionaries you turn on.",
@@ -173,7 +173,7 @@ export const FRAME_VI2EN: Record<string, string> = {
     "Xóa {n} bản đã chọn?": "Delete the {n} selected item?|Delete the {n} selected items?",
   "Đã xóa {n} bản": "{n} item deleted|{n} items deleted", "Tìm theo chữ, giọng": "Search text or voice",
   "Chưa đọc được danh sách.": "Could not load the list.", "Không có bản nào khớp.": "Nothing matches.",
-  "Chưa có giọng nào của bạn.": "You have no voices yet.", "Thêm người": "Add speaker",
+  "Chưa có giọng nào của bạn.": "You have no voices yet.", "Thêm người ‹speech›": "Add speaker",
   "Thứ bạn tạo sẽ nằm ở đây.": "What you make will appear here.", "{n} bản đã chọn": "{n} selected",
 
   // Văn bản

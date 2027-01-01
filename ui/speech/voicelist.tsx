@@ -42,7 +42,8 @@ function Filters({ find }: { find: VoiceFind }) {
       {group(trc("Dùng để", "Speech"), "use", uses().map(([n, m, k]) => [lib ? k : m, n]))}
       {lib ? group("Ngôn ngữ", "lang", LANGS.filter(([c]) => c))
         : group(trc("Loại", "Speech"), "kind", KINDS.map((k) => [k, kindNames()[k]]))}
-      {active(f) > 0 && <button type="button" className="sx-lk pad" onClick={() => setF(NO_FILTER)}>Bỏ lọc</button>}
+      {active(f) > 0 && <button type="button" className="sx-lk pad" onClick={() => setF(NO_FILTER)}>
+        {trc("Bỏ lọc", "speech")}</button>}
     </>
   );
 }
