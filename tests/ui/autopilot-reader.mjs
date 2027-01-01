@@ -232,10 +232,11 @@ const plan = async () => {
 };
 const JOB = { sel: { k: "job", id: "stock" }, data: data({ needs: [] }) }, NEW = { sel: { k: "new" }, data: data() };
 Object.assign(STATES, {
-  "02b-nhat-ky": { ...run(R.stock), go: fold }, "02f-loi-ke-mo": { ...run(R.told), go: fold },
+  "02b-nhat-ky": { ...run(R.stock), go: fold },
   // Lỗi của hãng viết bằng tiếng Anh: bản tiếng Anh hiện thẳng nguyên văn, chỉ bản tiếng Việt mới có dòng mở ra.
   "04c-nguyen-van": { ...run(R.error), vi: true, go: () => click(`document.querySelector(".auj-raw")`,
     "Xem nguyên văn lỗi") },
+  "02f-loi-ke-mo": { ...run(R.told), go: fold },
   "07b-sua-skill": { ...STATES["07-duyet-skill"], go: fold }, "08d-sua-viec": { ...STATES["08-duyet-viec"], go: fold },
   "12b-sua-lich": { ...JOB, go: async () => { await row(1); await chip(5); } }, "12c-sua-model": { ...JOB, go: () =>
     row(3) },
