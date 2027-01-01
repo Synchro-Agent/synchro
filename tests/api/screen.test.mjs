@@ -148,7 +148,8 @@ console.log("5. Video: khung chỉ mang phần thay đổi (gõ phím vài KB th
   // áp dụng.
   const cfg = await until(() => msgs.find((m) => m.t === "video" && m.codec && m.w === 900), 30_000);
   ok(cfg && /^(vp09|avc1|av01)\./.test(cfg.codec) && cfg.w === 900 && cfg.h === 700, "máy chủ chọn video, gửi cấu hình giải mã (codec, kích thước trang)", cfg ?? msgs.filter((m) => m.t !== "tabs").slice(-3));
-  await until(() => bins.length >= 1, 15_000);
+  // Khung của cỡ mặc định có thể đã tới trước: chờ đúng khung nằm sau cấu hình này, không phải khung bất kỳ.
+  await until(() => bins.length > (cfg?.at ?? 0), 15_000);
   const first = bins[cfg?.at ?? 0];
   ok(first && first.k === 1 && !first.jpeg && first.n > 5000, "khung đầu là khung khóa (cả màn hình)", first);
   await sleep(1500);
