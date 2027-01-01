@@ -87,11 +87,12 @@ try {
     "model Claude");
   for (let i = 0; i < 2; i++) { await t.key("Escape", "Escape", 27); await sleep(200); }
 
-  console.log("— màn rộng: chạy lệnh thì khung Terminal tự mở");
+  console.log("— chạy lệnh: khung không tự mở, nút Terminal báo");
   await send([{ tool: "write_file", args: { path: "index.html", content: HTML } },
     { tool: "bash", args: { command: "echo da-chay-lenh", description: "In một dòng" } }]);
   await idle();
-  ok(await seen("bottom-terminal-panel"), "1440px: Terminal tự mở khi agent chạy lệnh");
+  ok(!(await seen("cs-pane")) && await ev(`${tid("cs-pane-terminal")}.hasAttribute("data-news")`),
+    "1440px: hội thoại đứng yên, nút Terminal mang chấm");
   const sid = await ev(`location.hash.slice(3)`);
 
   console.log("— Xem lại khi tệp đang mở ở chế độ xem trước");
@@ -125,12 +126,13 @@ try {
     await send([{ tool: "update_plan", args: { items: PLAN } },
       { tool: "write_file", args: { path: "gio.txt", content: String(w) } },
       { tool: "bash", args: { command: `echo lenh-${w} && sleep 7`, description: "Đóng gói" } }]);
-    await until(`!!${tid("step-plan-chip")}?.offsetWidth`, 20000, "thẻ danh sách việc");
+    await until(`!!${tid("step-plan")}?.offsetWidth`, 20000, "thẻ danh sách việc");
     // Linh vật đi lại trên mép ô soạn: nhìn nhiều lần trong lúc lượt chạy.
     let looks = 0, hit = 0, auto = false, mascots = 0;
     for (let i = 0; i < 20 && await ev(`!!${tid("input-cancel-button")}`); i++) {
       const s = await ev(`(() => {
-        const c = ${tid("step-plan-chip")}, a = c?.getBoundingClientRect(); if (!a?.width) return null;
+        const c = [...document.querySelectorAll('[data-testid="step-plan"]')].at(-1), a = c?.getBoundingClientRect();
+        if (!a?.width) return null;
         const m = [...document.querySelectorAll('canvas[class*="mascot"],canvas[class*="crab"]')]
           .map((e) => e.getBoundingClientRect()).filter((b) => b.width);
         return { n: m.length, hit: m.some((b) => b.left < a.right && b.right > a.left && b.top < a.bottom - 1
@@ -155,10 +157,7 @@ try {
       k.data = was; return r; })()`);
     const perm = f.perm <= 0 || (f.perm === "ẩn" && f.free < 80);
     if (f.w > 540) ok(f.meters && f.name <= 0 && perm, `${w}px: tên model và chữ của nút quyền đọc trọn`, f);
-    if (!fills) {
-      ok(await seen("bottom-terminal-panel"), `${w}px: còn chỗ cạnh hội thoại thì Terminal tự mở`);
-      return;
-    }
+    if (!fills) return;
     ok(!auto && !(await ev(`!!${tid("cs-pane")}`)), `${w}px: chạy lệnh không tự mở khung che câu trả lời`);
     await both(`lenh-${w}`);
     await pane("cs-pane-terminal", "cs-head-terminal");

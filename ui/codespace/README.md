@@ -75,7 +75,10 @@ Files:
   - `contextbar.tsx`, `chips.tsx`, `desk/deskbar.tsx`, `desk/usefolder.ts`: the row under the composer (folder or repo,
     branch, Mac or cloud, waiting approvals, published page); one chip with a sheet where the row is narrow.
   - `panes.ts`, `panehost.tsx`, `headtools.tsx`: one list of panes, one tab strip, one Terminal. A part adds its pane in
-    its own `pane.ts`; the header buttons, the "+" menu, the more menu and the palette read the same list.
+    its own `pane.ts`; the header buttons, the "+" menu, the more menu and the palette read the same list. The more menu leaves out a
+    pane whose button is visible. `where.tsx`: the choice of where a pane runs (this Mac or cloud, Synchro's browser or
+    yours), drawn in the tab strip's row. A command of the agent never opens the terminal: its button gets a dot.
+  - `sight.ts`: whether a card is on screen. The composer and the notices only repeat what has scrolled away.
   - `useslot.ts`, `palette.ts`: in Synchro Desktop the page names a rectangle and its colours, and the app puts its own
     panel (Mac terminal, files, changes, Xcode) there. The page never sees what is inside. A menu or dialog that would
     lie under the panel hides it for that time.

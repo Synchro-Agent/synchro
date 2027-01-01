@@ -1,7 +1,7 @@
 "use client";
 // SPDX-License-Identifier: GPL-3.0-only (phần nối của Levitate với Obsidian Prism, xem ui/codespace/README.md)
-// Khung Trình duyệt của Levitate: một hàng nói agent đang dùng trình duyệt nào và cho đổi, bên dưới là trình duyệt của
-// Synchro xem trực tiếp, hoặc tình trạng Chrome của người dùng (trang ở đó thì xem ngay trong Chrome).
+// Khung Trình duyệt của Levitate: nút ở đầu khung nói agent đang dùng trình duyệt nào và cho đổi; thân khung là trình
+// duyệt của Synchro xem trực tiếp, hoặc tình trạng Chrome của người dùng (trang ở đó thì xem ngay trong Chrome).
 import { useEffect, useRef, useState } from "react";
 import * as I from "../../icons";
 import { tr, trc } from "../../i18n";
@@ -9,11 +9,12 @@ import { ExtSetup } from "../../browserhub";
 import { BrowserPane } from "../../codepanes";
 import { hereOf, hostOf } from "../../extlinks";
 import type { SpaceCtx } from "../frame/spacectx";
+import { Where } from "../frame/where";
 import { LogRows, webRows } from "./actlog";
 import { useWeb, WEB_SAYS, webState, type Web, type WebState } from "./useweb";
 import { isWebStep } from "./steps";
 
-type Where = "synchro" | "user";
+type Side = "synchro" | "user";
 export function BrowserWork({ c, sid, visible, cloud, autoOpen, setAutoOpen, goto, onGoto }: {
   c: SpaceCtx; sid: number; visible: boolean;
   /** Workspace trên đám mây dùng được: trình duyệt của Synchro chạy ở đó. */
@@ -22,37 +23,32 @@ export function BrowserWork({ c, sid, visible, cloud, autoOpen, setAutoOpen, got
 }) {
   const w = useWeb(visible, c.say);
   const { st } = w;
-  const [view, setView] = useState<Where>(cloud ? "synchro" : "user");
+  const [view, setView] = useState<Side>(cloud ? "synchro" : "user");
   // Lượt đang chạy nói rõ trình duyệt nào thì khung theo đúng cái đó, không thì theo lựa chọn của tài khoản.
   const mine = c.busy && !!c.step && isWebStep(c.step);
   const said = mine && (c.step?.input.browser === "user" || c.step?.input.browser === "synchro")
     ? c.step.input.browser : null;
-  const target: Where | undefined = said ?? st?.target;
+  const target: Side | undefined = said ?? st?.target;
   const picked = useRef(false);
   useEffect(() => { if (target && !picked.current) setView(cloud ? target : "user"); }, [target, cloud]);
   // Có địa chỉ cần mở (trang chạy thử của phiên): nó chỉ mở được ở trình duyệt của Synchro.
   useEffect(() => { if (goto && cloud) setView("synchro"); }, [goto, cloud]);
   const state: WebState = st ? webState(st, w.v, mine) : "none";
-  const choose = (x: Where) => {
+  const choose = (x: Side) => {
     picked.current = true;
     setView(x);
     // Chưa ghép Chrome thì chưa có gì để chọn: khung này hiện các bước kết nối.
     if (st && x !== st.target && (x === "synchro" || state !== "none")) void w.prefer(x === "user");
   };
-  const open = (k: Where, text: string) => (
-    <button type="button" role="radio" aria-checked={view === k} data-testid={`cs-bw-${k}`}
-      disabled={k === "synchro" && !cloud} onClick={() => choose(k)}>
-      {k === "user" && <i className="cs-mdot" data-on={state === "ready" || state === "acting" || undefined}
-        data-warn={state === "paused" || state === "other" || undefined} />}{text}</button>
-  );
   return (
     <div className="cs-bw" data-view={view}>
       {st?.allowed !== false && (
-        <div className="cs-bw-h">
-          <div className="cs-bw-seg" role="radiogroup" aria-label={tr("Levitate dùng trình duyệt nào")}>
-            {open("synchro", tr("Trình duyệt của Synchro"))}{open("user", tr("Chrome của bạn"))}</div>
-          {view === "user" && st && <span className="cs-bw-s" role="status">{tr(WEB_SAYS[state])}</span>}
-        </div>
+        <Where label={tr("Levitate dùng trình duyệt nào")} at={view} show={visible} onPick={choose} items={[
+          { k: "synchro", text: "Synchro", full: tr("Trình duyệt của Synchro"), testid: "cs-bw-synchro", off: !cloud,
+            icon: <I.Cloud size={14} /> },
+          { k: "user", text: "Chrome", full: tr("Chrome của bạn"), testid: "cs-bw-user",
+            icon: <><I.Monitor size={14} /><i className="cs-mdot" data-on={state === "ready" || state === "acting"
+              || undefined} data-warn={state === "paused" || state === "other" || undefined} /></> }]} />
       )}
       <div className="cs-bw-b" hidden={view !== "synchro"}>
         {cloud ? <BrowserPane sid={sid} visible={visible && view === "synchro"} say={c.say} autoOpen={autoOpen}
@@ -84,7 +80,8 @@ function Chrome({ c, w, state }: { c: SpaceCtx; w: Web; state: WebState }) {
   const here = st.devices.filter((d) => d.connected && (d.surface ?? "web") === (v.via ?? hereOf(st)));
   const rows = webRows(st).slice(0, 6);
   return <>
-    <h3>{here[0] ? <span data-notr>{here[0].name}</span> : tr("Chrome của bạn")}</h3>
+    <div className="cs-bw-h"><h3>{here[0] ? <span data-notr>{here[0].name}</span> : tr("Chrome của bạn")}</h3>
+      <span className="cs-bw-s" role="status">{tr(WEB_SAYS[state])}</span></div>
     <p className="cs-muted">{state === "paused" && !v.far ? tr("Bạn đã tạm dừng trong Chrome, bấm Tiếp tục ở đó")
       : tr(NOTE[state])}</p>
     {v.tab && <p className="cs-bw-tab"><I.Globe size={14} /><span className="cs-ell" data-notr>

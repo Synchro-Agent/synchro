@@ -20,6 +20,7 @@ import { clampPaneW, PANE_W } from "../work";
 import { PANES, type PaneDef, type PaneKey } from "./panes";
 import type { SpaceCtx } from "./spacectx";
 import { useSlot } from "./useslot";
+import { LeadSlot, Where } from "./where";
 
 // Khung trình duyệt kéo theo các bước ghép Chrome của người dùng: chỉ tải khi mở.
 const BrowserWork = lazyView(() => import("../machine/browserwork").then((m) => m.BrowserWork));
@@ -70,16 +71,11 @@ function TermHost({ w, sid, visible, hold }: { w: Workspace; sid: number; visibl
   useEffect(() => { if (visible && side === "cloud") setCloud(true); }, [visible, side]);
   const off = w.status?.available === false;
   return <>
-    {two && (
-      <div className="cs-term-t" role="tablist" aria-label={tr("Terminal chạy ở đâu")}>
-        {(["mac", "cloud"] as const).map((k) => (
-          <button key={k} type="button" role="tab" aria-selected={side === k} data-testid={`cs-term-${k}`}
-            onClick={() => setPick(k)}>
-            {k === "mac" ? <I.Monitor size={13} /> : <I.Cloud size={13} />}
-            {k === "mac" ? trc("Máy Mac", "nơi chạy") : trc("Đám mây", "nơi chạy")}</button>
-        ))}
-      </div>
-    )}
+    {two && <Where label={tr("Terminal chạy ở đâu")} at={side} show={visible} onPick={setPick} items={[
+      { k: "mac", text: trc("Máy Mac", "nơi chạy"), full: tr("Terminal của máy Mac"), testid: "cs-term-mac",
+        icon: <I.Monitor size={14} /> },
+      { k: "cloud", text: trc("Đám mây", "nơi chạy"), full: tr("Terminal trên đám mây"), testid: "cs-term-cloud",
+        icon: <I.Cloud size={14} /> }]} />}
     {two && side === "mac" && visible && <MacSlot key={sid} panel="terminal" name={tr("Terminal của máy Mac")}
       hold={hold} />}
     {side === "cloud" && off && <p className="cs-muted cs-pad">{w.status?.reason}</p>}
@@ -130,6 +126,9 @@ export function PaneHost({ w, c, onFix, rail, over }: {
   useFileEvents(sid, c.busy, say);
   const box = useRef<HTMLElement>(null);
   usePaneWidth(box, !!w.pane && !over && !w.max);
+  const [lead, setLead] = useState<HTMLElement | null>(null);
+  const acts = useRef<HTMLDivElement>(null);
+  useActsWidth(acts, box, !!w.pane);
   if (!w.pane) return null;
   const startDrag = (e: React.PointerEvent) => {
     e.preventDefault();
@@ -159,7 +158,7 @@ export function PaneHost({ w, c, onFix, rail, over }: {
   const pickDoc = (p: string) => { if (sid !== null) setAct(sid, p); w.setPane("files"); };
   const own = (k: PaneKey) => w.mounted.includes(k) && !w.mac.panelOf(k);
   const plain = open.filter((d) => d.View || w.mac.panelOf(d.k)).filter((d) => d.k !== "terminal");
-  return <>
+  return <LeadSlot.Provider value={lead}>
     <div data-testid="tiling-splitter" className="cs-splitter" role="separator" aria-orientation="vertical"
       aria-label={tr("Kéo để đổi độ rộng")} onPointerDown={startDrag} onDoubleClick={() => w.setWidth(PANE_W)}
       hidden={w.max} />
@@ -225,7 +224,8 @@ export function PaneHost({ w, c, onFix, rail, over }: {
       </div>
       {over && <button type="button" className="cs-icon cs-pane-back" data-testid="cs-pane-back" onClick={w.close}
         aria-label={tr("Về hội thoại")} title={tr("Về hội thoại")}><I.Back size={16} /></button>}
-      <div className="cs-pane-acts">
+      <div ref={acts} className="cs-pane-acts">
+        <div ref={setLead} className="cs-pane-lead" />
         <AddPane w={w} have={open.map((d) => d.k)} />
         {!over && <button type="button" className="cs-icon cs-pane-max" data-testid="toggle-maximize-pane"
           onClick={() => w.setMax(!w.max)} aria-label={w.max ? tr("Thu nhỏ") : tr("Phóng to")}
@@ -236,7 +236,7 @@ export function PaneHost({ w, c, onFix, rail, over }: {
       </div>
     </section>
     {asking && <CloseAsk say={say} />}
-  </>;
+  </LeadSlot.Provider>;
 }
 
 /** Nơi khác xin mở một tệp; lượt vừa xong thì tệp đang mở đọc lại, vì agent có thể vừa sửa chính nó. */
@@ -251,6 +251,24 @@ function useFileEvents(sid: number | null, busy: boolean, say: (m: string) => vo
     ran.current = busy;
   }, [busy, sid]);
   useEffect(guardUnload, []);
+}
+
+/** Bề rộng cụm nút cuối dải thẻ (đổi theo khung và ngôn ngữ) thành --cs-acts-w: dải thẻ dừng ngay trước nó. Khung hẹp
+ *  mang data-tight: nút đổi nơi chạy bớt chữ. */
+function useActsWidth(acts: RefObject<HTMLElement | null>, box: RefObject<HTMLElement | null>, on: boolean) {
+  useEffect(() => {
+    const el = acts.current, pane = box.current;
+    if (!on || !el || !pane) return;
+    const ro = new ResizeObserver(() => {
+      pane.toggleAttribute("data-tight", pane.offsetWidth <= 520);
+      pane.style.setProperty("--cs-acts-w", `${el.offsetWidth}px`);
+      // Dải hẹp lại thì thẻ đang xem có thể vừa trôi khỏi tầm nhìn.
+      pane.querySelector('.cs-aux[aria-selected="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    });
+    ro.observe(el);
+    ro.observe(pane);
+    return () => ro.disconnect();
+  }, [acts, box, on]);
 }
 
 /** Bề rộng khung bên phải thành biến --cs-pane-w trên <html>: thông báo đứng trên cột hội thoại, không đè khung. */

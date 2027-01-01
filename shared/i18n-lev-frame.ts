@@ -9,6 +9,8 @@ export const LEV_FRAME_VI2EN: Record<string, string> = {
   "Khung bên phải": "Right pane",
   "Phóng to": "Maximize",
   "Terminal của máy Mac": "Terminal on this Mac",
+  "Terminal trên đám mây": "Cloud terminal",
+  "vừa chạy lệnh": "a command just ran",
   "Terminal chạy ở đâu": "Where the terminal runs",
   "Máy Mac ‹nơi chạy›": "This Mac",
   "Đám mây ‹nơi chạy›": "Cloud",

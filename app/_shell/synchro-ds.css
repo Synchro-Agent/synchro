@@ -277,15 +277,15 @@ html[data-theme="dark"] body .overlay:not(.auth-root *){background:rgba(0,0,0,.4
 /* Dải cuộn ngang (tab, bộ chọn đoạn, hàng thẻ lọc): không bao giờ hiện thanh cuộn, không cuộn dọc vì tràn lẻ px (overflow-x:auto kéo
    overflow-y thành auto: nút cao 28 trong rãnh 34 lệch nửa px là hiện thanh cuộn dọc có mũi tên), vẫn kéo / lăn ngang được khi thật sự
    tràn; mép nào còn nội dung thì mờ dần (mặt nạ theo vị trí cuộn, chỉ khi trình duyệt có scroll-timeline). Lớp .hstrip cho dải mới. */
-:where(.hstrip,.ds-seg,.ds-tabs,.bp-tablist,.tag-filter,.scan-tabs){
+:where(.hstrip,.ds-seg,.ds-tabs,.bp-tablist,.cs-pane-tabs,.tag-filter,.scan-tabs){
   overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior-x:contain;scroll-padding-inline:24px}
-:where(.hstrip,.ds-seg,.ds-tabs,.bp-tablist,.tag-filter,.scan-tabs)::-webkit-scrollbar{display:none}
+:where(.hstrip,.ds-seg,.ds-tabs,.bp-tablist,.cs-pane-tabs,.tag-filter,.scan-tabs)::-webkit-scrollbar{display:none}
 @property --fade-l{syntax:"<length>";inherits:false;initial-value:0px}
 @property --fade-r{syntax:"<length>";inherits:false;initial-value:0px}
 @keyframes stripFade{0%{--fade-l:0px;--fade-r:28px}12%,88%{--fade-l:28px;--fade-r:28px}100%{--fade-l:28px;--fade-r:0px}}
 /* Không tràn thì scroll-timeline không chạy: mặt nạ giữ --fade-l / --fade-r = 0, dải (kể cả rãnh của bộ chọn đoạn) hiện trọn. */
 @supports (animation-timeline:scroll()){
-  :where(.hstrip,.ds-seg,.ds-tabs,.bp-tablist,.tag-filter,.scan-tabs){
+  :where(.hstrip,.ds-seg,.ds-tabs,.bp-tablist,.cs-pane-tabs,.tag-filter,.scan-tabs){
     -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 var(--fade-l),#000 calc(100% - var(--fade-r)),transparent 100%);
     mask-image:linear-gradient(90deg,transparent 0,#000 var(--fade-l),#000 calc(100% - var(--fade-r)),transparent 100%);
     animation:stripFade linear both;animation-timeline:scroll(self inline)}

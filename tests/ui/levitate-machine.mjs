@@ -33,6 +33,7 @@ import { PermMenu } from "./ui/codespace/machine/permmenu";
 import { LiveBar } from "./ui/codespace/machine/livebar";
 import { ScreenPane } from "./ui/codespace/machine/screen";
 import { BrowserWork } from "./ui/codespace/machine/browserwork";
+import { LeadSlot } from "./ui/codespace/frame/where";
 import { PermTab } from "./ui/codespace/machine/permtab";
 import { useCodePrefs, saveCodePrefs } from "./ui/codesync";
 import { streamAgent } from "./ui/wsclient";
@@ -68,11 +69,18 @@ function App() {
     {o.v === "screen" && <div className="cs-pane-in" style={{ flex: 1, display: "flex", maxWidth: 560 }}>
       <ScreenPane sid={o.sid} active say={c.say} c={c} hold={!!o.hold} /></div>}
     {o.v === "browser" && <div className="cs-pane-in" style={{ flex: 1, display: "flex", maxWidth: 560 }}>
-      <BrowserWork c={c} sid={5} visible cloud={o.cloud} autoOpen setAutoOpen={() => {}}
-        goto="" onGoto={() => {}} /></div>}
+      <BrowserPaneHost><BrowserWork c={c} sid={5} visible cloud={o.cloud} autoOpen setAutoOpen={() => {}}
+        goto="" onGoto={() => {}} /></BrowserPaneHost></div>}
     {o.v === "set" && <div className="cs-setdlg" style={{ margin: 16, height: "auto" }}><div className="cs-setdlg-body">
       <div className="p-6"><div className="cs-setdlg-stack"><Prefs /></div></div></div></div>}
   </div>;
+}
+// Đầu khung thật (frame/panehost.tsx) đưa chỗ cho nút chọn trình duyệt.
+function BrowserPaneHost({ children }) {
+  const [lead, setLead] = useState(null);
+  return <LeadSlot.Provider value={lead}><div style={{ display: "flex", flexDirection: "column", flex: 1 }}>
+    <div ref={setLead} style={{ display: "flex", justifyContent: "flex-end", padding: 8 }} />{children}</div>
+  </LeadSlot.Provider>;
 }
 createRoot(document.getElementById("app")).render(<App />);
 window.ready = true;

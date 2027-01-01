@@ -195,7 +195,7 @@ try {
   await click("cs-pane-terminal"); await sleep(400);
   ok(await ev(`!!${tid("cs-term-mac")} && !!${tid("cs-term-cloud")}`) && J(await tabs()) === J(["terminal"]),
     "một thẻ Terminal, bên trong có Máy Mac và Đám mây");
-  ok(await ev(`${tid("cs-term-cloud")}.getAttribute("aria-selected") === "true"`), "chưa mở thư mục: đám mây trước");
+  ok(await ev(`${tid("cs-term-cloud")}.getAttribute("aria-checked") === "true"`), "chưa mở thư mục: đám mây trước");
   await click("cs-term-mac"); await sleep(400);
   const fit = await ev(`(() => { const r = document.querySelector(".cs-slot").getBoundingClientRect(), s = window.__deskSlot;
     return { s, r: [r.x, r.y, r.width, r.height].map(Math.round), W: innerWidth, H: innerHeight }; })()`);
@@ -207,8 +207,10 @@ try {
   ok(!(await dead()).length, "dải thẻ: thẻ và nút bấm được, không kéo cửa sổ", await dead());
   const inner = await ev(`(() => { const h = document.querySelector(".cs-pane-h").getBoundingClientRect(),
     b = ${tid("cs-term-mac")}.getBoundingClientRect(), s = document.querySelector(".cs-slot").getBoundingClientRect();
-    return [b.top - h.bottom, s.top - b.bottom]; })()`);
-  ok(inner.every((x) => x >= 5), "hàng Máy Mac / Đám mây cách đều dải thẻ và terminal", inner);
+    return [b.top - h.top, h.bottom - b.bottom, s.top - h.bottom]; })()`);
+  ok(inner[0] >= 5 && inner[1] >= 5 && Math.abs(inner[2]) < 1,
+    "Máy Mac / Đám mây nằm trong hàng thẻ, terminal ngay dưới",
+    inner);
   await shot("desk-1440-terminal");
   await click("sidebar-toggle"); await sleep(500);
   ok(!(await under()).length, "thu thanh bên: đầu hội thoại chừa chỗ cho đèn", await under());

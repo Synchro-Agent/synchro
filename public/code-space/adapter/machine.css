@@ -44,13 +44,16 @@
 
 /* Khung Trình duyệt: chọn trình duyệt nào, tình trạng Chrome của người dùng. */
 .cs-bw{flex:1;display:flex;flex-direction:column;min-height:0;height:100%}
-.cs-bw-h{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:6px 10px;
-  border-bottom:1px solid var(--border)}
-.cs-bw-seg{display:flex;gap:2px;padding:2px;border-radius:9px;background:var(--secondary)}
-.cs-bw-seg>button{display:flex;align-items:center;height:26px;padding:0 10px;border:0;border-radius:7px;background:none;
-  color:var(--muted-foreground);font:inherit;font-size:12.5px;white-space:nowrap;cursor:pointer}
-.cs-bw-seg>button[aria-checked="true"]{background:var(--background);color:var(--foreground)}
-.cs-bw-seg>button:disabled{opacity:.5;cursor:default}
+.cs-bw-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px}
+/* Một trang đang mở thì không cần hàng thẻ: nút tab mới và menu ⋮ đứng cuối thanh địa chỉ. Từ hai trang mới có hàng. */
+.cs-bw .bp{position:relative}
+.cs-bw .bp-tabs:not(:has(.bp-tab + .bp-tab)){position:absolute;top:0;right:0;z-index:2;height:41px;padding:0 6px 0 0;
+  gap:2px;border:0;
+  & .bp-tab{display:none}
+  & .bp-tablist{flex:none;overflow:visible;mask:none;-webkit-mask:none}
+  & .bp-new{width:28px;height:28px}
+  & + .bp-bar{padding-right:68px}
+}
 .cs-bw-s{font-size:12px;color:var(--muted-foreground)}
 .cs-bw-b{flex:1;min-height:0;display:flex;flex-direction:column}
 .cs-bw-b[hidden]{display:none}
@@ -97,7 +100,6 @@
 @media (max-width:600px),(pointer:coarse){
   .cs-live{height:44px;padding-left:10px}
   .cs-live-b{height:40px;min-width:40px;justify-content:center}
-  .cs-bw-seg>button{height:40px}
   .cs-scr-mb{height:40px}
   .cs-ext-d{padding-left:14px!important}
   /* Dòng chỉ có một công tắc: đủ chỗ cho công tắc đứng cạnh chữ. */

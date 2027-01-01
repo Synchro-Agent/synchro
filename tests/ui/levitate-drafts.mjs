@@ -53,8 +53,8 @@ await fresh();
 ok(await editor() === "nháp của màn mới", "màn phiên mới cũng còn", await editor());
 
 console.log("— Phiên sinh ra lúc đang gõ");
-// Mở Terminal ở màn phiên mới tạo phiên ngay: chữ đang gõ thuộc về phiên đó.
-await click(tid("cs-head-more")); await click(tid("cs-head-files"));
+// Mở khung Tệp ở màn phiên mới tạo phiên ngay: chữ đang gõ thuộc về phiên đó.
+await click(tid("cs-pane-files"));
 ok(await until(`/s=\\d+/.test(location.hash)`), "có phiên mới"); await sleep(400);
 ok(await editor() === "nháp của màn mới", "mở khung Tệp tạo phiên: chữ đang gõ đi theo", await editor());
 await fresh();

@@ -27,8 +27,29 @@ html[data-code-space]:not(#_) .cs-split:is([data-collapsed],[data-narrow])>.cs-s
   border-left:1px solid var(--border)}
 .cs-pane-host{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0}
 .cs-pane-h{container:cs-pane-h / inline-size;box-sizing:border-box;display:flex;align-items:center;gap:4px;height:44px;
-  padding:0 104px 0 8px;flex:none}
+  padding:0 calc(var(--cs-acts-w,96px) + 12px) 0 8px;flex:none}
 .cs-pane-acts{position:absolute;top:0;right:8px;z-index:3;display:flex;align-items:center;gap:2px;height:44px}
+.cs-pane-lead:empty{display:none}
+/* Nơi chạy của khung (Terminal, Trình duyệt) đứng cùng hàng với dải thẻ. Khung hẹp: còn hình, thẻ đang xem đọc trọn. */
+.cs-where{display:flex;gap:1px;margin-right:4px;padding:2px;border-radius:9px;
+  background:color-mix(in srgb,var(--foreground) 5%,transparent)}
+.cs-where>button{display:flex;align-items:center;justify-content:center;gap:5px;height:24px;min-width:26px;
+  padding:0 8px;border:0;border-radius:7px;background:none;color:var(--muted-foreground);font:inherit;font-size:12px;
+  white-space:nowrap;cursor:pointer}
+.cs-where>button:hover:not(:disabled){color:var(--foreground)}
+.cs-where>button[aria-checked="true"]{background:var(--background);color:var(--foreground)}
+.cs-where>button:disabled{opacity:.45;cursor:default}
+/* Chấm tình trạng của Chrome ở góc hình; chưa kết nối thì không có chấm. */
+.cs-where>button{position:relative}
+.cs-where .cs-mdot{position:absolute;left:18px;top:5px;width:5px;height:5px;margin:0}
+.cs-where .cs-mdot:not([data-on],[data-warn]){display:none}
+.cs-pane[data-tight] .cs-where>button{padding:0 6px}
+.cs-pane[data-tight] .cs-where>button>span{display:none}
+.cs-pane[data-tight] .cs-where .cs-mdot{left:16px}
+/* Agent vừa chạy lệnh: chấm nhỏ ở góc nút Terminal, khung không tự mở. */
+.cs-icon[data-news]{position:relative}
+.cs-icon[data-news]::after{content:"";position:absolute;top:4px;right:4px;width:6px;height:6px;border-radius:50%;
+  background:var(--primary);box-shadow:0 0 0 2px var(--background)}
 .cs-pane-back{position:absolute;top:8px;left:var(--cs-lead,8px);z-index:3}
 /* Dải thẻ dọc của Prism: thân khung lùi xuống dưới hàng nút. */
 .cs-pane-host[data-ag-vtabs-host="1"]{padding-top:44px}
@@ -43,7 +64,7 @@ html[data-code-space]:not(#_) .cs-split:is([data-collapsed],[data-narrow])>.cs-s
 .cs-pane[data-max]{flex:1;width:auto;border-left:0}
 .cs-cols[data-max] .cs-pane-h{padding-left:var(--cs-lead,8px)}
 .cs-pane[data-over]{position:absolute;inset:0;z-index:19;width:auto;border-left:0}
-.cs-pane[data-over] .cs-pane-h{padding-left:calc(var(--cs-lead,8px) + 36px);padding-right:76px}
+.cs-pane[data-over] .cs-pane-h{padding-left:calc(var(--cs-lead,8px) + 36px)}
 .cs-cols[data-over]>.cs-splitter{display:none}
 /* Khung không có nền riêng (ảnh nền của Prism nằm dưới): ngừng vẽ phần nó che, không thì chữ hội thoại hiện xuyên qua.
    Không dùng visibility: linh vật của Prism tự đặt visible nên vẫn hiện; content-visibility giữ chỗ cuộn. */
@@ -51,12 +72,6 @@ html[data-code-space]:not(#_) .cs-split:is([data-collapsed],[data-narrow])>.cs-s
 /* Chỗ của khung app: nền trơn và tên khung khi app tạm cất khung của nó. */
 .cs-slot{display:grid;place-items:center;font-size:13px;color:var(--muted-foreground)}
 .cs-slot[data-on]>span{visibility:hidden}
-.cs-pane-in>.cs-term-t{flex:none;display:flex;gap:2px;padding:6px 8px}
-.cs-term-t>button{display:flex;align-items:center;gap:6px;height:26px;padding:0 10px;border:0;border-radius:8px;
-  background:none;color:var(--muted-foreground);font:inherit;font-size:12.5px;cursor:pointer}
-.cs-term-t>button:hover{color:var(--foreground)}
-.cs-term-t>button[aria-selected="true"]{background:color-mix(in srgb,var(--foreground) 9%,transparent);
-  color:var(--foreground)}
 .cs-term-c{display:flex;flex-direction:column}
 .cs-term-c[hidden]{display:none}
 .cs-term-c>*{flex:1;min-height:0}
@@ -192,8 +207,7 @@ html[data-code-space]:not(#_) .cs-turn :is(.cs-changed,.cs-changed-h){padding-in
   .cs-head,.cs-pane-h,.cs-pane-acts{height:48px}
   .cs-pane-back{top:10px}
   .cs-pane-acts{gap:14px}
-  .cs-pane-h{padding-right:132px}
-  .cs-pane[data-over] .cs-pane-h{padding-right:92px;padding-left:calc(var(--cs-lead,8px) + 42px)}
+  .cs-pane[data-over] .cs-pane-h{padding-left:calc(var(--cs-lead,8px) + 42px)}
   /* Vùng chạm 40px của nút đóng rộng hơn chỗ của nó: chỉ thẻ đang xem có nút, và nút đứng trên thẻ kế bên. */
   .cs-aux>.cs-tab-x{opacity:1;z-index:1;margin-right:2px}
   .cs-aux:not([aria-selected="true"])>.cs-tab-x{display:none}
@@ -203,5 +217,7 @@ html[data-code-space]:not(#_) .cs-turn :is(.cs-changed,.cs-changed-h){padding-in
     border-radius:calc(var(--ag-cs-r-sm,8px) + 1px)/calc(var(--ag-cs-r-sm,8px) + 8px)}
   .cs-cx,.cs-cxbar>.cs-ship-chip{height:40px;margin-block:-5px;border-block:6px solid transparent;
     background-clip:padding-box;border-radius:var(--ag-cs-r-sm,8px)/calc(var(--ag-cs-r-sm,8px) + 6px)}
-  .cs-term-t>button{height:40px}
+  .cs-where{margin-right:0}
+  .cs-where>button{height:36px;min-width:40px}
+  .cs-pane[data-tight] .cs-where .cs-mdot{left:23px;top:10px}
 }

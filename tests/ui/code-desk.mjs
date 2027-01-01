@@ -191,7 +191,7 @@ try {
   await pressId("cs-pane-terminal");
   ok(await fits("terminal"), "Terminal của máy Mac nằm trong khung", [await slot(), await spot()]);
   ok((await t.ev(`document.querySelectorAll('[data-testid="cs-pane-tab-terminal"]').length`)) === 1
-    && (await t.ev(`document.querySelector('[data-testid="cs-term-mac"]').getAttribute("aria-selected")`)) === "true",
+    && (await t.ev(`document.querySelector('[data-testid="cs-term-mac"]').getAttribute("aria-checked")`)) === "true",
   "một thẻ Terminal, bên trong chọn sẵn máy Mac");
   // Đổi thẻ: khung cũ không bị cất giữa chừng (nếu không màn hình nháy một nhịp trống).
   await t.ev(`window.__deskCalls.length = 0`);

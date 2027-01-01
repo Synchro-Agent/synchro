@@ -86,7 +86,7 @@ export function useWorkspace({ sid, ensureSid, say, fills, mac }: {
   const first = useRef(true);
   useEffect(() => {
     if (first.current) { first.current = false; return; }
-    setPanel(null);
+    setPanel(null); setNews(null);
     setMounted((m) => m.filter((k) => k !== "block"));
     if (sid === null) { setPane(null); setMax(false); }
     else setPane((p) => (p === "block" ? null : p));
@@ -94,12 +94,14 @@ export function useWorkspace({ sid, ensureSid, say, fills, mac }: {
   // Lời dặn kèm lần mở gần nhất của từng khung (tệp nào, lượt nào), đưa cho khung qua PaneProps.arg.
   const [args, setArgs] = useState<Partial<Record<Pane, unknown>>>({});
   const [last, setLast] = useState<Pane | null>(null);
+  // Agent vừa chạy lệnh: nút Terminal mang một chấm, khung không tự mở để hội thoại đứng yên.
+  const [news, setNews] = useState<Pane | null>(null);
   const macRef = useRef(mac); macRef.current = mac;
   const open = useCallback((k: Pane, arg?: unknown) => {
     // App bản cũ chưa đặt được khung của nó vào trang: khung ở cột riêng của app.
     const p = macRef.current.panelOf(k);
     if (p && !macRef.current.slot) { desk()?.openPanel(p); return; }
-    setPane(k); setLast(k);
+    setPane(k); setLast(k); setNews((n) => (n === k ? null : n));
     if (arg !== undefined) setArgs((a) => ({ ...a, [k]: arg }));
     setMounted((m) => (m.includes(k) ? m : [...m, k]));
     // Mở khung workspace là bật máy: hỏi lại trạng thái sau ít giây để bảng tổng quan thấy đang chạy.
@@ -161,12 +163,15 @@ export function useWorkspace({ sid, ensureSid, say, fills, mac }: {
     if (panel) open("block"); else setPane((p) => (p === "block" ? null : p));
   }, [panel]); // eslint-disable-line react-hooks/exhaustive-deps
   const fillsRef = useRef(fills); fillsRef.current = fills;
-  /** Agent mở khung (terminal khi chạy lệnh, trình duyệt khi duyệt web, tệp vừa sửa). Khung phủ kín hội thoại thì không
+  const paneRef = useRef(pane); paneRef.current = pane;
+  /** Agent mở khung (trình duyệt khi duyệt web, tệp vừa sửa). Terminal thì chỉ báo ở nút của nó: lượt nào cũng chạy
+   *  lệnh, tự mở là hội thoại hẹp lại giữa lúc đang đọc. Khung phủ kín hội thoại thì không
    *  tự mở vì sẽ che câu trả lời đang viết; người dùng bấm nút của khung là thấy đúng thẻ, đúng tệp đó. */
   const onUi = useCallback((e: UiEvent) => {
     if (e.open === "browser" && !autoRef.current) return;
     const m = macRef.current;
-    if (!fillsRef.current && (m.slot || !m.panelOf(e.open))) open(e.open);
+    if (e.open === "terminal") setNews(paneRef.current === "terminal" ? null : "terminal");
+    else if (!fillsRef.current && (m.slot || !m.panelOf(e.open))) open(e.open);
     if (e.open === "terminal") showTerm(e.tab ?? "log");
     if (e.open === "files" && e.path) showFile(e.path);
   }, [open, showTerm, showFile]);
@@ -192,7 +197,7 @@ export function useWorkspace({ sid, ensureSid, say, fills, mac }: {
     setGitOf: setGit,
     refreshStatus, pane, setPane, mounted, width, setWidth, max, setMax, rail, setRail, autoBrowser, setAutoBrowser,
     panel, setPanel, open, show, close, drop, toggle, onUi, openPanel, viewFile, review, web, goto, setGoto,
-    args, last, avail, isOn, mac,
+    args, last, news, avail, isOn, mac,
   };
 }
 export type Workspace = ReturnType<typeof useWorkspace>;
