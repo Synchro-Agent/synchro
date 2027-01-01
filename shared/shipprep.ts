@@ -3,7 +3,7 @@
 import {
   fixable, fixPaths, isTextMime, outsideOf, putHead, shipHead, shipMime, svgPage,
 } from "./shippack";
-import { envValues, scanSecrets, type EnvValue, type SecretHit } from "./secretscan";
+import { envValues, inlineTexts, scanSecrets, type EnvValue, type SecretHit } from "./secretscan";
 import type { ShipReader } from "./shipcollect";
 import type { ShipLook } from "./shipwalk.cjs";
 
@@ -24,11 +24,25 @@ export const readsAsText = (p: string, b: Uint8Array) => isTextMime(shipMime(p))
   || (shipMime(p) === "application/octet-stream" && !b.subarray(0, 4000).includes(0));
 
 const ORDER = { block: 0, tick: 1, hint: 2 };
-/** Quét mọi tệp chữ. Cùng một khóa ở nhiều tệp vẫn báo từng tệp (mỗi tệp phải sửa), lời nhắc thì tối đa mười. */
+// Tệp lạ không phải chữ (cơ sở dữ liệu đổi đuôi, wasm, gói nén dở): người xem trang vẫn tải về được nguyên tệp.
+const packed = (p: string) => /^application\/(?:octet-stream|wasm)$/.test(shipMime(p));
+/** Mọi chỗ có khóa trong một tệp: chữ của nó, chữ nhúng dạng base64, và chuỗi khóa nằm trong tệp không phải chữ. */
+function scanFile(src: string, body: Uint8Array, env: EnvValue[]): SecretHit[] {
+  if (!readsAsText(src, body)) {
+    return packed(src) ? scanSecrets(textOf(body), env).filter((h) => h.level === "block") : [];
+  }
+  const text = textOf(body), hits = scanSecrets(text, env);
+  for (const x of inlineTexts(text)) for (const h of scanSecrets(x.text, env)) {
+    const known = hits.some((o) => o.what === h.what && o.mask === h.mask);
+    if (h.level !== "hint" && !known) hits.push({ ...h, line: x.line });
+  }
+  return hits;
+}
+/** Quét mọi tệp. Cùng một khóa ở nhiều tệp vẫn báo từng tệp (mỗi tệp phải sửa), lời nhắc thì tối đa mười. */
 export function scanFiles(files: { src: string; body: Uint8Array }[], env: EnvValue[]): Hit[] {
   const hits: Hit[] = [];
   for (const f of files) {
-    if (readsAsText(f.src, f.body)) for (const h of scanSecrets(textOf(f.body), env)) hits.push({ ...h, file: f.src });
+    for (const h of scanFile(f.src, f.body, env)) hits.push({ ...h, file: f.src });
   }
   let hints = 0;
   return hits.filter((h) => h.level !== "hint" || ++hints <= 10).sort((a, b) => ORDER[a.level] - ORDER[b.level]);

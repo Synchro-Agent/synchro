@@ -9,6 +9,7 @@ const ok = (c, n, x = "") => {
   console.log(c ? "  ✓" : "  ✗", n, c ? "" : JSON.stringify(x)?.slice(0, 500));
 };
 const { "shared/secretscan": S, "ui/devtools": D } = await loadTs(["shared/secretscan", "ui/devtools"]);
+const { "shared/shipprep": P } = await loadTs(["shared/shipprep"]);
 const R = (n, a = "Ab3dEf6hIj9kLm2nOp5qRs8tUv1wXy4z") => a.repeat(9).slice(0, n);
 const j = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
 const jwt = (role) => `${j({ alg: "HS256", typ: "JWT" })}.${j({ role, iss: "supabase" })}.${R(43)}`;
@@ -86,6 +87,33 @@ ok(c.text.includes("mysql://root:••••@10.0.0.4/a") && c.text.includes("D
   "phần không bí mật còn đọc được", c.text);
 ok(S.dropSecrets("chữ thường, const a = 1").count === 0, "chữ thường giữ nguyên");
 ok(S.dropSecrets(c.text, env).count === 0, "chạy lần hai không che thêm gì", S.dropSecrets(c.text, env));
+
+console.log("5b. Khóa trải nhiều dòng, khóa nằm trong tệp khó đọc");
+{
+  const rows = [R(64), R(64, "Zk8wQ2mN5xT1vB7cL4hJ9gF3dS6aP0yU"), R(40, "Mn7Lk3Jh9Gf2Ds5Aq8We4Rt6")];
+  const B = "-----BEGIN PRIVATE KEY-----", E = "-----END PRIVATE KEY-----";
+  const clean = (ls, e) => S.dropDiffSecrets(ls, e, "<M>");
+  const safe = (ls) => !rows.some((x) => ls.join("\n").includes(x));
+  const whole = clean([" const a = 1;", `+${B}`, ...rows.map((x) => `+${x}`), `+${E}`, " const b = 2;"]);
+  ok(safe(whole) && whole.length === 7 && whole[0] === " const a = 1;" && whole[6] === " const b = 2;"
+    && whole.filter((l) => l.includes("<M>")).length === 1, "cả khóa: che hết, tính là một", whole);
+  ok(safe(clean([`+k = "${B}\\n" +`, ...rows.map((x) => `+  "${x}\\n" +`)])), "khúc chỉ có đầu khóa, viết nối chuỗi");
+  ok(safe(clean([...rows.map((x) => `-${x}`), `-${E}`])), "khúc chỉ có cuối khóa");
+  ok(safe(clean([` ${rows[0]}`, `+${rows[1]}`])), "khúc nằm giữa khóa");
+  const e = S.envValues(`BIG_KEY="${rows.join("\n")}"`);
+  ok(safe([S.dropSecrets(`x ${rows[2]} y`, e).text]) && level(`k("${rows[2]}")`, e).includes("block:env:BIG_KEY"),
+    "một dòng của giá trị .env nhiều dòng");
+  ok(safe([S.dropSecrets(`${B}\n${rows.join("\n")}\n… bị cắt`).text]), "khóa cắt cụt trong câu chữ: che cả thân");
+  const plain = ["+import a from './a';", `+const sha = "${"0a1b2c3d".repeat(8)}";`, "-// -----", " }"];
+  ok(clean(plain).join() === plain.join(), "code thường giữ nguyên", clean(plain));
+  const file = (src, body) => P.scanFiles([{ src, body: Buffer.from(body) }], e).map((h) => `${h.level}:${h.what}`);
+  const map = Buffer.from(JSON.stringify({ sourcesContent: [`const k = "${KEYS.stripe}"`] })).toString("base64");
+  const js = `x()\n//# sourceMappingURL=data:application/json;charset=utf-8;base64,${map}`;
+  ok(file("a.js", js).includes("block:stripe"), "khóa trong bản đồ mã nguồn nhúng");
+  ok(file("kho.dat", `\0\0SQLite ${KEYS.github}\0`).includes("block:github")
+    && file("a.wasm", `\0asm ${KEYS.aws} `).includes("block:aws"), "khóa trong tệp không phải chữ");
+  ok(!file("a.css", `a{src:url(data:font/woff2;base64,${R(200, "d09GMgABAAAAAD")})}`).length, "phông chữ nhúng không bị báo nhầm");
+}
 
 console.log("6. Ô soạn Code che như trước");
 const red = D.redact(`A_KEY=abcd1234\nsk-${R(20)} ghp_${R(20)} postgres://a:b@c/d`);

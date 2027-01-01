@@ -40,7 +40,8 @@ export type EnvValue = { name: string; value: string; open: boolean };
 // Khóa của dịch vụ quen. Loại nào lẫn vào mã đã rút gọn (chuỗi băm, tên tệp) thì không có ở đây.
 const KEYS: [string, RegExp][] = [
   ["pem", SECRET_PATTERNS.pem],
-  ["pem", /-----BEGIN [A-Z ]*PRIVATE KEY-----/g],
+  // Khóa bị cắt cụt, không còn dòng kết thúc: lấy cả những dòng thân khóa ngay sau dòng mở đầu.
+  ["pem", /-----BEGIN [A-Z ]*PRIVATE KEY-----(?:(?:["'`,\s]|\\[nr]|\+(?=\s))+[A-Za-z0-9+/=]{16,})*/g],
   ["openai", /\bsk-(?:proj-|svcacct-|admin-)?[A-Za-z0-9_-]{20,}/g],
   ["stripe", /\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}/g],
   ["stripe", /\bwhsec_[A-Za-z0-9+/]{24,}/g],
@@ -118,11 +119,14 @@ const b64 = (s: string) => {
   for (const b of bytes) bin += String.fromCharCode(b);
   return btoa(bin);
 };
-/** Các dạng một giá trị hay xuất hiện trong mã đã dựng: nguyên văn, trong JSON, trong địa chỉ, base64. */
+/** Các dạng một giá trị hay xuất hiện trong mã đã dựng: nguyên văn, trong JSON, trong địa chỉ, base64; giá trị nhiều
+ *  dòng (khóa riêng) thì thêm từng dòng, vì nơi dùng hay ghép từng dòng hay chỉ giữ vài dòng. */
 export function secretForms(v: string): string[] {
   const json = JSON.stringify(v).slice(1, -1);
   const enc = b64(v).replace(/=+$/, "");
-  return [...new Set([v, json, encodeURIComponent(v), v.replace(/\n/g, "\\n"), ...(v.length >= 12 ? [enc] : [])])];
+  const rows = v.includes("\n") ? v.split("\n").map((l) => l.trim()).filter(looksRandom) : [];
+  return [...new Set([v, json, encodeURIComponent(v), v.replace(/\n/g, "\\n"), ...(v.length >= 12 ? [enc] : []),
+    ...rows])];
 }
 export const maskSecret = (v: string) => `${v.replace(/\s+/g, " ").slice(0, v.length > 12 ? 4 : 1)}••••••`;
 
@@ -220,4 +224,50 @@ export function dropSecrets(text: string, env: EnvValue[] = [], mark = "••�
   sub(SECRET_ENV_LINE, (_m, pre, q, v) =>
     (v.startsWith(mark) || NOT_SECRET.test(v) || v.startsWith("<REDACTED") ? null : `${pre}${q}${mark}${q}`));
   return { text: out, count };
+}
+
+// Một dòng chỉ có thân khóa, kể cả khi nằm trong nháy và được nối bằng dấu cộng.
+const KEY_ROW = /^[\s"'`]*[A-Za-z0-9+/=]{8,}(?:\\[nr]|[\s"'`,;+\\])*$/;
+const fullRow = (l: string) => {
+  const v = /^[\s"'`]*([A-Za-z0-9+/]{60,76}={0,2})(?:\\[nr]|[\s"'`,;+\\])*$/.exec(l)?.[1];
+  return !!v && /[a-z]/.test(v) && /[A-Z]/.test(v) && /\d/.test(v);
+};
+/** Che một khúc thay đổi của code (mỗi dòng mở đầu bằng dấu +, - hay khoảng trắng). Số dòng giữ nguyên. Khóa riêng trải
+ *  nhiều dòng mà che từng dòng thì chỉ dòng mở đầu khớp mẫu, còn thân khóa vẫn nguyên: phải nhìn cả khúc. */
+export function dropDiffSecrets(lines: string[], env: EnvValue[] = [], mark = "••••"): string[] {
+  const rows = lines.map((l) => l.slice(1)), hide = new Set<number>();
+  const until = (i: number, step: number) => {
+    for (let k = i + step; k >= 0 && k < rows.length && KEY_ROW.test(rows[k]); k += step) hide.add(k);
+  };
+  let open = -1;
+  for (const [i, r] of rows.entries()) {
+    const starts = /-----BEGIN [A-Z ]*PRIVATE KEY-----/.test(r), ends = /-----END [A-Z ]*PRIVATE KEY-----/.test(r);
+    if (starts && ends) continue;
+    if (starts) { open = i; hide.add(i); until(i, 1); }
+    if (ends) {
+      hide.add(i);
+      if (open >= 0) for (let k = open; k < i; k++) hide.add(k);
+      else until(i, -1);
+      open = -1;
+    }
+    // Khúc thay đổi nằm giữa khóa: không thấy dòng mở đầu lẫn dòng kết thúc.
+    if (fullRow(r)) hide.add(i);
+  }
+  // Cả khóa mang một dấu, để nơi đếm số khóa đã che không đếm theo dòng.
+  return lines.map((l, i) => (!hide.has(i) ? dropSecrets(l, env, mark).text
+    : `${l.slice(0, 1)}${hide.has(i - 1) ? "••••" : mark}`));
+}
+
+/** Chữ nằm trong địa chỉ data: của một tệp (bản đồ mã nguồn dựng kèm, tệp JSON nhúng): mắt không đọc được, nhưng ai tải
+ *  trang cũng giải ra được. */
+export function inlineTexts(text: string): { text: string; line: number }[] {
+  const out: { text: string; line: number }[] = [];
+  for (const m of text.matchAll(/data:([\w.+/-]*)(?:;[\w=.-]+)*;base64,([A-Za-z0-9+/]{40,}={0,2})/g)) {
+    if (/^(?:image\/(?!svg)|font|audio|video)/i.test(m[1])) continue;
+    try {
+      const bytes = Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0));
+      out.push({ text: new TextDecoder().decode(bytes), line: lineAt(text, m.index) });
+    } catch { /* độ dài lẻ: không phải base64 thật, trình duyệt cũng không đọc được. */ }
+  }
+  return out;
 }

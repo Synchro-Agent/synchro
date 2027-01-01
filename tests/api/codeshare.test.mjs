@@ -21,10 +21,15 @@ const go = async (who, op, more = {}, sid = SID) =>
 const rnd = () => crypto.randomBytes(16).toString("hex");
 const KEY = `sk_${"live"}_${rnd()}`, ENV = rnd(), THINK = "suy nghĩ riêng của model", OUT = "đầu ra dài của công cụ";
 
+// Khóa riêng viết thẳng trong mã: bản vá trải nó ra từng dòng, mỗi dòng đứng riêng không còn khớp mẫu nào.
+const ROWS = Array.from({ length: 6 }, () => crypto.randomBytes(48).toString("base64"));
+const PEM = ["-----BEGIN PRIVATE KEY-----", ...ROWS, "-----END PRIVATE KEY-----"].join("\n");
+const LONG = `curl -H 'a: ${"x".repeat(128)}' -H 'k: ${KEY}' b.example`;
 const root = S.project(an.id, SID, { "src/gia.js": "export const gia = 1;\n", ".env": `API_TOKEN=${ENV}\n` });
 await SN.before(an.id, SID, 1);
 fs.writeFileSync(path.join(root, "src/gia.js"),
   `export const gia = 2;\n// </script><script>alert(1)</script> ${ENV}\n`);
+fs.writeFileSync(path.join(root, "src/khoa.js"), `export const khoa = \`${PEM}\`;\n`);
 fs.appendFileSync(path.join(root, ".env"), `KHOA_MOI=${rnd()}\n`);
 await SN.after(an.id, SID, 1);
 const tool = (name, input, more = {}) => ({ k: "tool", name, input, ok: true, done: true, output: OUT, ...more });
@@ -34,6 +39,7 @@ const T = [
     ai: "Đã sửa.", steps: [
       { k: "think", text: THINK },
       tool("bash", { command: "cat /Users/nguyenvanan/du-an/src/gia.js" }),
+      tool("bash", { command: LONG }),
       tool("edit_file", { path: "src/gia.js" }, { diff: { path: "src/gia.js", add: 2, del: 1 } }),
       { k: "text", text: `Đã sửa ở /Users/nguyenvanan/du-an, báo cho an@synchro.test. <!-- ẩn --> `
         + `git: https://an:${rnd()}@github.com/x/y [bấm](javascript:alert(1)) <img src=x onerror=alert(1)>` },
@@ -56,6 +62,10 @@ ok(!flat.includes(THINK) && !flat.includes(OUT) && !flat.includes("ẩn -->"), "
 const diff = r.j.snap.msgs.flatMap((m) => m.segs).find((s) => s.k === "diff");
 ok(diff.files.find((f) => f.path === "src/gia.js").hunks[0].lines.some((l) => l.startsWith("+export const gia = 2")),
   "code đã đổi có trong bản chia sẻ", diff);
+const pem = diff.files.find((f) => f.path === "src/khoa.js").hunks[0].lines;
+ok(pem.length === 8 && !ROWS.some((x) => flat.includes(x)) && pem[0].startsWith("+"),
+  "khóa riêng nhiều dòng trong code: che cả thân khóa, giữ số dòng", pem);
+ok(flat.includes("curl -H") && !flat.includes(KEY.slice(0, 12)), "lệnh dài bị cắt giữa khóa: không để lại khúc đầu");
 ok(diff.files.find((f) => f.path === ".env")?.hid && !diff.files.find((f) => f.path === ".env").hunks,
   ".env: chỉ tên, không nội dung", diff);
 ok(r.j.atts.length === 1 && !flat.includes("ghi chú gửi kèm"), "tệp gửi kèm mặc định không đi theo", r.j.atts);

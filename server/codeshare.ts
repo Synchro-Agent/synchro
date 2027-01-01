@@ -16,7 +16,7 @@ import { setExpiry, shareOfConv, storeShare, type ShareInfo } from "./sharestore
 import { storedPath } from "./fileproc";
 import { sdir, wsConfigured } from "./workspace";
 import { WORK } from "../shared/workroot";
-import { dropSecrets, type EnvValue } from "../shared/secretscan";
+import { dropDiffSecrets, dropSecrets, type EnvValue } from "../shared/secretscan";
 import { envOf } from "../shared/shipprep";
 import type { CallOrigin } from "../shared/desktop/protocol";
 import type { OrchState } from "../shared/orchestra";
@@ -105,7 +105,7 @@ export function cleaner(o: { env: EnvValue[]; marks?: EnvMarks | null; roots: st
 
 const pathOf = (s: Step) => String(s.diff?.path ?? s.input?.path ?? "");
 /** Một nhóm bước liền nhau thành vài dòng; không có đầu ra, tham số hay địa chỉ nào của công cụ. */
-export function stepLines(steps: Step[]): ShareStep[] {
+export function stepLines(steps: Step[], wash: (s: string) => string): ShareStep[] {
   const out: ShareStep[] = [], edits = new Set<string>();
   let runs = 0;
   const bump = (v: ShareStep["v"], bad: boolean) => {
@@ -125,7 +125,8 @@ export function stepLines(steps: Step[]): ShareStep[] {
     } else if (typeof cmd === "string") {
       if (++runs > MAX.runs) bump("more", false);
       else {
-        const line = cmd.trim().split("\n")[0];
+        // Che trước khi cắt: cắt trước thì khúc đầu của một khóa không còn khớp mẫu nào và ở lại.
+        const line = wash(cmd.trim().split("\n")[0]);
         const t = line.length > 160 ? `${line.slice(0, 160)}…` : line;
         out.push({ v: "run", t, ...(bad ? { bad: true as const } : {}) });
       }
@@ -169,7 +170,9 @@ export function cutPatch(p: FilePatch, room: { left: number }): Pick<ShareFile, 
 export type PatchSource = {
   files: (node: number) => Promise<FileChange[]>; patch: (node: number, path: string) => Promise<FilePatch>;
 };
-async function diffOf(t: Turn, src: PatchSource | null, room: { left: number; n: number }): Promise<ShareFile[]> {
+async function diffOf(
+  t: Turn, src: PatchSource | null, room: { left: number; n: number }, env: EnvValue[],
+): Promise<ShareFile[]> {
   if (!src || !(t.steps ?? []).some((s) => s.k === "tool")) return filesIn(t);
   let list: FileChange[];
   try { list = await src.files(t.id); } catch (e) {
@@ -193,7 +196,10 @@ async function diffOf(t: Turn, src: PatchSource | null, room: { left: number; n:
   }));
   for (const f of want) {
     const p = got.get(f.path);
-    if (p && !p.binary) Object.assign(f, cutPatch(p, room));
+    if (!p || p.binary) continue;
+    // Khóa riêng nằm trên nhiều dòng: che theo cả khúc, trước khi cắt và trước bộ lọc từng chuỗi.
+    const hunks = p.hunks.map((h) => ({ ...h, lines: dropDiffSecrets(h.lines, env, HID) }));
+    Object.assign(f, cutPatch({ ...p, hunks }, room));
   }
   return out;
 }
@@ -242,11 +248,11 @@ async function attSegs(uid: string, t: Turn, on: Set<string>, list: ShareAtt[]):
 }
 
 /** Các phần của một câu trả lời, theo đúng thứ tự agent làm. */
-export function answerSegs(t: Turn): ShareSeg[] {
+export function answerSegs(t: Turn, wash: (s: string) => string): ShareSeg[] {
   const segs: ShareSeg[] = [];
   let group: Step[] = [];
   const flush = () => {
-    const items = stepLines(group);
+    const items = stepLines(group, wash);
     if (items.length) segs.push({ k: "steps", items });
     group = [];
   };
@@ -343,8 +349,8 @@ export async function buildShare(user: UserRow, sid: number, x: ShareAskIn): Pro
     if (ask.length || extra.length) {
       msgs.push({ r: "u", segs: [...ask, ...extra], ...(more > 0 ? { files: more } : {}) });
     }
-    const segs = answerSegs(t);
-    const changed = x.code ? await diffOf(t, src, room) : [];
+    const segs = answerSegs(t, wash.run);
+    const changed = x.code ? await diffOf(t, src, room, env) : [];
     files += changed.length;
     if (changed.length) segs.push({ k: "diff", files: changed });
     if (segs.length) msgs.push({ r: "a", segs });

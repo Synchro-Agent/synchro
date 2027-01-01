@@ -5,7 +5,7 @@ import crypto from "node:crypto";
 import path from "node:path";
 import { shipMessage } from "../../../shared/desktop/canon";
 import { collect, ShipError, type Collected, type ShipReader } from "../../../shared/shipcollect";
-import { envLevel, dropSecrets, secretForms } from "../../../shared/secretscan";
+import { dropDiffSecrets, envLevel, secretForms } from "../../../shared/secretscan";
 import { envOf, scanFiles, type Hit } from "../../../shared/shipprep";
 import { manifestText } from "../../../shared/shippack";
 import * as walk from "../../../shared/shipwalk.cjs";
@@ -91,7 +91,7 @@ async function diff(code: Deps["code"], chat: string, root: string, signal: Abor
     const raw = await code.patch(chat, f.path);
     // Giá trị của .env chỉ máy này biết: che ngay ở đây, máy chủ không bao giờ thấy.
     const p = { ...raw, hunks: raw.hunks.map((h) => ({ ...h,
-      lines: h.lines.map((l) => dropSecrets(l, env, "<REDACTED_KEY_1>").text) })) };
+      lines: dropDiffSecrets(h.lines, env, "<REDACTED_KEY_1>") })) };
     size += JSON.stringify(p).length;
     if (size > DIFF_BYTES) break;
     patches.push(p);

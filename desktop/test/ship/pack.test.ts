@@ -147,6 +147,9 @@ test("code đã đổi để chia sẻ: hỏi trước, tệp giữ khóa chỉ 
     const key = crypto.randomBytes(16).toString("hex");
     fs.writeFileSync(path.join(r.root, "a.css"), `body{color:green} /* ${key} */`);
     fs.writeFileSync(path.join(r.root, ".env"), `TOKEN=${key}\nNGAN=bi-mat-9Kx2\n`);
+    const rows = Array.from({ length: 4 }, () => crypto.randomBytes(48).toString("base64"));
+    fs.writeFileSync(path.join(r.root, "khoa.ts"),
+      `export default \`-----BEGIN PRIVATE KEY-----\n${rows.join("\n")}\n-----END PRIVATE KEY-----\`;\n`);
     const p = r.call("ship_diff");
     await answer(r.t, "once", 15_000);
     const x = await p;
@@ -154,6 +157,8 @@ test("code đã đổi để chia sẻ: hỏi trước, tệp giữ khóa chỉ 
     const b = r.body();
     assert.ok(b.files!.some((f) => f.path === "a.css") && b.patches!.some((f) => f.path === "a.css"));
     assert.ok(!b.patches!.some((f) => f.path === ".env") && !JSON.stringify(b).includes("bi-mat-9Kx2"));
+    // Khóa riêng trải nhiều dòng: thân khóa cũng không được rời máy.
+    assert.ok(b.patches!.some((f) => f.path === "khoa.ts") && !rows.some((x) => JSON.stringify(b).includes(x)));
     // Khóa của .env chép vào tệp khác cũng bị che trước khi rời máy.
     assert.ok(JSON.stringify(b).includes("color:green") && !JSON.stringify(b).includes(key));
     r.posts.length = 0;
