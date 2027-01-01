@@ -6,18 +6,20 @@
 // chỗ cũ.
 import { useEffect, useId, useRef, useState, type RefObject } from "react";
 import { tr } from "../../i18n";
-import { EFFORTS, effortsFor, type Effort } from "../../../shared/catalog";
+import { EFFORTS, modelEfforts, type Effort } from "../../../shared/catalog";
 
 // Tên mức như chủ nhà gốc, ở mọi ngôn ngữ: thanh kéo của Prism (upstream-client.js, AG_EFFORT_LABELS) viết lại nhãn
 // cạnh tên model bằng đúng các tên này, nên dịch ở đây thì cùng một mức hiện hai thứ tiếng.
 export const EFFORT_NAME: Record<string, string> = {
-  low: "Low", medium: "Medium", high: "High", extra: "Extra High", max: "Max",
+  minimal: "Minimal", low: "Low", medium: "Medium", high: "High", extra: "Extra High", max: "Max",
 };
 
-/** Các mức model này có, cắt theo mức cao nhất quản trị viên cho phép. */
-export const levelsOf = (kind: string | undefined, cap: Effort): Effort[] => {
-  const ok = effortsFor(kind).filter((e) => EFFORTS.indexOf(e) <= EFFORTS.indexOf(cap));
-  return ok.length ? ok : effortsFor(kind).slice(0, 1);
+/** Các mức model này nhận thật (máy chủ báo), cắt theo mức cao nhất quản trị viên cho phép. Rỗng: model không có mức
+ *  nào. Mức mà thanh của Prism không biết (Ultra) thì không có ở đây. */
+export const levelsOf = (kind: string | undefined, cap: Effort, m?: { efforts?: Effort[] }): Effort[] => {
+  const all = modelEfforts(kind, m).filter((e) => e in EFFORT_NAME);
+  const ok = all.filter((e) => EFFORTS.indexOf(e) <= EFFORTS.indexOf(cap));
+  return ok.length ? ok : all.slice(0, 1);
 };
 const PRISM = ".ces-ag-section";
 // Prism gắn thanh sau một nhịp quét; chừng này mà chưa thấy thì coi như không có.

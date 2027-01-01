@@ -146,8 +146,10 @@ type PanelValue = {
 const PanelCtx = createContext<PanelValue | null>(null);
 const GlobalCtx = createContext<object | null>(null);
 // Tên mức theo nhãn của chủ nhà gốc ("Tên (high)"); "extra" của Synchro là "xhigh" của chủ nhà.
-const EFF: Record<string, string> = { low: "low", medium: "medium", high: "high", extra: "xhigh", max: "max" };
-const BACK: Record<string, string> = { low: "low", medium: "medium", high: "high", xhigh: "extra", max: "max" };
+const EFF: Record<string, string> = {
+  minimal: "minimal", low: "low", medium: "medium", high: "high", extra: "xhigh", max: "max",
+};
+const BACK: Record<string, string> = Object.fromEntries(Object.entries(EFF).map(([ours, host]) => [host, ours]));
 
 type FiberModel = { key: string; name: string; efforts: readonly string[] };
 

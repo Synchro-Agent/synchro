@@ -154,10 +154,12 @@ export function ModelMenu({ model, setModel, say, sid, over }: {
   const ref = useClickAway(() => setOpen(false));
   const sub = useSub();
   const kindOf = (k: string) => groups.find((p) => p.models.some((x) => x.key === k))?.kind;
+  const levelsFor = (k: string) => levelsOf(kindOf(k), effortCap(caps, k),
+    groups.flatMap((p) => p.models).find((x) => x.key === k));
   const kind = kindOf(model);
   const auto = effort === "auto";
-  const effFor = (k: string) => clampEffort(isEffort(effort) ? effort : "medium", effortCap(caps, k), kindOf(k));
-  const eff = effFor(model);
+  const effFor = (k: string) => clampEffort(isEffort(effort) ? effort : "medium", effortCap(caps, k), levelsFor(k));
+  const eff = effFor(model), levels = levelsFor(model);
   const isTeam = team && model !== AUTO;
   useEffect(() => { setActiveEffort(auto ? "auto" : eff); }, [eff, auto]);
   useEffect(() => { setCodeTeam(isTeam); }, [isTeam]);
@@ -204,13 +206,13 @@ export function ModelMenu({ model, setModel, say, sid, over }: {
   const coding = rows.filter((r) => r.p.code?.coding && allowsModel(allowed, r.x.key));
   // Các model trong bảng cùng mức nỗ lực của nhóm, cho bốn tầng React mà thanh mức của Prism đọc (hoststore.tsx).
   const fiberModels = useMemo(() => groups.flatMap((p) => p.models.filter((x) => allowsModel(allowed, x.key))
-    .map((x) => ({ key: x.key, name: x.name, efforts: levelsOf(p.kind, effortCap(caps, x.key)) }))),
+    .map((x) => ({ key: x.key, name: x.name, efforts: levelsOf(p.kind, effortCap(caps, x.key), x) }))),
   [groups, allowed, caps]);
   // Các trưởng nhóm của hàng Orchestra (đúng các hàng trong menu con của nó), cho orchestratorPlanners của Prism.
   const fiberLeads = useMemo(() => {
     const leads = groups.filter((p) => p.code?.coding).flatMap((p) => p.models
       .filter((x) => allowsModel(allowed, x.key))
-      .map((x) => ({ key: x.key, name: x.name, efforts: levelsOf(p.kind, effortCap(caps, x.key)) })));
+      .map((x) => ({ key: x.key, name: x.name, efforts: levelsOf(p.kind, effortCap(caps, x.key), x) })));
     return leads.length >= 2 ? leads : [];
   }, [groups, allowed, caps]);
   // Prism gọi cùng một hàm cho hai việc: kéo thanh mức (cùng model, đổi mức) và bấm hàng model khác (kèm mức nó tự
@@ -221,9 +223,9 @@ export function ModelMenu({ model, setModel, say, sid, over }: {
     if (!keepAuto) setEffort(e);
   };
   const cur = rows.find((r) => r.x.key === model);
-  const effLabel = (k: string) => effortName(auto ? "auto" : effFor(k));
+  const effLabel = (k: string) => (levelsFor(k).length ? effortName(auto ? "auto" : effFor(k)) : "");
   const name = none ? tr("Chưa có model") : tr(modelName(model || AUTO));
-  const showEff = !(model === AUTO && auto);
+  const showEff = !(model === AUTO && auto) && !!levels.length;
   const title = isTeam ? `Orchestra ${name}${showEff ? ` ${effLabel(model)}` : ""}`
     : `${name}${showEff ? ` ${effLabel(model)}` : ""}`;
   // Bốn tầng React của bảng chọn bọc cả nút chọn, như chủ nhà gốc: Prism đọc danh sách model, mức và trưởng nhóm từ
@@ -296,8 +298,8 @@ export function ModelMenu({ model, setModel, say, sid, over }: {
                 )}
               </Fragment>))}
             </div>
-            {!none && <EffortBar panel={panel} auto={auto} none={model === AUTO} level={eff}
-              levels={levelsOf(kind, effortCap(caps, model))} set={setEffort} />}
+            {!none && !!levels.length && <EffortBar panel={panel} auto={auto} none={model === AUTO} level={eff}
+              levels={levels} set={setEffort} />}
             {!none && <Foot model={model} kind={kind} cur={cur?.p} sub={sub} />}
           </div>
         </div></Popper>
