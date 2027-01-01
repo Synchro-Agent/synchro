@@ -217,11 +217,14 @@ function poolSpec(req: SpecReq, bin: string, own: string): PoolSpec {
   const cwd = req.workdir ?? path.join(engineHome(), "work"), live = req.mcp?.live;
   const tools = req.web ? "WebSearch,WebFetch" : own, files: PoolSpec["files"] = [];
   const allow = [...(live ? ["mcp__synchro"] : []), ...(req.web ? ["WebSearch", "WebFetch"] : [])];
-  const args = ["-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages", "--tools", tools, "--input-format", "stream-json"];
+  // --strict-mcp-config kể cả khi lượt không có công cụ: không thì CLI tự nạp connector của tài khoản hãng, ngoài tầm
+  // khóa gửi của Autopilot và ngoài quyền người dùng đặt ở Connectors.
+  const args = ["-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages", "--tools", tools,
+    "--input-format", "stream-json", "--strict-mcp-config"];
   if (live) {
     const file = liveMcpFile(cwd, live);
     files.push({ path: file, text: JSON.stringify({ mcpServers: { synchro: { type: "http", url: live.url } } }) });
-    args.push("--mcp-config", file, "--strict-mcp-config");
+    args.push("--mcp-config", file);
   }
   if (allow.length) args.push("--allowedTools", allow.join(","));
   if (req.system && tooLong(req.system)) {
@@ -448,7 +451,8 @@ export class ClaudeCodeEngine implements Engine {
     if (req.sessionId) forgetSession(req.env?.CLAUDE_CONFIG_DIR ?? "", req.sessionId);
     // Công cụ dựng sẵn: chỉ tìm / đọc web khi lượt được phép (req.web); công cụ của Synchro đi qua cầu nối MCP.
     const builtin = req.web ? "WebSearch,WebFetch" : this.o.tools ?? "";
-    const args = ["-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages", "--tools", builtin];
+    const args = ["-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages", "--tools", builtin,
+      "--strict-mcp-config"]; // luôn có, như ở trên
     const allow = [...(req.mcp ? ["mcp__synchro"] : []), ...(req.web ? ["WebSearch", "WebFetch"] : [])];
     // URL cầu nối MCP mang token bí mật của lượt: qua tệp 0600 (--mcp-config nhận đường dẫn tệp), KHÔNG qua tham số dòng lệnh —
     // tham số nhìn thấy được ở /proc/<pid>/cmdline, mà các lượt chia sẻ cùng một user hệ thống của engine.
@@ -456,7 +460,7 @@ export class ClaudeCodeEngine implements Engine {
     if (req.mcp) {
       try { mcpFile = await turnFile(req, "claude-mcp", JSON.stringify({ mcpServers: { synchro: { type: "http", url: req.mcp.url } } })); }
       catch (e) { yield err(`Không chuẩn bị được cấu hình công cụ cho Claude Code: ${(e as Error).message}`, "other"); return; }
-      args.push("--mcp-config", mcpFile, "--strict-mcp-config");
+      args.push("--mcp-config", mcpFile);
     }
     if (allow.length) args.push("--allowedTools", allow.join(","));
     // Hướng dẫn hệ thống của Synchro THAY lời nhắc mặc định của Claude Code (dành cho lập trình trong terminal, vài nghìn token mỗi lượt,
