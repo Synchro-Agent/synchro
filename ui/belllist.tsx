@@ -4,7 +4,7 @@ import "./styles/bell.css";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "./autopilot/api";
 import { dayName, hm } from "./autopilot/clock";
-import { tr } from "./i18n";
+import { tr, trc } from "./i18n";
 import * as I from "./icons";
 import { INBOX_CHANGED } from "./inboxcount";
 import { Markdown } from "./md";
@@ -49,8 +49,8 @@ export function BellList({ at, say, onClose }: { at: string; say: (m: string) =>
   // Mở chữ của một thông báo là đã đọc nó, dù mở bằng tay hay mở sẵn.
   const unread = fresh.find((n) => n.run === open)?.run;
   useEffect(() => { if (unread) read([unread]); }, [unread]); // eslint-disable-line react-hooks/exhaustive-deps
-  return <div className="bell-list" ref={box} tabIndex={-1} aria-label={tr("Thông báo")}>
-    <header><b>{tr("Thông báo")}</b>{fresh.length > 0 && <button type="button" className="bell-all"
+  return <div className="bell-list" ref={box} tabIndex={-1} aria-label={trc("Thông báo", "chuông")}>
+    <header><b>{trc("Thông báo", "chuông")}</b>{fresh.length > 0 && <button type="button" className="bell-all"
       onClick={() => read(fresh.map((n) => n.run))}>{tr("Đánh dấu đã đọc hết")}</button>}</header>
     {bad && !list ? <p className="bell-none">{tr("Chưa tải được thông báo.")} <button type="button" className="bell-all"
       onClick={load}>{tr("Thử lại")}</button></p>

@@ -7,7 +7,7 @@
 // danh sách này chỉ có đoạn chat.
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import * as I from "./icons";
-import { tr, useLangReady } from "./i18n";
+import { tr, trc, useLangReady } from "./i18n";
 import { Menu } from "./ui";
 import { BulkBar, BulkCheck, bulkRow, useBulk, type BulkAct } from "./bulk";
 import { Pager, usePage } from "./pager";
@@ -260,7 +260,7 @@ export const Sidebar = memo(function Sidebar({ view, cur, curProj, approvalChat,
           aria-current={view === "chat" && cur === c.id ? "page" : undefined}
           onClick={() => { setCur(c.id); pickView("chat"); }}>
           {sb.on && <BulkCheck on={sb.has({ k: "chat" as const, c })} />}
-          {unread && <i className="ct-new" role="img" aria-label={tr("Chưa đọc")} />}
+          {unread && <i className="ct-new" role="img" aria-label={trc("Chưa đọc", "chuông")} />}
           <span key={c.title} className="ct-t" data-notr>{res?.name ?? c.title}</span>
           {res && !c.running && <time className="ct-at" data-notr>{res.at}</time>}
           {c.need || approvalChat === c.id
