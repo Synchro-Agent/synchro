@@ -304,7 +304,8 @@ export const SCENES = [
   { name: "team", open: (c) => c.goto(`#s=${c.sid.team}`, `!!${tid("cs-fold-line")}`), states: [
     { id: "turn-folded" },
     { id: "team-closed", open: unfold },
-    { id: "team-open", open: async (c) => { await unfold(c); await c.click(tid("coordinator-section-header"), "nhóm");
+    { id: "team-open", open: async (c) => { await unfold(c);
+      if (!await c.t.ev(`!!${tid("cs-team-body")}`)) await c.click(tid("coordinator-section-header"), "nhóm");
       await c.click(`document.querySelectorAll('[data-testid="subagent-node"]')[1]`, "thành viên");
       await c.must(`!!${tid("cs-sub-pop")}`, "các nhánh"); await c.park(); } },
   ] },

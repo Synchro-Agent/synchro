@@ -576,7 +576,7 @@ html[data-code-space][data-cs-dock-open] .cs-toast{z-index:9993}
 /* Menu cao bằng nội dung, chỉ cuộn khi hết chỗ trên màn. */
 .cs-pop .cs-menu{max-height:var(--cs-avail,70vh)}
 .cs-menu-fit{width:max-content;min-width:152px}
-.cs-menu-s{width:max-content;min-width:164px;max-width:280px}
+.cs-menu-s{width:max-content;min-width:148px;max-width:280px}
 .cs-menu-w{width:360px}
 .cs-menu-slash{width:max-content;min-width:min(390px,calc(100vw - 16px));max-width:min(728px,calc(100vw - 16px));
   border-radius:12px}
@@ -986,9 +986,10 @@ html[data-code-space][data-cs-hud] .cs-tips{visibility:hidden}
   .cs-team-t{flex:1 1 0;max-width:none}
   .cs-team-m{order:1;flex:1 0 100%}
 }
-/* Tên việc, dấu của thành viên và nhật ký thẳng một cột, cách viền thẻ 12px: Prism đệm hàng thành viên 9px. */
+/* Tên việc, dấu của thành viên và nhật ký thẳng một cột, cách viền thẻ 12px: Prism đệm hàng thành viên 9px. Nền của
+   hàng đang chỉ cách viền thẻ 4px. */
 .cs-team-b{display:flex;flex-direction:column;gap:4px;padding:0 4px 10px}
-.cs-team-b .cs-sub{margin-inline:-1px}
+html[data-code-space]:not(#_) .cs-team-b .cs-sub{margin-inline:0;padding-inline:8px!important}
 .cs-sub-wrap{display:flex;flex-direction:column;gap:4px}
 .cs-sub{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;font-size:13px;cursor:pointer;
   min-width:0}
@@ -1164,7 +1165,7 @@ html[data-code-space][data-cs-hud] .cs-tips{visibility:hidden}
   .cs-pane-h{height:48px}
   .cs-new,.cs-search,.cs-foot-btn,.cs-aux,.cs-field,.cs-setdlg-tab,.cs-setdlg-input,.cs-ov-btn,.cs-ov-sum,
   .cs-ov-file,.cs-ov-row>.cs-field,.cs-ask-note input,.cs-ask-b button,.cs-sub,.cs-team-h,.cs-mi,.cs-mrow,
-  .cs-changed-row,.cs-worked,.cs-group-h,.cs-selpill>button,.cs-perm-row{min-height:40px}
+  .cs-changed-row,.cs-worked,.cs-group-h,.cs-selpill>button,.cs-perm-row,.cs-queue-row{min-height:40px}
   .cs-search{box-sizing:border-box}
   /* Prism ấn định chiều cao nút Phiên mới và hàng phiên: nút nới bằng ::after, hàng cao lên theo phần chữ. */
   .cs-new{position:relative}

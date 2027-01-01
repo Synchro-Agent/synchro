@@ -212,12 +212,13 @@ html[data-code-space]:not(#_) .cs-turn :is(.cs-changed,.cs-changed-h){padding-in
   .cs-aux>.cs-tab-x{opacity:1;z-index:1;margin-right:2px}
   .cs-aux:not([aria-selected="true"])>.cs-tab-x{display:none}
   .cs-crumb-w{margin-left:-12px}
-  /* Vùng chạm vẫn 40px, nền chỉ vẽ 30px ở giữa để không dính vào quầng sáng quanh ô soạn. */
-  .cs-cxbar{height:44px;margin-top:0;border-block:7px solid transparent;background-clip:padding-box;
-    border-radius:calc(var(--ag-cs-r-sm,8px) + 1px)/calc(var(--ag-cs-r-sm,8px) + 8px)}
-  .cs-cx,.cs-cxbar>.cs-ship-chip{height:40px;margin-block:-5px;border-block:6px solid transparent;
+  /* Vùng chạm vẫn 40px, nền chỉ vẽ 34px ở giữa để không dính vào quầng sáng quanh ô soạn. */
+  .cs-cxbar{height:44px;margin-top:0;border-block:5px solid transparent;background-clip:padding-box;
+    border-radius:calc(var(--ag-cs-r-sm,8px) + 1px)/calc(var(--ag-cs-r-sm,8px) + 6px)}
+  .cs-cx,.cs-cxbar>.cs-ship-chip{height:40px;margin-block:-3px;border-block:6px solid transparent;
     background-clip:padding-box;border-radius:var(--ag-cs-r-sm,8px)/calc(var(--ag-cs-r-sm,8px) + 6px)}
   .cs-where{margin-right:0}
-  .cs-where>button{height:36px;min-width:40px}
+  .cs-where{padding-block:0}
+  .cs-where>button{height:40px;min-width:40px}
   .cs-pane[data-tight] .cs-where .cs-mdot{left:23px;top:10px}
 }

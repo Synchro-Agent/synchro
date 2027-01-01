@@ -275,7 +275,8 @@ button.cs-pk-all{flex:none;margin-top:6px;color:var(--muted-foreground)}
 .cs-pick>svg{flex:none;color:var(--muted-foreground)}
 
 @media (max-width:860px){
-  .cs-nav-i{min-height:40px}
+  /* Prism ấn định 31px cho mọi nút trong khối điều hướng; trên điện thoại hàng phải vừa ngón tay. */
+  html[data-code-space]:not(#_) .cs-nav>:is(.cs-new,.cs-nav-i){height:40px!important;min-height:40px!important}
   .cs-pk-menu{width:min(320px,calc(100vw - 16px))}
   .cs-pk-h>input{height:40px;font-size:16px}
   button.cs-pk{min-height:44px}

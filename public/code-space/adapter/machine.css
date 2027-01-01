@@ -49,13 +49,13 @@
 .cs-bw{flex:1;display:flex;flex-direction:column;min-height:0;height:100%}
 .cs-bw-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px}
 /* Một trang đang mở thì không cần hàng thẻ: nút tab mới và menu ⋮ đứng cuối thanh địa chỉ. Từ hai trang mới có hàng. */
-.cs-bw .bp{position:relative}
-.cs-bw .bp-tabs:not(:has(.bp-tab + .bp-tab)){position:absolute;top:0;right:0;z-index:2;height:41px;padding:0 6px 0 0;
-  gap:2px;border:0;
+.cs-bw .bp:not(:has(.bp-tab + .bp-tab)){display:grid;
+  grid-template:"bar tabs" auto "view view" minmax(0,1fr)/minmax(0,1fr) auto;
+  & .bp-tabs{grid-area:tabs;height:auto;padding:0 6px 0 0;gap:2px}
   & .bp-tab{display:none}
   & .bp-tablist{flex:none;overflow:visible;mask:none;-webkit-mask:none}
-  & .bp-new{width:28px;height:28px}
-  & + .bp-bar{padding-right:68px}
+  & .bp-bar{grid-area:bar;padding-right:2px}
+  & .bp-view{grid-area:view}
 }
 .cs-bw-s{font-size:12px;color:var(--muted-foreground)}
 .cs-bw-b{flex:1;min-height:0;display:flex;flex-direction:column}
@@ -100,7 +100,10 @@
 .cs-ext-l>.cs-muted{flex:none;font-size:11.5px;font-variant-numeric:tabular-nums}
 
 @media (max-width:600px),(pointer:coarse){
-  .cs-bw .bp-tabs:not(:has(.bp-tab + .bp-tab)){height:51px}
+  /* Địa chỉ trong workspace không mở được ở nơi khác: nút tắt nhường chỗ cho ô địa chỉ. */
+  .cs-bw .bp-bar>.icon-btn:disabled{display:none}
+  :is(.cs-perm-note,.cs-setdlg-row-t,.cs-g-card p) a{position:relative;
+    &::after{content:"";position:absolute;inset:-13px -6px}}
   .cs-live{height:44px;padding-left:10px}
   .cs-live-b{height:40px;min-width:40px;justify-content:center}
   .cs-scr-mb{height:40px}
