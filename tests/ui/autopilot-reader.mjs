@@ -126,7 +126,8 @@ const R = {
     used: [{ k: "connector", n: 1, name: "Google Sheets" }, { k: "code", n: 1 }] }),
   told: item("r-told", "stock", { line: "Hôm nay (31/12/2026) là bộ 30 từ học thuật theo chủ đề Đô thị hóa.",
     text: `${TOLD.join("\n")}\nHôm nay (31/12/2026) là bộ **30 từ học thuật** theo chủ đề **Đô thị hóa**.\n\n`
-      + "#### Nhóm 1\n\n- **urban sprawl**: đô thị lan rộng\n- **commute**: đi làm hằng ngày", used: [{ k: "skill", n: 1 }] }),
+      + "#### Nhóm 1\n\n- **urban sprawl**: đô thị lan rộng\n- **commute**: đi làm hằng ngày",
+    used: [{ k: "skill", n: 1 }] }),
   live: item("r-shopee", "shopee", { status: "running", at: NOW - 12 * MIN, end: undefined, text: "",
     model: undefined }),
   stopped: item("r-stop", "shopee", { status: "stopped", line: "Đã đọc 40 trên 128 đơn.",
