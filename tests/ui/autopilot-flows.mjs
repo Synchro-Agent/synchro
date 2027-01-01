@@ -613,22 +613,25 @@ const PARTS = {
         "settings:Providers", Date.now()));
     await h.open();
     ok(!/đăng nhập lại gói Gemini/.test(await h.list()), "thông báo không lẫn vào danh sách việc");
-    if (!h.phone) {
-      const bell = `document.querySelector(".side-bell>button")`;
-      ok(await h.until(`/1 chưa đọc/.test(${bell}?.getAttribute("aria-label"))`, 8000), "chuông ở thanh bên có chấm báo",
-        await h.ev(`${bell}?.getAttribute("aria-label")`));
-      await h.click(bell, "chuông");
-      await h.click(h.q(".bell-row", "Autopilot cần bạn đăng nhập lại gói Gemini"), "thông báo");
-      await h.shot("chuong");
-      ok(await wait(async () => (await api("GET", "/api/autopilot?notices=1")).j.items[0]?.read, 5000),
-        "mở thông báo là đã đọc");
-      await h.click(h.q(".bell-body .btn", "Mở phần model và gói"), "nút của thông báo");
-      ok(await h.until(`/#s=/.test(location.hash) && !document.querySelector(".bell-list")`, 6000),
-        "nút mở Cài đặt, chuông đóng lại");
-      await h.ev("history.back()");
-      ok(await h.until(`location.hash === "#v=autopilot" && !!document.querySelector(".au-panel")`, 6000),
-        "Lùi: về Autopilot");
-    }
+    const bell = `document.querySelector(".side-bell>button")`;
+    ok(await h.until(`/1 chưa đọc/.test(${bell}?.getAttribute("aria-label"))`, 8000), "chuông ở thanh bên có chấm báo",
+      await h.ev(`${bell}?.getAttribute("aria-label")`));
+    // Trên điện thoại thanh bên là ngăn kéo: chuông mở danh sách ngay trong đó, ngăn kéo không được đóng theo.
+    const side = `!!document.querySelector(".sidebar:not(.closed)")`;
+    if (h.phone) await h.click(`document.querySelector("[aria-label='Mở thanh bên']")`, "nút mở thanh bên");
+    await h.click(bell, "chuông");
+    if (h.phone) { await sleep(600); ok(await h.ev(side), "mở chuông: thanh bên vẫn mở"); }
+    await h.click(h.q(".bell-row", "Autopilot cần bạn đăng nhập lại gói Gemini"), "thông báo");
+    await h.shot("chuong");
+    ok(await wait(async () => (await api("GET", "/api/autopilot?notices=1")).j.items[0]?.read, 5000),
+      "mở thông báo là đã đọc");
+    await h.click(h.q(".bell-body .btn", "Mở phần model và gói"), "nút của thông báo");
+    ok(await h.until(`/#s=/.test(location.hash) && !document.querySelector(".bell-list")`, 6000),
+      "nút mở Cài đặt, chuông đóng lại");
+    if (h.phone) ok(await h.until(`!(${side})`, 3000), "sang nơi khác thì thanh bên đóng");
+    await h.ev("history.back()");
+    ok(await h.until(`location.hash === "#v=autopilot" && !!document.querySelector(".au-panel")`, 6000),
+      "Lùi: về Autopilot");
 
     // Kết quả mở ở đoạn chat rồi quay lại.
     await h.open(); await h.job(t.title);
