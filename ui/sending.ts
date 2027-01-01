@@ -16,6 +16,7 @@ export function setSending(place: string, part: number | "wait" | null) {
   if (part === null) now.delete(place); else now.set(place, sendText(part));
   subs.forEach((f) => f());
 }
+export const isSending = (place: string) => now.has(place);
 /** Dòng tiến độ của tính năng place; rỗng khi không gửi tệp lớn nào. */
 export const useSending = (place: string) => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); },
   () => now.get(place) ?? "", () => "");

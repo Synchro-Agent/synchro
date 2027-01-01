@@ -35,7 +35,8 @@ class Sock {
 }
 globalThis.WebSocket = Sock;
 globalThis.requestAnimationFrame = () => 1; globalThis.cancelAnimationFrame = () => {};
-globalThis.fetch = async () => Response.json({ token: "t", url: "ws://x" });
+globalThis.fetch = async () => Response.json({ token: "t", url: "ws://x", model: "scribe_v2_realtime",
+  params: { commit_strategy: "vad", include_timestamps: "true" } });
 
 const mod = await loadTs(["ui/mic", "ui/scribe", "ui/realtime", "ui/dictate"]);
 const Mic = mod["ui/mic"], { startScribe } = mod["ui/scribe"], { startRealtime } = mod["ui/realtime"];

@@ -39,9 +39,7 @@ const PAIRS = {
     <span style={{ fontSize: "var(--fs-chat)" }}>{L}</span></div>,
   "mục menu": <button className="menu-item"><I.Panel size={18} /><span>{L}</span></button>,
   // Icon nhỏ (11–14px): viền thêm từng bị chặn quá sớm nên nét mảnh hơn chữ.
-  "thẻ nhanh Speech, mũi tên": <button className="sp-qcard"><I.Panel size={14} /><span><b>{L}</b></span></button>,
-  "thẻ nhanh Speech, icon công cụ": <button className="sp-qcard"><span className="sp-tic"><I.Panel size={20} /></span>
-    <span><b>{L}</b></span></button>,
+  "Speech, nút nhỏ": <div className="sx"><button className="sx-tb"><I.Panel size={16} />{L}</button></div>,
   "dòng Đã xong, dấu tích": <div className="wl-sum"><button className="wl-sum-h"><span className="wl-sum-ic">
     <I.Panel size={11} /></span><span>{L}</span></button></div>,
   "dòng Đã xong, mũi tên": <div className="wl-sum"><button className="wl-sum-h"><I.Panel size={13} />

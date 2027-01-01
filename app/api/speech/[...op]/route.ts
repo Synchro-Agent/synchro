@@ -4,17 +4,33 @@ import {
   type UserRow,
 } from "../../../../server/authstore";
 import {
-  SpeechErr, audioOf, checkBudget, deleteItem, effectsCatalog, el, elJson, getItem, itemFile, jsonBody, langName, library, listItems, mintRealtime, myVoices, need, plan, saveItem,
-  audioSecOf, blobSecOf, scribeToken, servedBy, sideRead, sideWrite, addSpend, speechBudget, spendDay, adjustSpend, spender, spent, spentMeasured, spentToday, speechSharedOut, usageNow, updateItem, voiceOut, backfillVoiceOwners, defaultVoice, forgetVoiceOwner, isPrivateVoice, voiceHidden, MAX_OWN_VOICES, ownedVoices, setVoiceOwner, voiceGen, voiceOwner, VOICE_ORPHAN, VOICE_PURGE, VOICE_SHARED, type Feat, type Plan,
+  SpeechErr, addSpend, adjustSpend, audioOf, audioSecOf, blobSecOf, checkBudget, deleteItem, effectsCatalog, el, elJson,
+    forgetVoiceOwner,
+  getItem, isPrivateVoice, itemFile, jsonBody, langName, library, listItems, MAX_OWN_VOICES, mintRealtime, need,
+    ownedVoices,
+  plan, priceOf, saveItem, scribeToken, servedBy, setVoiceOwner, sideRead, sideWrite, speechBudget, speechSharedOut,
+    spendDay,
+  spender, spent, spentMeasured, spentOn, spentToday, updateItem, usageNow, voiceHidden, voiceOut, voiceOwner,
+    VOICE_ORPHAN,
+  VOICE_PURGE, VOICE_SHARED, type Feat, type Item, type Plan, type VoiceRaw,
 } from "../../../../server/speechapi";
+import { callTool, withQuery, type Picked } from "../../../../server/speechcall";
+import { catalog, followRev, speechOpened } from "../../../../server/speechfollow";
+import { moreJob, runMore } from "../../../../server/speechmore";
+import { markedAudio, sendPreview, withMarks } from "../../../../server/speechmarks";
+import { findVoice, forgetVoices, gateVoices, noteLibrary, voiceFor, voiceDeleted, voices,
+} from "../../../../server/speechvoices";
 import type { SpeechUse } from "../../../../server/limitmsg";
 import { fileStream } from "../../../../server/filestream";
 import { claimDict, archiveDict, dictOpenTo } from "../../../../server/speechdict";
 import { closeHold, openHold } from "../../../../server/speechhold";
 import {
-  DUB_CREDIT_PER_MIN, PROJECT_HOLD, STT_CREDIT_PER_MIN, VOICE_CREDIT_PER_MIN, estCredits, estMinCredits, estMusicCredits,
-  estSfxCredits, estStemCredits,
+  DUB_CREDIT_PER_MIN, PROJECT_HOLD, STT_CREDIT_PER_MIN, VOICE_CREDIT_PER_MIN, estMinCredits, estSfxCredits,
 } from "../../../../shared/speech/data";
+import { lineTimes, wordTimes } from "../../../../shared/speech/marks";
+import { abilities } from "../../../../shared/speech/follow/rules";
+import { BASE_FORMAT } from "../../../../shared/speech/follow/tools";
+import type { ItemExtra, Swap, ToolKey } from "../../../../shared/types/speechfollow";
 
 // Thời lượng (giây) của MP3 128 kbps theo số byte: ước lượng chi phí nhạc khi người dùng để AI tự chọn độ dài.
 const mp3Sec = (bytes: number) => (bytes * 8) / 128_000;
@@ -47,27 +63,21 @@ function userCredits(u: UserRow | null, p: Plan) {
 }
 const viewer = () => { const uid = spender.getStore(); return (uid ? getUser(uid) : null) ?? null; };
 const ok = async (o: Record<string, unknown>) => Response.json({ ...o, credits: userCredits(viewer(), await plan()) });
-const voiceCache = { at: 0, gen: 0, list: [] as Awaited<ReturnType<typeof myVoices>> };
-async function voices(fresh = false) {
-  if (fresh || voiceCache.gen !== voiceGen() || Date.now() - voiceCache.at > 10 * 60_000 || !voiceCache.list.length) {
-    voiceCache.list = await myVoices(); voiceCache.at = Date.now(); voiceCache.gen = voiceGen();
-    try { backfillVoiceOwners(voiceCache.list); } catch (e) { console.error("[speech] gán chủ giọng cũ", e); }
-  }
-  return voiceCache.list;
-}
-const forgetVoices = () => { voiceCache.at = 0; };
-/** Giọng dùng được qua API với gói hiện tại (gói Free: bỏ giọng lấy từ Thư viện). */
-async function usableVoices() {
-  const [p, list] = await Promise.all([plan(), voices().catch(() => [] as Awaited<ReturnType<typeof voices>>)]);
-  return p.library ? list : list.filter((v) => !v.lib);
-}
-// Giọng đọc: giọng người dùng chọn nếu dùng được với gói; không thì speechapi.defaultVoice.
-async function pickVoice(u: UserRow, text: string, want?: string) {
-  const list = await usableVoices();
-  const p = await plan();
-  if (want && (p.library || list.some((v) => v.id === want) || !(await voices().catch(() => [])).some((v) => v.id === want && v.lib))) return want;
-  return defaultVoice(list, text, u.id);
-}
+/** Lấy những gì trang gửi về model, định dạng, tùy chọn: thân JSON hay biểu mẫu đều cùng tên. */
+const askedOf = (b: Record<string, unknown> | FormData) => (b instanceof FormData
+  ? { model: b.get("model"), format: b.get("format"), extra: b.get("extra") }
+    : { model: b.model, format: b.format, extra: b.extra });
+const swapsOf = (swaps: Swap[]) => (swaps.length ? { swaps } : {});
+/** Cài đặt đã dùng, lưu cùng sản phẩm để mở lại đúng như cũ. */
+const setOf = (x: Picked, o: Omit<NonNullable<ItemExtra["set"]>,
+  "model" | "format" | "extra"> = {}): ItemExtra["set"] => {
+  const extra = { ...x.extra, ...x.query };
+  return { ...(x.model ? { model: x.model.id } : {}), format: x.format, ...o,
+    ...(Object.keys(extra).length ? { extra } : {}) };
+};
+/** Giới hạn của công cụ theo danh mục, không vượt mức Synchro tự đặt để giữ máy chủ. */
+const limitOf = (tool: ToolKey, name: string, d: number) => catalog().tools[tool]?.limits[name] ?? d;
+const setExtra = (fd: FormData, x: Picked) => { for (const [k, v] of Object.entries(x.extra)) fd.set(k, String(v)); };
 async function file(form: FormData, key: string, max = MAX_UP) {
   const f = form.get(key);
   if (!(f instanceof File) || !f.size) return null;
@@ -82,12 +92,6 @@ const settingsOf = (b: Record<string, unknown>) => {
     speed: num(s.speed, 0.7, 1.2, 1), use_speaker_boost: bool(s.boost, true),
   };
 };
-async function fmtFor(want: unknown) {
-  const p = await plan();
-  const f = typeof want === "string" && p.formats.some((x) => x.id === want) ? want : "mp3_44100_128";
-  return f;
-}
-
 // Hiệu ứng âm thanh của Đọc văn bản / Hội thoại: { filter, space, noise, distance (0–1), send (0–1), pan (-1–1) } → audio_effects.
 async function effectsOf(b: Record<string, unknown>) {
   const e = (b.effects && typeof b.effects === "object" ? b.effects : null) as Record<string, unknown> | null;
@@ -108,23 +112,13 @@ async function effectsOf(b: Record<string, unknown>) {
 function dictsOf(u: UserRow, b: Record<string, unknown>) {
   const list = (Array.isArray(b.dicts) ? b.dicts : []).map((d: { id?: unknown; version?: unknown }) => ({ pronunciation_dictionary_id: str(d.id, 60), version_id: str(d.version, 60) }))
     // Từ điển không còn của người này (của người khác, đã lưu trữ) thì đọc bình thường, không chặn cả lần đọc.
-    .filter((d) => d.version_id && d.pronunciation_dictionary_id && dictOpenTo(d.pronunciation_dictionary_id, u))
+    .filter((d) => d.pronunciation_dictionary_id && d.version_id && dictOpenTo(d.pronunciation_dictionary_id, u))
     .slice(0, 3);
   return list.length ? list : undefined;
 }
 // Định dạng có vang / lệch kênh cần âm thanh stereo: PCM / μ-law không dùng được với hiệu ứng đó.
 const stereoOk = (fmt: string, fx?: Record<string, unknown>) => !fx || (!fx.environment_id && !fx.pan) || /^(mp3|opus|wav)/.test(fmt);
 
-// Giọng riêng đã có chủ chỉ chủ của nó và quản trị viên dùng được, dù biết mã giọng. Không đọc được danh sách giọng thì lời gọi ElevenLabs sau đó cũng sẽ báo lỗi.
-// Câu báo không khẳng định giọng của ai: chủ suy từ lịch sử có thể sai, người tạo thật cần biết nhờ quản trị viên gán lại. Mã "voice": đọc to bỏ giọng đã lưu, đọc bằng giọng mặc định.
-async function gateVoices(u: UserRow, ids: string[]) {
-  if (isAdmin(u) || !ids.length) return;
-  const list = await voices().catch(() => []);
-  for (const id of ids) {
-    const v = list.find((x) => x.id === id);
-    if (v && voiceHidden(v, u.id)) throw new SpeechErr("Giọng này chưa được gán cho tài khoản của bạn. Hãy chọn giọng khác, hoặc nhờ quản trị viên gán lại nếu đây là giọng bạn đã tạo.", 403, "voice");
-  }
-}
 const voiceIds = (b: Record<string, unknown>, form: FormData | null) => {
   const lines = Array.isArray(b.lines) ? (b.lines as { voice?: unknown }[]).map((l) => l?.voice) : [];
   return [b.voice, b.host, b.guest, ...lines, form?.get("voice")].filter((x): x is string => typeof x === "string" && !!x);
@@ -168,9 +162,23 @@ async function allDicts(): Promise<DictRow[]> {
   }
   return out;
 }
+/** Danh mục theo quyền và ngôn ngữ của người xem. Số bản không đổi thì trình duyệt giữ bản đang có. */
+function sendCatalog(req: Request, u: UserRow, lang: string) {
+  const admin = isAdmin(u), cat = catalog({ admin, lang }),
+    tag = `"${cat.rev}-${admin ? "a" : "u"}-${lang}-${new Date().toISOString().slice(0, 10)}"`;
+  const headers = { etag: tag, "cache-control": "private, no-cache", vary: "cookie" };
+  return req.headers.get("if-none-match") === tag ? new Response(null, { status: 304, headers })
+    : Response.json(cat, { headers });
+}
 async function GETop(req: Request, u: UserRow, op: string) {
   const q = new URL(req.url).searchParams;
-  if (op === "plan") { const p = await plan({ fresh: q.get("fresh") === "1" }); return Response.json({ ...p, owner: isOwner(u), credits: userCredits(u, p) }); }
+  if (op === "catalog") return sendCatalog(req, u, q.get("lang") === "en" ? "en" : "vi");
+  if (op === "more/job") return Response.json({ item: await moreJob(u, q.get("id") ?? "") });
+  if (op === "plan") {
+    const p = await plan({ fresh: q.get("fresh") === "1" });
+    speechOpened();
+    return Response.json({ ...p, owner: isOwner(u), credits: userCredits(u, p), rev: followRev() });
+  }
   if (op === "voices") {
     if (q.get("lib") === "1") {
       await need("tts");
@@ -178,13 +186,15 @@ async function GETop(req: Request, u: UserRow, op: string) {
       if (!p.library) throw new SpeechErr("Gói ElevenLabs Free không dùng được giọng Thư viện qua API.", 403, "plan");
       const r = await library({ search: str(q.get("q"), 80), language: str(q.get("lang"), 10), gender: str(q.get("gender"), 20), age: str(q.get("age"), 20), use: str(q.get("use"), 40),
         sort: str(q.get("sort"), 30) || "trending", page: num(q.get("page"), 0, 50, 0), free: p.tier === "free" });
+      noteLibrary(r.voices);
       return Response.json(r);
     }
-    if (q.get("id")) { await gateVoices(u, [q.get("id")!]); const v = await elJson<Parameters<typeof voiceOut>[0] & { fine_tuning?: unknown }>(`/v1/voices/${encodeURIComponent(q.get("id")!)}`); return Response.json({ voice: voiceOut(v), fineTuning: v.fine_tuning ?? null }); }
+    if (q.get("id")) return Response.json({ voice: await findVoice(u, q.get("id")!.trim()) });
     const p = await plan();
     // Gói Free: giọng lấy từ Thư viện không dùng được qua API nên không hiện.
     const admin = isAdmin(u);
-    const list = (await voices(q.get("fresh") === "1")).filter((v) => (p.library || !v.lib) && (admin || !voiceHidden(v, u.id)))
+    const list = (await voices({ fresh: q.get("fresh") === "1", behind: true })).filter((v) => (p.library || !v.lib)
+      && (admin || !voiceHidden(v, u.id)))
       .map((v) => ({ ...v, canDelete: admin || voiceOwner(v.id) === u.id, ...(admin && (isPrivateVoice(v) || (v.lib && voiceOwner(v.id))) ? { holder: voiceHolder(v.id) } : {}) }));
     const s = str(q.get("q"), 80).toLowerCase();
     return Response.json({ voices: s ? list.filter((v) => `${v.name} ${v.desc} ${v.lang} ${v.accent} ${v.use}`.toLowerCase().includes(s)) : list });
@@ -194,6 +204,7 @@ async function GETop(req: Request, u: UserRow, op: string) {
     const kinds = str(q.get("kinds"), 200).split(",").filter(Boolean);
     return Response.json({ items: listItems(u, kinds, num(q.get("limit"), 1, 100, 40), num(q.get("before"), 0, Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER)) });
   }
+  if (op === "preview") return sendPreview(u, str(q.get("voice"), 60));
   if (op === "file") return sendFile(req, u, q.get("id") ?? "", q.get("dl") === "1");
   if (op === "effects") { await need("tts"); return Response.json(await effectsCatalog()); }
   if (op === "dicts") {
@@ -252,71 +263,117 @@ function saveNames(u: UserRow, b: Record<string, unknown>) {
 
 // ---- tạo âm thanh ----
 const LIST_TEXT = 5000;
+const longText = (n: number, m: { name: string; maxChars: number | null } | null) => {
+  const max = m?.maxChars ?? 0;
+  if (max && n > max) throw new SpeechErr(`Văn bản dài ${n.toLocaleString("vi-VN")} ký tự, quá giới hạn ${max.toLocaleString("vi-VN")} ký tự mỗi lần của ${m!.name} trong gói này. Chia nhỏ văn bản hoặc chọn model khác.`);
+};
+const NO_STEREO = "Hiệu ứng vang và lệch kênh cần định dạng MP3, Opus hoặc WAV. Đổi định dạng rồi thử lại.";
+/** Eleven v3, v4 chỉ nhận độ ổn định 0 (Sáng tạo), 0,5 (Tự nhiên) hoặc 1 (Ổn định). */
+const steady = (vs: ReturnType<typeof settingsOf>, x: Picked) => (x.model?.can.stability3
+  ? { ...vs, stability: Math.round(vs.stability * 2) / 2 } : vs);
 async function tts(u: UserRow, b: Record<string, unknown>) {
-  const p = await need("tts");
+  await need("tts");
   const text = str(b.text, 50_000);
   if (!text) throw new SpeechErr("Hãy nhập văn bản cần đọc.");
-  const model = p.tts.find((m) => m.id === b.model) ?? p.tts.find((m) => m.id === "eleven_v4") ?? p.tts[0];
-  if (!model) throw new SpeechErr("ElevenLabs chưa trả về model đọc văn bản nào cho khóa này.", 502);
-  if (text.length > model.max) throw new SpeechErr(`Văn bản dài ${text.length.toLocaleString("vi-VN")} ký tự, quá giới hạn ${model.max.toLocaleString("vi-VN")} ký tự mỗi lần của ${model.name} trong gói này. Chia nhỏ văn bản hoặc chọn model khác.`);
-  const voice = await pickVoice(u, text, str(b.voice, 40));
-  const fmt = await fmtFor(b.format);
-  const q = new URLSearchParams({ output_format: fmt });
-  const vs = settingsOf(b);
-  // Eleven v3 / v4 chỉ nhận độ ổn định 0 (Sáng tạo), 0,5 (Tự nhiên) hoặc 1 (Ổn định).
-  if (/v3|v4/.test(model.id)) vs.stability = Math.round(vs.stability * 2) / 2;
-  const body: Record<string, unknown> = { text, model_id: model.id, voice_settings: vs, apply_text_normalization: ["on", "off"].includes(String(b.normalize)) ? b.normalize : "auto" };
-  const lang = str(b.lang, 8);
-  if (lang) body.language_code = lang;
-  if (b.seed !== undefined && b.seed !== "" && Number.isFinite(Number(b.seed))) body.seed = Math.floor(Number(b.seed)) % 4294967295;
-  const fx = await effectsOf(b), dicts = dictsOf(u, b);
-  if (fx && !stereoOk(fmt, fx)) throw new SpeechErr("Hiệu ứng vang và lệch kênh cần định dạng MP3, Opus hoặc WAV. Đổi định dạng rồi thử lại.");
-  if (fx) body.audio_effects = fx;
-  if (dicts) body.pronunciation_dictionary_locators = dicts;
-  const r = await el(`/v1/text-to-speech/${encodeURIComponent(voice)}?${q}`, { ...jsonBody(body), feat: "tts" });
-  const cost = spent(r, estCredits(model, text));
-  const a = await audioOf(r, fmt);
+  const lang = str(b.lang, 8), want = str(b.voice, 40), vs = settingsOf(b), fx = await effectsOf(b),
+    dicts = dictsOf(u, b);
+  const { out: r, used, swaps } = await callTool(u, "tts", { ...askedOf(b), feat: "tts", voices: [want],
+    hint: { lang, text, name: str(b.voiceName, 80) } }, (x) => {
+    if (!x.model) throw new SpeechErr("ElevenLabs chưa trả về model đọc văn bản nào cho khóa này.", 502);
+    longText(text.length, x.model);
+    if (fx && !stereoOk(x.format, fx)) throw new SpeechErr(NO_STEREO);
+    const body: Record<string, unknown> = { text, model_id: x.model.id, voice_settings: steady(vs, x),
+      apply_text_normalization: ["on", "off"].includes(String(b.normalize)) ? b.normalize : "auto" };
+    if (lang) body.language_code = lang;
+    if (b.seed !== undefined && b.seed !== ""
+      && Number.isFinite(Number(b.seed))) body.seed = Math.floor(Number(b.seed)) % 4294967295;
+    if (fx) body.audio_effects = fx;
+    if (dicts) body.pronunciation_dictionary_locators = dicts;
+    return withMarks(x.model.id, text.length, (tail) => el(withQuery(
+      `/v1/text-to-speech/${encodeURIComponent(x.voice(want))}${tail}`, { output_format: x.format, ...x.query }),
+      { ...jsonBody({ ...body, ...x.extra }), feat: "tts", odd: x.odd }));
+  });
+  const model = used.model!, voice = used.voice(want), to = swaps.find((s) => s.kind === "voice");
+  const cost = spentOn(r, "tts", model, { chars: text.length });
+  const { align, ...a } = await markedAudio(r, used.format), words = wordTimes(text.slice(0, LIST_TEXT), align);
   // Danh sách lịch sử chỉ mang phần đầu của văn bản dài (nhẹ); bản đủ nằm ở tệp đi kèm để "Dùng lại" không mất
   // đoạn sau.
   const more = text.length > LIST_TEXT;
   const item = saveItem(u, "tts", titleOf(text), {
-    text: text.slice(0, LIST_TEXT), ...(more ? { more } : {}), voice, voiceName: str(b.voiceName, 80), model: model.id,
-    modelName: model.name, format: fmt, chars: text.length, cost, settings: body.voice_settings, lang,
+    text: text.slice(0, LIST_TEXT), ...(more ? { more } : {}), ...(words.length ? { timed: true } : {}),
+    voice, voiceName: to?.to ?? str(b.voiceName, 80),
+      model: model.id,
+    modelName: model.name, format: used.format, chars: text.length, cost, settings: steady(vs, used), lang,
     effects: fx ?? null, dicts: dicts?.length ?? 0, provider: servedBy(r),
+    set: setOf(used, { lang, settings: { stability: vs.stability, similarity: vs.similarity_boost, style: vs.style,
+      speed: vs.speed, boost: vs.use_speaker_boost } }), ...swapsOf(swaps),
   }, a);
-  if (more) sideWrite(u, item.id, { text });
-  return ok({ item });
+  if (more || words.length) sideWrite(u, item.id, { ...(more ? { text } : {}), ...(words.length ? { words } : {}) });
+  return ok({ item: withWords(item, words), ...swapsOf(swaps) });
 }
+/** Mốc từng từ nằm ở tệp đi kèm (danh sách chỉ ghi là có); bản vừa tạo mang luôn theo câu trả lời. */
+const withWords = (item: Item, words: unknown[]): Item =>
+  (words.length ? { ...item, meta: { ...item.meta, words } } : item);
 async function dialogue(u: UserRow, b: Record<string, unknown>) {
-  const p = await need("dialogue");
+  await need("dialogue");
   const lines = (Array.isArray(b.lines) ? b.lines : []).map((l: { text?: unknown; voice?: unknown; name?: unknown }) => ({ text: str(l.text, 5000), voice_id: str(l.voice, 40), name: str(l.name, 60) })).filter((l) => l.text && l.voice_id).slice(0, 200);
   if (!lines.length) throw new SpeechErr("Thêm ít nhất một lời thoại và chọn giọng cho người nói.");
-  const model = p.tts.find((m) => m.id === b.model && /v3|v4/.test(m.id)) ?? p.tts.find((m) => m.id === "eleven_v3") ?? p.tts.find((m) => /v3|v4/.test(m.id));
-  if (!model) throw new SpeechErr("Hội thoại nhiều giọng cần model Eleven v3 hoặc v4, khóa này chưa có.");
-  const fmt = await fmtFor(b.format);
-  const fx = await effectsOf(b), dicts = dictsOf(u, b);
-  if (fx && !stereoOk(fmt, fx)) throw new SpeechErr("Hiệu ứng vang và lệch kênh cần định dạng MP3, Opus hoặc WAV. Đổi định dạng rồi thử lại.");
-  const r = await el(`/v1/text-to-dialogue?output_format=${fmt}`, { ...jsonBody({ inputs: lines.map(({ text, voice_id }) => ({ text, voice_id })), model_id: model.id, ...(str(b.lang, 8) ? { language_code: str(b.lang, 8) } : {}), ...(fx ? { audio_effects: fx } : {}), ...(dicts ? { pronunciation_dictionary_locators: dicts } : {}) }), feat: "dialogue", timeout: 240_000 });
-  const cost = spent(r, lines.reduce((n, l) => n + estCredits(model, l.text), 0));
-  const a = await audioOf(r, fmt);
-  const chars = lines.reduce((n, l) => n + l.text.length, 0);
-  const item = saveItem(u, "dialogue", titleOf(lines.map((l) => l.text).join(" ")), { lines, model: model.id, modelName: model.name, format: fmt, chars, cost, speakers: [...new Set(lines.map((l) => l.name || l.voice_id))] }, a);
-  return ok({ item });
+  const lang = str(b.lang, 8), fx = await effectsOf(b), dicts = dictsOf(u, b),
+    chars = lines.reduce((n, l) => n + l.text.length, 0);
+  const { out: r, used, swaps } = await callTool(u, "dialogue", { ...askedOf(b), feat: "dialogue",
+    voices: lines.map((l) => l.voice_id),
+    hint: { lang, text: lines[0].text } }, (x) => {
+    if (!x.model) throw new SpeechErr("Hội thoại nhiều giọng cần model Eleven v3 hoặc v4, khóa này chưa có.");
+    if (fx && !stereoOk(x.format, fx)) throw new SpeechErr(NO_STEREO);
+    const body = { inputs: lines.map(({ text, voice_id }) => ({ text, voice_id: x.voice(voice_id) })),
+      model_id: x.model.id, ...(lang ? { language_code: lang } : {}), ...(fx ? { audio_effects: fx } : {}),
+      ...(dicts ? { pronunciation_dictionary_locators: dicts } : {}), ...x.extra };
+    return withMarks(`dialogue:${x.model.id}`, chars, (tail) => el(withQuery(`/v1/text-to-dialogue${tail}`,
+      { output_format: x.format, ...x.query }), { ...jsonBody(body), feat: "dialogue", timeout: 240_000, odd: x.odd }));
+  });
+  const model = used.model!, cost = spentOn(r, "dialogue", model, { chars });
+  const { align, segments, ...a } = await markedAudio(r, used.format),
+    words = lineTimes(lines.map((l) => l.text), align, segments);
+  const said = lines.map((l) => { const id = used.voice(l.voice_id);
+    return id === l.voice_id ? l : { ...l, voice_id: id,
+      name: swaps.find((s) => s.kind === "voice" && s.toId === id)?.to ?? l.name }; });
+  const item = saveItem(u, "dialogue", titleOf(lines.map((l) => l.text).join(" ")),
+    { lines: said, ...(words.length ? { timed: true } : {}), model: model.id,
+    modelName: model.name, format: used.format, chars, cost,
+    speakers: [...new Set(said.map((l) => l.name || l.voice_id))],
+    set: setOf(used, { lang }), ...swapsOf(swaps) }, a);
+  if (words.length) sideWrite(u, item.id, { words });
+  return ok({ item: withWords(item, words), ...swapsOf(swaps) });
 }
 // Đọc to trong khung chat và chế độ giọng nói: model nhanh nhất, phát dần khi âm thanh còn đang tạo, không lưu vào lịch sử.
 async function speak(u: UserRow, b: Record<string, unknown>) {
-  const p = await need("tts");
+  await need("tts");
   const text = str(b.text, 5000).replace(/```[\s\S]*?(```|$)/g, " ").replace(/[*_#>`|]/g, "").replace(/\s+/g, " ").trim();
   if (!text) throw new SpeechErr("Không có nội dung để đọc.");
-  const model = ["eleven_v4_turbo", "eleven_flash_v2_5", "eleven_turbo_v2_5"].map((id) => p.tts.find((m) => m.id === id)).find(Boolean) ?? p.tts[0];
-  const voice = await pickVoice(u, text, str(b.voice, 40));
-  const speed = num(b.speed, 0.7, 1.2, 1);
-  // Tham số chờ ngắn chỉ các model v2 nhận; model v4 trả lỗi 400 nên nút đọc to hỏng hẳn trên gói có model này.
-  const r = await el(`/v1/text-to-speech/${encodeURIComponent(voice)}/stream?output_format=mp3_44100_128${/_v2/.test(model?.id ?? "") ? "&optimize_streaming_latency=2" : ""}`, {
-    ...jsonBody({ text: text.slice(0, model?.max ?? 5000), model_id: model?.id, voice_settings: { stability: 0.5, similarity_boost: 0.75, speed } }), feat: "tts",
+  const speed = num(b.speed, 0.7, 1.2, 1), want = str(b.voice, 40);
+  let said = text;
+  const { out: r, used, swaps } = await callTool(u, "speak", { feat: "tts", voices: [want], hint: { text } }, (x) => {
+    said = text.slice(0, x.model?.maxChars ?? 5000);
+    // Tham số chờ ngắn chỉ các model đời v2 nhận; model v4 trả lỗi 400 nên nút đọc to hỏng hẳn trên gói có model này.
+    const q = { output_format: BASE_FORMAT, optimize_streaming_latency: x.model && abilities(x.model.id).latency ? 2
+      : undefined };
+    return el(withQuery(`/v1/text-to-speech/${encodeURIComponent(x.voice(want))}/stream`, q), {
+      ...jsonBody({ text: said, model_id: x.model?.id, voice_settings: {
+        stability: 0.5, similarity_boost: 0.75, speed } }), feat: "tts", odd: x.odd,
+    });
   });
-  spent(r, estCredits(model, text));
-  return new Response(r.body, { headers: { "content-type": r.headers.get("content-type") ?? "audio/mpeg", "cache-control": "no-store", "x-accel-buffering": "no", "x-speech-provider": servedBy(r) ?? "" } });
+  spentOn(r, "speak", used.model, { chars: said.length });
+  return new Response(r.body, { headers: { "content-type": r.headers.get("content-type") ?? "audio/mpeg",
+    "cache-control": "no-store", "x-accel-buffering": "no", "x-speech-provider": servedBy(r) ?? "",
+    ...(swaps.length ? { "x-speech-swap": encodeURIComponent(JSON.stringify(swaps)) } : {}) } });
+}
+/** Từ khóa cần nghe đúng: số lượng theo giới hạn của ElevenLabs, danh sách hỏng thì chép không có từ khóa. */
+function termsOf(raw: FormDataEntryValue | null): string[] {
+  let list: unknown = [];
+  try { list = JSON.parse(String(raw ?? "[]")); } catch (e) {
+    console.warn("[speech] bỏ danh sách từ khóa hỏng:", (e as Error).message); }
+  return (Array.isArray(list) ? list : []).slice(0, limitOf("stt", "keyterms", 100))
+    .flatMap((k) => (typeof k === "string" && k.trim() ? [k.trim().slice(0, limitOf("stt", "keytermChars", 49))] : []));
 }
 async function stt(u: UserRow, form: FormData) {
   await need("stt");
@@ -325,27 +382,33 @@ async function stt(u: UserRow, form: FormData) {
   if (!f && !url) throw new SpeechErr("Chọn tệp âm thanh / video hoặc dán liên kết.");
   if (url && !/^https?:\/\//i.test(url)) throw new SpeechErr("Liên kết phải bắt đầu bằng http:// hoặc https://");
   const fd = new FormData();
-  // Scribe v2 (chính xác nhất), v2 Turbo (nhanh, rẻ hơn), v2 Medical (thuật ngữ y khoa: thuốc, bệnh, giải phẫu).
-  const model = ["scribe_v2", "scribe_v2_turbo", "scribe_v2_medical"].find((m) => m === form.get("model")) ?? "scribe_v2";
-  fd.set("model_id", model);
   if (f) fd.set("file", f, f.name); else fd.set("source_url", url);
   const lang = str(form.get("lang"), 8);
   if (lang) fd.set("language_code", lang);
   const diar = bool(form.get("diarize"), true);
   fd.set("diarize", String(diar));
   const ns = Number(form.get("speakers"));
-  if (diar && ns >= 1 && ns <= 32) fd.set("num_speakers", String(Math.floor(ns)));
+  if (diar && ns >= 1 && ns <= limitOf("stt", "speakers", 32)) fd.set("num_speakers", String(Math.floor(ns)));
   fd.set("tag_audio_events", String(bool(form.get("events"), true)));
   fd.set("timestamps_granularity", ["none", "word", "character"].includes(String(form.get("granularity"))) ? String(form.get("granularity")) : "word");
   if (bool(form.get("noVerbatim"))) fd.set("no_verbatim", "true");
   if (diar && bool(form.get("roles"))) fd.set("detect_speaker_roles", "true");
   if (diar && bool(form.get("speakerLibrary"))) fd.set("use_speaker_library", "true");
-  const edit = str(form.get("edit"), 2000);
+  const edit = str(form.get("edit"), limitOf("stt", "editChars", 2000));
   if (edit) fd.set("transcript_edit", edit);
   if (bool(form.get("entities"))) fd.set("entity_detection", "all");
   if (bool(form.get("redact"))) { fd.set("entity_redaction", "all"); fd.set("entity_redaction_mode", "entity_type"); }
-  try { for (const k of (JSON.parse(String(form.get("keyterms") ?? "[]")) as string[]).slice(0, 100)) if (typeof k === "string" && k.trim()) fd.append("keyterms", k.trim().slice(0, 49)); } catch {}
-  const r = await el("/v1/speech-to-text", { method: "POST", body: fd, feat: "stt", timeout: 290_000 });
+  for (const k of termsOf(form.get("keyterms"))) fd.append("keyterms", k);
+  const { out: r, used, swaps } = await callTool(u, "stt", { ...askedOf(form), feat: "stt" }, (x) => {
+    if (!x.model) throw new SpeechErr("ElevenLabs chưa có model chép lời nào dùng được với gói này.", 403, "plan");
+    const body = new FormData();
+    body.set("model_id", x.model.id);
+    for (const [k, v] of fd) body.append(k, v);
+    setExtra(body, x);
+    return el(withQuery("/v1/speech-to-text", x.query), { method: "POST", body, feat: "stt", timeout: 290_000,
+      odd: x.odd });
+  });
+  const model = used.model!;
   const j = (await r.json()) as { language_code?: string; language_probability?: number; text: string; audio_duration_secs?: number; words?: { text: string; start?: number; end?: number; type: string; speaker_id?: string }[]; entities?: unknown[];
     edited_transcript?: string | { text?: string; edited_text?: string; error?: string } | null };
   // Bản đã chỉnh theo câu lệnh của người dùng (transcript_edit), nếu có.
@@ -355,44 +418,62 @@ async function stt(u: UserRow, form: FormData) {
   const dur = words.length ? words[words.length - 1].e : 0;
   // Hãng tính theo độ dài tệp. Bản trả lời có độ dài thì dùng; không thì tới từ cuối; tệp không có lời nào thì đo từ tệp.
   const heard = j.audio_duration_secs || dur || (f ? await blobSecOf(f) : 0);
-  const cost = spent(r, estMinCredits(heard, STT_CREDIT_PER_MIN));
+  const cost = spentOn(r, "stt", model, { sec: heard });
   const speakers = [...new Set(words.map((w) => w.sp).filter(Boolean))];
   const name = f?.name ?? url.replace(/^https?:\/\//, "").slice(0, 80);
-  const item = saveItem(u, "stt", name, { lang: j.language_code ?? "", langName: langName(j.language_code ?? ""), prob: j.language_probability ?? 0, dur, speakers, words: words.length, preview: j.text.slice(0, 300), source: f ? "file" : "url", url: f ? null : url, model, edited: !!edited, cost, provider: servedBy(r) },
+  const item = saveItem(u, "stt", name, { lang: j.language_code ?? "", langName: langName(j.language_code ?? ""),
+    prob: j.language_probability ?? 0, dur, speakers, words: words.length, preview: j.text.slice(0, 300),
+    source: f ? "file" : "url", url: f ? null : url, model: model.id, modelName: model.name, edited: !!edited, cost,
+    provider: servedBy(r), ...swapsOf(swaps) },
     f && f.size <= MAX_UP ? { buf: Buffer.from(await f.arrayBuffer()), mime: f.type || "audio/mpeg", ext: (f.name.split(".").pop() || "mp3").toLowerCase().slice(0, 5) } : undefined);
   sideWrite(u, item.id, { text: j.text, words, entities: j.entities ?? [], edited });
-  return ok({ item, data: { text: j.text, words, entities: j.entities ?? [], edited } });
+  return ok({ item, data: { text: j.text, words, entities: j.entities ?? [], edited }, ...swapsOf(swaps) });
 }
 async function sfx(u: UserRow, b: Record<string, unknown>) {
   await need("sfx");
-  const text = str(b.text, 450);
+  const text = str(b.text, limitOf("sfx", "chars", 450));
   if (!text) throw new SpeechErr("Mô tả âm thanh cần tạo.");
-  // Model hiệu ứng v3 (bám câu lệnh tốt hơn) mặc định; v2 khi người dùng chọn.
-  const body: Record<string, unknown> = { text, loop: bool(b.loop), prompt_influence: num(b.influence, 0, 1, 0.3), model_id: b.model === "eleven_text_to_sound_v2" ? "eleven_text_to_sound_v2" : "eleven_text_to_sound_v3" };
-  if (b.duration) body.duration_seconds = num(b.duration, 0.5, 30, 5);
-  const r = await el("/v1/sound-generation?output_format=mp3_44100_128", { ...jsonBody(body), feat: "sfx" });
-  const est = estSfxCredits(b.duration ? Number(body.duration_seconds) : null);
-  const cost = spent(r, est);
-  const item = saveItem(u, "sfx", titleOf(text), { text, loop: body.loop, duration: body.duration_seconds ?? null, influence: body.prompt_influence, model: body.model_id, cost }, await audioOf(r));
-  return ok({ item });
+  const sec = b.duration ? num(b.duration, limitOf("sfx", "minSec", 0.5), limitOf("sfx", "maxSec", 30), 5) : null;
+  const loop = bool(b.loop), influence = num(b.influence, 0, 1, 0.3);
+  const { out: r, used, swaps } = await callTool(u, "sfx", { ...askedOf(b), feat: "sfx" }, (x) => el(
+    withQuery("/v1/sound-generation", { output_format: x.format, ...x.query }), {
+      ...jsonBody({ text, loop, prompt_influence: influence, model_id: x.model?.id,
+        ...(sec ? { duration_seconds: sec } : {}), ...x.extra }), feat: "sfx", odd: x.odd }));
+  // Để AI chọn độ dài thì hãng tính một giá cố định cho mỗi lần, không theo giây.
+  const cost = sec ? spentOn(r, "sfx", used.model, { sec }) : spent(r, estSfxCredits(null));
+  const item = saveItem(u, "sfx", titleOf(text), { text, loop, duration: sec, influence, model: used.model?.id,
+    format: used.format, cost, set: setOf(used), ...swapsOf(swaps) }, await audioOf(r, used.format));
+  return ok({ item, ...swapsOf(swaps) });
 }
 async function music(u: UserRow, b: Record<string, unknown>) {
   await need("music");
-  const prompt = str(b.prompt, 2000);
+  const prompt = str(b.prompt, limitOf("music", "chars", 2000));
   if (!prompt) throw new SpeechErr("Mô tả bản nhạc bạn muốn.");
   // Lời bài hát: tự viết theo mô tả (mặc định), không lời, hoặc lời người dùng tự soạn.
-  const lyrics = str(b.lyrics, 4000);
-  const body: Record<string, unknown> = { prompt, force_instrumental: !lyrics && bool(b.instrumental), model_id: ["music_v1", "music_v2", "music_v2_5"].find((m) => m === b.model) ?? "music_v2_5" };
-  if (lyrics) body.lyrics_text = lyrics;
-  if (b.seconds) body.music_length_ms = Math.round(num(b.seconds, 3, 300, 30) * 1000);
+  const lyrics = str(b.lyrics, 4000), instrumental = !lyrics && bool(b.instrumental);
+  const ms = b.seconds ? Math.round(num(b.seconds, limitOf("music", "minSec", 3), limitOf("music", "maxSec", 300),
+    30) * 1000) : 0;
   // ElevenLabs không báo chi phí của Nhạc trong header: đo độ tăng credit của gói quanh lần gọi (spentMeasured).
   const before = await usageNow();
-  const r = await el("/v1/music?output_format=mp3_44100_128", { ...jsonBody(body), feat: "music", timeout: 290_000 });
-  const a = await audioOf(r);
-  const sec = body.music_length_ms ? Number(body.music_length_ms) / 1000 : mp3Sec(a.buf.length);
-  const cost = await spentMeasured(r, before, estMusicCredits(sec), { tool: "music", cap: MEASURE_CAP.music, sec });
-  const item = saveItem(u, "music", titleOf(prompt), { prompt, seconds: body.music_length_ms ? Number(body.music_length_ms) / 1000 : null, instrumental: body.force_instrumental, lyrics: !!lyrics, model: body.model_id, cost }, a);
-  return ok({ item });
+  const { out: r, used, swaps } = await callTool(u, "music", { ...askedOf(b), feat: "music" }, (x) => el(
+    withQuery("/v1/music", { output_format: x.format, ...x.query }), {
+      ...jsonBody({ prompt, force_instrumental: instrumental, model_id: x.model?.id,
+        ...(lyrics ? { lyrics_text: lyrics } : {}), ...(ms ? { music_length_ms: ms } : {}), ...x.extra }),
+        feat: "music", timeout: 290_000, odd: x.odd }));
+  const a = await audioOf(r, used.format), sec = ms ? ms / 1000 : songSec(a);
+  const cost = await spentMeasured(r, before, priceOf("music", used.model, { sec }),
+    { tool: "music", cap: MEASURE_CAP.music, sec });
+  const item = saveItem(u, "music", titleOf(prompt), { prompt, seconds: ms ? ms / 1000 : null, instrumental,
+    lyrics: !!lyrics, model: used.model?.id, format: used.format, cost, set: setOf(used), ...swapsOf(swaps) }, a);
+  return ok({ item, ...swapsOf(swaps) });
+}
+/** Độ dài bản nhạc khi AI tự chọn: WAV đọc từ header, còn lại coi như MP3 128 kbps. */
+const songSec = (a: { buf: Buffer; ext: string }) => (a.ext === "wav" ? audioSecOf(a.buf) : mp3Sec(a.buf.length));
+const copyOf = (fd: FormData) => { const to = new FormData(); for (const [k, v] of fd) to.append(k, v); return to; };
+/** Câu trả lời có thể là âm thanh, hoặc một tệp ZIP khi người dùng xin tách riêng từng phần. */
+async function fileOf(r: Response, fmt: string) {
+  const a = await audioOf(r, fmt);
+  return a.buf.subarray(0, 2).toString("latin1") === "PK" ? { ...a, mime: "application/zip", ext: "zip" } : a;
 }
 // Nhạc cho video: ElevenLabs xem video rồi sáng tác nhạc nền khớp nhịp, có thể thêm tiếng động theo cảnh.
 async function videoMusic(u: UserRow, form: FormData) {
@@ -401,40 +482,59 @@ async function videoMusic(u: UserRow, form: FormData) {
   if (!f) throw new SpeechErr("Chọn video cần làm nhạc nền.");
   const fd = new FormData();
   fd.append("videos", f, f.name);
-  const desc = str(form.get("prompt"), 4000);
+  const desc = str(form.get("prompt"), limitOf("videoMusic", "chars", 4000));
   if (desc) fd.set("description", desc);
   for (const t of str(form.get("tags"), 300).split(",").map((x) => x.trim()).filter(Boolean).slice(0, 10)) fd.append("tags", t);
-  fd.set("model_id", ["music_v1", "music_v2", "music_v2_5"].find((m) => m === form.get("model")) ?? "music_v2_5");
   fd.set("add_sfx", String(bool(form.get("sfx"))));
   const before = await usageNow();
-  const r = await el("/v1/music/video-to-music?output_format=mp3_44100_128", { method: "POST", body: fd, feat: "music", timeout: 290_000 });
-  const a = await audioOf(r);
+  const { out: r, used, swaps } = await callTool(u, "videoMusic", { ...askedOf(form), feat: "music" }, (x) => {
+    const body = copyOf(fd);
+    if (x.model) body.set("model_id", x.model.id);
+    setExtra(body, x);
+    return el(withQuery("/v1/music/video-to-music", { output_format: x.format, ...x.query }),
+      { method: "POST", body, feat: "music", timeout: 290_000, odd: x.odd });
+  });
+  const a = await fileOf(r, used.format);
   // Giá của Nhạc cho video chưa đo trên bản thật: nhận mọi độ tăng (ước lượng theo giá Nhạc chỉ dùng khi không đo được) và ghi log để biết giá thật.
-  const sec = mp3Sec(a.buf.length);
-  const cost = await spentMeasured(r, before, estMusicCredits(sec), { tool: "music/video", cap: MEASURE_CAP.video, sec, log: true });
+  const sec = songSec(a);
+  const cost = await spentMeasured(r, before, priceOf("videoMusic", used.model, { sec }),
+    { tool: "music/video", cap: MEASURE_CAP.video, sec, log: true });
   // Tiêu đề lưu kiểu Việt (tên tệp tải về); giao diện hiện tiêu đề theo ngôn ngữ từ meta.video (ui/speech/client.ts itemTitle).
-  const item = saveItem(u, "music", `Nhạc cho ${f.name}`.slice(0, 120), { prompt: desc, video: f.name, sfx: bool(form.get("sfx")), cost }, a);
-  return ok({ item });
+  const item = saveItem(u, "music", `Nhạc cho ${f.name}`.slice(0, 120), { prompt: desc, video: f.name,
+    sfx: bool(form.get("sfx")), model: used.model?.id, format: used.format, cost, set: setOf(used), ...swapsOf(swaps) },
+    a);
+  return ok({ item, ...swapsOf(swaps) });
 }
 // Tách stem: tách bài hát thành giọng hát và nhạc (2 stem) hoặc giọng, trống, bass, guitar, piano, khác (6 stem). Kết quả là tệp ZIP.
 async function stems(u: UserRow, form: FormData) {
   await need("music");
   const f = await file(form, "file");
   if (!f) throw new SpeechErr("Chọn bài hát hoặc tệp âm thanh cần tách.");
-  const fd = new FormData();
-  fd.set("file", f, f.name);
-  const six = form.get("stems") === "6";
-  fd.set("stem_variation_id", six ? "six_stems_v1" : "two_stems_v1");
+  // Trang cũ chỉ gửi số phần; trang mới gửi thẳng model. Tên model bắt đầu bằng số phần nó tách.
+  const ways = catalog().tools.stems?.models ?? [], word = form.get("stems") === "6" ? "six" : "two";
+  const want = str(form.get("model"), 60) || ways.find((m) => m.id.startsWith(word))?.id;
   // Ước lượng theo thời lượng bài: dự phòng khi gói chưa kịp tăng, và mốc chặn độ tăng lẫn việc của người khác dùng chung khóa.
   const sec = await blobSecOf(f);
   const before = await usageNow();
-  const r = await el("/v1/music/stem-separation", { method: "POST", body: fd, feat: "music", timeout: 290_000 });
-  const cost = await spentMeasured(r, before, estStemCredits(sec), { tool: "music/stems", cap: MEASURE_CAP.stems, sec, log: true });
+  const { out: r, used, swaps } = await callTool(u, "stems", { ...askedOf(form), model: want, feat: "music" }, (x) => {
+    const fd = new FormData();
+    fd.set("file", f, f.name);
+    if (x.model) fd.set("stem_variation_id", x.model.id);
+    setExtra(fd, x);
+    // Định dạng của từng phần trong tệp ZIP; không chọn thì để hãng quyết như trước.
+    return el(withQuery("/v1/music/stem-separation", { output_format: x.format === BASE_FORMAT ? undefined : x.format,
+      ...x.query }), { method: "POST", body: fd, feat: "music", timeout: 290_000, odd: x.odd });
+  });
+  const parts = used.model?.id.startsWith("six") ? 6 : used.model?.id.startsWith("two") ? 2 : 0;
+  const cost = await spentMeasured(r, before, priceOf("stems", used.model, { sec }),
+    { tool: "music/stems", cap: MEASURE_CAP.stems, sec, log: true });
   const ct = (r.headers.get("content-type") ?? "application/zip").split(";")[0];
   const buf = Buffer.from(await r.arrayBuffer());
   const zip = /zip/.test(ct) || buf.subarray(0, 2).toString() === "PK";
-  const item = saveItem(u, "stems", `${six ? "6" : "2"} stem · ${f.name}`.slice(0, 120), { source: f.name, stems: six ? 6 : 2, cost }, { buf, mime: zip ? "application/zip" : ct, ext: zip ? "zip" : "mp3" });
-  return ok({ item });
+  const item = saveItem(u, "stems", `${parts || ""} stem · ${f.name}`.trim().slice(0, 120),
+    { source: f.name, stems: parts || null, model: used.model?.id, format: used.format, cost, ...swapsOf(swaps) },
+    { buf, mime: zip ? "application/zip" : ct, ext: zip ? "zip" : "mp3" });
+  return ok({ item, ...swapsOf(swaps) });
 }
 // Hãng không báo credit thì tính theo độ dài bản trả về: bằng bản gửi đi, mà luôn là âm thanh nên đo được cả khi gửi video.
 const voiceCost = (r: Response, out: Buffer) => {
@@ -444,30 +544,46 @@ async function isolate(u: UserRow, form: FormData) {
   await need("isolate");
   const f = await file(form, "file");
   if (!f) throw new SpeechErr("Chọn tệp âm thanh hoặc video cần lọc.");
-  const fd = new FormData(); fd.set("audio", f, f.name);
-  const r = await el("/v1/audio-isolation", { method: "POST", body: fd, feat: "isolate", timeout: 290_000 });
+  const { out: r, swaps } = await callTool(u, "isolate", { ...askedOf(form), feat: "isolate" }, (x) => {
+    const fd = new FormData();
+    fd.set("audio", f, f.name);
+    setExtra(fd, x);
+    return el(withQuery("/v1/audio-isolation", x.query), { method: "POST", body: fd, feat: "isolate", timeout: 290_000,
+      odd: x.odd });
+  });
   const a = await audioOf(r);
   const cost = voiceCost(r, a.buf);
-  const item = saveItem(u, "isolate", f.name, { source: f.name, size: f.size, cost }, a);
-  return ok({ item });
+  const item = saveItem(u, "isolate", f.name, { source: f.name, size: f.size, cost, ...swapsOf(swaps) }, a);
+  return ok({ item, ...swapsOf(swaps) });
 }
 async function changer(u: UserRow, form: FormData) {
-  const p = await need("changer");
+  await need("changer");
   const f = await file(form, "file");
-  const voice = str(form.get("voice"), 40);
+  const want = str(form.get("voice"), 40);
   if (!f) throw new SpeechErr("Chọn hoặc ghi âm đoạn giọng cần đổi.");
-  if (!voice) throw new SpeechErr("Chọn giọng muốn đổi sang.");
-  const model = p.sts.find((m) => m.id === form.get("model")) ?? p.sts.find((m) => /multilingual/.test(m.id)) ?? p.sts[0];
-  const fd = new FormData();
-  fd.set("audio", f, f.name); fd.set("model_id", model?.id ?? "eleven_multilingual_sts_v2");
-  fd.set("voice_settings", JSON.stringify({ stability: num(form.get("stability"), 0, 1, 0.5), similarity_boost: num(form.get("similarity"), 0, 1, 0.75), style: num(form.get("style"), 0, 1, 0), use_speaker_boost: bool(form.get("boost"), true) }));
-  fd.set("remove_background_noise", String(bool(form.get("denoise"))));
-  const fmt = await fmtFor(form.get("format"));
-  const r = await el(`/v1/voice-changer/${encodeURIComponent(voice)}?output_format=${fmt}`, { method: "POST", body: fd, feat: "changer", timeout: 290_000 });
-  const a = await audioOf(r, fmt);
-  const cost = voiceCost(r, a.buf);
-  const item = saveItem(u, "changer", f.name, { source: f.name, voice, voiceName: str(form.get("voiceName"), 80), model: model?.id, cost }, a);
-  return ok({ item });
+  if (!want) throw new SpeechErr("Chọn giọng muốn đổi sang.");
+  const settings = { stability: num(form.get("stability"), 0, 1, 0.5), similarity_boost: num(form.get("similarity"), 0,
+    1, 0.75), style: num(form.get("style"), 0, 1, 0), use_speaker_boost: bool(form.get("boost"), true) };
+  const denoise = bool(form.get("denoise"));
+  const { out: r, used, swaps } = await callTool(u, "changer", { ...askedOf(form), feat: "changer", voices: [want],
+    hint: { name: str(form.get("voiceName"), 80) } }, (x) => {
+    if (!x.model) throw new SpeechErr("ElevenLabs chưa có model đổi giọng nào dùng được với gói này.", 403, "plan");
+    const fd = new FormData();
+    fd.set("audio", f, f.name); fd.set("model_id", x.model.id);
+    fd.set("voice_settings", JSON.stringify(settings));
+    fd.set("remove_background_noise", String(denoise));
+    setExtra(fd, x);
+    return el(withQuery(`/v1/voice-changer/${encodeURIComponent(x.voice(want))}`,
+      { output_format: x.format, ...x.query }), { method: "POST", body: fd, feat: "changer", timeout: 290_000,
+      odd: x.odd });
+  });
+  const a = await audioOf(r, used.format), cost = spentOn(r, "changer", used.model, { sec: audioSecOf(a.buf) });
+  const to = swaps.find((s) => s.kind === "voice");
+  const item = saveItem(u, "changer", f.name, { source: f.name, voice: used.voice(want),
+    voiceName: to?.to ?? str(form.get("voiceName"), 80), model: used.model?.id, format: used.format, cost,
+    set: setOf(used, { settings: { stability: settings.stability, similarity: settings.similarity_boost,
+      style: settings.style, boost: settings.use_speaker_boost, denoise } }), ...swapsOf(swaps) }, a);
+  return ok({ item, ...swapsOf(swaps) });
 }
 async function align(u: UserRow, form: FormData) {
   await need("align");
@@ -489,38 +605,49 @@ async function align(u: UserRow, form: FormData) {
 type Preview = { audio_base_64: string; generated_voice_id: string; media_type?: string; duration_secs?: number };
 const previews = (j: { previews: Preview[]; text: string }) => ({ text: j.text, previews: j.previews.map((x) => ({ id: x.generated_voice_id, audio: `data:${x.media_type || "audio/mpeg"};base64,${x.audio_base_64}`, dur: x.duration_secs ?? 0 })) });
 /** Các bản nghe thử của giọng thiết kế: hãng tính theo số ký tự của câu đọc thử, một lần cho cả loạt. */
-async function heardPreviews(r: Response) {
+async function heardPreviews(r: Response, tool: "design" | "remix", used: Picked, swaps: Swap[]) {
   const j = await r.json() as { previews: Preview[]; text: string };
-  spent(r, j.text?.length ?? 0);
-  return ok(previews(j));
+  spentOn(r, tool, used.model, { chars: j.text?.length ?? 0 });
+  return ok({ ...previews(j), ...swapsOf(swaps) });
 }
-async function design(b: Record<string, unknown>) {
+/** Mức bám lời tả trong khoảng model nhận: có model hẹp hơn khoảng chung và từ chối cả lời gọi khi vượt. */
+const guideOf = (tool: "design" | "remix", v: unknown, model?: string) => {
+  const at = (n: string, d: number) => limitOf(tool, `${n}@${model}`, limitOf(tool, n, d));
+  return num(v, at("minGuide", 0), at("maxGuide", 100), 5);
+};
+async function design(u: UserRow, b: Record<string, unknown>) {
   await need("design");
-  const desc = str(b.desc, 1000);
-  if (desc.length < 20) throw new SpeechErr("Mô tả giọng cần ít nhất 20 ký tự.");
+  const desc = str(b.desc, limitOf("design", "chars", 1000)), least = limitOf("design", "minChars", 20);
+  if (desc.length < least) throw new SpeechErr(`Mô tả giọng cần ít nhất ${least} ký tự.`);
   const text = str(b.text, 1000);
   if (text && (text.length < 100)) throw new SpeechErr("Câu nghe thử cần 100–1000 ký tự, hoặc bật “Tự viết câu nghe thử”.");
-  const r = await el("/v1/text-to-voice/design?output_format=mp3_44100_128", {
-    ...jsonBody({ voice_description: desc, model_id: b.model === "eleven_multilingual_ttv_v2" ? b.model : "eleven_ttv_v3", ...(text ? { text } : { auto_generate_text: true }), guidance_scale: num(b.guidance, 0, 100, 5), should_enhance: bool(b.enhance) }),
-    feat: "design", timeout: 180_000,
-  });
-  return heardPreviews(r);
+  const { out: r, used, swaps } = await callTool(u, "design", { ...askedOf(b), feat: "design" }, (x) => el(
+    withQuery("/v1/text-to-voice/design", { output_format: BASE_FORMAT, ...x.query }), {
+      ...jsonBody({ voice_description: desc, model_id: x.model?.id, ...(text ? { text } : { auto_generate_text: true }),
+        guidance_scale: guideOf("design", b.guidance, x.model?.id), should_enhance: bool(b.enhance), ...x.extra }),
+      feat: "design", timeout: 180_000, odd: x.odd }));
+  return heardPreviews(r, "design", used, swaps);
 }
-async function remix(b: Record<string, unknown>) {
+async function remix(u: UserRow, b: Record<string, unknown>) {
   await need("remix");
-  const voice = str(b.voice, 40), desc = str(b.desc, 1000);
-  if (!voice || desc.length < 5) throw new SpeechErr("Chọn giọng gốc và mô tả cách đổi.");
+  const voice = str(b.voice, 40), desc = str(b.desc, limitOf("remix", "chars", 1000));
+  if (!voice || desc.length < limitOf("remix", "minChars", 5)) throw new SpeechErr("Chọn giọng gốc và mô tả cách đổi.");
   const text = str(b.text, 1000);
-  const r = await el(`/v1/text-to-voice/${encodeURIComponent(voice)}/remix?output_format=mp3_44100_128`, {
-    ...jsonBody({ voice_description: desc, ...(text.length >= 100 ? { text } : { auto_generate_text: true }), guidance_scale: num(b.guidance, 0, 100, 5), prompt_strength: num(b.strength, 0, 1, 0.5) }),
-    feat: "remix", timeout: 180_000,
-  });
-  return heardPreviews(r);
+  // Không đổi sang giọng khác ở đây: phối từ một giọng người dùng không chọn thì ra giọng họ không muốn.
+  const { out: r, used, swaps } = await callTool(u, "remix", { ...askedOf(b), feat: "remix" }, (x) => el(
+    withQuery(`/v1/text-to-voice/${encodeURIComponent(voice)}/remix`, { output_format: BASE_FORMAT, ...x.query }), {
+      ...jsonBody({ voice_description: desc, ...(b.model && x.model ? { model_id: x.model.id } : {}),
+        ...(text.length >= 100 ? { text } : { auto_generate_text: true }), guidance_scale: guideOf("remix", b.guidance,
+          x.model?.id), prompt_strength: num(b.strength, 0, 1, 0.5), ...x.extra }),
+      feat: "remix", timeout: 180_000, odd: x.odd }));
+  return heardPreviews(r, "remix", used, swaps);
 }
 async function saveDesigned(b: Record<string, unknown>) {
   const id = str(b.id, 80), name = str(b.name, 60) || "Giọng mới", desc = str(b.desc, 1000) || name;
   if (!id) throw new SpeechErr("Chọn bản nghe thử muốn lưu.");
-  const v = await elJson<Parameters<typeof voiceOut>[0]>("/v1/text-to-voice", { ...jsonBody({ voice_name: name, voice_description: desc.length >= 20 ? desc : `${desc} (Synchro)`.padEnd(20, "."), generated_voice_id: id }), feat: "design" });
+  const v = await elJson<VoiceRaw>("/v1/text-to-voice", {
+    ...jsonBody({ voice_name: name, voice_description: desc.length >= 20 ? desc : `${desc} (Synchro)`.padEnd(20, "."),
+    generated_voice_id: id }), feat: "design" });
   forgetVoices();
   claimVoice(v.voice_id);
   return ok({ voice: voiceOut(v) });
@@ -579,7 +706,7 @@ async function addLibrary(u: UserRow, b: Record<string, unknown>) {
   await need("tts");
   const owner = str(b.owner, 80), id = str(b.id, 40), name = str(b.name, 60) || "Giọng thư viện";
   if (!owner || !id) throw new SpeechErr("Thiếu thông tin giọng.");
-  const before = await voices(true);
+  const before = await voices({ fresh: true });
   const j = await elJson<{ voice_id: string }>(`/v1/voices/add/${encodeURIComponent(owner)}/${encodeURIComponent(id)}`, { ...jsonBody({ new_name: name }), feat: "tts" });
   forgetVoices();
   // Quản trị viên thêm là thêm cho mọi người như trước; thành viên thêm thì là giọng của họ: họ xóa được, tính vào số
@@ -605,7 +732,7 @@ async function dub(u: UserRow, form: FormData) {
   fd.set("target_lang", target);
   fd.set("source_lang", str(form.get("source"), 10) || "auto");
   const ns = Number(form.get("speakers"));
-  fd.set("num_speakers", String(ns >= 1 && ns <= 32 ? Math.floor(ns) : 0));
+  fd.set("num_speakers", String(ns >= 1 && ns <= limitOf("dub", "speakers", 32) ? Math.floor(ns) : 0));
   // Gói chưa có lồng tiếng không watermark thì luôn gắn watermark (ElevenLabs bắt buộc).
   const marked = !p.features.dubClean || bool(form.get("watermark"), true);
   fd.set("watermark", String(marked));
@@ -618,13 +745,21 @@ async function dub(u: UserRow, form: FormData) {
   if (en > st) fd.set("end_time", String(Math.floor(en)));
   const name = f?.name ?? url.replace(/^https?:\/\//, "").slice(0, 80);
   fd.set("name", name.slice(0, 100));
-  const j = await elJson<{ dubbing_id: string; expected_duration_sec?: number }>("/v1/dubbing", { method: "POST", body: fd, feat: "dub", timeout: 290_000 });
+  const { out: j, swaps } = await callTool(u, "dub", { ...askedOf(form), feat: "dub" }, (x) => {
+    const body = copyOf(fd);
+    setExtra(body, x);
+    return elJson<{ dubbing_id: string; expected_duration_sec?: number }>(withQuery("/v1/dubbing", x.query),
+      { method: "POST", body, feat: "dub", timeout: 290_000, odd: x.odd });
+  });
   // Trừ ngay theo độ dài hãng dự tính (hoặc đoạn người dùng cắt); lồng xong thì tính lại theo độ dài thật.
   const perMin = marked ? DUB_CREDIT_PER_MIN.marked : DUB_CREDIT_PER_MIN.clean;
   const cost = estMinCredits(j.expected_duration_sec || (en > st ? en - st : 0), perMin) || PROJECT_HOLD;
   addSpend(u.id, cost);
-  const item = saveItem(u, "dub", name, { cost, perMin, dubbingId: j.dubbing_id, target, targetName: langName(target), status: "dubbing", expected: j.expected_duration_sec ?? null, video: !!f?.type.startsWith("video") || /youtu|tiktok|vimeo|\.mp4/i.test(url) });
-  return ok({ item });
+  const item = saveItem(u, "dub", name, { cost, perMin, dubbingId: j.dubbing_id, target, targetName: langName(target),
+    status: "dubbing", expected: j.expected_duration_sec ?? null,
+    ...(j.expected_duration_sec ? { expectedSec: j.expected_duration_sec } : {}), ...swapsOf(swaps),
+    video: !!f?.type.startsWith("video") || /youtu|tiktok|vimeo|\.mp4/i.test(url) });
+  return ok({ item, ...swapsOf(swaps) });
 }
 /** Việc chạy lâu đã xong (hoặc hỏng): sửa khoản đã trừ lúc gửi theo chi phí thật, đúng một lần cho mỗi mục. Mục có từ
  *  trước khi ghi khoản trừ thì để nguyên. Đọc lại mục ngay trước khi sửa vì hai lần hỏi trạng thái có thể chạy chồng. */
@@ -636,12 +771,25 @@ function settle(u: UserRow, id: string, real: number | null): Record<string, unk
   updateItem(u, id, { meta: { settled: true, cost } });
   return { settled: true, cost };
 }
+/** Hỏi trạng thái một việc lâu. ElevenLabs không còn việc đó (đã xóa ở trang của họ, đổi sang tài khoản khác) thì mục
+ *  được ghi là hỏng: để nguyên thì nó mãi "đang chạy", và trang hỏi lại không ngừng. */
+async function askJob<T>(u: UserRow, id: string, path: string, feat: Feat): Promise<{ job: T } | { item: Item | null }> {
+  try { return { job: await elJson<T>(path, { feat }) }; } catch (e) {
+    if (!(e instanceof SpeechErr) || e.code !== "missing") throw e;
+    console.warn("[speech] việc không còn ở ElevenLabs:", id, path);
+    settle(u, id, 0);
+    return { item: updateItem(u, id, { meta: { status: "failed", error: "ElevenLabs không còn giữ việc này." } }) };
+  }
+}
 async function dubStatus(u: UserRow, id: string) {
   const it = getItem(u, id);
   if (!it || it.kind !== "dub") throw new SpeechErr("Không tìm thấy dự án lồng tiếng.", 404);
   const m = it.meta as { dubbingId: string; target: string; status: string };
   if (m.status === "dubbed" && it.url) return Response.json({ item: it });
-  const j = await elJson<{ status: string; error?: string | null; media_metadata?: { duration?: number } | null }>(`/v1/dubbing/${encodeURIComponent(m.dubbingId)}`, { feat: "dub" });
+  const got = await askJob<{ status: string; error?: string | null; media_metadata?: { duration?: number } | null }>(
+    u, id, `/v1/dubbing/${encodeURIComponent(m.dubbingId)}`, "dub");
+  if ("item" in got) return Response.json(got);
+  const j = got.job;
   if (j.status === "dubbed") {
     const r = await el(`/v1/dubbing/${encodeURIComponent(m.dubbingId)}/audio/${encodeURIComponent(m.target)}`, { feat: "dub", timeout: 290_000 });
     const a = await audioOf(r);
@@ -653,40 +801,54 @@ async function dubStatus(u: UserRow, id: string) {
   return Response.json({ item: updateItem(u, id, { meta: { status: j.status === "failed" ? "failed" : "dubbing", error: j.error ?? null } }) });
 }
 async function podcast(u: UserRow, b: Record<string, unknown>) {
-  const p = await need("podcast");
+  await need("podcast");
   const src = b.source as { type?: string; text?: string; url?: string } | undefined;
   const source = src?.type === "url" ? { type: "url", url: str(src.url, 2000) } : { type: "text", text: str(src?.text, 100_000) };
   if (!("url" in source ? source.url : source.text)) throw new SpeechErr("Thêm nội dung nguồn cho podcast.");
   const host = str(b.host, 40), guest = str(b.guest, 40);
   if (!host || (b.mode !== "bulletin" && !guest)) throw new SpeechErr("Chọn giọng người dẫn" + (b.mode !== "bulletin" ? " và khách mời." : "."));
-  const mode = b.mode === "bulletin" ? { type: "bulletin", bulletin: { host_voice_id: host } } : { type: "conversation", conversation: { host_voice_id: host, guest_voice_id: guest } };
-  const model = p.tts.find((m) => m.id === "eleven_v3") ?? p.tts.find((m) => /multilingual/.test(m.id)) ?? p.tts[0];
-  const j = await elJson<{ project: { project_id: string; name?: string } }>("/v1/studio/podcasts", {
-    ...jsonBody({ model_id: model?.id, mode, source, duration_scale: ["short", "long"].includes(String(b.length)) ? b.length : "default", ...(str(b.lang, 8) ? { language: str(b.lang, 8) } : {}), ...(str(b.focus, 1000) ? { instructions_prompt: str(b.focus, 1000) } : {}) }),
-    feat: "podcast", timeout: 120_000,
+  const bulletin = b.mode === "bulletin", lang = str(b.lang, 8), focus = str(b.focus, 1000);
+  const { out: j, used, swaps } = await callTool(u, "podcast", { ...askedOf(b), feat: "podcast",
+    voices: bulletin ? [host] : [host, guest], hint: { lang } }, (x) => {
+    const mode = bulletin ? { type: "bulletin", bulletin: { host_voice_id: x.voice(host) } }
+      : { type: "conversation", conversation: { host_voice_id: x.voice(host), guest_voice_id: x.voice(guest) } };
+    return elJson<{ project: { project_id: string; name?: string } }>(withQuery("/v1/studio/podcasts", x.query), {
+      ...jsonBody({ model_id: x.model?.id, mode, source, duration_scale: ["short", "long"].includes(String(b.length))
+        ? b.length : "default", ...(lang ? { language: lang } : {}), ...(focus ? { instructions_prompt: focus } : {}),
+        ...x.extra }),
+      feat: "podcast", timeout: 120_000, odd: x.odd,
+    });
   });
-  const item = saveItem(u, "podcast", j.project.name || titleOf("url" in source ? String(source.url) : String(source.text)), { projectId: j.project.project_id, status: "converting", model: model?.id, cost: PROJECT_HOLD });
+  const item = saveItem(u, "podcast", j.project.name || titleOf("url" in source ? String(source.url)
+    : String(source.text)), { projectId: j.project.project_id, status: "converting", model: used.model?.id,
+    voice: used.voice(host), cost: PROJECT_HOLD, ...swapsOf(swaps) });
   addSpend(u.id, PROJECT_HOLD);
-  return ok({ item });
+  return ok({ item, ...swapsOf(swaps) });
 }
 async function book(u: UserRow, form: FormData) {
-  const p = await need("book");
+  await need("book");
   const f = await file(form, "file");
   const voice = str(form.get("voice"), 40);
   if (!f) throw new SpeechErr("Chọn tệp sách (EPUB, PDF, DOCX, TXT, HTML).");
   if (!voice) throw new SpeechErr("Chọn giọng người đọc.");
-  const model = p.tts.find((m) => m.id === "eleven_multilingual_v2") ?? p.tts[0];
-  const fd = new FormData();
-  fd.set("name", f.name.replace(/\.[^.]+$/, "").slice(0, 100));
-  fd.set("default_model_id", model?.id ?? "eleven_multilingual_v2");
-  fd.set("default_title_voice_id", voice); fd.set("default_paragraph_voice_id", voice);
-  fd.set("from_document", f, f.name);
-  fd.set("auto_convert", "true");
-  fd.set("quality_preset", ["standard", "high", "ultra", "ultra_lossless"].includes(String(form.get("quality"))) ? String(form.get("quality")) : "high");
-  const j = await elJson<{ project: { project_id: string; name?: string } }>("/v1/studio/projects", { method: "POST", body: fd, feat: "book", timeout: 290_000 });
-  const item = saveItem(u, "book", j.project.name || f.name, { projectId: j.project.project_id, status: "converting", voice, model: model?.id, cost: PROJECT_HOLD });
+  const quality = str(form.get("quality"), 20);
+  const { out: j, used, swaps } = await callTool(u, "book", { ...askedOf(form), feat: "book", voices: [voice],
+    hint: { name: str(form.get("voiceName"), 80) } }, (x) => {
+    const fd = new FormData();
+    fd.set("name", f.name.replace(/\.[^.]+$/, "").slice(0, 100));
+    if (x.model) fd.set("default_model_id", x.model.id);
+    fd.set("default_title_voice_id", x.voice(voice)); fd.set("default_paragraph_voice_id", x.voice(voice));
+    fd.set("from_document", f, f.name);
+    fd.set("auto_convert", "true");
+    fd.set("quality_preset", ["standard", "high", "ultra", "ultra_lossless"].includes(quality) ? quality : "high");
+    setExtra(fd, x);
+    return elJson<{ project: { project_id: string; name?: string } }>(withQuery("/v1/studio/projects", x.query),
+      { method: "POST", body: fd, feat: "book", timeout: 290_000, odd: x.odd });
+  });
+  const item = saveItem(u, "book", j.project.name || f.name, { projectId: j.project.project_id, status: "converting",
+    voice: used.voice(voice), model: used.model?.id, cost: PROJECT_HOLD, ...swapsOf(swaps) });
   addSpend(u.id, PROJECT_HOLD);
-  return ok({ item });
+  return ok({ item, ...swapsOf(swaps) });
 }
 async function projectStatus(u: UserRow, id: string) {
   const it = getItem(u, id);
@@ -695,7 +857,10 @@ async function projectStatus(u: UserRow, id: string) {
   if (m.status === "done" && it.url) return Response.json({ item: it });
   const feat: Feat = it.kind === "book" ? "book" : "podcast";
   const pid = encodeURIComponent(m.projectId);
-  const j = await elJson<{ state?: string; can_be_downloaded?: boolean; chapters?: { name: string; state?: string; statistics?: { characters_converted?: number } | null }[] }>(`/v1/studio/projects/${pid}`, { feat });
+  const got = await askJob<{ state?: string; can_be_downloaded?: boolean; chapters?: { name: string; state?: string;
+    statistics?: { characters_converted?: number } | null }[] }>(u, id, `/v1/studio/projects/${pid}`, feat);
+  if ("item" in got) return Response.json(got);
+  const j = got.job;
   const snaps = await elJson<{ snapshots: { project_snapshot_id: string }[] }>(`/v1/studio/projects/${pid}/snapshots`, { feat }).catch(() => ({ snapshots: [] }));
   const chapters = (j.chapters ?? []).map((c) => ({ name: c.name, state: c.state ?? "" }));
   if (snaps.snapshots.length && j.state !== "converting") {
@@ -703,7 +868,7 @@ async function projectStatus(u: UserRow, id: string) {
     const file = await audioOf(r);
     // Hãng báo số ký tự đã đọc của từng chương: tính theo đó. Không báo thì giữ khoản đã trừ.
     const read = (j.chapters ?? []).reduce((n, c) => n + (c.statistics?.characters_converted ?? 0), 0);
-    settle(u, id, read ? estCredits({ id: String(it.meta.model ?? "") }, "x".repeat(read)) : null);
+    settle(u, id, read ? priceOf("book", { id: String(it.meta.model ?? "") }, { chars: read }) : null);
     return ok({ item: updateItem(u, id, { meta: { status: "done", chapters }, file }) });
   }
   if (j.state === "failed") settle(u, id, 0);
@@ -763,30 +928,41 @@ async function native(u: UserRow, b: Record<string, unknown>) {
   if (!text) throw new SpeechErr("Dán nội dung bài viết cần đọc.");
   // Định dạng HTML ElevenLabs yêu cầu: <html><body><div> các đoạn <p> </div></body></html>.
   const html = `<html><body><div>${text.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean).map((p) => `<p>${esc(p).replace(/\n/g, "<br>")}</p>`).join("")}</div></body></html>`;
-  const fd = new FormData();
+  const voice = str(b.voice, 40), fd = new FormData();
   fd.set("name", (title || titleOf(text)).slice(0, 100));
   if (title) fd.set("title", title);
   const author = str(b.author, 100);
   if (author) fd.set("author", author);
-  const voice = str(b.voice, 40);
-  if (voice) fd.set("voice_id", voice);
-  const model = str(b.model, 60);
-  if (model) fd.set("model_id", model);
   for (const [k, f] of [["text_color", "textColor"], ["background_color", "bgColor"]] as const) { const c = str(b[f], 9); if (/^#[0-9a-f]{3,8}$/i.test(c)) fd.set(k, c); }
   fd.set("auto_convert", "true");
   fd.set("file", new Blob([html], { type: "text/html" }), "article.html");
-  const j = await elJson<{ project_id: string; converting: boolean; html_snippet: string }>("/v1/audio-native", { method: "POST", body: fd, feat: "native", timeout: 120_000 });
-  const cost = estCredits({ id: model || "eleven_multilingual_v2" }, text);
+  const { out: j, used, swaps } = await callTool(u, "native", { ...askedOf(b), feat: "native",
+    voices: voice ? [voice] : [], hint: { text, name: str(b.voiceName, 80) } }, (x) => {
+    const body = copyOf(fd);
+    if (voice) body.set("voice_id", x.voice(voice));
+    if (b.model && x.model) body.set("model_id", x.model.id);
+    setExtra(body, x);
+    return elJson<{ project_id: string; converting: boolean;
+      html_snippet: string }>(withQuery("/v1/audio-native", x.query), { method: "POST", body, feat: "native",
+      timeout: 120_000, odd: x.odd });
+  });
+  const cost = priceOf("native", used.model, { chars: text.length });
   addSpend(u.id, cost);
-  const item = saveItem(u, "native", title || titleOf(text), { cost, projectId: j.project_id, snippet: j.html_snippet, status: j.converting ? "converting" : "ready", voice, voiceName: str(b.voiceName, 80), chars: text.length, preview: text.slice(0, 300) });
-  return ok({ item });
+  const item = saveItem(u, "native", title || titleOf(text), { cost, projectId: j.project_id, snippet: j.html_snippet,
+    status: j.converting ? "converting" : "ready", voice: used.voice(voice),
+    voiceName: swaps.find((s) => s.kind === "voice")?.to ?? str(b.voiceName, 80), chars: text.length,
+    preview: text.slice(0, 300), ...swapsOf(swaps) });
+  return ok({ item, ...swapsOf(swaps) });
 }
 async function nativeStatus(u: UserRow, id: string) {
   const it = getItem(u, id);
   if (!it || it.kind !== "native") throw new SpeechErr("Không tìm thấy trình phát Audio Native.", 404);
   const m = it.meta as { projectId: string; status: string };
   if (m.status === "ready") return Response.json({ item: it });
-  const j = await elJson<{ enabled: boolean; settings?: { status?: string; audio_url?: string | null } | null }>(`/v1/audio-native/${encodeURIComponent(m.projectId)}/settings`, { feat: "native" });
+  const got = await askJob<{ enabled: boolean; settings?: { status?: string; audio_url?: string | null } | null }>(
+    u, id, `/v1/audio-native/${encodeURIComponent(m.projectId)}/settings`, "native");
+  if ("item" in got) return Response.json(got);
+  const j = got.job;
   const st = String(j.settings?.status ?? "").toLowerCase();
   const ready = !!j.settings?.audio_url || /ready|done|complete|converted/.test(st);
   return Response.json({ item: updateItem(u, id, { meta: { status: /fail|error/.test(st) ? "failed" : ready ? "ready" : "converting", audioUrl: j.settings?.audio_url ?? null } }) });
@@ -840,11 +1016,14 @@ async function agentSession(u: UserRow, b: Record<string, unknown>) {
   // (Scribe nghe → model chat trả lời → giọng ElevenLabs đọc), vẫn là giọng AI thật.
   if (!p.realtime) return Response.json({ cascade: true });
   const instructions = [str(b.prompt, 8000) || "Bạn là trợ lý giọng nói thân thiện.", "Đây là hội thoại bằng giọng nói: trả lời tự nhiên như người thật, câu ngắn; không dùng Markdown, danh sách hay ký hiệu."].join("\n\n");
+  const want = str(b.voice, 40), v = want ? await voiceFor(u, want, { lang: str(b.lang, 8) }) : { id: "" };
   try {
-    const s = await mintRealtime({ model: str(b.model, 40), voice: str(b.voice, 40), instructions, language: str(b.lang, 8) || undefined,
+    const s = await mintRealtime({ model: str(b.model, 60), voice: v.id, instructions,
+      language: str(b.lang, 8) || undefined,
       eagerness: (["low", "medium", "high"] as const).find((x) => x === b.eagerness) ?? "medium", interrupt: bool(b.interrupt, true), maxSeconds: num(b.maxMin, 1, 60, 10) * 60 });
     // Chỉ giữ credit khi phiên Realtime thật sự mở được: gọi nối tiếp trả theo từng lần nghe và đọc của nó.
-    return Response.json({ ...s, hold: openHold(u.id, "call") });
+    return Response.json({ ...s, ...swapsOf([...(s.swaps ?? []), ...(v.swap ? [v.swap] : [])]),
+      hold: openHold(u.id, "call", s.model) });
   } catch (e) {
     const err = e as SpeechErr;
     if (err.code === "key" || err.code === "net" || err.code === "no_key") throw e;
@@ -858,6 +1037,7 @@ async function agentSession(u: UserRow, b: Record<string, unknown>) {
 const PAID: Record<string, SpeechUse> = {
   tts: "voice", dialogue: "voice", speak: "voice", "agent/session": "voice", stt: "stt", "live/token": "stt",
   sfx: "other", music: "other", "music/video": "other", "music/stems": "other", isolate: "other", changer: "other",
+    "more/run": "other",
   align: "other", dub: "other", podcast: "other", book: "other", native: "other", design: "other", remix: "other",
 };
 
@@ -925,8 +1105,8 @@ async function dispatch(
     case "isolate": return isolate(u, form ?? new FormData());
     case "changer": return changer(u, form ?? new FormData());
     case "align": return align(u, form ?? new FormData());
-    case "design": return design(b);
-    case "remix": return remix(b);
+    case "design": return design(u, b);
+    case "remix": return remix(u, b);
     case "voices/save": return saveDesigned(b);
     case "voices/add": return addLibrary(u, b);
     case "voices/owner": return assignVoice(u, b);
@@ -938,8 +1118,8 @@ async function dispatch(
     case "book": return book(u, form ?? new FormData());
     case "live/token": {
       await need("live");
-      const t = await scribeToken();
-      return Response.json({ ...t, hold: openHold(u.id, "live") });
+      const t = await scribeToken(str(b.lang, 8));
+      return Response.json({ ...t, hold: openHold(u.id, "live", t.model) });
     }
     case "live/save": {
       // Lưu bản chép lời trực tiếp hoặc lời thoại của cuộc gọi thử Voice Agent vào lịch sử.
@@ -958,6 +1138,7 @@ async function dispatch(
     case "dicts/rules": return dictRules(u, b);
     case "dicts/archive": return dictArchive(u, b);
     case "native": return native(u, b);
+    case "more/run": return ok(await runMore(u, form ?? new FormData()));
     case "script": return script(u, b);
   }
   throw new SpeechErr("Không có thao tác này.", 404);
@@ -985,13 +1166,14 @@ async function run(req: Request, ctx: Ctx, method: "GET" | "POST" | "DELETE") {
       if (!isAdmin(c.user) && voiceOwner(vid) !== c.user.id) return Response.json({ error: "Bạn chỉ xóa được giọng do chính mình tạo." }, { status: 403 });
       await el(`/v1/voices/${encodeURIComponent(vid)}`, { method: "DELETE" });
       forgetVoiceOwner(vid);
-      forgetVoices();
+      voiceDeleted(vid);
       return ok({ ok: true });
     }
     return Response.json({ error: "Không có thao tác này." }, { status: 404 });
     });
   } catch (e) {
-    if (e instanceof SpeechErr) return Response.json({ error: e.message, code: e.code }, { status: e.status });
+    if (e instanceof SpeechErr) return Response.json({ error: e.message, code: e.code,
+      ...(e.field ? { field: e.field } : {}) }, { status: e.status });
     if (e instanceof AuthError) return Response.json({ error: e.message }, { status: e.status });
     console.error("[speech]", op.join("/"), e);
     return Response.json({ error: "Lỗi máy chủ khi xử lý âm thanh. Thử lại sau." }, { status: 500 });

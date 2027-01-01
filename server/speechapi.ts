@@ -10,8 +10,19 @@ import { audit, DATA_DIR, db, getSetting, getUser, isAdmin, setSetting, type Use
 import { onCut } from "./drain";
 import { elevenMissing, serviceKey } from "./providers";
 import { speechLimitMsg, type SpeechUse } from "./limitmsg";
+import { catalog, check, costFor, forgetRefusals, learnCost, liveFacts, notePlan, refuse,
+  useModel } from "./speechfollow";
+import { SEED_FORMATS, seedOf } from "../shared/speech/follow/seed";
+import { TIER_NAME, tierName, tierRank } from "../shared/speech/follow/tiers";
+import { BASE_FORMAT, parseFormat, type Format } from "../shared/speech/follow/tools";
+import type { ModelInfo, Swap, ToolKey, VoiceMark } from "../shared/types/speechfollow";
 
+/** Đúng thứ ElevenLabs vừa từ chối trong một lời gọi, để đổi riêng thứ đó rồi gửi lại (server/speechcall.ts). */
+export type Refused = { kind: "model" | "format" | "param" | "voice"; id: string; plan: boolean };
 export class SpeechErr extends Error {
+  refused?: Refused;
+  /** Ô của biểu mẫu mà lỗi nói tới. */
+  field?: string;
   constructor(msg: string, public status = 400, public code?: string) { super(msg); }
 }
 
@@ -21,7 +32,7 @@ export class SpeechErr extends Error {
 // — chỉ bật khi chủ máy chủ đặt sẵn địa chỉ + khóa; KHÔNG bịa khóa. Không đặt gì thì hành vi y hệt trước đây (chỉ ElevenLabs).
 // Chuyển sang dự phòng: xem el() — chỉ đọc văn bản và chép lời, gửi lại đúng một lần, ghi nhận nhà cung cấp đã phục vụ (servedBy).
 export type SpeechProvider = { id: string; label: string; base: string; key: string; header: string };
-function speechProviderList(): SpeechProvider[] {
+export function speechProviderList(): SpeechProvider[] {
   const out: SpeechProvider[] = [];
   const k = serviceKey("elevenlabs");
   if (k) out.push({ id: "elevenlabs", label: "ElevenLabs", base: k.base, key: k.key, header: "xi-api-key" });
@@ -49,33 +60,14 @@ export const hasKey = () => speechProviderList().length > 0;
 export const FEATS = ["tts", "dialogue", "stt", "live", "agent", "sfx", "isolate", "changer", "align", "music", "design", "remix", "ivc", "pvc", "dub", "dubClean", "podcast", "book", "dict", "native"] as const;
 export type Feat = (typeof FEATS)[number];
 // Gói thấp nhất có tính năng (bảng giá API của ElevenLabs, 10/2026). Nhân bản dùng cờ của chính gói; Studio cần được ElevenLabs duyệt riêng.
-const TIERS = ["free", "starter", "creator", "pro", "scale", "business", "enterprise"];
 const MIN: Record<Feat, string> = {
   tts: "free", dialogue: "free", stt: "free", live: "free", agent: "free", sfx: "free", isolate: "free", changer: "free", align: "free", music: "free",
   design: "free", remix: "free", ivc: "starter", pvc: "creator", dub: "free", dubClean: "starter", podcast: "free", book: "free", dict: "free", native: "free",
 };
-const tierRank = (t: string) => {
-  const s = t.toLowerCase();
-  if (s.includes("enterprise")) return 6;
-  if (s.includes("business")) return 5;
-  const i = TIERS.indexOf(s);
-  return i >= 0 ? i : 2; // gói chưa biết tên (gói mới, dùng thử…): coi như gói trả phí phổ thông, cờ của gói vẫn quyết định nhân bản
-};
-export const TIER_NAME: Record<string, string> = { free: "Free", starter: "Starter", creator: "Creator", pro: "Pro", scale: "Scale", business: "Business", enterprise: "Enterprise" };
-// Định dạng tải xuống theo gói: MP3 192 kbps từ Creator, PCM / WAV 44,1 kHz trở lên từ Pro (theo mô tả output_format của API).
-// Nhãn viết kiểu Việt (44,1); giao diện tiếng Anh dịch qua từ điển sang dấu chấm thập phân (44.1).
-export const FORMATS: { id: string; label: string; min: string; ext: string; mime: string }[] = [
-  { id: "mp3_44100_128", label: "MP3 44,1 kHz · 128 kbps", min: "free", ext: "mp3", mime: "audio/mpeg" },
-  { id: "mp3_44100_192", label: "MP3 44,1 kHz · 192 kbps", min: "creator", ext: "mp3", mime: "audio/mpeg" },
-  { id: "mp3_22050_32", label: "MP3 22 kHz · 32 kbps (nhẹ)", min: "free", ext: "mp3", mime: "audio/mpeg" },
-  { id: "opus_48000_128", label: "Opus 48 kHz · 128 kbps", min: "free", ext: "opus", mime: "audio/ogg" },
-  { id: "wav_24000", label: "WAV 24 kHz", min: "free", ext: "wav", mime: "audio/wav" },
-  { id: "wav_44100", label: "WAV 44,1 kHz", min: "pro", ext: "wav", mime: "audio/wav" },
-  { id: "pcm_44100", label: "PCM 44,1 kHz (thô)", min: "pro", ext: "pcm", mime: "application/octet-stream" },
-  { id: "ulaw_8000", label: "μ-law 8 kHz (điện thoại)", min: "free", ext: "ulaw", mime: "application/octet-stream" },
-];
-export const fmtOf = (id: string) => FORMATS.find((f) => f.id === id) ?? FORMATS[0];
-
+export { TIER_NAME };
+/** Định dạng dùng khi chưa đọc được mô tả API lần nào; đọc được rồi thì theo danh mục (catalog().tools.*.formats). */
+export const FORMATS: Format[] = SEED_FORMATS.flatMap((id) => parseFormat(id) ?? []);
+export const fmtOf = (id: string): Format => parseFormat(id) ?? parseFormat(BASE_FORMAT)!;
 export type ModelOut = { id: string; name: string; desc: string; langs: { id: string; name: string }[]; max: number; rate: number; style: boolean; boost: boolean };
 export type Plan = {
   connected: boolean; readPlan: boolean; tier: string; tierName: string; status: string;
@@ -89,6 +81,8 @@ export type Plan = {
   library: boolean;
   formats: { id: string; label: string }[]; tts: ModelOut[]; sts: ModelOut[];
   note: string | null; checkedAt: number;
+  /** Chỉ còn nhà cung cấp dự phòng: model lấy từ tts ở trên, không theo danh mục của ElevenLabs. */
+  spare?: true;
 };
 
 // Tính năng ElevenLabs từ chối vì gói (không phải vì khóa thiếu quyền hay hết credit): nhớ theo gói, đổi gói thì quét lại từ đầu.
@@ -96,7 +90,7 @@ type Locks = { tier: string; locks: Partial<Record<Feat, string>> };
 // Khóa mới (speech_locks2): bản cũ khóa cả tính năng chỉ vì một giọng không dùng được, bỏ hết các khóa đó.
 const LOCKS = "speech_locks2";
 const readLocks = (): Locks => { try { return JSON.parse(getSetting(LOCKS, "{}")) as Locks; } catch { return { tier: "", locks: {} }; } };
-function lock(f: Feat, msg: string) {
+export function lock(f: Feat, msg: string) {
   const p = G().plan, l = readLocks(), cur = p?.tier ?? l.tier ?? "";
   const locks = l.tier === cur ? { ...l.locks } : {};
   locks[f] = msg.slice(0, 200);
@@ -113,15 +107,20 @@ const G = () => (g.__speech ??= { plan: null, at: 0, busy: null });
 
 // ---- gọi API ----
 type Detail = { status?: string; message?: string } | string | undefined;
-const detailOf = (text: string): { status: string; message: string } => {
+const detailOf = (text: string): { status: string; message: string; fields: string[] } => {
+  const fields: string[] = [];
   try {
-    const j = JSON.parse(text) as { detail?: Detail | { msg?: string }[]; message?: string; error?: string };
+    const j = JSON.parse(text) as { detail?: Detail | { msg?: string; loc?: string[] }[]; message?: string;
+      error?: string };
     const d = j.detail;
-    if (Array.isArray(d)) return { status: "invalid", message: d.map((x) => x.msg).filter(Boolean).join("; ") };
-    if (typeof d === "string") return { status: "", message: d };
-    if (d) return { status: d.status ?? "", message: d.message ?? "" };
-    return { status: "", message: j.message ?? j.error ?? "" };
-  } catch { return { status: "", message: text.slice(0, 200) }; }
+    if (Array.isArray(d)) {
+      for (const x of d) if (Array.isArray(x.loc)) fields.push(...x.loc.filter((l) => typeof l === "string"));
+      return { status: "invalid", message: d.map((x) => x.msg).filter(Boolean).join("; "), fields };
+    }
+    if (typeof d === "string") return { status: "", message: d, fields };
+    if (d) return { status: d.status ?? "", message: d.message ?? "", fields };
+    return { status: "", message: j.message ?? j.error ?? "", fields };
+  } catch { return { status: "", message: text.slice(0, 200), fields }; }
 };
 const PLAN_RE = /upgrade|subscription|subscribe|your (plan|tier)|free (tier|users?|plan)|whitelist|not available (on|for) (your|the)|requires? (a )?(paid|higher|creator|pro|starter)/i;
 const QUOTA_RE = /quota|credits?|character limit|exceed(s|ed)? your/i;
@@ -142,8 +141,53 @@ export function translateContentErr(msg: string): string | null {
   if (m) return "Tệp vượt quá kích thước tối đa ElevenLabs nhận. Hãy nén hoặc cắt ngắn tệp.";
   return null;
 }
+/** Những gì khác thường trong một lời gọi. ElevenLabs từ chối thì chỉ thứ đó bị khóa, không phải cả tính năng. */
+export type Odd = { tool: ToolKey; model?: string; format?: string; params?: string[]; voices?: string[] };
+const NO_VOICE = /voice_(?:not_found|does_not_exist)|\bvoice(?:_id)?\b.{0,60}(?:not found|does not exist)/i;
+const MODEL_STATUS = /model_(?:not|is_|does|un|dep|ret)|(?:invalid|unknown|unsupported|deprecated)_model/i;
+const NO_MODEL = new RegExp("(?:unknown|invalid|unsupported) model|model(?:_id)?\\b.{0,60}\\b(?:not (?:found|available)"
+  + "|does not (?:exist|support text to speech)|unknown|no longer|(?:is|been) (?:deprecated|removed|retired))", "i");
+const PLAN_STATUS = new RegExp("subscription_required|free_users_not_allowed|upgrade_required|payment_required"
+  + "|feature_not_available|can_not_use|not_allowed_for_tier|output_format_not_allowed", "i");
+const planNo = (status: number, d: { status: string }, msg: string) => status === 402 || PLAN_STATUS.test(d.status)
+  || ((status === 403 || status === 401) && PLAN_RE.test(msg));
+/** Lời từ chối này nói về thứ nào. null: không phải về một lựa chọn riêng. */
+function refusedPart(status: number, d: ReturnType<typeof detailOf>, odd: Odd): Refused | null {
+  const said = `${d.status} ${d.message} ${d.fields.join(" ")}`, plan = planNo(status, d, d.message);
+  if (status >= 500 || status === 429 || /quota|credits|permission|api_key/i.test(d.status)
+    || elevenMissing(said)) return null;
+  const word = (w: string) => new RegExp(`(?<![\\w-])${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w-])`).test(said);
+  const voice = (byPlan: boolean): Refused | null => (!odd.voices?.length ? null : { kind: "voice", plan: byPlan,
+    id: odd.voices.find(word) ?? (odd.voices.length === 1 ? odd.voices[0] : "") });
+  if (/library voices?/i.test(d.message)) return voice(true);
+  const param = odd.params?.find(word);
+  if (param) return { kind: "param", id: param, plan };
+  const format = odd.format && odd.format !== BASE_FORMAT ? odd.format : "";
+  if (format && (/output_?format/i.test(said) || word(format))) return { kind: "format", id: format, plan };
+  if ((status === 404 || status === 400) && NO_VOICE.test(said)) {
+    return voice(false);
+  }
+  // "Model không hỗ trợ ngôn ngữ này" là lỗi của lựa chọn ngôn ngữ, không phải model đã mất.
+  if (odd.model && !/language/i.test(d.message) && (MODEL_STATUS.test(d.status) || NO_MODEL.test(d.message)
+    || d.fields.includes("model_id") || (plan && (/\bmodels?\b/i.test(d.message) || word(odd.model))))) {
+    return { kind: "model", id: odd.model, plan };
+  }
+  if (!plan) return null;
+  // Từ chối vì gói mà không nói vì gì: nghi thứ khác thường trước, lời gọi trơn vẫn bị từ chối thì mới khóa tính năng.
+  if (format) return { kind: "format", id: format, plan };
+  if (odd.params?.length) return { kind: "param", id: odd.params.at(-1)!, plan };
+  const usual = catalog().tools[odd.tool]?.def;
+  return odd.model && usual && odd.model !== usual ? { kind: "model", id: odd.model, plan } : null;
+}
 /** Đổi lỗi của ElevenLabs thành câu dễ hiểu; lỗi do gói thì nhớ để ẩn tính năng. */
-export function explain(status: number, text: string, feat?: Feat): SpeechErr {
+export function explain(status: number, text: string, feat?: Feat, odd?: Odd): SpeechErr {
+  const part = odd ? refusedPart(status, detailOf(text), odd) : null, e = explained(status, text,
+    part ? undefined : feat);
+  if (part) e.refused = part;
+  if (part?.kind === "param") e.field = part.id;
+  return e;
+}
+function explained(status: number, text: string, feat?: Feat): SpeechErr {
   const d = detailOf(text), msg = d.message || `Lỗi ${status}`;
   const miss = elevenMissing(`${d.status} ${d.message}`);
   if (status === 401 && /invalid_api_key|invalid api key/i.test(`${d.status} ${msg}`)) return new SpeechErr("Khóa ElevenLabs không còn hợp lệ. Quản trị viên vào Cài đặt → Providers để thay khóa.", 401, "key");
@@ -157,14 +201,18 @@ export function explain(status: number, text: string, feat?: Feat): SpeechErr {
     const p = G().plan, at = p?.credits.resetAt ? new Date(p.credits.resetAt).toLocaleDateString("vi-VN") : "";
     return new SpeechErr(`Đã hết credit ElevenLabs của chu kỳ này${at ? ` (hồi lại ngày ${at})` : ""}. Nâng gói hoặc chờ credit hồi lại.`, 402, "quota");
   }
-  if (status === 402 || /subscription_required|free_users_not_allowed|upgrade_required|payment_required|feature_not_available|can_not_use|not_allowed_for_tier/i.test(d.status) || ((status === 403 || status === 401) && PLAN_RE.test(msg))) {
+  if (planNo(status, d, msg)) {
     if (feat) lock(feat, msg);
-    return new SpeechErr("Gói ElevenLabs hiện tại chưa có tính năng này. Synchro đã ẩn nó cho tới khi gói được nâng.", 403, "plan");
+    return new SpeechErr(feat
+      ? "Gói ElevenLabs hiện tại chưa có tính năng này. Synchro đã ẩn nó cho tới khi gói được nâng."
+      : "Gói ElevenLabs hiện tại chưa cho dùng lựa chọn này.", 403, "plan");
   }
   if (status === 429 || /too_many_concurrent|system_busy|rate_limit/i.test(d.status)) return new SpeechErr("ElevenLabs đang bận hoặc bạn đang chạy quá nhiều yêu cầu cùng lúc. Thử lại sau vài giây.", 429, "busy");
   if (/voice_limit_reached|voice_slots/i.test(`${d.status} ${msg}`)) return new SpeechErr("Đã dùng hết chỗ lưu giọng của gói. Xóa bớt giọng trong Giọng của tôi rồi thử lại.", 409, "slots");
   if (status === 404) return new SpeechErr(/voice/i.test(msg) ? "Không tìm thấy giọng này (có thể đã bị xóa hoặc chưa được thêm vào tài khoản)." : "ElevenLabs không tìm thấy mục này.", 404, "missing");
-  return new SpeechErr(`ElevenLabs: ${msg.slice(0, 240)}`, status >= 500 ? 502 : 400, d.status || undefined);
+  // Câu lỗi có thể nhắc lại thứ đã gửi: chuỗi trông như khóa thì không đưa ra trang hay nhật ký.
+  const safe = msg.replace(/\b(?:sk|xi|key|tok)[_-][\w-]{8,}|[A-Za-z0-9_-]{32,}/g, "…");
+  return new SpeechErr(`ElevenLabs: ${safe.slice(0, 240)}`, status >= 500 ? 502 : 400, d.status || undefined);
 }
 
 // ---- chuyển sang nhà cung cấp dự phòng ----
@@ -182,7 +230,7 @@ export function failoverWorthy(status: number, text: string) {
   if ((status === 401 || status === 403) && /invalid_api_key|invalid api key/i.test(`${d.status} ${d.message}`)) return true;
   return /quota_exceeded|insufficient_credits/i.test(d.status);
 }
-type ElInit = RequestInit & { feat?: Feat; timeout?: number };
+export type ElInit = RequestInit & { feat?: Feat; timeout?: number; odd?: Odd };
 const served = new WeakMap<Response, string>();
 /** Mã nhà cung cấp đã trả lời yêu cầu này (null nếu không phải phản hồi của el()). */
 export const servedBy = (r: Response) => served.get(r) ?? null;
@@ -210,7 +258,7 @@ export async function el(p: string, init: ElInit = {}): Promise<Response> {
   try { r = await callProvider(main, p, init); } catch (e) { err = e; }
   if (r?.ok) return tag(r, main);
   const text = r ? await r.text().catch(() => "") : "";
-  const first = () => (r ? explain(r.status, text, init.feat) : netErr(err));
+  const first = () => (r ? explain(r.status, text, init.feat, init.odd) : netErr(err));
   // Gửi lại đúng một lần ở dự phòng: chỉ khi có cấu hình, đường cho phép, thân gửi lại được, lỗi đáng chuyển, và người gọi chưa hủy.
   if (!spare || !failoverPath(p, init.method) || !reusableBody(init.body) || init.signal?.aborted || (r && !failoverWorthy(r.status, text))) throw first();
   const reason = r ? `HTTP ${r.status}` : err instanceof Error ? err.name : "network";
@@ -234,7 +282,8 @@ const PREMADE = "JBFqnCBsd6RMkjVDRZzb";
 const PROBES: [Feat | "realtime", string, "json" | "form"][] = [
   ["tts", `/v1/text-to-speech/${PREMADE}`, "json"], ["dialogue", "/v1/text-to-dialogue", "json"], ["stt", "/v1/speech-to-text", "form"],
   ["sfx", "/v1/sound-generation", "json"], ["music", "/v1/music", "json"], ["isolate", "/v1/audio-isolation", "form"],
-  ["changer", `/v1/speech-to-speech/${PREMADE}`, "form"], ["align", "/v1/forced-alignment", "form"], ["design", "/v1/text-to-voice/design", "json"],
+  ["changer", `/v1/voice-changer/${PREMADE}`, "form"], ["align", "/v1/forced-alignment", "form"],
+    ["design", "/v1/text-to-voice/design", "json"],
   ["remix", `/v1/text-to-voice/${PREMADE}/remix`, "json"], ["ivc", "/v1/voices/add", "form"], ["dub", "/v1/dubbing", "form"],
   ["dict", "/v1/pronunciation-dictionaries/add-from-rules", "json"], ["native", "/v1/audio-native", "form"],
   ["realtime", "/v1/convai/realtime/client_secrets", "json"],
@@ -284,16 +333,21 @@ export async function effectsCatalog(): Promise<EffectsCatalog> {
 }
 
 // ---- quét gói ----
-type ModelRaw = { model_id: string; name: string; description?: string; can_do_text_to_speech?: boolean; can_do_voice_conversion?: boolean; can_use_style?: boolean; can_use_speaker_boost?: boolean;
-  requires_alpha_access?: boolean; max_characters_request_free_user?: number; max_characters_request_subscribed_user?: number; maximum_text_length_per_request?: number;
-  languages?: { language_id: string; name: string }[]; model_rates?: { character_cost_multiplier?: number } };
 type Sub = { tier: string; status: string; character_count: number; character_limit: number; next_character_count_reset_unix: number | null; voice_slots_used: number; voice_limit: number;
   professional_voice_slots_used: number; professional_voice_limit: number; can_use_instant_voice_cloning: boolean; can_use_professional_voice_cloning: boolean };
 
+/** Danh sách model đọc lại nhiều nhất chừng này một lần: khi bấm quét lại, và khi chỉ mở trang. */
+const MODELS_FRESH = 60_000, MODELS_AGE = 15 * 60_000;
+/** Model dùng được với gói hiện tại, dạng giao diện cũ đang đọc (Plan.tts, Plan.sts). */
+const modelsFor = (tool: ToolKey): ModelOut[] => (catalog().tools[tool]?.models
+  ?? []).filter((m) => !m.need).map((m) => ({
+  id: m.id, name: m.name, desc: "", langs: (m.langs ?? []).map((id) => ({ id, name: langName(id) })),
+  max: m.maxChars ?? 5000, rate: m.cost?.credits ?? 1, style: m.can.style, boost: m.can.boost }));
 async function scan(fresh = false): Promise<Plan> {
-  const [sub, models, studio, miss] = await Promise.all([
+  const [sub, , studio, miss] = await Promise.all([
     elJson<Sub>("/v1/user/subscription", { timeout: 20_000 }).then((s) => ({ s, err: null as SpeechErr | null })).catch((e: SpeechErr) => ({ s: null, err: e })),
-    elJson<ModelRaw[]>("/v1/models", { timeout: 20_000 }).catch(() => [] as ModelRaw[]),
+    // Đọc hỏng thì danh mục giữ các model đã biết: một lần lỗi không làm mất công cụ nào.
+    check(["fast"], fresh ? MODELS_FRESH : MODELS_AGE),
     // Studio API (sách nói, podcast) chỉ mở cho tài khoản được ElevenLabs duyệt riêng.
     el("/v1/studio/projects", { timeout: 20_000 }).then(() => true).catch(() => false),
     probePerms(fresh).catch(() => ({} as Partial<Record<Feat | "realtime", string>>)),
@@ -301,6 +355,11 @@ async function scan(fresh = false): Promise<Plan> {
   if (sub.err && (sub.err.code === "key" || sub.err.code === "net" || sub.err.code === "no_key")) throw sub.err;
   const s = sub.s;
   const tier = s?.tier ?? "unknown", rank = s ? tierRank(tier) : 2, paid = rank > 0;
+  // Gói đổi: lời từ chối cũ hết hiệu lực, model có thể khác, nên đọc lại ngay; danh sách giọng cũng vậy.
+  if (s && notePlan(tier, s.character_limit)) {
+    genStore.__synchroVoiceGen = voiceGen() + 1;
+    await check(["fast"], 0);
+  }
   // Đổi gói (nâng / hạ): quên các tính năng gói cũ từ chối, quét lại từ đầu.
   const l = readLocks(), locks = l.tier === tier ? l.locks : {};
   if (s && l.tier !== tier) setSetting(LOCKS, JSON.stringify({ tier, locks: {} }));
@@ -312,19 +371,13 @@ async function scan(fresh = false): Promise<Plan> {
   const perms: Partial<Record<Feat, string>> = {};
   for (const [f, m] of Object.entries(miss) as [Feat | "realtime", string][]) if (f !== "realtime") { perms[f] = m; features[f] = false; }
   if (miss.tts || miss.stt) { features.agent = false; perms.agent = miss.tts ?? miss.stt; }
-  const model = (m: ModelRaw): ModelOut => ({
-    id: m.model_id, name: m.name.replace(/^Eleven\s/, "Eleven "), desc: m.description ?? "", langs: (m.languages ?? []).map((x) => ({ id: x.language_id, name: x.name })),
-    max: (paid ? m.max_characters_request_subscribed_user : m.max_characters_request_free_user) ?? m.maximum_text_length_per_request ?? 5000,
-    rate: m.model_rates?.character_cost_multiplier ?? 1, style: !!m.can_use_style, boost: !!m.can_use_speaker_boost,
-  });
-  const usable = models.filter((m) => !m.requires_alpha_access);
   const plan: Plan = {
-    connected: true, readPlan: !!s, tier, tierName: TIER_NAME[tier] ?? (s ? tier[0].toUpperCase() + tier.slice(1) : "Chưa rõ gói"), status: s?.status ?? "",
+    connected: true, readPlan: !!s, tier, tierName: s ? tierName(tier) : "Chưa rõ gói", status: s?.status ?? "",
     credits: { used: s?.character_count ?? 0, limit: s?.character_limit ?? 0, resetAt: s?.next_character_count_reset_unix ? s.next_character_count_reset_unix * 1000 : null },
     voices: { used: s?.voice_slots_used ?? 0, limit: s?.voice_limit ?? 0 }, pro: { used: s?.professional_voice_slots_used ?? 0, limit: s?.professional_voice_limit ?? 0 },
     features, locked: locks, perms, realtime: !miss.realtime, library: paid,
-    formats: FORMATS.filter((f) => rank >= tierRank(f.min)).map((f) => ({ id: f.id, label: f.label })),
-    tts: usable.filter((m) => m.can_do_text_to_speech).map(model), sts: usable.filter((m) => m.can_do_voice_conversion).map(model),
+    formats: (catalog().tools.tts?.formats ?? []).filter((f) => !f.need).map(({ id, label }) => ({ id, label })),
+    tts: modelsFor("tts"), sts: modelsFor("changer"),
     note: s ? null : sub.err?.code === "perm" ? "Khóa chưa bật quyền User nên Synchro chưa đọc được gói và credit. Bật quyền này cho khóa để giao diện khớp đúng gói." : sub.err?.message ?? null,
     checkedAt: Date.now(),
   };
@@ -338,15 +391,15 @@ const empty = (note: string | null): Plan => ({
 // Nhà cung cấp chính hỏng (khóa / mạng) mà chưa quét được gói lần nào trong tiến trình này (vừa khởi động lại, khóa đã bị thu hồi) nhưng có dự phòng:
 // gói tối thiểu chỉ mở Đọc văn bản và Chép lời — đúng hai đường el() gửi lại được ở dự phòng; mọi tính năng khác tắt. Model mặc định: model đọc văn
 // bản phổ biến nhất của API tương thích ElevenLabs (danh sách thật chỉ đọc được từ nhà cung cấp chính).
-const SPARE_TTS: ModelOut[] = [
-  { id: "eleven_multilingual_v2", name: "Eleven Multilingual v2", desc: "", langs: [], max: 5000, rate: 1, style: true, boost: true },
-  { id: "eleven_flash_v2_5", name: "Eleven Flash v2.5", desc: "", langs: [], max: 5000, rate: 0.5, style: false, boost: false },
-];
+const SPARE_TTS: ModelOut[] = ["eleven_multilingual_v2", "eleven_flash_v2_5"].flatMap((id) => seedOf(id)
+  ?? []).map((m) => ({
+  id: m.id, name: m.name, desc: "", langs: [], max: 5000, rate: m.cost?.[1] ?? 1, style: !!m.can?.includes("s"),
+  boost: true }));
 const spareOnly = (e: SpeechErr): Plan => {
   const p = empty(e.code === "key"
     ? "Khóa ElevenLabs không còn hợp lệ. Nhà cung cấp dự phòng đang phục vụ Đọc văn bản và Chép lời; các tính năng khác tạm ẩn cho tới khi quản trị viên thay khóa ở Cài đặt → Providers."
     : "Không kết nối được tới ElevenLabs. Nhà cung cấp dự phòng đang phục vụ Đọc văn bản và Chép lời; các tính năng khác tạm ẩn cho tới khi kết nối lại.");
-  p.connected = true; p.tier = "unknown"; p.tierName = "Chưa rõ gói";
+  p.connected = true; p.spare = true; p.tier = "unknown"; p.tierName = "Chưa rõ gói";
   p.features.tts = p.features.stt = true;
   p.formats = FORMATS.filter((f) => f.min === "free").map((f) => ({ id: f.id, label: f.label }));
   p.tts = SPARE_TTS.map((m) => ({ ...m }));
@@ -363,7 +416,11 @@ export async function plan(o: { fresh?: boolean } = {}): Promise<Plan> {
   // Quản trị viên đổi khóa (hoặc địa chỉ API): quét lại ngay theo khóa mới.
   const k = conn(), fp = `${k.base}|${k.key.slice(-8)}`;
   const fresh = o.fresh || st.fp !== fp;
-  if (fresh && st.fp !== fp) { st.fp = fp; st.busy = null; st.fail = undefined; }
+  if (fresh && st.fp !== fp) {
+    // Khóa của tài khoản khác thì lời từ chối của tài khoản cũ không còn đúng. Lần đầu sau khi khởi động thì giữ.
+    if (st.fp) forgetRefusals();
+    st.fp = fp; st.busy = null; st.fail = undefined;
+  }
   if (!fresh && st.plan && Date.now() - st.at < 180_000) return st.plan;
   // Nhà cung cấp chính vừa hỏng và dự phòng đang phục vụ: không quét lại ở mỗi yêu cầu (mỗi lần quét chờ tới 20 giây nếu chính treo), đợi FAIL_RETRY.
   if (!fresh && st.fail && Date.now() - st.fail.at < FAIL_RETRY && speechProviderList().length > 1) return st.fail.plan;
@@ -391,6 +448,32 @@ export function spent(r: Response, est = 0) {
   const uid = spender.getStore();
   if (uid) addSpend(uid, n > 0 ? n : est);
   return n || est;
+}
+/**
+ * Tính tiền một lần tạo theo giá của đúng model trong danh mục: số hãng báo, không có thì ước lượng theo lượng đã dùng.
+ * Số hãng báo cũng dạy lại giá của model.
+ */
+export function spentOn(r: Response, tool: ToolKey, model: Pick<ModelInfo, "id"> | null,
+  n: { chars?: number; sec?: number }) {
+  const est = priceOf(tool, model, n), told = Number(r.headers.get("character-cost")) || 0;
+  if (told > 0 && model && fromMain(r)) {
+    const per = costFor(tool, model.id)?.per ?? "run";
+    learnCost(tool, model.id, told, amountOf(per, n));
+  }
+  return spent(r, est);
+}
+const amountOf = (per: string, n: { chars?: number; sec?: number }) =>
+  (per === "char" ? n.chars : per === "sec" ? n.sec : per === "min" ? (n.sec ?? 0) / 60 : 1) ?? 0;
+/**
+ * Ước lượng credit. Model chưa rõ giá thì tính như model đắt nhất của công cụ: không ai được dùng quá phần của mình.
+ */
+export function priceOf(tool: ToolKey, model: Pick<ModelInfo, "id"> | null,
+  n: { chars?: number; sec?: number }): number {
+  const own = model ? costFor(tool, model.id) : null;
+  const cost = own ?? (catalog().tools[tool]?.models ?? []).flatMap((m) => m.cost
+    ?? []).sort((a, b) => b.credits - a.credits)[0];
+  const amount = cost ? amountOf(cost.per, n) : 0;
+  return cost && amount > 0 ? Math.max(1, Math.round(amount * cost.credits)) : 0;
 }
 /** Số credit gói đã dùng ngay lúc này (đọc /v1/user/subscription); null nếu không đọc được (khóa thiếu quyền User, mạng…). */
 export async function usageNow(): Promise<number | null> {
@@ -649,7 +732,10 @@ export async function need(f: Feat) {
   const p = await plan();
   if (!p.connected) throw new SpeechErr(p.note ?? "Chưa gắn khóa ElevenLabs. Quản trị viên vào Cài đặt → Providers để thêm khóa.", 503, "no_key");
   if (p.perms[f]) throw new SpeechErr(`Khóa ElevenLabs chưa được cấp quyền "${p.perms[f]}" nên tính năng này đang ẩn. Vào elevenlabs.io → API keys, sửa khóa và bật quyền này.`, 403, "perm");
-  if (!p.features[f]) throw new SpeechErr(p.locked[f] ? "Gói ElevenLabs hiện tại chưa có tính năng này." : `Tính năng này cần gói ElevenLabs ${TIER_NAME[MIN[f]] ?? "cao hơn"} trở lên.`, 403, "plan");
+  // Gói miễn phí mà vẫn thiếu thì "cần gói Free trở lên" là câu vô nghĩa: nói thẳng là gói này chưa có.
+  if (!p.features[f]) throw new SpeechErr(p.locked[f] || MIN[f] === "free"
+    ? "Gói ElevenLabs hiện tại chưa có tính năng này."
+    : `Tính năng này cần gói ElevenLabs ${TIER_NAME[MIN[f]] ?? "cao hơn"} trở lên.`, 403, "plan");
   return p;
 }
 
@@ -659,7 +745,7 @@ export type VoiceOut = {
   preview: string | null; mine: boolean; owner?: string; free?: boolean; uses?: number; notice?: number | null; added?: boolean;
   /** Giọng lấy từ Thư viện (không phải giọng có sẵn hay giọng của chính tài khoản): gói Free không dùng được qua API. */
   lib?: boolean;
-};
+} & VoiceMark;
 const LANG_VI: Record<string, string> = { vi: "Tiếng Việt", en: "Tiếng Anh", ja: "Tiếng Nhật", ko: "Tiếng Hàn", zh: "Tiếng Trung", fr: "Tiếng Pháp", de: "Tiếng Đức", es: "Tiếng Tây Ban Nha",
   th: "Tiếng Thái", id: "Tiếng Indonesia", hi: "Tiếng Hindi", pt: "Tiếng Bồ Đào Nha", it: "Tiếng Ý", ru: "Tiếng Nga", ar: "Tiếng Ả Rập", nl: "Tiếng Hà Lan", pl: "Tiếng Ba Lan", tr: "Tiếng Thổ Nhĩ Kỳ",
   ms: "Tiếng Mã Lai", fil: "Tiếng Philippines", sv: "Tiếng Thụy Điển", uk: "Tiếng Ukraina" };
@@ -676,7 +762,11 @@ const VI_LABEL: Record<string, string> = { female: "Nữ", male: "Nam", neutral:
   educational: "Giáo dục", informative_educational: "Giáo dục", advertisement: "Quảng cáo", entertainment_tv: "Giải trí", entertainment: "Giải trí", meditation: "Thiền", asmr: "ASMR", gaming: "Trò chơi" };
 const vi = (s?: string | null) => (s ? VI_LABEL[s.toLowerCase()] ?? cap(s) : "");
 type VoiceRaw = { voice_id: string; name: string; category?: string; labels?: Record<string, string>; description?: string | null; preview_url?: string | null;
-  verified_languages?: { language?: string; accent?: string; preview_url?: string | null }[] | null; sharing?: { public_owner_id?: string } | null; is_owner?: boolean };
+  verified_languages?: { language?: string; accent?: string; preview_url?: string | null }[] | null;
+    sharing?: { public_owner_id?: string; disable_at_unix?: number | null } | null; is_owner?: boolean;
+  created_at_unix?: number | null };
+const NEW_VOICE = 14 * 86400_000, dayText = (unix: number) => new Date(unix * 1000).toISOString().slice(0, 10);
+export type { VoiceRaw };
 export const voiceOut = (v: VoiceRaw): VoiceOut => {
   const lb = v.labels ?? {}, vl = v.verified_languages?.[0];
   const code = lb.language ?? vl?.language ?? "";
@@ -685,6 +775,8 @@ export const voiceOut = (v: VoiceRaw): VoiceOut => {
     accent: cap(lb.accent ?? vl?.accent ?? ""), gender: vi(lb.gender), age: vi(lb.age), use: vi(lb.use_case), category: v.category ?? "premade",
     preview: v.preview_url ?? vl?.preview_url ?? null, mine: true, owner: v.sharing?.public_owner_id,
     lib: v.is_owner !== true && ["professional", "famous", "high_quality"].includes(v.category ?? ""),
+    ...(v.created_at_unix && Date.now() - v.created_at_unix * 1000 < NEW_VOICE ? { isNew: true } : {}),
+    ...(v.sharing?.disable_at_unix ? { endsOn: dayText(v.sharing.disable_at_unix) } : {}),
   };
 };
 type LibRaw = { public_owner_id: string; voice_id: string; name: string; accent?: string; gender?: string; age?: string; descriptive?: string; use_case?: string; category?: string;
@@ -696,21 +788,22 @@ export const libOut = (v: LibRaw): VoiceOut => ({
   owner: v.public_owner_id, free: v.free_users_allowed !== false, uses: v.cloned_by_count ?? 0, notice: v.notice_period ?? null, added: !!v.is_added_by_user,
 });
 
-export async function myVoices(search = ""): Promise<VoiceOut[]> {
+/** Mọi giọng của tài khoản. whole: đã đọc hết các trang, nên giọng không có trong này là không còn. */
+export async function myVoices(): Promise<{ list: VoiceOut[]; whole: boolean }> {
   const out: VoiceOut[] = [];
-  let token = "";
-  for (let i = 0; i < 5; i++) {
+  let token = "", whole = false;
+  for (let i = 0; i < 20; i++) {
     const q = new URLSearchParams({ page_size: "100", sort: "name", sort_direction: "asc" });
-    if (search) q.set("search", search);
     if (token) q.set("next_page_token", token);
     const j = await elJson<{ voices: VoiceRaw[]; has_more: boolean; next_page_token?: string | null }>(`/v2/voices?${q}`, { timeout: 30_000 });
     out.push(...j.voices.map(voiceOut));
+    if (!j.has_more) whole = true;
     if (!j.has_more || !j.next_page_token) break;
     token = j.next_page_token;
   }
   // Giọng riêng (nhân bản, thiết kế, thêm từ thư viện) lên trước giọng có sẵn.
   const rank = (c: string) => (c === "premade" ? 1 : 0);
-  return out.sort((a, b) => rank(a.category) - rank(b.category));
+  return { list: out.sort((a, b) => rank(a.category) - rank(b.category)), whole };
 }
 export async function library(o: { search?: string; language?: string; gender?: string; age?: string; use?: string; sort?: string; page?: number; free?: boolean }) {
   const q = new URLSearchParams({ page_size: "30", page: String(o.page ?? 0) });
@@ -820,9 +913,11 @@ export async function audioOf(r: Response, fmt = "mp3_44100_128") {
 // ---- Eleven Realtime: khóa tạm cho trình duyệt nối thẳng (khóa thật không rời máy chủ) ----
 export type RtOpts = { model?: string; voice?: string; instructions: string; language?: string; eagerness?: "low" | "medium" | "high"; interrupt?: boolean; maxSeconds?: number;
   tools?: unknown[]; temperature?: number };
-export async function mintRealtime(o: RtOpts): Promise<{ value: string; expiresAt: number; url: string; model: string; tools: boolean; voice: string }> {
-  const k = conn();
-  const model = o.model === "eleven_realtime_v1_mini" ? "eleven_realtime_v1_mini" : "eleven_realtime_v1_max";
+export async function mintRealtime(o: RtOpts): Promise<{ value: string; expiresAt: number; url: string; model: string;
+  tools: boolean; voice: string; swaps?: Swap[] }> {
+  const k = conn(), asked = useModel("agent", o.model);
+  let model = asked.model?.id, swap = asked.swap;
+  if (!model) throw new SpeechErr("ElevenLabs chưa có model trò chuyện nào dùng được với gói này.", 403, "plan");
   const body = (tools: boolean, voice?: string) => JSON.stringify({
     session: {
       type: "realtime", model, instructions: o.instructions, output_modalities: ["audio"], max_duration_seconds: Math.min(3600, Math.max(60, o.maxSeconds ?? 900)),
@@ -847,6 +942,20 @@ export async function mintRealtime(o: RtOpts): Promise<{ value: string; expiresA
   let tools = !!o.tools?.length, voice = o.voice || undefined;
   let r = await mint(tools, voice);
   const retryable = (x: Response | null) => !!x && !x.ok && x.status >= 400 && x.status < 500 && ![401, 402, 403, 429].includes(x.status);
+  // Model vừa bị hãng bỏ hay không cho dùng: nhớ lại, rồi gọi bằng model thay thế.
+  if (r && !r.ok && r.status !== 401 && r.status < 500) {
+    const e = explain(r.status, await r.clone().text(), undefined, { tool: "agent", model });
+    const from = e.refused?.kind === "model" ? asked.swap?.from ?? asked.model!.name : null;
+    if (from) {
+      refuse(`model:${model}`, { why: e.refused!.plan ? "plan" : "refused" });
+      const next = useModel("agent", o.model).model;
+      if (next && next.id !== model) {
+        model = next.id;
+        swap = { kind: "model", from, to: next.name, toId: next.id, why: e.refused!.plan ? "plan" : "refused" };
+        r = await mint(tools, voice);
+      }
+    }
+  }
   if (retryable(r) && tools) { console.error("realtime (tools)", r!.status, (await r!.text().catch(() => "")).slice(0, 300)); tools = false; r = await mint(false, voice); }
   if (retryable(r) && voice) { console.error("realtime (voice)", r!.status, (await r!.text().catch(() => "")).slice(0, 300)); voice = undefined; r = await mint(tools, undefined); }
   if (!r) throw new SpeechErr("Không kết nối được tới ElevenLabs.", 502, "net");
@@ -856,12 +965,35 @@ export async function mintRealtime(o: RtOpts): Promise<{ value: string; expiresA
     throw explain(r.status, t, "agent");
   }
   const j = (await r.json()) as { value: string; expires_at: number };
-  return { value: j.value, expiresAt: j.expires_at, url: `${k.base.replace(/^http/, "ws")}/v1/convai/realtime`, model, tools, voice: voice ?? "" };
+  return { value: j.value, expiresAt: j.expires_at, url: `${k.base.replace(/^http/, "ws")}/v1/convai/realtime`, model,
+    tools, voice: voice ?? "",
+    ...(swap ? { swaps: [swap] } : {}) };
 }
 
-/** Khóa dùng một lần cho chép lời trực tiếp (Scribe Realtime) từ trình duyệt. */
-export async function scribeToken() {
-  const k = conn();
+/**
+ * Khóa dùng một lần cho chép lời trực tiếp từ trình duyệt, kèm model và tham số nối: hãng đổi model hay tên tham số thì
+ * chỉ máy chủ đổi, trang đang mở gửi đúng thứ được đưa.
+ */
+export async function scribeToken(lang = "") {
+  const k = conn(), { model } = useModel("live");
+  if (!model) throw new SpeechErr("ElevenLabs chưa có model chép lời trực tiếp nào dùng được với gói này.", 403,
+    "plan");
   const j = await elJson<{ token: string }>("/v1/single-use-token/realtime_scribe", { method: "POST", feat: "live", timeout: 20_000 });
-  return { token: j.token, url: `${k.base.replace(/^http/, "ws")}/v1/speech-to-text/realtime` };
+  return { token: j.token, url: `${k.base.replace(/^http/, "ws")}/v1/speech-to-text/realtime`, model: model.id,
+    params: liveParams(lang) };
+}
+/** Tham số nối của phiên chép trực tiếp. Chỉ gửi tham số mà mô tả kênh còn nhận; chưa đọc được mô tả thì gửi đủ. */
+export function liveParams(lang: string): Record<string, string> {
+  const f = liveFacts(), has = (name: string) => !f || f.params.includes(name), out: Record<string, string> = {};
+  const add = (name: string, v: string) => { if (has(name)) out[name] = v; };
+  // Tự chốt câu khi người nói ngừng. Hãng bỏ cách "vad" thì lấy cách tự chốt khác, không bao giờ "manual": trang không
+  // tự chốt câu.
+  const way = !f || !f.strategies.length || f.strategies.includes("vad") ? "vad"
+    : f.strategies.find((x) => x !== "manual");
+  if (way) add("commit_strategy", way);
+  if (way === "vad") add("vad_silence_threshold_secs", "0.8");
+  // Không đặt ngôn ngữ thì hãng tự nhận từng câu; mã ngôn ngữ chỉ có ở câu chốt kèm mốc thời gian.
+  if (lang) add("language_code", lang);
+  else { add("include_language_detection", "true"); add("include_timestamps", "true"); }
+  return out;
 }

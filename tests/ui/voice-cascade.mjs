@@ -51,7 +51,10 @@ const server = http.createServer(async (q, r) => {
     const f = path.join(bundle.dir, path.basename(p));
     return fs.existsSync(f) ? send("text/javascript", fs.readFileSync(f)) : send("text/plain", "", 404);
   }
-  if (p === "/api/speech/live/token") return send("application/json", JSON.stringify({ token: "t", url: "ws://x.test" }));
+  if (p === "/api/speech/live/token") {
+    return send("application/json", JSON.stringify({ token: "t", url: "ws://x.test", model: "live-1",
+      params: { include_timestamps: "true", include_language_detection: "true" } }));
+  }
   if (p === "/api/speech/speak") return send("audio/wav", wav());
   if (p === "/api/llm") return send("application/json", JSON.stringify({ text: "Mười giờ." }));
   return send("application/json", "{}");

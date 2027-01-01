@@ -75,7 +75,7 @@ globalThis.fetch = async (url, init = {}) => {
   if (p === "/v1/audio-isolation" && body.get?.("audio")) return sound(6);
   if (p === "/v1/sound-generation" && body.text) return sound(4);
   if (p === "/v1/dubbing" && body.get?.("file")) return json({ dubbing_id: "d1", expected_duration_sec: 12 });
-  if (p === "/v1/dubbing/d1") return json(EL.dub);
+  if (p === "/v1/dubbing/d1") return EL.dub ? json(EL.dub) : json({ detail: { status: "dubbing_not_found" } }, 404);
   if (p.startsWith("/v1/dubbing/d1/audio/")) return sound(1);
   if (p.startsWith("/v1/text-to-speech/") && body.text) {
     EL.tts = body;
@@ -180,6 +180,15 @@ EL.dub = { status: "dubbing" };
 EL.dub = { status: "failed", error: "x" };
 [n] = await cost(C, () => call(C, "GET", `dub?id=${r.j.item.id}`));
 ok(n === -400, "lồng tiếng hỏng: hoàn đủ", n);
+EL.dub = { status: "dubbing" };
+[, r] = await cost(C, () => call(C, "POST", "dub", form({ file: file(12), target: "en" })));
+const lost = `dub?id=${r.j.item.id}`;
+EL.dub = null;
+[n, r] = await cost(C, () => call(C, "GET", lost));
+ok(n === -400 && r.s === 200 && r.j.item.meta.status === "failed" && /không còn giữ/.test(r.j.item.meta.error),
+  "việc không còn ở ElevenLabs: ghi là hỏng và hoàn đủ, không mãi đang chạy", [n, r]);
+[n] = await cost(C, () => call(C, "GET", lost));
+ok(n === 0, "hỏi lại không hoàn lần hai", n);
 
 console.log("4. Từ điển phát âm của riêng từng người");
 const rules = [{ word: "AI", say: "ây ai" }];

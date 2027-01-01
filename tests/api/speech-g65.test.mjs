@@ -153,23 +153,12 @@ const [k2, v2] = F.itemTitleKey({ kind: "music", meta: { video: "sunrise.webm" }
 ok(tfe(k2, v2) === "Music for sunrise.webm" && tfv(k2, v2) === "Nhạc cho sunrise.webm", "Nhạc cho video: “Music for sunrise.webm” ở giao diện tiếng Anh");
 ok(F.itemTitleKey({ kind: "music", meta: { prompt: "x" } }) === null, "tiêu đề từ nội dung người dùng giữ nguyên");
 ok(tfe("{n} quy tắc", { n: 1 }) === "1 rule" && tfe("{n} quy tắc", { n: 2 }) === "2 rules" && en("1 quy tắc") === "1 rule", "“1 rule”, “2 rules” (không còn “1 rules”)", [tfe("{n} quy tắc", { n: 1 }), en("1 quy tắc")]);
-const fmts = ["MP3 44,1 kHz · 128 kbps", "MP3 44,1 kHz · 192 kbps", "WAV 44,1 kHz", "PCM 44,1 kHz (thô)"].map(en);
-ok(fmts.every((x) => x.includes("44.1") && !x.includes("44,1")), "định dạng tải xuống ở giao diện tiếng Anh dùng dấu chấm thập phân", fmts);
+const fmts = ["MP3 44,1 kHz · 128 kbps", "MP3 44,1 kHz · 192 kbps", "WAV 44,1 kHz", "PCM 44,1 kHz (dữ liệu thô)"]
+  .map((x) => F.formatLabelOf(x, "en-US", en));
+ok(fmts.every((x) => x.includes("44.1") && !x.includes("44,1")) && fmts[3].endsWith("(raw)"), "định dạng tải xuống ở giao diện tiếng Anh dùng dấu chấm thập phân", fmts);
 ok(en("Nghe bài viết này") === "Listen to this article", "xem trước Audio Native có bản tiếng Anh");
 
-console.log("5. Hướng dẫn Tạo giọng khớp số thẻ đang hiện");
-const trv = (s) => s, tfvi = (k, v) => C.tfWith(undefined, k, v, "vi");
-const full = SD.GUIDES.create.what;
-const has = (list) => (f) => list.includes(f);
-ok(F.createWhatOf(null, full, trv, tfvi) === full && F.createWhatOf(has(["ivc", "pvc", "design", "remix"]), full, trv, tfvi) === full, "chưa biết gói hoặc đủ bốn cách: giữ câu gốc");
-const three = F.createWhatOf(has(["ivc", "design", "remix"]), full, en, tfe);
-ok(/three ways/.test(three) && !/four|professional/i.test(three) && /instant cloning/.test(three) && /or remixing an existing voice\.$/.test(three), "gói Starter (không có nhân bản chuyên sâu): “three ways”, không nhắc cách đang ẩn", three);
-const threeVi = F.createWhatOf(has(["ivc", "design", "remix"]), full, trv, tfvi);
-ok(/theo ba cách/.test(threeVi) && !/chuyên sâu/.test(threeVi), "tiếng Việt: “theo ba cách”", threeVi);
-ok(/^Make your own voice two ways: voice design from a description or remixing an existing voice\.$/.test(F.createWhatOf(has(["design", "remix"]), full, en, tfe)), "hai cách");
-ok(/^Make your own voice with voice design/.test(F.createWhatOf(has(["design"]), full, en, tfe)), "một cách");
-
-console.log("6. Micro bị chặn: lời báo rõ, có bản tiếng Anh");
+console.log("5. Micro bị chặn: lời báo rõ, có bản tiếng Anh");
 for (const n of ["NotAllowedError", "SecurityError", "NotFoundError", "NotReadableError", "TimeoutError", "NoMic", ""]) {
   const m = F.micErrorOf(n), e = en(m);
   ok(m.length > 30 && e !== m && !/[ạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹđ]/i.test(e), `${n || "lỗi lạ"}: ${e.slice(0, 60)}…`, e);

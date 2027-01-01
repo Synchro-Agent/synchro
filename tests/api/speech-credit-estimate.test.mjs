@@ -1,36 +1,39 @@
-// Ước tính credit của Speech theo bảng giá thật của model (shared/speech/data.ts creditRate), không theo hệ số API báo.
-// Số đo trên bản thật (G6.5): Eleven v4 71 ký tự → 28 credit, lần đo trước 63 → 25 (0,4 credit mỗi ký tự, tính cả thẻ cảm xúc);
-// Flash / Turbo 0,5 credit mỗi ký tự; Nhạc 30 giây → gói tăng 375 credit (12,5 credit mỗi giây). Không cần máy chủ.
-import { loadTs } from "../lib/ts.mjs";
+// Ước tính credit của Speech theo giá trong danh mục. Số đo trên bản thật: Eleven v4 71 ký tự → 28 credit, 63 → 25 (0,4
+// credit mỗi ký tự, tính cả thẻ cảm xúc); Flash / Turbo 0,5; nhạc 30 giây → 375 credit. Không cần máy chủ.
+import { checker, later, readAll, start } from "../lib/elevenapi.mjs";
 
-let pass = 0, fail = 0;
-const ok = (c, n, x = "") => { c ? pass++ : fail++; console.log(c ? "  ✓" : "  ✗", n, c ? "" : String(x).slice(0, 300)); };
+const { ok, done } = checker("speech-credit-estimate");
+const { S, F, el, "speech/data": D } = await start("credit-estimate", ["speech/data"]);
+const say = (id, chars) => S.priceOf("tts", { id }, { chars }), song = (id, sec) => S.priceOf("music", { id }, { sec });
 
-const mods = await loadTs(["speech/data"]);
-const { estCredits, billableChars, creditRate, estMusicCredits, MUSIC_DEFAULT_SEC, MUSIC_CREDIT_PER_SEC } = mods["speech/data"];
-const text = (n) => "a".repeat(n);
+function table(when) {
+  ok(say("eleven_v4", 71) === 28 && say("eleven_v4", 63) === 25, `${when}: Eleven v4 như hai lần đo thật`,
+    [say("eleven_v4", 71), say("eleven_v4", 63)]);
+  for (const id of ["eleven_flash_v2_5", "eleven_turbo_v2_5", "eleven_flash_v2", "eleven_v4_turbo"]) {
+    ok(say(id, 10) === 5, `${when}: ${id} 0,5 credit mỗi ký tự`, say(id, 10));
+  }
+  ok(say("eleven_v3", 8) === 8 && say("eleven_multilingual_v2", 8) === 8,
+    `${when}: v3, Multilingual 1 credit mỗi ký tự`);
+  ok(say("eleven_v4", 1) === 1 && say("eleven_v4", 0) === 0, `${when}: có chữ thì ít nhất 1, trống thì 0`);
+  ok(song("music_v2_5", 30) === 375 && song("music_v2_5", 300) === 3750 && song("music_v2_5", 0) === 0,
+    `${when}: nhạc 12,5 credit mỗi giây`, song("music_v2_5", 30));
+}
+table("chưa đọc được gì");
+// API báo hệ số 1 cho cả Eleven v4, trong khi bản thật tính rẻ hơn: giá đã đo thắng hệ số của API.
+await el({ tier: "pro" });
+await S.plan({ fresh: true });
+await readAll(F);
+table("đã đọc đủ bốn nguồn");
 
-console.log("1. Bảng giá theo model");
-// API báo character_cost_multiplier = 1 cho v4 (ước tính cũ ≈71 trong khi thật 28): bảng giá thắng hệ số API với model có trong bảng.
-ok(estCredits({ id: "eleven_v4", rate: 1 }, text(71)) === 28, "Eleven v4: 71 ký tự ≈ 28 credit như bản thật", estCredits({ id: "eleven_v4", rate: 1 }, text(71)));
-ok(estCredits({ id: "eleven_v4", rate: 1 }, text(63)) === 25, "Eleven v4: 63 ký tự ≈ 25 credit như lần đo trước", estCredits({ id: "eleven_v4", rate: 1 }, text(63)));
-ok(creditRate({ id: "eleven_flash_v2_5", rate: 1 }) === 0.5 && creditRate({ id: "eleven_turbo_v2_5" }) === 0.5 && creditRate({ id: "eleven_flash_v2" }) === 0.5 && creditRate({ id: "eleven_v4_turbo", rate: 1 }) === 0.5, "Flash, Turbo: 0,5 credit mỗi ký tự");
-ok(estCredits({ id: "eleven_flash_v2_5", rate: 0.5 }, "abcdefghij") === 5, "Flash: 10 ký tự = 5 credit");
-ok(creditRate({ id: "eleven_v3", rate: 0.3 }) === 1 && creditRate({ id: "eleven_multilingual_v2" }) === 1, "v3, Multilingual: 1 credit mỗi ký tự");
-ok(estCredits({ id: "eleven_multilingual_v2", rate: 1 }, "Xin chào") === "Xin chào".length, "Multilingual: 1 credit mỗi ký tự");
-ok(creditRate({ id: "eleven_future_v9", rate: 0.25 }) === 0.25 && creditRate({ id: "eleven_future_v9" }) === 1, "model lạ: theo hệ số API báo, không có thì 1");
-
-console.log("2. Đếm ký tự và làm tròn");
-const withTags = "[happy] [whispers] Xin chào bạn";
-ok(billableChars("eleven_v4", withTags) === withTags.length, "thẻ cảm xúc là một phần văn bản gửi đi, được tính như ký tự");
-ok(estCredits({ id: "eleven_v4", rate: 1 }, "a") === 1, "có chữ thì ít nhất 1 credit");
-ok(estCredits(null, "abc") === 3, "không có model: 1 credit mỗi ký tự");
-ok(estCredits(undefined, "") === 0, "chuỗi rỗng: 0 credit");
-
-console.log("3. Nhạc theo thời lượng");
-ok(MUSIC_CREDIT_PER_SEC === 12.5 && estMusicCredits(30) === 375, "nhạc 30 giây ≈ 375 credit như bản thật (không còn ≈3.000)", estMusicCredits(30));
-ok(estMusicCredits(0) === 0 && estMusicCredits(300) === 3750, "0 giây: 0; 5 phút: 3.750");
-ok(MUSIC_DEFAULT_SEC === 30, "độ dài nhạc mặc định là 30 giây");
-
-console.log(`\n${pass} passed, ${fail} failed`);
-process.exit(fail ? 1 : 0);
+await el({ addModel: { id: "eleven_v9", name: "Eleven v9", raw: {
+  model_rates: { character_cost_multiplier: 0.25 } } } });
+await el({ addModel: { id: "eleven_v10", name: "Eleven v10", raw: { model_rates: null } } });
+later(1);
+await readAll(F);
+ok(say("eleven_v9", 100) === 25, "model lạ: theo hệ số ElevenLabs báo", say("eleven_v9", 100));
+ok(say("eleven_v10", 100) >= 100, "model lạ chưa có giá: không bao giờ tính rẻ hơn model đắt nhất",
+  say("eleven_v10", 100));
+for (let i = 0; i < 5; i++) F.learnCost("tts", "eleven_v9", 60, 100);
+ok(say("eleven_v9", 100) === 60, "giá hãng thật sự trừ thắng hệ số công bố", say("eleven_v9", 100));
+ok(D.MUSIC_DEFAULT_SEC === 30, "độ dài nhạc mặc định là 30 giây");
+done();
