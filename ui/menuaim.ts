@@ -31,7 +31,11 @@ export function useMenuAim(on: boolean, box: () => Element | null | undefined) {
   };
   const note = (x: number, y: number, t: number) => {
     const { trail } = s.current, last = trail.at(-1);
-    if (last?.x === x && last.y === y) return;
+    if (last?.x === x && last.y === y) {
+      // Con trỏ đứng yên mà dòng dưới nó đổi: hướng đi cũ không còn nói gì.
+      if (t - last.t > TRAIL_MS) s.current.trail = [last];
+      return;
+    }
     trail.push({ x, y, t });
     while (trail.length > 2 && trail[1].t <= t - TRAIL_MS) trail.shift();
   };

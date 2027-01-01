@@ -112,13 +112,16 @@ export function ModelPicker({ model, setModel, prefix }: { model: string; setMod
   };
   // Rê chéo từ tên hãng sang danh sách model của nó lướt qua các hãng khác: chưa đổi khi con trỏ còn hướng tới đó.
   const aim = useMenuAim(mm, () => mref.current?.querySelector(".model-sub:not(.out)"));
+  // Lúc hết chờ thì menu con đang mở có thể đã khác lúc con trỏ vào dòng.
+  const subNow = useRef(sub);
+  useLayoutEffect(() => { subNow.current = sub; }, [sub]);
   const hoverProv = (id: string, el: HTMLElement) => {
     const r = el.getBoundingClientRect(), menu = el.closest(".model-menu")?.getBoundingClientRect() ?? r;
     const below = window.innerHeight - r.top - 12;
     // Danh sách hãng cuộn được khi menu thấp: tính chỗ của hàng theo chỗ đang thấy, không theo offsetTop.
     const off = el.offsetTop - (el.closest(".mm-list")?.scrollTop ?? 0);
     subAnchor.current = { off, below, menuBottom: menu.bottom };
-    if (id === sub) return;
+    if (id === subNow.current) return;
     // Chỗ tạm ngang hàng với tên hãng cho lúc danh sách chưa về; danh sách về thì placeSub đo và đặt lại theo chiều
     // cao thật.
     setSubPos(below >= 140 ? { top: off - 6 } : { bottom: 0 });
