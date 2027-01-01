@@ -232,7 +232,7 @@ function General({ theme, setTheme }: { theme: string; setTheme: (t: string) => 
             options={voiceList.map((x) => x[1])} onChange={(l) => setVoice(voiceList.find((x) => x[1] === l)?.[0] ?? "")} />
         </Row>
       )}
-      {plan && !plan.connected && <Row t="Voice" d={app.me?.isAdmin ? "Using your browser's voice. Add an ElevenLabs key in Settings → Providers for natural AI voices." : "Using your browser's voice."}><span className="d">Browser</span></Row>}
+      {plan && !plan.connected && <Row t="Voice" d={app.me?.isAdmin ? "Using your browser's voice. Add an ElevenLabs key in Settings → Shared models and keys for natural AI voices." : "Using your browser's voice."}><span className="d">Browser</span></Row>}
       <Row t="Speed"><Select value={speed} onChange={setSpeed} options={["Slow", "Normal", "Fast"]} /></Row>
       <H>Notifications</H>
       <Row t="Response completions" d="Get notified when a response is finished. This choice is for this browser only."

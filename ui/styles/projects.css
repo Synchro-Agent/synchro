@@ -232,7 +232,7 @@ html body .modal.pj-modal label{font-size:var(--fs-2);font-weight:var(--fw-stron
 html body .pj-compose .composer{position:relative}
 .pj-compose .composer .at-menu{top:calc(100% + 8px);bottom:auto}
 .pj-gcard[data-bk]{border-radius:var(--r-card);padding:8px 6px 6px}
-.pj-mem li{display:flex;gap:10px;align-items:flex-start}
+.pj-mem li{display:flex;gap:10px;align-items:center}
 .pj-mem li>span:not([class]){flex:1;min-width:0;overflow-wrap:anywhere}
 .pj-mem .icon-btn{flex:none;margin:-6px -8px -6px 0}
 .pj-file .pj-file-warn{color:var(--danger,#b4442c);font-size:var(--fs-1);line-height:1.3}

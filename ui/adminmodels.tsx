@@ -31,7 +31,10 @@ export function ModelsPanel({ Toggle }: { Toggle: ToggleT }) {
   const load = useCallback(() => call<Data>("GET", "/api/admin").then((x) => { setD(x); setErr(""); })
     .catch((e) => setErr(e.message)), []);
   useEffect(() => { void load(); }, [load]);
-  useEffect(() => { call<ApiState>("GET", "/api/admin/apikeys").then(setApi).catch((e) => setApiErr(e.message)); }, []);
+  const loadApi = useCallback(() => call<ApiState>("GET", "/api/admin/apikeys")
+    .then((x) => { setApi(x); setApiErr(""); })
+    .catch((e) => setApiErr(e.message)), []);
+  useEffect(() => { void loadApi(); }, [loadApi]);
   const saveMain = (main: string[]) => { if (!api) return; setApi({ ...api, main }); call<ApiState>("POST", "/api/admin/apikeys", { action: "main", main }).then((s) => { setApi(s); refreshModels(); }).catch((e) => app.say(e.message)); };
   const saveDefault = (model: string) => { if (!api) return; call<ApiState>("POST", "/api/admin/apikeys", { action: "default", model }).then((s) => { setApi(s); refreshModels(); app.say("Default model saved"); }).catch((e) => app.say(e.message)); };
   const act = async (fn: () => Promise<unknown>, ok: string) => {
@@ -54,8 +57,12 @@ export function ModelsPanel({ Toggle }: { Toggle: ToggleT }) {
           <div className="d">What everyone on this Synchro shares: the models people can pick, spending limits and API keys.</div>
         </div>
       </div>
-      {apiErr && <div className="api-err" role="alert"><I.Alert size={16} /><span>{apiErr}</span></div>}
+      {apiErr && <div className="api-err" role="alert" style={{ alignItems: "center" }}>
+        <I.Alert size={16} /><span>{apiErr}</span>
+        <button className="btn sm" onClick={() => void loadApi()}>Try again</button></div>}
 
+      {/* Chưa đọc được danh sách model: lời báo ở trên đã đủ, không bày thẻ rỗng hay câu đoán về khóa. */}
+      {(api || !apiErr) && <>
       <h3 className="sec">Model picker</h3>
       <p className="d adm-privacy"><I.Sparkle size={16} />Choose which models appear in the model picker on the main screen, and which model new chats start with.</p>
       <div className="adm-card">
@@ -76,10 +83,11 @@ export function ModelsPanel({ Toggle }: { Toggle: ToggleT }) {
           </>
         )}
       </div>
+      </>}
 
       <h3 className="sec">Usage limits</h3>
       {/* Hạn mức ở đây chỉ tính chi phí khóa API dùng chung; model chạy bằng gói của từng người theo hạn mức của gói (chatengine, /api/llm bỏ qua overLimit). */}
-      <p className="d adm-privacy"><UsageIcon size={14} />{api?.catalog.some((p) => p.models.length) ? "These limits cover models reached through a shared API key, where usage is the real API cost of each call. Models a person signs in to with their own plan follow that plan's limits instead." : "No shared API key is linked, so these limits have no effect right now. Everyone uses their own AI plan, and that plan's limits apply."}</p>
+      {api && <p className="d adm-privacy"><UsageIcon size={14} />{api.catalog.some((p) => p.models.length) ? "These limits cover models reached through a shared API key, where usage is the real API cost of each call. Models a person signs in to with their own plan follow that plan's limits instead." : "No shared API key is linked, so these limits have no effect right now. Everyone uses their own AI plan, and that plan's limits apply."}</p>}
       {/* Không có khóa dùng chung: ô đô la không chặn được gì, gập lại để quản trị viên không tưởng đã giới hạn được ai. Vẫn mở được để đặt sẵn. */}
       {!api || api.catalog.some((p) => p.models.length) || showLimits ? <UsageAdmin say={app.say} Toggle={Toggle} /> : <button className="btn sm" onClick={() => setShowLimits(true)}>Set limits for later</button>}
 

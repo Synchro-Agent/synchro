@@ -344,7 +344,7 @@ export function ProjectPage({ proj, chats, composer, patch, onBack, onOpenChat, 
   const pct = Math.min(100, Math.max(1, Math.ceil((usedChars / PROJECT_CTX_LIMIT) * 100)));
   const delCtx = (ids: number[], after?: () => void) => {
     const del = new Set(ids), one = ctx.find((x) => del.has(x.id));
-    app.confirm(ids.length > 1 ? `${tr("Xóa")} ${ids.length} ${tr("mục ngữ cảnh?")}` : `${tr("Xóa")} “${one?.name ?? ""}”?`, "Synchro sẽ không dùng nội dung này trong dự án nữa. Không hoàn tác được.", "Xóa", () => { patch(proj.id, { ctx: ctx.filter((x) => !del.has(x.id)) }); after?.(); });
+    app.confirm(ids.length > 1 ? tf("Xóa {n} tệp?", { n: ids.length }) : `${tr("Xóa")} “${one?.name ?? ""}”?`, "Synchro sẽ không dùng nội dung này trong dự án nữa. Không hoàn tác được.", "Xóa", () => { patch(proj.id, { ctx: ctx.filter((x) => !del.has(x.id)) }); after?.(); });
   };
   const delMem = (id: number) => app.confirm(tr("Xóa mục bộ nhớ này?"),
     tr("Synchro sẽ không dùng nội dung này trong dự án nữa. Không hoàn tác được."),

@@ -122,8 +122,16 @@ const shelf = (q, u) => {
     detected: { docs: 1240, slides: 3 } } };
   return u.pathname === "/api/plugins" && u.searchParams.get("view") === "studio" ? SHELF : null;
 };
+/** Đường đang giả hỏng, để xem trang nói gì và có thử lại được không. */
+const broken = new Set();
 S.extra = async (q, w, u) => {
-  const j = shelf(q, u) ?? (q.method === "GET" && (DATA[u.pathname] ?? brain(u)));
+  if (broken.has(u.pathname)) {
+    w.writeHead(500, { "content-type": "application/json" });
+    w.end('{"error":"Máy chủ bận"}');
+    return true;
+  }
+  const gone = q.method === "DELETE" && u.pathname === "/api/brain/note";
+  const j = gone ? { ok: true } : shelf(q, u) ?? (q.method === "GET" && (DATA[u.pathname] ?? brain(u)));
   if (!j) return false;
   w.writeHead(200, { "content-type": "application/json" });
   w.end(JSON.stringify(j));
@@ -245,6 +253,14 @@ await part("2. Cài đặt: việc của mình trước, việc quản trị ri�
   ok(["ElevenLabs", "Replicate", "Credit giọng AI mỗi ngày", "Ảnh Replicate mỗi ngày"].every((x) => body.includes(x)),
     "có khóa dịch vụ và trần mỗi ngày", body);
   await pics(t, "2-model-va-khoa-chung");
+  broken.add("/api/admin/apikeys");
+  await t.load("#s=Shared%20models%20and%20keys");
+  const again = `document.querySelector(".sy-settings .api-err button")`;
+  ok(await t.until(`!!${again}`) && !(await heads(t)).includes("Bộ chọn model"),
+    "không đọc được khóa: báo lỗi, không bày thẻ rỗng", await heads(t));
+  broken.clear();
+  await t.click(again);
+  ok(await t.until(`!!document.querySelector(".sy-settings .adm-pchip")`), "thử lại thì đủ phần");
   await t.load("#s=Providers");
   await t.until(`!!document.querySelector(".pv-shared button")`);
   ok(same(await heads(t), ["Cách hoạt động"]), "Nhà cung cấp chỉ còn gói và khóa của từng hãng", await heads(t));
@@ -350,15 +366,29 @@ await part("4. Bộ não mở ra là đọc được", async (t) => {
   ok(await t.until(`${title} === "Hà Giang"`), "liên kết tới một ghi chú mở đúng ghi chú đó");
   await t.click(`document.querySelector(".bw-nav button")`);
   ok(await t.until(`${title} === "Về bạn"`), "Lùi về trang trước");
+  await t.click(`document.querySelector(".bw-nav .bw-fwd")`);
+  await t.until(`${title} === "Hà Giang"`);
+  await t.click(`document.querySelector(".bn-more-w > button")`);
+  await t.click(`document.querySelector(".bn-more .danger")`);
+  await t.until(`!!document.querySelector(".overlay")`);
+  await t.click(`[...document.querySelectorAll(".overlay button")].find((b) => b.innerText.trim() === "Xóa")`);
+  ok(await t.until(`${title} === "Về bạn"`), "xóa ghi chú đang mở: về ghi chú xem trước nó");
+  broken.add("/api/brain");
+  await size(t, 390, 844);
+  await t.load("#v=brain");
+  const retry = `[...document.querySelectorAll(".bw-main [role=alert] button")].find((b) => b.checkVisibility())`;
+  ok(await t.until(`!!${retry}`), "điện thoại: tải hỏng thì nói ngay ở phần chính, không trang trắng");
+  broken.clear();
+  await t.click(retry);
+  ok(await t.until(`${title} === "Về bạn"`), "thử lại được");
 });
 
 await part("5. Trang một dự án", async (t) => {
   account();
   await seed();
-  await t.load(`#v=project&p=${P1}`);
-  if (!(await t.until(`!!document.querySelector(".pj-tabbar")`, 4000))) {
-    await t.click(`[...document.querySelectorAll(".sidebar .pj-row")].find((e) => e.innerText.includes("Sách ảnh"))`);
-  }
+  await t.load();
+  await t.until(`document.querySelectorAll(".sidebar .pj-row").length === 2`);
+  await t.load(`#v=projects&p=${P1}`);
   await t.until(`!!document.querySelector(".pj-tabbar")`);
   const tab = (n) => `document.querySelectorAll(".pj-tabbar [role=tab]")[${n}]`;
   const tabs = await t.ev(`[...document.querySelectorAll(".pj-tabbar [role=tab]")].map((b) => b.innerText.replace(/\\s+/g, " ").trim())`);
@@ -500,6 +530,25 @@ await part("8. Bảng lệnh mở ra ở đoạn chat của mình", async (t) =>
   ok(await t.until(`/Tin công nghệ mỗi sáng/.test(document.querySelector(".au-row[aria-current=true]")?.innerText)
     && /Tóm tắt tin chip mới/.test(document.body.innerText)`), "mở đúng việc đó ở trang Autopilot",
       await t.ev("document.body.innerText.slice(200, 900)"));
+});
+
+await part("9. Điện thoại: chỗ chạm cao 44px", async (t) => {
+  account();
+  await seed();
+  await size(t, 390, 844);
+  await t.P("Emulation.setTouchEmulationEnabled", { enabled: true });
+  const low = (sel) => t.ev(`[...document.querySelectorAll(${JSON.stringify(sel)})].filter((e) => {
+    const after = getComputedStyle(e, "::after");
+    return Math.max(e.getBoundingClientRect().height, after.position === "absolute" ? parseFloat(after.height) || 0 : 0) < 43.5;
+  }).map((e) => e.innerText.trim()).slice(0, 5)`);
+  for (const [at, sel] of [["#v=artifacts", ".art-new > .btn, .ds-art .ds-seg > button, .ds-art .ds-search"],
+    ["#v=brain", ".bw-views button, .bw-item"], [`#v=projects&p=${P1}`, ".pj-tabbar .ds-seg > button"],
+    ["", ".sidebar :is(.chat-item, .tag-chip, .sec-btn)"]]) {
+    await t.load(at);
+    await t.until(`document.querySelectorAll(${JSON.stringify(sel)}).length > 1`);
+    const l = await low(sel);
+    ok(!l.length, `${at || "thanh bên"}: đủ 44px`, l);
+  }
 });
 
 ok(!H.errors.length, "trang không có lỗi script", H.errors.join(" | "));

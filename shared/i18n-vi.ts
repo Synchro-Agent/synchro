@@ -505,7 +505,7 @@ Object.assign(EN2VI, {
   "Model": "Model", "Message (optional)": "Tin nhắn (không bắt buộc)", "Message": "Tin nhắn", "Sending…": "Đang gửi…", "Send test": "Gửi thử", "Works": "Hoạt động tốt",
   "Create a key": "Tạo khóa", "Sign in to the provider's console, add billing, and create an API key.": "Đăng nhập trang quản lý của nhà cung cấp, thêm phương thức thanh toán rồi tạo khóa API.",
   "Paste it here": "Dán khóa vào đây", "Synchro checks the key and loads every model it can use.": "Synchro kiểm tra khóa và tải mọi model mà khóa đó dùng được.",
-  "Choose what people see": "Chọn model mọi người thấy", "In Administrator, pick which models appear in the model picker and who may use them.": "Ở mục Quản trị viên, chọn model nào hiện trong bộ chọn model và ai được dùng.",
+  "Choose what people see": "Chọn model mọi người thấy", "In Shared models and keys, pick which models appear in the model picker. In Administrator, choose who may use them.": "Ở Model và khóa chung, chọn model hiện trong bộ chọn model. Ở Quản trị viên, chọn ai được dùng.",
   "Model picker": "Bộ chọn model", "Choose which models appear in the model picker on the main screen, and which model new chats start with.": "Chọn model nào hiện trong bộ chọn model ở màn hình chính, và model mặc định cho đoạn chat mới.",
   "Models on the main screen": "Model ở màn hình chính", "Hidden models can't be picked by anyone. Per-person access still applies.": "Model bị ẩn thì không ai chọn được. Quyền riêng của từng người vẫn được áp dụng.",
   "Show every model": "Hiện mọi model", "New models appear automatically when a provider adds them.": "Model mới tự xuất hiện khi nhà cung cấp bổ sung.",
@@ -835,7 +835,7 @@ Object.assign(EN2VI, {
 });
 Object.assign(EN2VI, {
   "ElevenLabs voice for reading answers aloud and voice conversation. Auto picks a voice in the answer's language.": "Giọng ElevenLabs để đọc to câu trả lời và trò chuyện bằng giọng nói. Tự động: chọn giọng theo ngôn ngữ của câu trả lời.",
-  "Using your browser's voice. Add an ElevenLabs key in Settings → Providers for natural AI voices.": "Đang dùng giọng của trình duyệt. Thêm khóa ElevenLabs ở Cài đặt → Providers để có giọng AI tự nhiên.",
+  "Using your browser's voice. Add an ElevenLabs key in Settings → Shared models and keys for natural AI voices.": "Đang dùng giọng của trình duyệt. Thêm khóa ElevenLabs ở Cài đặt → Model và khóa chung để có giọng AI tự nhiên.",
   "Browser": "Trình duyệt",
 });
 // Bộ nhớ (Cài đặt → Bộ nhớ, giao diện tiếng Việt).

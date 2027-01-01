@@ -999,7 +999,13 @@ export function BrainWorkspace({ initial, onInitial, sideOpen = true, onSide, wo
   }, [inDesk, hist]);
   const open: Open = useCallback((title, sub) => {
     peek(null);
-    if (!title) { setCur(null); setHist({ list: [], i: -1 }); setTab("note"); return; } // về trang mở đầu (effect dưới)
+    if (!title) { // ghi chú đang mở vừa bị xóa: về ghi chú xem trước nó, hết thì về trang mở đầu (effect dưới)
+      setHist((h) => {
+        const gone = h.list[h.i]?.title, keep = (x: { title: string }) => x.title !== gone;
+        return { list: h.list.filter(keep), i: h.list.slice(0, h.i).filter(keep).length - 1 };
+      });
+      setCur(null); setTab("note"); return;
+    }
     setHist((h) => (h.list[h.i]?.title === title && h.list[h.i]?.sub === sub ? h : { list: [...h.list.slice(0, h.i + 1), { title, sub }].slice(-50), i: Math.min(h.i + 1, 49) }));
     setCur((c) => (c && fold(c.note.title) === fold(title) ? c : null)); setTab("note"); setSide("");
   }, []);
@@ -1146,10 +1152,7 @@ export function BrainWorkspace({ initial, onInitial, sideOpen = true, onSide, wo
         {notice}
       </div>}
       <aside className="bw-left" aria-label={tr("Khám phá bộ não")}>
-        {!g ? (loadErr
-          ? <div className="us-empty" role="alert"><span>{tr("Không tải được Bộ não.")}</span>
-          <button className="btn sm" onClick={() => { setLoadErr(false); void load(); }}>{tr("Thử lại")}</button></div>
-          : <div className="us-empty"><Spinner className="art-spin sm" /></div>) : (
+        {!g ? (loadErr ? null : <div className="us-empty"><Spinner className="art-spin sm" /></div>) : (
           <>
             <nav className="bw-entry">
               {ENTRY.map((t) => { const n = g.nodes.find((x) => x.title === t); return n ? <button key={t} className={`bw-item ${at?.title === t && tab === "note" ? "on" : ""}`} onClick={() => open(t)}><KindIcon k={n.kind} size={14} /><span>{entryName(t)}</span>{n.pinned && <I.Pin size={12} />}</button> : null; })}
@@ -1175,7 +1178,11 @@ export function BrainWorkspace({ initial, onInitial, sideOpen = true, onSide, wo
       </aside>
       <div className="bw-main">
         <h1 className="sr-only">{tr("Bộ não")}</h1>
-        {!g ? <div className="us-empty"><Spinner className="art-spin sm" /></div> : <>
+        {/* Lỗi báo ở phần chính: trên điện thoại cột trái là ngăn kéo đang đóng. */}
+        {!g ? (loadErr
+          ? <div className="empty" role="alert"><I.Alert size={24} /><span>{tr("Không tải được Bộ não.")}</span>
+            <button className="btn sm" onClick={() => { setLoadErr(false); void load(); }}>{tr("Thử lại")}</button></div>
+          : <div className="us-empty"><Spinner className="art-spin sm" /></div>) : <>
           {/* Đã xem thì đồ thị luôn chạy (ẩn khi xem tab khác) để quay lại vẫn y nguyên như lúc rời đi. */}
           {drawn && <div className="bw-graph" hidden={tab !== "graph"}>
             <BrainGraph data={g} gs={gs} cutoff={cut} active={null} height="100%" onOpen={(t) => open(t)} onBg={() => setPanel(false)} />

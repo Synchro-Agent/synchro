@@ -415,11 +415,6 @@ html body .pl-top .pl-scan{flex:none;height:var(--ds-h);padding:0 14px 0 12px;ga
 @media (max-width:640px){html body .pl-top .pl-scan+.pl-addw{margin-left:0}}
 /* Điện thoại hẹp: hai thẻ, Quét skill rác và Thêm vẫn một hàng. Bớt đệm và mũi tên của Thêm. */
 @media (max-width:480px){html body .pl-top .pl-add{padding:0 13px 0 10px}.pl-add>svg:last-child{display:none}}
-/* Trong hộp Cài đặt ở điện thoại chỉ còn chừng 240px: nút Thêm đứng cạnh ô tìm thay vì lẻ một hàng. */
-@media (max-width:480px){
-  html body .modal.settings .pl-top .pl-search{flex:1 1 120px}
-  html body .modal.settings .pl-top .pl-addw{order:6;margin-left:0}
-}
 @media (max-width:640px){.scan-pick .scan-dd{flex:1 1 100%}}
 .st-opt{--icon-line:clamp(1.1px,.109em,1.7px)}
 }
@@ -439,5 +434,11 @@ html body .pl-top .pl-scan{flex:none;height:var(--ds-h);padding:0 14px 0 12px;ga
 .pl-rows2{border-top:0}
 .pl-row2{padding:12px 12px 12px 16px;border-radius:0;border-bottom:0;background:transparent}
 html body .pl-row2:hover{background:var(--ds-hover)}
-.modal.settings .pl-top{padding-right:0}
+/* Chạm tay: vùng bấm cao 44px, hình dáng giữ nguyên. */
+@media (pointer:coarse){
+  html body .st-shelves .btn{min-height:44px}
+  html body .st-shelf-q{min-height:44px}
+  .st-shelf-row .lnk{position:relative}
+  .st-shelf-row .lnk::after{content:"";position:absolute;inset:-15px -4px}
+}
 }

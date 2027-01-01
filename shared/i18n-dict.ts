@@ -38,7 +38,6 @@ export const VI2EN: Record<string, string> = {
   "Trình duyệt chưa đọc được đoạn này. Hãy kiểm tra giọng đọc của máy": "The browser couldn't read this aloud. Check the voices on your device",
   "Xóa phiên code?": "Delete code session?",
   "Phiên code và lịch sử của nó sẽ bị xóa, kể cả trên máy chủ nếu đang bật đồng bộ. Không hoàn tác được.": "The code session and its history will be deleted, including on the server if syncing is on. This can't be undone.",
-  "mục ngữ cảnh?": "context items?",
   "Synchro sẽ không dùng nội dung này trong dự án nữa. Không hoàn tác được.": "Synchro will no longer use this content in the project. This can't be undone.",
   "Dự án đã đầy dung lượng ngữ cảnh. Hãy xóa bớt tệp hoặc tạo dự án mới": "This project's context is full. Delete some files or create a new project",
   "không được thêm: dự án đã đầy dung lượng ngữ cảnh": "was not added: this project's context is full",
@@ -365,7 +364,7 @@ export const VI2EN: Record<string, string> = {
   "Skill của từng mục": "Skills in each category",
   "Xem, tìm, thêm hoặc bỏ skill mà Synchro dùng khi bạn tạo tài liệu, trang trình bày, thiết kế. Chỉ đổi cho riêng bạn.":
     "View, find, add or remove the skills Synchro uses when you create documents, slides and designs. Changes apply only to you.",
-  "Thêm tệp ‹dự án›": "Add files", "Tệp ‹dự án›": "Files",
+  "Thêm tệp ‹dự án›": "Add files", "Tệp ‹dự án›": "Files", "Xóa {n} tệp?": "Delete {n} files?",
   "Xóa mục bộ nhớ này": "Delete this memory", "Xóa mục bộ nhớ này?": "Delete this memory?",
   "Tải lên từ thiết bị": "Upload from device",
   "Kết nối GitHub chưa khả dụng trong bản demo": "GitHub connection isn't available in the demo",

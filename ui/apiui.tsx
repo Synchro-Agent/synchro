@@ -59,7 +59,7 @@ function KeyForm({ p, busy, err, ws, onCancel, onSave }: { p: ApiProvider; busy:
       {p.keyUrl && <a className="api-get" href={p.keyUrl} target="_blank" rel="noreferrer">{`Get a key from ${p.vendor}`}<I.External size={12} /></a>}
       {p.kind === "elevenlabs" && <p className="api-note">Restricted keys work too. Turn on the features you use; User access is optional and only shows your plan here.</p>}
       {p.kind === "composio" && <p className="api-note">Use a project API key from Composio settings. Everyone on this Synchro gets Composio in Connectors and connects their own apps from chat; their sign-ins stay separate.</p>}
-      {p.kind === "replicate" && <p className="api-note">Each image is billed to this Replicate account (about $0.06 per FLUX 1.1 Pro Ultra image). Daily image limits per account are in Administrator.</p>}
+      {p.kind === "replicate" && <p className="api-note">Each image is billed to this Replicate account (about $0.06 per FLUX 1.1 Pro Ultra image). Daily image limits per account are on this page.</p>}
       <button type="button" className="api-adv" aria-expanded={adv} onClick={() => setAdv(!adv)}><I.ChevronR size={13} />Advanced</button>
       {adv && (
         <>
@@ -284,7 +284,7 @@ export function ApiPanel({ embedded = false }: { embedded?: boolean }) {
       <ol className="api-steps">
         <li><b>Create a key</b><span>Sign in to the provider&apos;s console, add billing, and create an API key.</span></li>
         <li><b>Paste it here</b><span>Synchro checks the key and loads every model it can use.</span></li>
-        <li><b>Choose what people see</b><span>In Administrator, pick which models appear in the model picker and who may use them.</span></li>
+        <li><b>Choose what people see</b><span>In Shared models and keys, pick which models appear in the model picker. In Administrator, choose who may use them.</span></li>
       </ol>
     </>
   );
