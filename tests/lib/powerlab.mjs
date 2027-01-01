@@ -58,11 +58,11 @@ function speak(s, q, text) {
   return s.end();
 }
 
-/** plan: false thì tài khoản chỉ có khóa API, không đăng nhập gói nào. */
-export async function openPowers({ more = [], relay, plan = true } = {}) {
+/** plan: false thì tài khoản chỉ có khóa API, không đăng nhập gói nào. shell: lệnh workspace chạy thật trong tmp. */
+export async function openPowers({ more = [], relay, plan = true, shell = false } = {}) {
   process.env.MCP_ALLOW_PRIVATE = "1";
-  const S = await openServer({ relay, more: ["server/connectors", "server/mcpbridge", "server/convtrust", "server/brain",
-    "ai/cli_auth", ...more] });
+  const S = await openServer({ relay, real: shell, more: ["server/connectors", "server/mcpbridge",
+    "server/convtrust", "server/brain", "ai/cli_auth", ...more] });
   const HOME = process.env.SYNCHRO_ENGINE_HOME, BIN = path.join(HOME, ".local", "bin");
   fs.mkdirSync(BIN, { recursive: true });
   for (const f of fs.readdirSync("tools/mock-cli")) {

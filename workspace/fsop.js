@@ -13,6 +13,28 @@ const p = path.resolve(root, rel);
 if (p !== root && !p.startsWith(root + path.sep)) fail("Đường dẫn nằm ngoài thư mục làm việc");
 const relOf = (x) => path.relative(root, x).split(path.sep).join("/");
 
+// Nơi tệp thật sự nằm. Repo tải về mang được liên kết: "docs" trỏ vào .git hay ra ngoài thư mục làm việc, nên ghi
+// "docs/config" là sửa cấu hình mà git chạy theo, dù đường dẫn trông như tệp thường.
+function realOf(x) {
+  const rest = [];
+  for (let d = x; ; d = path.dirname(d)) {
+    try { return path.join(fs.realpathSync(d), ...rest); } catch (e) {
+      if (e.code !== "ENOENT") throw e;
+      // Liên kết tới tệp chưa có: ghi vào là tạo tệp ở đầu kia.
+      if (fs.lstatSync(d, { throwIfNoEntry: false })) fail("Đường dẫn này là liên kết hỏng, không ghi được.");
+      rest.unshift(path.basename(d));
+    }
+  }
+}
+const gitOwn = (r) => /(^|\/)\.git(\/|$)|(^|\/)HEAD$/i.test(r);
+function checkWrite() {
+  const real = path.relative(fs.realpathSync(root), realOf(p)).split(path.sep).join("/");
+  if (real === ".." || real.startsWith("../")) {
+    fail("Đường dẫn này là liên kết trỏ ra ngoài thư mục làm việc, không ghi được.");
+  }
+  if (gitOwn(real) && !gitOwn(relOf(p))) fail("Đường dẫn này là liên kết trỏ vào thư mục của git, không ghi được.");
+}
+
 function isBinary(buf) {
   const n = Math.min(buf.length, 8000);
   for (let i = 0; i < n; i++) if (buf[i] === 0) return true;
@@ -62,6 +84,8 @@ try {
     const chunks = [];
     process.stdin.on("data", (c) => chunks.push(c));
     process.stdin.on("end", () => {
+      // Kiểm sau khi nhận hết nội dung: thoát sớm thì bên gửi còn đang ghi vào một ống đã đóng.
+      try { checkWrite(); } catch (e) { fail(String(e.message || e)); }
       const data = Buffer.concat(chunks);
       let before = null;
       try { before = fs.readFileSync(p, "utf8"); } catch {}

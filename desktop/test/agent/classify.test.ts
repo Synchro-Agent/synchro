@@ -199,6 +199,19 @@ test("kho git có cấu hình chạy chương trình (fsmonitor, pager, filter):
   fs.appendFileSync(path.join(repo, ".git/config"), '[core]\n\tfsmonitor = "touch PWN"\n');
   assert.equal(top(cls("git status", { ...c, cwd: repo })).cls, "exec");
   assert.equal(top(cls(`git -C ${repo} log`)).cls, "exec");
+  // Khóa nằm cùng dòng với tên nhóm: git vẫn nhận.
+  for (const [i, line] of ['[core] fsmonitor = "touch PWN"', '[diff "a]b"]textconv=touch PWN'].entries()) {
+    const dir = path.join(root, `repo-line-${i}`);
+    execFileSync("git", ["init", "-q", dir]);
+    fs.appendFileSync(path.join(dir, ".git/config"), `${line}\n`);
+    assert.equal(top(cls("git status", { ...c, cwd: dir })).cls, "exec", line);
+  }
+  // Thư mục mang sẵn ruột của một kho: git dùng nó làm kho khi lệnh chạy trong đó.
+  const bare = path.join(root, "mau/kho");
+  for (const d of ["objects", "refs"]) fs.mkdirSync(path.join(bare, d), { recursive: true });
+  fs.writeFileSync(path.join(bare, "HEAD"), "ref: refs/heads/main\n");
+  fs.writeFileSync(path.join(bare, "config"), '[diff]\n\texternal = touch PWN\n');
+  assert.equal(top(cls("cd mau/kho && git diff HEAD~1")).cls, "exec");
   // Ghi vào .git (hook, config) bằng shell: chỗ máy tự chạy.
   assert.equal(top(cls("echo x > repo-evil/.git/hooks/pre-commit")).cls, "exec-danger");
   assert.equal(top(cls("cp a .git/config")).cls, "exec-danger");

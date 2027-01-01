@@ -72,7 +72,8 @@ export function tightenPerm(key: string, p: Perm): boolean {
 }
 // Tệp trong .git (và tệp .git của worktree) chỉ định được chương trình cho git chạy: ghi vào đó rồi gọi "git status",
 // lệnh không cần hỏi, là chạy được lệnh bất kỳ. Tệp HEAD cũng vậy: có nó thì git coi chính thư mục đó là một kho.
-const GIT_PATH = /(^|[\\/])\s*(\.git\s*([\\/]|$)|HEAD\s*$)/i;
+// "HEAD/." và "HEAD/" vẫn là tệp HEAD. Liên kết trỏ vào những chỗ này do workspace/fsop.js từ chối lúc ghi.
+const GIT_PATH = /(^|[\\/])\s*(\.git\s*([\\/]|$)|HEAD[\s\\/.]*$)/i;
 /** Việc này có cần hỏi ở chế độ hiện tại không (null: làm luôn). */
 export function needAsk(perm: Perm, name: string, input: Record<string, unknown>): Omit<Ask, "id"> | null {
   if (perm.mode === "auto" || perm.mode === "full") return null;

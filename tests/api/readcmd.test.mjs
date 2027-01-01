@@ -135,7 +135,7 @@ ok(!script([one], "a", "x.py") && script([one], "a", "y.py") && script([one], "b
 // Cấu hình của git chỉ định được chương trình để chạy: "được sửa tệp" không bao gồm nó.
 const write = (path, mode = "edits", allow = ["edit"]) => needAsk({ mode, allow }, "write_file", { path, content: "" });
 for (const p of [".git/config", "./.git/config", "a/../.git/config", ".git/hooks/pre-commit", "sub/.git", ".GIT/config",
-  "HEAD", "sub/HEAD"]) {
+  "HEAD", "sub/HEAD", "HEAD/.", "sub/HEAD/", "HEAD\\"]) {
   ok(write(p)?.once && write(p, "ask")?.once && !write(p, "auto"), `ghi ${p}: luôn hỏi, trừ Tự động`);
 }
 for (const p of [".gitignore", ".github/workflows/a.yml", "src/HEADER.md", "a.git.ts"]) {

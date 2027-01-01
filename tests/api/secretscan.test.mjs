@@ -108,7 +108,7 @@ console.log("5b. Khóa trải nhiều dòng, khóa nằm trong tệp khó đọc
   ok(clean(plain).join() === plain.join(), "code thường giữ nguyên", clean(plain));
   const file = (src, body) => P.scanFiles([{ src, body: Buffer.from(body) }], e).map((h) => `${h.level}:${h.what}`);
   const map = Buffer.from(JSON.stringify({ sourcesContent: [`const k = "${KEYS.stripe}"`] })).toString("base64");
-  const js = `x()\n//# sourceMappingURL=data:application/json;charset=utf-8;base64,${map}`;
+  const js = "x()\n" + `//# sourceMappingURL=data:application/json;charset=utf-8;base64,${map}`;
   ok(file("a.js", js).includes("block:stripe"), "khóa trong bản đồ mã nguồn nhúng");
   ok(file("kho.dat", `\0\0SQLite ${KEYS.github}\0`).includes("block:github")
     && file("a.wasm", `\0asm ${KEYS.aws} `).includes("block:aws"), "khóa trong tệp không phải chữ");

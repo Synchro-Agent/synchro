@@ -578,11 +578,12 @@ function segments(cmd: string, cwd0: string): { segs: Seg[]; odd: boolean; subs:
 }
 
 // Cấu hình kho git mà "git status/log/diff" sẽ chạy chương trình theo: fsmonitor, pager, bộ lọc clean/smudge, diff
-// ngoài, textconv, gpg.program, include. Kho tải về hay vừa bị sửa có những dòng này thì lệnh git đọc không tự chạy.
+// ngoài, textconv, gpg.program, hookspath, include. Kho tải về hay vừa bị sửa có những dòng này thì lệnh git đọc không
+// tự chạy. Git nhận cả khóa viết ngay sau tên nhóm, trên cùng một dòng.
 const GIT_RUNS = new RegExp(
   [
     "^\\s*\\[\\s*(pager|filter|include|includeif)\\b",
-    "^\\s*(fsmonitor|pager|external|textconv|command|clean|smudge|process|program)\\s*=",
+    "^\\s*(?:\\[.*\\]\\s*)?(fsmonitor|hookspath|pager|external|textconv|command|clean|smudge|process|program)\\s*=",
   ].join("|"),
   "im",
 );
@@ -598,6 +599,8 @@ function gitDirOf(start: string): string | null {
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code !== "ENOENT") return g;
     }
+    // Không có .git nhưng đủ HEAD, objects, refs: git coi chính thư mục này là kho và đọc tệp config trong nó.
+    if (["HEAD", "objects", "refs"].every((x) => fs.existsSync(path.join(d, x)))) return d;
     const up = path.dirname(d);
     if (up === d) return null;
     d = up;
