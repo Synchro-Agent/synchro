@@ -27,7 +27,7 @@ export const useSlots = () => {
 };
 
 function Voices({ say, sub, setSub, go, setVoice, admin }: ToolProps) {
-  const app = useApp(), plan = usePlan(), { phone, panel, setPanel, help, other, wide } = useFrameInfo();
+  const app = useApp(), plan = usePlan(), { panel, setPanel, help, other } = useFrameInfo();
   const mine = useMyVoices(), slots = useSlots(), lib = (sub === "lib" || sub === "library") && !!plan?.library;
   const find = useVoiceFind(lib ? "library" : "manage", true);
   const [sel, setSel] = useState<Voice | null>(null), [ticks, setTicks] = useState<Set<string> | null>(null);
@@ -84,7 +84,7 @@ function Voices({ say, sub, setSub, go, setVoice, admin }: ToolProps) {
         ? () => { setVoice(cur); go("create", "remix"); } : undefined} /> }
     : panel === "help" && help ? { k: "help", title: tr("Cách dùng"), body: help } : null;
   const make = plan?.connected !== false && <button type="button" onClick={() => go("create")}
-    className={`sx-btn ${facts?.k === "facts" && wide ? "" : "ink"}`}><PhIcon ph="plus" size={16} />
+    className={`sx-btn ${facts?.k === "facts" ? "" : "ink"}`}><PhIcon ph="plus" size={16} />
     <span>{trc("Tạo giọng mới", "Speech")}</span></button>;
   return (
     <Stage side={facts}>
@@ -112,7 +112,7 @@ function Voices({ say, sub, setSub, go, setVoice, admin }: ToolProps) {
           <button type="button" className="sx-btn bad" disabled={!marked.length} onClick={() => remove(marked)}>
             {trc("Xóa", "Speech")}</button></div>}
       </section>
-      {!phone && other}
+      {other}
     </Stage>
   );
 }

@@ -20,11 +20,16 @@ export type Rule = { word: string; type: "alias" | "phoneme"; say: string; alpha
 export type Effects = { filters: { id: string; name: string }[]; spaces: { id: string; name: string }[]; noises: { id: string; name: string }[] };
 
 // ---- giọng của tài khoản (dùng chung) ----
-let mine: Voice[] | null = null, mineLoading: Promise<void> | null = null;
+let mine: Voice[] | null = null, mineLoading: Promise<void> | null = null, mineErr = "";
 const vsubs = new Set<() => void>();
 export async function reloadVoices(fresh = false) {
   if (mineLoading && !fresh) return mineLoading;
-  mineLoading = api<{ voices: Voice[] }>(`voices${fresh ? "?fresh=1" : ""}`).then((j) => { mine = j.voices; vsubs.forEach((f) => f()); }).catch(() => { mine = mine ?? []; vsubs.forEach((f) => f()); }).finally(() => { mineLoading = null; });
+  mineLoading = api<{ voices: Voice[] }>(`voices${fresh ? "?fresh=1" : ""}`)
+    .then((j) => { mine = j.voices; mineErr = ""; }, (e: Error) => {
+      console.warn("[speech] chưa đọc được giọng của tài khoản:", e.message);
+      // Mảng mới mỗi lần: nơi đang hiện danh sách vẽ lại và thấy đúng câu lỗi vừa xảy ra.
+      mineErr = e.message; mine = [...(mine ?? [])];
+    }).finally(() => { mineLoading = null; vsubs.forEach((f) => f()); });
   return mineLoading;
 }
 export function useMyVoices(enabled = true) {
@@ -32,6 +37,8 @@ export function useMyVoices(enabled = true) {
   useEffect(() => { if (enabled && !mine) void reloadVoices(); }, [enabled]);
   return enabled ? v : null;
 }
+/** Lần đọc giọng gần nhất hỏng vì sao; trống là đọc được. */
+export const voicesError = () => mineErr;
 /** Giọng mặc định: giọng tiếng Việt đầu tiên của tài khoản, không thì giọng đầu tiên. */
 export const defaultVoice = (list: Voice[] | null) => list?.find((v) => v.langCode.startsWith("vi")) ?? list?.[0] ?? null;
 

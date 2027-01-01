@@ -81,7 +81,7 @@ function VoiceRow({ v, mode, on, ticks, busy, full, onPick, onAdd }: RowProps) {
           : pick ? on && <PhIcon ph="check" />
             : mode === "library" ? (got ? <small>{trc("Đã thêm", "Speech")}</small>
               : <button type="button" className="sx-btn sm" disabled={busy || full} onClick={() => onAdd?.(v)}>
-                {busy ? <Spinner className="sx-spin" /> : null}{trc("Thêm", "Speech")}</button>)
+                {busy ? <Spinner className="sx-spin" /> : null}Thêm</button>)
               : <PhIcon ph="caret-right" size={16} />}</span>
     </div>
   );
@@ -132,8 +132,9 @@ export function VoiceRows({ find, value, onPick, onAdd, ticks, busy, full, foot,
     <>
       {list.map((v) => <VoiceRow key={v.id} v={v} mode={mode} on={v.id === value} ticks={ticks}
         busy={busy === v.id} full={full} onPick={onPick} onAdd={onAdd} />)}
-      {shelf.err ? <Note again={shelf.again}>{shelf.err}</Note>
-        : !list.length && <p className="sx-p pad">Không có giọng khớp.</p>}
+      {find.err ? <Note again={find.again}>{find.err}</Note>
+        : !list.length && <p className="sx-p pad">{mode === "library" || find.q.trim() || active(find.f) > 0
+          ? "Không có giọng khớp." : "Chưa có giọng nào của bạn."}</p>}
       {shelf.more && <div ref={end} className="sx-live pad"><Spinner className="sx-spin" /></div>}
       {foot}
     </>
