@@ -158,6 +158,9 @@ ok(await ev(`(() => { const a = document.querySelector(".bp-tabs").getBoundingCl
 await shot("trinh-duyet");
 for (const [w, h] of SIZES) {
   await t.size(w, h, w < 600); await sleep(450); r = await rows();
+  const off = await ev(`(() => { const y = (s) => { const b = document.querySelector(".cs-bw " + s)
+    .getBoundingClientRect(); return b.top + b.height / 2; }; return Math.abs(y(".bp-acts button") - y(".bp-bar input")); })()`);
+  ok(off <= 1, `${w}px: nút của trình duyệt ngang hàng ô địa chỉ`, off);
   const cut = await ev(`(() => {
     const a = document.querySelector('[data-testid="cs-pane-tab-browser"]').getBoundingClientRect(),
     b = document.querySelector(".cs-pane-tabs").getBoundingClientRect();
