@@ -301,7 +301,7 @@ export const UX_EN2VI: Record<string, string> = {
   "Sign in to Composio again": "Đăng nhập lại Composio",
   "Waiting for you to sign in…": "Đang chờ bạn đăng nhập…",
   "Changed Replicate image limits": "Đã đổi hạn mức ảnh Replicate", "Replicate images per day": "Ảnh Replicate mỗi ngày",
-  "Waiting for a Replicate key in Providers. Until then images use each person's own plan and these caps have no effect.": "Đang chờ khóa Replicate ở Providers. Tới lúc đó ảnh vẫn tạo bằng gói của từng người và các hạn mức này chưa có tác dụng.",
+  "Waiting for a Replicate key below. Until then images use each person's own plan and these caps have no effect.": "Đang chờ khóa Replicate ở bên dưới. Tới lúc đó ảnh vẫn tạo bằng gói của từng người và các hạn mức này chưa có tác dụng.",
   "Images made with the shared Replicate key are billed to its account, about $0.06 each. Past a cap, people make images with their own plan until the next day (UTC). Made today:": "Ảnh tạo bằng khóa Replicate dùng chung được tính tiền vào tài khoản đó, khoảng 0,06 USD mỗi ảnh. Quá hạn mức thì mọi người tạo ảnh bằng gói của mình tới hết ngày (UTC). Đã tạo hôm nay:",
   "Images each account with a verified email can make per day.": "Số ảnh mỗi ngày của mỗi tài khoản đã xác minh email.", "Images each account without a verified email can make per day.": "Số ảnh mỗi ngày của mỗi tài khoản chưa xác minh email.",
   "Images all accounts together can make per day. Administrators count toward this cap only.": "Số ảnh mỗi ngày của mọi tài khoản cộng lại. Quản trị viên chỉ bị tính vào mức này.",

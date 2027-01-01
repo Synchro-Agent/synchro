@@ -283,18 +283,21 @@ export function Settings({ onClose, theme, setTheme, initial = "General", onTab 
   const feat = me?.perms.features;
   type It = [string, React.ReactNode];
   const items: It[] = [
-    ["General", <I.Gear key="g" />],
-    ...(admin ? [["Administrator", <I.Users key="ad" />] as It,
-      ["Health", <I.Alert key="hl" size={18} />] as It] : []),
-    ...(owner ? [["Bug reports", <BugNav key="br" owner />] as It] : []),
-    ["Account", <I.SetAccount key="a" />], ["Privacy", <I.SetPrivacy key="p" />],
-    ["Capabilities", <I.SetCapabilities key="c" />], ["Usage", <UsageIcon key="u" size={18} />], ["Brain", <I.Brain key="m" size={18} />],
-    ["Providers", <I.Sparkle key="pv" />], ["Extension", <I.AppWindow key="ex" />],
-    // Báo lỗi: người dùng gửi ở đây; chủ sở hữu không thấy mẫu gửi mà nhận ở Hộp thư báo lỗi (sau Sức khỏe).
-    ...(me && !owner ? [["Report a bug", <BugNav key="br" owner={false} />] as It] : []),
+    ["General", <I.Gear key="g" />], ["Account", <I.SetAccount key="a" />], ["Providers", <I.Sparkle key="pv" />],
+    ["Usage", <UsageIcon key="u" size={18} />], ["Brain", <I.Brain key="m" size={18} />],
+    ["Capabilities", <I.SetCapabilities key="c" />], ["Extension", <I.AppWindow key="ex" />],
     // Chỉ khi trang chạy trong Synchro Desktop: trạng thái máy, Hỏi trước khi thao tác, thư mục, hoạt động, cập nhật.
-    ...(onDesk ? [["This Mac", <I.Monitor key="mac" size={18} />] as [string, React.ReactNode]] : []),
+    ...(onDesk ? [["This Mac", <I.Monitor key="mac" size={18} />] as It] : []),
+    ["Privacy", <I.SetPrivacy key="p" />],
+    // Báo lỗi: người dùng gửi ở đây; chủ sở hữu không thấy mẫu gửi mà nhận ở Hộp thư báo lỗi (nhóm Quản trị).
+    ...(me && !owner ? [["Report a bug", <BugNav key="br" owner={false} />] as It] : []),
   ];
+  // Việc của quản trị viên đứng riêng, sau mọi thứ của chính mình.
+  const tools: It[] = admin ? [
+    ["Administrator", <I.Users key="ad" />], ["Shared models and keys", <I.Key key="mk" />],
+    ["Health", <I.Alert key="hl" size={18} />],
+    ...(owner ? [["Bug reports", <BugNav key="br" owner />] as It] : []),
+  ] : [];
   // Trang riêng chỉ hiện khi ô tìm gọi tới. Chưa xác minh email: Connectors kèm ổ khóa như ở thanh bên và menu +.
   const waits = !!me?.verifyGated?.includes("connectors");
   const pages: It[] = q.trim() ? [
@@ -302,12 +305,12 @@ export function Settings({ onClose, theme, setTheme, initial = "General", onTab 
     ...(feat?.connectors !== false || waits ? [["Connectors", <I.Connectors key="cn" />] as It] : []),
   ] : [];
   // Tìm theo tên mục và từng dòng cài đặt (settingsindex.ts), cả chữ gốc lẫn chữ đang hiện. Dòng khớp hiện ngay dưới mục, bấm là tới đúng chỗ.
-  const names = items.map(([n]) => n);
+  const names = [...items, ...tools].map(([n]) => n);
   // R6: mục lạ (#s=Foo) hoặc không được phép (#s=Administrator khi không phải quản trị, tính năng bị tắt) thì về General, cả địa chỉ.
   const known = !me || names.includes(tab);
   useEffect(() => { if (!known) setTab("General"); }, [known]); // eslint-disable-line react-hooks/exhaustive-deps
-  const found = searchSettings(q, [...items, ...pages].map(([n]) => n), (s) => tr(s));
-  const f = (l: [string, React.ReactNode][]) => l.filter(([n]) => found.some((x) => x.tab === n));
+  const found = searchSettings(q, [...names, ...pages.map(([n]) => n)], (s) => tr(s));
+  const f = (l: It[]) => l.filter(([n]) => found.some((x) => x.tab === n));
   const [goRow, setGoRow] = useState<{ row: string; n: number } | null>(null);
   useEffect(() => {
     if (!goRow) return;
@@ -337,10 +340,11 @@ export function Settings({ onClose, theme, setTheme, initial = "General", onTab 
         <div className="s-nav">
           <div className="sy-snav-h"><b>Settings</b></div>
           <div className="s-search"><I.Search size={16} /><input placeholder="Search" aria-label="Search" value={q} onChange={(e) => setQ(e.target.value)} /></div>
-          <div className="s-group">Settings</div>
-          {f(items).map(([n, ic]) => item(n, ic))}
-          {f(pages).length > 0 && <div className="s-group">Other pages</div>}
-          {f(pages).map(([n, ic]) => item(n, ic))}
+          {([["Yours", items], ["Administration", tools], ["Other pages", pages]] as const).map(([name, list]) => {
+            const shown = f(list);
+            return shown.length > 0 && <Fragment key={name}><div className="s-group">{name}</div>
+              {shown.map(([n, ic]) => item(n, ic))}</Fragment>;
+          })}
           {q.trim() && !found.length && <div className="s-none" role="status">No results</div>}
         </div>
         <div className="s-body" key={known ? tab : "General"}>

@@ -17,6 +17,7 @@ import { Mark } from "./brand";
 import { ProvidersPanel } from "./providersui";
 import { lazyView } from "./lazy";
 import { SettingsSkeleton } from "./skeleton";
+import { ModelsPanel } from "./adminmodels";
 import { AdminPanel, call as api, fmtDate, METHOD } from "./adminui";
 import { MfaRow } from "./mfaui";
 import { PasskeyRows } from "./passkeyui";
@@ -774,6 +775,7 @@ export function SettingsBody({ tab, theme, setTheme, go }: { tab: string; theme:
   switch (tab) {
     case "General": return <General theme={theme} setTheme={setTheme} />;
     case "Administrator": return <AdminPanel Toggle={Toggle} />;
+    case "Shared models and keys": return <ModelsPanel Toggle={Toggle} />;
     case "Health": return <HealthPanel Toggle={Toggle} />;
     case "Providers": case "API": return <ProvidersPanel />;
     case "Account": return <Account />;

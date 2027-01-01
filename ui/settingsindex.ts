@@ -51,7 +51,12 @@ export const SETTINGS_INDEX: Record<string, { rows: string[]; also?: string[] }>
     rows: [],
     also: ["báo lỗi", "lỗi", "bug", "góp ý", "phản hồi", "feedback", "hộp thư", "inbox", "ảnh lỗi", "screenshot"],
   },
-  Administrator: { rows: ["Sign-in", "New sign-ups", "Model picker", "Default model", "Usage limits", "AI voice credit per day", "Access", "Users", "Audit log"], also: ["quản trị", "người dùng", "users", "admin"] },
+  "Shared models and keys": {
+    rows: ["Model picker", "Default model", "Usage limits", "AI voice credit per day", "Replicate images per day",
+      "Other shared API keys", "New models", "CLI updates", "Test a model"],
+    also: ["ElevenLabs", "Replicate", "khóa API", "API key", "bảng giá", "hạn mức", "admin", "quản trị"],
+  },
+  Administrator: { rows: ["Users", "Access", "Sign-in", "New sign-ups", "Audit log"], also: ["quản trị", "người dùng", "users", "admin"] },
 };
 
 const folded = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase();

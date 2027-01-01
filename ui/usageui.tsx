@@ -30,7 +30,7 @@ export function UsageSettings({ go }: { go?: (t: string) => void }) {
       <div className="us-foot">
         {providers && <button onClick={providers}>{tr("Kết nối thêm hãng")}</button>}
         {st.admin && go && live.some((v) => v.mode === "api")
-          && <button onClick={() => go("Administrator")}>{tr("Hạn mức chi tiêu và bảng giá")}</button>}
+          && <button onClick={() => go("Shared models and keys")}>{tr("Hạn mức chi tiêu và bảng giá")}</button>}
         <button onClick={reload} disabled={busy}>{busy ? trc("Đang đọc…", "hạn mức") : tr("Làm mới")}</button>
         {err && !busy && <span role="alert">{tr("Chưa làm mới được, đang hiện số cũ.")}</span>}
       </div>
@@ -38,7 +38,7 @@ export function UsageSettings({ go }: { go?: (t: string) => void }) {
   );
 }
 
-// ---------------------------------------------------------------- Quản trị viên → Hạn mức sử dụng
+// ---------------------------------------------------------------- Model và khóa chung → Hạn mức sử dụng
 // Giá của yêu cầu dài (server/usage.ts Price.long). Mốc "trên 100.000" của hãng lưu là 100.001 nên làm tròn khi hiện.
 type Long = { from: number; in: number; out: number; cache: number };
 const longFrom = (l: Long) => (Math.floor(l.from / 1000) * 1000).toLocaleString(locale());
