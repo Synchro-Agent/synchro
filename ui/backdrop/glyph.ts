@@ -12,13 +12,13 @@ const CHARS = "·˙',.-:~ilrcvxoeaăâêôơưunmđgypqbdhks0123456789";
 const CW = 11, CH = 20;
 
 async function atlas() {
-  try { await document.fonts.load('300 11px "Be Vietnam Pro"', "aăđư8"); }
+  try { await document.fonts.load('300 11px "Google Sans Flex"', "aăđư8"); }
   catch (e) { console.warn("backdrop: phông chữ chưa tải được, dùng phông hệ thống cho trường ký tự", e); }
   const c = document.createElement("canvas"); c.width = CW; c.height = CH;
   const x = c.getContext("2d", { willReadFrequently: true })!;
   const one = (ch: string) => {
     x.clearRect(0, 0, CW, CH);
-    x.font = '300 11px "Be Vietnam Pro", ui-sans-serif, sans-serif';
+    x.font = '300 11px "Google Sans Flex", ui-sans-serif, sans-serif';
     x.textAlign = "center"; x.textBaseline = "alphabetic"; x.fillStyle = "#fff";
     x.fillText(ch, CW / 2, 14);
     const d = x.getImageData(0, 0, CW, CH).data, a = new Uint8Array(CW * CH);

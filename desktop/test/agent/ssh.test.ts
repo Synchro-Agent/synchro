@@ -164,7 +164,7 @@ test("khung Terminal: chọn máy chủ hay gõ địa chỉ thì ssh chạy tro
     const seen = await p.evaluate(() => {
       const r = document.querySelector(".tm-add")!.getBoundingClientRect();
       return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest(".tm-add") !== null
-        && r.right <= innerWidth && getComputedStyle(document.body).fontFamily.startsWith("\"Be Vietnam Pro\"");
+        && r.right <= innerWidth && getComputedStyle(document.body).fontFamily.startsWith("\"Google Sans Flex\"");
     });
     assert.ok(seen, "nhiều tab thì nút Tab mới vẫn bấm được; chữ dùng phông của sản phẩm");
     if (shots) await p.screenshot({ path: path.join(shots, "ssh-tab.png") });

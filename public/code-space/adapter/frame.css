@@ -165,7 +165,7 @@ html[data-desktop][data-ag-cs-sidebar="on"][data-ag-cs-sidebar-collapsed="1"]:no
 .cs-fold-t[aria-expanded="true"]>svg{transform:rotate(90deg)}
 .cs-fold[data-bad] .cs-fold-l>span:first-child{color:var(--foreground)}
 /* Prism tô riêng nút Xem lại (chữ đậm hơn, nhỏ hơn): hai nút cạnh nhau phải cùng một kiểu. */
-html[data-code-space]:not(#_) .cs-fold-h>.cs-fold-a{font-weight:400!important;font-size:12.5px!important;
+html[data-code-space]:not(#_) .cs-fold-h>.cs-fold-a{font-weight:416!important;font-size:12.5px!important;
   padding:0 8px!important;color:var(--muted-foreground)!important}
 html[data-code-space]:not(#_) .cs-fold-h>.cs-fold-a:hover{color:var(--foreground)!important}
 .cs-fold-a{flex:none;height:26px;padding:0 8px;border:0;border-radius:8px;background:none;color:inherit;font:inherit;
@@ -184,9 +184,10 @@ html[data-code-space]:not(#_) .cs-fold-b .cs-plan{margin:0!important}
 /* Prism thụt thẻ này và đầu thẻ thêm 2px mỗi bên: bỏ đi để chữ và khung thẳng cột với câu trả lời. */
 html[data-code-space]:not(#_) .cs-turn :is(.cs-changed,.cs-changed-h){padding-inline:0!important}
 .cs-changed{min-width:0;font-size:13px;color:var(--secondary-foreground)}
-.cs-turn .cs-changed-h{display:flex;align-items:center;gap:6px;min-height:28px;padding:0!important;font-weight:400!important;
+.cs-turn .cs-changed-h{display:flex;align-items:center;gap:6px;min-height:28px;padding:0!important;
+  font-weight:416!important;
   font-size:12.5px;color:var(--muted-foreground)}
-.cs-turn .cs-changed-h>span{font-weight:400!important}
+.cs-turn .cs-changed-h>span{font-weight:416!important}
 .cs-changed-l{display:flex;flex-direction:column;overflow:hidden;border-radius:13px;border:1px solid var(--border)}
 .cs-changed-row,.cs-changed-more{display:flex;align-items:center;gap:8px;width:100%;min-height:30px;padding:4px 12px;
   border:0;background:none;color:inherit;font:inherit;font-size:12.5px;text-align:left;cursor:pointer}

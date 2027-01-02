@@ -13,12 +13,12 @@
   .cv-page {
     box-sizing: border-box; max-width: 780px; min-height: 100dvh; margin: 0 auto; padding: 18px 24px 40px;
     display: flex; flex-direction: column; color: var(--text);
-    font: 350 var(--fs-chat)/24px "Google Sans Flex", var(--font-sans); letter-spacing: normal;
-    font-variation-settings: "ROND" 0, "slnt" 0, "wdth" 92;
+    font: 396 var(--fs-chat)/24px "Google Sans Flex", var(--font-sans); letter-spacing: normal;
+    font-variation-settings: normal;
   }
   .cv-top { display: flex; align-items: center; justify-content: space-between; min-height: 32px; }
-  .cv-name { font-size: var(--fs-chat); font-weight: 420; letter-spacing: -.01em; }
-  .cv-page h1 { margin: 36px 0 0; font-size: var(--fs-6); font-weight: 420; line-height: 32px; letter-spacing: -.02em;
+  .cv-name { font-size: var(--fs-chat); font-weight: 416; letter-spacing: -.01em; }
+  .cv-page h1 { margin: 36px 0 0; font-size: var(--fs-6); font-weight: 416; line-height: 32px; letter-spacing: -.02em;
     overflow-wrap: anywhere; }
   .cv-at { margin: 6px 0 28px; color: var(--cv-dim); font-size: var(--fs-label); }
   .cv-thread { display: flex; flex-direction: column; gap: 26px; min-width: 0; }
