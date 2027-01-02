@@ -47,6 +47,9 @@ console.log("Thanh bên và địa chỉ");
     await text(tid("cs-place-view")));
   await open("brain");
   ok(await shown("/Quy ước đặt tên/"), "Brain hiện ghi chú", await text(tid("cs-place-view")));
+  const head = await ev(`(() => { const c = getComputedStyle(${tid("cs-place-view")}.querySelector(".bn-title"));
+    return [parseFloat(c.fontSize), +c.fontWeight]; })()`);
+  ok(head[0] > 22 && head[1] <= 450, "tiêu đề ghi chú đúng cỡ của trang Bộ não, nét mảnh", head);
   ok(await ev(`document.querySelectorAll(".cs-place-h").length === 0 && !!${tid("cs-place-close")}
     && ${tid("cs-place-close")}.getBoundingClientRect().top < 44`), "Brain chỉ có một thanh trên, nút đóng nằm trong đó");
   await ev("history.back()");

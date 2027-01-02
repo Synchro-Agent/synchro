@@ -5,8 +5,13 @@
    Levitate không đổi theo. Màu và khoảng cách không nằm ở đây.
    Mọi luật ở trong lớp levitate, khai báo sau các lớp của trang chat nên thắng các lớp đó, và vẫn thua structure.css
    cùng style.css của Prism (không thuộc lớp nào). tests/ui/levitate-look.mjs giữ cho kết quả không trôi.
-   Mục của Synchro mở trong Levitate (.cs-place-b, hộp thoại của nó) dùng cỡ chữ của chính nó nên không bị trả về. */
+   Mục của Synchro mở trong Levitate (.cs-place-b, hộp thoại của nó) dùng cỡ chữ của chính nó: không bị trả về, và lớp
+   base cũng chừa ra (không thì tiêu đề và nút ở đó nhỏ đi bằng chữ thường). */
 @layer levitate.reset,levitate.theme,levitate.base,levitate.utilities,levitate.syn,levitate.syn-over,levitate.icon;
+/* Mặc định của tiêu đề ở các mục đó, ở lớp base của trang chat để CSS riêng của từng mục vẫn thắng. */
+@layer base{
+:is(.cs-place-b,body[data-cs-place]>:is(.overlay,.menu)) :is(h1,h2,h3,h4,h5,h6){font-size:inherit;font-weight:inherit}
+}
 @layer levitate.reset{
 *:not(svg,svg *,.cs-place-b *,body[data-cs-place]>:is(.overlay,.menu) *),::before,::after,::placeholder{
   font-family:revert;font-size:revert;font-weight:revert;font-style:revert;font-stretch:revert;
@@ -27,15 +32,16 @@
   "Helvetica Neue","Noto Sans",Arial,sans-serif,"Apple Color Emoji","Segoe UI Emoji","Segoe UI Symbol",
   "Noto Color Emoji");font-feature-settings:var(--default-font-feature-settings,normal);
   font-variation-settings:var(--default-font-variation-settings,normal)}
-h1,h2,h3,h4,h5,h6{font-size:inherit;font-weight:inherit}
-b,strong{font-weight:bolder}
-code,kbd,pre,samp{font-family:var(--default-mono-font-family,ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,
+:is(h1,h2,h3,h4,h5,h6):not(.cs-place-b *,body[data-cs-place]>:is(.overlay,.menu) *){font-size:inherit;font-weight:inherit}
+:is(b,strong):not(.cs-place-b *,body[data-cs-place]>:is(.overlay,.menu) *){font-weight:bolder}
+:is(code,kbd,pre,samp):not(.cs-place-b *,body[data-cs-place]>:is(.overlay,.menu) *){
+  font-family:var(--default-mono-font-family,ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,
   "Liberation Mono","Courier New",monospace);font-feature-settings:var(--default-mono-font-feature-settings,normal);
   font-variation-settings:var(--default-mono-font-variation-settings,normal);font-size:1em}
-small{font-size:80%}
-sub,sup{font-size:75%;line-height:0}
-button,input,optgroup,select,textarea{font:inherit;font-feature-settings:inherit;font-variation-settings:inherit;
-  letter-spacing:inherit}
+small:not(.cs-place-b *,body[data-cs-place]>:is(.overlay,.menu) *){font-size:80%}
+:is(sub,sup):not(.cs-place-b *,body[data-cs-place]>:is(.overlay,.menu) *){font-size:75%;line-height:0}
+:is(button,input,optgroup,select,textarea):not(.cs-place-b *,body[data-cs-place]>:is(.overlay,.menu) *){
+  font:inherit;font-feature-settings:inherit;font-variation-settings:inherit;letter-spacing:inherit}
 ::file-selector-button{font:inherit;font-feature-settings:inherit;font-variation-settings:inherit;
   letter-spacing:inherit}
 :where(select:is([multiple],[size])) optgroup{font-weight:bolder}
