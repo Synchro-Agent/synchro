@@ -23,6 +23,7 @@ import { getLang, locale, tf, tr, trc } from "./i18n";
 import { useFitPlaceholder } from "./phfit";
 import { repelAll } from "./brainforce";
 import { brainFrameEn } from "../shared/brainframe";
+import { isTag } from "../shared/braintags";
 import { modelName } from "./models";
 import { maxW } from "./breakpoints";
 import { useDesk } from "./desktop/bridge";
@@ -542,7 +543,7 @@ function Inline({ t, exists, onOpen }: { t: string; exists: Set<string>; onOpen:
         }
         if (p.startsWith("**") && p.endsWith("**") && p.length > 4) return <strong key={i}>{p.slice(2, -2)}</strong>;
         if (p.startsWith("`") && p.endsWith("`") && p.length > 2) return <code key={i} className="ic">{p.slice(1, -1)}</code>;
-        if (/^#[\p{L}\p{N}]/u.test(p)) return <span key={i} className="bn-tag" data-notr>{p}</span>;
+        if (p.startsWith("#") && isTag(p.slice(1))) return <span key={i} className="bn-tag" data-notr>{p}</span>;
         return <span key={i} data-notr>{p}</span>;
       })}
     </>
