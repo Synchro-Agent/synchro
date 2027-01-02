@@ -268,7 +268,7 @@ html body .sy-settings .bn-stats b{line-height:24px;color:var(--ds-ink);font-var
 }
 .bw-graph>.bg-panel {top:50px;right:12px
 }
-.bw-reader {flex:1;overflow:auto;padding:26px clamp(20px,3.5vw,56px) 96px
+.bw-reader {container:bnread/inline-size;flex:1;overflow:auto;padding:26px clamp(20px,3.5vw,56px) 96px
 }
 .bw-pad {flex:1;overflow:auto;padding:30px clamp(20px,4vw,48px) 72px
 }
@@ -283,6 +283,11 @@ html body .sy-settings .bn-stats b{line-height:24px;color:var(--ds-ink);font-var
 .bn-crumb.now {flex:0 100 auto;display:block;max-width:280px;padding:3px 6px;color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis
 }
 .bn-tools {flex:none;display:flex;align-items:center;gap:2px
+}
+/* Cột đọc hẹp (hai cột bên cùng mở): nút viết chỉ còn bút, nhường chỗ cho đường dẫn khỏi bị cắt ngang chữ. */
+@container bnread (max-width:420px){
+  .bn-write {padding:0;width:32px;justify-content:center}
+  .bn-write>span {display:none}
 }
 .bn-more-w {position:relative
 }
