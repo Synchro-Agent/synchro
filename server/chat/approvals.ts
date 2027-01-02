@@ -14,6 +14,8 @@ import { answer as answerAsk, newAskId, waitAnswer, type Ask } from "../approval
 import { registerMemStat } from "../memstat";
 import type { Adapter, Call, Exec } from "./tools";
 
+/** Phần của lượt mà quyền connector cần: phiên connector và dấu đã đọc nội dung bên ngoài. */
+type Conn = Pick<Exec, "sess" | "untrusted">;
 export type Decision = "allow" | "chat" | "always" | "deny";
 // Lượt chat đang chờ người dùng duyệt công cụ: giữ trong bộ nhớ máy chủ tối đa 30 phút.
 // Mỗi lượt chờ giữ cả lịch sử và phiên connector: hết hạn thì tự bỏ bằng hẹn giờ riêng (unref), không đợi tới lần có người khác cần duyệt.
@@ -64,7 +66,8 @@ export const usedName = (ct: ChatTool, input: unknown, uid: string | undefined) 
 /** Thẻ nói bằng thao tác thật bên trong lời gọi, cho công cụ bọc ngoài của Composio và Zapier; null: thẻ chung. */
 export const cardOf = (ct: ChatTool, input: unknown, uid: string | undefined) =>
   (ct.composio ? cxCard(ct.tool.name, input, uid) : ct.zapier ? zapCard(ct.tool.name, input) : null);
-const askOf = (x: Exec, c: Call, id: string): Ask => {
+/** Thẻ duyệt của một lời gọi connector (khung chat và lượt Levitate cùng dùng). */
+export const askOf = (x: Conn, c: Call, id: string): Ask => {
   const ct = x.sess!.get(c.name)!;
   // Composio, Zapier: thẻ nói ứng dụng (logo), tài khoản nếu biết, thao tác bằng lời thường
   // và tham số chính; strict thì thẻ chỉ có "Cho phép một lần".
@@ -89,9 +92,9 @@ const askOf = (x: Exec, c: Call, id: string): Ask => {
   return a;
 };
 // Tham số người dùng sửa trên thẻ duyệt: kiểm tra theo schema của công cụ (lỗi thì câu hỏi vẫn chờ, thẻ hiện lỗi).
-const editCheck = (ct: ChatTool) => (a: { input?: Record<string, unknown> }) => { const e = a.input ? validateArgs(ct.tool.inputSchema ?? {}, a.input) : []; return e.length ? `Tham số chưa hợp lệ: ${e.slice(0, 5).join("; ")}` : null; };
+export const editCheck = (ct: ChatTool) => (a: { input?: Record<string, unknown> }) => { const e = a.input ? validateArgs(ct.tool.inputSchema ?? {}, a.input) : []; return e.length ? `Tham số chưa hợp lệ: ${e.slice(0, 5).join("; ")}` : null; };
 /** Người dùng đã sửa tham số rồi cho phép: lời gọi đang chờ chạy với tham số mới (chỉ lời gọi này), ghi nhật ký bảo mật, model được báo ở kết quả. */
-export function applyEdit(x: Exec, c: Call, input: Record<string, unknown>) {
+export function applyEdit(x: Conn & Pick<Exec, "uid" | "conv" | "edited">, c: Call, input: Record<string, unknown>) {
   const ct = x.sess!.get(c.name)!;
   const before = c.input ?? {};
   const keys = [...new Set([...Object.keys(before), ...Object.keys(input)])].filter((k) => JSON.stringify(before[k]) !== JSON.stringify(input[k]));
@@ -150,5 +153,5 @@ export async function askConnector(x: Exec, c: Call): Promise<Decision> {
   } finally { release(); }
 }
 // D6: đang mở skill của danh mục (chưa kiểm chứng) và lời gọi connector là thao tác ghi → luôn hỏi, dù người dùng để "Luôn cho phép".
-export const untrustedConnWrite = (x: Exec, c: Call) => !!x.untrusted && !!x.sess?.get(c.name) && x.sess.mutating(c.name, c.input) && (x.sess.perm(c.name, c.input) === "allow" || x.sess.perm(c.name, c.input) === "chat");
-export const needsAsk = (x: Exec, c: Call) => !!x.sess?.get(c.name) && (x.sess.perm(c.name, c.input) === "ask" || untrustedConnWrite(x, c));
+export const untrustedConnWrite = (x: Conn, c: Call) => !!x.untrusted && !!x.sess?.get(c.name) && x.sess.mutating(c.name, c.input) && (x.sess.perm(c.name, c.input) === "allow" || x.sess.perm(c.name, c.input) === "chat");
+export const needsAsk = (x: Conn, c: Call) => !!x.sess?.get(c.name) && (x.sess.perm(c.name, c.input) === "ask" || untrustedConnWrite(x, c));

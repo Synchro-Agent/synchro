@@ -6,6 +6,9 @@ import type { CallEnvelope } from "../../../../shared/desktop/protocol";
 import type { Core } from "../../../src/agent/core";
 import type { ComposeRequest } from "../../../../shared/desktop/webapi";
 import type { LocalTool, ShellHooks, ToolCtx } from "../../../src/contracts";
+import { Backups } from "../../../src/agent/fs/backup";
+import { Changes } from "../../../src/code/changes";
+import { Git } from "../../../src/code/git";
 import { setLang } from "../../../src/i18n";
 import { Ipc } from "../../../src/main/ipc";
 import { LOCAL_PARTITION, registerLocalScheme, serveLocal } from "../../../src/main/localproto";
@@ -38,11 +41,18 @@ void app.whenReady().then(() => {
   ipc.handle("shell:state", ["dock"], () => state(LANG, false));
   const hooks = { ipc, lang: () => LANG, compose: (c: ComposeRequest) => void sent.push(c),
     panels: panelHost(panels, { open: (id, arg) => void win.showPanel(id, arg), close: (id) => win.hidePanel(id),
-      current: () => win.panelOpen(), guest: (id, v, r, gone) => win.guest(id, v, r, gone) }),
+      current: () => win.panelOpen(), guest: (id, v, r, gone) => win.guest(id, v, r, gone),
+      fill: (id, on) => win.fillPanel(id, on) }),
   } as unknown as ShellHooks;
   const grant = { id: "g", root: HARNESS_DIR, name: "web", mode: "rw", scope: "chat" };
+  const changes = new Changes(path.join(HARNESS_DATA, "changes"), new Git(async () => ({ PATH: process.env.PATH ?? "" })),
+    async () => {});
+  const at = (c: string) => ({ chat: c, root: HARNESS_DIR });
   const preview = registerPreview(hooks, { registry: { register: (t: LocalTool) => void tools.set(t.def.name, t) },
-    grants: { list: () => [grant], views: () => [grant] }, draftDir: () => HARNESS_DATA } as unknown as Core);
+    grants: { list: () => [grant], views: () => [grant] }, draftDir: () => HARNESS_DATA,
+    deny: [], backups: new Backups(path.join(HARNESS_DATA, "backups")), code: { point: (c: string, l: string) =>
+      changes.mark(at(c), l), points: (c: string) => changes.points(at(c)), at: (c: string, id: string, f: string) =>
+      changes.at(at(c), id, f) } } as unknown as Core);
   app.on("before-quit", () => { win.quitting = true; });
   win.create();
   preview.view(CHAT);
@@ -66,6 +76,7 @@ void app.whenReady().then(() => {
       win.resizePanel(width);
       ipc.send("dock", "shell:state", state(LANG, dark));
     },
+    mode(m: "ro" | "rw") { grant.mode = m; },
     available: (n: string) => tools.get(n)!.available!(CHAT),
     async tool(n: string, input: Record<string, unknown>) {
       const c = ctx();

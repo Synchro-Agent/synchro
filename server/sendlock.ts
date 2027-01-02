@@ -143,7 +143,30 @@ export const deskSafe = (name: string, input: R) =>
 const CODE_OK = new Set([
   "update_plan", "read_file", "write_file", "edit_file", "list_files", "grep", "open_pane", "load_skill",
   "read_skill_file", "search_skills", "run_skill_script", "autopilot_propose",
+  // Hỏi lại: câu hỏi chỉ hiện trong Synchro; việc chạy nền được trả lời ngay là tự chọn.
+  "ask_user",
+  // Tệp của dự án Synchro: chỉ đọc bản đã lưu ở máy chủ này.
+  "read_project_file",
+  // Brain: hai công cụ chỉ đọc ghi chú của chính người dùng.
+  "brain_search", "brain_read",
+  // Tìm web bằng khóa API: câu tìm chỉ tới hãng của model đang trả lời, nơi đã nhận cả lượt này; kết quả chỉ để đọc.
+  "web_search",
 ]);
+// Cố ý không có ở trên:
+// - brain_write: ghi ra ngoài dự án, vào bộ nhớ dùng chung cho mọi cuộc trò chuyện.
+// - công cụ máy Mac: việc chạy nền không có máy Mac; danh sách riêng của nó là DESK_OK.
+// - công cụ connector (kể cả tìm và gọi gián tiếp): đi qua holdConn, xét theo thao tác thật bên trong.
+// - đưa lên web, chia sẻ phiên, xem cơ sở dữ liệu: không phải công cụ của model, chỉ người dùng bấm được.
+
+/** Chốt connector của lượt Levitate chạy nền. agentconnect.ts gọi ngay trước khi chạy, khi đã tra ra công cụ thật và
+ *  loại của nó (outKind). outside: việc ghi trong phiên đã đọc nội dung bên ngoài. null: được chạy. */
+export type ConnLock = (call: HeldCall, w: { perm: string; kind: "read" | "draft" | "send"; outside: boolean }) =>
+  string | null;
+// Gửi thì giữ cả khi công cụ đặt "Luôn cho phép", và cả ở việc có từ trước: Levitate chạy nền trước đây không có
+// connector nên không có lựa chọn cũ nào phải giữ.
+export const holdConn = (uid: string, t: Pick<TaskCtx, "id">): ConnLock => (call, w) =>
+  (w.outside || (w.perm === "ask" && w.kind !== "draft") || (w.kind === "send" && locked(uid, t))
+    ? hold(uid, t, call) : null);
 /** Lệnh, đẩy code, mở pull request của việc chạy bằng Levitate. null: được làm. Lệnh trong workspace có mạng và chạy
  *  được chương trình bất kỳ, nên chỉ lệnh chắc chắn chỉ đọc được chạy ngay. Việc không bị khóa vẫn dừng ở đây khi chế
  *  độ quyền của Levitate bảo phải hỏi, như từ trước tới nay. */

@@ -27,6 +27,9 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
   applyTheme();
   term.options.theme = palette();
 });
+addEventListener("synchro-palette", () => {
+  term.options.theme = palette();
+});
 const fit = new FitAddon();
 term.loadAddon(fit);
 let tabs: TabInfo[] = [];

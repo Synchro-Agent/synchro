@@ -73,6 +73,21 @@ export function itemsByKey(uid: string, keys: string[]): ItemRow[] {
   });
 }
 
+/** Mọi dự án, không kèm chữ trong tệp: một dự án có thể nặng vài MB mà danh sách chỉ cần tên, mô tả và tên tệp. */
+export function projectsOf(uid: string): Record<string, unknown>[] {
+  const rows = t().prepare("SELECT id, data FROM user_items WHERE user_id = ? AND kind = 'project' AND deleted = 0")
+    .all(uid) as { id: string; data: string | null }[];
+  return rows.flatMap((r) => {
+    try {
+      const p = JSON.parse(r.data ?? "null") as { ctx?: { text?: string; chunks?: string[] }[] } | null;
+      return p ? [{ ...p, ctx: p.ctx?.map(({ text: _t, chunks: _c, ...x }) => x) }] : [];
+    } catch (e) {
+      console.warn(`[chatstore] dự án ${r.id} hỏng:`, (e as Error).message);
+      return [];
+    }
+  });
+}
+
 const wipedAt = (uid: string) => (t().prepare("SELECT upd FROM user_items WHERE user_id = ? AND kind = 'wipe' AND id = ?").get(uid, WIPE_ID) as { upd: number } | undefined)?.upd ?? 0;
 
 /** Bản app cũ (thẻ chưa tải lại) không gửi base: bản của nó làm mất tin người dùng đang có trên máy chủ thì coi như

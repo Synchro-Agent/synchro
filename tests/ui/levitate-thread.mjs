@@ -1,5 +1,5 @@
 // Luồng hội thoại của không gian Levitate (/code) trên giao diện thật với dev:mock: giai đoạn của chế độ Tự động, code
-// block có tên tệp và So sánh thay đổi với lượt trước, chép / thử lại câu trả lời, Alt+↑/↓ giữa các code block, bôi
+// block có tên tệp và So sánh thay đổi với lượt trước, chép / thử lại câu trả lời, bôi
 // chọn trong code block (giải thích, Inline Edit ⌘K) thành đoạn trích có số dòng, sửa tin thành nhánh mới và chuyển
 // nhánh ‹ 1/2 ›, kiểu xem Bình thường / Suy nghĩ / Chi tiết, "Đã làm trong …", danh sách việc gọn trên ô soạn khi đang
 // chạy, câu hỏi duyệt với lời dặn "Bảo làm khác…", xuất .md, tệp đã gửi vẫn hiện sau khi tải lại trang.
@@ -7,7 +7,8 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { login, openChrome, sleep } from "../lib/cdp.mjs";
+import { openChrome, sleep } from "../lib/cdp.mjs";
+import { tempUser } from "../lib/tempuser.mjs";
 // Hàng model của bảng chọn model trong ô soạn Code (hàng nhóm mức suy luận, mang data-key của model).
 const MODEL_ROW = '[data-testid="model-selector-effort-group-row"]';
 
@@ -15,7 +16,8 @@ const B = process.env.SYNCHRO_URL ?? "http://localhost:3200";
 // Đường dẫn tuyệt đối: Chrome đọc lại tệp đã chọn theo đường dẫn lúc trang mở xem tệp đã gửi.
 const SHOTS = path.resolve(process.env.LEVITATE_SHOTS ?? `${os.tmpdir()}/synchro-ui/levitate-thread`);
 mkdirSync(SHOTS, { recursive: true });
-const { cookie } = await login(B);
+// Tài khoản riêng: hạn mức 5 giờ của tài khoản quản trị dùng chung hay hết sau vài bộ kiểm.
+const user = await tempUser(B, "lvthread", { verified: true }), { cookie } = user;
 const api = (method, p, body) => fetch(B + p, { method,
   headers: { "content-type": "application/json", origin: B, cookie },
   body: body === undefined ? undefined : JSON.stringify(body),
@@ -118,14 +120,17 @@ try {
   await P("Browser.grantPermissions", { origin: B, permissions: ["clipboardReadWrite", "clipboardSanitizedWrite"] });
   await P("Network.setCookie", { name: "synchro_session", value: cookie.split("=")[1], url: B });
   await P("Page.navigate", { url: B + "/code" });
-  await until(`!!${editor}`, 60000, "ô soạn của Levitate");
+  await until(`!!${editor} && !document.querySelector(".cs-cover")`, 60000, "ô soạn của Levitate");
   await sleep(800);
   // Chế độ đi theo tài khoản: bộ kiểm khác chạy trước có thể đã để ở Debug.
   await click(tid("cs-mode-trigger"), "nút chế độ");
   await click(tid("cs-mode-auto"), "chế độ Tự động");
 
   console.log("— lượt đầu: giai đoạn, code block, chép, thử lại");
-  await typeBox("Viết hàm greet bằng typescript");
+  // "#khoi" (tools/mock-providers.mjs): model giả lập trả đúng code block này, không đi đọc skill trước.
+  const block = (body) => `#khoi=src/lib/greet.ts|export function greet(name = "bạn") { return ${body}; }`;
+  const FIRST = `Viết hàm greet bằng typescript ${block('"Chào " + name')}`;
+  await typeBox(FIRST);
   await sendTurn(() => enter());
   await idle();
   const ph = await ev(`(() => { const p = ${lastTurn}.querySelector('[data-testid="autonomous-mode-inline"]');
@@ -150,13 +155,13 @@ try {
   ok((await turns()) === 1, "thử lại thay câu trả lời của lượt cuối", await turns());
 
   console.log("— lượt hai: so sánh với lượt trước");
-  await typeBox("Sửa hàm greet cho gọn hơn");
+  await typeBox(`Sửa hàm greet cho gọn hơn ${block('["Chào", name].join(" ")')}`);
   await sendTurn(() => enter());
   await idle();
   const diff = await ev(`[...${lastTurn}.querySelectorAll("[data-cb] .cb-tools button")]
     .find((b) => b.querySelector(".cb-pm"))?.disabled`);
   ok(diff === false, "lượt sau so sánh được với code block của lượt trước", diff);
-  // Alt+↑/↓ thuộc về Prism (nhảy giữa các tin nhắn của bạn); kiểm ở tests/prism-host, chủ nhà không bắt phím đó.
+  // ⌥↑ / ⌥↓ giữa các lượt: tests/ui/levitate-keep.mjs.
 
   console.log("— bôi chọn trong code block");
   const picked = await selectIn(1, 30, 75);
@@ -215,7 +220,7 @@ try {
   ok((await ev(`${tid("cs-branch-pager")}.textContent`)) === "1/2" && (await turns()) === n0,
     "về nhánh cũ: đủ các lượt cũ", [await turns(), n0]);
   ok((await ev(`document.querySelector('[data-testid="user-message-content"]').textContent`))
-    === "Viết hàm greet bằng typescript", "nhánh cũ giữ nguyên tin gốc");
+    === FIRST, "nhánh cũ giữ nguyên tin gốc");
   await shot("branch-pager");
   // Phiên gom thay đổi 1,2 giây rồi mới lưu lên máy chủ: chờ bản lưu tới nơi trước khi tải lại.
   await sleep(3500);
@@ -308,9 +313,12 @@ try {
     { tool: "bash", args: { command: "sleep 6", description: "Chờ" } }]));
   await sendTurn(() => enter());
   await busy();
-  await until(`!!${tid("step-plan-chip")}`, 20000, "thẻ danh sách việc trên ô soạn");
-  const chip = await ev(`${tid("step-plan-chip")}.textContent`);
-  ok(chip.includes("1/3") && chip.includes("Sửa lỗi"), "thẻ ghi số việc xong và việc đang làm", chip);
+  const plan = `${lastTurn}?.querySelector('[data-testid="step-plan"]')`;
+  await until(`!!${plan}`, 20000, "thẻ danh sách việc trong lượt");
+  const card = await ev(`${plan}.textContent`);
+  ok(card.includes("1/3") && card.includes("Sửa lỗi"), "thẻ ghi số việc xong và việc đang làm", card);
+  await sleep(600);
+  ok(!(await has('[data-testid="step-plan-chip"]')), "thẻ ở trước mắt: ô soạn không lặp lại nó");
   ok(await ev(`${lastTurn}.querySelectorAll('[data-testid="step-plan-item"]').length === 3`),
     "danh sách đầy đủ trong lượt");
   ok(await ev(`!!${lastTurn}.querySelector('[data-testid="cs-status"]')`), "dòng trạng thái khi đang làm");
@@ -390,6 +398,7 @@ try {
   await shot("loi").catch((x) => console.log("không chụp được ảnh lỗi:", x.message));
 } finally {
   t.close();
+  await user.remove();
 }
 console.log(`\n${pass} đạt, ${fail} lỗi · ảnh ở ${SHOTS}`);
 process.exit(fail ? 1 : 0);

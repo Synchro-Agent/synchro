@@ -4,10 +4,11 @@
    định của trình duyệt rồi đặt lại đúng giá trị của Levitate. Trang chat đổi phông, cỡ, độ đậm hay biến --fs-* thì
    Levitate không đổi theo. Màu và khoảng cách không nằm ở đây.
    Mọi luật ở trong lớp levitate, khai báo sau các lớp của trang chat nên thắng các lớp đó, và vẫn thua structure.css
-   cùng style.css của Prism (không thuộc lớp nào). tests/ui/levitate-look.mjs giữ cho kết quả không trôi. */
+   cùng style.css của Prism (không thuộc lớp nào). tests/ui/levitate-look.mjs giữ cho kết quả không trôi.
+   Mục của Synchro mở trong Levitate (.cs-place-b, hộp thoại của nó) dùng cỡ chữ của chính nó nên không bị trả về. */
 @layer levitate.reset,levitate.theme,levitate.base,levitate.utilities,levitate.syn,levitate.syn-over,levitate.icon;
 @layer levitate.reset{
-*:not(svg,svg *),::before,::after,::placeholder{
+*:not(svg,svg *,.cs-place-b *,body[data-cs-place]>:is(.overlay,.menu) *),::before,::after,::placeholder{
   font-family:revert;font-size:revert;font-weight:revert;font-style:revert;font-stretch:revert;
   font-variation-settings:revert;font-feature-settings:revert;font-variant:revert;letter-spacing:revert;
   word-spacing:revert;line-height:revert;text-transform:revert;text-rendering:revert;-webkit-font-smoothing:revert}
@@ -460,7 +461,6 @@ html body .cm-find input{font-size:var(--fs-2)}
 .sr-sum .ag-diff{font-size:var(--fs-2)}
 .cv-mh{font-size:var(--fs-1);font-weight:560;letter-spacing:.02em;text-transform:none}
 .cv-mh.big{font-size:var(--fs-3)}
-.cv-ed-load{font-size:var(--fs-2)}
 .bp-chip{font-size:var(--fs-1)}
 .bp-mi{font-size:var(--fs-2)}
 .bp-nt-note{font-size:var(--fs-2);line-height:1.55}

@@ -113,6 +113,32 @@ try {
   ok(!alive(again) && (await T.existingHost(a.uid)) === null, "có daemon rảnh thì dừng nó để nhường chỗ");
   ok(alive(sb.daemon.pid) && alive(pids.at(-1)), "daemon đang có tab và daemon mới cùng chạy");
 
+  // Đổi ngôn ngữ: trang đang nối thì giữ daemon; trang vừa đi để tải lại (còn giữ chỗ) thì daemon nhận ngôn ngữ mới.
+  const d = { uid: "u-daemon-d", acctDir: path.join(tmp, "d") }, w = () => {};
+  const vi = await T.hostFor({ ...d, localeHint: "vi-VN", tree: TREE });
+  pids.push((await T.transportState(d.uid))?.daemon?.pid);
+  const tD = tab(vi, "doc-dddddddd1", w).target;
+  ok((await T.hostFor({ ...d, localeHint: "en-US", tree: TREE })) === vi, "trang đang mở: không đổi daemon dưới chân nó");
+  // Trang khác của tài khoản vẫn mở: trang mới nhất quyết định ngôn ngữ, trang cũ giữ nguyên chỗ và nối lại không lật về.
+  const old = pids.at(-1), ask = (doc, localeHint) => T.hostFor({ ...d, localeHint, tree: TREE, doc });
+  await ask("doc-dddddddd1", "vi-VN");
+  await Promise.all([ask("doc-dddddddd2", "en-US"), ask("doc-dddddddd3", "en-US")]);
+  const turned = await T.transportState(d.uid);
+  pids.push(turned.daemon.pid);
+  ok(turned.localeHint === "en-US" && turned.tabs.length === 1 && pids.at(-1) !== old && !alive(old),
+    "trang mới mở bằng ngôn ngữ khác: daemon theo nó, trang đang mở còn nguyên", JSON.stringify(turned));
+  await ask("doc-dddddddd1", "vi-VN");
+  ok((await T.transportState(d.uid)).daemon.pid === pids.at(-1), "trang cũ chỉ nối lại: không lật ngôn ngữ");
+  await ask("doc-dddddddd2", "vi-VN");
+  const back = await T.transportState(d.uid);
+  pids.push(back.daemon.pid);
+  ok(back.localeHint === "vi-VN" && back.daemon.pid !== pids.at(-2), "trang đổi ngôn ngữ khi đang mở: daemon đổi theo");
+  tD.disconnectDoc("doc-dddddddd1", w);
+  ok((await T.hostFor({ ...d, localeHint: "vi-VN", tree: TREE })) === vi, "tải lại, cùng ngôn ngữ: vẫn daemon cũ");
+  const en = await T.hostFor({ ...d, localeHint: "en-US", tree: TREE });
+  pids.push((await T.transportState(d.uid))?.daemon?.pid);
+  ok(en !== vi && en.localeHint === "en-US" && !alive(pids.at(-2)), "tải lại với ngôn ngữ mới: daemon theo ngôn ngữ mới");
+
   console.log("5. đổi bản (tắt êm): daemon thoát rồi trang mới được nối lại");
   await D.drain({ busy: () => 0 });
   for (let i = 0; i < 150 && !ends.length; i++) await new Promise((r) => setTimeout(r, 100));
@@ -125,7 +151,7 @@ try {
   await T.stopAllHosts();
   const t0 = Date.now();
   while (pids.some((p) => p && alive(p)) && Date.now() - t0 < 10000) await new Promise((r) => setTimeout(r, 100));
-  ok(pids.length === 4 && pids.every((p) => p && !alive(p)), "các tiến trình daemon đã thoát", JSON.stringify(pids));
+  ok(pids.length === 8 && pids.every((p) => p && !alive(p)), "các tiến trình daemon đã thoát", JSON.stringify(pids));
   ok(fs.readdirSync(TREE).sort().join() === vendorBefore, "cây vendored không có tệp mới");
   fs.rmSync(tmp, { recursive: true, force: true });
 }

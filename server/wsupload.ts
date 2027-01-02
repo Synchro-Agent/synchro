@@ -9,9 +9,12 @@ import { UPLOADS } from "./uploads";
 import { cleanPath, exec, putFile } from "./workspace";
 
 // argv: bản đã chép, chỗ muốn đặt. linkSync từ chối khi tên đã có, nên không bao giờ đè lên tệp của người dùng: thêm số
-// vào sau tên. In ra đường dẫn đã đặt.
+// vào sau tên. Thư mục là liên kết trỏ ra ngoài phiên thì từ chối. In ra đường dẫn đã đặt.
 const PLACE_JS = `const fs = require("fs"), path = require("path");
 const [tmp, want] = process.argv.slice(1), o = path.parse(want);
+let near = o.dir || ".";
+while (!fs.existsSync(near)) near = path.dirname(near);
+if (!(fs.realpathSync(near) + path.sep).startsWith(fs.realpathSync(".") + path.sep)) process.exit(5);
 fs.mkdirSync(o.dir || ".", { recursive: true });
 for (let i = 1; i <= 50; i++) {
   const to = i === 1 ? want : path.join(o.dir, o.name + " (" + i + ")" + o.ext);
@@ -35,6 +38,7 @@ export async function uploadToSession(u: string, d: string, dir: string, name: s
     signal?.throwIfAborted();
     const r = await exec(u, d, { argv: ["node", "-e", PLACE_JS, tmp, want], timeout: 30 });
     if (r.code === 4) throw new AuthError("Đã có quá nhiều tệp trùng tên này.", 409);
+    if (r.code === 5) throw new AuthError("Đích nằm ngoài thư mục làm việc", 400);
     if (r.code) {
       console.warn("[workspace] không đặt được tệp tải lên", r.err.slice(0, 500));
       throw new AuthError(/ENOTDIR|EEXIST/.test(r.err) ? "Không có thư mục này trong phiên."

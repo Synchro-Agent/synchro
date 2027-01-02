@@ -2,6 +2,7 @@
    nét icon của Synchro đổi (kit/space.ts đặt data-space="levitate"). Chỉ có luật về chữ; màu và khoảng cách theo tệp
    CSS của khung. #levitate không có thật: nó nâng độ ưu tiên lên trên mọi luật theo lớp của khung.
    test/levitate/look.test.ts giữ cho kết quả không trôi. */
+@import "../inpage.css";
 @font-face{font-family:"Be Vietnam Pro";src:url(/kit/levitate/BeVietnamPro-Regular.woff2) format("woff2");
   font-weight:400;font-display:swap}
 @font-face{font-family:"Be Vietnam Pro";src:url(/kit/levitate/BeVietnamPro-Medium.woff2) format("woff2");
@@ -31,4 +32,9 @@
   &{--font-sans: "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, sans-serif}
   /* Cỡ icon ghi trong mã khung (icon("Monitor", 28)). */
   .k-empty > svg{width:28px;height:28px}
+}
+/* Trong trang, thẻ của khung đã ghi tên: tiêu đề chỉ còn giữ chỗ cho trạng thái và nút ở cuối hàng. */
+html[data-space="levitate"][data-inpage]:not(#levitate){
+  .k-title{visibility:hidden}
+  h2{margin-top:18px;font-size:12px;font-weight:400;color:var(--ds-muted)}
 }

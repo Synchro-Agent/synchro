@@ -5,7 +5,8 @@ import path from "node:path";
 import type { DeskCode, DeskTreeResult, FolderChip } from "../../../shared/desktop/webapi";
 import type { Grants } from "../agent/grants";
 import { isCodeKey } from "../chatkeys";
-import { Changes, type FileChange, type FilePatch, type Point, type Target } from "./changes";
+import type { FileChange, FilePatch } from "../../../shared/types/code";
+import { Changes, type Point, type Target } from "./changes";
 import { Git } from "./git";
 import { type Tree, Worktrees } from "./worktree";
 
@@ -123,6 +124,15 @@ export class CodeSessions {
     });
     this.turns.set(chat, mine);
     return mine.done;
+  }
+
+  /** Điểm khôi phục trước khi chính người dùng sửa tệp ngoài lượt của model. */
+  async point(chat: string, label: string): Promise<void> {
+    if (this.grant(chat)) await this.changes.mark(this.target(chat), label);
+  }
+  /** Tệp như ở một điểm khôi phục, để xem lại; null khi lúc đó chưa có tệp. */
+  at(chat: string, id: string, file: string): Promise<Buffer | null> {
+    return this.changes.at(this.target(chat), id, file);
   }
 
   // Khung Thay đổi (view cục bộ của app).

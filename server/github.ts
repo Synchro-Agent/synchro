@@ -146,6 +146,7 @@ export function gitAuth(token: string): GitAuth {
   const env = { GIT_TERMINAL_PROMPT: "0", GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: "credential.helper", GIT_CONFIG_VALUE_0: "cache --timeout=300" };
   // T đọc từ stdin (không export, không argv); nạp vào cache qua pipe; cuối lệnh đóng cache cho sạch.
   const prelude = `T="$(cat)"; printf 'protocol=${GH_GIT_PROTO}\\nhost=${GH_GIT_HOST}\\nusername=x-access-token\\npassword=%s\\n\\n' "$T" | git -c '${cacheCfg}' credential approve; unset T; `;
-  const epilogue = "; git credential-cache exit 2>/dev/null || true";
+  // Giữ mã lỗi của lệnh git đứng trước: đóng cache luôn xong, lấy mã của nó thì push hỏng cũng thành "đã push".
+  const epilogue = "; gitcode=$?; git credential-cache exit 2>/dev/null; (exit $gitcode)";
   return { env, stdin: token, prelude, epilogue };
 }

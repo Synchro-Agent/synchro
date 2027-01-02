@@ -1,8 +1,10 @@
 // Giao diện giữa ba phần của tiến trình chính: shell (cửa sổ, khung, cài đặt, liên kết sâu), agent (cầu nối, quyền,
 // tệp, shell) và mcpcu (MCP cục bộ, computer use, ứng dụng). Đổi tệp này phải qua đề xuất hợp đồng.
-import type { BaseWindow, Rectangle, WebContents, WebContentsView } from "electron";
+import type { BaseWindow, MessagePortMain, Rectangle, WebContents, WebContentsView } from "electron";
 import type { CallEnvelope, DeskImage, DeskPerm, DeskPlugin, DeskToolDef } from "../../shared/desktop/protocol";
-import type { ComposeRequest, DeskStatus, FolderChip, PanelId, PickedFile } from "../../shared/desktop/webapi";
+import type {
+  ComposeRequest, DeskMachine, DeskStatus, FolderChip, PanelId, PickedFile,
+} from "../../shared/desktop/webapi";
 
 export type RiskClass =
   | "fs-read" | "fs-secret" | "fs-write" | "fs-overwrite" | "fs-delete"
@@ -16,6 +18,8 @@ export type PermTarget = { kind: "path" | "command" | "app" | "server" | "url" |
 // session / always: thẻ có được đưa hai lựa chọn này không. blocked: lý do từ chối ngay, không hỏi.
 // irreversible: xóa vĩnh viễn, không qua Thùng rác (rm ngoài thư mục đã cấp, xóa ổ đĩa, dọn Thùng rác): không chế độ
 // nào cho chạy mà không hỏi, vì lời hứa "xóa luôn vào Thùng rác" không còn đúng với việc này.
+// Tắt máy giả lập đang có việc dở của người dùng cũng vậy: mất là không lấy lại được. Gửi tệp của dự án ra khỏi máy
+// (đưa lên web, chia sẻ phiên) cũng thế: đã gửi thì không rút về được.
 // guard: việc không đọc trước được hậu quả (gõ vào tab của người dùng, vào chương trình không phải shell): như lớp
 // nguy hiểm, hỏi mỗi lần khi đoạn chat vừa đọc nội dung lạ hay lượt không đến từ chính máy này.
 export type PermSpec = {
@@ -54,6 +58,9 @@ export interface LocalTool {
   // Công cụ có mặt trong lượt của đoạn chat này không (máy chủ MCP tắt ở menu Plugins thì không). Bridge bỏ công cụ trả
   // false khi dựng manifest; không khai thì luôn có mặt.
   available?(conv: string | null): boolean;
+  // Chỉ dành cho cú bấm của người dùng ở trang (đưa lên web, chia sẻ phiên): chạy được qua invoke() với đủ cổng, thẻ và
+  // nhật ký, nhưng không danh sách nào khai nó, nên model không biết và không gọi tới.
+  hidden?: true;
 }
 export interface ToolRegistry {
   register(t: LocalTool): () => void;
@@ -102,7 +109,9 @@ export interface McpcuHandle {
   shutdown(): Promise<void>;
 }
 // when: khung chỉ có mặt (nút trên thanh công cụ, menu) khi trả true; nơi đăng ký tự báo trạng thái đổi.
-export type PanelSpec = { id: PanelId; title: string; icon: string; url: string; order: number; when?(): boolean };
+export type PanelSpec = { id: PanelId; title: string; icon: string; url: string; order: number; when?(): boolean;
+  // Khung cần bề ngang riêng (màn hình điện thoại): lần đầu mở ít nhất chừng này, sau đó nhớ bề ngang riêng của nó.
+  width?: number };
 export interface PanelHost {
   register(p: PanelSpec): void;
   open(id: PanelId, arg?: unknown): void;
@@ -112,6 +121,8 @@ export interface PanelHost {
   // gắn vào cửa sổ, chưa hiện; view null: ẩn view đang hiện.
   // gone: view sắp bị hủy, gỡ khỏi cửa sổ.
   guest(id: PanelId, view: WebContentsView | null, rect: Rectangle | null, gone?: boolean): void;
+  /** Khung chiếm cả cửa sổ (true) hay về chỗ của nó (false). */
+  fill(id: PanelId, on: boolean): void;
 }
 // Cài đặt của app nằm trong Cài đặt của trang Synchro (mục "This Mac", Connectors → Nâng cao): open mở đúng mục.
 export interface SettingsHost {
@@ -121,7 +132,15 @@ export interface SettingsHost {
 export interface LocalIpc {
   handle(channel: string, views: string[], fn: (payload: unknown) => unknown | Promise<unknown>): void;
   send(view: string, channel: string, payload: unknown): void;
+  // Luồng liên tục: trang mở một cổng riêng, gửi nhận hai chiều tới khi một bên đóng.
+  onPort(channel: string, views: string[], fn: (port: MessagePortMain, payload: unknown) => void): void;
 }
+/** Mức Toàn quyền của Levitate do cầu nối giữ. set chỉ được gọi từ thẻ trong cửa sổ của app (main/fullaccess.ts). */
+export type FullPolicy = {
+  state(chat: string | null): DeskMachine;
+  set(on: boolean, chat: string | null): void;
+  lower(chat: string): void;
+};
 export interface DeepLinks {
   on(route: "signin" | "chat" | "new" | "mcpb" | "settings", fn: (u: URL) => void | Promise<void>): void;
 }

@@ -3,7 +3,6 @@
 export const CODESPACE_VI2EN: Record<string, string> = {
   "Levitate ‹codeSpace.name›": "Levitate",
   "Mở {name}: phiên code, agent và workspace của bạn": "Open {name}: your code sessions, agent and workspace",
-  "Thoát {name}": "Exit {name}",
   "Về khung chat của Synchro": "Back to Synchro chat",
   "Hôm nay bạn muốn xây gì?": "What do you want to build today?",
   "{name} làm việc trong workspace riêng của bạn: đọc, sửa tệp và chạy lệnh.":
@@ -33,7 +32,7 @@ export const CODESPACE_VI2EN: Record<string, string> = {
   "Trả lời không cần workspace": "Answer without a workspace",
   "Đã bảo vệ {n} thông tin nhạy cảm tại trình duyệt":
     "Protected {n} sensitive value in your browser|Protected {n} sensitive values in your browser",
-  "Không tải được giao diện Prism. Khung Code vẫn dùng được.": "Couldn't load the Prism look. Code still works.",
+  "Không tải được giao diện Prism. Levitate vẫn dùng được.": "Couldn't load the Prism look. Levitate still works.",
   "Levitate đang có nhiều người dùng nên giao diện đầy đủ chưa mở được.":
     "Levitate is busy, so the full look can't open yet.",
   "Synchro sẽ tự thử lại.": "Synchro will try again by itself.",
@@ -130,10 +129,10 @@ export const CODESPACE_VI2EN: Record<string, string> = {
     "Use + to add files, folders, .zip archives or error logs; you can also drag and drop or paste into " +
     "the message box.",
   "3. Xem và chạy kết quả": "3. Review and run the result",
-  "{name} làm trong workspace riêng: sửa tệp, chạy lệnh, mở Terminal, Trình duyệt, Tệp ở đầu khung.":
-    "{name} works in its own workspace: it edits files and runs commands. Open Terminal, Browser and Files at the top.",
-  "Bấm GitHub ở đầu khung để kết nối và clone repo vào phiên; bấm tên nhánh để tạo hoặc chuyển nhánh.":
-    "Click GitHub at the top to connect and clone a repo into the session; click the branch name to " +
+  "{name} làm trong workspace riêng: sửa tệp, chạy lệnh, mở Xem trước, Terminal, Tệp ở đầu khung.":
+    "{name} works in its own workspace: it edits files and runs commands. Open Preview, Terminal and Files at the top.",
+  "Bấm GitHub dưới ô soạn để kết nối và clone repo vào phiên; bấm tên nhánh để tạo hoặc chuyển nhánh.":
+    "Click GitHub under the message box to connect and clone a repo into the session; click the branch name to " +
     "create or switch branches.",
   "Menu ⋮ của ô soạn → Luật dự án: chọn bộ công cụ có sẵn hoặc tự viết luật riêng, gắn vào mọi yêu cầu.":
     "Message box ⋮ menu → Project rules: pick a ready-made stack or write your own rules, added to every request.",
@@ -163,9 +162,18 @@ export const CODESPACE_VI2EN: Record<string, string> = {
     "When a run fails, the Auto-Fix bar asks for a fix and runs it again, up to 3 times.",
   "Bôi chọn trong code block để Giải thích, Inline Edit (⌘ K) hoặc Báo lỗi dòng này, kèm số dòng.":
     "Select code in a block to Explain it, Inline Edit (⌘ K) or report an error on those lines, with line numbers.",
-  "Terminal, Trình duyệt, Tệp": "Terminal, Browser, Files",
-  "Ba nút ở đầu khung mở khung bên phải; kéo mép để đổi độ rộng, nút phóng to để xem rộng.":
-    "The three buttons at the top open the right pane; drag its edge to resize, maximize to see it wide.",
+  "Khung bên phải": "The side pane",
+  "Các nút ở đầu khung mở Xem trước, Thay đổi, Terminal và Tệp; nút + của khung mở thêm Trình duyệt.":
+    "The buttons at the top open Preview, Changes, Terminal and Files; the pane's + button adds a Browser.",
+  "Kéo mép để đổi độ rộng, nút phóng to để xem rộng.": "Drag its edge to resize, maximize to see it wide.",
+  "Khung Thay đổi cho biết từng lượt hay cả phiên đã sửa những dòng nào, kể cả khi lượt đó đã tự commit.":
+    "The Changes pane shows which lines a turn or the whole session edited, even when the turn committed its work.",
+  "Xem lại thay đổi": "Review changes",
+  "Thư mục trên máy của bạn": "Folders on your computer",
+  "Synchro Desktop mở thẳng một thư mục trên máy Mac, chạy lệnh và Terminal ngay ở đó.":
+    "Synchro Desktop opens a folder on your Mac directly, with commands and the Terminal running right there.",
+  "Ứng dụng còn duyệt từng đoạn thay đổi, làm trên bản sao riêng của nhánh và chạy app iPhone bằng Xcode.":
+    "It also reviews changes piece by piece, works in a separate copy of a branch and runs iPhone apps with Xcode.",
   "Thanh ngữ cảnh": "Context bar",
   "Vòng tròn ở ô soạn cho biết ngữ cảnh đã dùng bao nhiêu; gần đầy thì bấm Làm gọn phiên.":
     "The ring in the message box shows how much context is used; when it is nearly full, use Compact session.",
@@ -224,8 +232,9 @@ export const CODESPACE_VI2EN: Record<string, string> = {
   "Trang bị chặn": "Blocked sites",
   "Chưa chặn trang nào.": "No blocked sites.",
   "Chế độ mặc định": "Default mode",
-  "Chế độ của phiên mới. Plan chỉ lập kế hoạch, Code viết code hoàn chỉnh, Debug truy nguyên nhân lỗi.":
-    "Mode for new sessions. Plan only plans, Code writes complete code, Debug traces the cause of errors.",
+  "Chép đường dẫn ‹khối code›": "Path to clipboard",
+  "Kế hoạch: chỉ phân tích. Code: viết code hoàn chỉnh. Gỡ lỗi: tìm nguyên nhân lỗi.":
+    "Plan: analysis only. Code: writes complete code. Debug: finds the cause of a bug.",
   "Luật theo bộ công cụ": "Stack rules",
   "Thêm vào mọi yêu cầu để câu trả lời theo đúng bộ công cụ của bạn.":
     "Added to every request so replies follow your stack.",
@@ -348,8 +357,8 @@ export const CODESPACE_VI2EN: Record<string, string> = {
     "Until the browser stops: cleared each time it starts again.",
   "Theo từng phiên: mỗi phiên chat hay Code bắt đầu chưa đăng nhập, không thấy đăng nhập của phiên khác.":
     "Per session: each chat or Code session starts signed out, so sessions never see each other's sign-ins.",
-  "Ở chat và Code, Synchro hỏi trước khi dùng trình duyệt trên trang chưa có trong danh sách được phép.":
-    "In chat and in Code, Synchro asks before using its browser on a site that isn't in your allowed sites.",
+  "Ở chat và Levitate, Synchro hỏi trước khi dùng trình duyệt trên trang chưa có trong danh sách được phép.":
+    "In chat and in Levitate, Synchro asks before using its browser on a site that isn't in your allowed sites.",
   "Trang bị chặn luôn bị từ chối.": "Blocked sites are always refused.",
   "Máy chủ cục bộ của workspace không hỏi.": "Your workspace's local servers never ask.",
   "Push từ một phiên Code thì Synchro mở pull request luôn, không hỏi.":
@@ -383,7 +392,7 @@ export const CODESPACE_VI2EN: Record<string, string> = {
   "Mặc định của phiên mới, đồng bộ và dữ liệu phiên Code.": "Defaults for new sessions, sync and Code session data.",
   "Agent được tự làm gì, và thông tin nào được che trước khi gửi đi.":
     "What the agent may do on its own, and what is masked before anything is sent.",
-  "Trình duyệt của Synchro mà agent dùng ở chat và Code.": "Synchro's browser that the agent uses in chat and Code.",
+  "Trình duyệt của Synchro mà agent dùng ở chat và Levitate.": "Synchro's browser that the agent uses in chat and Levitate.",
   "Nhánh và pull request Synchro tạo từ phiên Code.": "Branches and pull requests Synchro creates from Code sessions.",
   "Khung soạn mã cạnh hội thoại.": "The code editor next to the conversation.",
   "Nơi code block chạy khi bạn bấm Chạy thử.": "Where a code block runs when you press Run.",
@@ -463,7 +472,7 @@ export const CODESPACE_RULES_EN: [RegExp, (m: RegExpMatchArray) => string][] = [
 ];
 // Chữ giữ nguyên ở cả hai ngôn ngữ. Các câu lỗi CDP là văn bản của giao thức mà đường truyền thay CDP trả cho daemon
 // Prism đúng như Chrome trả (mã upstream so khớp nguyên chữ), nên không dịch.
-export const CODESPACE_SAME = ["Extra High", "Workspace, git, pull request", "Push ({n})",
+export const CODESPACE_SAME = ["Extra High", "{n} skill", "Workspace, git, pull request", "Push ({n})",
   "socket closed", "Invalid parameters", "Cannot find context with specified id",
   "Cannot find default execution context",
   "Execution context was destroyed.", "Target closed", "Uncaught", "Invalid arguments: should be exactly one string."];

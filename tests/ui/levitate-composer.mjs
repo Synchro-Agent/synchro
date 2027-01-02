@@ -6,12 +6,14 @@
 // 3200).
 import { mkdirSync, writeFileSync } from "node:fs";
 import os from "node:os";
-import { login, openChrome, sleep } from "../lib/cdp.mjs";
+import { openChrome, sleep } from "../lib/cdp.mjs";
+import { tempUser } from "../lib/tempuser.mjs";
 
 const B = process.env.SYNCHRO_URL ?? "http://localhost:3200";
 const SHOTS = process.env.LEVITATE_SHOTS ?? `${os.tmpdir()}/synchro-ui/levitate-composer`;
 mkdirSync(SHOTS, { recursive: true });
-const { cookie } = await login(B);
+// Tài khoản riêng: hạn mức 5 giờ của tài khoản quản trị dùng chung hay hết sau vài bộ kiểm.
+const user = await tempUser(B, "lvcomposer", { verified: true }), { cookie } = user;
 const api = (method, p, body) => fetch(B + p, { method,
   headers: { "content-type": "application/json", origin: B, cookie },
   body: body === undefined ? undefined : JSON.stringify(body),
@@ -119,9 +121,11 @@ try {
     foot);
   // Thu dần ô soạn như khi mở khung bên, với tên model dài: tên chế độ và quyền hiện trọn hoặc ẩn hẳn, tên model
   // không bị cắt. Thanh nhường chỗ theo bậc (hai vòng số đo, tên chế độ, rồi mới tới tên quyền),
-  // nên thu tới cỡ điện thoại; tên quyền ở lại khi còn chỗ.
+  // nên thu tới cỡ điện thoại; tên quyền ở lại khi còn chỗ. Chế độ Tự động không ghi tên, nên đo với một chế độ khác.
   const squeezed = await ev(`(async () => {
     const c = document.querySelector(".surface-composer-card"), label = c.querySelector(".cs-mtrig-l");
+    const mode = c.querySelector('[data-testid="cs-mode-trigger"]'), had = mode.dataset.mode;
+    mode.dataset.mode = "code";
     const name = label.firstChild, was = name.data, effort = label.querySelector("span"), bad = [], shown = [];
     // Tên kèm mức nỗ lực, đổi tạm trên trang: model đang chọn của tài khoản thử có thể khác nhau giữa các lần chạy.
     name.data = "Claude Fable 5.1 Medium"; if (effort) effort.style.display = "none";
@@ -132,7 +136,7 @@ try {
       shown.push(seen.filter((e) => e.matches(".cs-chip-t")).length);
       for (const e of seen) if (e.scrollWidth > e.clientWidth + 1) bad.push([w, e.textContent, e.clientWidth]);
     }
-    c.style.width = ""; name.data = was; if (effort) effort.style.display = ""; return { bad, wide: shown[0], narrow: shown.at(-1) }; })()`);
+    c.style.width = ""; mode.dataset.mode = had; name.data = was; if (effort) effort.style.display = ""; return { bad, wide: shown[0], narrow: shown.at(-1) }; })()`);
   ok(!squeezed.bad.length && squeezed.wide === 2 && squeezed.narrow < squeezed.wide,
     "ô soạn hẹp dần: không nút nào ở thanh dưới bị cắt tên", squeezed);
   await shot("home");
@@ -141,8 +145,8 @@ try {
   await click(tid("cs-plus-button"));
   const plus = await ev(`[...document.querySelectorAll('[data-testid="context-menu-popup"] [role="menuitem"]')]
     .map((e) => e.textContent.trim())`);
-  ok(plus.length === 4 && plus.some((x) => x.includes("thư mục")) && plus.some((x) => x.includes(".zip")),
-    "menu + có tải tệp, thư mục, .zip, log lỗi", plus);
+  ok(["Tải tệp lên", "thư mục", ".zip", "log lỗi"].every((x, i) => plus[i]?.includes(x)) && plus.includes("Skill"),
+    "menu + có tải tệp, thư mục, .zip, log lỗi, rồi tới phần của Synchro", plus);
   await shot("plus-menu");
   await esc(); await sleep(200);
   ok(!(await has('[data-testid="context-menu-popup"]')), "Esc đóng menu +");
@@ -196,6 +200,8 @@ try {
   // Trong hội thoại Prism chèn cụm số đo cạnh tên model: tên vẫn phải đọc được trọn (mức nỗ lực theo sau cắt được), nút
   // quyền vẫn nói bằng chữ "Hỏi trước" hay "Tự động".
   await until(`!!document.querySelector("#ag-prism-pulse-bar")?.offsetWidth`, 20000, "cụm số đo của Prism");
+  // Lượt vừa rồi dùng trình duyệt nên khung của nó tự mở; ở đây đo ô soạn khi có cả chiều rộng.
+  if (await has('[data-testid="cs-pane-close"]')) await click(tid("cs-pane-close"));
   for (const w of [1440, 1024, 900, 768]) {
     await t.size(w, 900); await sleep(900);
     const m = await ev(`(async () => {
@@ -217,7 +223,9 @@ try {
   await typeBox("/re");
   const sl = await ev(`[...document.querySelectorAll('[data-testid="slash-command-menu"] [role="option"] b')]
     .map((e) => e.textContent)`);
-  ok(JSON.stringify(sl) === '["/review","/refactor"]', "gõ /re gợi ý /review, /refactor", sl);
+  // Skill quản trị viên chia sẻ có chữ "re" trong tên cũng hiện, nhưng phải đứng sau lệnh.
+  ok(sl.slice(0, 2).join() === "/review,/refactor" && !sl.slice(2).some((x) => x.startsWith("/")),
+    "gõ /re gợi ý /review, /refactor trước, skill đứng sau", sl);
   await shot("slash-menu");
   await key("Tab", "Tab", 9);
   await sleep(200);
@@ -423,13 +431,14 @@ try {
     .find((e) => e.textContent.includes("Làm gọn phiên"))`, "Làm gọn phiên");
   await sleep(600);
   const turns1 = await ev(`document.querySelectorAll(".cs-turn").length`);
-  ok(turns0 > 1 && turns1 === 1, "làm gọn còn một lượt tóm tắt", [turns0, turns1]);
+  ok(turns0 > 1 && turns1 === turns0 + 1, "làm gọn thêm một lượt tóm tắt, các lượt cũ còn nguyên", [turns0, turns1]);
   ok(!(t.logs ?? []).length, "không có lỗi trong trang", t.logs);
 } catch (e) {
   ok(false, "lỗi khi chạy " + e.message);
   await shot("loi").catch((x) => console.log("không chụp được ảnh lỗi:", x.message));
 } finally {
   t.close();
+  await user.remove();
 }
 console.log(`\n${pass} đạt, ${fail} lỗi · ảnh ở ${SHOTS}`);
 process.exit(fail ? 1 : 0);

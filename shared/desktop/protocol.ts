@@ -40,6 +40,9 @@ export type DeskManifest = {
   tree: string;
   draft: string;
   cu: { screen: boolean; ax: boolean };
+  // Đoạn chat này đang ở Toàn quyền theo chính máy Mac (người dùng bật trên thẻ trong cửa sổ của app). Bản app cũ không
+  // gửi: coi như không.
+  full?: boolean;
 };
 
 export type CallEnvelope = {

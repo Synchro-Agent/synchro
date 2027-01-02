@@ -4,16 +4,19 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { shell } from "electron";
+import { app, shell } from "electron";
 import type { Core } from "../agent/core";
 import { isChatId, isCodeKey, isDraftKey } from "../chatkeys";
 import type { ShellHooks } from "../contracts";
 import { bridgeEn } from "../i18n/bridge";
 import { xcodeApp, type XcodeEnv } from "./env";
+import { Hands } from "./hands";
+import { Live } from "./live";
 import { run } from "./run";
 import { type Action, type Ask, Xcode } from "./service";
+import { Show } from "./show";
 import { Sims } from "./sim";
-import { registerSims } from "./simpanel";
+import { registerSims, type SimParts } from "./simpanel";
 import { simTools } from "./simtools";
 import { fixText } from "./text";
 import { xcodeTools } from "./tools";
@@ -26,8 +29,12 @@ const LOOK_MS = 5000;
 
 const CACHE = path.join(os.homedir(), "Library/Caches/nz.net.synchro.desktop/xcode");
 
+/** synchro-sim: cạnh tệp chạy của app khi đóng gói, native/sim/build khi chạy từ mã nguồn. */
+const simBin = () => (app.isPackaged ? path.join(path.dirname(app.getPath("exe")), "synchro-sim")
+  : path.join(app.getAppPath(), "native/sim/build/synchro-sim"));
+
 /** Xcode của máy và máy giả lập, nối với Terminal và quyền thư mục của cầu nối. */
-export function makeXcode(core: Core, dataDir: string, scripts: string): { x: Xcode; sims: Sims } {
+export function makeXcode(core: Core, dataDir: string, scripts: string): SimParts {
   const x = new Xcode({
     run,
     env: () => core.env(),
@@ -40,11 +47,14 @@ export function makeXcode(core: Core, dataDir: string, scripts: string): { x: Xc
     cache: CACHE,
     halt: () => core.pause.signal(),
     releaseSim: (udid) => sims.release(udid),
+    asStep: (udid, chat, signal, f) => hands.step(udid, chat, "Cài app", { signal, onWait: () => {} }, () => f()),
   });
-  const sims: Sims = new Sims({ x, run, env: () => core.env(), xcode: () => x.now(), cache: CACHE,
+  const hands = new Hands();
+  const live = new Live({ bin: simBin(), xcode: () => x.now() });
+  const sims: Sims = new Sims({ x, run, live, env: () => core.env(), xcode: () => x.now(), cache: CACHE,
     // bundle.mjs chép mã nguồn của trình điều khiển theo đúng đường dẫn này.
     source: path.join(__dirname, "xcode/simdriver"), idb: () => findIdb(core) });
-  return { x, sims };
+  return { x, sims, live, hands };
 }
 // idb là công cụ nguồn mở nhiều người làm app đã cài sẵn. Tìm một lần trong PATH của họ, không tự cài.
 let idb: Promise<string | null> | null = null;
@@ -55,23 +65,34 @@ function findIdb(core: Core) {
 }
 // Xcode 27 thay Simulator.app bằng Device Hub; bản cũ hơn vẫn có Simulator.app.
 async function openViewer(env: XcodeEnv, udid: string) {
-  const app = xcodeApp(env);
-  const sim = path.join(app, "Contents/Developer/Applications/Simulator.app");
+  const xcode = xcodeApp(env);
+  const sim = path.join(xcode, "Contents/Developer/Applications/Simulator.app");
   const args = fs.existsSync(sim) ? [sim, "--args", "-CurrentDeviceUDID", udid]
-    : [path.join(app, "Contents/Applications/DeviceHub.app")];
+    : [path.join(xcode, "Contents/Applications/DeviceHub.app")];
   const r = await run("/usr/bin/open", ["-a", ...args], { timeout: 20_000 });
   if (r.code !== 0) throw new Error(r.err.trim());
 }
 
 /** Đăng ký công cụ, khung và kênh. Trả hàm báo đoạn chat trang vừa mở. */
-export function registerXcode(h: ShellHooks, core: Core, { x, sims }: { x: Xcode; sims: Sims }):
-  (chat: string | null) => void {
+export function registerXcode(h: ShellHooks, core: Core, parts: SimParts): (chat: string | null) => void {
+  const { x, sims, hands } = parts;
   const folders = (chat: string) => core.grants.list(chat).length > 0;
-  for (const t of [...xcodeTools(x, folders), ...simTools(x, sims, folders)]) core.registry.register(t);
-
   let viewed: string | null = null;
+  const show = new Show({
+    viewed: () => viewed,
+    open: (udid) => h.panels.open("simulator", { udid }),
+    choose: (chat, udid) => {
+      if (sims.chosen(chat) === udid) return;
+      sims.choose(chat, udid);
+      h.ipc.send("simulator", "sim:changed", { udid: "" });
+    },
+  });
+  hands.visible = () => h.panels.current() === "simulator";
+  for (const t of [...xcodeTools(x, folders, show), ...simTools(x, sims, folders, hands, show)])
+    core.registry.register(t);
+
   h.panels.register({ id: "simulator", title: h.lang() === "en" ? bridgeEn("Xcode") : "Xcode", icon: "cube",
-    url: "app://local/panels/simulator/index.html", order: 17, when: () => x.has(viewed) });
+    url: "app://local/panels/simulator/index.html", order: 17, width: 480, when: () => x.has(viewed) });
 
   // Đoạn chat đang mở: có dự án hay không quyết định nút của khung. core.emit() báo trạng thái mới cho trang.
   let looked = 0;
@@ -153,7 +174,7 @@ export function registerXcode(h: ShellHooks, core: Core, { x, sims }: { x: Xcode
     const root = core.grants.views(chat).map((g) => g.root).find((r) => j.project.startsWith(r + path.sep)) ?? "";
     h.compose({ text: fixText(j, list, root, h.lang()), files: [], folder: null, send: true, chat });
   });
-  registerSims(h, core, x, sims, key, openViewer);
+  registerSims(h, core, parts, key, openViewer);
   void x.env().then(() => x.prune()).catch((e: Error) => console.warn("[xcode] khởi động:", e.message));
   return view;
 }

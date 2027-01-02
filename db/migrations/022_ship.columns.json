@@ -1,0 +1,12 @@
+[
+  {"table":"apps","column":"kind","def":"TEXT"},
+  {"table":"apps","column":"rev","def":"INTEGER NOT NULL DEFAULT 0"},
+  {"table":"apps","column":"rev_at","def":"INTEGER"},
+  {"table":"apps","column":"entry","def":"TEXT"},
+  {"table":"apps","column":"source","def":"TEXT"},
+  {"table":"apps","column":"draft","def":"TEXT"},
+  {"table":"apps","column":"blocked_at","def":"INTEGER"},
+  {"table":"shares","column":"expires_at","def":"INTEGER"},
+  {"table":"shares","column":"views","def":"INTEGER NOT NULL DEFAULT 0"},
+  {"table":"share_reports","column":"kind","def":"TEXT"}
+]

@@ -54,6 +54,8 @@ try {
   await click("permissions-preset-option-ask");
   const ask = await label();
   await click("permissions-selector-trigger");
+  // Menu vừa đóng mở lại ngay: chờ danh sách hiện rồi mới đọc.
+  await must(`!!document.querySelector('[data-testid^="permissions-preset-option-"]')`, 10000, "menu quyền mở lại");
   const autoId = await t.ev(`[...document.querySelectorAll('[data-testid^="permissions-preset-option-"]')]
     .map((e) => e.dataset.testid).find((x) => /auto/.test(x)) ?? null`);
   ok(!!autoId, "có lựa chọn Tự động để đổi qua lại", autoId);
@@ -119,7 +121,7 @@ try {
   await sleep(2500);
   ok((await label()) === ask, "tải lại trang trước tin đầu tiên vẫn là Hỏi trước", await label());
   // Mở Terminal ở màn phiên mới thì phiên ra đời ngay, trước cả tin đầu tiên.
-  await click("toggle-aux-sidebar");
+  await click("cs-pane-terminal");
   await must(`/^#s=\\d+$/.test(location.hash)`, 15000, "phiên trống");
   await sleep(1500);
   ok((await label()) === ask, "mở Terminal tạo phiên trống: vẫn là Hỏi trước", await label());

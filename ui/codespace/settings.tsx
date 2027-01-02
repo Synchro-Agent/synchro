@@ -1,16 +1,16 @@
 "use client";
 // SPDX-License-Identifier: GPL-3.0-only (phần nối của Levitate với Obsidian Prism, xem ui/codespace/README.md)
 // Các mục cài đặt của riêng Synchro trong hộp thoại Cài đặt gốc của chủ nhà (ui/codespace/settingsdialog.tsx): Phiên,
-// Quyền và an toàn, Trình duyệt, GitHub, Trình soạn mã, Chạy thử. Đây là tính năng thật của Synchro, không thuộc bề mặt
-// Prism, nên nằm ở các mục riêng cạnh mục Giao diện (nơi Prism tự gắn thẻ cài đặt của nó). Chúng được dựng bằng đúng
-// các điều khiển gốc mà style.css của Prism khoác áo trong hộp thoại Cài đặt của chủ nhà (thẻ .agy-card.divide-y, nhóm
-// phân đoạn [data-slot=toggle-group] với nút [data-pressed], ô .agy-field / .agy-textarea), nên Prism vẽ chúng cùng
-// kiểu với trung tâm cài đặt của nó; phần Prism không khoác (khung dòng, công tắc, chip) lấy đúng số đo và biến màu của
-// settings-panel.js trong structure.css. Mỗi dòng đọc / ghi đúng chỗ cũ: /api/code/prefs cho cài đặt ở máy chủ, khóa
-// lưu của trình duyệt cho cài đặt ở máy.
+// Quyền và an toàn, Trình duyệt, Extension, GitHub, Trình soạn mã, Chạy thử (Quyền và Extension: thư mục machine/). Đây
+// là tính năng thật của Synchro, không thuộc bề mặt Prism, nên nằm ở các mục riêng cạnh mục Giao diện (nơi Prism tự gắn
+// thẻ cài đặt của nó). Chúng được dựng bằng đúng các điều khiển gốc mà style.css của Prism khoác áo trong hộp thoại Cài
+// đặt của chủ nhà (settingskit.tsx: thẻ .agy-card.divide-y, nhóm phân đoạn [data-slot=toggle-group] với nút
+// [data-pressed], ô .agy-field / .agy-textarea), nên Prism vẽ chúng cùng kiểu với trung tâm cài đặt của nó; phần Prism
+// không khoác (khung dòng, công tắc, chip) lấy đúng số đo và biến màu của settings-panel.js trong structure.css. Mỗi
+// dòng đọc / ghi đúng chỗ cũ: /api/code/prefs cho cài đặt ở máy chủ, khóa lưu của trình duyệt cho cài đặt ở máy.
 // Không có dòng phông / cỡ chữ của trình soạn (font-customizer của Prism trang trí đúng .monaco-editor .view-lines)
 // và không có dòng gợi ý tin nhắn kế tiếp (trùng Prompt Suggester của Prism): hai việc đó để Prism làm.
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import * as I from "../icons";
 import { tf, tr, trc, trs } from "../i18n";
 import { usePref } from "../store";
@@ -20,28 +20,30 @@ import { MODES, PRESETS } from "../codeconst";
 import { STYLE_LABEL, type CodeStyle } from "../../shared/codestyle";
 import { TVIEW_LABEL } from "../agentui";
 import { fold } from "../listbox";
-import { useRowStarts } from "./fit";
+import { Badge, Card, Choice, Finding, Line, Toggle } from "./settingskit";
+import { ExtTab } from "./machine/exttab";
+import { PermTab } from "./machine/permtab";
 import { useViewPref, type StepsView } from "./viewpref";
-import type { Rules } from "./compose";
+import { RULES0, type Rules } from "./compose";
 
 type Say = (m: string) => void;
-export type SynTab = "sessions" | "perm" | "browser" | "github" | "editor" | "run";
-export const SYN_TABS: SynTab[] = ["sessions", "perm", "browser", "github", "editor", "run"];
+export type SynTab = "sessions" | "perm" | "browser" | "ext" | "github" | "editor" | "run";
+export const SYN_TABS: SynTab[] = ["sessions", "perm", "browser", "ext", "github", "editor", "run"];
 // Tên mục ngắn, trùng chữ ở chỗ khác của Synchro: dịch theo ngữ cảnh của không gian Code.
 export const synTabLabel = (k: SynTab) => ({
   sessions: trc("Phiên", "codeSpace"), perm: trc("Quyền và an toàn", "codeSpace"),
-  browser: trc("Trình duyệt", "codeSpace"), github: trc("GitHub", "codeSpace"),
+  browser: trc("Trình duyệt", "codeSpace"), ext: "Extension", github: trc("GitHub", "codeSpace"),
   editor: trc("Trình soạn mã", "codeSpace"), run: trc("Chạy thử", "codeSpace"),
 })[k];
 const synTabNote = (k: SynTab) => ({
   sessions: tr("Mặc định của phiên mới, đồng bộ và dữ liệu phiên Code."),
   perm: tr("Agent được tự làm gì, và thông tin nào được che trước khi gửi đi."),
-  browser: tr("Trình duyệt của Synchro mà agent dùng ở chat và Code."),
+  browser: tr("Trình duyệt của Synchro mà agent dùng ở chat và Levitate."),
+  ext: tr("Tiện ích Synchro cho Chrome, Edge và Brave: chat và Levitate dùng chung một bản."),
   github: tr("Nhánh và pull request Synchro tạo từ phiên Code."),
   editor: tr("Khung soạn mã cạnh hội thoại."),
   run: tr("Nơi code block chạy khi bạn bấm Chạy thử."),
 })[k];
-const PERM_L: Record<CodePrefs["permMode"], string> = { ask: "Hỏi trước", edits: "Tự sửa tệp", auto: "Tự động" };
 const ARCH_L: [number, string][] = [[0, "Không bao giờ"], [1, "Sau 1 ngày"], [3, "Sau 3 ngày"], [7, "Sau 7 ngày"],
   [30, "Sau 30 ngày"]];
 const cookieL = (k: CodePrefs["cookies"]) => ({
@@ -53,61 +55,6 @@ const RUNNER: Record<string, string> = {
   e2b: "Code chạy trong sandbox đám mây E2B tách biệt, xóa ngay sau khi xong.",
   local: "Chạy giả lập trên máy này, trong sandbox của macOS (không đọc được tệp của bạn).",
 };
-
-// ---- Dòng cài đặt: nhóm có tiêu đề nhỏ trên một thẻ chia vạch, mỗi dòng chữ bên trái (tiêu đề + mô tả) và điều khiển
-// bên phải, xuống dòng khi hẹp như dòng của settings-panel.js; dòng "stacked" luôn đặt điều khiển dưới chữ (dòng có
-// thêm ô nhập). Nhóm gấp / mở được và cả hộp có ô tìm như trung tâm cài đặt của Prism: đang tìm thì mọi
-// mục cùng hiện, chỉ còn dòng khớp, nhóm đang gấp cũng mở ra.
-const Finding = createContext({ q: "", tab: "" });
-function Card({ title, children }: { title: string; children: ReactNode }) {
-  const { q, tab } = useContext(Finding);
-  const [shut, setShut] = usePref<Record<string, boolean>>("codeSetFolds", {});
-  const key = `${tab}/${title}`;
-  const open = !!q || !shut[key];
-  return (
-    <section className="cs-setdlg-group" data-group={title}>
-      <button type="button" className="cs-setdlg-group-t" aria-expanded={open} disabled={!!q}
-        onClick={() => setShut({ ...shut, [key]: open })}>
-        <span>{q ? `${synTabLabel(tab as SynTab)} · ${title}` : title}</span><I.Chevron size={14} /></button>
-      {open && <div className="agy-card divide-y cs-setdlg-card">{children}</div>}
-    </section>
-  );
-}
-function Line({ t, d, children, stacked }: { t: string; d?: ReactNode; children?: ReactNode; stacked?: boolean }) {
-  const { q } = useContext(Finding);
-  if (q && !fold(`${t} ${typeof d === "string" ? d : ""}`).includes(q)) return null;
-  return (
-    <div className="cs-setdlg-row" data-row={t} data-stacked={stacked ? "" : undefined}>
-      <div className="cs-setdlg-row-t">
-        <span data-k="t">{t}</span>
-        {d && <span data-k="d">{d}</span>}
-      </div>
-      {children && <div className="cs-setdlg-ctl">{children}</div>}
-    </div>
-  );
-}
-function Toggle({ on, set, label }: { on: boolean; set: (v: boolean) => void; label: string }) {
-  return <button type="button" role="switch" aria-checked={on} aria-label={label} className="cs-setdlg-switch"
-    data-ui-kind="switch" data-switch-on={on ? "1" : "0"} onClick={() => set(!on)}>
-    <span className="ag-cs-switch-thumb" aria-hidden /></button>;
-}
-function Choice<K extends string>({ value, set, options, label }: {
-  value: K; set: (k: K) => void; options: [K, string][]; label: string;
-}) {
-  const group = useRef<HTMLDivElement>(null);
-  useRowStarts(group);
-  return (
-    <div ref={group} className="cs-setdlg-seg" data-slot="toggle-group" role="radiogroup" aria-label={label}>
-      {options.map(([k, l]) => (
-        <button key={k} type="button" role="radio" aria-checked={value === k} data-value={k}
-          data-pressed={value === k ? "" : undefined} onClick={() => value !== k && set(k)}>{l}</button>
-      ))}
-    </div>
-  );
-}
-const Badge = ({ ok, children }: { ok?: boolean; children: ReactNode }) => (
-  <span className="cs-setdlg-badge" data-ok={ok ? "" : undefined}>{children}</span>
-);
 
 // Danh sách trang được phép / bị chặn cho công cụ trình duyệt (dùng cho cả chat và Levitate).
 function Sites({ cp, save }: { cp: CodePrefs; save: (p: Partial<CodePrefs>) => void }) {
@@ -144,14 +91,14 @@ function SessionsTab({ cp, save, nSessions, onClearAll }: {
   cp: CodePrefs; save: (p: Partial<CodePrefs>) => void; nSessions: number; onClearAll: () => Promise<void>;
 }) {
   const [mode, setMode] = usePref("codeMode", "auto");
-  const [rules, setRules] = usePref<Rules>("codeRules", { preset: "next", custom: "" });
+  const [rules, setRules] = usePref<Rules>("codeRules", RULES0);
   const view = useViewPref();
   const [sure, setSure] = useState(false);
   const [wiping, setWiping] = useState(false);
   return <>
     <Card title={tr("Mặc định")}>
       <Line t={tr("Chế độ mặc định")}
-        d={tr("Chế độ của phiên mới. Plan chỉ lập kế hoạch, Code viết code hoàn chỉnh, Debug truy nguyên nhân lỗi.")}>
+        d={tr("Kế hoạch: chỉ phân tích. Code: viết code hoàn chỉnh. Gỡ lỗi: tìm nguyên nhân lỗi.")}>
         <Choice label={tr("Chế độ mặc định")} value={mode} set={setMode}
           options={MODES.map((m) => [m.k, tr(m.short)] as [string, string])} /></Line>
       <Line stacked t={tr("Luật theo bộ công cụ")}
@@ -215,38 +162,6 @@ function SessionsTab({ cp, save, nSessions, onClearAll }: {
   </>;
 }
 
-function PermTab({ cp, save }: { cp: CodePrefs; save: (p: Partial<CodePrefs>) => void }) {
-  const perms = (Object.keys(PERM_L) as CodePrefs["permMode"][]).filter((k) => k !== "auto" || cp.allowBypass);
-  return <>
-    <Card title={tr("Quyền")}>
-      <Line t={tr("Cho phép chế độ Tự động")}
-        d={trs(
-          "Cho phiên chạy ở chế độ Tự động:",
-          "Synchro sửa tệp và chạy lệnh không hỏi.",
-          "Cần cho việc tự sửa pull request khi bạn vắng mặt.")}>
-        <Toggle label={tr("Cho phép chế độ Tự động")} on={cp.allowBypass} set={(v) => save({ allowBypass: v })} />
-      </Line>
-      <Line t={tr("Quyền mặc định")}
-        d={trs(
-          "Hỏi trước: hỏi trước mỗi lần sửa tệp và mỗi lệnh có thể thay đổi gì đó.",
-          "Tự sửa tệp: sửa thoải mái, hỏi trước các lệnh đó.",
-          "Tự động: không hỏi.",
-          "Đổi riêng cho một phiên ở ô soạn.")}>
-        <Choice label={tr("Quyền mặc định")} value={cp.permMode} set={(k) => save({ permMode: k })}
-          options={perms.map((k) => [k, tr(PERM_L[k])])} /></Line>
-    </Card>
-    <Card title={tr("An toàn và ngữ cảnh")}>
-      <Line t={tr("Che thông tin bí mật")}
-        d={tr("Khóa API, mã truy cập và mật khẩu được che trước khi gửi đi, rồi hiện lại trong code bạn nhận về.")}>
-        <Badge ok>{trc("Luôn bật", "codeSpace")}</Badge></Line>
-      <Line t={tr("Cửa sổ ngữ cảnh")}
-        d={trs(
-          "Tệp đính kèm và lịch sử hội thoại tính vào giới hạn của model bạn chọn.",
-          "Tệp lớn được cắt còn phần liên quan nhất.")} />
-    </Card>
-  </>;
-}
-
 function BrowserTab({ cp, save, say }: { cp: CodePrefs; save: (p: Partial<CodePrefs>) => void; say: Say }) {
   const [wiping, setWiping] = useState(false);
   const [sites, setSites] = useState(false);
@@ -282,7 +197,7 @@ function BrowserTab({ cp, save, say }: { cp: CodePrefs; save: (p: Partial<CodePr
           {wiping ? trc("Đang xóa…", "codeSpace") : trc("Xóa ngay", "codeSpace")}</button></Line>
       <Line t={tr("Hỏi trước khi dùng trang mới")}
         d={trs(
-          "Ở chat và Code, Synchro hỏi trước khi dùng trình duyệt trên trang chưa có trong danh sách được phép.",
+          "Ở chat và Levitate, Synchro hỏi trước khi dùng trình duyệt trên trang chưa có trong danh sách được phép.",
           "Trang bị chặn luôn bị từ chối.",
           "Máy chủ cục bộ của workspace không hỏi.")}>
         <Toggle label={tr("Hỏi trước khi dùng trang mới")} on={cp.siteAsk} set={(v) => save({ siteAsk: v })} />
@@ -368,12 +283,12 @@ export function SynchroTab({ tab, say, nSessions, onClearAll }: {
   const save = async (p: Partial<CodePrefs>) => { const e = await saveCodePrefs(p); if (e) say(e); };
   const [text, setText] = useState("");
   const q = fold(text.trim());
-  const local = (k: SynTab) => k === "editor" || k === "run";
+  const local = (k: SynTab) => k === "editor" || k === "run" || k === "ext";
   const bodyOf = (tab: SynTab) => (!cp && !local(tab) ? <div className="cs-muted" role="status">{tr("Đang tải…")}</div>
     : tab === "sessions" ? <SessionsTab cp={cp!} save={save} nSessions={nSessions} onClearAll={onClearAll} />
-      : tab === "perm" ? <PermTab cp={cp!} save={save} />
+      : tab === "perm" ? <PermTab cp={cp!} save={save} say={say} />
         : tab === "browser" ? <BrowserTab cp={cp!} save={save} say={say} />
-          : tab === "github" ? <GithubTab cp={cp!} save={save} />
+          : tab === "ext" ? <ExtTab say={say} /> : tab === "github" ? <GithubTab cp={cp!} save={save} />
             : tab === "editor" ? <EditorTab /> : <RunTab />);
   return (
     <div className="p-6" data-syn-tab={tab}>
@@ -389,7 +304,7 @@ export function SynchroTab({ tab, say, nSessions, onClearAll }: {
       </div>
       <div className="cs-setdlg-stack">
         {(q ? SYN_TABS : [tab]).map((k) => (
-          <Finding.Provider key={k} value={{ q, tab: k }}>{bodyOf(k)}</Finding.Provider>
+          <Finding.Provider key={k} value={{ q, tab: k, label: synTabLabel(k) }}>{bodyOf(k)}</Finding.Provider>
         ))}
         <div className="cs-setdlg-none" role="status">{tr("Không có cài đặt nào khớp.")}</div>
       </div>

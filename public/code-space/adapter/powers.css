@@ -1,0 +1,284 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* Câu hỏi của model, nhóm Orchestra, các mục Kỹ năng, Brain, Dự án và bảng chọn model của Levitate. */
+
+/* Mức suy luận trong bảng chọn model: hàng tên với công tắc Tự động đứng trên thanh kéo (của Prism hay thanh thường).
+   Prism chèn thanh của nó ngay sau danh sách, nên thứ tự nhìn thấy đặt bằng order. */
+.cs-mpanel>.cs-eff{order:1}
+.cs-mpanel>.ces-ag-section{order:2;flex:none}
+.cs-mpanel>.cs-mfoot{order:3}
+.cs-eff{flex:none;border-top:1px solid var(--border);margin:0 -4px;padding:6px 12px 4px}
+.cs-eff-h{display:flex;align-items:center;gap:8px;min-height:28px}
+.cs-eff-t{font-size:12px;color:var(--muted-foreground)}
+.cs-eff-v{font-size:12px;color:var(--foreground);flex:1;min-width:0;white-space:nowrap;overflow:hidden;
+  text-overflow:ellipsis}
+.cs-mtrig-e{opacity:.7}
+.cs-eff-n{margin:0 0 4px;font-size:12px;line-height:1.4;color:var(--muted-foreground)}
+.cs-eff-sw{position:relative;flex:none;width:30px;height:18px;padding:0;border:1px solid var(--border);
+  border-radius:999px;background:var(--secondary);cursor:pointer;transition:background-color .15s,border-color .15s}
+.cs-eff-sw::after{content:"";position:absolute;inset:-13px -8px}
+.cs-eff-sw i{position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:var(--foreground);
+  opacity:.7;transition:transform .15s cubic-bezier(.2,.7,.3,1)}
+.cs-eff-sw[aria-checked="true"]{background:var(--primary);border-color:var(--primary)}
+.cs-eff-sw[aria-checked="true"] i{transform:translateX(12px);background:var(--primary-foreground);opacity:1}
+.cs-eff-sw:disabled{cursor:default;opacity:.6}
+.cs-eff-sw:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+/* Tên và mức của thanh Prism đã có ở hàng trên; đường kẻ của nó cũng thừa. */
+.cs-mpanel>.ces-ag-section .ces-ag-effort-head,.cs-mpanel>.ces-ag-section>[role="separator"]{display:none}
+.cs-mpanel>.ces-ag-section{touch-action:none;padding:0 8px 6px}
+.cs-eff[data-auto]~.ces-ag-section,.cs-mpanel>.ces-ag-section:has(~.cs-eff[data-auto]){opacity:.5}
+.cs-mpanel>.ces-ag-section:has(~.cs-eff[data-noslide]){display:none}
+.cs-eff-own{position:relative;height:44px;display:flex;align-items:center}
+.cs-eff[data-auto] .cs-eff-own{opacity:.5}
+.cs-eff-own input{appearance:none;-webkit-appearance:none;width:100%;height:44px;margin:0;background:none;cursor:grab;
+  touch-action:none}
+.cs-eff-own input:active{cursor:grabbing}
+.cs-eff-own input::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(90deg,
+  var(--primary) var(--at),var(--border) var(--at))}
+.cs-eff-own input::-moz-range-track{height:4px;border-radius:2px;background:linear-gradient(90deg,
+  var(--primary) var(--at),var(--border) var(--at))}
+.cs-eff-own input::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;margin-top:-7px;
+  border-radius:50%;
+  background:var(--foreground);border:3px solid var(--background,var(--content));box-shadow:0 0 0 1px var(--border)}
+.cs-eff-own input::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:var(--foreground);
+  border:3px solid var(--background,var(--content));box-shadow:0 0 0 1px var(--border)}
+.cs-eff-own input:focus-visible{outline:none}
+.cs-eff-own input:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 3px color-mix(in srgb,var(--primary) 55%,
+  transparent)}
+.cs-eff-dots{position:absolute;left:7px;right:7px;bottom:7px;display:flex;justify-content:space-between;
+  pointer-events:none}
+.cs-eff-dots i{width:3px;height:3px;border-radius:50%;background:var(--muted-foreground);opacity:.6}
+
+/* Câu hỏi của model: cùng khung với thẻ duyệt, mỗi lựa chọn một hàng. */
+.cs-q{outline:none}
+.cs-q .cs-ask-in{gap:10px}
+.cs-q-h{display:flex;align-items:baseline;gap:12px}
+.cs-q-t{flex:1;min-width:0;font-size:14px;line-height:1.45;overflow-wrap:anywhere}
+.cs-q-n{flex:none;font-size:12px;color:var(--muted-foreground);font-variant-numeric:tabular-nums}
+.cs-q-w{margin:-6px 0 0;font-size:12.5px;line-height:1.45;color:var(--muted-foreground)}
+/* Nút tròn thẳng cột với câu hỏi, nền lúc rê thò ra 8px hai bên. Prism thụt riêng các mục chọn (role=radio) thêm 5px,
+   làm ô Ý khác lệch cột: mọi hàng dùng chung một lề. */
+.cs-q-l{display:flex;flex-direction:column;gap:6px;margin:0 -9px}
+html[data-code-space]:not(#_) .cs-q-l>.cs-q-o{padding-inline:8px!important;border-radius:8px!important}
+.cs-q-l>.cs-q-other{border:1px solid transparent}
+.cs-q-o{display:grid;grid-template-columns:16px minmax(0,1fr) auto;align-items:start;gap:10px;width:100%;
+  box-sizing:border-box;padding:8px 6px;border:0;border-radius:8px;background:none;color:inherit;font:inherit;
+  font-size:13px;line-height:1.45;text-align:left;cursor:pointer;transition:background-color .12s}
+.cs-q-o:hover,.cs-q-o:focus-visible{background:var(--secondary)}
+.cs-q-o:focus-visible{outline:2px solid var(--primary);outline-offset:-2px}
+.cs-q-o:disabled{cursor:default;opacity:.6}
+.cs-q-o b{display:block;font-weight:400;color:var(--foreground);overflow-wrap:anywhere}
+.cs-q-o em{display:block;font-style:normal;font-size:12px;color:var(--muted-foreground);overflow-wrap:anywhere}
+.cs-q-m{display:grid;place-items:center;width:14px;height:14px;margin-top:2px;border:1px solid var(--muted-foreground);
+  border-radius:50%;box-sizing:border-box}
+.cs-q-m[data-multi]{border-radius:4px}
+.cs-q-o[aria-checked="true"] .cs-q-m{border-color:var(--primary);background:var(--primary);
+  color:var(--primary-foreground)}
+.cs-q-o[aria-checked="true"] .cs-q-m:not([data-multi])::after{content:"";width:6px;height:6px;border-radius:50%;
+  background:var(--primary-foreground)}
+.cs-q-o kbd{font:inherit;font-size:11px;line-height:18px;min-width:18px;text-align:center;border-radius:5px;
+  color:var(--muted-foreground);opacity:.8}
+@media (pointer:coarse){.cs-q-o kbd{display:none}}
+.cs-q-other{align-items:center;cursor:text}
+.cs-q-other:hover{background:none}
+.cs-q-other:focus-within{background:var(--secondary)}
+.cs-q-other svg{color:var(--muted-foreground)}
+.cs-q-other input{grid-column:2/4;width:100%;min-width:0;padding:0;border:0;outline:none;background:none;color:inherit;
+  font:inherit;font-size:13px}
+.cs-q-other input::placeholder{color:var(--muted-foreground)}
+.cs-q-f{display:flex;align-items:center;gap:6px}
+.cs-q-sp{flex:1}
+.cs-q-b{height:28px;padding:0 12px;border:1px solid var(--border);border-radius:999px;background:none;color:inherit;
+  font:inherit;font-size:13px;line-height:1;cursor:pointer}
+.cs-q-b[data-primary]{background:var(--primary);color:var(--primary-foreground);border-color:transparent}
+.cs-q-b:disabled{opacity:.5;cursor:default}
+.cs-q-b:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.cs-q-done{align-self:flex-start;max-width:100%;font-size:13px;color:var(--muted-foreground)}
+.cs-q-done>button{display:flex;align-items:center;gap:6px;max-width:100%;padding:4px 0;border:0;background:none;
+  color:inherit;font:inherit;text-align:left;cursor:pointer}
+/* Lượt xong thì Prism thêm lề cho nút này: giữ sẵn một lề ở mọi lúc và lùi ra đúng bằng lề, chữ không xê khỏi cột. */
+html[data-code-space]:not(#_) .cs-q-done>button{padding:4px 6px!important;margin:0 -6px!important;
+  max-width:calc(100% + 12px)}
+.cs-q-done>button span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cs-q-done b{font-weight:400;color:var(--foreground)}
+.cs-q-done>button svg{flex:none;transition:transform .15s}
+.cs-q-done>button[aria-expanded="true"] svg{transform:rotate(90deg)}
+.cs-q-done dl{margin:2px 0 4px;padding-left:12px;border-left:1px solid var(--border);display:flex;flex-direction:column;
+  gap:8px}
+.cs-q-done dt{font-size:12.5px}
+.cs-q-done p{margin:0;padding:4px 0;overflow-wrap:anywhere}
+.cs-q-done .cs-ask-d{margin:2px 0 4px;padding:8px 12px;border:1px solid var(--border);border-radius:9px;
+  color:var(--foreground)}
+.cs-q-done dd{margin:2px 0 0;color:var(--foreground);overflow-wrap:anywhere}
+.cs-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media (max-width:640px){
+  .cs-q-o{padding:11px 6px}
+  .cs-q-other input{font-size:16px}
+  .cs-q-b{height:40px;padding-inline:16px}
+}
+
+/* Thẻ connector dùng chung với khung chat, đặt trong khung và nút của Levitate. */
+.cs-app:empty{display:none}
+.cs-app>*{margin:0;padding:12px 14px;border:1px solid var(--border);border-radius:12px;background:var(--card);
+  box-shadow:none;font-size:13px;color:var(--foreground)}
+.cs-app :is(.btn,.btn.dark){height:28px;padding:0 12px;border:1px solid var(--border);border-radius:999px;
+  background:none;
+  color:inherit;font-size:13px;box-shadow:none}
+.cs-app .btn.dark{background:var(--primary);color:var(--primary-foreground);border-color:transparent}
+.cs-app b{font-weight:500}
+.cs-app .ag-ask-h span{color:var(--muted-foreground);font-size:12.5px}
+
+/* Nhóm Orchestra: dải dấu dưới tên việc, rồi các giai đoạn, phần, thành viên, nhật ký khi mở. */
+.cs-wf-m{display:inline-grid;place-items:center;flex:none;width:14px;height:14px;color:var(--muted-foreground)}
+.cs-wf-m[data-c="done"]{color:var(--success,currentColor)}
+.cs-wf-m[data-c="fail"]{color:var(--destructive,#f85149)}
+.cs-wf-m:is([data-c="conflict"],[data-c="hold"]){color:var(--warning,currentColor)}
+.cs-wf-strip{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:0 12px 10px}
+.cs-wf-strip i{display:grid;place-items:center;width:16px;height:16px;font-style:normal}
+.cs-wf-strip b{width:1px;height:10px;background:var(--border)}
+.cs-wf-phase{display:flex;flex-direction:column}
+.cs-wf-ph{display:flex;align-items:center;gap:8px;min-height:30px;padding:0 8px;font-size:13px}
+.cs-wf-ph[aria-current]{color:var(--foreground)}
+.cs-wf-phase:is([data-cell="wait"],[data-cell="skip"])>.cs-wf-ph{color:var(--muted-foreground)}
+.cs-wf-doer{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px}
+.cs-wf-part{display:flex;flex-direction:column;margin-left:14px;padding-left:8px;border-left:1px solid var(--border)}
+.cs-wf-row{display:grid;grid-template-columns:14px minmax(0,1fr) auto auto 12px;align-items:center;gap:2px 8px;
+  width:100%;
+  min-height:32px;padding:4px 8px;border:0;border-radius:8px;background:none;color:inherit;font:inherit;font-size:13px;
+  text-align:left;cursor:pointer}
+.cs-wf-row:disabled{cursor:default;color:inherit}
+.cs-wf-row:not(:disabled):hover{background:color-mix(in srgb,var(--foreground) 6%,transparent)}
+.cs-wf-row:focus-visible,.cs-wf-file-b:focus-visible{outline:2px solid var(--primary);outline-offset:-2px}
+.cs-wf-n{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cs-wf-who,.cs-wf-meta{font-size:12.5px;white-space:nowrap}
+.cs-wf-who{max-width:180px;overflow:hidden;text-overflow:ellipsis}
+.cs-wf-meta{font-variant-numeric:tabular-nums}
+.cs-wf-row>svg:last-child,.cs-wf-file-b>svg:first-child{transition:transform .12s}
+.cs-wf-row[aria-expanded="true"]>svg:last-child,
+  .cs-wf-file-b[aria-expanded="true"]>svg:first-child{transform:rotate(90deg)}
+.cs-wf-sub{padding:0 8px 6px 30px;font-size:12.5px;line-height:1.45;overflow-wrap:anywhere}
+.cs-wf-open{display:flex;flex-direction:column;gap:10px;padding:4px 8px 12px 30px;min-width:0}
+.cs-wf-why{font-size:12.5px;line-height:1.45;overflow-wrap:anywhere}
+.cs-wf-res{display:flex;flex-direction:column;gap:10px;min-width:0;font-size:13px}
+.cs-wf-text{max-height:320px;overflow:auto;overscroll-behavior:contain;font-size:13px}
+.cs-wf-text,.cs-wf-text>div{margin:0;padding:0}
+.cs-wf-text :is(p,ul,ol):first-child{margin-top:0}
+.cs-wf-text :is(p,ul,ol):last-child{margin-bottom:0}
+.cs-wf-files{display:flex;flex-direction:column;border:1px solid var(--border);border-radius:10px;overflow:hidden}
+.cs-wf-file+.cs-wf-file{border-top:1px solid var(--border)}
+.cs-wf-file-h{display:flex;align-items:center;gap:4px;padding-right:4px}
+.cs-wf-file-b{flex:1;display:flex;align-items:center;gap:8px;min-width:0;min-height:32px;padding:0 10px;border:0;
+  background:none;color:inherit;font:inherit;font-size:12.5px;text-align:left;cursor:pointer}
+.cs-wf-path{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--font-mono);
+  font-size:12px}
+.cs-turn .cs-wf-diff{margin:0;max-height:280px;overflow:auto;overscroll-behavior:contain;padding:6px 0;
+  border:0;border-top:1px solid var(--border);border-radius:0;background:none;color:inherit;
+  font-family:var(--font-mono);font-size:12px;line-height:1.55;tab-size:2}
+.cs-wf-diff span{display:block;padding:0 12px;white-space:pre;min-width:max-content}
+.cs-wf-diff [data-k="add"]{background:color-mix(in srgb,#3fb950 14%,transparent)}
+.cs-wf-diff [data-k="del"]{background:color-mix(in srgb,#f85149 14%,transparent)}
+.cs-wf-diff [data-k="at"]{color:var(--muted-foreground)}
+.cs-wf-sec{display:flex;flex-direction:column;gap:2px;margin-top:4px}
+.cs-wf-sec .cs-mgroup-h{padding:6px 8px 2px}
+.cs-wf-note{margin:4px 8px;font-size:12.5px;line-height:1.45}
+@container cs-team (max-width:560px){
+  .cs-wf-row{grid-template-columns:14px minmax(0,1fr) 12px}
+  .cs-wf-row>:first-child{grid-row:1}
+  .cs-wf-who{grid-area:2/2/auto/auto;max-width:none}
+  .cs-wf-meta{grid-area:3/2/auto/auto;white-space:normal}
+  .cs-wf-row>:last-child{grid-area:1/3/auto/auto}
+  .cs-wf-part{margin-left:10px;padding-left:2px}
+}
+@media (max-width:640px){
+  .cs-wf-row,.cs-wf-file-b{min-height:44px}
+}
+
+/* Các mục của Synchro ở thanh bên: cùng nhịp với nút Phiên mới. */
+.cs-nav-i{position:relative;display:flex;align-items:center;gap:8px;width:100%;min-height:30px;padding:4px 8px;border:0;
+  border-radius:9px;background:none;color:var(--secondary-foreground);font:inherit;font-size:13.5px;text-align:left;
+  cursor:pointer}
+.cs-nav-i>svg{flex:none}
+.cs-nav-i>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cs-nav-i:hover{background:var(--secondary);color:var(--foreground)}
+/* Prism xóa nền của mọi mục điều hướng: chỗ đang mở phải nhận ra được như phiên đang chọn. */
+html[data-code-space]:not(#_) .cs-nav-i[aria-current]{
+  background:color-mix(in srgb,var(--foreground) 7%,transparent)!important;color:var(--foreground)!important}
+
+/* Thanh bên của Prism chừa sẵn chỗ đầu hàng; khi nó tắt (hay Prism không chạy) thì dấu của phiên đè lên chữ đầu. */
+.cs-row:has(>:is(.cs-spin,.cs-dot)){padding-left:26px}
+/* Hàng phiên đang chờ người dùng: chữ thay cho tuổi của phiên. */
+.cs-row-age[data-need]{color:var(--foreground)}
+
+/* Một mục mở trong vùng hội thoại. Hội thoại bên dưới giữ nguyên chỗ cuộn nhưng không hiện và không nhận phím. */
+.cs-mainbody{position:relative}
+.cs-mainbody[data-place]>:is(.cs-head,.cs-work,.cs-wsnote){visibility:hidden}
+.cs-place{position:absolute;inset:0;z-index:4;display:flex;flex-direction:column;min-width:0;
+  background:var(--background);
+  outline:none;animation:cs-place-in .16s ease-out}
+@keyframes cs-place-in{from{opacity:0}}
+.cs-place-h{flex:none;display:flex;align-items:center;gap:8px;height:44px;padding:0 10px 0 var(--cs-lead,20px)}
+.cs-place-h h2{margin:0;min-width:0;font-size:13.5px;font-weight:450;overflow:hidden;text-overflow:ellipsis;
+  white-space:nowrap}
+.cs-place-b{flex:1;min-height:0;display:flex;flex-direction:column;container:cs-place / inline-size}
+.cs-place-err{flex:1;display:grid;place-content:center;justify-items:center;gap:12px;padding:24px;
+  color:var(--muted-foreground);font-size:13.5px}
+.cs-place-err p{margin:0}
+.cs-proj-go{display:flex;flex-wrap:wrap;gap:8px}
+
+/* Màu và chữ mà các thành phần của Synchro đọc, lấy từ bảng màu đang dùng của Levitate. Hộp thoại và menu của chúng gắn
+   thẳng vào body nên cùng một bảng đó. Tên biến nào Prism cũng có (--card, --border, --accent…) thì đã là của Prism. */
+.cs-place,body[data-cs-place]>:is(.overlay,.menu,.toast){
+  --bg:var(--background);--border-strong:color-mix(in srgb,var(--foreground) 16%,var(--background));
+  --hover:var(--secondary);--active:color-mix(in srgb,var(--foreground) 11%,var(--background));
+  --text:var(--foreground);--text-2:var(--secondary-foreground);--text-3:var(--muted-foreground);
+  --input:var(--background);
+  --on-accent:var(--primary-foreground);--accent-deep:var(--primary);--brand:var(--foreground);--pill:var(--secondary);
+  --btn-dark:var(--foreground);--btn-dark-text:var(--background);--overlay:var(--scrim);--toggle-on:var(--primary);
+  --ds-bg:var(--background);--ds-plate:var(--card);--ds-plate-a:color-mix(in srgb,var(--card) 80%,transparent);
+  --ds-sunken:var(--secondary);--ds-hover:color-mix(in srgb,var(--foreground) 6%,transparent);
+  --ds-press:color-mix(in srgb,var(--foreground) 11%,transparent);--ds-line:var(--border);
+  --ds-line-2:color-mix(in srgb,var(--foreground) 14%,var(--background));--ds-ink:var(--foreground);
+  --ds-ink-2:var(--secondary-foreground);--ds-muted:var(--secondary-foreground);--ds-faint:var(--muted-foreground);
+  --ds-inv:var(--foreground);--ds-inv-fg:var(--background);--ds-ok:var(--success);--ds-warn:var(--warning);
+  --ds-bad:var(--error,var(--destructive));--ds-info:var(--link);--font-display:var(--font-sans);
+  --bn-bg:var(--background);--bn-text:var(--foreground);--bn-label:var(--foreground);--bn-label-bg:var(--background);
+  --bn-line:var(--border)}
+/* Đầu mục đã mang tên trang: tên lớn trong trang thành thừa. Lề và cỡ theo khung của Levitate. */
+.cs-place-b .ds-page:not(.sy-projpage) .ds-head h1{display:none}
+.cs-place-b .page{padding:8px 0 40px}
+.cs-place-b .cpo-manage{color:var(--link)}
+.cs-place-b .ds-head-t>p{margin:0;font-size:13.5px;color:var(--muted-foreground)}
+.cs-place-arts>.ds-search{margin:0 0 14px;max-width:320px}
+
+/* Thanh trên của Brain cao và thụt như đầu khung hội thoại. */
+@media (min-width:861px){
+  .cs-place-b .bw{--bw-top:44px}
+  .cs-place-b .bw-top{margin-top:0;padding-left:var(--cs-lead,14px);padding-right:10px}
+}
+
+/* Trang con của nút + và chip của thứ đã chọn. */
+.cs-pk-menu{display:flex;flex-direction:column;width:320px;padding:6px;overflow:hidden}
+.cs-pk-h{flex:none;display:flex;align-items:center;gap:4px;padding-bottom:6px}
+.cs-pk-h>input{flex:1;min-width:0;height:30px;padding:0 8px;border:0;background:none;color:inherit;font:inherit;
+  font-size:13px;outline:none}
+.cs-pk-list{flex:0 1 auto;min-height:0;max-height:300px;overflow-y:auto;display:flex;flex-direction:column;gap:1px}
+.cs-pk-row{flex:none;display:flex;align-items:center;gap:6px}
+.cs-pk-row>.cs-chip{flex:none}
+button.cs-pk{display:flex;align-items:center;gap:10px;flex:1;min-width:0;padding:6px 10px}
+.cs-pk-i{flex:none;display:grid;place-items:center;width:20px;color:var(--muted-foreground)}
+.cs-pk-t{flex:1;min-width:0;display:flex;flex-direction:column}
+.cs-pk-t>*{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cs-pk-t>b{font-weight:inherit}
+.cs-pk-t>.cs-muted{font-size:12px;line-height:1.4}
+.cs-pk>svg:last-child{flex:none;color:var(--primary)}
+.cs-pk-bad{display:flex;align-items:center;justify-content:space-between;gap:8px}
+button.cs-pk-all{flex:none;margin-top:6px;color:var(--muted-foreground)}
+.cs-pick>svg{flex:none;color:var(--muted-foreground)}
+
+@media (max-width:860px){
+  /* Prism ấn định 31px cho mọi nút trong khối điều hướng; trên điện thoại hàng phải vừa ngón tay. */
+  html[data-code-space]:not(#_) .cs-nav>:is(.cs-new,.cs-nav-i){height:40px!important;min-height:40px!important}
+  .cs-pk-menu{width:min(320px,calc(100vw - 16px))}
+  .cs-pk-h>input{height:40px;font-size:16px}
+  button.cs-pk{min-height:44px}
+}
+@media (prefers-reduced-motion:reduce){.cs-place{animation:none}}

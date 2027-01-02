@@ -202,7 +202,9 @@ html body .sy-settings .bn-stats b{line-height:24px;color:var(--ds-ink);font-var
 }}
 @media (min-width:861px){@container bwtop (max-width:600px){
   .bw-views button {padding:0 6px}
-  .bw-top-r:has(.bw-failed) .bw-status {display:none}
+  .bw-top-r:has(.bw-failed) .bw-status,.bw-failed>svg {display:none}
+  .bw-top-l {margin-right:-6px}
+  .bw-top-r {margin:0 -6px;gap:5px}
 }}
 .bw-dot {width:6px;height:6px;border-radius:50%;flex:none;background:color-mix(in srgb,#4f9a6a 75%,var(--text-3))
 }

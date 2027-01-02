@@ -1,8 +1,8 @@
 // Preload của view web: chỉ lộ window.synchroDesktop (shared/desktop/webapi.ts) cho đúng trang của máy chủ đã cấu hình.
 // Không có hàm đọc tệp, gõ vào terminal, trả lời thẻ duyệt hay bỏ tạm dừng: những việc đó chỉ làm được ở view cục bộ.
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from "electron";
-import type { ComposeRequest, DeskActivity, DeskCode, DeskGrant, DeskMcpApi, DeskMcpImport, DeskMcpOffer, DeskMcpServer,
-  DeskPermKind, DeskSettings, DeskStatus, DeskTreeResult, DeskUpdate, FolderChip, FolderScan, PanelId,
+import type { ComposeRequest, DeskActivity, DeskCode, DeskGrant, DeskMachine, DeskMcpApi, DeskMcpImport, DeskMcpOffer,
+  DeskMcpServer, DeskPermKind, DeskSettings, DeskStatus, DeskTreeResult, DeskUpdate, FolderChip, FolderScan, PanelId,
   SynchroDesktopWebApi } from "../../../shared/desktop/webapi";
 
 const arg = (k: string): string | undefined => {
@@ -54,6 +54,12 @@ const api: SynchroDesktopWebApi = {
   onStatus: (cb) => listen<[DeskStatus]>("desk:onStatus", cb),
   setView: (v) => {
     call("desk:setView", v).catch((e: unknown) => console.warn("[synchroDesktop] setView:", e));
+  },
+  slot: {
+    set: (s) => {
+      call("desk:slot", s).catch((e: unknown) => console.warn("[synchroDesktop] slot:", e));
+    },
+    onOpen: (cb) => listen<[PanelId]>("desk:onSlotOpen", cb),
   },
   pickFiles: (o) => call("desk:pickFiles", o ?? {}),
   addFolder: (chat) => call<FolderChip | null>("desk:addFolder", { chat }),
@@ -107,6 +113,13 @@ const api: SynchroDesktopWebApi = {
   installUpdate: () => call<void>("desk:update.install"),
   onUpdate: (cb) => listen<[DeskUpdate]>("desk:onUpdate", cb),
   mcp,
+  machine: {
+    state: (chat) => call<DeskMachine>("desk:machine.state", { chat }),
+    onChange: (cb) => listen<[]>("desk:onMachine", cb),
+    lower: (chat) => call<DeskMachine>("desk:machine.lower", { chat }),
+    askFull: (chat) => call<boolean>("desk:machine.ask", { chat }),
+    turnOff: () => call<DeskMachine>("desk:machine.off"),
+  },
 };
 
 if (origin && location.origin === origin) {

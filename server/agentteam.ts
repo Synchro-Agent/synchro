@@ -17,6 +17,7 @@ type Msg = { role: string; content: unknown };
 const SRC_MAX = 24_000;
 const FILE_MAX = 8000;
 const LIST_MAX = 300;
+const SECRET_FILE = /(^|\/)(\.env[^/]*|\.npmrc|\.netrc|id_(rsa|dsa|ecdsa|ed25519)|credentials[^/]*)$|\.(pem|key|p12|pfx)$/i;
 
 /** Đường dẫn trong yêu cầu có trong repo (theo git ls-files hay tên tệp), tối đa 6 tệp. */
 export function namedFiles(ask: string, files: string[]): string[] {
@@ -26,34 +27,58 @@ export function namedFiles(ask: string, files: string[]): string[] {
 }
 
 /**
+ * Đọc nơi phiên đang làm việc, không bao giờ ghi: workspace đám mây (cloudReader) hay thư mục trên máy Mac
+ * (server/desktop/teamreader.ts). Thành viên không có công cụ, nên đây là đường duy nhất mã nguồn tới được họ.
+ */
+export type TeamReader = {
+  /** Trạng thái git và danh sách tệp; null khi chưa đọc được. */
+  list: () => Promise<{ status: string; files: string[] } | null>;
+  /** Phần đầu của một tệp chữ; null khi không có hay không đọc được. */
+  read: (path: string, max: number) => Promise<string | null>;
+  /** git apply --check với bản vá (back: áp ngược). Không chạy được lệnh thì ném lỗi. */
+  apply: (patch: string, back?: boolean) => Promise<{ ok: boolean; err: string }>;
+};
+export function cloudReader(uid: string, d: string): TeamReader {
+  return {
+    list: async () => {
+      const cmd = `git status --short 2>/dev/null | head -50; echo '<<files>>'; git ls-files 2>/dev/null`
+        + ` | head -${LIST_MAX}`;
+      const r = await exec(uid, d, { cmd, timeout: 20 }).catch((e: Error) => {
+        console.warn("[orchestra] chưa đọc được workspace:", e.message);
+        return null;
+      });
+      return r && listing(r.out);
+    },
+    read: async (f, max) => {
+      const r = await exec(uid, d, { cmd: `head -c ${max} -- ${shq(f)}`, timeout: 15 }).catch((e: Error) => {
+        console.warn("[orchestra] chưa đọc được tệp", f, e.message);
+        return null;
+      });
+      return !r || r.code ? null : r.out;
+    },
+    apply: async (patch, back) => {
+      const argv = ["git", "apply", "--check", ...(back ? ["-R"] : []), "--recount", "-"];
+      const r = await exec(uid, d, { argv, stdin: patch, timeout: 30 });
+      return { ok: r.code === 0, err: `${r.err}\n${r.out}` };
+    },
+  };
+}
+/** Đầu ra của "git status --short; echo '<<files>>'; git ls-files". */
+export function listing(out: string) {
+  const [status, list = ""] = out.split("<<files>>");
+  return { status: status.trim(), files: list.split("\n").map((x) => x.trim()).filter(Boolean).slice(0, LIST_MAX) };
+}
+
+/**
  * Bản tóm mã nguồn chỉ đọc cho thành viên: trạng thái git, danh sách tệp, và nội dung các tệp yêu cầu nhắc tới. Lỗi
  * workspace thì trả phần đọc được (thành viên vẫn làm được nhánh phân tích, bản vá lỗi sẽ bị kiểm ra).
  */
-export async function codeContext(uid: string, d: string, ask: string): Promise<string> {
-  const head = await exec(uid, d, {
-    cmd: `git status --short 2>/dev/null | head -50; echo '<<files>>'; git ls-files 2>/dev/null | head -${LIST_MAX}`,
-    timeout: 20,
-  }).catch((e: Error) => {
-    console.warn("[orchestra] chưa đọc được workspace:", e.message);
-    return null;
-  });
+export async function codeContext(r: TeamReader, ask: string): Promise<string> {
+  const head = await r.list();
   if (!head) return "";
-  const [status, list = ""] = head.out.split("<<files>>");
-  const files = list.split("\n").map((x) => x.trim()).filter(Boolean);
-  const parts = [`git status:\n${status.trim() || "(sạch)"}`, `Tệp trong repo:\n${files.join("\n")}`];
-  let room = SRC_MAX - parts.join("\n\n").length;
-  for (const f of namedFiles(ask, files)) {
-    if (room < 500) break;
-    const cmd = `head -c ${Math.min(FILE_MAX, room)} -- ${shq(f)}`;
-    const r = await exec(uid, d, { cmd, timeout: 15 }).catch((e: Error) => {
-      console.warn("[orchestra] chưa đọc được tệp", f, e.message);
-      return null;
-    });
-    if (!r || r.code) continue;
-    const block = `--- ${f} ---\n${r.out}`;
-    parts.push(block);
-    room -= block.length;
-  }
+  const parts = [`git status:\n${head.status || "(sạch)"}`, `Tệp trong repo:\n${head.files.join("\n")}`];
+  const room = SRC_MAX - parts.join("\n\n").length;
+  for (const f of await readPlanFiles(r, namedFiles(ask, head.files), room)) parts.push(`--- ${f.path} ---\n${f.text}`);
   return parts.join("\n\n").slice(0, SRC_MAX);
 }
 
@@ -61,19 +86,16 @@ export async function codeContext(uid: string, d: string, ask: string): Promise<
  * Đọc (chỉ đọc) các tệp trưởng nhóm ghi trong kế hoạch cho từng nhánh, mỗi tệp tới FILE_MAX ký tự, cả lượt tới SRC_MAX.
  * Tệp không có trong repo hay đọc lỗi thì bỏ qua (bản vá không khớp sẽ bị bước kiểm bắt ra).
  */
-export async function readPlanFiles(uid: string, d: string, paths: string[]) {
+export async function readPlanFiles(r: TeamReader, paths: string[], room = SRC_MAX) {
   const out: { path: string; text: string }[] = [];
-  let room = SRC_MAX;
   for (const f of paths) {
     if (room < 500) break;
-    const cmd = `head -c ${Math.min(FILE_MAX, room)} -- ${shq(f)}`;
-    const r = await exec(uid, d, { cmd, timeout: 15 }).catch((e: Error) => {
-      console.warn("[orchestra] chưa đọc được tệp của kế hoạch", f, e.message);
-      return null;
-    });
-    if (!r || r.code) continue;
-    out.push({ path: f, text: r.out });
-    room -= r.out.length;
+    // Thành viên là model của hãng khác: tệp giữ mật khẩu, khóa không bao giờ gửi cho họ.
+    if (SECRET_FILE.test(f)) continue;
+    const text = await r.read(f, Math.min(FILE_MAX, room));
+    if (text === null) continue;
+    out.push({ path: f, text });
+    room -= text.length;
   }
   return out;
 }
@@ -85,7 +107,7 @@ export async function readPlanFiles(uid: string, d: string, paths: string[]) {
  * model của gói làm thành viên. sid: phiên Code (cho danh sách việc).
  */
 type CodeTeamIn = {
-  user: UserRow; d: string; model: string; q: RouteInput; messages: Msg[]; rules: string; task?: string;
+  user: UserRow; read: TeamReader; model: string; q: RouteInput; messages: Msg[]; rules: string; task?: string;
   emit: (e: AgentEvent) => void; signal: AbortSignal; mode?: string; web?: boolean; plansOnly?: boolean;
   sid?: string | number;
   /** Người dùng chọn Orchestra ở bộ chọn model: việc có từ một bước nối trở lên thì chia như việc nền (Autopilot). */
@@ -115,27 +137,19 @@ export async function codeTeam(o: CodeTeamIn): Promise<{ messages: Msg[]; team: 
   const team = await orchestraTurn({
     user: o.user, q: o.q, messages: o.messages, name, routed: o.model, lock: o.lock, surface: "code", code,
     // Mã nguồn chỉ đọc khi nhóm thật sự chạy (đã có đội, còn lượt chia trong ngày).
-    src: () => codeContext(o.user.id, o.d, o.q.text), patches, web: o.web, plansOnly: o.plansOnly,
+    src: () => codeContext(o.read, o.q.text), patches, web: o.web, plansOnly: o.plansOnly, eager: o.team,
     rules: o.rules, task: o.task, signal: o.signal, where: o.sid !== undefined ? `code:${o.sid}` : undefined,
     emit: (s) => o.emit({ t: "orch", state: s }),
     // Dòng trạng thái của Code đọc giai đoạn từ chính bản chụp (ui/codespace/thread.tsx), không thêm bước vào
     // nhật ký agent.
     status: () => undefined,
-    readFiles: patches ? (paths) => readPlanFiles(o.user.id, o.d, paths) : undefined,
-    checkPatches: patches ? (items) => checkPatches(items, async (patch) => {
-      const argv = ["git", "apply", "--check", "--recount", "-"];
-      const r = await exec(o.user.id, o.d, { argv, stdin: patch, timeout: 30 });
-      return { ok: r.code === 0, err: `${r.err}\n${r.out}` };
-    }) : undefined,
+    readFiles: patches ? (paths) => readPlanFiles(o.read, paths) : undefined,
+    checkPatches: patches ? (items) => checkPatches(items, (patch) => o.read.apply(patch)) : undefined,
   });
   if (!team || team === "cancelled") return team;
   return { messages: withTeam(o.messages, team.block) as Msg[], team };
 }
 
 /** Bản vá đã qua bước kiểm mà chưa có trong workspace sau khi trưởng nhóm làm xong (patches.ts missingAfter). */
-export function missingPatches(uid: string, d: string, items: { id: string; diff: string }[]) {
-  return missingAfter(items, async (patch) => {
-    const argv = ["git", "apply", "--check", "-R", "--recount", "-"];
-    return (await exec(uid, d, { argv, stdin: patch, timeout: 30 })).code === 0;
-  });
-}
+export const missingPatches = (r: TeamReader, items: { id: string; diff: string }[]) =>
+  missingAfter(items, async (patch) => (await r.apply(patch, true)).ok);

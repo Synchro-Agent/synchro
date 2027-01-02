@@ -101,6 +101,7 @@ export function createControl(chrome, o = {}) {
       running: new Set(),
       left: null, // bước cuối của các thao tác vừa bị dừng, xong thì thao tác mới mới chạy
       went: "", // địa chỉ làn đang mở: tệp tải từ đúng địa chỉ đó là của làn này
+      far: false, // đang tạm dừng vì người dùng bấm Tạm dừng ở Synchro, không phải trên Chrome
       paused: false, waiters: [], // Tạm dừng: các thao tác đang chờ người dùng bấm Tiếp tục
     };
     lanes.set(L.k, L);
@@ -477,7 +478,8 @@ export function createControl(chrome, o = {}) {
     const tab = Number(L.S.tab) ? await chrome.tabs.get(Number(L.S.tab)).catch(() => null) : null;
     const list = await tabs(L).catch(() => []);
     const cur = tab ? { title: (page?.url && page.title) || tab.title || "", url: page?.url || tab.url || "" } : null;
-    return { t: "status", scope, tab: cur, tabs: list.length, acting: L.S.acting > 0, paused: L.paused };
+    return { t: "status", scope, tab: cur, tabs: list.length, acting: L.S.acting > 0,
+      paused: L.paused, far: L.paused && L.far };
   }
   // Kết nối slot vừa mở: gửi lại trạng thái các làn đang báo về kết nối đó. Không gửi làn của kết nối kia: hai kết nối
   // có thể thuộc hai tài khoản, tên tab của bên này không được sang bên kia.
@@ -493,7 +495,7 @@ export function createControl(chrome, o = {}) {
       v: 2, attached: [...sessions.keys()],
       lanes: [...lanes.values()].map((L) => ({
         id: L.id, acct: L.acct, tab: L.S.tab, hist: L.S.hist ?? [], mine: [...L.mine], via: L.via,
-        paused: L.paused, turns: [...L.turns], halts: [...L.halts],
+        paused: L.paused, far: L.far, turns: [...L.turns], halts: [...L.halts],
       })),
     }), 50);
   }
@@ -510,7 +512,7 @@ export function createControl(chrome, o = {}) {
       if (!S.hist?.length && Array.isArray(x.hist)) S.hist = x.hist.map(String).slice(-20);
       if (!L.via && x.via) L.via = String(x.via);
       for (const t of x.mine ?? []) L.mine.add(Number(t));
-      if (x.paused) L.paused = true;
+      if (x.paused) { L.paused = true; L.far = !!x.far; }
       for (const [turn, at] of x.turns ?? []) L.turns.set(turn, at);
       for (const [turn, at] of x.halts ?? []) L.halts.set(turn, at);
     }
@@ -627,9 +629,9 @@ export function createControl(chrome, o = {}) {
     L.idleT = setTimeout(() => releaseLane(L), L.paused ? PAUSE_MS : IDLE_MS);
   }
   // Tạm dừng / Tiếp tục (dải trong trang, cửa sổ tiện ích): thao tác đang chạy làm nốt, thao tác kế tiếp chờ.
-  function pauseLanes(on, list) {
+  function pauseLanes(on, list, far = false) {
     for (const L of list) {
-      L.paused = !!on;
+      L.paused = !!on; L.far = !!on && far;
       for (const s of sessions.values()) {
         if (s.L !== L) continue;
         const expression = `window.__synOverlay && window.__synOverlay.paused(${L.paused})`;
@@ -647,6 +649,10 @@ export function createControl(chrome, o = {}) {
   // Không ghi làn: mọi làn, kể cả làn chưa có lệnh nào (lệnh đầu tiên của nó cũng phải chờ).
   const pause = (on, laneId) => pauseLanes(on, (laneId ? [laneId] : LANES)
     .flatMap((id) => { const all = ofId(id); return all.length ? all : [makeLane(id, null)]; }));
+  // Nút Tạm dừng ở Synchro, tới qua kết nối via: chỉ việc của tài khoản đó. Người dùng đã tự tạm dừng ngay trên Chrome
+  // thì chỉ họ bấm Tiếp tục ở Chrome mới chạy lại, lệnh từ xa không mở được.
+  const pauseFar = (on, laneId, via) =>
+    pauseLanes(on, pickLanes(laneId, via).filter((L) => (on ? !L.paused : L.paused && L.far)), true);
   // Thao tác bị dừng: báo người chờ ngay, và để bước đang dở là bước cuối.
   function cut(L, run, why, status = STOPPED) {
     run.halt = why;
@@ -800,7 +806,7 @@ export function createControl(chrome, o = {}) {
   });
 
   return {
-    call, stop, pause, release, lost, resend, status, restore,
+    call, stop, pause, pauseFar, release, lost, resend, status, restore,
     report: async (laneId) => { for (const L of pickLanes(laneId)) await report(L); },
     scope: () => scope,
     setScope(v) {

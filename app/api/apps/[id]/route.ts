@@ -27,5 +27,8 @@ export const PATCH = handle(async (req: Request, ctx: Ctx) => {
 export const DELETE = handle(async (req: Request, ctx: Ctx) => {
   sameOrigin(req);
   const { user } = requireUser(req);
-  return removeApp(user.id, (await ctx.params).id) ? Response.json({ ok: true }) : Response.json({ error: "Không tìm thấy ứng dụng của bạn." }, { status: 404 });
+  try {
+    return removeApp(user.id, (await ctx.params).id) ? Response.json({ ok: true })
+      : Response.json({ error: "Không tìm thấy ứng dụng của bạn." }, { status: 404 });
+  } catch (e) { return err(e) ?? (() => { throw e; })(); }
 });

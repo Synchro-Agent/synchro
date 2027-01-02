@@ -1,15 +1,16 @@
-/* Chữ và icon của khung Terminal, Tệp, Thay đổi, Xem trước, Xcode khi nằm cạnh Levitate: giữ nguyên cả khi
-   phông, cỡ, độ đậm hay
-   nét icon của Synchro đổi (kit/space.ts đặt data-space="levitate"). Chỉ có luật về chữ; màu và khoảng cách theo tệp
+/* Chữ và icon của khung Terminal, Tệp, Thay đổi, Dữ liệu, Xem trước, Xcode khi nằm cạnh Levitate: giữ nguyên cả khi
+   phông, cỡ, độ đậm hay nét icon của Synchro đổi (kit/space.ts đặt data-space="levitate"). Chỉ có luật về chữ; màu và khoảng cách theo tệp
    CSS của khung. #levitate không có thật: nó nâng độ ưu tiên lên trên mọi luật theo lớp của khung.
    test/levitate/look.test.ts giữ cho kết quả không trôi. */
+@import "./inpage.css";
 @font-face{font-family:"Be Vietnam Pro";src:url(/kit/levitate/BeVietnamPro-Regular.woff2) format("woff2");
   font-weight:400;font-display:swap}
 @font-face{font-family:"Be Vietnam Pro";src:url(/kit/levitate/BeVietnamPro-Medium.woff2) format("woff2");
   font-weight:500;font-display:swap}
 :is(html[data-space="levitate"],#levitate){
   /* Trả chữ về mặc định của trình duyệt trước: khung chung thêm luật mới thì khung trong Levitate không đổi theo. */
-  :where(:not(svg,svg *,.monaco-editor,.monaco-editor *,.xterm,.xterm *)),:where(::before,::after,::placeholder){
+  /* Khung chỉnh trên trang (.vx) tự lấy phông của nơi chứa, nên để nguyên. */
+  :where(:not(svg,svg *,.monaco-editor,.monaco-editor *,.xterm,.xterm *,.vx,.vx *)),:where(::before,::after,::placeholder){
     font:revert;font-variation-settings:revert;font-feature-settings:revert;letter-spacing:revert;word-spacing:revert;
     line-height:revert;text-transform:revert;text-rendering:revert;-webkit-font-smoothing:revert}
   :where(svg[data-icon]){fill:currentColor;stroke:none;stroke-width:1}
@@ -58,13 +59,28 @@
   .xc-empty b{font-weight:500}
   .xc-tabs button{font:inherit;font-size:var(--fs-2)}
   .dv-more label{font-size:var(--fs-2)}
-  .dv-in{font:inherit;font-size:var(--fs-2)}
+  .dv-in,.pv-in,.dv-pick{font:inherit;font-size:var(--fs-2)}
   textarea.dv-in{line-height:1.5}
+  .dv-face b{font-weight:500}
   .dv-done{font-size:var(--fs-2)}
   .pv-run button{font-size:var(--fs-2)}
   .pv-bad{font-size:var(--fs-2)}
   .pv-errs li{font-size:var(--fs-2)}
   .pv-note{font-size:var(--fs-2)}
+  :is(.pv-row,.pv-none,.pv-vh,.pv-gone,.pv-slides,.pv-seg button){font-size:var(--fs-2)}
+  :is(.pv-row .muted,.pv-slides){font-variant-numeric:tabular-nums}
+  .pv-tag{font-size:var(--fs-1);line-height:18px}
+  .dg{font-size:13px;line-height:18px}
+  .dg b{font-weight:500}
+  .dg :is(input,select,textarea,button){font:inherit}
+  .dg-dim{font-size:12.5px}
+  .dg-foot,.dg-s,.dg .dg-f input,.dg-row dt{font-size:12px}
+  .dg-ty,.dg-n,.dg-c[data-k="null"]{font-size:11px}
+  .dg-k{font-size:10px}
+  .dg-op{font:12px var(--font-mono)}
+  .dg-n,.dg-c{line-height:28px}
+  :is(.dg-foot,.dg-n,.dg-c[data-k="num"]){font-variant-numeric:tabular-nums}
+  :is(.dg-c[data-k="hid"],.dg-hid){letter-spacing:1px}
   .tm-in{font: inherit}
   .tm-hosts .muted{font-size: var(--fs-2)}
   .tm-err{font-size: var(--fs-2)}

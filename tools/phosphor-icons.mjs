@@ -49,9 +49,11 @@ export const NAMES = {
   // Khung của máy Mac trên thanh công cụ (ui/workbar.tsx): hình khác Terminal / Tệp của workspace trên đám mây (Code).
   MacTerminal: "terminal", MacFolder: "folder-user",
   // Trang chủ Speech ở bảng bên (đích biến hình của Grid, như thẻ Trang chủ trong trang Speech); lệnh gạch chéo.
-  Home: "house-simple", Slash: "slash-key",
+  Home: "house-simple", Slash: "slash-key", Cloud: "cloud",
   // Trang đăng nhập, đặt lại mật khẩu, xác minh email.
   Mail: "envelope-simple", EyeOff: "eye-slash", Smile: "smiley", Laptop: "laptop",
+  // Khung máy giả lập của Synchro Desktop: xoay máy, chọn máy, quay màn hình.
+  Rotate: "device-rotate", Phone: "device-mobile", Tablet: "device-tablet", Record: "record",
 };
 
 // Hình Phosphor không có: vẽ cùng kiểu (đường viền dày 16 đơn vị trên lưới 256, đầu tròn) để đứng cạnh các icon khác.

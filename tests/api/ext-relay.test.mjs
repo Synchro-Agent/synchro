@@ -170,6 +170,8 @@ console.log("5. Gỡ trình duyệt, trạng thái");
   w.say({ t: "status", s: "web", acting: true, paused: false, tab: { title: "Web", url: "https://w.com" } });
   d.say({ t: "status", s: "desktop", acting: false, paused: true, tab: { title: "Dk", url: "https://d.com" } });
   const [i, k] = R.info("u").devices;
+  w.say({ t: "status", s: "web", acting: true, paused: true, far: true });
+  ok(R.info("u").devices.some((x) => x.lane.web?.status.far === true), "biết tạm dừng từ Synchro hay từ Chrome");
   ok(i.lane.web.status.tab.title === "Web" && k.lane.desktop.status.paused, "mỗi làn một trạng thái", [i, k]);
   R.kick("u", "dw");
   ok(w.closed === 4001 && !d.closed, "gỡ Web: chỉ kết nối Web đóng (4001)");
@@ -273,6 +275,18 @@ console.log("Hoạt động gần đây");
   ok(!R.info("khác").log.length, "tài khoản khác không thấy");
   R.kick("u", "dw");
   ok(!R.info("u").log.some((x) => x.d === "dw"), "gỡ trình duyệt thì quên luôn thao tác của nó");
+}
+
+console.log("Tạm dừng từ Synchro");
+{
+  const R = createRelay();
+  const n = ext(R, "u", "dn", "web", { lanes: 3 }), o = ext(R, "v", "do", "web", { lanes: 2 });
+  ok((await R.http({ op: "pause", u: "u", s: "desktop" })).ok && n.of("pause")[0]?.s === "desktop",
+    "gửi đúng làn cho tiện ích biết lệnh này", n.got);
+  ok((await R.http({ op: "resume", u: "u", s: "desktop" })).ok && n.of("resume").length === 1, "tiếp tục cũng vậy");
+  ok(!(await R.http({ op: "pause", u: "v", s: "web" })).ok && !o.of("pause").length,
+    "tiện ích bản cũ: nói thật là chưa tạm dừng được");
+  ok(R.info("u").devices[0].holds && !R.info("v").devices[0].holds, "giao diện biết bản nào tạm dừng được");
 }
 
 console.log(`\n${pass} đạt, ${fail} lỗi`);

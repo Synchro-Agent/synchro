@@ -3,7 +3,8 @@
 import { app, BrowserWindow, dialog, Menu, nativeTheme, Notification, safeStorage, session } from "electron";
 import { join } from "node:path";
 import type { ShellHooks } from "../contracts";
-import type { ComposeRequest, DeskSettings, DeskStatus, DeskUpdate, FolderChip } from "../../../shared/desktop/webapi";
+import type { ComposeRequest, DeskPalette, DeskSettings, DeskStatus, DeskUpdate, FolderChip,
+} from "../../../shared/desktop/webapi";
 import { createAgent, trustMinters, type AgentExtra } from "../agent";
 import { keepOnly, rebindRefusal } from "../chatkeys";
 import { initMcpcu, type McpcuExtra } from "../mcpcu";
@@ -12,11 +13,13 @@ import type { ShellState } from "../shellstate";
 import { ApprovalHost } from "./approvalhost";
 import { openedAtLogin, setOpenAtLogin } from "./autolaunch";
 import { LINK_SCHEME, LinkRouter, linkFromArgv } from "./deeplink";
+import { FullAccess } from "./fullaccess";
 import { isGesture, mintGesture } from "./gesture";
 import { Hotkeys, type HotkeyResult } from "./hotkeys";
 import { Ipc } from "./ipc";
 import { LOCAL_PARTITION, registerLocalScheme, serveLocal } from "./localproto";
 import { appMenuTemplate, type MenuActions, type MenuState } from "./menu";
+import { cleanPalette } from "./layout";
 import { isPanelId, PanelRegistry, panelHost } from "./panels";
 import { isPicked, pickFiles, pickFolder } from "./pickers";
 import { PrefStore, validHotkey, type Prefs, type Theme } from "./prefs";
@@ -24,7 +27,7 @@ import { QuickEntry, validCompose } from "./quickentry";
 import { cmdlineRefusal } from "./cmdguard";
 import { chooseServer, sealMatches, type ServerChoice } from "./server";
 import { TrayIcon } from "./tray";
-import { APPROVALS_GAP_MS, ResumeAsk, Throttle, WebPanels } from "./webasks";
+import { APPROVALS_GAP_MS, ResumeAsk, Throttle, WebPanels, slotAsk } from "./webasks";
 import { offerMove } from "./moveapp";
 import { Updater } from "./updater";
 import { distDir, WEB_PARTITION } from "./views";
@@ -37,7 +40,9 @@ app.setName("Synchro");
 
 const CHAT_KEY = /^[\w:-]{1,64}$/;
 // Khung theo đoạn chat đang mở (sự kiện và kênh panel:view).
-const PANEL_VIEWS = ["terminal", "files", "diff", "simulator", "preview"];
+// View của shell nhận trạng thái chung (ngôn ngữ, sáng tối, máy đang nối hay không).
+const SHELL_VIEWS = ["dock", "welcome", "offline", "quickentry", "approval", "fullaccess"];
+const PANEL_VIEWS = ["terminal", "files", "diff", "simulator", "preview", "data"];
 // Đầu khay và mọi khung giữ chữ, icon của Levitate khi nằm cạnh nó (ui/kit/space.ts).
 const SPACE_VIEWS = [...PANEL_VIEWS, "computer", "dock"];
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -102,7 +107,11 @@ class Shell {
   agent!: AgentExtra;
   mcpcu!: McpcuExtra;
   private view: { chat: string | null } = { chat: null };
+  private fullCard: FullAccess | null = null;
   private space: "chat" | "levitate" = "chat";
+  private palette: DeskPalette | null = null;
+  // Phiên Levitate mà trang được đặt khung của app vào (null: trang không phải Levitate, hay chưa mở phiên nào).
+  private slotChat: string | null = null;
   private composeQueue: ComposeRequest[] = [];
   private hk: HotkeyResult = { quick: true, pause: true };
   // Giao diện trang web báo qua setView; chỉ dùng khi Cài đặt → Chung để "Theo trang Synchro".
@@ -125,8 +134,9 @@ class Shell {
       panels: panelHost(this.panels, {
         open: (id, arg) => void this.main.showPanel(id, arg),
         close: (id) => this.main.hidePanel(id),
-        current: () => this.main.panelOpen(),
+        current: () => this.main.panelShown(),
         guest: (id, v, r, gone) => this.main.guest(id, v, r, gone),
+        fill: (id, on) => this.main.fillPanel(id, on),
       }),
       settings: this.settings,
       ipc: this.ipc,
@@ -164,6 +174,7 @@ class Shell {
         panel: this.main.panelOpen(),
         fullscreen: this.main.fullscreen(),
         testServer: !this.server.isDefault,
+        slot: true,
       },
     };
   }
@@ -186,7 +197,7 @@ class Shell {
   /** Báo trạng thái mới cho mọi view của shell, menu, khay và trang web. */
   broadcast(): void {
     const st = this.state();
-    for (const v of ["dock", "welcome", "offline", "quickentry", "approval"]) this.ipc.send(v, "shell:state", st);
+    for (const v of SHELL_VIEWS) this.ipc.send(v, "shell:state", st);
     this.ipc.send("web", "desk:onStatus", this.status());
     this.ipc.sendLocal("shell:look", lang());
     this.refreshMenus();
@@ -361,7 +372,6 @@ class Shell {
 
   registerChannels(): void {
     const ipc = this.ipc;
-    const SHELL_VIEWS = ["dock", "welcome", "offline", "quickentry", "approval"];
     ipc.handle("shell:state", SHELL_VIEWS, () => this.state());
     ipc.handle("shell:panel", ["dock"], (p) => {
       const id = isObj(p) ? p.id : null;
@@ -515,6 +525,23 @@ class Shell {
         this.space = space;
         for (const v of SPACE_VIEWS) ipc.send(v, "panel:space", space);
       }
+      // Trang Levitate gửi kèm bảng màu là trang biết đặt khung của app vào trong nó; trang bản cũ vẫn dùng cột riêng.
+      const palette = space === "levitate" ? cleanPalette(p.palette) : null;
+      if (JSON.stringify(palette) !== JSON.stringify(this.palette)) {
+        this.palette = palette;
+        for (const v of SPACE_VIEWS) ipc.send(v, "panel:palette", palette);
+      }
+      const inPage = !!palette, slotChat = inPage && chat?.startsWith("code-") ? chat : null;
+      if (slotChat !== this.slotChat) this.main.setSlot(null);
+      this.slotChat = slotChat;
+      this.main.setSlotPage(inPage);
+      // Khung trang chat đã mở ở cột riêng: sang Levitate thì nằm luôn trong trang. Khung người dùng tự mở thì để yên.
+      const docked = this.main.panelOpen();
+      if (inPage && docked && this.webPanels.decide(docked, true, docked) === "hide") {
+        this.main.hidePanel(docked);
+        this.main.showPanel(docked);
+      }
+      this.fullCard?.sync();
       if ((p.lang === "vi" || p.lang === "en") && !this.prefs.get().lang) setLang(p.lang);
       // Giao diện có một chủ: Cài đặt → Chung khi người dùng chọn Sáng / Tối ở đó, còn lại theo trang web.
       if (p.theme === "light" || p.theme === "dark" || p.theme === "system") {
@@ -525,6 +552,15 @@ class Shell {
     // Khung vừa mở lần đầu chưa nghe được sự kiện ở trên: tự hỏi đang ở đoạn chat nào.
     ipc.handle("panel:view", PANEL_VIEWS, () => this.view);
     ipc.handle("panel:space", SPACE_VIEWS, () => this.space);
+    ipc.handle("panel:palette", SPACE_VIEWS, () => this.palette);
+    // Trang Levitate chỉ ra chỗ đặt một khung của app. Chỉ khi phiên Levitate đang mở, chỉ khung app đang báo là có.
+    ipc.handle("desk:slot", W, (p) => {
+      if (p === null || p === undefined) return this.main.setSlot(null);
+      const s = slotAsk(p, { chat: this.slotChat, path: this.webPath(),
+        panels: this.panels.list(this.main.panelShown()).map((x) => x.id) });
+      if (!s) console.warn("[shell] từ chối đặt khung vào trang");
+      this.main.setSlot(s);
+    });
     ipc.handleDefault("desk:pickFiles", W, (p) => pickFiles(this.main.win, { images: isObj(p) && p.images === true }));
     ipc.handleDefault("desk:addFolder", W, (p) => this.grantFolder(chatOf(p)));
     ipc.handleDefault("desk:folders", W, (p) => this.agent.grants.list(chatOf(p)));
@@ -614,6 +650,22 @@ class Shell {
       this.approvals.setPending(s.pending);
       this.broadcast();
     });
+    this.fullCard = new FullAccess({
+      ipc: this.ipc,
+      policy: agent.full,
+      path: () => this.webPath(),
+      phase: () => agent.snapshot().phase,
+      visible: () => this.main.isShowingChat(),
+      front: () => !!this.main.win?.isFocused(),
+      showing: () => this.main.currentStep() === "fullaccess",
+      overlay: (on) => {
+        if (on && this.main.currentStep()) return false;
+        this.main.setStep(on ? "fullaccess" : null);
+        return true;
+      },
+    });
+    agent.full.asking(() => !!this.fullCard?.asking());
+    this.agent.onState(() => this.fullCard?.sync());
     this.panels.onChange(() => this.broadcast());
     this.main.onChange(() => {
       this.webPanels.changed(this.main.panelOpen());

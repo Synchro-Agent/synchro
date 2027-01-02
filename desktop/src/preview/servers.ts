@@ -3,7 +3,8 @@
 import path from "node:path";
 import type { Runner } from "../xcode/run";
 
-export type DevServer = { url: string; name: string; dir: string };
+/** root: thư mục đã cấp mà máy chủ đang chạy trong đó. */
+export type DevServer = { url: string; name: string; dir: string; root: string };
 type Proc = { pid: number; name: string; ports: number[] };
 
 /** Đầu ra `lsof -F pcn`: p<pid>, c<tên>, rồi n<địa chỉ:cổng> cho từng ổ cắm. */
@@ -47,7 +48,8 @@ export async function devServers(run: Runner, roots: string[]): Promise<DevServe
     for (const port of p.ports) {
       if (seen.has(port)) continue;
       seen.add(port);
-      list.push({ url: `http://localhost:${port}`, name: p.name, dir: path.relative(path.dirname(root), dir) });
+      list.push({ url: `http://localhost:${port}`, name: p.name, root,
+        dir: path.relative(path.dirname(root), dir) });
     }
   }
   return list.sort((a, b) => a.url.localeCompare(b.url, "en", { numeric: true })).slice(0, 12);

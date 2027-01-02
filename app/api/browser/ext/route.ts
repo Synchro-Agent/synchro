@@ -2,7 +2,8 @@ import {
   AuthError, can, handle, limit, requireUser, sameOrigin, type UserRow,
 } from "../../../../server/authstore";
 import {
-  chromeDenied, extAllowed, extNotify, extOverview, newPairCode, removeDevice, renameDevice, setSurface, surfacePrefs,
+  chromeDenied, extAllowed, extNotify, extOverview, extPause, newPairCode, removeDevice, renameDevice, setSurface,
+  surfacePrefs,
 } from "../../../../server/browserext";
 import { browserDefault, capsState } from "../../../../server/caps";
 import { surfaceOf } from "../../../../server/surface";
@@ -18,6 +19,7 @@ export const dynamic = "force-dynamic";
 // { op: "rename", id, name } đặt tên cho một trình duyệt (trống: về tên tự báo)
 // { op: "stop", surface? } dừng việc Synchro đang làm trên Chrome ("task" là Autopilot). Trang mở từ trước khi có hai
 //   kết nối không ghi surface và chỉ có một nút Dừng chung: dừng mọi nơi
+// { op: "pause" | "resume", surface } tạm dừng / chạy tiếp việc đang làm trên Chrome; ok false là tiện ích bản cũ
 // { op: "prefer", mine } nơi đang gọi có làm mặc định trên Chrome không
 // { op: "off", surface, off } tắt / bật việc dùng Chrome cho đoạn chat ở một nơi
 async function overview(user: UserRow, here: Surface) {
@@ -57,6 +59,10 @@ export const POST = handle(async (req) => {
       return Response.json(await overview(user, here));
     case "stop":
       return Response.json({ ok: await extNotify(user.id, "stop", isLane(b.surface) ? b.surface : undefined) });
+    case "pause":
+    case "resume":
+      if (!isLane(b.surface)) break;
+      return Response.json({ ok: await extPause(user.id, b.surface, b.op === "pause") });
     case "prefer":
       if (typeof b.mine !== "boolean") break;
       setSurface(user.id, here, { mine: b.mine });

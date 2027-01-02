@@ -14,7 +14,7 @@ import {
   currentRun, inboxWaiting, inRun, markEffect, onInbox, progress, registerExec, runSignal, takeInbox,
 } from "./runs";
 import { outsideWork, queueAsk, runPropose, TASK_TOOL, taskOf } from "./tasktools";
-import { holdAgent, noActs } from "./sendlock";
+import { holdAgent, holdConn, noActs } from "./sendlock";
 import { sendRule } from "./tasks";
 import { isBrowserTool } from "./browsertools";
 import { swapNote } from "../shared/codemodels";
@@ -66,6 +66,12 @@ registerExec("agent", async (body, user) => {
       quiet: true, maxSteps: 120, task: task.id,
       extra: [{ def: TASK_TOOL, run: (input) => runPropose(user.id, task, input) }],
       lock: holdAgent(user.id, task, body.sid, perm),
+      lockConn: (call, w) => {
+        const held = holdConn(user.id, task)(call, w);
+        // Ghi trước khi chạy, như các việc tác động ra ngoài khác (dưới).
+        if (!held && w.kind !== "read") markEffect(`${call.connector}: ${call.act}`);
+        return held;
+      },
       onAsk: (a) => { queueAsk(user.id, task, a); answer(user.id, a.id, { ok: false, note: QUEUED }); },
       emit: (e) => {
         if (e.t === "text") said = e.text;

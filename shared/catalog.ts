@@ -12,6 +12,8 @@ export type ModelInfo = {
   key: string; id: string; name: string; blockedUntil?: number; isNew?: boolean; since?: number;
   /** Hãng ra sau danh sách nền của sổ model (server/modelreg.ts regMark), không hết hạn như isNew. */
   late?: boolean;
+  /** Cửa sổ ngữ cảnh hãng báo (token), để Levitate biết còn chỗ cho bao nhiêu tệp. */
+  ctx?: number;
   /**
    * Các mức nỗ lực model này nhận thật, khi khác bộ mức chung của hãng (effortsFor). Rỗng: model không có mức nào để
    * chọn. Máy chủ tính (server/modelslist.ts).

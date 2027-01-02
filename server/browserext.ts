@@ -201,11 +201,13 @@ export async function removeUserDevices(uid: string) {
 
 type Last = { kind: string; label: string; at: number } | null;
 type Tab = { title: string; url: string } | null;
-export type LaneLive = { status: { tab?: Tab; acting?: boolean; paused?: boolean }; last: Last };
+export type LaneLive = { status: { tab?: Tab; acting?: boolean; paused?: boolean; far?: boolean }; last: Last };
 export type ExtLive = {
   id: string; name?: string; browser?: string; version?: string; ext?: string; scope?: "all" | "group"; tab?: Tab;
   tabs?: number; acting?: boolean; paused?: boolean; since: number; seen: number; last?: Last; active: boolean;
   surface?: Surface; lane?: Partial<Record<Lane, LaneLive>>;
+  /** Bản tiện ích này nhận lệnh Tạm dừng từ Synchro. */
+  holds?: boolean;
 };
 // recent: có kết nối vừa rớt trong vài phút qua, thường tự nối lại ngay (dịch vụ workspace bản trước không gửi).
 // log: vài thao tác gần nhất, mới nhất đứng đầu; chỉ nằm trong bộ nhớ của dịch vụ workspace (bản trước không gửi).
@@ -232,7 +234,8 @@ export async function chromeReady(uid: string, paired: boolean, lane: Lane): Pro
 
 export type SurfaceView = {
   paired: boolean; connected: boolean; via: Surface | null; off: boolean; mine: boolean; acting: boolean;
-  paused: boolean; tab: Tab; last: Last;
+  /** far: tạm dừng bằng nút ở Synchro nên tiếp tục được từ đây; không thì chỉ tiếp tục được trên Chrome. */
+  paused: boolean; far: boolean; holds: boolean; tab: Tab; last: Last;
 };
 /**
  * Hai kết nối nhìn từ giao diện. via: kết nối mà đoạn chat ở nơi đó dùng lúc này (của chính nó, hoặc mượn của nơi kia);
@@ -254,7 +257,8 @@ export function surfaceViews(
     return {
       paired: devices.some((d) => d.surface === s), connected, via, off: prefs[s].off,
       mine: devices.length > 0 && (prefs[s].mine ?? mine),
-      acting: !!now?.status.acting, paused: !!now?.status.paused, tab: now?.status.tab ?? null,
+      acting: !!now?.status.acting, paused: !!now?.status.paused,
+      far: !!now?.status.far, holds: live.some((l) => l.holds), tab: now?.status.tab ?? null,
       last: now?.last ?? null,
     };
   };
@@ -297,3 +301,14 @@ export async function extOverview(uid: string, mine = false) {
 export const extNotify = (uid: string, op: "stop" | "release", s?: Lane) => (wsConfigured()
   ? agent("/ext", { u: uid, op, ...(s ? { s } : {}) }, 8_000).then(() => true, () => false)
   : Promise.resolve(false));
+/** Nút Tạm dừng / Tiếp tục ở Synchro cho việc đang làm trên Chrome của người dùng. false: tiện ích chưa nhận được. */
+export async function extPause(uid: string, s: Lane, on: boolean): Promise<boolean> {
+  if (!wsConfigured()) return false;
+  try {
+    const r = await agent("/ext", { u: uid, op: on ? "pause" : "resume", s }, 8_000) as { ok?: boolean };
+    return r.ok === true;
+  } catch (e) {
+    console.warn("[browserext] tạm dừng trên Chrome:", (e as Error).message);
+    return false;
+  }
+}

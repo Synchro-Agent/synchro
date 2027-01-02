@@ -943,7 +943,7 @@ export function studioStep(sys, msgsJson, q, toolNames) {
   if (String(q ?? "").includes("<auto_check>")) return null; // Synchro tự kiểm bộ slide và nhắc sửa: sửa luôn bộ đã viết, không mở thư viện Trình bày làm bộ mới
   // Bản sửa lệch mẫu (#messy) và lời nhắc gửi lại khối hỏng: sửa artifact đang có, không mở thư viện.
   if (/#messy\s*\d+|<patch_failed/.test(String(q ?? ""))) return null;
-  if (/#(rev\s*\d+|badpatch|skillrun|longmd\b)/.test(String(q ?? ""))) return null; // lệnh thử: sửa artifact (SEARCH/REPLACE), chạy script skill, câu dài cho bài đo vẽ lại
+  if (/#(rev\s*\d+|badpatch|skillrun|longmd\b|khoi=)/.test(String(q ?? ""))) return null; // lệnh thử: sửa artifact (SEARCH/REPLACE), chạy script skill, câu dài cho bài đo vẽ lại
   if (/#tool=|#media/.test(String(q ?? "")) || /^(Đoạn chat cần (chưng cất|đặt tên):|Hồ sơ:|Trang cần biên soạn:|Các tên trong bộ não:|Các chủ đề cần xếp bản đồ:|Những điều đã biết về người dùng:|Bản người dùng tự viết:|Các skill cần thẩm định:)/.test(String(q ?? ""))) return null; // ép gọi đúng một công cụ / chỉ mô tả tệp nhận được: không mở thư viện skill trước
   const S = String(sys ?? ""), M = String(msgsJson ?? "");
   const m = /<studio name=\\?"(design|slides|docs)\\?">/.exec(S) ?? /<studio name=\\?"(design|slides|docs)\\?">/.exec(M);

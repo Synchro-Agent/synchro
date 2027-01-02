@@ -107,8 +107,13 @@ export type DevBlock = { lang: string; code: string };
 // onPanel: khung soạn / chạy thử bên cạnh; nơi chưa có khung đó (không gian Levitate trước khi có khung bên phải) thì
 // bỏ trống và code block không hiện nút Chạy / Mở.
 export type DevCtx = {
+  /** Khối ```ask (model hỏi bạn chọn phương án) vẽ bằng thẻ của nơi gọi. */
+  ask?: (code: string, closed: boolean) => React.ReactNode;
   prev?: DevBlock[]; onPanel?: (b: { lang: string; code: string; name: string; run?: boolean }) => void;
-  files?: { name: string; text: string }[]; onAccept?: (name: string, code: string) => void;
+  files?: { name: string; text: string }[];
+  /** Ghi khối này vào tệp; ask: cần người dùng xác nhận ghi đè. */
+  onAccept?: (name: string, code: string, o: { prev?: string; force?: boolean }) =>
+    Promise<{ done: string } | { ask: string } | { error: string }>;
   onExpand?: (name: string, code: string) => void;
 };
 
@@ -148,11 +153,20 @@ function Code({ lang, code, say, dev, idx, closed = true }: { lang: string; code
   const merged = dev ? autoMerge(unredact(raw0), orig) : null;
   const hidden = !!dev && merged === null && hasHidden(raw0);
   code = merged ?? unredact(raw0);
-  const [verdict, setVerdict] = useState<"" | "ok" | "no">("");
+  const [verdict, setVerdict] = useState<"" | "busy" | "ok" | "no">("");
+  const [told, setTold] = useState<{ ask?: string; error?: string; done?: string }>({});
   const name = fp ?? fileNameFor(lang, code);
   const prevAll = (dev?.prev ?? []).filter((p) => p.lang.toLowerCase() === lang.toLowerCase());
   const prev = dev?.prev?.[idx]?.lang.toLowerCase() === lang.toLowerCase() ? dev.prev[idx] : prevAll[prevAll.length - 1];
-  const rows = diff && prev && !verdict ? diffLines(prev.code, code) : null;
+  const rows = diff && prev && (!verdict || verdict === "busy") ? diffLines(prev.code, code) : null;
+  const accept = async (force = false) => {
+    if (!fp) { setTold({ error: "Khối code này không ghi tên tệp nên chưa biết ghi vào đâu." }); return; }
+    setVerdict("busy");
+    const r = await dev?.onAccept?.(name, hidden ? raw0 : code, { prev: prev && unredact(prev.code), force });
+    setTold(r ?? {});
+    setVerdict(r && "done" in r ? "ok" : "");
+    if (r && "done" in r) say(r.done);
+  };
   const add = rows?.filter((r) => r.t === "+").length ?? 0, del = rows?.filter((r) => r.t === "-").length ?? 0;
   // Tô màu cú pháp chỉ khi khối đã đóng (chữ đang chảy giữ đơn sắc, không tô lại mỗi khung hình); chưa tô xong thì như cũ.
   const toks = useHighlight(code, lang, closed && !rows);
@@ -162,6 +176,7 @@ function Code({ lang, code, say, dev, idx, closed = true }: { lang: string; code
     setTimeout(() => URL.revokeObjectURL(url), 500); say(tr("Đã tải") + " " + name);
   };
   const host = useContext(MdHostCtx);
+  const pathTip = host ? trc("Chép đường dẫn", "khối code") : tr("Sao chép đường dẫn");
   const head = (
       <div className={host ? "cb-head border-b" : "cb-head"} data-testid={host ? "code-block-header" : undefined}>
         <span className="cb-name">{dev ? name : lang || "text"}</span>
@@ -177,10 +192,16 @@ function Code({ lang, code, say, dev, idx, closed = true }: { lang: string; code
                 <I.AppWindow size={16} />{tr("Mở")}</button>
             )}
             <button title={tr("Tải về")} aria-label={tr("Tải về")} onClick={download}><I.Download size={16} /></button>
-            <button title={tr("Sao chép đường dẫn")} aria-label={tr("Sao chép đường dẫn")} onClick={() => { void copySay(name, say, tr("Đã sao chép đường dẫn:") + " " + name); }}><I.Connect size={16} /></button>
+            {/* Trong Levitate, Prism đổi mọi nút có chữ "Copy" sang hình chép: nút này gọi tên khác để không thành hai
+                hình giống hệt nhau. */}
+            <button title={pathTip} aria-label={pathTip} onClick={() => {
+              void copySay(name, say, tr("Đã sao chép đường dẫn:") + " " + name); }}><I.Connect size={16} /></button>
           </>}
           <button title={tr(ok ? "Đã chép" : "Sao chép")} onClick={() => {
-            void copySay(code, say, tr("Đã sao chép mã")).then((v) => { setOk(v); setTimeout(() => setOk(false), 1500); });
+            // Nút tự đổi thành "Đã chép"; trong Levitate thông báo chỉ dành cho lúc chép hỏng.
+            const done = tr("Đã sao chép mã");
+            void copySay(code, host ? (m) => { if (m !== done) say(m); } : say, done)
+              .then((v) => { setOk(v); setTimeout(() => setOk(false), 1500); });
           }}><I.M icon={ok ? "Check" : "Copy"} size={16} />{tr(ok ? "Đã chép" : "Sao chép")}</button>
         </div>
       </div>
@@ -188,8 +209,14 @@ function Code({ lang, code, say, dev, idx, closed = true }: { lang: string; code
   const notes = <>
       {merged !== null && <div className="cb-note">{tr("⚡ Đã tự ghép với tệp gốc · 0 token")}</div>}
       {hidden && <div className="cb-note warn">{tr("Một số đoạn code đã được ẩn.")}<button onClick={() => dev?.onExpand?.(name, code)}>{tr("⚡ Bung đoạn code bị ẩn")}</button></div>}
-      {rows && <div className="cb-note"><button className="ok" onClick={() => { setVerdict("ok"); dev?.onAccept?.(name, code); say(tr("Đã chấp nhận thay đổi") + " " + name); }}>{tr("✓ Chấp nhận")}</button><button onClick={() => { setVerdict("no"); setDiff(false); }}>{tr("✕ Từ chối")}</button></div>}
-      {verdict && <div className="cb-note">{tr(verdict === "ok" ? "Đã chấp nhận thay đổi" : "Đã từ chối thay đổi")}</div>}
+      {rows && <div className="cb-note" data-testid="cb-accept">
+        {(told.ask || told.error) && <span role="alert">{tr(told.ask ?? told.error ?? "")}</span>}
+        <button className="ok" disabled={verdict === "busy"} onClick={() => void accept(!!told.ask)}>
+          {told.ask ? trc("Ghi đè", "codeSpace") : tr("✓ Chấp nhận")}</button>
+        <button disabled={verdict === "busy"} onClick={() => { setVerdict("no"); setDiff(false); }}>
+          {tr("✕ Từ chối")}</button></div>}
+      {(verdict === "ok" || verdict === "no") && <div className="cb-note">
+        {verdict === "ok" ? told.done : tr("Đã bỏ bản này, tệp giữ nguyên")}</div>}
   </>;
   const cls = [!dev && codeWraps(lang, code) ? "cb-wrap" : "", toks ? "shiki" : ""].filter(Boolean).join(" ")
     || undefined;
@@ -395,6 +422,7 @@ function BlockView({ b, x }: { b: Block; x: Ctx }): React.ReactNode {
     }
     case "code": {
       const l = b.lang.toLowerCase();
+      if (l === "ask" && x.dev?.ask) return x.dev.ask(b.code, b.closed);
       if (l === "ask" && !x.dev) return <AskCard code={b.code} closed={b.closed} live={!!x.live} />;
       if (x.viz && (l === "chart" || l === "mermaid" || l === "d2" || l === "widget")) return <Visual lang={l} code={b.code} closed={b.closed} say={x.say} />;
       // Câu trả lời đã xong mà còn dấu mở trơ trọi: không vẽ khung code rỗng.

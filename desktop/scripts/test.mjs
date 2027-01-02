@@ -33,10 +33,11 @@ const common = {
   define: { "import.meta.url": "__importMetaUrl" },
   banner: { js: 'const __importMetaUrl = require("node:url").pathToFileURL(__filename).href;' },
 };
-// Tiến trình PtyHost được kiểm thử fork như utilityProcess của app.
+// Tiến trình PtyHost và tiến trình đọc dữ liệu được kiểm thử fork như utilityProcess của app.
 await build({
   ...common,
-  entryPoints: { "ptyhost.process": path.join(root, "src/agent/shell/ptyhost.process.ts") },
+  entryPoints: { "ptyhost.process": path.join(root, "src/agent/shell/ptyhost.process.ts"),
+    "data.process": path.join(root, "src/ship/data.process.ts") },
   outdir: out,
 });
 await build({

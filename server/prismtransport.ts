@@ -491,7 +491,7 @@ class Host {
   private restarts: number[] = [];
   /** Cổng loopback của Omni trong tiến trình daemon (0: chưa chạy). */
   omniPort = 0;
-  constructor(readonly uid: string, readonly acctDir: string, readonly localeHint: string, readonly tree: string,
+  constructor(readonly uid: string, readonly acctDir: string, public localeHint: string, readonly tree: string,
     readonly origin: string, readonly omniKey: string, public daemon: AccountDaemon) {
     this.wire(daemon);
   }
@@ -512,6 +512,8 @@ class Host {
   }
   nextCtx() { return ++this.ctxSeq; }
   liveTabs() { return [...this.targets.values()].filter((t) => !t.closed).length; }
+  /** Có trang đang nối thật: không tính tab vừa đi hay đang tải lại (còn giữ chỗ NAV_GRACE_MS). */
+  hasPage() { return [...this.targets.values()].some((t) => !t.closed && t.doc); }
 
   /** Tin từ tiến trình daemon: phiên CDP mở / gửi lệnh / đóng. */
   private wire(d: AccountDaemon) {
@@ -591,12 +593,37 @@ class Host {
       return;
     }
     this.restarts.push(now);
+    const d = this.replace();
+    try { await d.start(); this.syncTargets(); }
+    catch (e) { console.error("[prism] mở lại daemon hỏng", e); }
+  }
+
+  private replace() {
     const d = new AccountDaemon({ uid: this.uid, acctDir: this.acctDir, tree: this.tree, localeHint: this.localeHint,
       omniBase: omniBase(this.origin, this.omniKey) });
     this.daemon = d;
     this.wire(d);
-    try { await d.start(); this.syncTargets(); }
-    catch (e) { console.error("[prism] mở lại daemon hỏng", e); }
+    return d;
+  }
+
+  // Ngôn ngữ mỗi tài liệu đã báo: nối lại đường truyền với ngôn ngữ cũ không phải là người dùng vừa đổi.
+  private langs = new Map<string, string>();
+  private turning: Promise<void> | null = null;
+  /** Tài liệu doc báo ngôn ngữ của nó. Trang mới mở, hay trang vừa đổi ngôn ngữ, thì daemon theo ngôn ngữ đó: một phần
+   *  chữ của Prism (câu gợi ý của ô soạn, Dock) được dựng sẵn theo ngôn ngữ lúc daemon khởi động. Các trang khác đang
+   *  mở giữ nguyên chỗ, daemon mới vẽ lại chữ cho chúng. */
+  async follow(doc: string, hint: string) {
+    const fresh = this.langs.get(doc) !== hint;
+    this.langs.delete(doc);
+    this.langs.set(doc, hint);
+    if (this.langs.size > 100) this.langs.delete(this.langs.keys().next().value!);
+    while (this.turning) await this.turning;
+    if (!fresh || this.stopped || this.localeHint === hint) return;
+    this.localeHint = hint;
+    const old = this.daemon, d = this.replace();
+    this.turning = old.stop().then(() => d.start()).then(() => this.syncTargets(),
+      (e: unknown) => console.error("[prism] đổi ngôn ngữ daemon hỏng", e)).finally(() => { this.turning = null; });
+    await this.turning;
   }
 
   /** Báo tiến trình daemon danh sách tab (như danh sách trang daemon upstream liệt kê từ cổng gỡ lỗi). */
@@ -691,16 +718,22 @@ async function makeRoom(max: number) {
   await idle.stop().catch((e: unknown) => console.error("[prism] dừng daemon hỏng", e));
 }
 
-/** Thể hiện daemon của tài khoản (tạo khi tab đầu tiên mở). Ngôn ngữ gợi ý và origin chỉ đổi khi chưa tab nào mở. */
+/** Thể hiện daemon của tài khoản (tạo khi tab đầu tiên mở). Không trang nào đang nối thì ngôn ngữ hay origin khác là mở
+ *  thể hiện mới; đang có trang thì giữ thể hiện, chỉ đổi ngôn ngữ theo trang mới nhất (Host.follow). */
 export async function hostFor(o: {
   uid: string; acctDir: string; localeHint?: string; tree?: string; origin?: string; max?: number;
+  /** Tài liệu đang xin nối (không có: không đổi ngôn ngữ của daemon đang phục vụ trang khác). */
+  doc?: string;
 }): Promise<Host> {
   const tree = path.resolve(o.tree ?? PRISM_TREE());
   const localeHint = cleanLocaleHint(o.localeHint), origin = o.origin ?? "";
   const cur = S.hosts.get(o.uid);
   if (cur) {
     const h = await cur.catch(() => null);
-    if (h && !h.daemon.exited && ((h.localeHint === localeHint && h.origin === origin) || h.liveTabs() > 0)) return h;
+    if (h && !h.daemon.exited && ((h.localeHint === localeHint && h.origin === origin) || h.hasPage())) {
+      if (o.doc) await h.follow(o.doc, localeHint);
+      return h;
+    }
     if (h) {
       S.hosts.delete(o.uid);
       await h.stop().catch((e: unknown) => console.error("[prism] dừng daemon hỏng", e));

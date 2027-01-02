@@ -5,23 +5,25 @@
 // diff, câu hỏi duyệt, danh sách việc, thẻ tệp đã đổi, dòng trạng thái lúc đang làm và "Đã làm trong …" khi xong.
 // Kiểu xem của phiên quyết định phần nào hiện: Bình thường ẩn suy nghĩ, Suy nghĩ hiện suy nghĩ, Chi tiết mở sẵn mọi
 // công cụ kèm đầu vào / đầu ra. Prism tự trang trí những gì xuất hiện; ở đây chỉ có dữ liệu của Synchro.
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import * as I from "../icons";
-import type { AskStep, AStep, OnAnswer, ToolStep, TView } from "../agentui";
+import type { AStep, OnAnswer, ToolStep, TView } from "../agentui";
 import { stripPhases } from "../agentui";
 import { Markdown, MdHost, type DevCtx } from "../md";
 import { localizeNote } from "../../shared/agentfold";
-import { ASK_GONE } from "../codesync";
-import { useArgs } from "../argsedit";
-import { cxHead } from "../cxcard";
-import { appName, type CxCard, type CxWrite } from "../../shared/cxactions";
 import { MODES, guessMode } from "../codeconst";
-import { tf, tr, trCx, useLangVer } from "../i18n";
+import { tf, tr, useLangVer } from "../i18n";
 import { useRestStatus } from "../filestate";
 import { sendText } from "../sending";
 import { unredact } from "../devtools";
 import { fmtDur, phasesOf } from "./compose";
 import type { CNode } from "./session";
+import { foldOf } from "./frame/fold";
+import { Steady, useFolded } from "./frame/steady";
+import { LiveFiles, LivePlan, teamPart, TurnLine } from "./frame/turnline";
+import { AppCard, Ask } from "./powers/askcards";
+import { askBlock, QuestionCard } from "./powers/questioncard";
+import { hasCard } from "./powers/questions";
 import { TeamCard, teamStatus } from "./team";
 import { macLabel, macName, MacShots, macText } from "./desk/macsteps";
 import { workFileUri } from "../../shared/workroot";
@@ -135,7 +137,7 @@ function Tools({ ts, live, verbose, sid }: { ts: ToolStep[]; live: boolean; verb
   return (
     // Như khung hội thoại gốc: tool-group-collapsible là nút mở, phần thân là khối ngay sau nó (Prism trang trí
     // cặp đó).
-    <div className="cs-tools-g">
+    <div className="cs-tools-g" data-cs-folds="">
       <button type="button" data-testid="tool-group-collapsible" data-state={open ? "open" : "closed"}
         className="cs-tool-h cs-group-h" aria-expanded={open} onClick={() => setOpen(!open)}>
         {run && <span data-testid="status-loading-spinner" className="cs-spin" aria-hidden />}
@@ -157,7 +159,7 @@ function Think({ text, open: init }: { text: string; open: boolean }) {
   const [open, setOpen] = useState(init);
   useEffect(() => { setOpen(init); }, [init]);
   return (
-    <div className="cs-think" data-testid="cs-think">
+    <div className="cs-think" data-testid="cs-think" data-cs-folds="">
       <button type="button" data-testid="thinking-collapsible-trigger" aria-expanded={open}
         onClick={() => setOpen(!open)}>
         {tr("Suy nghĩ")}
@@ -166,161 +168,6 @@ function Think({ text, open: init }: { text: string; open: boolean }) {
           đứng trần thì không ẩn được. */}
       {open && <div className="cs-think-body" data-notr><div>{text}</div></div>}
     </div>
-  );
-}
-
-const ASK_STATE: Record<string, string> = {
-  ok: "Đã cho phép", always: "Luôn cho phép", chat: "Cho phép trong đoạn chat này", no: "Đã từ chối",
-  gone: "Không còn chờ", typed: "Bạn đã nhắn thêm nên công cụ chưa chạy",
-};
-const ASK_TITLE: Record<string, string> = {
-  site: "Cho Synchro dùng trình duyệt trên trang này?", edit: "Cho Synchro sửa tệp này?",
-  bash: "Cho Synchro chạy lệnh này?", connector: "Cho Synchro dùng công cụ này?",
-};
-/** Tham số của công cụ connector sửa được khi chúng là một đối tượng JSON. */
-const editableArgs = (a: AskStep) => {
-  if (a.kind !== "connector") return false;
-  try {
-    const v: unknown = JSON.parse(a.detail || "{}");
-    return !!v && typeof v === "object" && !Array.isArray(v);
-  } catch {
-    // Chi tiết không phải JSON (công cụ cũ ghi chữ thường): chỉ cho xem, không cho sửa.
-    return false;
-  }
-};
-
-/** Phần riêng khi lời gọi đi qua Composio: tài khoản, tham số chính, các thao tác ghi, phạm vi của quyền sẽ cấp. */
-function CxInfo({ cx }: { cx: CxCard }) {
-  const head = (w: CxWrite) => `${w.name} · ${trCx(w.act)}${w.main ? ` '${w.main}'` : ""}`;
-  return (
-    <div className="cs-ask-cx" data-testid="cs-ask-cx">
-      {cx.writes?.length ? cx.writes.map((w, i) => (
-        <div key={i} className="cs-ask-kv"><span data-notr>{head(w)}</span>
-          {w.account && <span className="cs-muted" data-notr>{w.account}</span>}</div>
-      )) : <>
-        {cx.account && <div className="cs-ask-kv"><span className="cs-muted">{tr("Tài khoản")}</span>
-          <span data-notr>{cx.account}</span></div>}
-        {cx.params?.map(([k, v]) => (
-          <div key={k} className="cs-ask-kv">
-            <span className="cs-muted" data-notr>{k}</span><span data-notr>{v}</span></div>
-        ))}
-      </>}
-      {cx.more ? <div className="cs-muted">{`+${cx.more} ${tr("thao tác khác trong cùng lời gọi")}`}</div> : null}
-      {cx.strict
-        ? <div className="cs-muted">
-          {tr("Việc này chạy lệnh hoặc gọi API tùy ý nên Synchro luôn hỏi trước mỗi lần.")}</div>
-        : cx.apps?.length ? <div className="cs-muted">
-          {tr("Quyền bạn chọn chỉ áp dụng cho thao tác thay đổi dữ liệu trong")}{" "}
-          <span data-notr>{cx.apps.map(appName).join(", ")}</span></div> : null}
-    </div>
-  );
-}
-
-/** Câu hỏi duyệt: cho phép một lần, trong đoạn chat này (connector), luôn cho phép (theo loại), từ chối, hay "Bảo làm
- *  khác…" kèm lời dặn; công cụ connector sửa được tham số trước khi cho phép (kiểm theo schema như máy chủ). Gửi lỗi
- *  thì thẻ mở lại các nút và nói lý do; câu hỏi đã hết hạn thì ghi "Không còn chờ". */
-function Ask({ a, onAnswer }: { a: AskStep; onAnswer?: OnAnswer }) {
-  const [note, setNote] = useState<string | null>(null);
-  const [sending, setSending] = useState(false);
-  const [err, setErr] = useState("");
-  const [gone, setGone] = useState(false);
-  const [edit, setEdit] = useState<string | null>(null);
-  const es = useArgs(edit, a.detail, a.schema);
-  const blocked = !!es && (es.errors.length > 0 || !es.value);
-  const state = gone ? "gone" : a.state;
-  const cx = a.kind === "connector" ? a.cx : undefined;
-  const conn = a.kind === "connector" ? a.conn : undefined;
-  const head = cx ? cxHead(cx) : conn ? `${conn.name} · ${a.title}` : macText(a.title);
-  const go = (ok: boolean, o: { always?: boolean; chat?: boolean; note?: string } = {}) => {
-    if (!onAnswer || sending || (ok && blocked)) return;
-    // Cho phép khi đang sửa và tham số khác bản đầu: gửi tham số đã sửa (máy chủ kiểm tra lại theo schema).
-    const send = ok && es?.changed && es.value ? { ...o, input: es.value } : o;
-    setSending(true); setErr("");
-    Promise.resolve().then(() => onAnswer(a.id, ok, send)).then((e) => {
-      if (!e) return;
-      setSending(false);
-      if (e === ASK_GONE) setGone(true); else setErr(e);
-    }, (e: unknown) => {
-      console.warn("[code-space] gửi câu trả lời duyệt lỗi", e);
-      setSending(false); setErr("Không gửi được câu trả lời.");
-    });
-  };
-  const always = a.kind === "site" ? `${tr("Luôn cho phép")} ${a.host ?? tr("trang này")}`
-    : a.kind === "edit" ? tr("Cho phép mọi lần sửa tệp") : a.kind === "bash" ? tr("Luôn cho phép lệnh này")
-      : tr("Luôn cho phép");
-  const off = sending || !onAnswer;
-  const editable = !!onAnswer && editableArgs(a);
-  const until = conn && a.until
-    ? new Date(a.until).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }).replace(/\s/g, "\u00a0") : "";
-  return (
-    // Prism đặt lại khoảng đệm của thẻ duyệt (thẻ gốc có phần đầu riêng), nên khoảng đệm nằm ở lớp trong. Prism
-    // coi mỗi phần tử interaction-takeover-card là "đang chờ người dùng quyết định" (quầng sáng, linh vật), nên chỉ
-    // thẻ đang chờ mang mốc đó; thẻ đã quyết ở lại trong lượt làm bản ghi với mốc riêng.
-    <div className="cs-ask" data-testid={state === "wait" ? "interaction-takeover-card" : "cs-ask-done"}
-      data-state={state}><div className="cs-ask-in">
-      <div className="cs-ask-t">{tr(ASK_TITLE[a.kind] ?? "")} <span data-notr>{head}</span>
-        {a.edited && state !== "wait" && state !== "no" && <span className="cs-muted"> · {tr("đã sửa tham số")}</span>}
-      </div>
-      {state === "wait" && (cx ? <CxInfo cx={cx} /> : a.about && <div className="cs-muted" data-notr>{a.about}</div>)}
-      {state === "wait" && a.destructive && (
-        <div className="agy-callout cs-ask-warn" role="note"><I.Alert size={14} />
-          <span>{tr("Công cụ này có thể tạo, sửa hoặc xóa dữ liệu trong ứng dụng của bạn.")}</span></div>
-      )}
-      {edit !== null && es && state === "wait" ? (
-        <div className="cs-ask-args">
-          <textarea autoFocus className="agy-textarea cs-ta" data-testid="cs-ask-args" data-notr spellCheck={false}
-            aria-label={tr("Tham số (JSON)")} aria-invalid={es.errors.length > 0} value={edit} disabled={sending}
-            rows={Math.min(16, Math.max(4, edit.split("\n").length + 1))} onChange={(e) => setEdit(e.target.value)} />
-          {es.errors.length ? (
-            <ul className="cs-ask-errs" role="alert">
-              {es.errors.slice(0, 6).map((x, i) => <li key={i} data-notr>{x}</li>)}</ul>
-          ) : (
-            <div className="cs-muted" role="status">{es.changed
-              ? tr("Tham số hợp lệ. Cho phép sẽ chạy công cụ với tham số đã sửa.") : tr("Chưa sửa gì.")}</div>
-          )}
-        </div>
-      ) : a.detail && <pre className="cs-ask-d" data-notr>{a.detail.slice(0, 4000)}</pre>}
-      {state === "wait" && until && (
-        <div className="cs-muted">{tf("Chờ bạn trả lời tới {t}; quá giờ thì công cụ không chạy.", { t: until })}{" "}
-          {tr("Nhắn trong khung chat cũng được: công cụ không chạy và Synchro đọc tin nhắn.")}</div>
-      )}
-      {state !== "wait" ? <div className="cs-ask-s">{tr(ASK_STATE[state] ?? "")}</div> : note !== null ? (
-        <div className="cs-ask-note">
-          <input autoFocus data-testid="ask-question-writein" className="agy-field" value={note}
-            aria-label={tr("Bảo Synchro nên làm thế nào thay vào đó…")}
-            placeholder={tr("Nên làm thế nào?")} onChange={(e) => setNote(e.target.value)}
-            onKeyDown={(e) => { if (e.key === "Enter") go(false, { note }); if (e.key === "Escape") setNote(null); }} />
-          <button type="button" className="cs-chip" data-primary disabled={off} onClick={() => go(false, { note })}>
-            {tr("Gửi")}</button>
-        </div>
-      ) : (
-        <div className="cs-ask-b">
-          <button type="button" data-testid="ask-question-option" disabled={off || blocked} onClick={() => go(true)}>
-            {tr(a.kind !== "connector" ? "Cho phép" : es?.changed ? "Cho phép với tham số đã sửa"
-              : "Cho phép một lần")}</button>
-          {a.kind === "connector" && !cx?.strict && (
-            <button type="button" data-testid="ask-question-option" data-ask="chat" disabled={off || blocked}
-              onClick={() => go(true, { chat: true })}>{tr("Cho phép trong đoạn chat này")}</button>
-          )}
-          {!cx?.strict && !a.once && (
-            <button type="button" data-testid="ask-question-option" data-ask="always" disabled={off || blocked}
-              onClick={() => go(true, { always: true })} data-notr={a.kind === "site" ? true : undefined}>
-              {always}</button>
-          )}
-          {editable && (
-            <button type="button" data-testid="ask-question-option" data-ask="edit" disabled={sending}
-              aria-label={edit === null ? tr("Sửa tham số trước khi cho phép") : undefined}
-              onClick={() => setEdit(edit === null ? a.detail || "{}" : null)}>
-              {edit === null ? tr("Sửa") : tr("Hủy sửa")}</button>
-          )}
-          <button type="button" data-testid="ask-question-option" data-ask="no" disabled={off}
-            onClick={() => go(false)}>{tr("Từ chối")}</button>
-          <button type="button" data-testid="ask-question-option" data-ask="other" disabled={off}
-            onClick={() => setNote("")}>{tr("Bảo làm khác…")}</button>
-        </div>
-      )}
-      {err && <div className="cs-ask-s" role="alert">{tr(err)}</div>}
-    </div></div>
   );
 }
 
@@ -343,7 +190,7 @@ function blocksOf(steps: AStep[], thinking: boolean): Block[] {
   for (const s of steps) {
     if (s.k === "think") { if (thinking) out.push(s); continue; }
     if (s.k !== "tool") { out.push(s); continue; }
-    if (s.name === "update_plan") continue;
+    if (hasCard(s.name)) continue;
     const last = out[out.length - 1];
     if (last?.k === "tools") last.ts.push(s); else out.push({ k: "tools", ts: [s] });
   }
@@ -358,6 +205,7 @@ function Status({ steps, start, tokens, idle }: { steps: AStep[]; start: number;
   let label = tr(idle ?? "Đang suy nghĩ");
   const cur = [...steps].reverse().find((x): x is ToolStep => x.k === "tool" && !x.done);
   if (steps.some((x) => x.k === "ask" && x.state === "wait")) label = tr("Đang chờ bạn duyệt");
+  else if (steps.some((x) => x.k === "question" && x.state === "wait")) label = tr("Đang chờ bạn chọn");
   else if (cur && desc(cur)) label = desc(cur);
   else if (cur) {
     const tail: string[] = [];
@@ -400,51 +248,6 @@ function Phases({ n }: { n: CNode }) {
   );
 }
 
-/** Tệp agent đã sửa trong lượt: gộp theo đường dẫn, mỗi tệp một dòng có số dòng thêm / bớt. Bấm đầu thẻ để gấp danh
- *  sách; nút Xem lại và từng dòng tệp mở khung Tệp ở chế độ so sánh. */
-function Changed({ steps, onReview }: { steps: AStep[]; onReview?: (path: string) => void }) {
-  const [open, setOpen] = useState(true);
-  const files = new Map<string, { add: number; del: number }>();
-  for (const s of steps) if (s.k === "tool" && s.diff) {
-    const f = files.get(s.diff.path) ?? { add: 0, del: 0 };
-    files.set(s.diff.path, { add: f.add + s.diff.add, del: f.del + s.diff.del });
-  }
-  if (!files.size) return null;
-  const sum = [...files.values()].reduce((a, f) => ({ add: a.add + f.add, del: a.del + f.del }), { add: 0, del: 0 });
-  return (
-    <div data-testid="changed-files-card" className="cs-changed">
-      <div data-testid="changed-files-card-header" className="cs-changed-h">
-        <button type="button" className="cs-changed-f" aria-expanded={open} onClick={() => setOpen(!open)}>
-          {tf("{n} tệp đã đổi", { n: files.size })}
-          <span className="cs-add">+{sum.add}</span> <span className="cs-del">−{sum.del}</span>
-          <span className="cs-chev"><I.ChevronR size={13} /></span>
-        </button>
-        {onReview && (
-          <button type="button" data-testid="changed-files-card-review" className="cs-changed-v review-button"
-            onClick={() => onReview([...files.keys()][0])}>{tr("Xem lại")}</button>
-        )}
-      </div>
-      {open && [...files].map(([p, f]) => (
-        <button key={p} type="button" className="cs-changed-row" data-notr disabled={!onReview}
-          onClick={() => onReview?.(p)}><span>{p}</span>
-          <span className="cs-add">+{f.add}</span> <span className="cs-del">−{f.del}</span></button>
-      ))}
-    </div>
-  );
-}
-
-/** Dấu của một việc trong danh sách; việc đang làm mang vòng quay để Prism biết danh sách còn chạy. */
-function planMark(status: string, running: boolean) {
-  if (status === "completed") return <I.Check size={12} />;
-  if (status === "in_progress" && running) {
-    return (
-      <svg data-testid="status-loading-spinner" width="16" height="16" viewBox="0 0 16 16" className="cs-plan-spin">
-        <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeWidth="1.5" strokeDasharray="26 12" /></svg>
-    );
-  }
-  return <I.CircleDashed size={14} />;
-}
-
 /** Dòng chờ của lượt vừa gửi. Còn tệp đang lên thì nói phần trăm của tệp: lúc này model chưa bắt đầu làm. */
 function Waiting({ files }: { files: string[] }) {
   const up = useRestStatus(files);
@@ -457,14 +260,17 @@ function Waiting({ files }: { files: string[] }) {
 
 /** Phần trả lời của agent cho một lượt. ws: chỉ lượt cuối, khi workspace chưa dùng được (thử lại / trả lời không cần
  *  workspace). dev: công cụ của code block (Diff với lượt trước, chấp nhận vào tệp ngữ cảnh, bung đoạn bị ẩn…). */
-export function AgentTurn({ n, live, onAnswer, say, ws, view, thinking, dev, sid, onReview }: {
+export function AgentTurn({ n, live, onAnswer, onAsk, say, ws, view, thinking, dev, sid, onReview }: {
   n: CNode; live: boolean; onAnswer: OnAnswer; say: Say; ws?: { retry: () => void; skip: () => void }; view: TView;
-  thinking: boolean; dev?: DevCtx; sid: number | null; onReview?: (path: string) => void;
+  thinking: boolean; dev?: DevCtx; sid: number | null; onReview?: (path: string, node?: number) => void;
+  /** Lượt cuối, đã xong: trả lời câu hỏi viết trong câu trả lời (lượt không có workspace) bằng tin nhắn kế tiếp. */
+  onAsk?: (text: string) => void;
 }) {
   // Tên bước có đường dẫn xen giữa nên bộ dịch của trang không đổi giúp: đổi ngôn ngữ thì vẽ lại.
-  useLangVer();
+  const lang = useLangVer();
   const steps = useMemo(() => n.steps ?? [], [n.steps]);
   const running = live && !n.done;
+  const codeDev = dev && { ...dev, ask: askBlock(n.id, onAsk) };
   const blocks = useMemo(() => blocksOf(steps, thinking), [steps, thinking]);
   // "Đã làm trong …" của lượt đã xong: như khung hội thoại gốc, kiểu xem Bình thường thu phần công cụ và suy nghĩ
   // vào dòng này (mở ra thì Prism tự mở luôn các nhóm công cụ bên trong); Suy nghĩ và Chi tiết để mở sẵn. Người dùng
@@ -472,11 +278,29 @@ export function AgentTurn({ n, live, onAnswer, say, ws, view, thinking, dev, sid
   const [pick, setPick] = useState<boolean | null>(null);
   useEffect(() => { setPick(null); }, [view]);
   const shut = pick ?? view === "normal";
-  const nSteps = steps.filter((x) => x.k === "tool" && x.name !== "update_plan").length;
-  const worked = !running && n.done && nSteps > 0;
+  // Lượt xong thì gói phần tệp, việc, nhóm vào một dòng (frame/turnline.tsx). Thứ người dùng tự mở lúc đang chạy thì ở
+  // lại mở: họ đang xem nó.
+  const box = useRef<HTMLDivElement>(null);
+  const folded = useFolded(!running, box);
+  // Chữ của phần nhóm được dịch ngay khi tính: từ điển tới sau thì tính lại.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const team = useMemo(() => (folded ? teamPart(n.orch) : null), [folded, n.orch, lang]);
+  const fold = useMemo(() => foldOf({ steps, plan: n.plan, team }), [steps, n.plan, team]);
+  const [open, setOpen] = useState(false);
+  const mine = (what: "line" | "steps") => (e: MouseEvent) => {
+    const b = (e.target as Element).closest("[aria-expanded]");
+    if (folded || b?.getAttribute("aria-expanded") !== "false") return;
+    if (what === "line") setOpen(true); else setPick(false);
+  };
+  const nSteps = steps.filter((x) => x.k === "tool" && !hasCard(x.name)).length;
+  const worked = folded && n.done && nSteps > 0;
   const shutNow = worked && shut;
+  const teamCard = n.orch && <TeamCard s={n.orch} live={running} first={folded} say={say}
+    onReview={onReview && ((p) => onReview(p, n.id))}
+    hold={running && steps.some((x) => (x.k === "ask" || x.k === "question") && x.state === "wait")}
+    onRetry={running ? undefined : onAsk} />;
   const body = (
-    <div className="cs-steps">
+    <div className="cs-steps" onClickCapture={mine("steps")}>
       {blocks.map((b, i) => {
         const last = running && i === blocks.length - 1;
         // "Đã làm trong …" đang thu lại: ẩn công cụ và suy nghĩ, giữ chữ trả lời và câu hỏi duyệt.
@@ -485,7 +309,7 @@ export function AgentTurn({ n, live, onAnswer, say, ws, view, thinking, dev, sid
           return <Tools key={i} ts={b.ts} live={running && (last || b.ts.some((t) => !t.done))}
             verbose={view === "verbose"} sid={sid} />;
         }
-        if (b.k === "text") return <Text key={i} text={b.text} live={last} say={say} dev={dev} />;
+        if (b.k === "text") return <Text key={i} text={b.text} live={last} say={say} dev={codeDev} />;
         if (b.k === "think") {
           return <Think key={i} text={b.text.length < 200 ? tr(b.text) : b.text}
             open={view === "verbose" || (view === "thinking" && last)} />;
@@ -495,14 +319,20 @@ export function AgentTurn({ n, live, onAnswer, say, ws, view, thinking, dev, sid
             <span data-notr>{b.text}</span></div>;
         }
         if (b.k === "ask") return <Ask key={b.id} a={b} onAnswer={running ? onAnswer : undefined} />;
+        if (b.k === "question") {
+          return <QuestionCard key={b.id} {...b} onSend={running
+            ? (a) => onAnswer(b.id, !!a, a ? { answers: a } : {}) : undefined} />;
+        }
+        if (b.k === "app") return <AppCard key={i} s={b} live={running || !!onAsk} />;
         return null;
       })}
     </div>
   );
   return (
-    <div data-testid="agent-response" className="cs-agent" aria-busy={running}>
+    <Steady box={box} mark={`${running} ${folded} ${open} ${shutNow}`}>
+    <div data-testid="agent-response" className="cs-agent" aria-busy={running} ref={box}>
       <Phases n={n} />
-      {n.orch && <TeamCard s={n.orch} live={running} />}
+      {n.orch && !folded && <div data-cs-folds="" onClickCapture={mine("line")}>{teamCard}</div>}
       {worked && (
         <button type="button" data-testid="worked-for-collapsible" className="cs-worked" aria-expanded={!shut}
           onClick={() => setPick(!shut)}>
@@ -512,19 +342,14 @@ export function AgentTurn({ n, live, onAnswer, say, ws, view, thinking, dev, sid
         </button>
       )}
       {steps.length ? body : n.ai ? <Text text={n.ai} live={running} say={say} dev={dev} /> : null}
-      {!!n.plan?.length && (
-        <div data-testid="step-plan" className="cs-plan" id={"cs-plan" + n.id}>
-          {n.plan.map((p, i) => (
-            <div key={i} data-testid="step-plan-item" className="cs-plan-i" data-notr
-              data-status={p.status === "completed" ? "done" : p.status}>
-              {/* Mỗi việc là một ô dấu 16px rồi tới chữ, như danh sách việc của chủ nhà gốc: Prism vẽ dấu xong / đang
-                  làm / chờ vào đúng ô đầu và tô chữ ở phần tử cuối, nên cột chữ thẳng hàng ở mọi trạng thái. */}
-              <span className="cs-plan-m" aria-hidden>{planMark(p.status, running)}</span>
-              <span>{p.content}</span></div>
-          ))}
-        </div>
-      )}
-      <Changed steps={steps} onReview={onReview} />
+      {folded ? (
+        <TurnLine n={n} fold={fold} team={team} open={open} setOpen={setOpen} onReview={onReview} sid={sid}
+          tool={(t) => <Tool t={t} live={false} verbose={false} sid={sid} />}
+          teamCard={teamCard} />
+      ) : <>
+        <LivePlan n={n} open={open} setOpen={setOpen} />
+        <LiveFiles steps={steps} />
+      </>}
       {!running && <MacShots steps={steps} />}
       {running && (steps.length > 0 || !!n.orch) && (
         <Status steps={steps} start={n.time} tokens={n.usage ? n.usage.input + n.usage.output : 0}
@@ -558,5 +383,6 @@ export function AgentTurn({ n, live, onAnswer, say, ws, view, thinking, dev, sid
           <I.Stop size={11} />{tr("Đã dừng · giữ lại phần đã viết")}</div>
       )}
     </div>
+    </Steady>
   );
 }

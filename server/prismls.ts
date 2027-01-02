@@ -18,7 +18,7 @@ import { db, type UserRow } from "./authstore";
 import { getSession, listSessions } from "./codestore";
 import { codeModels } from "./codemodels";
 import { apiModelName, mergedProviders, planModelName, SUB, subCli, subUsage, type PlanWindow } from "./ai/subs";
-import { modelParams } from "./modelreg";
+import { maxContext } from "./modelreg";
 import { forceGate } from "./quotaforce";
 import { usageState } from "./usage";
 import { catalog, shownModels } from "./providers";
@@ -88,19 +88,6 @@ function timing(r: Row): Record<string, string> {
   if (r.ms === null || r.ms < 0) return {};
   if (r.ttft === null || r.ttft > r.ms) return { streamingDuration: dur(r.ms) };
   return { timeToFirstToken: dur(r.ttft), streamingDuration: dur(r.ms - r.ttft) };
-}
-
-/** Cỡ cửa sổ ngữ cảnh mà nhà cung cấp báo cho model (sổ model của Synchro); không biết thì không báo. */
-function maxContext(key: string): number | null {
-  const i = key.indexOf("/");
-  if (i <= 0 || subCli(key)) return null;
-  try {
-    const ctx = modelParams(key.slice(0, i), key.slice(i + 1))?.ctx;
-    return typeof ctx === "number" && ctx > 0 ? ctx : null;
-  } catch (e) {
-    console.warn(`[prism-ls] không đọc được sổ model cho ${key}: ${(e as Error).message}`);
-    return null;
-  }
 }
 
 /**

@@ -128,6 +128,7 @@ const hooks: ShellHooks = {
     open: () => undefined,
     close: () => undefined,
     current: () => null,
+    fill: () => undefined,
     guest: () => undefined,
   },
   settings: { open: (page) => void settings.push(page ?? "") },
@@ -140,6 +141,7 @@ const hooks: ShellHooks = {
         return fn(payload);
       });
     },
+    onPort: () => undefined,
     send: (view, channel, payload) => {
       for (const w of BrowserWindow.getAllWindows()) {
         const v = viewOf(w.webContents.getURL());

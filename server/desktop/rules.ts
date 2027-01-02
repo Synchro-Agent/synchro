@@ -38,8 +38,10 @@ const XCODE = [
   "  xcodebuild. Lỗi trả về theo tệp:dòng:cột: sửa đúng chỗ rồi dựng lại cho tới khi hết lỗi mới báo xong.",
 ];
 const SIM = [
-  "- App chạy trên máy giả lập: tự xem và thử trước khi báo xong bằng sim_screenshot, sim_tap, sim_swipe, sim_type",
-  "  (tọa độ lấy thẳng từ ảnh), thử cả giao diện tối bằng sim_appearance; lỗi lúc chạy đọc ở sim_log.",
+  "- App iOS: dựng xong thì xcode_run để mở trên máy giả lập; người dùng thấy chiếc iPhone sống cạnh đoạn chat và bạn",
+  "  dùng chung máy đó. Thử trước khi báo xong: sim_screenshot (elements=true cho nhãn), sim_tap theo label,",
+  "  sim_swipe, sim_type, cả giao diện tối bằng sim_appearance; lỗi lúc chạy đọc ở sim_log. Người dùng giành",
+  "  máy thì công cụ tự chờ họ trả; báo CHƯA làm thì xem ảnh mới rồi quyết định lại.",
 ];
 const PREVIEW = [
   "- Trang web của dự án: chạy máy chủ dev (shell_run), mở bằng preview_open (http://localhost:…) để người dùng thấy",

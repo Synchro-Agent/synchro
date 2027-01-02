@@ -75,8 +75,10 @@ const CASES = {
     p.s.setPermMode("ask"); await sleep(1600); p.close();
     p = await B.open(p.sid);
     await put(p.sid, 1, { ...old, ctx: [{ id: 1, name: "a.ts", text: "1", size: 1 }] });
-    await sleep(6000);
-    ok(p.s.ctx.length === 1 && (await saved(p.sid)).data.perm.mode === "ask", "phần khác của thiết bị kia vẫn tới");
+    // Trang hỏi máy chủ theo nhịp vài giây; máy bận thì nhịp đó tới muộn.
+    const came = async () => p.s.ctx.length === 1 && (await saved(p.sid)).data.perm.mode === "ask";
+    for (const end = Date.now() + 30_000; Date.now() < end && !(await came());) await sleep(250);
+    ok(await came(), "phần khác của thiết bị kia vẫn tới", [p.s.ctx, (await saved(p.sid)).data.perm]);
     await asksRm(p, name);
   },
   "chọn Hỏi trước lúc mất mạng rồi tải lại trang": async (name) => {

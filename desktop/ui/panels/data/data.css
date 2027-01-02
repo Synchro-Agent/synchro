@@ -1,0 +1,5 @@
+/* Khung Dữ liệu của app: trình xem dùng chung (shared/datagrid) chiếm trọn khung. */
+html,body{height:100%;margin:0;overflow:hidden}
+.da{height:100%}
+.da-say{position:fixed;inset:auto 12px 40px;z-index:9;width:fit-content;max-width:calc(100% - 24px);margin-inline:auto;
+  padding:7px 12px;border-radius:9px;background:var(--text);color:var(--bg);pointer-events:none}

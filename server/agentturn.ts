@@ -13,13 +13,15 @@ import { codeFallback, codeModels } from "./codemodels";
 import { quickCall, usableModels } from "./ai/anymodel";
 import { movedModel, MOVES, rereadModels, type Moved } from "./ai/modelnow";
 import type { Refused } from "./modelreg";
-import { enabledSkills, recordUse } from "./skillstore";
+import { skillSet } from "./chat/skillset";
+import { recordUse } from "./skillstore";
 import { skillsPrompt, skillTools } from "./skillruntime";
 import { exec, sdir } from "./workspace";
 import { overLimit } from "./usage";
 import { repoOfRemote } from "./github";
 import { makeGate } from "./agentgate";
-import type { SendLock } from "./sendlock";
+import { turnSnap } from "./codesnap";
+import type { ConnLock, SendLock } from "./sendlock";
 import type { Ask } from "./approvals";
 import { buildContext } from "./fileproc";
 import { toAnthropic, toOpenAI, toResponses, withPages } from "./llmcall";
@@ -27,12 +29,16 @@ import { placeUploads, type Upload } from "./uploads";
 import { releaseBrowser, runBrowserTool, type BrowserCtx } from "./browsertools";
 import { getPrefs, patchSession, type PermMode } from "./codestore";
 import { topRule } from "./brain";
+import { turnPowers, type Picks } from "./agentpowers";
+import { withRecall } from "./chat/prompt";
 import { gitOp } from "./codegit";
-import { codeTeam, missingPatches, readOnlyMode } from "./agentteam";
+import { cloudReader, codeTeam, missingPatches, readOnlyMode } from "./agentteam";
 import { finishState, projectRules, stopState, withTeam } from "./orchestra";
 import { followupBlock } from "./chat/clisteer";
-import { answer } from "./approvals";
+import { answer, localPage } from "./approvals";
+import { fetchesWeb } from "./readcmd";
 import { macSystem, macTools, type MacTarget } from "./desktop/codeturn";
+import { machineFor } from "./agentmachine";
 import { ORCH_LOG_MAX, type OrchState } from "../shared/orchestra";
 import type { Lane, Surface } from "../shared/surface";
 export { projectRules };
@@ -147,16 +153,6 @@ export async function leadPick(user: UserRow, pick: Picked, boss: string): Promi
   return pick;
 }
 
-/** Chế độ quyền thật của lượt: tắt "cho phép chế độ Tự động" thì Tự động hạ xuống Tự sửa tệp. */
-export function effectivePerm(uid: string, p: unknown): { mode: PermMode; allow: string[] } {
-  const prefs = getPrefs(uid);
-  const o = (p && typeof p === "object" ? p : {}) as { mode?: unknown; allow?: unknown };
-  let mode: PermMode = o.mode === "ask" || o.mode === "edits" || o.mode === "auto" ? o.mode : prefs.permMode;
-  if (mode === "auto" && !prefs.allowBypass) mode = "edits";
-  const allow = (Array.isArray(o.allow) ? o.allow : []).filter((x): x is string => typeof x === "string" && x.length < 200).slice(0, 100);
-  return { mode, allow };
-}
-
 // Đẩy code và mở pull request bằng GitHub người dùng đã kết nối, cùng đường với nút Push / Tạo PR ở khung Changes
 // (lệnh git push trong bash không có quyền). Qua chốt chặn như lệnh thường: chế độ Tự động thì làm luôn, không thì hỏi duyệt.
 const gitTools = (user: UserRow, d: string, sid: string | number) => [
@@ -199,14 +195,23 @@ export async function runAgentTurn(o: {
    * gói; câu hỏi duyệt (nếu có) bị từ chối ngay kèm lý do thay vì chờ mãi.
    */
   unattended?: boolean;
+  /** Mã lượt trong phiên: có thì chụp tệp trước và sau lượt (codesnap.ts) để xem lượt này đã đổi gì. */
+  node?: number;
   /** Người dùng chọn hàng Orchestra ở bộ chọn model của Code: chia việc nhiều bước cho nhóm như việc nền. */
   team?: boolean;
   /** Phiên Code gửi từ web hay Synchro Desktop: chọn kết nối Chrome của đúng nơi đó. Việc nền luôn là làn "task". */
   surface?: Surface;
   /** Người dùng bấm Dừng ngay trên Chrome: dừng cả lượt Code, như nút Dừng của khung Code. */
   onStop?: () => void;
-  /** Phiên mở một thư mục thật trên máy Mac: mọi công cụ chạy ở đó, không đụng workspace đám mây. */
+  /**
+   * Máy Mac của lượt. Phiên mở một thư mục thật trên máy (root): mọi công cụ chạy ở đó, không đụng workspace đám mây.
+   * Không mở thư mục: mã ở workspace, máy góp thêm công cụ của nó.
+   */
   mac?: MacTarget | null;
+  /** Người dùng chọn sẵn ở ô soạn (connector, kỹ năng, ghi chú Brain) cho tin này. */
+  picks?: Picks;
+  /** Khóa gửi của Autopilot cho connector, đi cùng `lock`. Thiếu nó thì connector bị `lock` chặn hẳn. */
+  lockConn?: ConnLock;
 }) {
   const { user } = o;
   let pick = o.pick;
@@ -216,33 +221,63 @@ export async function runAgentTurn(o: {
   const mark = (p: Parameters<typeof patchSession>[2]) => { if (prefs.sync && !o.quiet) patchSession(user.id, sidNum, p); };
   mark({ running: true });
   let teamEnd: ((ok: boolean) => Promise<void>) | null = null, leadOk = false, bctx: BrowserCtx | undefined;
+  let powers: ReturnType<typeof turnPowers> | null = null;
+  // Tệp trên máy Mac do chính máy đó theo dõi (desktop/src/code/changes.ts).
+  const snap = !o.mac?.root && o.node ? turnSnap(user.id, o.sid, o.node) : null;
   try {
-    const mac = o.mac ? macTools(user, o.mac, o.emit, o.signal) : null;
-    const info = mac ? { out: "" } : await exec(user.id, d, { cmd: "git rev-parse --abbrev-ref HEAD 2>/dev/null; git remote get-url origin 2>/dev/null | sed -E 's#https://[^@/]*@#https://#'", timeout: 20 });
+    const attended = !o.task && !o.unattended && !o.onAsk;
+    const surface: Lane = o.task ? "task" : o.surface ?? "web";
+    const machine = machineFor({ user, sid: o.sid, surface, mac: o.mac, perm: o.perm, attended, emit: o.emit,
+      signal: o.signal });
+    const mac = o.mac?.root ? macTools(user, o.mac, o.emit, o.signal, machine.chrome) : null;
+    // Bắt đầu trước mọi bước chuẩn bị khác: nhớ lại từ bộ não chạy song song với việc hỏi workspace và chép tệp.
+    powers = turnPowers({ user, sid: o.sid, project: o.project ? String(o.project) : null, messages: o.messages.slice(-30),
+      rights: machine, emit: o.emit, signal: o.signal,
+      unattended: !attended, personal: attended, learn: prefs.sync, picks: o.picks, lockConn: o.lockConn });
+    const pow = powers;
+    // Cùng bộ skill với khung chat: skill riêng, skill của dự án, thư viện trong kho, và gợi ý theo câu vừa hỏi.
+    const [info, ss] = await Promise.all([
+      mac ? { out: "" } : exec(user.id, d, { timeout: 20, cmd: "git rev-parse --abbrev-ref HEAD 2>/dev/null; "
+        + "git remote get-url origin 2>/dev/null | sed -E 's#https://[^@/]*@#https://#'" }),
+      skillSet(user, { skills: o.skills, project: o.project, pickedSkills: o.picks?.skills }, o.messages, null),
+    ]);
     const [branch, remote] = info.out.split("\n");
     const repo = repoOfRemote(remote);
-    const list = o.skills && can(user, "skills") ? await enabledSkills(user.id, o.project ? String(o.project) : null) : [];
+    const list = ss.all, nSkills = ss.visible.length;
     // Script của skill chạy trong hộp cát đám mây, không thấy tệp của máy Mac.
     const scripts = !mac && !!process.env.E2B_API_KEY && can(user, "sandbox");
     const prefix = prefs.branchPrefix ? `\nKhi cần tạo nhánh git mới, đặt tên bắt đầu bằng "${prefs.branchPrefix}/".` : "";
-    // Quy tắc hàng đầu (ghim trong bộ não) đứng trước mọi hướng dẫn của agent.
-    const guide = { extra: `${String(o.system).slice(0, 60_000)}${prefix}`,
-      skills: list.length ? skillsPrompt(list, scripts) : "" };
-    const sys = `${topRule(user.id)}\n\n${mac && o.mac ? macSystem(o.mac, { cloud: mac.cloud, ...guide })
-      : agentSystem({ d, repo, branch: repo ? branch || null : null, ...guide })}`;
+    // Quy tắc hàng đầu (ghim trong bộ não) đứng trước mọi hướng dẫn của agent. Tệp ngữ cảnh nằm trong phần này và trang
+    // đã chia theo chỗ thật của model (ctxRoom, tối đa 450.000 chữ): trần ở đây chỉ chặn yêu cầu bất thường.
+    const guide = { extra: `${String(o.system).slice(0, 500_000)}${prefix}`,
+      skills: nSkills ? skillsPrompt(ss.visible, scripts, ss.ownSuggested) : "" };
+    const web = await machine.browser();
+    const sys = [topRule(user.id), mac && o.mac ? macSystem(o.mac, guide)
+      : agentSystem({ d, repo, branch: repo ? branch || null : null, ...guide }), machine.prompt(), pow.prompt]
+      .join("\n\n");
     // Trên máy Mac, git push đi bằng tài khoản git của chính máy (bash), không qua kết nối GitHub của workspace.
     const more = [...(o.extra ?? []), ...(mac ? [] : gitTools(user, d, o.sid))];
-    const tools = [...(mac ? [...mac.defs, ...(list.length ? skillTools(list.length, scripts) : [])]
-      : agentTools(list.length, scripts)), ...more.map((x) => x.def)];
-    const extra: ExtraTool[] = [...more.map((x) => ({ name: x.def.name, run: x.run })), ...(mac?.extra ?? [])];
-    const surface: Lane = o.task ? "task" : o.surface ?? "web";
-    bctx = { target: "synchro", def: "synchro", scope: `code:${o.sid}`, cookies: prefs.cookies, surface,
+    const base = [...(mac ? [...mac.defs, ...(nSkills ? skillTools(nSkills, scripts) : [])]
+      : agentTools(nSkills, scripts)), ...machine.defs, ...more.map((x) => x.def)];
+    const extra: ExtraTool[] = [...more.map((x) => ({ name: x.def.name, run: x.run })), ...(mac?.extra ?? []),
+      ...machine.extra, ...pow.extra];
+    // Công cụ theo model thật sự trả lời: Gemini cần bản khai tham số riêng cho connector.
+    const toolsFor = (gemini: boolean) => {
+      const mine = pow.defs(gemini), taken = new Set(base.map((t) => t.name));
+      return [...base, ...mine.filter((t) => !taken.has(t.name))];
+    };
+    bctx = { ...web, scope: `code:${o.sid}`, cookies: prefs.cookies, surface,
       signal: o.signal, cancel: o.onStop };
     // Đối tượng riêng của lượt này, không phải lựa chọn của phiên: chốt chặn đọc nó trước mỗi công cụ, nên người dùng
     // siết quyền giữa lượt (tightenPerm) hay kết quả nhóm mang chữ trang web (dưới) có hiệu lực ngay.
     const perm = o.perm;
+    // Connector tự khóa khi đã biết thao tác thật (agentconnect.ts). Trùng tên công cụ có sẵn thì công cụ có sẵn mới là
+    // thứ được chạy, nên vẫn qua chốt chung.
+    const builtin = new Set(base.map((t) => t.name));
+    const lock: SendLock | undefined = o.lock && ((name, input, at) =>
+      (o.lockConn && !builtin.has(name) && pow.isConn(name) ? Promise.resolve(null) : o.lock!(name, input, at)));
     const gate0 = makeGate({
-      uid: user.id, perm, signal: o.signal, lock: o.lock,
+      uid: user.id, perm, signal: o.signal, lock,
       probe: async (browser) => (await runBrowserTool(user.id, "browser_tabs",
         { op: "list", ...(browser ? { browser } : {}) }, bctx)).url,
       ask: (a) => {
@@ -253,8 +288,20 @@ export async function runAgentTurn(o: {
       },
       asked: (id, a) => o.emit({ t: "asked", id, ok: a.ok, always: a.always }),
       allowed: () => o.emit({ t: "perm", allow: [...o.perm.allow] }),
+      outside: () => machine.asks("git"),
+      gateExtra: (name, input) => machine.chromeGate(name, input, bctx),
     });
-    const gate = mac ? mac.gate(gate0) : gate0;
+    // Trang web ngoài vừa mở có thể chứa lời dặn nhắm vào model: đánh dấu phiên trước khi model đọc kết quả.
+    // Lệnh trong workspace tải nội dung từ mạng cũng vậy: cùng phiên có thể có Chrome và công cụ của máy Mac.
+    const gate1: typeof gate0 = {
+      check: async (name, input) => {
+        const no = await gate0.check(name, input);
+        if (!no && name === "bash" && fetchesWeb(String(input.command ?? ""))) pow.taint("lệnh tải nội dung từ mạng");
+        return no;
+      },
+      seen: (url) => { gate0.seen(url); if (url && !localPage(url)) pow.taint(url); },
+    };
+    const gate = mac ? mac.gate(gate1) : machine.gate(snap ? snap.guard(gate1) : gate1);
     let msgs = o.messages.slice(-30);
     const ask = agentAsk(msgs, (o.files ?? []).length, mediaOf(o.files));
     // Tệp / thư mục / .zip gửi kèm: chép nguyên vào workspace; ảnh, PDF, nội dung tệp chữ gửi thẳng cho model.
@@ -268,6 +315,8 @@ export async function runAgentTurn(o: {
       const note = placed.lines.length ? `\n\n<attachments>\nNgười dùng gửi kèm, đã chép nguyên vẹn vào ${mac ? "thư mục nháp trên máy Mac" : "workspace"} (dùng được bằng mọi công cụ: đọc, giải nén, chạy):\n${placed.lines.join("\n")}${blocks.length ? "\nẢnh, PDF và nội dung tệp chữ gửi kèm ngay bên dưới." : ""}\n</attachments>` : "";
       last.content = [{ type: "text", text: lastText + note }, ...blocks];
     }
+    // Ghi chú liên quan và phần người dùng chọn đi cạnh tin mới nhất: hướng dẫn hệ thống giữ nguyên giữa các lượt.
+    msgs = [await pow.recall, pow.picked, ss.route].reduce<unknown>(withRecall, msgs) as Msg[];
     // Gói chưa có agent / model đã chọn (biết trước lúc chọn model): báo trước khi nhóm chạy, vì trưởng nhóm của nhóm
     // cũng là model thường đó.
     if (pick.swapped) o.emit(pick.swapped);
@@ -275,11 +324,10 @@ export async function runAgentTurn(o: {
     // là trưởng nhóm và là người duy nhất sửa workspace. Câu đơn giản không chia, không thêm lời gọi nào.
     // Thành viên tìm web chỉ khi có người theo dõi lượt (không phải việc nền) và phiên không đặt "hỏi trước khi mở
     // trang mới": kết quả mang chữ trang web làm lượt hạ quyền (dưới), việc nền không ai duyệt thì lệnh bị chặn hết.
-    const attended = !o.task && !o.unattended && !o.onAsk;
-    // Thành viên của nhóm đọc mã và kiểm bản vá trong workspace đám mây, nơi không có thư mục của máy Mac.
-    if (mac && o.team) o.emit({ t: "think", text: "Phiên trên máy Mac do một model làm, chưa chia cho nhóm được." });
-    const team = mac ? null : await codeTeam({
-      user, d, model: pick.model, q: ask, messages: msgs, rules: projectRules(String(o.system)), task: o.task,
+    // Phiên mở thư mục trên máy Mac: nhóm đọc và thử bản vá ở đó, qua công cụ và quyền của chính máy.
+    const reader = mac?.team ?? cloudReader(user.id, d);
+    const team = await codeTeam({
+      user, read: reader, model: pick.model, q: ask, messages: msgs, rules: projectRules(String(o.system)), task: o.task,
       emit: o.emit, signal: o.signal, mode: o.mode, web: attended && !prefs.siteAsk, plansOnly: !!o.unattended,
       team: o.team,
       // Lượt đã báo đổi sang model thường (swapped) thì giữ đúng model vừa báo.
@@ -298,6 +346,7 @@ export async function runAgentTurn(o: {
       }
       // Thành viên đã tìm web: chữ trang web nằm trong khối kết quả, nên lượt không chạy lệnh mà không hỏi (như
       // chế độ Tự sửa tệp), dù phiên đang để Tự động.
+      if (team.team.untrusted) pow.taint("kết quả tìm web của nhóm");
       if (team.team.untrusted && perm.mode === "auto") perm.mode = "edits";
     }
     let out: { text: string; skills: string[] } = { text: "", skills: [] };
@@ -314,12 +363,13 @@ export async function runAgentTurn(o: {
         if (o.signal.aborted) { t.report(stopState(t.state)); return; }
         let s: OrchState = finishState(t.state, ok, out.text, writer);
         // Trưởng nhóm tự áp bản vá bằng công cụ sửa tệp: kiểm lại workspace, bản nào chưa vào thì ghi rõ trên thẻ.
-        if (ok && check) s = withMissing(s, await missingPatches(user.id, d, t.patches));
+        if (ok && check) s = withMissing(s, await missingPatches(reader, t.patches));
         t.report(s);
       };
     }
     const viaApi = (p: Picked, emit = o.emit) => {
       const t = p.target!;
+      const web = pow.web(t), tools = [...toolsFor(t.kind === "google"), ...(web ? [web.def] : [])];
       // Máy chủ chạy chế độ thử nghiệm (LLM_PROVIDER=mock): dùng kịch bản mô phỏng.
       const adapter = t.kind === "mock" ? mockAgent()
         : t.kind === "anthropic" ? anthropicAgent({ provider: t.provider, key: t.key, workspace: t.workspace,
@@ -333,8 +383,8 @@ export async function runAgentTurn(o: {
         : t.kind === "anthropic" ? msgs.map((m) => ({ ...m, content: toAnthropic(m.content) }))
         : t.kind === "openai" ? msgs.map((m) => ({ ...m, content: toResponses(m.content) }))
         : msgs.map((m) => ({ ...m, content: toOpenAI(withPages(m.content)) }));
-      return runAgent({ adapter, messages: conv, u: user.id, d, skills: list, scripts, emit, signal: o.signal,
-        inbox: o.inbox, gate, bctx, extra, maxSteps: o.maxSteps });
+      return runAgent({ adapter, messages: conv, u: user.id, d, skills: list, libs: ss.libs, scripts, emit, signal: o.signal,
+        inbox: o.inbox, gate, bctx, extra: web ? [...extra, web.tool] : extra, maxSteps: o.maxSteps, taint: pow.taint });
     };
     // Gói từ chối agent viết code / model của trưởng nhóm: chạy lượt này bằng model thường của hãng, chỉ kèm một dòng
     // báo ngắn. msgs đã gồm khối kết quả của nhóm, nên model thay vẫn dùng việc nhóm đã làm.
@@ -363,8 +413,11 @@ export async function runAgentTurn(o: {
       return p2;
     };
     const viaPlan = (p: Picked) => runPlanAgent({ user, model: p.model, effort: p.effort,
-      conv: `code-${String(o.sid)}`.slice(0, 64), system: sys, messages: msgs, u: user.id, d, skills: list,
-      scripts, tools, emit: o.emit, signal: o.signal, inbox: o.inbox, wake: o.wake, gate, bctx, extra });
+      conv: `code-${String(o.sid)}`.slice(0, 64), system: sys, messages: msgs, u: user.id, d, skills: list, libs: ss.libs,
+      scripts, tools: toolsFor(subCli(p.model) === "agy"), emit: o.emit, signal: o.signal, inbox: o.inbox, wake: o.wake,
+      gate, bctx, extra, route: pow.route, taint: pow.taint,
+      // Công cụ web sẵn có của CLI mở trang không qua danh sách trang được phép: có quy tắc trang thì tắt.
+      web: attended && can(user, "web") && !prefs.siteAsk && !prefs.blocked.length });
     // Thành viên của nhóm vừa chạy trên cùng gói có thể đã bị từ chối (lời từ chối đã ghi): không mở CLI cho trưởng
     // nhóm chỉ để chờ gói từ chối lần nữa.
     const leadCli = team && pick.plan ? subCli(pick.model) : null;
@@ -391,14 +444,17 @@ export async function runAgentTurn(o: {
     }
     leadOk = !o.signal.aborted;
     // Phần đổi của thư mục đã nằm trong lời nhắc của lượt vừa xong: lượt sau không báo lại.
-    if (leadOk) o.mac?.desk.seen();
+    if (leadOk && o.mac?.root) o.mac.desk.seen();
     if (out.skills.length) recordUse(user.id, out.skills);
+    if (leadOk) pow.after({ ...out, model: writer.key });
     // Model thật sự viết câu trả lời: Tự động chia nhóm thì là trưởng nhóm, gói từ chối thì là model thay.
     return { ...out, d, model: writer.key };
   } finally {
+    snap?.end();
     await teamEnd?.(leadOk).catch((e: Error) => console.warn("[orchestra] bản chụp cuối của nhóm lỗi:", e.message));
     // Như lượt chat: xong thì trả Chrome lại cho người dùng (gỡ dải điều khiển, thôi giữ tab).
     releaseBrowser(user.id, bctx);
+    powers?.close();
     mark({ running: false });
   }
 }
@@ -424,6 +480,7 @@ Trả về đúng một dòng JSON, không gì khác: {"state":"blocked|review|d
 - reason: tối đa 8 từ, cùng ngôn ngữ người dùng đang dùng, nói cụ thể (vd. "Hỏi chọn thư viện biểu đồ", "Sửa 3 tệp, chưa push").
 - suggest: câu người dùng nhiều khả năng sẽ nhắn tiếp, viết như chính người dùng nói với trợ lý, tối đa 15 từ, cùng ngôn ngữ; để trống nếu không có bước tiếp hợp lý.
 </code_session_meta>`;
+const META_WAIT_MS = 6000;
 export type SessionMetaOut = { state: "blocked" | "review" | "done" | null; reason: string | null; suggest: string | null };
 export async function sessionMeta(user: UserRow, o: { d?: string; ask: string; reply: string; stopped?: boolean; error?: string; edited?: string[] }): Promise<SessionMetaOut | null> {
   const prefs = getPrefs(user.id);
@@ -437,7 +494,10 @@ export async function sessionMeta(user: UserRow, o: { d?: string; ask: string; r
   const prompt = `Phiên code cần đánh giá:\n\n[Người dùng nhờ]\n${o.ask.slice(0, 2500)}\n\n[Trợ lý trả lời cuối lượt]\n${(o.reply || "(không có)").slice(-3500)}\n\n${o.stopped ? "[Người dùng đã bấm Dừng giữa chừng]\n" : ""}${o.error ? `[Lỗi] ${o.error.slice(0, 300)}\n` : ""}${o.edited?.length ? `Tệp đã sửa trong lượt này: ${o.edited.slice(0, 20).join(", ")}${o.edited.length > 20 ? "…" : ""}\n` : ""}${changes}`;
   let r: SessionMetaOut = { state: null, reason: null, suggest: null };
   try {
-    const { text } = await quickCall(user, META, prompt, { maxTokens: 160, job: "meta", bg: true });
+    // Lượt chỉ khép lại khi có kết quả này (ô soạn còn ở trạng thái đang chạy), nên không đứng đợi như việc nền khác:
+    // quá hạn thì đoán theo dấu hiệu ở dưới.
+    const { text } = await quickCall(user, META, prompt,
+      { maxTokens: 160, job: "meta", bg: true, maxWaitMs: META_WAIT_MS });
     const j = JSON.parse(/\{[\s\S]*\}/.exec(text)?.[0] ?? "{}") as Record<string, unknown>;
     const st = j.state === "blocked" || j.state === "review" || j.state === "done" ? j.state : null;
     r = { state: st, reason: typeof j.reason === "string" ? j.reason.trim().slice(0, 80) || null : null, suggest: typeof j.suggest === "string" ? j.suggest.trim().replace(/^["“]|["”]$/g, "").slice(0, 160) || null : null };

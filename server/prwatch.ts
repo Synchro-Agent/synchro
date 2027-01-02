@@ -18,19 +18,22 @@ import { STYLE_SYS, isStyle } from "../shared/codestyle";
 import type { AgentEvent } from "./agentcore";
 import { swapNote } from "../shared/codemodels";
 import type { OrchState } from "../shared/orchestra";
+import { checksOf, holdPrFix, MARK, talkOf, UNTRUSTED, workOf, type Work } from "./prwork";
+import { foldAgentEvent } from "../shared/agentfold";
 
-// Lời trả lời của Synchro trên PR mang dấu này để lần sau không coi là góp ý mới.
-export const MARK = "<!-- synchro-code -->";
+export { MARK };
 const MAX_CI_FIXES = 4, MAX_RUNS = 12;
+// Lượt tự sửa lỗi (model bận, push bị từ chối): làm lại sau 5, 15, 45 nhịp kiểm tra, rồi thôi và chờ người dùng.
+const MAX_FAILS = 3;
+let tickMs = 90_000;
 const busy = new Set<string>();
 const hhmm = () => new Date().toLocaleTimeString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit" });
 
 type Pull = { state: string; merged: boolean; html_url: string; head: { sha: string; ref: string }; base: { ref: string } };
-type CheckRun = { name: string; status: string; conclusion: string | null; output?: { title?: string | null; summary?: string | null; text?: string | null }; html_url?: string };
-type Comment = { id: number; body: string; user?: { login?: string; type?: string }; path?: string; line?: number | null; original_line?: number | null; diff_hunk?: string };
 
 export function startPrWatch(ms: number) {
   let running = false;
+  tickMs = ms;
   const tick = async () => {
     // Đang tắt để nhường bản mới (drain.ts): không mở lượt sửa CI mới.
     if (running || isDraining()) return;
@@ -68,45 +71,37 @@ async function checkPr(user: UserRow, token: string, me: string, pr: PrRow) {
   if (!prefs.autoFix || busy.has(key)) return;
   if (!prefs.allowBypass) { patchPr(user.id, pr.repo, pr.number, { note: "Bật \"Cho phép chế độ Tự động\" để Synchro tự sửa PR (lượt chạy nền không có ai bấm duyệt)." }); return; }
   if (!wsAllowed(user)) return;
-  if (pr.fixes >= MAX_RUNS) return;
+  if (pr.fixes >= MAX_RUNS || (pr.retry_at ?? 0) > Date.now()) return;
 
-  const tasks: string[] = [];
-  let label = "";
-  // CI: chỉ xử lý khi mọi lượt kiểm tra của commit mới nhất đã chạy xong và có lượt lỗi.
-  const runs = (await gh<{ check_runs: CheckRun[] }>(token, `/repos/${pr.repo}/commits/${sha}/check-runs?per_page=50`)).check_runs ?? [];
-  const failed = runs.filter((r) => r.status === "completed" && ["failure", "timed_out", "cancelled", "action_required", "startup_failure"].includes(String(r.conclusion)));
-  const ciFixes = pr.ci_fixes;
-  if (runs.length && runs.every((r) => r.status === "completed") && failed.length && pr.fixed_sha !== sha) {
-    if (ciFixes >= MAX_CI_FIXES) {
-      patchPr(user.id, pr.repo, pr.number, { fixed_sha: sha, note: `CI vẫn lỗi sau ${ciFixes} lần tự sửa, chờ bạn xem` });
-      patchSession(user.id, pr.sid, { state: "blocked", reason: `CI của PR #${pr.number} vẫn lỗi, cần bạn xem` });
-    } else {
-      tasks.push(`CI của commit ${sha.slice(0, 7)} lỗi:\n${failed.map((r) => `- ${r.name}: ${r.conclusion}${r.output?.title ? ` — ${r.output.title}` : ""}${r.output?.summary ? `\n${String(r.output.summary).slice(0, 1500)}` : ""}${r.output?.text ? `\n${String(r.output.text).slice(0, 2500)}` : ""}`).join("\n")}`);
-      label = `CI lỗi (${failed.map((r) => r.name).join(", ").slice(0, 60)})`;
-    }
+  const [runs, talk] = await Promise.all([checksOf(token, pr.repo, sha), talkOf(token, pr.repo, pr.number)]);
+  const work = workOf({ pr, sha, me, runs, talk, canFixCi: pr.ci_fixes < MAX_CI_FIXES });
+  const save = (p: Parameters<typeof patchPr>[3]) => patchPr(user.id, pr.repo, pr.number, p);
+  if (work.failed.length && !work.ci) {
+    save({ fixed_sha: sha, note: `CI vẫn lỗi sau ${pr.ci_fixes} lần tự sửa, chờ bạn xem` });
+    patchSession(user.id, pr.sid, { state: "blocked", reason: `CI của PR #${pr.number} vẫn lỗi, cần bạn xem` });
   }
-  // Góp ý mới (bình luận chung và bình luận trên dòng code), trừ lời trả lời của chính Synchro và của bot.
-  const [issue, review] = await Promise.all([
-    gh<Comment[]>(token, `/repos/${pr.repo}/issues/${pr.number}/comments?per_page=100`),
-    gh<Comment[]>(token, `/repos/${pr.repo}/pulls/${pr.number}/comments?per_page=100`),
-  ]);
-  const fresh = [...issue, ...review].filter((c) => c.id > pr.seen_comment && !c.body?.includes(MARK) && c.user?.type !== "Bot").sort((a, b) => a.id - b.id);
-  const seen = Math.max(pr.seen_comment, ...[...issue, ...review].map((c) => c.id));
-  if (fresh.length) {
-    tasks.push(`Góp ý mới trên PR:\n${fresh.map((c) => `- ${c.user?.login === me ? "Bạn" : `@${c.user?.login ?? "?"}`}${c.path ? ` (tệp ${c.path}${c.line ?? c.original_line ? `, dòng ${c.line ?? c.original_line}` : ""})` : ""}: ${String(c.body).slice(0, 2000)}`).join("\n")}`);
-    label = label ? `${label}, ${fresh.length} góp ý` : `${fresh.length} góp ý mới`;
-  }
-  if (seen !== pr.seen_comment) patchPr(user.id, pr.repo, pr.number, { seen_comment: seen });
-  if (!tasks.length) return;
+  if (work.outside)
+    save({ note: `Có ${work.outside} góp ý từ người ngoài repo: bạn tự quyết, Synchro không làm theo` });
+  // Không có việc: dời mốc luôn. Có việc thì chỉ dời khi làm xong, lượt lỗi còn làm lại được.
+  if (!work.tasks.length) { save(marksOf(work)); return; }
   busy.add(key);
-  patchPr(user.id, pr.repo, pr.number, { busy: 1, ...(failed.length ? { fixed_sha: sha } : {}) });
-  fixPr(user, token, pr, info, tasks, label, failed.length > 0)
-    .catch((e) => {
-      console.warn(`[prwatch] tự sửa ${pr.repo}#${pr.number}:`, (e as Error).message);
-      patchSession(user.id, pr.sid, { state: "blocked", reason: `Tự sửa PR #${pr.number} lỗi: ${(e as Error).message}`.slice(0, 120) });
+  save({ busy: 1 });
+  fixPr(user, token, pr, info, work)
+    .then(() => save({ ...marksOf(work), ...(work.ci ? { fixed_sha: sha } : {}), fails: 0, retry_at: null }))
+    .catch((e: Error) => {
+      console.warn(`[prwatch] tự sửa ${pr.repo}#${pr.number}:`, e.message);
+      const fails = pr.fails + 1, last = fails >= MAX_FAILS;
+      const reason = `Tự sửa PR #${pr.number} lỗi: ${e.message}`.slice(0, 120);
+      patchSession(user.id, pr.sid, { state: "blocked", reason });
+      if (last) save({ ...marksOf(work), ...(work.ci ? { fixed_sha: sha } : {}), fails: 0, retry_at: null });
+      else save({ fails, retry_at: Date.now() + tickMs * 5 * 3 ** pr.fails });
+      const head = last ? `Tự sửa lỗi ${fails} lần nên Synchro dừng, chờ bạn xem` : "Tự sửa lỗi, sẽ thử lại";
+      save({ note: `${head}: ${e.message}`.slice(0, 200) });
     })
-    .finally(() => { busy.delete(key); patchPr(user.id, pr.repo, pr.number, { busy: 0 }); });
+    .finally(() => { busy.delete(key); save({ busy: 0 }); });
 }
+// seen_comment: bản trước chỉ biết một mốc chung; ghi kèm để quay lại bản đó không sửa lại góp ý cũ.
+const marksOf = ({ marks }: Work) => ({ ...marks, seen_comment: Math.max(...Object.values(marks)) });
 
 // Lịch sử của phiên (nhánh đang chọn) làm ngữ cảnh cho lượt tự sửa.
 function historyOf(data: Record<string, unknown> | null) {
@@ -124,7 +119,7 @@ function historyOf(data: Record<string, unknown> | null) {
 }
 
 type Step = { k: "text"; text: string } | { k: "think"; text: string } | { k: "tool"; id: string; name: string; input: Record<string, unknown>; done?: boolean; ok?: boolean; summary?: string; output?: string; diff?: unknown };
-async function fixPr(user: UserRow, token: string, pr: PrRow, info: Pull, tasks: string[], label: string, ci: boolean) {
+async function fixPr(user: UserRow, token: string, pr: PrRow, info: Pull, { tasks, label, ci }: Work) {
   const d = sdir(pr.sid), branch = info.head.ref;
   const auth = gitAuth(token);
   // Workspace của phiên về đúng nhánh của PR, lấy commit mới nhất (người khác có thể đã đẩy thêm).
@@ -133,6 +128,8 @@ async function fixPr(user: UserRow, token: string, pr: PrRow, info: Pull, tasks:
   const sess = getSession(user.id, pr.sid);
   const style = isStyle((sess?.data as { style?: unknown } | null)?.style) ? STYLE_SYS[(sess!.data as { style: "default" | "explain" | "learn" }).style] : "";
   const prompt = `[Tự sửa PR #${pr.number}] ${tasks.join("\n\n")}
+
+${UNTRUSTED}
 
 Bạn đang ở nhánh ${branch} của pull request ${info.html_url}. Hãy:
 1. Tìm nguyên nhân (đọc log, tệp liên quan, chạy lại kiểm thử nếu có).
@@ -168,15 +165,24 @@ Bạn đang ở nhánh ${branch} của pull request ${info.html_url}. Hãy:
     flush();
   };
   const ac = new AbortController();
+  const letGo = holdPrFix(user.id, pr.sid, ac);
   // Việc nền cũng là một CLI: tính vào mức của tài khoản và của cả máy như lượt Code người dùng gửi. Chờ quá lâu thì lần kiểm tra PR sau làm lại.
   const slot = await acquire({ uid: user.id, lane: "code", limit: MAX_LIVE_RUNS, total: turnsTotal(user), signal: ac.signal, maxWaitMs: 10 * 60_000 });
-  if (typeof slot === "string") throw new Error("máy chủ đang bận");
+  if (typeof slot === "string") { letGo(); throw new Error("máy chủ đang bận"); }
   const out = await withSlot(slot, () => withUsage(user.id, "code", () => runAgentTurn({ user, sid: pr.sid, pick, system: `Bạn đang tự sửa pull request khi người dùng vắng mặt: không hỏi lại người dùng, tự quyết theo hướng an toàn nhất.${style ? `\n\n${style}` : ""}`,
     messages: [...historyOf(sess?.data ?? null), { role: "user", content: prompt }], skills: true, emit,
     signal: ac.signal, perm: { mode: "auto", allow: [] },
     // Chữ góp ý và log CI do người khác viết, không ai ngồi chờ: nhóm Orchestra (nếu chia) tính chung trần số lần chia
     // mỗi ngày của PR này, thành viên vào hàng việc nền, không tìm web, chỉ dùng gói (không khóa API chung).
-    task: `pr:${pr.repo}#${pr.number}`, unattended: true }), { sid: pr.sid }));
+    task: `pr:${pr.repo}#${pr.number}`, unattended: true, node: nid }), { sid: pr.sid })).catch((e: Error) => {
+    // Lượt lỗi vẫn phải khép lại trong phiên: để dở thì người dùng thấy nó "đang chạy" mãi.
+    flush(true);
+    const error = e.message.slice(0, 300);
+    updateNode(user.id, pr.sid, nid, (n) => ({ ...foldAgentEvent(n, { t: "error", error }), done: true }));
+    throw e;
+  }).finally(letGo);
+  // Phiên bị xóa giữa lượt: không đẩy, không trả lời gì lên GitHub nữa.
+  if (ac.signal.aborted) return;
   flush(true);
   // Có commit mới: đẩy lên nhánh của PR và trả lời trên PR.
   const ahead = Number((await exec(user.id, d, { cmd: "git rev-list --count @{u}..HEAD 2>/dev/null || echo 0", timeout: 20 })).out.trim()) || 0;

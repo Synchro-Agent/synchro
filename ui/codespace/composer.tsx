@@ -5,100 +5,40 @@
 // vi là của Synchro Code: đính kèm mọi loại tệp, lệnh / và @, chế độ làm việc, luật dự án, kiểu trả lời, kiểu xem, chế
 // độ nghiêm ngặt (⌘↵), bảng ngữ cảnh, mức dùng, bảng lệnh ⌘K. Khi agent đang làm: ↵ ghép tin vào việc đang làm, ⌘↵ gửi
 // sau khi xong; chỉ nút Dừng mới dừng lượt.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import * as I from "../icons";
 import { tf, tr, trc } from "../i18n";
 import { codeSpaceName } from "./name";
-import type { PermMode } from "../../shared/types/code";
 import { MODE_SYS, MODES, PRESETS } from "../codeconst";
 import { redact, unredact } from "../devtools";
 import { countTokens, loadEncoder, scrapeDoc } from "../heavy";
 import { useDev } from "../devstore";
 import {
-  type Att, ctxUse, docName, exportText, insertMention, lastCode, mentionAt, mentionItems, pasteAtt, RULES_SYS,
-  ruleText, slashItems, type Mention, type MentionItem,
+  type Att, ctxUse, docName, exportText, fitFiles, histOf, insertMention, lastCode, MAX_TOK, mentionAt, mentionItems,
+  pasteAtt, RULES_SYS, ruleText, slashItems, type Mention, type MentionItem, type SlashItem,
 } from "./compose";
+import { modelCtx } from "../models";
+import type { Feature } from "../../shared/catalog";
+import { desk } from "../desktop/bridge";
+import { signIn } from "./powers/catalog";
+import { useMentionPicks, useSlashSkills } from "./powers/pickmenus";
+import { type Pick, togglePick } from "./powers/picks";
+import { openPlace } from "./powers/placestore";
+import { PickChips, type SubKind } from "./powers/pickui";
+import type { ProjRef } from "./powers/projects";
+import { commandItems } from "./frame/commands";
+import { useDraft } from "./solid/drafts";
+import { KeyNote } from "./solid/keynote";
 import type { CodeSession } from "./session";
 import { AttachRow, ErrorBox, UploadDialog, useAttach } from "./attach";
 import { useFootFit } from "./fit";
+import { useAway } from "./sight";
 import { ModelMenu } from "./modelmenu";
+import { PermMenu } from "./machine/permmenu";
 import {
-  CtxRing, MentionMenu, ModeMenu, MoreMenu, Palette, PlusMenu, Popper, QueueCard, SlashMenu, UsageRing, useMenu,
+  CtxRing, MentionMenu, ModeMenu, MoreMenu, Palette, PlusMenu, QueueCard, SlashMenu, UsageRing,
   type PalItem, type RingApi,
 } from "./menus";
-
-const PERMS: { k: PermMode; label: string; desc: string; tone: string }[] = [
-  { k: "ask", label: "Hỏi trước", tone: "safe",
-    desc: "Hỏi bạn trước mỗi lần sửa tệp hay chạy lệnh (lệnh chỉ đọc như xem, tìm, git status thì không hỏi)." },
-  { k: "edits", label: "Tự sửa tệp", tone: "edit",
-    desc: "Tự sửa tệp, chỉ hỏi trước khi chạy lệnh có thể thay đổi máy (cài gói, xóa, push…)." },
-  { k: "auto", label: "Tự động", tone: "turbo",
-    desc: "Không hỏi gì: Synchro tự sửa tệp và chạy lệnh để làm xong việc." },
-];
-
-const permIcon = (k: PermMode) => (k === "ask" ? <I.Shield size={14} /> : k === "edits" ? <I.Pencil size={14} />
-  : <I.Rocket size={14} />);
-
-function PermMenu({ mode, allow, setMode, resetAllow, bypass, say, over }: {
-  mode: PermMode; allow: string[]; setMode: (m: PermMode) => void; resetAllow: () => void; bypass: boolean;
-  say: (m: string) => void; over: React.RefObject<HTMLElement | null>;
-}) {
-  const { open, setOpen, ref } = useMenu();
-  const cur = PERMS.find((p) => p.k === mode) ?? PERMS[0];
-  const pick = (p: (typeof PERMS)[number]) => {
-    if (p.k === "auto" && !bypass) return;
-    setMode(p.k); setOpen(false);
-    say(`${tr("Chế độ quyền")}: ${tr(p.label)}`);
-  };
-  return (
-    <div ref={ref} className="cs-pop-anchor">
-      <button type="button" data-testid="permissions-selector-trigger" data-ag-perm-mode={cur.tone} className="cs-chip"
-        aria-haspopup="menu" aria-expanded={open} aria-label={`${tr("Quyền")}: ${tr(cur.label)}`}
-        title={`${tr("Quyền")}: ${tr(cur.label)}`}
-        onClick={() => setOpen(!open)}>
-        {permIcon(mode)}
-        <span className="cs-chip-t">{tr(cur.label)}</span><I.Chevron size={13} />
-      </button>
-      {open && (
-        <Popper anchor={ref} over={over}>
-          {/* Dòng quyền như menu quyền của chủ nhà gốc: biểu tượng trong [data-icon], tên và mô tả, dấu chọn ở
-              cuối. Prism tìm biểu tượng ở đúng [data-icon] để đổi sang hai tông; thiếu nó thì Prism thay mất dấu
-              chọn. */}
-          <div data-testid="permissions-menu" role="menu" className="cs-menu cs-perm">
-            {PERMS.map((p) => {
-              const off = p.k === "auto" && !bypass;
-              return (
-                <button key={p.k} type="button" role="menuitemradio" aria-checked={p.k === mode} aria-disabled={off}
-                  data-testid={`permissions-preset-option-${p.k}`} data-perm-tone={p.tone}
-                  className="agy-overlay-item cs-perm-row" onClick={() => pick(p)}>
-                  <span data-icon="" className="cs-perm-i">{permIcon(p.k)}</span>
-                  <span className="cs-perm-t">
-                    <b>{tr(p.label)}</b>
-                    <em>{off ? tr("Đang tắt ở Cài đặt → Quyền và an toàn (Cho phép chế độ Tự động).") : tr(p.desc)}</em>
-                  </span>
-                  <span className="cs-perm-c">{p.k === mode && <I.Check size={14} />}</span>
-                </button>
-              );
-            })}
-            {allow.length > 0 && (
-              <div data-testid="permissions-project-options" className="cs-perm-allow">
-                <div className="cs-mgroup-h">{tr("Luôn cho phép trong phiên này")}</div>
-                <div data-testid="permission-target-editor" className="cs-menu-note" data-notr>{allow.join(", ")}</div>
-                <button type="button" className="agy-overlay-item cs-mi" data-testid="cs-perm-reset"
-                  onClick={() => {
-                    resetAllow(); setOpen(false);
-                    say(tr("Đã bỏ các quyền \"luôn cho phép\" của phiên"));
-                  }}>
-                  <span className="cs-mi-l"><I.Retry size={14} />
-                    {tf("Bỏ {n} quyền \"luôn cho phép\"", { n: allow.length })}</span></button>
-              </div>
-            )}
-          </div>
-        </Popper>
-      )}
-    </div>
-  );
-}
 
 // Ô soạn là contentEditable (Prism vẽ con trỏ mượt trên nó): đọc / ghi chữ và vị trí con trỏ bằng Selection.
 function caretOf(el: HTMLElement) {
@@ -126,8 +66,9 @@ function textOf(el: HTMLElement) {
   walk(el);
   return el.lastChild?.nodeType === Node.TEXT_NODE ? out.replace(/\n$/, "") : out;
 }
-function writeText(el: HTMLElement, text: string, caret = text.length) {
+function writeText(el: HTMLElement, text: string, caret = text.length, focus = true) {
   el.textContent = text;
+  if (!focus) return;
   el.focus();
   const node = el.firstChild;
   const s = getSelection();
@@ -139,7 +80,7 @@ function writeText(el: HTMLElement, text: string, caret = text.length) {
 }
 
 export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, onSeeded, onModK, onGuide, onSettings,
-  pal: palExtra, sid = null }: {
+  pal: palExtra, sid = null, bar, can, folder }: {
   s: CodeSession; model: string; setModel: (k: string) => void; bypass: boolean; say: (m: string) => void;
   home?: boolean; onNew: () => void; seed?: { text: string; n: number; atts?: Att[] }; onSeeded?: () => void;
   /** Hướng dẫn và Cài đặt của không gian (menu ⋮), việc thêm cho bảng lệnh ⌘K (khung workspace, GitHub…). */
@@ -150,6 +91,12 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
   sid?: number | null;
   /** Không dùng ở đây: Prism đọc prop này trên fiber quanh ô soạn để biết gốc workspace. */
   agentScripts?: { workspaceScriptsDir: string };
+  /** Hàng dưới ô soạn: phiên đang làm ở đâu. */
+  bar?: ReactNode;
+  /** Tài khoản được dùng tính năng này không. */
+  can: (f: Feature) => boolean;
+  /** Thư mục trên máy Mac của phiên: tệp của nó không tìm được qua workspace đám mây. */
+  folder: string | null;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const card = useRef<HTMLDivElement>(null);
@@ -167,18 +114,13 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
   const [drag, setDrag] = useState(false);
   const [pal, setPal] = useState(false);
   const [narrow, setNarrow] = useState(false);
+  // Connector, kỹ năng, ghi chú Brain chọn cho tin đang soạn: gửi thành trường riêng, không chỉ là chữ.
+  const [picks, setPicks] = useState<Pick[]>([]);
+  const toggle = (p: Pick) => setPicks((x) => togglePick(x, p));
+  const setProject = (p: ProjRef | null) => s.setProject(p);
   const a = useAttach(say, (items) => s.addCtx(items.map((x) => ({ ...x, off: true }))));
-  useDev((d) => d.encVer);
   useEffect(() => { loadEncoder(); }, []);
   useEffect(() => { if (home) box.current?.focus(); }, [home]);
-  useEffect(() => {
-    if (!seed || !box.current) return;
-    writeText(box.current, seed.text); setText(seed.text); setCaret(seed.text.length);
-    const add = seed.atts;
-    if (add?.length) a.setAtts((x) => [...x, ...add]);
-    // Câu gợi ý chỉ điền một lần: ô soạn mở lại (vào phiên rồi về trang chủ) không điền lại câu cũ.
-    onSeeded?.();
-  }, [seed]); // eslint-disable-line react-hooks/exhaustive-deps
   // Ô soạn của chủ nhà gốc (Lexical) đưa chữ đúng của nó qua thuộc tính này; Prism so nó với bản viết lại trước khi
   // khôi phục bản nháp (prompt-enhancer-client.js).
   useEffect(() => {
@@ -203,13 +145,39 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
     setMention(m); if (!m) setDoc(false);
     setMi(0); setSi(0);
   };
+  // Đổi phiên không giật bàn phím của điện thoại lên: chỉ giữ tiêu điểm khi ô soạn đang có.
+  const dropDraft = useDraft(sid, { text, atts: a.atts, files: a.files, picks }, (d) => {
+    const el = box.current;
+    if (el) writeText(el, d.text, d.text.length, document.activeElement === el);
+    setText(d.text); setCaret(d.text.length); setMention(null); setDoc(false);
+    a.restore(d.files, d.atts);
+    setPicks(d.picks);
+  });
+  // Đứng sau useDraft: câu gợi ý tới cùng lúc với đổi phiên thì nó là chữ cần thấy, không phải bản nháp vừa trả lại.
+  useEffect(() => {
+    if (!seed || !box.current) return;
+    writeText(box.current, seed.text); setText(seed.text); setCaret(seed.text.length);
+    const add = seed.atts;
+    if (add?.length) a.setAtts((x) => [...x, ...add]);
+    // Câu gợi ý chỉ điền một lần: ô soạn mở lại (vào phiên rồi về trang chủ) không điền lại câu cũ.
+    onSeeded?.();
+  }, [seed]); // eslint-disable-line react-hooks/exhaustive-deps
   const put = (t: string, c = t.length) => {
     if (box.current) writeText(box.current, t, c);
     setText(t); setCaret(c); setMention(null); setDoc(false);
+    if (!t) dropDraft();
   };
-  const clearAll = () => { put(""); a.clear(); };
-  const slash = mention ? [] : slashItems(text);
-  const mitems = useMemo(() => (mention ? mentionItems(mention.q, s.ctx) : []), [mention, s.ctx]);
+  const clearAll = () => { a.clear(); setPicks([]); put(""); };
+  // Esc đóng bảng lệnh / cho đúng chữ đang gõ; gõ tiếp thì bảng mở lại.
+  const [shut, setShut] = useState("");
+  const skills = useSlashSkills(mention || text === shut ? "" : text, can);
+  const slash = mention || text === shut ? [] : [...slashItems(text), ...skills];
+  const own = useMemo(() => (mention ? mentionItems(mention.q, s.ctx) : []), [mention, s.ctx]);
+  const mitems = useMentionPicks(mention && !doc ? mention.q : null, folder ? null : sid, can, own);
+  const pickSlash = (x: SlashItem) => {
+    if (!x.pick) { put(x.cmd + " "); return; }
+    toggle(x.pick); put("");
+  };
 
   const submit = (strict = false) => {
     const t = text.trim();
@@ -217,17 +185,26 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
     if (s.busy) {
       // Tệp không ghép được vào bước đang chạy: tin có đính kèm vào hàng "gửi sau" nguyên vẹn (chữ và tệp), không
       // tin nào bị bỏ và không gì dừng lượt đang chạy.
-      if (files.length || atts.length) { if (s.sendOrLater(t, { files, atts })) clearAll(); return; }
+      if (files.length || atts.length || (t && picks.length)) {
+        if (s.sendOrLater(t, { files, atts, picks })) clearAll();
+        return;
+      }
       if (!t) return;
       s.steer(t, strict);
       put("");
       return;
     }
-    if (s.send(t, { files, atts, strict })) clearAll();
+    if (s.send(t, { files, atts, strict, picks })) clearAll();
   };
   const pickMention = (it: MentionItem) => {
     if (it.g === "Docs") { setDoc(true); return; }
     if (!mention) return;
+    if (it.login) { void signIn(it.login, say, () => openPlace("connectors")); setMention(null); return; }
+    if (it.pick || it.project) {
+      if (it.pick) toggle(it.pick); else setProject(it.project!);
+      put(text.slice(0, mention.start) + text.slice(caret), mention.start);
+      return;
+    }
     const r = insertMention(text, mention, caret, it.ins);
     if (it.ctxId) s.setCtx((c) => c.map((x) => (x.id === it.ctxId ? { ...x, off: false } : x)));
     put(r.text, r.caret);
@@ -253,14 +230,19 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
       if (e.key === "ArrowDown") { e.preventDefault(); setSi((si + 1) % slash.length); return; }
       if (e.key === "ArrowUp") { e.preventDefault(); setSi((si - 1 + slash.length) % slash.length); return; }
       if (e.key === "Tab" || (e.key === "Enter" && !e.shiftKey)) {
-        e.preventDefault(); put(slash[Math.min(si, slash.length - 1)].cmd + " "); return;
+        e.preventDefault(); pickSlash(slash[Math.min(si, slash.length - 1)]); return;
       }
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setShut(text); return; }
+    }
+    if (mention && e.key === "Escape") {
+      e.preventDefault(); e.stopPropagation(); setMention(null); setDoc(false); return;
     }
     if (mention && !doc && mitems.length) {
       if (e.key === "ArrowDown") { e.preventDefault(); setMi((mi + 1) % mitems.length); return; }
       if (e.key === "ArrowUp") { e.preventDefault(); setMi((mi - 1 + mitems.length) % mitems.length); return; }
-      if (e.key === "Enter" || e.key === "Tab") { e.preventDefault(); pickMention(mitems[mi]); return; }
-      if (e.key === "Escape") { e.preventDefault(); setMention(null); return; }
+      if (e.key === "Enter" || e.key === "Tab") {
+        e.preventDefault(); pickMention(mitems[Math.min(mi, mitems.length - 1)]); return;
+      }
     }
     if (e.key !== "Enter" || e.shiftKey) return;
     e.preventDefault();
@@ -297,15 +279,26 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
   // Ước lượng ngữ cảnh của phiên: lịch sử, tệp ngữ cảnh đang bật, lời nhắc hệ thống (công cụ khi có workspace), bản
   // nháp.
   const tok = countTokens;
+  // Đếm lại cả hội thoại và các tệp ở từng phím thì gõ khựng ở phiên dài: chỉ đếm lại khi chính phần đó đổi. Đang có
+  // lượt chạy thì câu trả lời đổi liên tục, chờ xong mới đếm.
+  const enc = useDev((d) => d.encVer);
+  const still = s.busy ? s.path.length : s.path;
+  const hist = useMemo(() => histOf(s.path).reduce((n, x) => n + tok(unredact(x.user)) + tok(x.ai)
+    + x.atts.reduce((k, y) => k + tok(y.text), 0), 0), [still, enc]); // eslint-disable-line react-hooks/exhaustive-deps
+  const max = modelCtx(model) ?? MAX_TOK;
+  const { roomFor } = s;
+  const fit = useMemo(() => fitFiles(s.ctx.filter((c) => !c.off), roomFor(histOf(s.path))),
+    [s.ctx, still, max]); // eslint-disable-line react-hooks/exhaustive-deps
+  const files = useMemo(() => fit.reduce((n, c) => n + tok(c.text), 0),
+    [fit, enc]); // eslint-disable-line react-hooks/exhaustive-deps
+  const sys = useMemo(() => tok(MODE_SYS[s.mode] ?? "") + tok(RULES_SYS) + tok(ruleText(s.rules)),
+    [s.mode, s.rules, enc]); // eslint-disable-line react-hooks/exhaustive-deps
   const use = ctxUse({
-    hist: s.path.reduce((n, x) => n + tok(unredact(x.user)) + tok(x.ai)
-      + x.atts.reduce((k, y) => k + tok(y.text), 0), 0),
-    files: s.ctx.filter((c) => !c.off).reduce((n, c) => n + tok(c.text), 0),
-    sys: tok(MODE_SYS[s.mode] ?? "") + tok(RULES_SYS) + tok(ruleText(s.rules)) + (s.wsOk ? 2400 : 0),
-    draft: tok(text) + a.atts.reduce((n, x) => n + tok(x.text), 0),
-  });
+    hist, files, sys: sys + (s.wsOk ? 2400 : 0), draft: tok(text) + a.atts.reduce((n, x) => n + tok(x.text), 0),
+  }, max);
+  const cut = new Map(fit.flatMap((f) => (f.cut ? [[f.name, f.cut] as const] : [])));
   const show = (t: string) => unredact(t);
-  const summarize = () => { if (s.summarize(show)) say(tr("Đã làm gọn luồng chat để giải phóng ngữ cảnh")); };
+  const summarize = () => void s.summarize();
   const exportMd = () => {
     const url = URL.createObjectURL(new Blob([exportText(s.path, codeSpaceName(), show)], { type: "text/markdown" }));
     const el = document.createElement("a");
@@ -314,17 +307,17 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
     say(tr("Đã xuất cuộc trò chuyện .md"));
   };
   const palItems = (): PalItem[] => [
+    { t: trc("Phiên mới", "codeSpace"), d: tr("Bắt đầu phiên code mới"), f: onNew },
+    ...(palExtra?.() ?? []),
+    { t: tr("Xuất cuộc trò chuyện (.md)"), d: tr("Tải về toàn bộ hội thoại"), f: exportMd },
     ...MODES.map((x) => ({
       t: `${tr("Chuyển chế độ")}: ${tr(x.short)}`, d: tr(x.desc), k: `${x.k} ${x.short}`,
-      f: () => { s.setMode(x.k); say(`${tr("Chế độ")}: ${tr(x.short)}`); },
+      f: () => s.setMode(x.k),
     })),
     ...PRESETS.map((x) => ({
       t: `${trc("Đổi luật", "codeSpace")}: ${x.label}`, d: tr(x.rule),
       f: () => { s.setRules({ ...s.rules, preset: x.k }); say(tf("Đã áp dụng: {name}", { name: x.label })); },
     })),
-    { t: tr("Xuất cuộc trò chuyện (.md)"), d: tr("Tải về toàn bộ hội thoại"), f: exportMd },
-    { t: trc("Phiên mới", "codeSpace"), d: tr("Bắt đầu phiên code mới"), f: onNew },
-    ...(palExtra?.() ?? []),
     ...s.path.filter((n) => n.user).map((n) => ({
       t: `${tr("Tìm")}: ${unredact(n.user).slice(0, 60)}`, d: tr("Nhảy tới tin nhắn này"),
       f: () => document.getElementById("cs-n" + n.id)?.scrollIntoView({ behavior: "smooth", block: "center" }),
@@ -345,7 +338,7 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
       void navigator.clipboard?.writeText(c).then(() => say(tr("Đã sao chép code block cuối cùng")),
         (x: unknown) => console.warn("[code-space] không chép được", x));
     } else if (mod && e.shiftKey && e.key === "Backspace") {
-      e.preventDefault(); a.clear(); say(tr("Đã xóa các tệp đính kèm"));
+      e.preventDefault(); a.clear();
     }
   };
   useEffect(() => {
@@ -360,13 +353,25 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
     id: lastN.id, total: lastN.plan.length, done: lastN.plan.filter((p) => p.status === "completed").length,
     now: lastN.plan.find((p) => p.status === "in_progress")?.content,
   } : null;
+  // Danh sách đầy đủ đang ở trước mắt thì ô soạn không lặp lại nó.
+  const planAway = useAway(busyPlan ? "cs-plan" + busyPlan.id : null);
   const name = codeSpaceName();
   // Không có gợi ý câu nhắn tiếp riêng của chủ nhà: việc đó là của Prompt Suggester trong Prism (cùng phím Tab).
   const hint = s.busy
     ? narrow ? tr("Nhắn thêm vào việc đang làm…") : tr("Nhắn thêm: ↵ ghép vào việc đang làm, ⌘↵ gửi sau khi xong")
     : narrow ? tf("Giao việc cho {name}…", { name })
       : tf("Giao việc cho {name}… gõ @ để chọn tệp, / để chọn lệnh", { name });
-  const can = !!text.trim() || !!a.atts.length || !!a.files.length;
+  const ready = !!text.trim() || !!a.atts.length || !!a.files.length;
+  const subs: SubKind[] = [...(can("connectors") ? ["conn" as const] : []),
+    ...(can("skills") ? ["skill" as const] : []),
+    "note", ...(can("projects") ? ["project" as const] : [])];
+  // Mở thư mục là việc của thanh ngữ cảnh (desk/deskbar.tsx ghi nó vào sổ lệnh); chụp màn hình dùng hộp chọn của macOS.
+  const mac = desk() ? { folder: () => {
+    const it = commandItems().find((x) => x.k === "desk-folder");
+    if (it) it.f(); else say(tr("Đợi lượt này xong rồi hãy đổi thư mục."));
+  },
+    shot: () => void import("../desktop/plusmenu")
+      .then((m) => m.deskCapture((f) => { a.addFiles(f); return undefined; }, say)) } : undefined;
   return (
     <div className="ag-composer-shell cs-composer" data-drag={drag || undefined}
       onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); setDrag(true); } }}
@@ -375,10 +380,11 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
       <div data-testid="agent-input-box">
         {/* Nằm trong khối này như chủ nhà gốc: linh vật của Prism đứng lên nóc thẻ, không che nút bỏ tin. */}
         <QueueCard items={s.queue} onCancel={s.unqueue} />
+        {s.keyAsk && <KeyNote ask={s.keyAsk} onAnswer={(fill) => void s.answerKeys(fill)} />}
         <div className="surface-composer">
           <div className="surface-composer-card" ref={card}>
-            {busyPlan && (
-              // Danh sách việc của lượt đang chạy: bấm để tới danh sách đầy đủ trong lượt. Nằm trong thẻ ô soạn vì dải
+            {busyPlan && planAway && (
+              // Đã cuộn khỏi danh sách việc của lượt đang chạy: bấm để về lại đó. Nằm trong thẻ ô soạn vì dải
               // ngay trên thẻ là chỗ linh vật của Prism đứng, đặt ở đó thì chữ bị linh vật che.
               <button type="button" data-testid="step-plan-chip" className="cs-chip cs-plan-chip"
                 onClick={() => document.getElementById("cs-plan" + busyPlan.id)?.scrollIntoView({
@@ -389,12 +395,10 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
               </button>
             )}
             {errOpen && <ErrorBox onClose={() => setErrOpen(false)}
-              onAdd={(x) => {
-                a.setAtts((v) => [...v, { ...x, text: redact(x.text).text }]);
-                say(tr("Đã đính kèm log lỗi"));
-              }} />}
+              onAdd={(x) => a.setAtts((v) => [...v, { ...x, text: redact(x.text).text }])} />}
             <AttachRow a={a} say={say}
-              onPill={(label, prompt) => { if (s.send(label, { ...a.take(), hid: prompt })) clearAll(); }} />
+              onPill={(label, prompt) => { if (s.send(label, { ...a.take(), hid: prompt, picks })) clearAll(); }} />
+            <PickChips picks={picks} onRemove={toggle} />
             {/* Khung của ô soạn và chữ gợi ý như bản gốc (div.relative.w-full p.pointer-events-none): Prism đổi chữ gợi
                 ý theo cài đặt của nó, và ẩn chữ đó khi vẽ câu gợi ý nhắn tiếp vào khung này.
                 data-notr: chữ người dùng gõ không đi qua bộ dịch trang (mỗi phím dò cả từ điển trên toàn bản nháp, và
@@ -412,7 +416,8 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
             <div ref={foot} className="agy-composer-footer" data-testid="input-box-bottom-toolbar">
               <div className="cs-foot-l">
                 <PlusMenu onFiles={(f, dir) => void a.onFiles(f, dir)} onUpload={() => setUpload(true)}
-                  onErr={() => setErrOpen(true)} />
+                  onErr={() => setErrOpen(true)} mac={mac} subs={subs} picks={picks} onPick={toggle}
+                  project={s.project} setProject={setProject} say={say} />
                 <div className="flex">
                   <div className="flex"><ModelMenu model={model} setModel={setModel} say={say} sid={sid}
                     over={card} /></div>
@@ -420,17 +425,17 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
               </div>
               {/* Con cuối của thanh: Prism chèn cụm số đo ngay trước nó, tức ngay sau tên model như ở chủ nhà gốc. */}
               <div className="cs-foot-r">
-                <ModeMenu mode={s.mode} setMode={s.setMode} say={say} over={card} />
-                <PermMenu mode={s.perm.mode} allow={s.perm.allow} setMode={s.setPermMode} resetAllow={s.resetAllow}
-                  bypass={bypass} say={say} over={card} />
-                <CtxRing use={use} ctx={s.ctx} setCtx={s.setCtx} tok={tok} onSummarize={summarize}
+                <ModeMenu mode={s.mode} setMode={s.setMode} over={card} />
+                <PermMenu sid={sid} mode={s.perm.mode} allow={s.perm.allow} setMode={s.setPermMode}
+                  resetAllow={s.resetAllow} bypass={bypass} say={say} over={card} />
+                <CtxRing use={use} ctx={s.ctx} setCtx={s.setCtx} tok={tok} cut={cut} onSummarize={summarize}
                   canSum={s.path.length > 1 && !s.busy} api={ctxRing} alt={card} />
                 <UsageRing model={model} api={usageRing} alt={card} />
                 <MoreMenu rules={s.rules} setRules={s.setRules} view={s.view} setView={s.setView} style={s.style}
                   setStyle={s.setStyle} onNew={onNew} onExport={exportMd} onSummarize={summarize}
                   canSum={s.path.length > 1 && !s.busy} say={say} onGuide={onGuide} onSettings={onSettings}
                   rings={{ ctx: ctxRing, usage: usageRing }} />
-                {s.busy && can && (
+                {s.busy && ready && (
                   <button type="button" data-testid="cs-steer-button" className="cs-send"
                     aria-label={trc("Nhắn thêm", "codeSpace")}
                     title={tr("↵ ghép vào việc đang làm · ⌘↵ gửi sau khi xong")}
@@ -445,7 +450,7 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
                       <span className="cs-stop-i" aria-hidden /></button></label>
                 ) : (
                   <button type="button" data-testid="send-button" className="cs-send" aria-label={tr("Gửi")}
-                    title={tr("Gửi · ⌘↵ chỉ trả về code")} disabled={!can} onClick={() => submit()}>
+                    title={tr("Gửi · ⌘↵ chỉ trả về code")} disabled={!ready} onClick={() => submit()}>
                     <I.Arrow size={16} /></button>
                 )}
               </div>
@@ -455,8 +460,9 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
           </div>
         </div>
       </div>
+      {bar}
       {!!slash.length && <SlashMenu anchor={card} items={slash} at={Math.min(si, slash.length - 1)} onHover={setSi}
-        onPick={(cmd) => put(cmd + " ")} />}
+        onPick={pickSlash} />}
       {mention && <MentionMenu anchor={card} items={mitems} at={mi} onHover={setMi} onPick={pickMention} doc={doc}
         onDoc={(u) => void addDoc(u)} onDocCancel={() => { setDoc(false); setMention(null); box.current?.focus(); }} />}
       {upload && (

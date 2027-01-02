@@ -5,8 +5,8 @@
 // phím thật và đọc kết quả trên DOM của chủ nhà. Phần `same` chỉ chứa cấu trúc và kết quả đúng / sai (replica chạy
 // tiếng Anh, /code tiếng Việt; số lượt hai bên khác nhau).
 import { sleep } from "../prism-ref/lib.mjs";
-import { ARROW, ESC, EDITOR, J, STEPS, VP, centerOf, clickOn, conversation, hoverOn, mouse, press, prismCfg,
-  shot } from "./enhancer-lib.mjs";
+import { ARROW, ESC, EDITOR, J, STEPS, VP, centerOf, clearComposer, clickOn, conversation, hoverOn, mouse, press,
+  prismCfg, shot } from "./enhancer-lib.mjs";
 
 const POP = `document.querySelector('.ag-cs-nav-outline-popover')`;
 const POP_OPEN = `${POP}?.getAttribute('data-open') === '1'`;
@@ -107,12 +107,16 @@ async function altJump(tab) {
   await tab.key(...ARROW.down, 1);
   await sleep(900);
   const t2 = await scrollTop(tab);
-  // Trong ô soạn: Alt+↑ thuộc về ô soạn, khung hội thoại đứng yên.
+  // Trong ô soạn đang có chữ: Alt+↑ thuộc về ô soạn, khung hội thoại đứng yên. Ô còn trống thì Levitate cố ý cho phím
+  // này nhảy lượt (tests/ui/levitate-keep.mjs), nên phải gõ chữ trước.
   await clickOn(tab, EDITOR, "ô soạn");
+  await tab.P("Input.insertText", { text: "nháp" });
+  await sleep(200);
   const t3 = await scrollTop(tab);
   await tab.key(...ARROW.up, 1);
   await sleep(700);
   const t4 = await scrollTop(tab);
+  await clearComposer(tab);
   return { ok: inCode && t1 < t0 && t2 > t1 && t3 === t4,
     same: { caretInCode: inCode, upJumps: t1 < t0, downJumps: t2 > t1, composerKeepsKey: t3 === t4 },
     info: { scroll: [t0, t1, t2, t3, t4], sonar } };
@@ -190,7 +194,14 @@ async function sidebarMotion(tab) {
   if (await tab.ev(collapsed)) await clickOn(tab, REOPEN, "nút mở thanh bên");
   await tab.until(`!(${collapsed})`, 3000);
   const overview = await tab.ev(OVERVIEW);
-  if (overview) await clickOn(tab, `document.querySelector('[data-testid="toggle-overview-panel"]')`, "nút Overview");
+  // Ở /code nút này ẩn, bảng tổng quan bật tắt từ menu ⋮ ở đầu khung.
+  const flip = async () => {
+    const btn = `document.querySelector('[data-testid="toggle-overview-panel"]')`;
+    if (await tab.ev(`!!${btn}?.offsetWidth`)) return clickOn(tab, btn, "nút Overview");
+    await clickOn(tab, `document.querySelector('[data-testid="cs-head-more"]')`, "menu ⋮");
+    await clickOn(tab, `document.querySelector('[data-testid="cs-head-overview"]')`, "Tổng quan");
+  };
+  if (overview) await flip();
   await tab.until(`!${OVERVIEW}`, 3000);
   const parked = await tab.ev(`(() => { const o = document.querySelector('[data-testid="overview-panel"]');
     if (!o) return false; window.__prismSmPark = [o, o.parentNode, o.nextSibling]; o.remove(); return true; })()`);
@@ -213,7 +224,7 @@ async function sidebarMotion(tab) {
   await clickOn(tab, REOPEN, "nút mở thanh bên");
   run.reopened = Boolean(await tab.until(`!(${collapsed})`, 3000));
   if (parked) await tab.ev(`(() => { const [o, p, n] = window.__prismSmPark; p.insertBefore(o, n); return 1; })()`);
-  if (overview) await clickOn(tab, `document.querySelector('[data-testid="toggle-overview-panel"]')`, "nút Overview");
+  if (overview) await flip();
   await sleep(400);
   return { ok: run.engaged && run.collapsed && run.cleared && run.reopened, same: run,
     info: { overviewClosedForTest: overview, hiddenOverviewParked: parked } };

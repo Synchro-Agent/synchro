@@ -2,7 +2,8 @@
 // người dùng đã đồng ý. Giữ hay Bỏ từng đoạn, từng tệp, tất cả; bỏ nhầm thì Hoàn tác; quay lại trước một lượt. Danh
 // sách tự cập nhật khi tệp trên đĩa đổi, giữ nguyên tệp đang mở và chỗ đang cuộn.
 import type { DeskCode } from "../../../../shared/desktop/webapi";
-import type { FileChange, FilePatch, Hunk, Point } from "../../../src/code/changes";
+import type { FileChange, FilePatch, Hunk } from "../../../../shared/types/code";
+import type { Point } from "../../../src/code/changes";
 import { applyTheme, h, icon, invoke, lang, mount, on, said, t } from "../../approval/local";
 import { followSpace } from "../../kit/space";
 

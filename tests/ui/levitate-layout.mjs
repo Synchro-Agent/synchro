@@ -52,7 +52,7 @@ const TOUCH = `(() => {
     }
     if (!texts.length) continue;
     // Nút ở đầu khung, đầu code block và thanh dưới ô soạn: một dòng chữ không được gãy thành hai.
-    if (el.closest('.cb-tools, .cs-head, [data-testid="input-box-bottom-toolbar"]')
+    if (el.closest('.cb-tools, .cs-head, .cs-cxbar, [data-testid="input-box-bottom-toolbar"]')
       && new Set(texts.map(({ b }) => Math.round(b.top))).size > 1) {
       bad.push({ el: (el.getAttribute("data-testid") || el.className || el.tagName).toString().slice(0, 40),
         text: el.innerText.trim().slice(0, 30), wrapped: true });
@@ -76,8 +76,8 @@ const TOUCH = `(() => {
 // Đầu khung: các phần tử hiện không đè nhau, nằm trong màn; tên phiên đủ rộng để đọc.
 const HEAD = `(() => {
   const head = document.querySelector(".cs-head");
-  const items = [...head.querySelectorAll(":scope > *, .cs-head-lead > *, .cs-tools > *, .cs-proj > *")]
-    .filter((e) => !e.matches(".cs-head-lead, .cs-tools, .cs-proj") && e.getBoundingClientRect().width > 0);
+  const items = [...head.querySelectorAll(":scope > *, .cs-head-lead > *, .cs-tools > *")]
+    .filter((e) => !e.matches(".cs-head-lead, .cs-tools") && e.getBoundingClientRect().width > 0);
   const box = (e) => e.getBoundingClientRect();
   const hits = [];
   for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) {
@@ -223,6 +223,10 @@ try {
     const grown = await ev(GROWN);
     ok(fits(grown), `${at}: gõ nhiều dòng thì trang cuộn theo, thẻ vẫn đứng trên ô soạn`, grown);
     await shot(`grown-${w}${cfg === bare ? "-khong-linh-vat" : ""}`);
+    // Chữ đang gõ là bản nháp, tải lại trang vẫn còn: xóa đi để cỡ sau đo ô soạn trống.
+    await ev(`document.querySelector('[data-testid="cs-editor"]').focus(),
+      document.execCommand("selectAll"), document.execCommand("delete")`);
+    await sleep(700);
   }
   ok(!(t.logs ?? []).length, "không có lỗi trong trang", t.logs);
 } catch (e) {

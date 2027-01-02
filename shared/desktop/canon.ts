@@ -39,3 +39,6 @@ export const callKeyOf = (secret: string, device: string, iat: number) =>
 export const connectMessage = (device: string, ts: number, nonce: string) => `${device}|${ts}|${nonce}|connect`;
 // Chuỗi ký khi app nhận phiên đăng nhập trong chính cửa sổ của nó (email và mật khẩu) làm phiên của máy.
 export const adoptMessage = (device: string, ts: number, nonce: string) => `${device}|${ts}|${nonce}|adopt`;
+// Chuỗi ký khi app gửi gói tệp người dùng vừa đồng ý gửi (đưa lên web, code đã đổi): vé của máy chủ và mã băm của gói.
+export const shipMessage = (device: string, ts: number, nonce: string, ticket: string, sha: string) =>
+  `${device}|${ts}|${nonce}|ship|${ticket}|${sha}`;

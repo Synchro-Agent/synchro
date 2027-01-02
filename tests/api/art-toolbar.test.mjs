@@ -16,7 +16,7 @@ ok(/\.rp-pw \.icon-btn[^{]*\{min-width:0;min-height:0\}/.test(coarse) && /\.rp-p
 // Toàn màn hình và Đóng nằm ngoài nhóm nút: nhóm xuống hàng thì hai nút vẫn ở hàng tên (đo trên trang thật: tests/ui/look-narrow.mjs).
 const group = ui.match(/<div className="art-acts">([\s\S]*?)\n        <\/div>/)?.[1] ?? "";
 ok(group && !group.includes('aria-label="Đóng"'), "nút Đóng không nằm trong nhóm nút", group.slice(-200));
-ok(!group.includes("art-full-b") && /<\/div>\s*<button className="icon-btn art-full-b"/.test(ui),
+ok(!group.includes("art-full-b") && /<\/div>}?\s*<button className="icon-btn art-full-b"/.test(ui),
   "Toàn màn hình đứng ngay sau nhóm nút, cạnh Đóng");
 // LIVE-7: không còn nút nào chỉ hiện ra bên phải các nút cố định khi artifact xong.
 ok(!/\{art\.complete && (extra|<DownloadMenu)/.test(group), "xuất bản / Tải về không mọc ra lúc artifact xong");

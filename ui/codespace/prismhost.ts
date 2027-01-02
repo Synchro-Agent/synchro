@@ -22,6 +22,7 @@ import { watch } from "../domwatch";
 import { ls, userScope } from "../userscope";
 import { installHostLocale } from "./hostlocale";
 import { installHostPage } from "./hostpage";
+import { markPacks } from "./hostpacks";
 import { sawPrismCall } from "./smooth";
 
 type PrismHostState = {
@@ -104,8 +105,9 @@ export function masterImages(dock: ParentNode) {
   }
 }
 
-/** Theo dõi Prism Dock (nằm trong shadow root của nó) để đổi src của ảnh xem trước ngay khi Dock đặt. */
-function watchMasterImages() {
+/** Theo dõi Prism Dock (nằm trong shadow root của nó) để đổi src của ảnh xem trước và ghi chú gói tải thêm ngay khi Dock
+ *  vẽ. */
+function watchDock() {
   let dock: ShadowRoot | null = null, inDock: MutationObserver | null = null;
   const scan = () => {
     const sr = document.querySelector('[data-testid="ag-prism-dock-host"]')?.shadowRoot ?? null;
@@ -113,9 +115,10 @@ function watchMasterImages() {
     inDock?.disconnect();
     dock = sr; inDock = null;
     if (!sr) return;
-    inDock = new MutationObserver(() => masterImages(sr));
+    const fix = () => { masterImages(sr); markPacks(sr); };
+    inDock = new MutationObserver(fix);
     inDock.observe(sr, { subtree: true, childList: true, attributes: true, attributeFilter: ["src"] });
-    masterImages(sr);
+    fix();
   };
   watch(scan, { types: ["childList"] });
   scan();
@@ -194,16 +197,20 @@ function scriptRoot() {
   return scripts;
 }
 
+/** Ngôn ngữ Synchro vừa đổi mà không tải lại trang: nối lại để daemon dựng chữ theo ngôn ngữ mới. */
+export let relang = () => {};
 /** Bật đường truyền cho tab /code này (gọi một lần; gọi lại không làm gì). onRefused: máy chủ từ chối mở, kèm lý do;
  *  chuỗi rỗng khi đã nối được. */
 export function startPrismHost(onRefused?: (reason: string) => void, onAsk?: (a: HostAsk) => void) {
-  if (started || typeof window === "undefined") return;
+  if (typeof window === "undefined") return;
+  // Rời /code rồi quay lại trong cùng tài liệu: đường truyền còn đó, chỉ ngôn ngữ có thể đã đổi.
+  if (started) { relang(); return; }
   started = true;
   // Mở /code bằng chuyển trang trong ứng dụng thì <script> đầu tài liệu không chạy: đặt ngôn ngữ chủ nhà và nhận bộ
   // đệm mức dùng của Prism cho tài khoản này ở đây (trước khi daemon gửi biểu thức nào).
   installHostLocale(window);
   installHostPage(window);
-  watchMasterImages();
+  watchDock();
   if (userScope() !== "anon") {
     claimPrismUsageCache(userScope(), localStorage, typeof indexedDB === "undefined" ? undefined : indexedDB);
   }
@@ -247,15 +254,21 @@ export function startPrismHost(onRefused?: (reason: string) => void, onAsk?: (a:
     settle(id, thenable ? {} : v);
   };
 
-  let wait = RETRY_MS;
+  let wait = RETRY_MS, met = false, misses = 0;
   const connect = () => {
+    const lang = navigator.language || "";
     const q = new URLSearchParams({
-      tab: H.tab, doc: H.doc, lang: navigator.language || "",
+      tab: H.tab, doc: H.doc, lang,
       url: location.origin + location.pathname + location.search, title: document.title,
     });
     const es = new EventSource(`${API}?${q}`);
+    relang = () => {
+      if (es.readyState === EventSource.CLOSED || (navigator.language || "") === lang) return;
+      es.close();
+      connect();
+    };
     es.addEventListener("hello", (ev) => {
-      wait = RETRY_MS;
+      wait = RETRY_MS; met = true;
       onRefused?.("");
       const d = JSON.parse((ev as MessageEvent<string>).data) as { tab: string; bindings: string[] };
       if (ID.test(d.tab) && d.tab !== H.tab) {
@@ -300,6 +313,9 @@ export function startPrismHost(onRefused?: (reason: string) => void, onAsk?: (a:
     // Trình duyệt tự nối lại; máy chủ nhận ra tài liệu này qua doc và báo daemon một ngữ cảnh mới như khi nối lại.
     es.onerror = () => {
       console.warn("[prism-host] đường truyền Prism mất kết nối, đang nối lại", es.readyState);
+      // Chưa nối được lần nào mà hỏng tới lần thứ hai (lần đầu có thể chỉ là máy chủ đang đổi bản): nói ra để trang bỏ màn
+      // che, vẫn thử lại phía sau. Đã nối được rồi mới đứt thì giao diện còn nguyên, không cần báo.
+      if (!met && ++misses === 2) onRefused?.(tr("Không tải được giao diện Prism. Levitate vẫn dùng được."));
       if (es.readyState !== EventSource.CLOSED) return;
       setTimeout(connect, wait);
       wait = Math.min(wait * 2, RETRY_MAX_MS);
@@ -310,7 +326,7 @@ export function startPrismHost(onRefused?: (reason: string) => void, onAsk?: (a:
       console.error("[prism-host] máy chủ không mở đường truyền:", reason);
       onRefused?.(full
         ? trs("Levitate đang có nhiều người dùng nên giao diện đầy đủ chưa mở được.", "Synchro sẽ tự thử lại.")
-        : tr("Không tải được giao diện Prism. Khung Code vẫn dùng được."));
+        : tr("Không tải được giao diện Prism. Levitate vẫn dùng được."));
       if (full) setTimeout(connect, FULL_RETRY_MS);
     });
   };

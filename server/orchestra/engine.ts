@@ -47,6 +47,8 @@ export type Deps = {
    * nội dung thật thay vì đoán. Không có thì thành viên chỉ thấy phần mã nguồn chung (src).
    */
   readFiles?: (paths: string[]) => Promise<{ path: string; text: string }[]>;
+  /** Một nhánh vừa nộp phần của nó (nộp lại sau khi bị trả về thì ghi đè). */
+  part?: (run: string, id: string, text: string) => void;
 };
 /**
  * maxUsd: trần tiền khóa API cho cả việc; maxCalls: trần số lời gọi model; deadlineMs: quá giờ thì nhánh chưa chạy bị
@@ -578,6 +580,7 @@ export async function orchestrate(inp: Job, d: Deps): Promise<OrchOut> {
           }, ticket, who, v);
         });
         said.set(id, trim(out.text.trim(), code ? CODE_TEXT_MAX : DONE_TEXT_MAX)); by.set(id, model);
+        d.part?.(state.id!, id, said.get(id)!);
         // Hồ sơ năng lực dùng chung cho mọi người dùng: ghi kết quả cho model đã thật sự làm, không phải model gói
         // được giao mà hãng đã từ chối.
         ran.set(id, out.via ?? model);

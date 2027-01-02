@@ -29,7 +29,7 @@ export { orchOk, shouldSplit } from "./decide";
 import { lineupFor, type CodeSet } from "./lineup";
 import { patchOf, type PatchCheck } from "./patches";
 import { codeFallback } from "../codemodels";
-import { noteServerFlow } from "./flows";
+import { noteServerFlow, noteServerPart } from "./flows";
 import { seesImages } from "../visioncaps";
 import { ORCH_PLAN_REFUSED, type OrchState, type OrchSurface } from "../../shared/orchestra";
 
@@ -264,6 +264,8 @@ export type TurnIn = {
   pool?: string[]; keep?: (k: string) => boolean;
   /** Đội hình code nơi gọi đã đọc (server/codemodels.ts codeModels): không dựng lại lần nữa trong lượt. */
   code?: CodeSet;
+  /** Người dùng tự chọn Orchestra cho lượt này: việc có từ một bước nối trở lên là chia, như việc nền. */
+  eager?: boolean;
   /** Mã việc chạy nền (Autopilot, tự sửa pull request): trần số lần chia mỗi ngày, thành viên vào hàng việc nền. */
   task?: string;
   /** Model của lượt: bộ định tuyến chọn (thắng khi ngang hạng, assign.ts pickTeam), hay người dùng chọn tay (lock). */
@@ -310,7 +312,8 @@ export async function orchestraTurn(o: TurnIn): Promise<OrchTurn | "cancelled" |
   const images = o.q.images ?? 0;
   // Luật chia chạy trước khi đọc gì thêm: câu đơn giản không chờ đọc đội hình.
   const material = !!o.live && surface === "chat" && o.web !== false;
-  if (!shouldSplit(o.q, { pool: 2, autopilot, material }).split) return null;
+  const eager = autopilot || !!o.eager;
+  if (!shouldSplit(o.q, { pool: 2, autopilot: eager, material }).split) return null;
   const lineupOf = o.lineup ?? surface;
   const picked = o.lock ? o.routed : undefined;
   const lineup = await lineupFor(o.user, lineupOf, o.pool, picked, o.code);
@@ -318,7 +321,7 @@ export async function orchestraTurn(o: TurnIn): Promise<OrchTurn | "cancelled" |
     && (!orchestratorOnly(k) || k === picked));
   // Chọn tay model (hay model của lượt Code): model đó phải ở trong đội hình, không thì lượt chạy đúng nó như trước.
   if (o.lock && o.routed && !pool.includes(o.routed)) return null;
-  const dec = shouldSplit(o.q, { pool: pool.length, autopilot, material });
+  const dec = shouldSplit(o.q, { pool: pool.length, autopilot: eager, material });
   if (!dec.split) return null;
   const l = learned();
   const members = pool.map((k) => memberOf(o.user, k, l, autopilot));
@@ -387,6 +390,7 @@ export async function orchestraTurn(o: TurnIn): Promise<OrchTurn | "cancelled" |
     emit: report,
     status: o.status ?? ((t) => { progress("step", t); }),
     name: o.name, learn, aborted: () => !!signal()?.aborted, checkPatches: o.checkPatches, readFiles: o.readFiles,
+    part: (run, id, text) => noteServerPart(o.user.id, run, id, text),
   });
   // Luật đã chia mà nhóm không chạy (trưởng nhóm thấy một nhánh, hết trần, lỗi): lượt chạy một model, ghi lý do để
   // theo dõi luật chia có hay đoán sai không.

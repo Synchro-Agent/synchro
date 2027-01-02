@@ -1,10 +1,11 @@
 "use client";
 // Synchro Code ở trình duyệt: cài đặt (lưu ở máy chủ), đồng bộ phiên giữa các thiết bị, trả lời câu hỏi duyệt của lượt đang chạy.
+import type { AskA } from "../shared/types/agent";
 import { useSyncExternalStore } from "react";
 import type { CodePrefs } from "../shared/types/code";
 import { mergeData, mergeOpen, newestPerm } from "../shared/codemerge";
 import { TIMED_OUT, withDeadline } from "./chatsynccore";
-import { userScope } from "./userscope";
+import { ls, userScope } from "./userscope";
 
 export type { CodePrefs };
 export type SessionState = "blocked" | "review" | "done" | null;
@@ -57,9 +58,47 @@ export async function getServerSession(id: number, since = 0): Promise<(ServerSe
 export async function patchServerSession(id: number, p: { archived?: boolean; pinned?: boolean; title?: string; state?: SessionState }) {
   await fetch("/api/code/sessions", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, ...p }) }).catch(() => {});
 }
-export async function deleteServerSession(id: number) {
-  await fetch(`/api/code/sessions?id=${id}`, { method: "DELETE" }).catch(() => {});
+// Phiên đã xóa ở đây mà máy chủ chưa biết (mất mạng, máy chủ khởi động lại): nhớ trong trình duyệt để xóa lại, không thì
+// lần đồng bộ sau phiên hiện trở lại và lượt đang chạy của nó vẫn chạy tiếp.
+const OWED = "codeDeletes";
+function owedDeletes(): number[] {
+  try { return (JSON.parse(ls.get(OWED) ?? "[]") as unknown[]).map(Number).filter(Number.isSafeInteger); }
+  catch (e) { console.warn("[code] danh sách phiên chờ xóa bị hỏng", e); return []; }
 }
+const setOwed = (ids: number[]) => { if (ids.length) ls.set(OWED, JSON.stringify(ids)); else ls.remove(OWED); };
+/** Phiên người dùng đã xóa mà máy chủ còn giữ: đừng đưa lại vào danh sách. */
+export const deleteOwed = (id: number) => owedDeletes().includes(id);
+/** Xóa phiên trên máy chủ, cả khi tắt đồng bộ (phiên có thể đã lên từ trước, hay đang có lượt chạy). false: máy chủ chưa
+ *  xóa được, sẽ tự thử lại. */
+export async function deleteServerSession(...ids: number[]): Promise<boolean> {
+  for (const id of ids) {
+    const p = pending.get(id);
+    if (p?.timer) clearTimeout(p.timer);
+    pending.delete(id); bases.delete(id);
+  }
+  setOwed([...new Set([...owedDeletes(), ...ids])]);
+  return retryDeletes(ids);
+}
+/** Xóa nốt trên máy chủ những phiên còn nợ. */
+export async function retryDeletes(ids = owedDeletes()): Promise<boolean> {
+  for (let i = 0; i < ids.length; i += 200) {
+    const part = ids.slice(i, i + 200);
+    const r = await fetch(`/api/code/sessions?id=${part.join(",")}`, { method: "DELETE", keepalive: true })
+      .catch((e: unknown) => { console.warn("[code] chưa xóa được phiên trên máy chủ", e); return null; });
+    if (!r?.ok) return false;
+    setOwed(owedDeletes().filter((x) => !part.includes(x)));
+  }
+  return true;
+}
+/** Tìm chữ trong hội thoại của các phiên trên máy chủ. null: máy chủ không trả lời. */
+export async function searchServerSessions(q: string): Promise<{ hits: { id: number; text: string }[]; more: boolean } | null> {
+  const r = await fetch(`/api/code/sessions?q=${encodeURIComponent(q)}`, { cache: "no-store" })
+    .catch((e: unknown) => { console.warn("[code] chưa tìm được trên máy chủ", e); return null; });
+  return r?.ok ? r.json() : null;
+}
+// Máy chủ báo phiên đã bị xóa (tab hay thiết bị khác) khi trang này còn định lưu lên.
+const goneSubs = new Set<(id: number) => void>();
+export function onSessionGone(f: (id: number) => void) { goneSubs.add(f); return () => { goneSubs.delete(f); }; }
 
 // Gửi phiên lên máy chủ: gom các lần lưu liên tiếp (1,2 giây), mỗi phiên một hàng đợi. Máy chủ có lượt mới hơn (chạy nền, thiết bị khác)
 // thì trả về bản đã gộp để thiết bị này cập nhật theo.
@@ -85,6 +124,8 @@ export async function flushSession(id: number): Promise<boolean> {
   if (p.timer) clearTimeout(p.timer);
   const r = await fetch("/api/code/sessions", { method: "PUT", headers: { "content-type": "application/json" }, keepalive: JSON.stringify(p.data).length < 60_000,
     body: JSON.stringify({ id, title: p.title, data: p.data, base: bases.get(id) ?? 0, ...(p.pinned !== undefined ? { pinned: p.pinned } : {}) }) }).catch(() => null);
+  // Đã xóa ở nơi khác: không phải lỗi và không có gì để gửi lại, trang đang mở phiên đó tự đóng nó.
+  if (r?.status === 410) { for (const f of goneSubs) f(id); return true; }
   if (!r?.ok) return false;
   const j = (await r.json().catch(() => null)) as { updated: number; merged: boolean; data?: Record<string, unknown> } | null;
   if (!j) return false;
@@ -109,6 +150,8 @@ export function flushAll() { for (const id of [...pending.keys()]) void flushSes
 export async function flushAllNow(localIds: number[] = [], ms = 10_000): Promise<number> {
   const end = Date.now() + ms;
   const unsynced = new Set<number>();
+  // Danh sách nợ xóa cũng mất theo dữ liệu trên máy: xóa nốt trước, không thì phiên đã xóa hiện lại ở lần đăng nhập sau.
+  await withDeadline(retryDeletes(), end - Date.now());
   await Promise.all([...pending.keys()].map(async (id) => {
     const r = await withDeadline(flushSession(id), end - Date.now());
     if (r === TIMED_OUT || r === false) unsynced.add(id);
@@ -136,8 +179,10 @@ export async function tightenRun(sid: number, perm: { mode: string; allow: strin
   } catch (e) { console.warn("[code] chưa đổi được quyền của lượt đang chạy", e); return false; }
 }
 export const ASK_GONE = "Câu hỏi này không còn chờ trả lời.";
-export async function answerAsk(id: string, ok: boolean, o: { always?: boolean; chat?: boolean; note?: string; input?: Record<string, unknown> } = {}): Promise<string | null> {
-  const r = await fetch("/api/approve", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, ok, always: !!o.always, chat: !!o.chat, note: o.note ?? "", ...(o.input ? { input: o.input } : {}) }) }).catch(() => null);
+export async function answerAsk(id: string, ok: boolean, o: { always?: boolean; chat?: boolean; note?: string;
+  input?: Record<string, unknown>; answers?: AskA[]; sid?: string } = {}): Promise<string | null> {
+  const r = await fetch("/api/approve", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, ok, always: !!o.always, chat: !!o.chat, note: o.note ?? "", ...(o.input ? { input: o.input } : {}),
+    ...(o.sid ? { sid: o.sid } : {}), ...(o.answers ? { answers: o.answers } : {}) }) }).catch(() => null);
   if (r?.ok) return null;
   if (r?.status === 409) return ASK_GONE;
   return ((await r?.json().catch(() => null)) as { error?: string } | null)?.error ?? "Không gửi được câu trả lời.";

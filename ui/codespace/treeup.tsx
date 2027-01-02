@@ -3,16 +3,15 @@
 // Đưa tệp từ máy người dùng vào cây tệp của phiên: thả vào một thư mục của cây, hay nút Tải lên. Tệp lớn đi theo khúc
 // (ui/chunkup.ts) nên tới 100 MB vẫn qua được máy chủ, đứt mạng thì gửi tiếp. Các tệp đi lần lượt; đóng khung Tệp hay
 // sang phiên khác thì vẫn gửi tiếp.
-import { useRef } from "react";
+import type { ReactNode } from "react";
 import { create } from "zustand";
 import * as I from "../icons";
 import { tf, tr } from "../i18n";
-import type { TreeUp } from "../codepanes";
 import { stageForm } from "../chunkup";
 import { WAIT_NET } from "../sending";
 import { json } from "../wsclient";
 import { MAX_FILE_BYTES } from "../../shared/fileproc/types";
-import { readEntry, type Entry } from "./attach";
+import type { Up } from "./solid/fileops";
 
 type Say = (m: string) => void;
 type Job = { sid: number; dir: string; name: string; file: File; say: Say };
@@ -67,16 +66,6 @@ async function pump() {
   } else if (done) say?.(tf("Đã đưa lên {n} tệp", { n: done }));
 }
 
-/** Những gì vừa thả, thư mục thì gồm mọi tệp bên trong. Trình duyệt dọn dữ liệu thả ngay sau sự kiện, nên phần đầu phải
- *  chạy ngay trong đó. */
-async function dropped(d: DataTransfer): Promise<Entry[]> {
-  const ents = [...d.items].map((i) => i.webkitGetAsEntry?.()).filter((x): x is FileSystemEntry => !!x);
-  if (!ents.length) return [...d.files].map((file) => ({ path: file.name, file }));
-  const out: Entry[] = [];
-  for (const e of ents) await readEntry(e, "", out);
-  return out;
-}
-
 /** Tệp đang gửi vào phiên này. Tách riêng để mỗi nấc phần trăm chỉ vẽ lại dòng này, không vẽ lại cả khung. */
 function Sending({ sid }: { sid: number }) {
   const now = useUp((s) => s.now);
@@ -92,34 +81,20 @@ function Sending({ sid }: { sid: number }) {
   );
 }
 
-/** Phần tải lên của khung Tệp; undefined khi chưa có phiên. */
-export function useTreeUp(sid: number | null, say: Say): TreeUp | undefined {
+/** Phần tải lên của khung Tệp. landed: đổi mỗi khi có tệp vừa vào cây; bar: dòng tiến độ. */
+export function useTreeUp(sid: number, say: Say): { landed: number; bar: ReactNode;
+  add: (dir: string, list: Up[]) => void } {
   const landed = useUp((s) => s.landed);
-  const pick = useRef<HTMLInputElement>(null);
-  if (sid === null) return undefined;
-  const add = (dir: string, list: Entry[]) => {
+  const add = (dir: string, list: Up[]) => {
     // Tệp quá lớn thì nói ngay: để tới lượt nó mới nói thì có khi đã sau vài phút.
     const big = list.filter((x) => x.file.size > MAX_FILE_BYTES), fit = list.filter((x) => !big.includes(x));
     if (big.length) {
       say(tf("Chưa đưa lên được {names}: {why}", { why: tr("Tệp quá lớn (tối đa 100 MB)."),
-        names: some(big.map((x) => x.path)) }));
+        names: some(big.map((x) => x.name)) }));
     }
     if (!fit.length) return;
-    line.push(...fit.map((x) => ({ sid, dir, name: x.path, file: x.file, say })));
+    line.push(...fit.map((x) => ({ sid, dir, name: x.name, file: x.file, say })));
     void pump();
   };
-  return {
-    landed, pick: () => pick.current?.click(),
-    bar: <>
-      <input ref={pick} type="file" multiple hidden data-testid="cs-tree-input" onChange={(e) => {
-        const l = [...e.target.files ?? []]; e.target.value = "";
-        add(".", l.map((file) => ({ path: file.name, file })));
-      }} />
-      <Sending sid={sid} />
-    </>,
-    drop: (d, dir) => void dropped(d).then((l) => add(dir, l), (e: Error) => {
-      console.warn("[code-space] không đọc được thứ vừa thả", e);
-      say(tr("Không đọc được tệp vừa thả."));
-    }),
-  };
+  return { landed, add, bar: <Sending sid={sid} /> };
 }

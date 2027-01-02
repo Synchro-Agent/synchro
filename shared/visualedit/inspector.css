@@ -1,0 +1,127 @@
+/* Khung chỉnh dùng chung (shared/visualedit/inspector.ts). Màu, phông, bo góc theo nơi chứa qua các biến --vx-*. */
+.vx{--f:var(--vx-fg,#1f2328);--d:var(--vx-dim,#6b7280);--l:var(--vx-line,rgba(128,128,128,.22));
+  --i:var(--vx-field,rgba(128,128,128,.1));--a:var(--vx-accent,#0066bf);--r:var(--vx-r,8px);
+  display:flex;flex-direction:column;min-height:0;height:100%;color:var(--f);font:inherit;font-size:12.5px;
+  line-height:1.4}
+.vx [hidden]{display:none!important}
+.vx button,.vx input,.vx textarea,.vx select{font:inherit;color:inherit;letter-spacing:inherit;box-sizing:border-box}
+.vx button{cursor:pointer}
+.vx-h{flex:none;display:flex;gap:14px;padding:0 14px;border-bottom:1px solid var(--l)}
+.vx-h button{height:36px;padding:0;border:0;background:none;color:var(--d);box-shadow:inset 0 -1px 0 transparent}
+.vx-h button[aria-selected=true]{color:var(--f);box-shadow:inset 0 -1px 0 var(--f)}
+.vx-crumbs{flex:none;display:flex;align-items:center;gap:2px;padding:9px 14px 8px;overflow-x:auto;
+  scrollbar-width:none;
+  white-space:nowrap;font-size:11.5px;color:var(--d);border-bottom:1px solid var(--l)}
+.vx-crumbs button{flex:none;padding:1px 4px;border:0;border-radius:4px;background:none;color:inherit}
+.vx-crumbs button:hover{background:var(--i);color:var(--f)}
+.vx-crumbs b{flex:none;padding:1px 4px;font-weight:inherit;color:var(--f)}
+.vx-crumbs i{flex:none;display:grid;opacity:.6}
+.vx-b{flex:1;min-height:0;overflow-y:auto;scrollbar-width:thin;padding-bottom:10px}
+.vx-g{padding:12px 14px 13px;border-bottom:1px solid var(--l);display:flex;flex-direction:column;gap:8px}
+.vx-g:last-child{border-bottom:0}
+.vx-g h4{margin:0;font-size:11.5px;font-weight:inherit;line-height:1.3;color:var(--d)}
+.vx-f{display:flex;align-items:center;gap:8px;min-width:0}
+.vx-l{flex:none;width:78px;color:var(--d);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vx-f:has(.vx-num) .vx-l{cursor:ew-resize;touch-action:none;user-select:none}
+.vx-two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.vx-two .vx-l{width:auto;flex:1}
+.vx-num,.vx-hex,.vx-txt,.vx-sel{height:28px;padding:0 8px;border:1px solid transparent;
+  border-radius:calc(var(--r) - 2px);
+  background:var(--i);outline:none;min-width:0}
+.vx-num{width:58px;flex:none;text-align:right;font-variant-numeric:tabular-nums}
+.vx-two .vx-f{gap:4px}
+.vx-two .vx-num{width:44px;padding:0 6px}
+.vx-hex,.vx-sel{flex:1}
+.vx-sel{appearance:none;padding-right:22px;text-overflow:ellipsis;
+  background-image:linear-gradient(45deg,transparent 50%,
+  currentColor 50%),linear-gradient(-45deg,transparent 50%,currentColor 50%);background-size:4px 4px;
+  background-repeat:no-repeat;background-position:right 12px center,right 8px center}
+.vx-sel option{color:#111;background:#fff}
+.vx-txt{width:100%}
+textarea.vx-txt{height:auto;min-height:30px;padding:5px 8px;resize:none;line-height:1.45;overflow:hidden auto}
+.vx :is(.vx-num,.vx-hex,.vx-txt,.vx-sel):hover{border-color:var(--l)}
+.vx :is(.vx-num,.vx-hex,.vx-txt,.vx-sel):focus{border-color:var(--a)}
+.vx-texts,.vx-stack{display:flex;flex-direction:column;gap:6px}
+.vx-stack .vx-l{width:auto}
+/* Thanh kéo: phần đã kéo tô màu chữ, nút tròn nhỏ. */
+.vx-slide{--at:0%;flex:1;min-width:0;height:20px;margin:0;appearance:none;background:none;cursor:pointer;
+  touch-action:none}
+.vx-slide::-webkit-slider-runnable-track{height:2px;border-radius:2px;
+  background:linear-gradient(to right,var(--f) var(--at),var(--l) var(--at))}
+.vx-slide::-webkit-slider-thumb{appearance:none;width:12px;height:12px;margin-top:-5px;border:0;border-radius:50%;
+  background:var(--f);box-shadow:0 0 0 2px var(--vx-bg,#fff)}
+.vx-slide::-moz-range-track{height:2px;background:linear-gradient(to right,var(--f) var(--at),var(--l) var(--at))}
+.vx-slide::-moz-range-thumb{width:12px;height:12px;border:0;border-radius:50%;background:var(--f)}
+.vx-slide:focus-visible{outline:none}
+.vx-slide:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 2px var(--vx-bg,#fff),0 0 0 4px var(--a)}
+.vx-col{display:flex;flex-direction:column;gap:7px}
+.vx-well{flex:none;position:relative;width:28px;height:28px;border-radius:calc(var(--r) - 2px);overflow:hidden;
+  cursor:pointer;
+  background:linear-gradient(var(--c,transparent),var(--c,transparent)),
+    repeating-conic-gradient(#8884 0 25%,#0000 0 50%) 0 0/8px 8px;box-shadow:inset 0 0 0 1px var(--l)}
+.vx-well input{position:absolute;inset:-6px;width:calc(100% + 12px);height:calc(100% + 12px);opacity:0;cursor:pointer}
+.vx-well:focus-within{outline:2px solid var(--a);outline-offset:1px}
+.vx-sw{display:flex;flex-wrap:wrap;gap:6px;padding-left:86px}
+.vx-dot{width:18px;height:18px;padding:0;border:0;border-radius:50%;background:var(--c);
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--f) 28%,transparent)}
+.vx-dot:hover{box-shadow:inset 0 0 0 1px var(--l),0 0 0 2px var(--vx-bg,#fff),0 0 0 3px var(--d)}
+.vx-seg{display:flex;flex:1;min-width:0;gap:2px;padding:2px;border-radius:calc(var(--r) - 1px);background:var(--i)}
+.vx-seg button{flex:1;min-width:0;height:24px;display:grid;place-items:center;padding:0 8px;border:0;background:none;
+  border-radius:calc(var(--r) - 3px);color:var(--d);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vx-seg button:hover{color:var(--f)}
+.vx-seg button[aria-pressed=true]{background:var(--vx-bg,#fff);color:var(--f);box-shadow:0 0 0 1px var(--l)}
+.vx-scope{margin:12px 14px 0;flex:none}
+.vx-scope button{display:block;line-height:24px}
+/* Mô hình hộp */
+.vx-ring{position:relative;display:grid;grid-template-columns:44px minmax(0,1fr) 44px;
+  grid-template-rows:26px auto 26px;
+  align-items:center;justify-items:center;border:1px dashed var(--l);border-radius:var(--r)}
+.vx-ring .vx-ring{grid-area:2/2;width:100%;border-style:solid;background:var(--i)}
+.vx-ring-n{position:absolute;left:7px;top:5px;font-size:10.5px;color:var(--d);pointer-events:none}
+.vx-ring .vx-num{width:38px;height:22px;padding:0 2px;text-align:center;background:none}
+.vx-ring .vx-num:focus{background:var(--vx-bg,#fff)}
+.vx-top{grid-area:1/2}.vx-right{grid-area:2/3}.vx-bottom{grid-area:3/2}.vx-left{grid-area:2/1}
+.vx-core{grid-area:2/2;padding:4px 0;font-size:11px;color:var(--d);white-space:nowrap;
+  font-variant-numeric:tabular-nums}
+.vx-row{display:flex;gap:6px}
+.vx-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:32px;height:28px;
+  padding:0 9px;
+  border:1px solid var(--l);border-radius:calc(var(--r) - 1px);background:none;color:var(--f)}
+.vx-btn:hover{background:var(--i)}
+.vx-btn[disabled]{opacity:.35;pointer-events:none}
+.vx-del{margin-left:auto}
+.vx-del:hover{color:var(--vx-bad,#cf222e)}
+.vx-var{display:flex;align-items:center;gap:9px;min-width:0}
+.vx-var .vx-well{width:22px;height:22px}
+.vx-vn{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vx-val{flex:none;color:var(--d);font-size:11.5px;font-variant-numeric:tabular-nums;max-width:45%;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis}
+.vx-empty{padding:18px 14px;color:var(--d);flex:1}
+.vx-b .vx-empty{padding:16px 14px}
+.vx-empty p{margin:0 0 8px;text-wrap:pretty}
+.vx-note{flex:none;display:flex;align-items:baseline;gap:8px;padding:7px 14px;border-top:1px solid var(--l);
+  font-size:11.5px;
+  color:var(--d);min-width:0}
+.vx-note span{flex:none}
+.vx-note :is(button,em){min-width:0;padding:0;border:0;background:none;font-style:normal;color:inherit;
+  white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis}
+.vx-note button:hover{color:var(--f);text-decoration:underline;text-underline-offset:2px}
+.vx-note[data-k=bad]{color:var(--vx-bad,#cf222e)}
+.vx-note[data-k=ask] span{color:var(--f)}
+.vx-note[data-k=ask]::before{content:"";flex:none;align-self:center;width:6px;height:6px;border-radius:50%;
+  background:var(--a);
+  animation:vx-beat 1.4s ease-in-out infinite}
+@keyframes vx-beat{50%{opacity:.25}}
+.vx-ask{flex:none;display:flex;align-items:flex-end;gap:6px;margin:8px 10px 10px;padding:4px 4px 4px 10px;
+  border:1px solid var(--l);border-radius:calc(var(--r) + 3px)}
+.vx-ask:focus-within{border-color:var(--d)}
+.vx-ask textarea{flex:1;min-width:0;padding:4px 0;border:0;background:none;outline:none;resize:none;line-height:1.45}
+.vx-ask textarea::placeholder{color:var(--d);opacity:1}
+.vx-send{flex:none;display:grid;place-items:center;width:28px;height:28px;border:0;border-radius:calc(var(--r) - 1px);
+  background:none;color:var(--d)}
+.vx-send:hover{background:var(--i);color:var(--f)}
+/* Khung thấp nằm dưới trang (màn hẹp): hai cột nhóm để đỡ phải cuộn. */
+.vx-low .vx-b{columns:2;column-gap:0}
+.vx-low .vx-g{break-inside:avoid}
+@media(prefers-reduced-motion:reduce){.vx-note[data-k=ask]::before{animation:none}}

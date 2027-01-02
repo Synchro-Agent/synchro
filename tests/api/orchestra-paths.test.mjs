@@ -76,7 +76,7 @@ const locked = await O.orchestraTurn({
 });
 ok(locked === null, "chọn tay model, câu đơn giản: không chia");
 const code = await AT.codeTeam({
-  user, d: "s1", model: pool[0], q: q("Sửa lỗi chính tả trong README"), messages: [], rules: "",
+  user, read: AT.cloudReader(user.id, "s1"), model: pool[0], q: q("Sửa lỗi chính tả trong README"), messages: [], rules: "",
   emit: () => { calls++; }, signal: new AbortController().signal,
 });
 ok(code === null, "Synchro Code, việc một nhánh: không chia, không đọc workspace", code);

@@ -7,9 +7,11 @@ import path from "node:path";
 import test from "node:test";
 import { parsePhones } from "../../src/xcode/device";
 import { Driver, DriverKit } from "../../src/xcode/driver";
+import { Hands } from "../../src/xcode/hands";
 import { run } from "../../src/xcode/run";
 import { Xcode } from "../../src/xcode/service";
 import { jpegSize, nextOrient, parseApps, Sims, toNative } from "../../src/xcode/sim";
+import { Show } from "../../src/xcode/show";
 import { simTools } from "../../src/xcode/simtools";
 import { answer, env, grant, noop, SCRIPTS, testCore, tmpDir } from "../agent/helpers";
 import { FIX, fakeXcode, fixture, sampleProject } from "./fake";
@@ -32,7 +34,9 @@ async function rig(o: { idb?: string; mode?: "ask" | "auto"; startMs?: number } 
   await x.env();
   const s = new Sims({ x, run, env: () => t.core.env(), xcode: () => x.now(), cache, source: SOURCE,
     idb: async () => o.idb ?? null, startMs: o.startMs });
-  for (const q of simTools(x, s, (c) => t.core.grants.list(c).length > 0)) t.core.registry.register(q);
+  const hands = new Hands();
+  for (const q of simTools(x, s, (c) => t.core.grants.list(c).length > 0, hands,
+    new Show({ viewed: () => null, open: () => {}, choose: () => {} }))) t.core.registry.register(q);
   const call = (tool: string, input: Record<string, unknown> = {}) =>
     t.core.invoke(env({ tool, conv: CHAT, input }), new AbortController().signal, noop);
   const close = async () => {
@@ -40,7 +44,7 @@ async function rig(o: { idb?: string; mode?: "ask" | "auto"; startMs?: number } 
     await t.close();
   };
   const phone = async () => (await s.list()).find((d) => d.udid === ID)!;
-  return { t, f, x, s, call, close, phone, cache };
+  return { t, f, x, s, hands, call, close, phone, cache };
 }
 
 test("tọa độ: điểm trên màn hình đang hiện về điểm của màn hình gốc, ở mọi hướng cầm", () => {
@@ -97,6 +101,23 @@ test("máy thật: đọc tình trạng, nói rõ việc còn thiếu", () => {
     [["iPhone của Lan", false], ["Máy thử", true], ["iPad ở nhà", false]]);
   assert.match(l[0].todo, /Cắm cáp/);
   assert.match(l[2].todo, /Chế độ nhà phát triển/);
+});
+
+test("chạm qua trình điều khiển: khung vẫn thấy chấm của model, không có chấm khi chính người dùng chạm", async () => {
+  const r = await rig();
+  try {
+    const d = await r.phone();
+    const tips: string[] = [];
+    r.s.onTip((_u, q) => void tips.push(`${q.phase} ${q.p.map((v) => Math.round(v * 100))}`));
+    await r.s.tap(d, { x: 10, y: 10 });
+    assert.deepEqual(tips, []);
+    assert.ok((await r.call("sim_tap", { x: 201, y: 437, look: false })).ok);
+    assert.deepEqual(tips.splice(0), ["down 50,50", "up 50,50"]);
+    await r.call("sim_swipe", { x1: 201, y1: 700, x2: 201, y2: 175, look: false });
+    assert.deepEqual(tips, ["down 50,80", "move 50,20", "up 50,20"]);
+  } finally {
+    await r.close();
+  }
 });
 
 test("chạm, vuốt, gõ: dựng gói một lần, đúng tọa độ khi máy nằm ngang, lỗi nói rõ", async () => {
@@ -230,7 +251,14 @@ test("công cụ sim_*: ảnh đúng cỡ điểm, chạm xong có ảnh mới, 
     await assert.rejects(r.s.openUrl(await r.phone(), "file:///etc/passwd"), /không hợp lệ/);
     await assert.rejects(r.s.openUrl(await r.phone(), "hong://x"), /Không mở được liên kết/);
 
-    assert.ok((await r.call("sim_boot", { device: ID, off: true })).ok);
+    // Máy người dùng bật từ trước: tắt thì phải hỏi, không cho thì máy vẫn bật.
+    const off = r.call("sim_boot", { device: ID, off: true });
+    assert.ok(await answer(r.t, "deny"));
+    assert.ok(!(await off).ok);
+    assert.ok(!r.f.calls().some((c) => c.includes("shutdown")));
+    const yes = r.call("sim_boot", { device: ID, off: true });
+    assert.ok(await answer(r.t, "once"));
+    assert.ok((await yes).ok);
     assert.match(text(await r.call("sim_screenshot")), /Chưa có máy giả lập nào đang bật|Đang có|nêu rõ/);
   } finally {
     await r.close();

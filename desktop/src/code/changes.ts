@@ -8,12 +8,10 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import type { FileChange, FilePatch, Hunk } from "../../../shared/types/code";
 import type { Git, GitRun } from "./git";
 import { GitError, Lanes } from "./git";
 
-export type FileChange = { path: string; state: "new" | "edit" | "gone"; add: number; del: number; binary: boolean };
-export type Hunk = { id: string; head: string; lines: string[] };
-export type FilePatch = { path: string; binary: boolean; hunks: Hunk[] };
 export type Point = { id: string; at: number; label: string };
 export type Target = { chat: string; root: string };
 
@@ -311,6 +309,15 @@ export class Changes {
     return this.lanes.run(this.store(t), async () => {
       await this.ensure(t);
       return (await this.refs(t)).map(({ id, at, label }) => ({ id, at, label }));
+    });
+  }
+  /** Nội dung một tệp ở điểm id, null khi lúc đó chưa có tệp. Chỉ để xem. */
+  at(t: Target, id: string, file: string): Promise<Buffer | null> {
+    return this.lanes.run(this.store(t), async () => {
+      const p = (await this.refs(t)).find((x) => x.id === id);
+      if (!p) throw new GitError("Điểm khôi phục này không còn.");
+      const r = await this.git.run(["cat-file", "blob", `${p.tree}:${file}`], { cwd: t.root, env: this.env(t) });
+      return r.code ? null : r.out;
     });
   }
   /** Quay lại một điểm; trạng thái ngay trước đó cũng thành một điểm. */

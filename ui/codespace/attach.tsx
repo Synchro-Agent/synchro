@@ -12,6 +12,7 @@ import {
 } from "../filestate";
 import { sendText } from "../sending";
 import { errorAtt, pastedName, type Att, type Sent } from "./compose";
+import { useLayer } from "../esclayer";
 
 type Say = (m: string) => void;
 export type Entry = { path: string; file: File };
@@ -119,8 +120,9 @@ export function useAttach(say: Say, onText?: (items: { name: string; text: strin
     files: files.map((name) => ({ name, folder: getStatus(name)?.folder || undefined, count: getStatus(name)?.count })),
     atts,
   });
-  const clear = () => { setFiles([]); setAtts([]); now.current = []; };
-  return { files, atts, setAtts, addFiles, onFiles, onDrop, pasteFiles, remove, take, clear };
+  const restore = (f: string[], t: Att[]) => { setFiles(f); setAtts(t); now.current = f; };
+  const clear = () => restore([], []);
+  return { files, atts, setAtts, addFiles, onFiles, onDrop, pasteFiles, remove, take, clear, restore };
 }
 export type Attach = ReturnType<typeof useAttach>;
 
@@ -184,11 +186,7 @@ export function AttachRow({ a, say, onPill }: {
 export function Dialog({ label, onClose, children, wide }: {
   label: string; onClose: () => void; children: ReactNode; wide?: boolean;
 }) {
-  useEffect(() => {
-    const k = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); onClose(); } };
-    document.addEventListener("keydown", k, true);
-    return () => document.removeEventListener("keydown", k, true);
-  }, [onClose]);
+  useLayer(true, onClose);
   return createPortal(
     <div className="cs-veil" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div role="dialog" aria-modal="true" aria-label={label} className="agy-dialog cs-dialog"

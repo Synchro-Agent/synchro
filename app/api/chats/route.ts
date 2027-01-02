@@ -1,6 +1,6 @@
 import { forgetConv } from "../../../server/brain";
 import { AuthError, handle, limit, requireUser, sameOrigin, verifyLocked } from "../../../server/authstore";
-import { changesSince, chatRefs, itemMentions, itemsByKey, pushItems, SYNC_LIMITS, wipeItems, type ChatRefs, type PushItem } from "../../../server/chatstore";
+import { changesSince, chatRefs, itemMentions, itemsByKey, projectsOf, pushItems, SYNC_LIMITS, wipeItems, type ChatRefs, type PushItem } from "../../../server/chatstore";
 import { removeConvSessions } from "../../../server/ai/subs";
 import { removeConvFolders } from "../../../server/desktop/folders";
 import { releaseFile } from "../../../server/fileproc/owners";
@@ -14,10 +14,12 @@ export const dynamic = "force-dynamic";
 
 // Đoạn chat và dự án theo tài khoản (chatsync.ts ở trình duyệt, chatstore.ts ở máy chủ).
 // GET ?since=<rev>: những gì đổi từ mốc này, theo từng trang. GET ?keys=chat:1,project:2: đúng các mục đó.
+// GET ?view=projects: danh sách dự án, không kèm chữ trong tệp (Levitate).
 export const GET = handle(async (req) => {
   const { user } = requireUser(req);
   const q = new URL(req.url).searchParams, keys = q.get("keys");
   if (keys !== null) return Response.json({ items: itemsByKey(user.id, keys.split(",").filter(Boolean)) });
+  if (q.get("view") === "projects") return Response.json({ projects: projectsOf(user.id) });
   return Response.json({ ...(await changesSince(user.id, Math.max(0, Number(q.get("since")) || 0))), now: Date.now() });
 });
 

@@ -14,7 +14,7 @@ import { app, dialog, net, powerMonitor, safeStorage, session, shell, utilityPro
 import WebSocket from "ws";
 import type { DeskPlugin } from "../../../shared/desktop/protocol";
 import type { DeskActivity, DeskGrant, FolderChip } from "../../../shared/desktop/webapi";
-import type { AgentHandle, PermSpec, SecretStore, ShellHooks } from "../contracts";
+import type { AgentHandle, FullPolicy, PermSpec, SecretStore, ShellHooks } from "../contracts";
 import type { CardView } from "./approvals";
 import type { Http, WsLike } from "./channel";
 import { Core, deviceName } from "./core";
@@ -24,6 +24,7 @@ import { screenLockedNow } from "./screenlock";
 import { bridgeEn } from "../i18n/bridge";
 import { registerCodeChannels } from "../code/channels";
 import { registerPreview } from "../preview";
+import { registerShip } from "../ship";
 import { makeXcode, registerXcode } from "../xcode";
 import { isChatId, isCodeKey, isDraftKey } from "../chatkeys";
 import type { Mode } from "./policy";
@@ -114,6 +115,8 @@ export type AgentExtra = AgentHandle & {
   secrets: SecretStore;
   policy(): PolicyView;
   setPolicy(p: PolicyPatch): Promise<PolicyView>;
+  /** Toàn quyền của Levitate, và chỗ shell báo thẻ xin quyền đang mở. */
+  full: FullPolicy & { asking(open: () => boolean): void };
   setManifestSource(src: {
     plugins(chat: string): Promise<DeskPlugin[]>;
     cu(): { screen: boolean; ax: boolean };
@@ -188,6 +191,8 @@ export function createAgent(h: ShellHooks): AgentExtra {
   // Máy không đặt khóa màn hình thì thức dậy không có unlock-screen: hỏi macOS màn hình còn khóa không.
   powerMonitor.on("resume", () => {
     if (powerMonitor.getSystemIdleState(1) !== "locked") core.pause.unlock();
+    // Ngủ xong, khung đang xem máy giả lập có thể lỡ mất vài hình: gửi lại từ một hình trọn vẹn.
+    xcode.live.refresh();
   });
 
   // Tài khoản đang đăng nhập trong view web (R1): đọc lại mỗi khi cookie phiên đổi.
@@ -242,6 +247,7 @@ export function createAgent(h: ShellHooks): AgentExtra {
   const viewXcode = registerXcode(h, core, xcode);
   const preview = registerPreview(h, core);
   registerPanels(h);
+  const viewShip = registerShip(h, core, makeHttp(server));
 
   const policyView = () => ({
     ask: core.policy.mode !== "auto",
@@ -284,6 +290,12 @@ export function createAgent(h: ShellHooks): AgentExtra {
   const handle: AgentExtra = {
     policy: policyView,
     setPolicy,
+    full: {
+      ...core.fullAccess(),
+      asking: (open) => {
+        core.fullAsking = open;
+      },
+    },
     secrets: {
       get: (n) => core.vault.get(`ext:${n}`),
       set: (n, v) => core.vault.set(`ext:${n}`, v),
@@ -308,6 +320,7 @@ export function createAgent(h: ShellHooks): AgentExtra {
       core.code.follow(chat);
       viewXcode(chat);
       preview.view(chat);
+      viewShip(chat);
     },
     tools: core.registry,
     grants: core.grants,

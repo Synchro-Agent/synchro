@@ -36,6 +36,8 @@ export type AuditInput = {
   ok: boolean;
   err?: string;
   summary: string;
+  /** Lượt chạy ở Toàn quyền của Levitate. */
+  full?: true;
 };
 export type AuditLine = AuditInput & { ts: number; seq: number; prev: string };
 export type AuditCheck = { ok: true } | { ok: false; line: number; day: string };
@@ -169,6 +171,7 @@ export class Audit {
       "ok",
       "err",
       "summary",
+      "full",
     ] as const;
     const q = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
     const rows = this.read(day).map((o) =>

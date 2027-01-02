@@ -1,14 +1,15 @@
-// Khung Xcode (view cục bộ app://local/panels/simulator/): chọn scheme và nơi chạy, dựng, chạy, kiểm thử, xem lỗi
-// đúng tệp đúng dòng, gửi lỗi vào đoạn chat cho Synchro sửa. Việc do model khởi động cũng hiện ở đây. Bốn phần vẽ
-// riêng: nhật ký chạy từng dòng không làm mất chỗ đang chọn trên thanh lựa chọn hay đoạn mã đang xem.
+// Khung Xcode (view cục bộ app://local/panels/simulator/). Thẻ đầu là cả chiếc máy đang sống (device.ts). Thẻ
+// "Dự án": chọn scheme và nơi chạy, dựng, chạy, kiểm thử, xem lỗi đúng tệp đúng dòng, gửi lỗi vào đoạn chat cho Synchro
+// sửa. Việc do model khởi động cũng hiện ở đây. Bốn phần vẽ riêng: nhật ký chạy từng dòng không làm mất chỗ đang chọn
+// trên thanh lựa chọn hay đoạn mã đang xem.
 import type { Dest } from "../../../src/xcode/dest";
 import type { Action, Job, JobState, View } from "../../../src/xcode/service";
 import type { XcodeBridge } from "../../../src/mcpcu/mcp/xcodebridge";
 import type { Problem } from "../../../src/xcode/xcresult";
 import { applyTheme, h, icon, invoke, mount, on, said, t } from "../../approval/local";
 import { followSpace } from "../../kit/space";
-import { devicePane } from "./device";
-import { btn, card, option, tool } from "./kit";
+import { devicePane, type Gate } from "./device";
+import { btn, option, tool, twin } from "./kit";
 
 const root = document.getElementById("root")!;
 const tabs = h("div", { class: "xc-tabs", role: "tablist" });
@@ -177,7 +178,7 @@ function dests(list: Dest[]): Node[] {
   }
   const rank = (g: string) => [t("Đang bật"), t("Máy thật"), "Mac", "iPhone", "iPad"].indexOf(g);
   return [...by].sort((a, b) => ((rank(a[0]) + 9) % 9) - ((rank(b[0]) + 9) % 9))
-    .map(([g, l]) => h("optgroup", { label: g }, ...l.map((d) => option(d.id, destName(d)))));
+    .map(([g, l]) => h("optgroup", { label: g }, ...l.map((d) => option(d.id, destName(d) + twin(list, d)))));
 }
 function drawBar() {
   if (!v || v.env.state !== "ok" || !v.projects.length) return mount(bar);
@@ -317,26 +318,7 @@ function drawBody() {
   const keep = body.querySelector<HTMLDetailsElement>(".xc-warns")?.open ?? false;
   const err = error ? h("div", { class: "xc-err", role: "alert" }, h("span", { class: "grow" }, error),
     v && !v.schemes.length && v.env.state === "ok" ? btn(t("Thử lại"), "", () => void load(true)) : null) : null;
-  if (!v) {
-    return mount(body, err, loading ? h("div", { class: "xc-wait" }, t("Đang đọc dự án…"))
-      : error ? null : card("Cube", t("Chưa mở thư mục"),
-        t("Mở một thư mục có dự án Xcode trong đoạn chat để dựng ở đây.")));
-  }
-  if (v.env.state === "none") {
-    return mount(body, err, card("Cube", t("Cần có Xcode"),
-      t("Xcode là ứng dụng miễn phí của Apple để làm app iPhone và Mac. Cài xong, mở Xcode một lần rồi quay lại đây."),
-      btn(t("Mở App Store"), "dark", () => void act("xcode:store")), again()));
-  }
-  if (v.env.state === "setup") {
-    return mount(body, err, card("Cube", t("Mở Xcode một lần"),
-      t("Xcode cần bạn đồng ý giấy phép và cài nốt vài thành phần trước khi dựng được."),
-      btn(t("Mở Xcode"), "dark", () => void act("xcode:open")), again()));
-  }
-  if (!v.projects.length) {
-    return mount(body, err, card("Cube", t("Chưa có dự án Xcode"),
-      t("Thư mục này chưa có tệp .xcodeproj, .xcworkspace hay Package.swift. Nhờ Synchro tạo một app mới cũng được."),
-      again()));
-  }
+  if (!v) return mount(body);
   mount(body, err,
     bridgeOpen && bridge ? linkCard(bridge) : null,
     v.noRuntime ? h("div", { class: "xc-tip" }, h("span", { class: "grow" },
@@ -355,6 +337,8 @@ const bottom = () => { pre.scrollTop = pre.scrollHeight; };
 function draw() {
   const at = document.activeElement as HTMLElement | null;
   const name = at?.getAttribute("aria-label");
+  device.gate(gate());
+  device.job(job);
   drawTabs();
   drawBar();
   drawBody();
@@ -370,15 +354,58 @@ function draw() {
     root.querySelector<HTMLElement>(`[aria-label="${CSS.escape(name)}"]`)?.focus({ preventScroll: true });
 }
 
-// ---- Hai thẻ: Dựng và Thiết bị
-const device = devicePane((udid) => {
-  const d = v?.dests.find((x) => x.udid === udid);
-  turnTo("build");
-  if (d) void pick({ dest: d.id });
-  else error = t("Scheme này chưa chạy được trên máy đó. Chọn scheme của app iPhone rồi thử lại.");
-  draw();
+/** Việc phải xong trước khi có gì để xem; khung nói ngay trên mặt chiếc máy. */
+function gate(): Gate | null {
+  // Vừa đổi thư mục: "chưa có dự án" là chuyện của thư mục trước, đang đọc lại thì chưa kết luận.
+  if (loading && (!v || (v.env.state === "ok" && !v.projects.length)))
+    return { soft: true, title: t("Đang tìm máy…") };
+  if (!v) {
+    return error ? { soft: true, icon: "Alert", title: error, error: true,
+      acts: [btn(t("Thử lại"), "", () => void load(true))] }
+      : { soft: true, icon: "FolderOpen", title: t("Chưa mở thư mục"),
+        text: t("Mở một thư mục có dự án Xcode trong đoạn chat để dựng ở đây.") };
+  }
+  if (v.env.state === "none") {
+    return { icon: "Wrench", title: t("Cần có Xcode"),
+      text: t("Ứng dụng miễn phí của Apple để làm app iPhone. Cài xong, mở Xcode một lần rồi quay lại đây."),
+      acts: [btn(t("Mở App Store"), "dark", () => void act("xcode:store")), again()] };
+  }
+  if (v.env.state === "setup") {
+    return { icon: "Wrench", title: t("Mở Xcode một lần"),
+      text: t("Xcode cần bạn đồng ý giấy phép và cài nốt vài thành phần trước khi dựng được."),
+      acts: [btn(t("Mở Xcode"), "dark", () => void act("xcode:open")), again()] };
+  }
+  if (!v.projects.length) {
+    return { soft: true, icon: "Cube", title: t("Chưa có dự án Xcode"),
+      text: t("Thư mục này chưa có dự án nào. Nhờ Synchro tạo một app mới cũng được."), acts: [again()] };
+  }
+  return null;
+}
+
+// ---- Hai thẻ: Thiết bị và Dự án
+const device = devicePane({
+  useAsDest(udid) {
+    turnTo("build");
+    void aim(udid);
+  },
+  toBuild: () => turnTo("build"),
+  runtime: () => void act("xcode:runtime"),
 });
-let tab: "build" | "device" = "build";
+/** Đặt máy này làm nơi chạy; false khi scheme không chạy được trên nó. */
+function aim(udid: string): Promise<boolean> {
+  const d = v?.dests.find((x) => x.udid === udid);
+  if (d) return pick({ dest: d.id }).then(() => true);
+  error = t("Scheme này chưa chạy được trên máy đó. Chọn scheme của app iPhone rồi thử lại.");
+  draw();
+  return Promise.resolve(false);
+}
+/** Nút Chạy cạnh hai thẻ: chạy trên đúng chiếc máy đang xem. */
+async function runHere() {
+  const udid = tab === "device" ? device.udid() : null;
+  if (udid && v?.dests.find((x) => x.id === v!.pick.dest)?.udid !== udid && !await aim(udid)) return turnTo("build");
+  await start("run");
+}
+let tab: "build" | "device" = "device";
 function turnTo(x: "build" | "device") {
   tab = x;
   page.hidden = x !== "build";
@@ -388,11 +415,21 @@ function turnTo(x: "build" | "device") {
 }
 function drawTabs() {
   const ok = v?.env.state === "ok" && v.projects.length > 0;
-  tabs.hidden = !ok;
-  if (!ok && tab === "device" && v) return turnTo("build");
-  const one = (id: "build" | "device", label: string) => h("button", { type: "button", role: "tab", id: `tab-${id}`,
-    "aria-selected": String(tab === id), "aria-label": label, onclick: () => turnTo(id) }, label);
-  mount(tabs, one("build", t("Dự án")), one("device", t("Thiết bị")));
+  // Còn đang đọc dự án thì hai thẻ đã có chỗ, chỉ phần của dự án là chưa bấm được: máy không nhảy khi đọc xong.
+  const soon = !v && loading && !!chat;
+  if (!ok && tab === "build") return turnTo("device");
+  if (!ok && !soon) return mount(tabs);
+  const bad = job?.state === "failed" ? "bad" : live() && job?.state !== "running" ? "on" : "";
+  const one = (id: "build" | "device", label: string, ...more: Node[]) => h("button", { type: "button", role: "tab",
+    id: `tab-${id}`, "aria-selected": String(tab === id), "aria-label": label,
+    disabled: soon && id === "build", onclick: () => turnTo(id) },
+  label, ...more);
+  const only = v?.dests.find((d) => d.id === v!.pick.dest)?.kind === "any";
+  mount(tabs, one("device", t("Thiết bị")),
+    one("build", t("Dự án"), ...(bad ? [h("i", { class: `xc-dot ${bad}` })] : [])), h("span", { class: "grow" }),
+    tab !== "device" ? null : live() ? btn(t("Dừng"), "", () => void act("xcode:stop"), { icon: "Stop", off: starting })
+      : btn(t("Chạy"), "", () => void runHere(), { icon: "Play",
+        off: loading || !v?.schemes.length || (only && !device.udid()) }));
 }
 
 applyTheme();
@@ -402,7 +439,7 @@ mount(logBox, h("div", { class: "xc-logh" }, logBtn,
     onclick: () => void act("xcode:terminal") }, icon("MacTerminal", 15))), pre);
 mount(page, bar, body, logBox);
 mount(root, tabs, page, device.el);
-turnTo("build");
+turnTo("device");
 draw();
 
 const follow = (p: unknown) => {
@@ -448,6 +485,16 @@ on("xcode:job", (p) => {
   }, (e: unknown) => { error = said(e); draw(); });
 });
 on("xcode:bridge.changed", () => void link(""));
+on("sim:boot", (p) => {
+  const { udid, at } = p as { udid: string; at: number };
+  device.boot(udid, at);
+});
+// Model vừa đưa khung lên để làm việc trên một máy: hiện chiếc máy ấy.
+on("panel:arg", (p) => {
+  if (typeof (p as { udid?: string } | null)?.udid !== "string") return;
+  turnTo("device");
+  device.changed("");
+});
 on("sim:changed", (p) => device.changed((p as { udid?: string } | null)?.udid ?? ""));
 // Nhật ký dồn dập khi dựng: gom lại, mỗi khung hình chỉ chạm vào trang một lần, và giữ phần cuối.
 const MAX_LOG = 300_000;

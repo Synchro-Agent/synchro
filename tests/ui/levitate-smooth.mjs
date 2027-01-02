@@ -155,7 +155,8 @@ try {
   await type("Cài đặt");
   await sleep(600);
   const draft = await ev(`document.querySelector(".cs-editor").textContent`);
-  ok(draft.trim() === "Cài đặt", `bản nháp giữ nguyên chữ đã gõ (${draft})`);
+  // Trang vừa tải lại còn bản nháp gõ ở phần đo trước: chỉ cần chữ mới gõ còn nguyên.
+  ok(draft.includes("Cài đặt"), `bản nháp giữ nguyên chữ đã gõ (${draft})`);
 } finally {
   t.close();
   await u.remove();

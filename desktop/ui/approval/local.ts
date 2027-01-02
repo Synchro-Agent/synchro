@@ -17,7 +17,10 @@ export const lang = (): "vi" | "en" =>
   window.synchroLocal?.lang?.() ?? (navigator.language.startsWith("vi") ? "vi" : "en");
 /** Chuỗi gốc tiếng Việt; tiếng Anh lấy từ từ điển của cầu nối. {tên} được thay bằng vars. */
 export function t(s: string, vars: Record<string, string | number> = {}) {
-  const base = lang() === "en" ? bridgeEn(s) : s;
+  const line = lang() === "en" ? bridgeEn(s) : s;
+  // Bản dịch dạng "một|nhiều" chọn theo n, như trang web.
+  const at = "n" in vars ? line.indexOf("|") : -1;
+  const base = at < 0 ? line : String(vars.n) === "1" ? line.slice(0, at) : line.slice(at + 1);
   return base.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m));
 }
 

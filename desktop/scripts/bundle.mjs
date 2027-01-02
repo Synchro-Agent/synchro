@@ -70,6 +70,10 @@ function sharedCss() {
     // Giấy phép OFL phải đi cùng tệp phông.
     if (f.endsWith(".woff2") || /^OFL-.*\.txt$/.test(f)) cpSync(join(fonts, f), join(out, "fonts", f));
   }
+  // Khung nằm trong trang Levitate dùng đúng phông của trang (ui/panels/levitate.css): cùng tệp, không giữ hai bản.
+  const lev = join(WEB, "public", "code-space", "fonts");
+  for (const f of readdirSync(lev))
+    if (/^(OFL-)?GoogleSansFlex[-.]/.test(f)) cpSync(join(lev, f), join(DIST, "ui", "kit", "levitate", f));
   cpSync(join(WEB, "public", "brand", "synchro-mark-adaptive.svg"), join(out, "mark.svg"));
 }
 
@@ -97,6 +101,8 @@ async function main() {
     external: EXTERNAL,
   });
   copyStatic(src, join(DIST, "main"), (f) => f.endsWith(".ts"));
+  // Mã tìm cơ sở dữ liệu: khung Dữ liệu đưa nguyên tệp này cho node của người dùng (src/ship/data.ts).
+  cpSync(join(WEB, "shared", "datawalk.cjs"), join(DIST, "main", "datawalk.cjs"));
   await build({
     ...common,
     entryPoints: [join(src, "preload", "web.ts"), join(src, "preload", "local.ts")],

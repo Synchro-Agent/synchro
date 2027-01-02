@@ -5,6 +5,7 @@ import GlassFolder from "./glass-folder";
 import { useEffect, useRef, useState } from "react";
 import { isAway } from "./clickaway";
 import * as I from "./icons";
+import { fold } from "./listbox";
 import { Fade, Menu } from "./ui";
 import { useApp, type Chat, type Project } from "./store";
 import { extractText, PROJECT_CTX_LIMIT } from "./llm";
@@ -149,7 +150,7 @@ export function ProjectsPage({ projects, chats, onNew, onOpen, patch, onEdit, on
   const sRef = useAway(() => setSMenu(false));
   const mRef = useAway(() => setMenu(null));
   const list = projects
-    .filter((x) => !!x.archived === arch && (!q || x.name.toLowerCase().includes(q.toLowerCase())))
+    .filter((x) => !!x.archived === arch && (!q || fold(x.name).includes(fold(q))))
     .sort((a, b) => (sort === "alpha" ? a.name.localeCompare(b.name) : sort === "created" ? b.id - a.id : projUpd(b, chats) - projUpd(a, chats)));
   const archCount = projects.filter((x) => x.archived).length;
   const casc = useCascade(list.length > 0);

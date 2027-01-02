@@ -2,9 +2,10 @@
 // SPDX-License-Identifier: GPL-3.0-only (phần nối của Levitate với Obsidian Prism, xem ui/codespace/README.md)
 // Bộ chọn model của ô soạn Levitate, dựng theo cấu trúc bảng chọn model của chủ nhà gốc (từ 2.38): nút chọn có ảnh
 // biểu tượng hãng rồi tên và mức suy luận; bảng gồm danh sách hàng model (mỗi hàng: biểu tượng, tên, mức suy luận của
-// hàng, thẻ thông tin, menu con chọn mức), hàng Orchestra (menu con chọn trưởng nhóm), rồi phần chân: Xem mức dùng
-// (menu con) và gói đang dùng với nút Nâng cấp. Mỗi phần mang đúng data-testid / lớp mà Prism đọc: thanh mức suy luận
-// của Prism tự gắn ngay sau danh sách, tô màu nhãn mức của từng hàng, ẩn menu con mức suy luận khi thanh đang bật.
+// hàng, thẻ thông tin), hàng Orchestra (menu con chọn trưởng nhóm), hàng Mức suy luận với công tắc Tự động và thanh
+// kéo, rồi phần chân: Xem mức dùng (menu con) và gói đang dùng với nút Nâng cấp. Mỗi phần mang đúng data-testid / lớp mà
+// Prism đọc: thanh kéo của Prism tự gắn vào bảng và tô màu nhãn mức của từng hàng; Prism tắt thì powers/effort.tsx vẽ
+// thanh riêng ở đúng chỗ đó. Mức chỉ chọn bằng thanh kéo, không có menu con cho từng mức.
 // Dữ liệu là của Synchro: danh sách model của Code, mức nỗ lực (codeEffort), Orchestra, mức dùng của gói.
 // Hàng không mang lớp đánh dấu "group" của chủ nhà gốc: ở Synchro lớp đó là ô phân đoạn của bộ giao diện chung (nền,
 // viền), còn Prism không đọc nó.
@@ -20,25 +21,21 @@ import { setActiveEffort } from "../llm";
 import { usePref } from "../store";
 import { FLOATING, useClickAway } from "../clickaway";
 import {
-  allowsModel, clampEffort, codeGroups, effortCap, effortsFor, isEffort, type ModelInfo, type ProviderInfo,
+  allowsModel, clampEffort, codeGroups, effortCap, isEffort, type ModelInfo, type ProviderInfo,
 } from "../../shared/catalog";
 import { codeOnly } from "../../shared/modelrules";
 import { codeNote } from "../modellist";
 import { resetText, useUsage, vendorPct } from "../usagering";
 import { Popper } from "./menus";
 import { modelIcon, useHostDark } from "./modelicon";
+import { EFFORT_NAME, EffortBar, levelsOf } from "./powers/effort";
+import { useLayer } from "../esclayer";
 import { setCodeTeam } from "./teampref";
 
-// Tên mức như chủ nhà gốc, ở mọi ngôn ngữ: thanh kéo của Prism (upstream-client.js, AG_EFFORT_LABELS) viết lại nhãn
-// cạnh tên model bằng đúng các tên này, nên dịch ở đây thì cùng một mức hiện hai thứ tiếng.
-export const EFFORT_NAME: Record<string, string> = {
-  low: "Low", medium: "Medium", high: "High", extra: "Extra High", max: "Max",
-};
 const effortName = (k: string) => EFFORT_NAME[k] ?? tr("Tự động");
 // Trang Mức dùng và trang Providers (nơi đăng nhập / đổi gói của hãng) trong Cài đặt của trang chat.
 const USAGE_LINK = "/#s=Usage", PLANS_LINK = "/#s=Providers";
 const ICON = 14;
-const EFFORT_TIP = "Mức suy luận cao giúp việc khó chính xác hơn, nhưng trả lời chậm hơn và tốn hạn mức hơn.";
 const LIMIT: Record<string, string> = {
   session: "Giới hạn phiên", weekly: "Hằng tuần · mọi model", daily: "Hôm nay · chi phí API",
 };
@@ -143,6 +140,8 @@ function useSub() {
 }
 
 type Row = { x: ModelInfo; p: ProviderInfo };
+// Mức Tự động: hàng model không ghi mức nào.
+const noLevel = () => "";
 
 export function ModelMenu({ model, setModel, say, sid, over }: {
   model: string; setModel: (k: string) => void; say: (m: string) => void; sid: number | null;
@@ -155,10 +154,12 @@ export function ModelMenu({ model, setModel, say, sid, over }: {
   const ref = useClickAway(() => setOpen(false));
   const sub = useSub();
   const kindOf = (k: string) => groups.find((p) => p.models.some((x) => x.key === k))?.kind;
+  const levelsFor = (k: string) => levelsOf(kindOf(k), effortCap(caps, k),
+    groups.flatMap((p) => p.models).find((x) => x.key === k));
   const kind = kindOf(model);
   const auto = effort === "auto";
-  const effFor = (k: string) => clampEffort(isEffort(effort) ? effort : "medium", effortCap(caps, k), kindOf(k));
-  const eff = effFor(model);
+  const effFor = (k: string) => clampEffort(isEffort(effort) ? effort : "medium", effortCap(caps, k), levelsFor(k));
+  const eff = effFor(model), levels = levelsFor(model);
   const isTeam = team && model !== AUTO;
   useEffect(() => { setActiveEffort(auto ? "auto" : eff); }, [eff, auto]);
   useEffect(() => { setCodeTeam(isTeam); }, [isTeam]);
@@ -166,7 +167,7 @@ export function ModelMenu({ model, setModel, say, sid, over }: {
   // Mở bảng thì cuộn danh sách tới hàng đang chọn (bảng thấp khi ô soạn ở giữa màn hình, hàng chọn dễ nằm khuất).
   // Thanh mức của Prism gắn vào sau một nhịp và làm danh sách thấp đi, nên trong lúc bảng mới hiện còn canh lại mỗi khi
   // danh sách đổi cao, tới khi người dùng tự cuộn.
-  const list = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLDivElement>(null), panel = useRef<HTMLDivElement>(null);
   const shown = open && loaded;
   useLayoutEffect(() => {
     const l = list.current;
@@ -191,12 +192,7 @@ export function ModelMenu({ model, setModel, say, sid, over }: {
       l.removeEventListener("wheel", stop); l.removeEventListener("touchmove", stop);
     };
   }, [shown]);
-  useEffect(() => {
-    if (!open) return;
-    const k = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
-    document.addEventListener("keydown", k);
-    return () => document.removeEventListener("keydown", k);
-  }, [open]);
+  useLayer(open, () => setOpen(false));
   const pick = (k: string, asTeam = false, keepOpen = false) => {
     if (k !== AUTO && !allowsModel(allowed, k)) {
       say(tr("Quản trị viên chưa cho phép tài khoản của bạn dùng model này"));
@@ -210,14 +206,15 @@ export function ModelMenu({ model, setModel, say, sid, over }: {
   const coding = rows.filter((r) => r.p.code?.coding && allowsModel(allowed, r.x.key));
   // Các model trong bảng cùng mức nỗ lực của nhóm, cho bốn tầng React mà thanh mức của Prism đọc (hoststore.tsx).
   const fiberModels = useMemo(() => groups.flatMap((p) => p.models.filter((x) => allowsModel(allowed, x.key))
-    .map((x) => ({ key: x.key, name: x.name, efforts: effortsFor(p.kind) }))), [groups, allowed]);
+    .map((x) => ({ key: x.key, name: x.name, efforts: levelsOf(p.kind, effortCap(caps, x.key), x) }))),
+  [groups, allowed, caps]);
   // Các trưởng nhóm của hàng Orchestra (đúng các hàng trong menu con của nó), cho orchestratorPlanners của Prism.
   const fiberLeads = useMemo(() => {
     const leads = groups.filter((p) => p.code?.coding).flatMap((p) => p.models
       .filter((x) => allowsModel(allowed, x.key))
-      .map((x) => ({ key: x.key, name: x.name, efforts: effortsFor(p.kind) })));
+      .map((x) => ({ key: x.key, name: x.name, efforts: levelsOf(p.kind, effortCap(caps, x.key), x) })));
     return leads.length >= 2 ? leads : [];
-  }, [groups, allowed]);
+  }, [groups, allowed, caps]);
   // Prism gọi cùng một hàm cho hai việc: kéo thanh mức (cùng model, đổi mức) và bấm hàng model khác (kèm mức nó tự
   // chọn cho hàng đó). Đang để mức Tự động thì đổi model giữ nguyên Tự động, chỉ kéo thanh mới đặt mức cụ thể.
   const pickBoth = (k: string, e: string, keepOpen: boolean, asTeam = false) => {
@@ -226,9 +223,9 @@ export function ModelMenu({ model, setModel, say, sid, over }: {
     if (!keepAuto) setEffort(e);
   };
   const cur = rows.find((r) => r.x.key === model);
-  const effLabel = (k: string) => effortName(auto ? "auto" : effFor(k));
+  const effLabel = (k: string) => (levelsFor(k).length ? effortName(auto ? "auto" : effFor(k)) : "");
   const name = none ? tr("Chưa có model") : tr(modelName(model || AUTO));
-  const showEff = !(model === AUTO && auto);
+  const showEff = !(model === AUTO && auto) && !!levels.length;
   const title = isTeam ? `Orchestra ${name}${showEff ? ` ${effLabel(model)}` : ""}`
     : `${name}${showEff ? ` ${effLabel(model)}` : ""}`;
   // Bốn tầng React của bảng chọn bọc cả nút chọn, như chủ nhà gốc: Prism đọc danh sách model, mức và trưởng nhóm từ
@@ -246,19 +243,24 @@ export function ModelMenu({ model, setModel, say, sid, over }: {
         {isTeam ? (
           <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap cs-mtrig-l" data-notr>
             <span className="cs-mtrig-n">Orchestra</span>{" "}
-            <span className="opacity-70">{name}{showEff ? ` ${effLabel(model)}` : ""}</span></span>
+            {auto ? <span key="auto" className="cs-mtrig-e">{name}</span>
+              : <span key="level" className="opacity-70">{name} {effLabel(model)}</span>}</span>
         ) : (
           <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap cs-mtrig-l" data-notr>
             {/* Tên và mức là hai phần tử: hết chỗ thì mức rời đi nguyên chữ, tên giữ lại và cắt bằng dấu ba chấm. */}
             <span className="cs-mtrig-n">{name}</span>{" "}
-            {showEff && <span className="opacity-70">{effLabel(model)}</span>}</span>
+            {/* Prism viết tên mức vào span.opacity-70 theo mức nó đang giữ. Lúc Tự động nó giữ Medium, nên chữ Tự
+                động nằm ở phần tử khác (key: Prism còn đánh dấu phần tử cũ bằng data-ces-part) để không bị viết đè
+                thành một mức không ai chọn. */}
+            {showEff && (auto ? <span key="auto" className="cs-mtrig-e">{effLabel(model)}</span>
+              : <span key="level" className="opacity-70">{effLabel(model)}</span>)}</span>
         )}
         <I.Chevron size={14} />
       </button>
       {open && (
         <Popper anchor={ref} over={over}>
           <div role="menu" aria-label={tr("Chọn model")} className="agy-overlay cs-overlay">
-          <div data-testid="model-selector-panel" className="cs-mpanel">
+          <div ref={panel} data-testid="model-selector-panel" className="cs-mpanel">
             <div ref={list} className="cs-mlist">
               {!loaded && <div className="cs-menu-note" role="status">{tr("Đang tải danh sách model…")}</div>}
               {none && <div className="cs-menu-note">{tr("Chưa kết nối model nào")}</div>}
@@ -285,21 +287,19 @@ export function ModelMenu({ model, setModel, say, sid, over }: {
                   })()}
                   {p.models.map((x) => (
                     <EffortRow key={x.key} x={x} p={p} sel={!isTeam && model === x.key} ok={allowsModel(allowed, x.key)}
-                      label={effLabel(x.key)} levels={["auto", ...effortsFor(p.kind)]}
-                      cur={auto ? "auto" : effFor(x.key)} sub={sub} onPick={(e) => {
-                        if (e) setEffort(e);
-                        pick(x.key);
-                      }} />
+                      label={auto ? "" : effLabel(x.key)} onPick={() => pick(x.key)} />
                   ))}
                 </div>
                 {/* Như chủ nhà gốc, hàng Orchestra đứng ngay sau nhóm model đầu (nhóm agent viết code), không
                     chìm cuối bảng. */}
                 {gi === 0 && coding.length >= 2 && (
-                  <TeamRow rows={coding} sel={isTeam} model={model} label={effLabel} sub={sub}
+                  <TeamRow rows={coding} sel={isTeam} model={model} label={auto ? noLevel : effLabel} sub={sub}
                     onPick={(k) => pick(k, true)} />
                 )}
               </Fragment>))}
             </div>
+            {!none && !!levels.length && <EffortBar panel={panel} auto={auto} none={model === AUTO} level={eff}
+              levels={levels} set={setEffort} />}
             {!none && <Foot model={model} kind={kind} cur={cur?.p} sub={sub} />}
           </div>
         </div></Popper>
@@ -309,56 +309,26 @@ export function ModelMenu({ model, setModel, say, sid, over }: {
   );
 }
 
-/** Một hàng model như hàng nhóm mức suy luận của chủ nhà: biểu tượng, tên, mức của hàng, thẻ; menu con chọn mức. */
-function EffortRow({ x, p, sel, ok, label, levels, cur, sub, onPick }: {
-  x: ModelInfo; p: ProviderInfo; sel: boolean; ok: boolean; label: string; levels: string[]; cur: string;
-  sub: ReturnType<typeof useSub>; onPick: (effort?: string) => void;
+/** Một hàng model như hàng nhóm mức suy luận của chủ nhà: biểu tượng, tên, mức của hàng, thẻ. */
+function EffortRow({ x, p, sel, ok, label, onPick }: {
+  x: ModelInfo; p: ProviderInfo; sel: boolean; ok: boolean; label: string; onPick: () => void;
 }) {
-  const row = useRef<HTMLDivElement>(null);
-  const id = useId();
-  const open = sub.open === x.key;
   const desc = codeOnly(x.key) ? tr("Model riêng cho viết code") : undefined;
   return (
-    <div ref={row} role="menuitem" tabIndex={ok ? 0 : -1} data-testid="model-selector-effort-group-row"
-      data-model-base={x.name} data-key={x.key} data-selected={sel} aria-disabled={!ok} aria-haspopup="menu"
-      aria-expanded={open} aria-controls={open ? id : undefined}
+    <div role="menuitem" tabIndex={ok ? 0 : -1} data-testid="model-selector-effort-group-row"
+      data-model-base={x.name} data-key={x.key} data-selected={sel} aria-disabled={!ok}
       className={`agy-overlay-item cs-mrow ${sel ? "text-foreground" : "text-secondary-foreground"}`}
-      onClick={() => ok && onPick()} onMouseEnter={() => ok && sub.hover(x.key)} onMouseLeave={() => sub.hover(null)}
-      onKeyDown={(e) => {
-        if (e.key === "Enter") onPick();
-        if (e.key === "ArrowRight" && ok) sub.set(x.key);
-        if (e.key === "ArrowLeft") sub.set(null);
-      }}>
+      onClick={() => ok && onPick()} onKeyDown={(e) => e.key === "Enter" && ok && onPick()}>
       <span className="flex items-center gap-1.5 min-w-0 flex-1 truncate">
         <ModelIcon k={x.key} p={p} name={x.name} slot />
         <span data-testid="model-selector-effort-group" data-model-base={x.name} className="truncate text-sm text-left"
           data-notr>{x.name}</span>
-        <span className="shrink-0 opacity-70 text-sm" data-notr>{label}</span>
+        {/* Tự động thì hàng không ghi mức. Vẫn giữ một phần tử không phải SPAN ở đây: Prism viết mức vào SPAN đứng
+            ngay sau tên, không có nó thì nhãn Mới bị viết đè. */}
+        {label ? <span className="shrink-0 opacity-70 text-sm" data-notr>{label}</span> : <i hidden />}
         <Tag title={x.isNew ? trc("Mới", "model") : undefined} desc={desc} />
       </span>
-      {sel && <span className="ml-auto flex shrink-0 can-hover:group-hover:hidden"><I.Check size={14} /></span>}
-      <span className="flex shrink-0 pl-1 opacity-50"><I.ChevronR size={14} /></span>
-      {open && (
-        <SubMenu anchor={row} id={id} label={tr("Mức suy luận")}>
-          <div onMouseEnter={sub.keep} onMouseLeave={() => sub.hover(null)}>
-            <div data-testid="model-selector-effort-header" className="cs-msub-h">
-              <span>{tr("Mức suy luận")}</span>
-              <span data-testid="model-selector-effort-info" role="img" className="cs-minfo" title={tr(EFFORT_TIP)}
-                aria-label={tr(EFFORT_TIP)}>
-                <I.InfoCircle size={13} /></span>
-            </div>
-            {levels.map((k) => (
-              <div key={k} role="menuitemradio" tabIndex={0} aria-checked={k === cur}
-                data-testid="model-selector-effort-option" data-effort={k} className="agy-overlay-item cs-mrow"
-                onClick={(e) => { e.stopPropagation(); onPick(k); }}
-                onKeyDown={(e) => { if (e.key === "Enter") { e.stopPropagation(); onPick(k); } }}>
-                <span className="flex-1 text-sm" data-notr>{effortName(k)}</span>
-                {k === cur && <I.Check size={14} />}
-              </div>
-            ))}
-          </div>
-        </SubMenu>
-      )}
+      {sel && <span className="ml-auto flex shrink-0"><I.Check size={14} /></span>}
     </div>
   );
 }
@@ -391,7 +361,7 @@ function TeamRow({ rows, sel, model, label, sub, onPick }: {
         <ModelIcon k="" slot />
         <span className="shrink-0 text-sm text-left" data-notr>Orchestra</span>
         <span data-testid="model-selector-orchestrator-model" className="min-w-0 truncate opacity-70 text-sm"
-          data-notr>{lead.x.name} {label(lead.x.key)}</span>
+          data-notr>{[lead.x.name, label(lead.x.key)].filter(Boolean).join(" ")}</span>
         <Tag title={trc("Mới", "model")} desc={desc} />
       </span>
       {sel && <span className="ml-auto flex shrink-0 can-hover:group-hover:hidden"><I.Check size={14} /></span>}
@@ -408,7 +378,7 @@ function TeamRow({ rows, sel, model, label, sub, onPick }: {
                 <span className="flex items-center gap-1.5 min-w-0 flex-1 truncate">
                   <ModelIcon k={r.x.key} p={r.p} name={r.x.name} slot />
                   <span className="truncate text-sm" data-notr>{r.x.name}</span>
-                  <span className="shrink-0 opacity-70 text-sm">{label(r.x.key)}</span>
+                  {label(r.x.key) && <span className="shrink-0 opacity-70 text-sm">{label(r.x.key)}</span>}
                 </span>
                 {sel && r.x.key === model && <I.Check size={14} />}
               </div>

@@ -1,5 +1,5 @@
 import { AuthError, clientIp, handle, limit, requireAdmin, sameOrigin } from "../../../../server/authstore";
-import { reportShare, shareReports, takeDownShare } from "../../../../server/sharestore";
+import { reportShare, reportSite, shareReports, takeDownShare } from "../../../../server/sharestore";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -9,8 +9,10 @@ export const dynamic = "force-dynamic";
 export const POST = handle(async (req) => {
   sameOrigin(req);
   limit("share-report:" + clientIp(req), 5, 10 * 60_000);
-  const b = (await req.json().catch(() => null)) as { token?: unknown; reason?: unknown } | null;
-  if (!b || !reportShare(String(b.token ?? ""), String(b.reason ?? ""), clientIp(req))) throw new AuthError("Không tìm thấy bản chia sẻ này.", 404);
+  const b = (await req.json().catch(() => null)) as { token?: unknown; app?: unknown; reason?: unknown } | null;
+  const why = String(b?.reason ?? ""), ip = clientIp(req);
+  const ok = !!b && (b.app ? reportSite(String(b.app), why, ip) : reportShare(String(b.token ?? ""), why, ip));
+  if (!ok) throw new AuthError("Không tìm thấy bản chia sẻ này.", 404);
   return Response.json({ ok: true });
 });
 export const GET = handle(async (req) => { requireAdmin(req); return Response.json({ reports: shareReports() }); });

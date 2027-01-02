@@ -238,6 +238,8 @@ async function levitate() {
     ok(Math.abs(r.quote) <= 3, `${w}px: trích dẫn có khoảng trên và dưới bằng nhau`, r.quote);
     ok(r.over <= 0, `${w}px: không cuộn ngang`, r.over);
     if (w < 700) ok(r.crumb >= 110, `${w}px: tên phiên còn đọc được`, r.crumb);
+    // Lượt đã xong gói lại một dòng: mở ra mới thấy danh sách việc.
+    await ev(`(document.querySelector('[data-testid="cs-fold-line"][aria-expanded="false"]')?.click(), 1)`); await sleep(200);
     const plan = await ev(`(() => { const row = [...document.querySelectorAll('[data-testid="step-plan-item"]')][1];
       row.insertAdjacentHTML("afterbegin", '<span class="cs-spin"></span>');
       const s = row.firstElementChild.getBoundingClientRect(), g = document.createRange();
@@ -287,27 +289,31 @@ async function levitate() {
   ok(/^"?Google Sans Flex/.test(dock), "Dock của Prism dùng phông của trang", dock);
   await t.key("P", "KeyP", 80, 1 | 8);
 
-  // App máy tính (cầu nối giả): thông báo sau khi chọn thư mục đứng dưới thanh thư mục và đầu khung.
+  // App máy tính (cầu nối giả): thông báo sau khi chọn thư mục đứng dưới đầu khung, không đè thanh ngữ cảnh.
   await P("Page.addScriptToEvaluateOnNewDocument", { source: deskFake({ turn: true, approvals: true }) });
   for (const w of [1024, 390]) {
     await t.size(w, 844, w < 700);
     await P("Page.navigate", { url: "about:blank" });
     await P("Page.navigate", { url: B + "/code" });
-    await need(`!!document.querySelector(".cdk-bar .cdk-pick")`, "thanh thư mục", 90000);
+    await need(`!!document.querySelector(".cs-cxbar .cs-cx")`, "thanh ngữ cảnh", 90000);
     await need(PRISM_READY, "Prism gắn vào /code", 120000); await sleep(2000);
     const cut = await ev(`(() => {
-      const e = document.querySelector(".cdk-pick .cdk-t") ?? document.querySelector(".cdk-pick");
+      const e = document.querySelector(".cs-cxbar .cs-cx-t");
       return e.scrollWidth - e.clientWidth; })()`);
     ok(cut <= 1, `${w}px: nút Mở thư mục không bị cắt chữ`, cut);
     await ev(`window.__deskPick = { id: "f1", name: "ung-dung", path: "/Users/demo/ung-dung", mode: "rw" }; 1`);
-    await click(`document.querySelector(".cdk-pick")`, "Mở thư mục");
+    // Màn điện thoại: các chip gộp thành một, mục Mở thư mục nằm trong bảng của nó.
+    if (!(await ev(`!!document.querySelector(".cdk-pick")`))) {
+      await click(`document.querySelector('[data-testid="cs-context-one"]')`, "chip gộp"); await sleep(300);
+      await click(`document.querySelector('[data-testid="cs-context-sheet"] .cs-mi')`, "Mở thư mục");
+    } else await click(`document.querySelector(".cdk-pick")`, "Mở thư mục");
     await need(`!!document.querySelector(".cs-toast")`, "thông báo đã mở thư mục", 20000); await sleep(400);
-    const gap = await ev(`(() => { const s = document.querySelector(".cs-toast"), top = s.getBoundingClientRect().top;
-      return [".cdk-bar", ".cs-head"].map((x) =>
-        Math.round(top - document.querySelector(x).getBoundingClientRect().bottom)); })()`);
+    const over = await ev(`(() => { const a = document.querySelector(".cs-toast").getBoundingClientRect();
+      return [".cs-cxbar", ".cs-head"].filter((x) => { const b = document.querySelector(x).getBoundingClientRect();
+        return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom; }); })()`);
     // Đo xong mới chụp: máy bận thì chụp lâu, thông báo tự ẩn trước khi kịp đo.
     await t.shot(`desk-toast-${w}`);
-    ok(gap.every((x) => x >= 0), `${w}px: thông báo không đè thanh thư mục và đầu khung`, gap);
+    ok(!over.length, `${w}px: thông báo không đè đầu khung và thanh ngữ cảnh`, over);
   }
 }
 

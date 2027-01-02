@@ -289,3 +289,17 @@ export function cmdKey(cmd: string): string {
   const run = /^(npm|pnpm|yarn|bun)$/.test(name) && sub === "run" && /^\w[\w:.-]*$/.test(script);
   return run ? `bash:${name} run ${script}` : exact;
 }
+
+// Chỉ tính khi nó đứng ở chỗ của một lệnh: "grep curl src" chỉ tìm chữ curl.
+const FETCH = new RegExp("(?:^|[(`\"'{]|\\b(?:sudo|xargs|time|exec|then|do|else|\\w+=\\S*)\\s)\\s*(?:[\\w./-]*/)?"
+  + "(?:curl|wget|https?|xh|lynx|w3m|elinks|aria2c|gh|glab)\\s+\\S");
+const HERE = /(?:^|[\s"'=])(?:localhost|[\w-]+\.localhost|127(?:\.\d+){3}|0\.0\.0\.0|\[::1\])(?=[:/\s"']|$)/i;
+/** Lệnh đọc nội dung từ mạng về (curl, wget, gh…): chữ đó do người lạ viết. Gọi máy chủ thử ở localhost thì không tính;
+ *  repo của người dùng (git clone, pull) cũng không, vì phiên nào làm việc với repo cũng cần. */
+export function fetchesWeb(cmd: string): boolean {
+  return cmd.split(/[;&|\n]+/).some((part) => {
+    if (!FETCH.test(part)) return false;
+    const hosts = [...part.matchAll(/\bhttps?:\/\/(?:[^\s/@"'`]*@)?([^\s/?#"'`]+)/gi)].map((m) => m[1]);
+    return hosts.length ? hosts.some((h) => !HERE.test(h)) : !HERE.test(part);
+  });
+}

@@ -29,6 +29,7 @@ mac:
   gatekeeperAssess: false
   entitlements: build/entitlements.mac.plist
   entitlementsInherit: build/entitlements.mac.plist
+  sign: scripts/sign.cjs
   notarize: false
   # Kiến trúc do build-dmg.sh chọn (--arm64 / --x64); mặc định cả hai.
   target:
@@ -48,6 +49,11 @@ mac:
       to: MacOS
       filter:
         - synchro-helper
+    # Đường sống tới máy giả lập iOS (desktop/native/sim), dựng theo từng kiến trúc bằng native/sim/build.sh.
+    - from: native/sim/build/${arch}
+      to: MacOS
+      filter:
+        - synchro-sim
   extendInfo:
     NSAppleEventsUsageDescription: Synchro controls the apps you ask it to, after you approve.
     NSMicrophoneUsageDescription: Synchro uses the microphone for voice mode when you turn it on.

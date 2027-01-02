@@ -57,3 +57,12 @@ Một tệp mà mọi thứ nó khai đã có sẵn thì bộ chạy chỉ ghi `
   người dùng duyệt từng lần; trống là việc có từ trước khi có lựa chọn này.
 - `020_user_prefs.sql`: lựa chọn hiển thị và giọng đọc theo tài khoản (`user_prefs`), mỗi lựa chọn một dòng. `at` là lúc
   người dùng đổi, để bản đổi sau thắng; 0 là lựa chọn có sẵn trên máy từ trước, chỉ ghi khi tài khoản chưa có gì.
+- `021_app_files.sql`: tệp của trang đưa lên web từ Levitate (`app_files`), mỗi lần cập nhật một bản.
+- `022_ship.columns.json`: trang nhiều tệp trong `apps` (`kind`, `rev`, `rev_at`, `entry`, `source`, `draft`: bản đang
+  xem trước chưa công khai, `blocked_at`: quản trị viên đã gỡ), hạn và số lượt xem của liên kết chia sẻ (`shares`), loại
+  của báo cáo (`share_reports.kind`, trống là phiên chia sẻ).
+- `023_pr_watch.columns.json`: việc trông một pull request (`code_prs`): bình luận và nhận xét đã đọc tới đâu
+  (`seen_issue`, `seen_line`, `seen_review`), số lượt sửa hỏng liền nhau (`fails`) và lúc thử lại
+  (`retry_at`).
+- `024_ship_hash.columns.json`: mã của danh sách tệp nguồn lúc đưa lên web (`apps.source_hash`), để biết dự án đã đổi
+  sau lần đó chưa; trống là không so được.

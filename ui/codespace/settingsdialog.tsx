@@ -8,7 +8,7 @@
 // của Prism. Tab Appearance của chủ nhà có hàng sáng / tối của chính chủ nhà (cài đặt giao diện của Synchro), như hàng
 // sáng / tối của chủ nhà ở replica, và công tắc hiện suy nghĩ; dựng bằng thẻ gốc mà Prism khoác áo. Các mục còn lại là
 // tính năng của riêng Synchro (ui/codespace/settings.tsx), như replica có mục thứ hai của chủ nhà cạnh Appearance.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal, flushSync } from "react-dom";
 import * as I from "../icons";
 import { tf, tr, trc } from "../i18n";
@@ -77,15 +77,23 @@ function Appearance() {
 /** Hộp thoại Cài đặt của chủ nhà, mở bằng nút settings-button ở chân thanh bên, menu ⋮, bảng lệnh hay địa chỉ
  *  /code#settings. Esc, nút đóng hay bấm nền để đóng (Prism cũng đóng nó bằng cách phát Esc lên hộp thoại khi chuyển
  *  người dùng sang Prism Dock). */
-export function SettingsDialog({ onClose, say, nSessions, onClearAll }: {
+export function SettingsDialog({ start, onClose, say, nSessions, onClearAll }: {
+  /** Mục mở sẵn. */
+  start?: string;
   onClose: () => void; say: (m: string) => void; nSessions: number; onClearAll: () => Promise<void>;
 }) {
-  const [tab, setTab] = useState<SetTab>("appearance");
+  const [tab, setTab] = useState<SetTab>(SYN_TABS.find((k) => k === start) ?? "appearance");
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
     document.addEventListener("keydown", k);
     return () => document.removeEventListener("keydown", k);
   }, [onClose]);
+  // Mở thẳng một mục đứng cuối dải thẻ của điện thoại: thẻ của mục đó phải nằm trong tầm mắt.
+  const strip = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const on = strip.current?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (on) toMiddle(on, "instant");
+  }, []);
   const navBtn = (k: SetTab, label: string, testid: string) => (
     <button key={k} type="button" role="tab" className="cs-setdlg-tab" data-testid={testid}
       data-active={String(tab === k)} aria-selected={tab === k}
@@ -98,7 +106,7 @@ export function SettingsDialog({ onClose, say, nSessions, onClearAll }: {
         <nav className="cs-setdlg-nav" aria-label={tr("Mục cài đặt")}>
           <div className="cs-setdlg-title">{tr("Cài đặt")}</div>
           {/* Cột dọc ở màn rộng; điện thoại thì cùng dải thẻ này nằm ngang trên đầu, thân hộp thoại rộng hết màn. */}
-          <div className="cs-setdlg-tabs cs-strip" role="tablist" aria-label={tr("Mục cài đặt")}>
+          <div ref={strip} className="cs-setdlg-tabs cs-strip" role="tablist" aria-label={tr("Mục cài đặt")}>
             {navBtn("appearance", trc("Giao diện", "codeSpace"), "settings-nav-item-Appearance")}
             {SYN_TABS.map((k) => navBtn(k, synTabLabel(k), `cs-set-tab-${k}`))}
           </div>

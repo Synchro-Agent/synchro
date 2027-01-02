@@ -1,17 +1,19 @@
-// Khung workspace của không gian Levitate (/code) trên giao diện thật với dev:mock: nút Terminal / Trình duyệt / Tệp ở
-// đầu khung (tạo phiên nếu chưa có), khung bên phải có thẻ, kéo đổi độ rộng (nhớ sau khi tải lại), phóng to, đóng; bảng
-// tổng quan (workspace, git init / commit / nhánh mới); nút GitHub và chip nhánh; khung soạn / chạy thử code block với
+// Khung workspace của không gian Levitate (/code) trên giao diện thật với dev:mock: nút Terminal / Tệp và menu ⋮ ở đầu
+// khung (tạo phiên nếu chưa có), khung bên phải có thẻ, kéo đổi độ rộng (nhớ sau khi tải lại), phóng to, đóng; bảng
+// tổng quan (workspace, git init / commit / nhánh mới); chip GitHub và chip nhánh dưới ô soạn; khung soạn / chạy thử code block với
 // Auto-Fix; menu của phiên (đổi tên, xóa có hỏi lại); hộp thoại Cài đặt của chủ nhà, địa chỉ cũ của Cài đặt chat chuyển
 // sang /code#settings; Hướng dẫn 7 mục.
 // Chạy tay: SYNCHRO_URL=http://localhost:3300 node tests/ui/levitate-workspace.mjs (mặc định cổng 3200).
 import { mkdirSync } from "node:fs";
 import os from "node:os";
-import { login, openChrome, sleep } from "../lib/cdp.mjs";
+import { openChrome, sleep } from "../lib/cdp.mjs";
+import { tempUser } from "../lib/tempuser.mjs";
 
 const B = process.env.SYNCHRO_URL ?? "http://localhost:3200", GH = process.env.GH_URL ?? "http://127.0.0.1:4013";
 const SHOTS = process.env.LEVITATE_SHOTS ?? `${os.tmpdir()}/synchro-ui/levitate-workspace`;
 mkdirSync(SHOTS, { recursive: true });
-const { cookie, uid } = await login(B);
+// Tài khoản riêng: hạn mức 5 giờ của tài khoản quản trị dùng chung hay hết sau vài bộ kiểm.
+const user = await tempUser(B, "lvworkspace", { verified: true }), { cookie, uid } = user;
 const api = (method, p, body) => fetch(B + p, { method,
   headers: { "content-type": "application/json", origin: B, cookie },
   body: body === undefined ? undefined : JSON.stringify(body),
@@ -24,8 +26,7 @@ const connectGh = async () => {
   const back = /id="allow" href="([^"]+)"/.exec(page)?.[1]?.replace(/&amp;/g, "&");
   if (back) await fetch(back, { redirect: "manual", headers: { cookie: [cookie, state].join("; ") } });
 };
-// Gợi ý câu nhắn tiếp tắt để bài thử bật nó lên; cuối bài trả lại giá trị cũ.
-const prefs0 = await (await api("GET", "/api/code/prefs")).json().catch(() => ({}));
+// Gợi ý câu nhắn tiếp tắt để bài thử bật nó lên.
 await api("PATCH", "/api/code/prefs", { allowBypass: true, permMode: "auto", suggest: false });
 const t = await openChrome({
   base: B, port: Number(process.env.CDP_PORT ?? 9372), name: "levitate-workspace", shots: SHOTS,
@@ -50,7 +51,11 @@ const click = async (expr, what = expr) => {
 };
 const q = (sel) => `document.querySelector(${JSON.stringify(sel)})`;
 const tid = (id) => q(`[data-testid="${id}"]`);
-// Nút đóng khung nằm ở thanh đầu trang, sau các nút mở khung.
+// Khung không có nút riêng ở đầu hội thoại (và nút bị thu khi cột hẹp) thì mở từ menu ⋮.
+const viaMenu = async (k, what) => { await click(tid("cs-head-more"), "menu ⋮"); await click(tid("cs-head-" + k), what); };
+const pane = async (k, what) => (await ev(`!!${tid("cs-pane-" + k)}?.offsetWidth`)
+  ? click(tid("cs-pane-" + k), what) : viaMenu(k, what));
+const overview = (what) => viaMenu("overview", what);
 const PANE_CLOSE = tid("cs-pane-close");
 const has = (sel) => ev(`!!${q(sel)}`);
 const enter = () => t.key("Enter", "Enter", 13);
@@ -87,17 +92,17 @@ try {
   await sleep(800);
 
   console.log("— đầu khung");
-  const head = await ev(`["project-header", "toggle-aux-sidebar", "cs-pane-browser", "cs-pane-files",
-    "toggle-overview-panel"].filter((x) => !document.querySelector('[data-testid="' + x + '"]'))`);
-  ok(!head.length, "có nút GitHub, Terminal, Trình duyệt, Tệp, Tổng quan", head);
+  const head = await ev(`["project-header", "cs-place", "cs-pane-terminal", "cs-pane-files",
+    "cs-head-more"].filter((x) => !document.querySelector('[data-testid="' + x + '"]')?.offsetWidth)`);
+  ok(!head.length, "có chip GitHub và Đám mây, nút Terminal, Tệp, menu ⋮", head);
   ok((await ev(`location.hash`)) === "", "chưa có phiên");
 
   console.log("— Terminal tạo phiên và mở khung bên phải");
-  await click(tid("toggle-aux-sidebar"), "nút Terminal");
+  await pane("terminal", "nút Terminal");
   await until(`!!${tid("bottom-terminal-panel")}`, 15000, "khung Terminal");
   ok(/^#s=\d+$/.test(await ev(`location.hash`)), "mở Terminal khi chưa có phiên thì tạo phiên",
     await ev(`location.hash`));
-  ok(await ev(`${tid("toggle-aux-sidebar")}.getAttribute("aria-pressed") === "true"`), "nút Terminal sáng");
+  ok(await ev(`${tid("cs-pane-terminal")}.getAttribute("aria-pressed") === "true"`), "nút Terminal sáng");
   ok(await ev(`document.querySelectorAll('[data-testid="conversation-row-sidebar"]').length >= 1`),
     "phiên mới có trong thanh bên");
   const w0 = await ev(`Math.round(${tid("cs-pane")}.getBoundingClientRect().width)`);
@@ -132,9 +137,9 @@ try {
   await P("Input.dispatchMouseEvent", { type: "mouseReleased", x: sx - 120, y: sy, button: "left", clickCount: 1 });
 
   console.log("— thẻ, Trình duyệt, Tệp, phóng to, đóng");
-  await click(tid("cs-pane-files"), "nút Tệp");
+  await pane("files", "nút Tệp");
   await until(`!!${tid("cs-files")} && !${tid("cs-files")}.closest("[hidden]")`, 15000, "khung Tệp");
-  await click(tid("cs-pane-browser"), "nút Trình duyệt");
+  await viaMenu("browser", "mục Trình duyệt");
   await until(`!!${tid("sidecar-iframe-slot")} && !${tid("sidecar-iframe-slot")}.closest("[hidden]")`, 15000,
     "khung Trình duyệt");
   const tabs = await ev(`[...document.querySelectorAll('[data-testid^="cs-pane-tab-"]')].map((e) => e.dataset.testid)`);
@@ -146,7 +151,7 @@ try {
     "bấm thẻ thì về khung Terminal (vẫn giữ nguyên)");
   await click(tid("toggle-maximize-pane"), "phóng to");
   ok(await ev(`${tid("cs-pane")}.hasAttribute("data-max")
-    && getComputedStyle(${tid("overview-panel-host")}).display === "none"`), "phóng to: khung chiếm chỗ hội thoại");
+    && !${tid("overview-panel-host")}.getClientRects().length`), "phóng to: khung chiếm chỗ hội thoại");
   await shot("maximized");
   await click(tid("toggle-maximize-pane"), "thu nhỏ");
   ok(await ev(`!${tid("cs-pane")}.hasAttribute("data-max")`), "thu nhỏ lại");
@@ -155,19 +160,19 @@ try {
   await P("Page.reload", {});
   await until(`!!${tid("cs-editor")}`, 60000, "tải lại");
   await sleep(600);
-  await click(tid("cs-pane-files"), "nút Tệp sau khi tải lại");
+  await pane("files", "nút Tệp sau khi tải lại");
   await until(`!!${tid("cs-pane")}`, 15000, "khung sau khi tải lại");
   const w2 = await ev(`Math.round(${tid("cs-pane")}.getBoundingClientRect().width)`);
   ok(Math.abs(w2 - w1) <= 2, "tải lại trang: khung giữ độ rộng đã kéo", [w1, w2]);
   await click(PANE_CLOSE, "đóng khung");
 
   console.log("— bảng tổng quan: workspace và git");
-  await click(tid("toggle-overview-panel"), "Tổng quan");
+  await overview("Tổng quan");
   await until(`!!${tid("overview-panel")}`, 5000, "bảng tổng quan");
   ok(await ev(`${tid("overview-panel")}.querySelectorAll('[data-testid="overview-decorator-row"]').length >= 3`),
     "các mục: workspace, pull request, ngữ cảnh, thay đổi");
   // Bảng tổng quan và khung bên phải cùng mở: hội thoại vẫn đủ rộng, không có gì tràn ra ngoài màn.
-  await click(tid("cs-pane-files"), "nút Tệp cùng Tổng quan");
+  await pane("files", "nút Tệp cùng Tổng quan");
   await until(`!!${tid("cs-pane")}`, 15000, "khung Tệp cùng Tổng quan");
   await sleep(300);
   const lay = await ev(`(() => { const r = (s) => document.querySelector(s).getBoundingClientRect();
@@ -176,7 +181,7 @@ try {
   ok(lay.stage >= 420 && lay.pane >= 320 && lay.right <= 1440 && lay.ov >= 300,
     "Tổng quan + khung Tệp: hội thoại ≥ 420px, khung ≥ 320px, không tràn", lay);
   await click(PANE_CLOSE, "đóng khung Tệp");
-  ok(await ev(`Math.round(document.querySelector(".cs-work").getBoundingClientRect().width)
+  ok(await ev(`Math.round(document.querySelector(".cs-mainbody").getBoundingClientRect().width)
     === Math.round(document.querySelector(".cs-main").getBoundingClientRect().width)`),
     "mở Tổng quan không làm hàng hội thoại co lại");
   // Trạng thái git đọc từ workspace vừa bật: đợi tới khi có nút khởi tạo hoặc nút nhánh mới (đã có git).
@@ -208,8 +213,8 @@ try {
   const gb = await waitReq("POST", /^\/api\/ws/, g0 + 1, 15000, "yêu cầu tạo nhánh");
   ok(gb.body?.action === "branch" && gb.body?.name === "thu/nhanh-moi", "tạo nhánh gửi đúng máy chủ", gb.body);
   await until(`(${tid("cs-branch-chip")}?.textContent ?? "").includes("thu/nhanh-moi")`, 15000, "chip nhánh");
-  ok(true, "chip nhánh ở đầu khung đổi theo");
-  await click(tid("toggle-overview-panel"), "đóng Tổng quan");
+  ok(true, "chip nhánh dưới ô soạn đổi theo");
+  await overview("đóng Tổng quan");
   ok(!(await has('[data-testid="overview-panel"]')), "đóng bảng tổng quan");
 
   console.log("— GitHub");
@@ -227,7 +232,7 @@ try {
 
   console.log("— clone repo vào phiên mới");
   // Lần đọc git của phiên mới chạy trên máy lúc thư mục còn trống (trước khi clone xong): kết quả "chưa có git" về
-  // sau không được đè trạng thái clone vừa ghi, đầu khung phải giữ tên repo và nhánh.
+  // sau không được đè trạng thái clone vừa ghi, thanh ngữ cảnh phải giữ tên repo và nhánh.
   const ghRepo = `mock-dev/lev-clone-${Date.now().toString(36)}`;
   await fetch(GH + "/_mock/repo", { method: "POST", headers: { "content-type": "application/json" },
     body: JSON.stringify({ repo: ghRepo }) });
@@ -244,7 +249,7 @@ try {
   const cloned = await ev(`({ repo: ${tid("project-header")}?.textContent ?? "",
     branch: ${tid("cs-branch-chip")}?.textContent ?? "" })`);
   ok(cloned.repo.includes(ghRepo.split("/")[1]) && cloned.branch === "main",
-    "clone xong: đầu khung giữ tên repo và nhánh, không bị lần đọc cũ đè", cloned);
+    "clone xong: thanh ngữ cảnh giữ tên repo và nhánh, không bị lần đọc cũ đè", cloned);
 
   console.log("— thay đổi git tự hiện, không cần bấm Làm mới");
   // Đủ rộng để khung bên phải tự mở mà bảng tổng quan vẫn đứng cạnh.
@@ -258,7 +263,7 @@ try {
   await until(`!!${q(claude)}`, 45000, "model Claude");
   await click(q(claude), "model Claude");
   for (let i = 0; i < 2; i++) { await esc(); await sleep(200); }
-  await click(tid("toggle-overview-panel"), "mở Tổng quan của repo");
+  await overview("mở Tổng quan của repo");
   const sum = `(document.querySelector('[data-testid="overview-panel-row-review"] .cs-ov-sum')?.textContent ?? "")`;
   await until(`${sum}.includes("Không có thay đổi")`, 20000, "repo vừa clone chưa có thay đổi");
   await sleep(1500);
@@ -281,7 +286,7 @@ try {
   ok(sums.length === 2, "số cũ đứng yên tới khi có số mới, không nháy", sums);
   await shot("changes-after-turn");
   if (await ev(`!!${PANE_CLOSE}`)) await click(PANE_CLOSE, "đóng khung tự mở");
-  await click(tid("toggle-aux-sidebar"), "Terminal của repo");
+  await pane("terminal", "Terminal của repo");
   await until(`${termText}.includes("user@workspace") && !${term}?.querySelector(".tp-wait")`, 30000,
     "dấu nhắc của shell trong repo");
   await sleep(1000);
@@ -294,13 +299,13 @@ try {
   await sleep(4000);
   ok(statuses().length === n2, "ngồi yên thì không hỏi git đều đều", statuses().length - n2);
   await click(PANE_CLOSE, "đóng Terminal");
-  await click(tid("toggle-overview-panel"), "đóng Tổng quan"); await sleep(300);
+  await overview("đóng Tổng quan"); await sleep(300);
   const n3 = statuses().length;
-  await click(tid("toggle-overview-panel"), "mở lại Tổng quan");
+  await overview("mở lại Tổng quan");
   ok(await ev(`${sum}.includes("+3")`), "mở lại: số cũ hiện ngay, không qua Đang tải", await ev(sum));
   await sleep(1500);
   ok(statuses().length === n3 + 1, "mở bảng thì đọc lại git đúng một lần", statuses().length - n3);
-  await click(tid("toggle-overview-panel"), "đóng Tổng quan của repo");
+  await overview("đóng Tổng quan của repo");
   await ev(`(${JSON.stringify(model0)} === null ? localStorage.removeItem(${JSON.stringify(modelKey)})
     : localStorage.setItem(${JSON.stringify(modelKey)}, ${JSON.stringify(model0)}), 1)`);
   await t.size(1440, 900); await sleep(400);
@@ -426,9 +431,8 @@ try {
   ok(false, "lỗi khi chạy " + e.message);
   await shot("loi").catch((x) => console.log("không chụp được ảnh lỗi:", x.message));
 } finally {
-  await api("PATCH", "/api/code/prefs", { suggest: prefs0?.prefs?.suggest ?? prefs0?.suggest ?? true })
-    .catch((e) => console.log("không trả lại cài đặt:", e.message));
   t.close();
+  await user.remove();
 }
 console.log(`\n${pass} đạt, ${fail} lỗi · ảnh ở ${SHOTS}`);
 process.exit(fail ? 1 : 0);

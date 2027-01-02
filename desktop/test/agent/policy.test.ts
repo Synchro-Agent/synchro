@@ -229,3 +229,69 @@ test("policy.json sửa ngoài app: bỏ qua quy tắc, chuyển sang Hỏi trư
   assert.equal(q.mode, "ask");
   assert.equal(q.listRules().length, 0);
 });
+
+const CLASSES: RiskClass[] = ["fs-read", "fs-secret", "fs-write", "fs-overwrite", "fs-delete", "exec-read", "exec",
+  "exec-danger", "elevated", "app-launch", "app-control", "automation", "screen", "clipboard-read", "clipboard-write",
+  "notify", "mcp-read", "mcp-write", "simulator", "code", "send"];
+// Các lớp mà Toàn quyền thôi hỏi sau khi đoạn chat đã đọc web hay thư. Lớp nào không có ở đây phải y hệt Tự động.
+const FREED = new Set<RiskClass>(["exec", "app-launch", "app-control", "automation", "clipboard-read", "mcp-write",
+  "simulator", "code"]);
+
+test("Toàn quyền: mọi lớp × chế độ × nội dung lạ × nguồn × loại đoạn chat; chỉ FREED của Levitate trên máy đổi", () => {
+  for (const mode of ["auto", "edits", "ask"] as const) {
+    const base = fresh();
+    const full = fresh();
+    full.setFull(true);
+    base.setMode(mode);
+    full.setMode(mode);
+    for (const cls of CLASSES) for (const taint of [false, true]) {
+      for (const origin of ["desktop", "remote", "task"] as CallOrigin[]) for (const conv of ["chat1", "code-7"]) {
+        for (const guard of [false, true]) {
+          const e = env({ tool: "x", conv, origin, taint });
+          const s = spec(cls, `${cls}:k`, guard ? { guard } : {});
+          const was = base.decide([s], e).kind;
+          const now = full.decide([s], e).kind;
+          const at = `${cls} ${mode} ${taint ? "lạ" : ""} ${origin} ${conv} ${guard ? "guard" : ""}`;
+          const never = ["exec-danger", "elevated", "fs-secret", "send"].includes(cls);
+          const on = mode === "auto" && origin === "desktop" && conv === "code-7" && taint && !never;
+          if (on && (FREED.has(cls) || guard)) assert.equal(now, "auto", at);
+          else assert.equal(now, was, at);
+        }
+        const gone = spec(cls, "rm:k", { irreversible: true });
+        assert.notEqual(full.decide([gone], env({ tool: "x", conv, origin, taint })).kind, "auto", `${cls} xóa hẳn`);
+        const no = spec(cls, "k", { blocked: "Keychain" });
+        assert.equal(full.decide([no], env({ tool: "x", conv, origin, taint })).kind, "blocked", `${cls} bị chặn`);
+      }
+    }
+  }
+});
+
+test("Toàn quyền: chưa hỏi thì chưa có; hạ một phiên giữ qua lần mở sau; sửa tệp ngoài app là mất", () => {
+  const file = path.join(tmpDir("pol"), "policy.json");
+  const key = () => "k".repeat(32);
+  const at = (conv: string) => ({ origin: "desktop" as const, conv });
+  const p = new Policy(file, key);
+  assert.equal(p.full, null);
+  assert.equal(p.fullFor(at("code-7")), false);
+  p.setFull(true);
+  assert.equal(p.fullFor(at("code-7")), true);
+  // Khóa trông giống phiên Levitate mà không phải.
+  for (const c of ["code-", "code-x", "xcode-7", "code-7/../8"]) assert.equal(p.fullFor(at(c)), false, c);
+  p.lower("code-7");
+  for (let i = 100; i < 599; i++) p.lower(`code-${i}`);
+  const q = new Policy(file, key);
+  assert.equal(q.fullFor(at("code-7")), false);
+  assert.equal(q.fullFor(at("code-8")), true);
+  // Danh sách giữ 500 phiên gần nhất, không phình mãi.
+  q.lower("code-600");
+  assert.equal(new Policy(file, key).isLowered("code-7"), false);
+  assert.equal(new Policy(file, key).isLowered("code-600"), true);
+
+  const o = JSON.parse(fs.readFileSync(file, "utf8"));
+  o.body = o.body.replace('"lowered":', '"x":1,"lowered":');
+  fs.writeFileSync(file, JSON.stringify(o));
+  const bad = new Policy(file, key);
+  assert.equal(bad.tampered, true);
+  assert.equal(bad.full, false);
+  assert.equal(bad.fullFor(at("code-8")), false);
+});

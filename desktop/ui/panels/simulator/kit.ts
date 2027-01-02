@@ -13,3 +13,8 @@ export function card(name: string, title: string, sub: string, ...acts: Node[]) 
   return h("div", { class: "xc-empty" }, icon(name, 24), h("b", {}, title), h("p", {}, sub),
     acts.length ? h("div", { class: "xc-do" }, ...acts) : null);
 }
+type Named = { udid?: string | null; name: string; os: string };
+/** Hai máy giả lập trùng cả tên lẫn iOS thì danh sách không phân biệt được: thêm bốn chữ đầu của mã máy. */
+export const twin = (list: Named[], d: Named) =>
+  (d.udid && list.some((x) => x.udid && x.udid !== d.udid && x.name === d.name && x.os === d.os)
+    ? ` · ${d.udid.slice(0, 4)}` : "");

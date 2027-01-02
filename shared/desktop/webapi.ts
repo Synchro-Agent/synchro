@@ -12,8 +12,15 @@ export type DeskPhase = "signed-out" | "unpaired" | "connecting" | "online" | "o
 export type DeskIssue = { text: string; signin: boolean };
 // Phần của cửa sổ app (cửa sổ tràn viền, không có thanh tiêu đề riêng): khung nào đã có trên máy và khung nào đang mở
 // (thanh công cụ khung của trang), toàn màn hình (trang bỏ khoảng chừa cho đèn giao thông), máy chủ không phải máy chủ
-// chính thức (dòng "Máy chủ thử nghiệm" trong Cài đặt → Máy Mac này).
-export type DeskShell = { panels: PanelId[]; panel: PanelId | null; fullscreen: boolean; testServer: boolean };
+// chính thức (dòng "Máy chủ thử nghiệm" trong Cài đặt → Máy Mac này). slot: app đặt được khung vào chỗ trang chỉ ra
+// (bản app cũ không có: khung mở ở cột riêng của app).
+export type DeskShell = {
+  panels: PanelId[]; panel: PanelId | null; fullscreen: boolean; testServer: boolean; slot?: boolean;
+};
+/** Màu của Levitate cho các khung của app nằm trong trang: mã #rrggbb, app kiểm lại từng màu. */
+export type DeskPalette = { bg: string; card: string; text: string; border: string; accent: string };
+/** Chỗ của một khung trong trang, tính theo điểm ảnh CSS của cửa sổ trang. */
+export type DeskSlot = { panel: PanelId; x: number; y: number; width: number; height: number };
 export type DeskStatus = {
   phase: DeskPhase;
   device: { id: string; name: string } | null;
@@ -56,8 +63,13 @@ export type ComposeRequest = {
   folder: FolderChip | null;
   send: boolean;
   chat?: string;
+  /** Mở hộp Đưa lên web của phiên, với tệp này đứng đầu ("" là chưa chọn tệp nào). */
+  ship?: string;
+  /** Lưu tệp này của phiên thành artifact; files là CSS, JS, hình nó dùng, tên là đường dẫn trong thư mục. */
+  keep?: { path: string; text: string };
 };
-export type PanelId = "terminal" | "files" | "computer" | "simulator" | "preview" | "diff" | "scan";
+export type PanelId = "terminal" | "files" | "computer" | "simulator" | "preview" | "diff" | "scan"
+  | "data";
 
 // Cài đặt của máy. ask: "Hỏi trước khi thao tác" (mặc định tắt: chế độ Tự động). rules: số quyền "Luôn cho phép" đã
 // nhớ. tampered: tệp quyền bị sửa ngoài app nên đã chuyển sang Hỏi.
@@ -163,6 +175,20 @@ export interface DeskMcpApi {
   log(id: string): Promise<string>;
 }
 
+// Mức quyền của Levitate trên máy này. full: phiên vừa hỏi (hay phiên mới, chat null) đang ở Toàn quyền. granted: người
+// dùng đã bật cho máy này chưa, null là chưa được hỏi. mode: chế độ chung của máy.
+export type DeskMachine = { full: boolean; granted: boolean | null; mode: "auto" | "edits" | "ask" };
+/** Trang chỉ đọc, hạ và xin cho thẻ hiện: bật Toàn quyền chỉ bằng nút trên thẻ trong cửa sổ của app. */
+export type DeskMachineApi = {
+  state(chat: string | null): Promise<DeskMachine>;
+  onChange(cb: () => void): () => void;
+  lower(chat: string): Promise<DeskMachine>;
+  /** Hiện thẻ Toàn quyền; true khi phiên này đang ở Toàn quyền sau câu trả lời của người dùng. */
+  askFull(chat: string | null): Promise<boolean>;
+  /** Bỏ Toàn quyền của cả máy. */
+  turnOff(): Promise<DeskMachine>;
+};
+
 export interface SynchroDesktopWebApi {
   readonly api: 1;
   readonly version: string;
@@ -170,7 +196,16 @@ export interface SynchroDesktopWebApi {
   status(): Promise<DeskStatus>;
   onStatus(cb: (s: DeskStatus) => void): () => void;
   /** Đoạn chat đang mở, ngôn ngữ, giao diện: để app đặt tấm duyệt đúng chỗ, dịch menu gốc, đổi theme. */
-  setView(v: { chat: string | null; lang: "vi" | "en"; theme: "light" | "dark" | "system" }): void;
+  setView(v: {
+    chat: string | null; lang: "vi" | "en"; theme: "light" | "dark" | "system"; palette?: DeskPalette;
+  }): void;
+  /** Đặt khung của app vào một chỗ trong trang Levitate (null: cất đi). Chỉ nhận khi đoạn đang mở là phiên Levitate;
+   *  trang không đọc được nội dung khung. Bản app cũ không có. */
+  slot?: {
+    set(s: DeskSlot | null): void;
+    /** App (agent mở trang xem trước, menu của app) xin trang mở một khung. */
+    onOpen(cb: (panel: PanelId) => void): () => void;
+  };
   pickFiles(o?: { images?: boolean }): Promise<PickedFile[]>;
   /** chat: id đoạn chat, hoặc khóa nháp "new:<ngẫu nhiên>" khi đoạn chat chưa có id. */
   addFolder(chat: string): Promise<FolderChip | null>;
@@ -223,6 +258,7 @@ export interface SynchroDesktopWebApi {
   installUpdate(): Promise<void>;
   onUpdate(cb: (u: DeskUpdate) => void): () => void;
   mcp: DeskMcpApi;
+  machine?: DeskMachineApi;
 }
 declare global {
   interface Window { synchroDesktop?: SynchroDesktopWebApi }

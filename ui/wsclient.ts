@@ -5,6 +5,7 @@ import type { AgentEvent, PlanItem } from "../shared/types/agent";
 import { readCodeStream } from "../shared/runstream";
 import { postTurn } from "./turnretry";
 import { desk, deskAfterTurn, deskSync, deskTurn } from "./desktop/bridge";
+import { settleLower } from "./desktop/machine";
 
 export type { AgentEvent, PlanItem };
 export type WsStatus = { available: boolean; reason?: string; running?: boolean; idleMin?: number };
@@ -36,17 +37,30 @@ export type GhRepoPage = {
 // Lỗi kèm cách sửa từ máy chủ: fix = nút mở trang GitHub (cấp quyền tổ chức…), reconnect = kết nối lại GitHub.
 export type GhFix = { url: string; org: string; block: "oauth" | "sso" | "app" };
 
+/** Bản đang có trên máy chủ khi lưu một tệp đã đổi từ lúc mở (409). gone: tệp vừa bị xóa. */
+export type FileNow = { hash: string; content?: string; binary?: boolean; truncated?: boolean; gone?: boolean };
+export type WsExtra = {
+  fix?: GhFix; reconnect?: boolean;
+  conflict?: FileNow;
+  /** Số tệp chưa commit khi tạo pull request. */
+  dirty?: number;
+  /** Vì sao không có bản chụp của lượt: quá lớn để chụp, hay đã quá cũ. */
+  snap?: "big" | "none";
+};
 export class WsError extends Error {
-  constructor(m: string, public status: number, public extra: { fix?: GhFix; reconnect?: boolean } = {}) { super(m); }
+  constructor(m: string, public status: number, public extra: WsExtra = {}) { super(m); }
 }
 /** Máy chủ từ chối lượt mới vì phiên đã có lượt đang chạy: nối vào lượt đó, không phải lỗi. */
-export const alreadyRunning = (e: unknown) => e instanceof WsError && e.status === 409;
+export const alreadyRunning = (e: unknown) =>
+  e instanceof WsError && e.status === 409 && !e.extra.conflict && !e.extra.dirty;
 /** Đọc JSON của API workspace / GitHub; lỗi thành WsError (kèm cách sửa nếu máy chủ gửi). */
 export async function json<T>(r: Response): Promise<T> {
   const j = await r.json().catch(() => ({}));
   if (!r.ok) {
-    const e = j as { error?: string; fix?: GhFix; reconnect?: boolean };
-    throw new WsError(e.error || `Lỗi ${r.status}`, r.status, { fix: e.fix, reconnect: e.reconnect });
+    const { error, conflict, ...e } = j as { error?: string; conflict?: true } & FileNow & Omit<WsExtra, "conflict">;
+    throw new WsError(error || `Lỗi ${r.status}`, r.status, { fix: e.fix, reconnect: e.reconnect, snap: e.snap,
+      dirty: e.dirty,
+      ...(conflict ? { conflict: e } : {}) });
   }
   return j as T;
 }
@@ -98,7 +112,13 @@ export async function streamAgent(body: Record<string, unknown>, on: (e: AgentLi
   const st = { seq: 0, ended: false, started: false };
   const seen = (e: AgentLine) => { if (e.s) st.seq = e.s; if (e.t === "run") st.started = true; if (e.t === "end") st.ended = true; on(e); };
   // Phiên trên thư mục của máy: quét lại thư mục rồi gửi kèm máy nào, để máy chủ chạy lượt ở đúng máy đó.
+  if (desk()) await settleLower(`code-${String(body.sid)}`);
   const mac = await macKey(body.sid);
+  if (!mac && desk()) {
+    // Chưa mở thư mục: mã nằm ở workspace đám mây, nhưng ứng dụng và màn hình của máy này vẫn dùng được nếu máy đang nối.
+    const here = await deskTurn(`code-${String(body.sid)}`);
+    if (here) body = { ...body, desktop: { ...here, free: true } };
+  }
   if (mac) {
     await deskSync(mac);
     const desktop = await deskTurn(mac);

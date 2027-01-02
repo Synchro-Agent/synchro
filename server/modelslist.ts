@@ -6,7 +6,7 @@ import { sharedKeyBlock } from "./auth/sharedkey";
 import { ALL, type ModelInfo } from "../shared/catalog";
 import { catalog, defaultModel, shownModels } from "./providers";
 import { mergedProviders } from "./ai/subs";
-import { planReplacements, regMark, replacementOf, replacements, withReplacements } from "./modelreg";
+import { maxContext, planReplacements, regMark, replacementOf, replacements, withReplacements } from "./modelreg";
 import { withCode } from "./codemodels";
 
 export async function modelsFor(user: UserRow) {
@@ -27,10 +27,12 @@ export async function modelsFor(user: UserRow) {
     return providers;
   })).map((p) => (p.source === "plan" ? { ...p, models: p.models.map(planInfo) } : p));
   // Cách mỗi nhóm chạy ở Synchro Code theo tài khoản: agent viết code của hãng, hay model thường kèm lý do.
-  const merged = await withCode(user, grouped, providers).catch((e) => {
+  const coded = await withCode(user, grouped, providers).catch((e) => {
     console.warn("[models] model của Code", (e as Error).message);
     return grouped;
   });
+  const room = (m: ModelInfo): ModelInfo => { const ctx = maxContext(m.key); return ctx ? { ...m, ctx } : m; };
+  const merged = coded.map((p) => ({ ...p, models: p.models.map(room) }));
   const subKeys = merged.flatMap((p) => p.plan?.models.map((m) => m.key) ?? []);
   // default: chỉ model quản trị viên đặt; không đặt thì người dùng mới bắt đầu ở Tự động (models.ts), không phải model đầu danh sách.
   // Model mặc định đã cũ hoặc bị hãng gỡ: bản thay thế của nó.

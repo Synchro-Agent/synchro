@@ -46,7 +46,9 @@ export const GET = handle(async (req) => {
   if (off) return off;
   const enc = new TextEncoder();
   let host: Awaited<ReturnType<typeof hostFor>>;
-  try { host = await hostFor({ uid: user.id, acctDir: acctDir(user.id), localeHint: q.get("lang") ?? "", origin }); }
+  try {
+    host = await hostFor({ uid: user.id, acctDir: acctDir(user.id), localeHint: q.get("lang") ?? "", origin, doc });
+  }
   catch (e) {
     if (!(e instanceof HostsFull)) throw e;
     console.warn("[prism] đủ số daemon, một tab phải chờ");

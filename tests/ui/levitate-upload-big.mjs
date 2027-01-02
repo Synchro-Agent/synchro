@@ -50,7 +50,7 @@ const drop = async (expr, list) => {
   const [x, y] = await box(expr), data = { items: [], files: list, dragOperationsMask: 1 };
   for (const type of ["dragEnter", "dragOver"]) await P("Input.dispatchDragEvent", { type, x, y, data });
   await sleep(200);
-  const hot = await ev(`document.querySelectorAll("[data-into]").length`);
+  const hot = await ev(`document.querySelectorAll("[data-hot]").length`);
   await P("Input.dispatchDragEvent", { type: "drop", x, y, data });
   return hot;
 };
@@ -152,7 +152,7 @@ try {
   await net(-1);
   await drop(row("data"), [big.zip]);
   ok(await landed("data/goi (2).zip"), "trùng tên: thêm số, không đè");
-  await setFiles(tid("cs-tree-input"), [big.csvFile, big.mp4, oneLine, big.pdf]);
+  await setFiles(tid("cs-files-pick"), [big.csvFile, big.mp4, oneLine, big.pdf]);
   ok(await landed("mot-dong.json") && await landed("khao-sat.pdf") && await landed("phim.mp4"),
     "nút Tải lên: nhiều tệp lần lượt");
   await t.until(`!${tid("cs-tree-up")}`, 20_000);
@@ -173,8 +173,8 @@ try {
   // Chỉ kiểm khung xem hiện ra và trang không đứng: phim.mp4 là dữ liệu ngẫu nhiên nên không phát được, còn PDF thì
   // Chrome chặn trong khung sandbox của trình xem, tệp nhỏ cũng vậy.
   const doc = tid("cs-files");
-  for (const [p, want] of [["don-hang.csv", "2 MB"], ["mot-dong.json", "2 MB"], ["goi.zip", ""], ["khao-sat.pdf", ""],
-    ["phim.mp4", ""]].map(([p, w]) => [p === "goi.zip" ? "data/goi.zip" : p, w])) {
+  for (const [p, want] of [["don-hang.csv", "phần đầu"], ["mot-dong.json", "phần đầu"], ["goi.zip", ""],
+    ["khao-sat.pdf", ""], ["phim.mp4", ""]].map(([p, w]) => [p === "goi.zip" ? "data/goi.zip" : p, w])) {
     await click(tid("cs-pane-tab-files")); await sleep(500);
     await gapReset(); t0 = Date.now();
     await click(row(p));

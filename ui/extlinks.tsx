@@ -17,6 +17,8 @@ export type ExtDevice = {
 export type ExtSurface = {
   paired: boolean; connected: boolean; via: Surface | null; off: boolean; mine: boolean; acting: boolean;
   paused: boolean; tab: Tab; last: Last;
+  /** far: đang tạm dừng bằng nút ở Synchro nên chạy tiếp được từ đây. holds: tiện ích nhận lệnh Tạm dừng từ Synchro. */
+  far?: boolean; holds?: boolean;
 };
 export type ExtState = {
   allowed: boolean; connected: boolean; devices: ExtDevice[]; target: "synchro" | "user"; mine: boolean;
@@ -70,7 +72,7 @@ export const outdated = (v: string | null, latest?: string | null) => {
 
 export const LANE_NAME = { web: "Web", desktop: "Desktop", task: "Autopilot" } as const;
 const SHARED = { web: "Dùng chung kết nối Web", desktop: "Dùng chung kết nối Desktop" } as const;
-const USES = {
+export const USES = {
   web: "Đoạn chat ở web dùng Chrome của bạn", desktop: "Đoạn chat ở Desktop dùng Chrome của bạn",
 } as const;
 const OFF_TIP = {
@@ -78,7 +80,7 @@ const OFF_TIP = {
   desktop: "Tắt thì đoạn chat ở Desktop không dùng Chrome của bạn. Autopilot không đổi.",
 } as const;
 const FROM = { web: "Ghép nối từ Synchro Web", desktop: "Ghép nối từ Synchro Desktop" } as const;
-function statusOf(s: Surface, v: ExtSurface, here: Surface) {
+export function statusOf(s: Surface, v: ExtSurface, here: Surface) {
   if (v.off) return "Đang tắt";
   if (v.paused) return "Đã tạm dừng trên Chrome";
   if (v.acting) return "Synchro đang điều khiển";

@@ -132,7 +132,7 @@ try {
     const kv = store({ "link.web": cfg("w"), "link.desktop": cfg("d", B) });
     const { L, c } = await boot(kv, w);
     ok(S(L) === "online/online" && w.open() === "d,w", "hai WebSocket mở song song", S(L));
-    ok(w.sock("w").sent[0].t === "hello" && w.sock("w").sent[0].lanes === 2, "báo máy chủ là biết tách làn",
+    ok(w.sock("w").sent[0].t === "hello" && w.sock("w").sent[0].lanes === 3, "báo máy chủ là biết tách làn",
       w.sock("w").sent[0]);
     w.sock("d").say({ t: "call", id: 1, a: {}, turn: "t1" });
     w.sock("w").say({ t: "call", id: 2, a: {}, turn: "t2", s: "desktop" });

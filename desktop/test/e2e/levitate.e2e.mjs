@@ -195,7 +195,14 @@ before(async () => {
   web = await waitFor(() => pageOf((u) => u.startsWith(ORIGIN)), "view web");
   await web.waitForSelector(".composer textarea", { timeout: 90_000 });
   await web.goto(`${ORIGIN}/code`);
-  await web.waitForSelector(".cdk-bar", { timeout: 90_000 });
+  await web.waitForSelector(".cs-cxbar .cdk-main", { timeout: 90_000 });
+  // Lần đầu mở Levitate app hỏi Toàn quyền (fullaccess.e2e.mjs thử riêng): để sau, phiên ở Tự động.
+  const full = await waitFor(() => local("fullaccess/"), "thẻ Toàn quyền");
+  await full.getByRole("button", { name: "Để sau" }).click();
+  await waitFor(() => !local("fullaccess/"), "thẻ đóng");
+  // Lớp che lúc tải đã mở thì mới chụp được giao diện.
+  await web.waitForFunction(() => document.querySelector('[data-testid="cs-cover"]')?.hasAttribute("data-off") ?? true,
+    null, { timeout: 90_000 });
   // Kịch bản công cụ của model giả chỉ chạy ở chế độ Code với một model Claude: chọn ở đúng hai bảng của ô soạn.
   await web.locator('[data-testid="cs-mode-trigger"]').click();
   await web.locator('[data-testid="cs-mode-code"]').click();
@@ -213,6 +220,8 @@ test("lượt của phiên chạy thật trong thư mục trên máy, bỏ và q
   await web.getByRole("button", { name: "Mở thư mục" }).click();
   await web.locator(".cdk-main", { hasText: proj.split("/").pop() }).waitFor();
   await web.locator(".cdk-branch", { hasText: "main" }).waitFor();
+  const [toast, box] = await Promise.all([".cs-toast", ".surface-composer-card"].map((x) => web.locator(x).boundingBox()));
+  assert.ok(toast.y + toast.height <= box.y, `thông báo không đè ô soạn: ${JSON.stringify([toast, box])}`);
   await windowShot("da-mo-thu-muc");
 
   const text = await turn([
@@ -226,16 +235,32 @@ test("lượt của phiên chạy thật trong thư mục trên máy, bỏ và q
   assert.equal(read("src/them.ts"), "export const them = 2;\n");
   assert.equal(read("noi-chay.txt").trim(), proj, "lệnh chạy ở thư mục của phiên");
   assert.equal(read("login.txt").trim(), "DANG-NHAP", "shell đăng nhập của người dùng");
-  await web.locator('.cdk-side[aria-label="Thay đổi"]', { hasText: "+4" }).waitFor({ timeout: 20_000 });
+  await web.locator('[data-testid="cs-pane-changes"]', { hasText: "+4" }).waitFor({ timeout: 20_000 });
   // Prism đổi màu nền dần khi vừa nạp xong: chụp khi đã yên.
   await sleep(2500);
   await windowShot("sau-luot");
 
-  await web.locator('.cdk-side[aria-label="Thay đổi"]').click();
+  await web.locator('[data-testid="cs-pane-changes"]').click();
   const panel = await waitFor(() => local("panels/diff/"), "khung Thay đổi");
   await panel.getByText("4 tệp đã đổi").waitFor();
+  // Khung thật của app nằm khít khung bên phải của trang, tới mép phải và mép dưới cửa sổ; trang vẫn rộng hết cửa sổ.
+  const spot = await web.locator(".cs-slot").boundingBox();
+  const fit = await app.evaluate(({ BaseWindow }) => {
+    const w = BaseWindow.getAllWindows().find((x) => x.contentView.children.length > 1), [W, H] = w.getContentSize();
+    const at = (re) => w.contentView.children.find((v) => re.test(v.webContents?.getURL() ?? ""))?.getBounds();
+    return { W, H, web: at(/\/code/), diff: at(/panels\/diff/) };
+  });
+  assert.deepEqual(fit.diff, { x: Math.round(spot.x), y: Math.round(spot.y), width: Math.round(spot.width),
+    height: Math.round(spot.height) });
+  assert.equal(fit.diff.x + fit.diff.width, fit.W);
+  assert.equal(fit.diff.y + fit.diff.height, fit.H);
+  assert.equal(fit.web.width, fit.W);
   await panel.locator(".df-open", { hasText: "chao.ts" }).click();
   await panel.locator(".df-hunk").first().waitFor();
+  // Hội thoại hẹp lại vì có khung: đường dẫn dài trong câu trả lời phải xuống dòng, không bị cắt ở mép cột.
+  const wide = await web.locator(".cs-md").evaluateAll((all) =>
+    all.filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.innerText.slice(0, 80)));
+  assert.deepEqual(wide, []);
   await windowShot("khung-thay-doi");
   await panel.getByRole("button", { name: "Bỏ chao.ts" }).click();
   await panel.getByText("3 tệp đã đổi").waitFor();
@@ -246,8 +271,26 @@ test("lượt của phiên chạy thật trong thư mục trên máy, bỏ và q
   await panel.getByText("Không có thay đổi nào chờ xem").waitFor();
   assert.throws(() => read("src/them.ts"), /ENOENT/);
 
+  // Terminal: một lối mở, một khung. Terminal của máy vào đúng khung bên phải, không còn cột terminal riêng của app.
+  // Khung Thay đổi đang mở làm hội thoại hẹp, nên mở qua nút + ở cuối dải thẻ.
+  await web.locator('[data-testid="cs-pane-add"]').click();
+  await web.locator('[data-testid="cs-pane-add-terminal"]').click();
+  await waitFor(() => local("panels/terminal/"), "terminal của máy");
+  await web.locator('.cs-slot[data-panel="terminal"][data-on]').waitFor();
+  const shown = await app.evaluate(({ BaseWindow }) => {
+    const w = BaseWindow.getAllWindows().find((x) => x.contentView.children.length > 1);
+    return { W: w.getContentSize()[0], views: w.contentView.children.filter((v) => v.getVisible())
+      .map((v) => ({ url: v.webContents.getURL(), b: v.getBounds() }))
+      .filter((v) => /panels\/|\/dock\/|\/code/.test(v.url)) };
+  });
+  assert.deepEqual(shown.views.map((v) => /panels\/(\w+)|\/(code|dock)/.exec(v.url).slice(1).find(Boolean)).sort(),
+    ["code", "terminal"]);
+  assert.equal(shown.views.find((v) => /\/code/.test(v.url)).b.width, shown.W, "trang vẫn rộng hết cửa sổ");
+  await sleep(1500);
+  await windowShot("terminal-cua-may");
+
   // Mở lại trang: phiên còn đúng thư mục của nó, phiên mới thì không.
-  await web.locator('.cdk-side[aria-label="Thay đổi"]').click();
+  await web.locator('[data-testid="cs-pane-close"]').click();
   await web.reload();
   await web.locator(".cdk-main", { hasText: proj.split("/").pop() }).waitFor({ timeout: 60_000 });
   await web.locator('[data-testid="new-conversation-button"]').click();

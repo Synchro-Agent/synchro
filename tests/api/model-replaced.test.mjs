@@ -61,8 +61,12 @@ try {
     "Synchro Code: lượt chạy tiếp bằng model cùng dòng, có báo", c);
   await dbg("remove-model", { provider: "anthropic", id: "claude-haiku-5-5" });
   let done = await runTask("anthropic/claude-haiku-5-5");
-  ok(done.status === "done" && /^anthropic\/claude/.test(done.result?.model) && !!done.result.switched,
-    "việc tự động: có kết quả, ghi rõ đã đổi model", done);
+  // Trí nhớ học từ lượt Code ở trên cũng gọi Haiku, có khi biết trước là model đã bị gỡ: khi đó việc được đổi model ngay
+  // lúc bắt đầu, và lời báo nằm ở ghi chú của lần chạy thay vì ở câu trả lời.
+  const noted = AU.db().prepare("SELECT note FROM task_runs WHERE run_id = ?").get(done.id)?.note;
+  ok(done.status === "done" && /^anthropic\/claude/.test(done.result?.model)
+    && /Haiku 5\.5/.test(done.result.switched ?? noted ?? ""), "việc tự động: có kết quả, ghi rõ đã đổi model",
+  [noted, done]);
   await dbg("list-fault", { provider: "xai", mode: "blind" });
   await PV.refreshAll();
   AU.db().prepare("UPDATE model_registry SET gone_at = gone_at - ? WHERE gone_at IS NOT NULL").run(47 * 3_600_000);

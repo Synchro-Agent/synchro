@@ -4,7 +4,8 @@ import type { PanelHost, PanelSpec } from "../contracts";
 import type { PanelId } from "../../../shared/desktop/webapi";
 import { LOCAL_ORIGIN } from "./localproto";
 
-export const PANEL_IDS: readonly PanelId[] = ["terminal", "files", "computer", "simulator", "preview", "diff", "scan"];
+export const PANEL_IDS: readonly PanelId[] = ["terminal", "files", "computer", "simulator", "preview", "diff", "scan",
+  "data"];
 
 export function isPanelId(v: unknown): v is PanelId {
   return typeof v === "string" && (PANEL_IDS as readonly string[]).includes(v);

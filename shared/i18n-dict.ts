@@ -12,6 +12,12 @@ import { ORCH_RULES_EN, ORCH_VI2EN } from "./i18n-orchestra";
 import { BUG_RULES_EN, BUG_VI2EN } from "./i18n-bugreport";
 import { UPLOAD_RULES_EN, UPLOAD_VI2EN } from "./i18n-upload";
 import { CODESPACE_RULES_EN, CODESPACE_SAME, CODESPACE_VI2EN } from "./i18n-codespace";
+import { LEV_FRAME_VI2EN } from "./i18n-lev-frame";
+import { LEV_POWERS_VI2EN } from "./i18n-lev-powers";
+import { LEV_MACHINE_VI2EN } from "./i18n-lev-machine";
+import { LEV_STUDIO_VI2EN } from "./i18n-lev-studio";
+import { LEV_SOLID_RULES_EN, LEV_SOLID_VI2EN } from "./i18n-lev-solid";
+import { LEV_SHIP_RULES_EN, LEV_SHIP_VI2EN } from "./i18n-lev-ship";
 import { ERR_RULES_EN, ERR_VI2EN } from "./i18n-chaterr";
 import { PLANLOGIN_RULES_EN, PLANLOGIN_VI2EN } from "./i18n-planlogin";
 import { WORK_VI2EN } from "./i18n-work";
@@ -241,7 +247,8 @@ export const VI2EN: Record<string, string> = {
   "Chưa có dự án nào": "No projects yet", "Dự án giúp bạn sắp xếp các đoạn chat và tệp liên quan.": "Projects help you organize related chats and files.",
   "Tất cả": "All", "Của bạn": "Yours", "Được chia sẻ với bạn": "Shared with you", "Tạo thứ gì đó mới": "Create something new",
   "Của Synchro": "By Synchro", "Trang trình bày": "Slides", "Thiết kế": "Design",
-  "Tài liệu mà nhóm của bạn đọc, bình luận và chỉnh sửa trực tiếp, trong khi Synchro giữ cho tài liệu luôn cập nhật.": "Documents your team reads, comments on and edits live, while Synchro keeps them up to date.",
+  "Tài liệu bạn đọc và tự sửa từng đoạn ngay trong khung xem, hoặc nhờ Synchro viết tiếp.":
+    "Documents you read and edit paragraph by paragraph right in the viewer, or let Synchro carry on writing.",
   "Bộ trang chiếu mà bạn có thể trình chiếu, đổi kiểu dáng bằng hệ thống thiết kế và tải về dạng PowerPoint hoặc PDF.": "Slide decks you can present, restyle with a design system and download as PowerPoint or PDF.",
   "Màn hình, luồng và đồ họa dựng bằng mã, bố trí thành các bảng vẽ trên cùng một khung vẽ mà bạn có thể tự chỉnh sửa. Ảnh chụp hay tranh được tạo bằng AI qua gói đã đăng nhập.": "Screens, flows and graphics built with code, laid out as artboards on one canvas you can edit yourself. Photos and paintings are made with AI through your signed-in plan.",
   "Các artifact của bạn nằm ở đây": "Your artifacts live here",
@@ -300,7 +307,7 @@ export const VI2EN: Record<string, string> = {
   "Tài liệu này nên nói về chủ đề gì?": "What should this document be about?", "Bộ trang chiếu này nên nói về chủ đề gì?": "What should this slide deck be about?", "Bản thiết kế này nên thể hiện điều gì?": "What should this design show?",
   "Bạn đang làm việc gì?": "What are you working on?", "Bạn đang muốn đạt được điều gì?": "What are you trying to achieve?",
   "tài liệu": "document", "bản trình bày": "presentation", "thiết kế": "design",
-  "Tôi tạo một bộ slide trong trình chỉnh sửa riêng. Mỗi slide là một tệp dữ liệu nhỏ, bạn có thể tự sửa tiêu đề hay chữ mà không cần nhờ tôi, và có thể tải về dạng PowerPoint hoặc PDF.": "I'm creating a slide deck in a dedicated editor. Each slide is a small data file, so you can edit titles and text yourself without asking me, and download it as PowerPoint or PDF.",
+  "Tôi tạo một bộ slide trong trình chỉnh sửa riêng. Bạn có thể tự sửa chữ, màu, vị trí trên từng slide mà không cần nhờ tôi, và có thể tải về dạng PowerPoint hoặc PDF.": "I'm creating a slide deck in a dedicated editor. You can edit text, colours and positions on every slide yourself without asking me, and download it as PowerPoint or PDF.",
   "Tôi tạo một thiết kế trực quan như màn hình ứng dụng, poster, landing page hay mockup, dựng bằng mã; ảnh chụp hay tranh trong thiết kế thì tạo bằng AI qua gói đã đăng nhập. Nó hiện trên canvas để bạn xem, chỉnh và chia sẻ.": "I create a visual design such as an app screen, poster, landing page or mockup, built with code; photos and paintings in the design are made with AI through your signed-in plan. It appears on a canvas for you to view, adjust and share.",
   "Tôi tạo một tài liệu soạn thảo bằng công cụ Docs, gồm tiêu đề và nội dung các phần. Tài liệu này có thể xuất ra Word, PDF hoặc Markdown.": "I'm creating a document with the Docs tool, made up of a title and section content. It can be exported to Word, PDF or Markdown.",
   "Kéo tệp hoặc ảnh vào đây": "Drag files or images here", "Tài liệu, hình ảnh, bảng tính và tệp mã": "Documents, images, spreadsheets and code files", "Chọn tệp": "Choose files", "Thả tệp vào đây": "Drop files here",
@@ -592,6 +599,7 @@ RULES_EN.push(...SPEECH_RULES_EN);
 for (const [k, v] of Object.entries(FOLLOW_VI2EN)) VI2EN[k] ??= v;
 RULES_EN.push(...FOLLOW_RULES_EN);
 RULES_EN.push(...DESKB_RULES_EN);
+RULES_EN.push(...LEV_SOLID_RULES_EN);
 
 // Bổ sung sau lượt quét toàn web (giao diện tiếng Anh).
 Object.assign(VI2EN, {
@@ -1108,11 +1116,11 @@ Object.assign(VI2EN, {
   "được kiểm tra có tồn tại để phát hiện gói giả.": "are checked to exist so made-up packages are caught.", "Dán nhiều dòng": "Long pastes", "Dán hơn 15 dòng sẽ gom thành thẻ gọn kèm gợi ý hành động.": "Pasting more than 15 lines turns it into a compact card with suggested actions.",
   "Tiện ích": "Utilities", "Giải nghĩa cron, thử regex, huy hiệu độ phức tạp thời gian/bộ nhớ cho thuật toán.": "Cron explanations, regex testing, and time/space complexity badges for algorithms.", "Gõ lệnh: chuyển model/chế độ, tìm lịch sử, xuất .md…": "Type a command: switch model/mode, search history, export .md…",
   "(không có đầu ra)": "(no output)", "dòng": "lines", "Đã chỉnh sửa": "Edited", "Có thể chỉnh sửa trực tiếp": "Editable", "Phiên code": "Code session", "Không kiểm tra được workspace.": "Couldn't check the workspace.", "Luật tùy chỉnh": "Custom rules", "Không có luật": "No rules",
-  "Đã dừng": "Stopped", "Không kết nối được agent.": "Couldn't connect to the agent.", "Lệnh & @": "Commands & @", "Code & chạy thử": "Code & run", "Xem nội dung đính kèm": "View attachment", "Bảo mật": "Security", "Đã tạo phiên mới": "New session created",
+  "Đã dừng": "Stopped", "Không kết nối được agent.": "Couldn't connect to the agent.", "Lệnh & @": "Commands & @", "Code & chạy thử": "Code & run", "Xem nội dung đính kèm": "View attachment", "Bảo mật": "Security", 
   "Không đọc được tệp .zip": "Couldn't read the .zip", "Hàm": "Function", "Codebase — tự chọn đoạn liên quan": "Codebase — picks relevant parts", "Dán link tài liệu…": "Paste a docs link…", "Không tải được nội dung, chỉ lưu liên kết": "Couldn't fetch the content, saved the link only",
-  "Đã đính kèm log lỗi": "Error log attached", "🔧 Auto-Fix: code chạy bị lỗi": "🔧 Auto-Fix: the code failed", "Đã khôi phục tệp theo nhánh này": "Restored files from this branch", "Tóm tắt & làm gọn luồng chat": "Summarize & compact the chat",
+  "🔧 Auto-Fix: code chạy bị lỗi": "🔧 Auto-Fix: the code failed", "Đã khôi phục tệp theo nhánh này": "Restored files from this branch", "Tóm tắt & làm gọn luồng chat": "Summarize & compact the chat",
   "Đã làm gọn luồng chat để giải phóng ngữ cảnh": "Compacted the chat to free up context", "Đã xuất cuộc trò chuyện .md": "Exported the conversation as .md", "Chuyển chế độ:": "Switch mode:", "Đổi luật:": "Change rules:", "Đã áp dụng:": "Applied:",
-  "Tải về toàn bộ hội thoại": "Download the whole conversation", "Bắt đầu phiên code mới": "Start a new code session", "Tìm:": "Find:", "Nhảy tới tin nhắn này": "Jump to this message", "Đã sao chép code block cuối cùng": "Copied the last code block", "Đã xóa các tệp đính kèm": "Attachments cleared",
+  "Tải về toàn bộ hội thoại": "Download the whole conversation", "Bắt đầu phiên code mới": "Start a new code session", "Tìm:": "Find:", "Nhảy tới tin nhắn này": "Jump to this message", "Đã sao chép code block cuối cùng": "Copied the last code block", 
   "Trích dẫn: Inline Edit": "Quote: Inline Edit", "Tệp trong ngữ cảnh": "Files in context", "Bật/tắt": "On/off", "Xóa tệp chưa ghim": "Remove unpinned files", "Luật dự án cho phiên này": "Project rules for this session",
   "Tự viết luật riêng, ví dụ: luôn dùng pnpm, comment bằng tiếng Việt…": "Write your own rules, e.g. always use pnpm, comment in English…", "Bỏ luật": "Remove rules", "Đã lưu luật tùy chỉnh": "Custom rules saved",
   "Viết hàm login bằng TypeScript gọi /api/login": "Write a TypeScript login function that calls /api/login", "Tạo demo html có nút bấm để chạy thử": "Make an HTML page with a button to try", "Lập kế hoạch kiến trúc cho app quản lý công việc": "Plan the architecture of a task manager app",
@@ -1522,9 +1530,13 @@ addNew(VI2EN, BUG_VI2EN);
 addNew(VI2EN, UPLOAD_VI2EN);
 // Không gian Code riêng (/code).
 addNew(VI2EN, CODESPACE_VI2EN);
+for (const d of [LEV_FRAME_VI2EN, LEV_POWERS_VI2EN, LEV_MACHINE_VI2EN, LEV_STUDIO_VI2EN, LEV_SOLID_VI2EN,
+  LEV_SHIP_VI2EN]) {
+  addNew(VI2EN, d);
+}
 for (const w of CODESPACE_SAME) SAME.add(w);
 RULES_EN.push(...CODESPACE_RULES_EN);
-RULES_EN.push(...BUG_RULES_EN, ...UPLOAD_RULES_EN);
+RULES_EN.push(...LEV_SHIP_RULES_EN, ...BUG_RULES_EN, ...UPLOAD_RULES_EN);
 // Lỗi của lượt chat và dòng báo đổi model.
 addNew(VI2EN, ERR_VI2EN);
 RULES_EN.push(...ERR_RULES_EN);
@@ -1578,7 +1590,7 @@ addNew(VI2EN, {
   "Tự sửa tệp, chỉ hỏi trước khi chạy lệnh có thể thay đổi máy (cài gói, xóa, push…).": "Edits files on its own and asks only before commands that can change things (installing packages, deleting, pushing…).",
   "Không hỏi gì: Synchro tự sửa tệp và chạy lệnh để làm xong việc.": "Never asks: Synchro edits files and runs commands on its own to finish the job.",
   "Kiểu xem": "Transcript view", "Kiểu trả lời": "Output style", "Gợi ý: bấm Tab để dùng": "Suggestion: press Tab to use it",
-  "Chế độ quyền": "Permission mode", "Quyền của Synchro trong phiên này": "Synchro's permissions in this session",
+  "Quyền của Synchro trong phiên này": "Synchro's permissions in this session",
   "Đang tắt ở Cài đặt → Quyền và an toàn (Cho phép chế độ Tự động).":
     "Turned off in Settings → Permissions and safety (Allow auto mode).",
   "Đã bỏ các quyền \"luôn cho phép\" của phiên": "Cleared this session's \"always allow\" permissions", "quyền \"luôn cho phép\"": "\"always allow\" permissions",

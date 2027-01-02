@@ -1,9 +1,10 @@
 "use client";
 // SPDX-License-Identifier: GPL-3.0-only (phần nối của Levitate với Obsidian Prism, xem ui/codespace/README.md)
-// Các menu và bảng nổi của ô soạn Levitate: nút + (tải tệp, thư mục, .zip, log lỗi), chế độ làm việc, menu ⋮ (luật dự
-// án, kiểu xem, kiểu trả lời, xuất, làm gọn), menu lệnh / và @, bảng lệnh ⌘K, bảng ngữ cảnh, bảng mức dùng, thẻ tin
-// chờ. Mỗi bảng mang data-testid của bảng tương ứng ở ứng dụng gốc (context-menu-popup, slash-command-menu,
-// agy-context-popup, agy-stats-popup, queued-messages-card, .agy-fastpick) để Prism trang trí; chữ là của Synchro.
+// Các menu và bảng nổi của ô soạn Levitate: nút + (tệp, thư mục, connector, kỹ năng, Brain, dự án), chế độ làm việc,
+// menu ⋮ (luật dự án, kiểu xem, kiểu trả lời, xuất, làm gọn), menu lệnh / và @, bảng lệnh ⌘K, bảng ngữ cảnh, bảng mức
+// dùng, thẻ tin chờ. Mỗi bảng mang data-testid của bảng tương ứng ở ứng dụng gốc (context-menu-popup,
+// slash-command-menu, agy-context-popup, agy-stats-popup, queued-messages-card, .agy-fastpick) để Prism trang trí;
+// chữ là của Synchro.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import * as I from "../icons";
@@ -13,7 +14,10 @@ import { MODES, PRESETS } from "../codeconst";
 import { STYLE_DESC, STYLE_LABEL, type CodeStyle } from "../../shared/codestyle";
 import { TVIEW_LABEL, type TView } from "../agentui";
 import { resetText, useUsage, vendorPct, type UsageState } from "../usagering";
-import { fmtK, MAX_TOK, ruleLabel, type Ctx, type MentionItem, type Queued, type Rules,
+import { fold } from "../listbox";
+import { useLayer } from "../esclayer";
+import { PlusSub, pickIcon, SUBS, type SubKind, type SubState } from "./powers/pickui";
+import { fmtK, ruleLabel, type Ctx, type MentionItem, type Queued, type Rules,
   type SlashItem } from "./compose";
 
 // Khung nổi gắn vào <body> như popper của bản gốc (thanh dưới của ô soạn cắt phần tràn), đặt ngay trên nút mở, mang
@@ -60,12 +64,7 @@ export function Popper({ anchor, children, right, over, alt }: {
 export function useMenu() {
   const [open, setOpen] = useState(false);
   const ref = useClickAway(() => setOpen(false));
-  useEffect(() => {
-    if (!open) return;
-    const k = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
-    document.addEventListener("keydown", k);
-    return () => document.removeEventListener("keydown", k);
-  }, [open]);
+  useLayer(open, () => setOpen(false));
   return { open, setOpen, ref };
 }
 export function Item({ icon, label, desc, onPick, checked, testid }: {
@@ -83,19 +82,24 @@ export function Item({ icon, label, desc, onPick, checked, testid }: {
 
 /** Nút + đầu thanh dưới của ô soạn. Nút và các ô chọn tệp ẩn là con trực tiếp của ô đầu tiên của thanh dưới như bản
  *  gốc (Prism vẽ nút đó thành nút tròn thêm ngữ cảnh và ẩn ô chọn tệp), nên trả về một mảnh, không bọc thêm thẻ. */
-export function PlusMenu({ onFiles, onUpload, onErr }: {
+export function PlusMenu({ onFiles, onUpload, onErr, mac, subs, ...picks }: {
   onFiles: (f: FileList | null, dir?: boolean) => void; onUpload: () => void; onErr: () => void;
-}) {
+  /** Việc chỉ Synchro Desktop làm được. */
+  mac?: { folder: () => void; shot: () => void };
+  /** Các trang con tài khoản này được dùng. */
+  subs: SubKind[];
+} & SubState) {
   const [open, setOpen] = useState(false);
+  const [sub, setSub] = useState<SubKind | null>(null);
+  useEffect(() => { if (!open) setSub(null); }, [open]);
   const btn = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!open) return;
     const away = (e: MouseEvent) => { if (isAway(btn.current, e.target)) setOpen(false); };
-    const k = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
     document.addEventListener("mousedown", away);
-    document.addEventListener("keydown", k);
-    return () => { document.removeEventListener("mousedown", away); document.removeEventListener("keydown", k); };
+    return () => document.removeEventListener("mousedown", away);
   }, [open]);
+  useLayer(open, () => setOpen(false));
   const m = { open, setOpen };
   const dir = useRef<HTMLInputElement>(null), zip = useRef<HTMLInputElement>(null);
   const pick = (f: () => void) => () => { m.setOpen(false); f(); };
@@ -110,15 +114,31 @@ export function PlusMenu({ onFiles, onUpload, onErr }: {
         onChange={(e) => { onFiles(e.target.files, true); e.target.value = ""; }} />
       <input ref={zip} type="file" accept=".zip" hidden
         onChange={(e) => { onFiles(e.target.files); e.target.value = ""; }} />
-      {m.open && (
+      {m.open && sub && (
+        <Popper anchor={btn}><PlusSub kind={sub} {...picks} back={() => setSub(null)} close={() => setOpen(false)} />
+        </Popper>
+      )}
+      {m.open && !sub && (
         <Popper anchor={btn}>
           <div data-testid="context-menu-popup" role="menu" className="cs-menu cs-menu-s">
             <Item icon={<I.Clip size={15} />} label={tr("Tải tệp lên")} onPick={pick(onUpload)} testid="cs-upload" />
             <Item icon={<I.Folder size={15} />} label={tr("Tải cả thư mục")}
               onPick={pick(() => dir.current?.click())} />
-            <Item icon={<I.Layers size={15} />} label={tr("Tải tệp .zip")} onPick={pick(() => zip.current?.click())} />
+            <Item icon={<I.Archive size={15} />} label={tr("Tải tệp .zip")} onPick={pick(() => zip.current?.click())} />
             <Item icon={<I.Alert size={15} />} label={tr("Dán log lỗi / stack trace")} onPick={pick(onErr)}
               testid="cs-paste-error" />
+            {mac && <>
+              <Item icon={<I.FolderPlus size={15} />} label={tr("Thư mục trên máy")} onPick={pick(mac.folder)}
+                testid="cs-mac-folder" />
+              <Item icon={<I.Camera size={15} />} label={tr("Chụp màn hình")} onPick={pick(mac.shot)}
+                testid="cs-mac-shot" />
+            </>}
+            {!!subs.length && <div className="cs-menu-hr" role="separator" />}
+            {SUBS.filter((x) => subs.includes(x.k)).map((x) => (
+              <button key={x.k} type="button" role="menuitem" aria-haspopup="menu" className="agy-overlay-item cs-mi"
+                data-testid={`cs-plus-${x.k}`} onClick={() => setSub(x.k)}>
+                <span className="cs-mi-l">{x.icon}{x.label()}</span><I.ChevronR size={13} /></button>
+            ))}
             <div className="cs-menu-note">
               {tr("Tải lên mọi loại tệp, không tự lọc. Có thể kéo thả vào khung chat.")}</div>
           </div>
@@ -131,8 +151,8 @@ export function PlusMenu({ onFiles, onUpload, onErr }: {
 const modeIcon = (k: string, s = 14) => (k === "auto" ? <I.Flow size={s} /> : k === "plan" ? <I.Layers size={s} />
   : k === "debug" ? <I.Alert size={s} /> : <I.Code size={s} />);
 /** Chế độ làm việc: Tự động / Plan / Code / Debug. */
-export function ModeMenu({ mode, setMode, say, over }: {
-  mode: string; setMode: (m: string) => void; say: (m: string) => void; over?: RefObject<HTMLElement | null>;
+export function ModeMenu({ mode, setMode, over }: {
+  mode: string; setMode: (m: string) => void; over?: RefObject<HTMLElement | null>;
 }) {
   const m = useMenu();
   const cur = MODES.find((x) => x.k === mode) ?? MODES[0];
@@ -149,7 +169,7 @@ export function ModeMenu({ mode, setMode, say, over }: {
             {MODES.map((x) => (
               <Item key={x.k} icon={modeIcon(x.k, 15)} label={tr(x.label)} desc={tr(x.desc)} checked={mode === x.k}
                 testid={`cs-mode-${x.k}`}
-                onPick={() => { setMode(x.k); m.setOpen(false); say(`${tr("Chế độ")}: ${tr(x.short)}`); }} />
+                onPick={() => { setMode(x.k); m.setOpen(false); }} />
             ))}
           </div>
         </Popper>
@@ -180,7 +200,8 @@ export function MoreMenu(p: {
   return (
     <div ref={m.ref} className="cs-pop-anchor">
       <button type="button" className="cs-icon" data-testid="cs-more-button" aria-haspopup="menu" aria-expanded={m.open}
-        aria-label={tr("Thêm")} title={tr("Thêm")} onClick={() => m.setOpen(!m.open)}><I.Dots size={16} /></button>
+        aria-label={trc("Thêm", "menu")} title={trc("Thêm", "menu")}
+        onClick={() => m.setOpen(!m.open)}><I.Dots size={16} /></button>
       {m.open && !sub && (
         <Popper anchor={m.ref} right>
           <div data-testid="context-menu-popup" role="menu" className="cs-menu">
@@ -241,10 +262,12 @@ export function MoreMenu(p: {
   );
 }
 
+// Đi bằng phím trong danh sách dài: mục đang chọn luôn nằm trong phần thấy được.
+const intoView = (el: HTMLElement | null) => el?.scrollIntoView({ block: "nearest" });
 /** Bảng lệnh / ngay trên ô soạn, chọn bằng ↑ ↓ rồi Tab hay ↵: một danh sách phẳng rộng 390px không tiêu đề như bảng
  *  lệnh của chủ nhà gốc (replica.css .ag-slash-popover). */
 export function SlashMenu({ anchor, items, at, onPick, onHover }: {
-  anchor: RefObject<HTMLElement | null>; items: SlashItem[]; at: number; onPick: (cmd: string) => void;
+  anchor: RefObject<HTMLElement | null>; items: SlashItem[]; at: number; onPick: (x: SlashItem) => void;
   onHover: (i: number) => void;
 }) {
   return (
@@ -252,23 +275,30 @@ export function SlashMenu({ anchor, items, at, onPick, onHover }: {
       <div id="cs-cmd" data-testid="slash-command-menu" role="listbox" className="cs-menu cs-menu-slash"
         aria-label={tr("Lệnh nhanh")}>
         {items.map((x, k) => (
-          <div key={x.cmd} role="option" tabIndex={-1} aria-selected={k === at} data-highlighted={k === at || undefined}
+          <div key={x.pick?.id ?? x.cmd} ref={k === at ? intoView : undefined} role="option" tabIndex={-1}
+            aria-selected={k === at} data-highlighted={k === at || undefined} data-skill={x.pick ? "" : undefined}
             className="agy-overlay-item cs-mi" onMouseEnter={() => onHover(k)}
-            onMouseDown={(e) => { e.preventDefault(); onPick(x.cmd); }}
+            onMouseDown={(e) => { e.preventDefault(); onPick(x); }}
             // Bấm không có nhấn chuột trước: trình đọc màn hình, context-guard của Prism gọi click(). Bấm chuột thật đã
             // chọn từ lúc nhấn, bảng đóng trước khi có click.
-            onClick={() => onPick(x.cmd)}>
+            onClick={() => onPick(x)}>
             {/* Mốc nhãn mục của bảng lệnh chủ nhà gốc: Prism tìm lệnh theo đúng phần tử này. */}
-            <span className="cs-mi-l"><b data-testid="menu-option-label" data-notr>{x.cmd}</b>
-              <span className="cs-muted">{tr(x.desc)}</span></span>
+            <span className="cs-mi-l">{x.pick && (x.lib ? <I.Package size={14} /> : pickIcon("skill"))}
+              <b data-testid="menu-option-label" data-notr>{x.cmd}</b>
+              <span className="cs-muted" data-notr={!!x.pick || undefined}>{x.pick ? x.desc : tr(x.desc)}</span></span>
           </div>
         ))}
       </div>
     </Popper>
   );
 }
-const G_ORDER = ["Codebase", "File", "Hàm", "Folder", "Docs"] as const;
-const gIcon = (g: string) => (g === "Codebase" ? <I.Layers size={15} /> : g === "Folder" ? <I.Folder size={15} />
+const G_ORDER = ["File", "Hàm", "Folder", "Codebase", "Connector", "Brain", "Dự án", "Docs"] as const;
+const gName = (g: string) => (g === "Hàm" ? "@Function" : g === "Dự án" ? tr("Dự án")
+  : g === "Connector" || g === "Brain" ? g
+  : `@${g}`);
+const gIcon = (g: string) => (g === "Connector" ? pickIcon("conn", 15) : g === "Brain" ? pickIcon("note", 15)
+  : g === "Dự án" ? pickIcon("project", 15) : g === "Codebase" ? <I.Layers size={15} />
+  : g === "Folder" ? <I.Folder size={15} />
   : g === "Docs" ? <I.Globe size={15} /> : g === "Hàm" ? <I.Code size={15} /> : <I.File size={15} />);
 export function MentionMenu({ anchor, items, at, onPick, onHover, doc, onDoc, onDocCancel }: {
   anchor: RefObject<HTMLElement | null>; items: MentionItem[]; at: number; onPick: (it: MentionItem) => void;
@@ -294,15 +324,17 @@ export function MentionMenu({ anchor, items, at, onPick, onHover, doc, onDoc, on
           const list = items.filter((x) => x.g === g);
           return !!list.length && (
             <div key={g} role="group" aria-label={g} data-group={g} data-notr>
-              <div className="cs-mgroup-h" data-notr>@{g === "Hàm" ? "Function" : g}</div>
+              <div className="cs-mgroup-h" data-notr>{gName(g)}</div>
               {list.map((it) => {
                 const i = items.indexOf(it);
                 return (
-                  <div key={it.g + it.label} role="option" tabIndex={-1} aria-selected={i === at}
+                  <div key={it.g + it.label + (it.pick?.id ?? it.project?.id ?? "")} role="option"
+                    ref={i === at ? intoView : undefined} tabIndex={-1} aria-selected={i === at}
                     data-highlighted={i === at || undefined} className="agy-overlay-item cs-mi"
                     onMouseEnter={() => onHover(i)} onMouseDown={(e) => { e.preventDefault(); onPick(it); }}>
                     <span className="cs-mi-l">{gIcon(g)}<span data-notr={g !== "Docs" && g !== "Codebase"}>
                       {g === "Docs" || g === "Codebase" ? tr(it.label) : it.label}</span></span>
+                    {it.login && <em>{tr("Đăng nhập lại")}</em>}
                   </div>
                 );
               })}
@@ -319,10 +351,15 @@ export type PalItem = { t: string; d: string; f: () => void; k?: string };
 export function Palette({ items, onClose }: { items: PalItem[]; onClose: () => void }) {
   const [q, setQ] = useState("");
   const [i, setI] = useState(0);
+  useLayer(true, onClose);
+  // Mọi lệnh đều hiện và cuộn được; gõ thì lọc theo từng từ, không cần dấu.
+  const keys = useMemo(() => items.map((x) => fold(`${x.t} ${x.d} ${x.k ?? ""}`)), [items]);
   const shown = useMemo(() => {
-    const k = q.toLowerCase();
-    return items.filter((x) => !k || `${x.t} ${x.d} ${x.k ?? ""}`.toLowerCase().includes(k)).slice(0, 9);
-  }, [items, q]);
+    const words = fold(q).split(/\s+/).filter(Boolean);
+    return items.filter((_, k) => words.every((w) => keys[k].includes(w)));
+  }, [items, keys, q]);
+  const list = useRef<HTMLDivElement>(null);
+  const byKey = (k: number) => { setI(k); list.current?.children[k]?.scrollIntoView({ block: "nearest" }); };
   const run = (x?: PalItem) => { onClose(); x?.f(); };
   return createPortal(
     <div className="cs-veil cs-veil-top" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
@@ -331,12 +368,12 @@ export function Palette({ items, onClose }: { items: PalItem[]; onClose: () => v
           placeholder={tr("Gõ lệnh: đổi chế độ, đổi luật, tìm lịch sử…")}
           onChange={(e) => { setQ(e.target.value); setI(0); }}
           onKeyDown={(e) => {
-            if (e.key === "ArrowDown") { e.preventDefault(); setI((i + 1) % Math.max(1, shown.length)); }
-            if (e.key === "ArrowUp") { e.preventDefault(); setI((i - 1 + shown.length) % Math.max(1, shown.length)); }
+            if (e.nativeEvent.isComposing) return;
+            if (e.key === "ArrowDown") { e.preventDefault(); byKey((i + 1) % Math.max(1, shown.length)); }
+            if (e.key === "ArrowUp") { e.preventDefault(); byKey((i - 1 + shown.length) % Math.max(1, shown.length)); }
             if (e.key === "Enter") { e.preventDefault(); run(shown[i]); }
-            if (e.key === "Escape") onClose();
           }} />
-        <div role="listbox" aria-label={tr("Bảng lệnh")} className="cs-pal-list">
+        <div role="listbox" aria-label={tr("Bảng lệnh")} className="cs-pal-list" ref={list}>
           {shown.map((x, k) => (
             <div key={x.t + k} role="option" tabIndex={-1} aria-selected={k === i}
               data-highlighted={k === i || undefined}
@@ -379,16 +416,18 @@ function useRingApi(api: RingRef, m: ReturnType<typeof useMenu>) {
 }
 
 export type CtxUse = { hist: number; files: number; sys: number; draft: number; total: number; free: number;
-  pct: number };
+  pct: number; max: number };
 /** Bảng ngữ cảnh: phần đã dùng theo nhóm, tệp trong ngữ cảnh (bật / tắt, ghim, xóa), làm gọn phiên. */
-export function CtxRing({ use, ctx, setCtx, tok, onSummarize, canSum, api, alt }: {
+export function CtxRing({ use, ctx, setCtx, tok, cut, onSummarize, canSum, api, alt }: {
   use: CtxUse; ctx: Ctx[]; setCtx: (f: (c: Ctx[]) => Ctx[]) => void; tok: (s: string) => number;
+  /** Tệp dài hơn chỗ còn lại: số dòng được gửi trên số dòng của tệp. */
+  cut: Map<string, [number, number]>;
   onSummarize: () => void; canSum: boolean; api: RingRef; alt: RefObject<HTMLElement | null>;
 }) {
   const m = useMenu();
   useRingApi(api, m);
   const [list, setList] = useState(false);
-  const pc = (x: number) => `${((x / MAX_TOK) * 100).toFixed(1)}%`;
+  const pc = (x: number) => `${((x / use.max) * 100).toFixed(1)}%`;
   const segs = [
     { k: "Lịch sử hội thoại", v: use.hist }, { k: "Tệp đính kèm", v: use.files },
     { k: "Lời nhắc hệ thống", v: use.sys }, { k: "Đang soạn", v: use.draft },
@@ -404,14 +443,19 @@ export function CtxRing({ use, ctx, setCtx, tok, onSummarize, canSum, api, alt }
         <Popper anchor={m.ref} right alt={alt}>
           <div data-testid="agy-context-popup" role="dialog" aria-label={tr("Ngữ cảnh")} className="cs-menu cs-menu-w">
             <div className="cs-stat-h"><b>{tf("{pct}% đã dùng", { pct: Math.round(use.pct) })}</b>
-              <span className="cs-muted" data-notr>{fmtK(use.total)} / {fmtK(MAX_TOK)}</span></div>
-            <Bar parts={segs.map((x) => (x.v / MAX_TOK) * 100)} />
+              <span className="cs-muted" data-notr>{fmtK(use.total)} / {fmtK(use.max)}</span></div>
+            <Bar parts={segs.map((x) => (x.v / use.max) * 100)} />
             {segs.map((x) => (
               <div key={x.k} className="cs-stat-row"><span>{tr(x.k)}</span>
                 <span className="cs-muted" data-notr>{fmtK(x.v)} · {pc(x.v)}</span></div>
             ))}
             <div className="cs-stat-row"><span>{tr("Còn trống")}</span>
               <span className="cs-muted" data-notr>{fmtK(use.free)} · {pc(use.free)}</span></div>
+            {ctx.filter((c) => !c.off && cut.has(c.name)).map((c) => (
+              <div key={c.id} className="cs-menu-note" data-testid="cs-ctx-cut">
+                {tf("{name}: chỉ gửi {a} trên {b} dòng vì hết chỗ", { name: c.name.split("/").pop() ?? c.name,
+                  a: cut.get(c.name)![0], b: cut.get(c.name)![1] })}</div>
+            ))}
             {ctx.length > 0 && (
               <>
                 <button type="button" className="agy-overlay-item cs-mi" aria-expanded={list}

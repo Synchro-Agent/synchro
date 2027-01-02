@@ -10,7 +10,10 @@ Mac này. Tiếp tục sau khi tạm dừng luôn qua hộp thoại gốc mà tr
 
 Tải về là dùng được ngay: đăng nhập Synchro trong app là máy tự nối với tài khoản (khóa Ed25519 trong Keychain, không
 nút, không mã). Mặc định là chế độ Tự động; chỉ ngay sau khi model đọc nội dung từ web hay email, việc thật sự nguy hiểm
-mới hỏi một lần. Quyền macOS (Ghi màn hình, Trợ năng, Tự động hóa) do chính macOS hỏi ở lần đầu cần. Cài đặt của máy
+mới hỏi một lần. Phiên Levitate có thêm mức Toàn quyền, bật một lần cho cả máy bằng thẻ của chính app
+(`ui/fullaccess/`): sau khi đọc nội dung web hay thư cũng không hỏi, trừ nhóm việc không lấy lại được. Trang, máy chủ và
+model chỉ đọc được mức đang dùng, hạ xuống hoặc xin cho thẻ hiện, không tự bật được; việc giao từ xa và việc tự động
+không bao giờ chạy ở mức này (`src/agent/policy.ts`). Quyền macOS (Ghi màn hình, Trợ năng, Tự động hóa) do chính macOS hỏi ở lần đầu cần. Cài đặt của máy
 nằm trong Cài đặt của trang Synchro (mục This Mac, chỉ có trong app); máy chủ MCP cục bộ là mục tùy chọn ở Connectors →
 Nâng cao → Trên máy này. Khi không tải được trang Synchro, app chỉ còn trang dự phòng gốc: máy chủ, thử lại, đăng nhập,
 thoát.
@@ -25,13 +28,18 @@ npm ci
 node --experimental-require-module node_modules/electron/install.js   # chỉ khi Node < 22.12 và chưa có Electron
 npm run dev                                   # máy chủ chính thức
 SYNCHRO_URL=http://localhost:3200 npm run dev # dev-mock (Cài đặt → Máy Mac này có dòng "Máy chủ thử nghiệm")
+native/sim/build.sh                           # synchro-sim, để xem máy giả lập trực tiếp trong app dev
 npm run typecheck
 npm test                                      # node:test, bundle bằng esbuild
 npm run test:app                              # mở app thật bằng Playwright (_electron); SHOTS=<thư mục> lưu ảnh
 MOCK_URL=http://localhost:3200 npm run test:web  # app thật + trang Synchro thật của npm run dev:mock (menu +, lệnh /)
 MOCK_URL=http://localhost:3200 npm run test:e2e  # cả ba phần thật với dev-mock: đăng nhập (tự nối máy), tệp,
-                                                 # shell, MCP từ hello.mcpb, computer use, tạm dừng từ khay
+                                                 # shell, MCP từ hello.mcpb, computer use, tạm dừng từ khay,
+                                                 # thẻ Toàn quyền và lượt sau khi đọc web (fullaccess.e2e.mjs)
 ```
+
+Kiểm máy giả lập thật (dựng app mẫu, đo hình và độ trễ), chỉ với một máy tạo riêng cho việc này:
+`SIM_LIVE=<UDID> npm test -- xcode/live.test`. `SIM_LIVE_REBOOT=1` thử thêm việc tắt rồi bật máy từ bên ngoài.
 
 `SYNCHRO_URL` chỉ có tác dụng khi chạy từ mã nguồn. Bản đóng gói bỏ qua biến môi trường, không có DevTools, và thoát
 ngay nếu mở kèm cờ gỡ lỗi hay đổi mạng của Chromium (`--remote-debugging-port`, `--host-resolver-rules`…,
@@ -98,6 +106,11 @@ từ dmg đề nghị chuyển vào Applications (`src/main/moveapp.ts`), vì tr
 - `src/agent/`: cầu nối, quyền, duyệt, tệp, shell của máy.
 - `src/mcpcu/`: MCP cục bộ, `.mcpb`, computer use, ứng dụng, công cụ có sẵn cho Ghi chú, Lịch, Lời nhắc, Mail, Ảnh,
   Nhạc, Safari / Chrome, Finder, Spotlight (`apps/macapps.ts`).
+- `src/xcode/`: Xcode và máy giả lập iOS. Hình và thao tác đi đường sống trước (`live.ts` + `native/sim`), không được
+  thì tới ảnh chụp của simctl và trình điều khiển XCUITest (`driver.ts`, dựng lúc cần).
+- `native/helper/`, `native/sim/`: hai tiến trình con viết riêng, dựng bằng `build.sh` của từng thư mục (Command Line
+  Tools là đủ). `synchro-sim` nạp CoreSimulator, SimulatorKit từ Xcode của người dùng lúc chạy, không kèm tệp nào của
+  Xcode; chỉ nói chuyện qua stdin và stdout, thoát khi app đóng.
 - `ui/`: trang cục bộ: mỗi trang là `ui/<đường>/index.html` + `main.ts` (+ `style.css`); bộ thành phần ở `ui/kit/`.
 - `build/`: biểu tượng (`npm run icons`), entitlements, lời xin quyền tiếng Việt / tiếng Anh.
 - `scripts/`: `bundle.mjs` (esbuild; chép token, màu, phông của web), `build-dmg.sh`, `after-sign.cjs` và `fuses.cjs`

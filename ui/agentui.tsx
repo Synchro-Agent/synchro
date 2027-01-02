@@ -1,6 +1,7 @@
 "use client";
 // Giao diện agent của Synchro Code: các bước công cụ trong khung chat, thẻ danh sách việc,
 // vòng tròn ngữ cảnh dưới khung chat và nút kết nối repo GitHub.
+import type { AskA, AskQ } from "../shared/types/agent";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import * as I from "./icons";
@@ -27,12 +28,17 @@ export type AskStep = { k: "ask"; id: string; kind: "edit" | "bash" | "site" | "
   /** Chỉ cho phép được một lần: thẻ không có Luôn cho phép. */
   once?: boolean; state: "wait" | "ok" | "always" | "chat" | "no" | "gone" | "typed" };
 // steer: tin người dùng nhắn thêm khi agent đang làm (hiện ngay tại chỗ agent nhận được); think: suy nghĩ của model.
-export type AStep = { k: "text"; text: string } | { k: "steer"; text: string } | { k: "think"; text: string } | AskStep | ToolStep;
+// question: model hỏi bạn chọn phương án rồi làm tiếp trong cùng lượt; app: connector cần kết nối lại, cần liên kết, đang chờ.
+export type QuestionStep = { k: "question"; id: string; qs: AskQ[]; state: "wait" | "ok" | "skip" | "gone"; a?: AskA[] };
+export type AppStep = { k: "app"; kind: "conn" | "link" | "rate"; d: Record<string, unknown> };
+export type AStep = { k: "text"; text: string } | { k: "steer"; text: string } | { k: "think"; text: string } | AskStep
+  | ToolStep | QuestionStep | AppStep;
 /** Kiểu xem lượt của agent: bình thường (gọn), kèm suy nghĩ, chi tiết (mọi công cụ mở sẵn, kèm đầu vào / đầu ra). */
 export type TView = "normal" | "thinking" | "verbose";
 export const TVIEW_LABEL: Record<TView, string> = { normal: "Bình thường", thinking: "Suy nghĩ", verbose: "Chi tiết" };
 // Trả về lời báo lỗi (nếu có) để thẻ mở lại các nút: gửi hỏng mà nút vẫn khóa thì chỉ còn cách tải lại trang.
-export type OnAnswer = (id: string, ok: boolean, o?: { always?: boolean; chat?: boolean; note?: string; input?: Record<string, unknown> }) => void | Promise<string | null | void>;
+export type OnAnswer = (id: string, ok: boolean, o?: { always?: boolean; chat?: boolean; note?: string; input?: Record<string, unknown>;
+  answers?: AskA[] }) => void | Promise<string | null | void>;
 type Say = (m: string) => void;
 
 const base = (p: string) => p.split("/").pop() || p;
@@ -215,7 +221,7 @@ export function AgentSteps({ steps, live, say, view = "normal", onAnswer }: { st
       if (s.k === "steer" || s.k === "ask") out.push(s);
       else if (s.k === "text") { const text = stripPhases(s.text); if (text) out.push({ k: "text", text }); }
       else if (s.k === "think") { if (view !== "normal") out.push(s); }
-      else if (s.name !== "update_plan") {
+      else if (s.k === "tool" && s.name !== "update_plan") {
         const last = out[out.length - 1];
         if (last?.k === "tools") last.ts.push(s); else out.push({ k: "tools", ts: [s] });
       }

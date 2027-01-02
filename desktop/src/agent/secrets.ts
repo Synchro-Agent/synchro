@@ -3,6 +3,7 @@
 // API chỉ có trong tiến trình chính; không hàm nào trả giá trị cho IPC. redact() quét kết quả công cụ và nhật ký.
 import fs from "node:fs";
 import path from "node:path";
+import { SECRET_PATTERNS } from "../../../shared/secretscan";
 
 export interface Cipher {
   available(): boolean;
@@ -16,17 +17,10 @@ export class SecretsUnavailable extends Error {
   }
 }
 
-// Mẫu bí mật hay gặp trong đầu ra lệnh và tệp: khóa riêng PEM, khóa API theo tiền tố của các nhà cung cấp, Bearer.
-const PATTERNS: RegExp[] = [
-  /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g,
-  /\b(?:sk|rk|pk)-(?:ant-|proj-|live-|test-)?[A-Za-z0-9_-]{20,}\b/g,
-  /\bAKIA[0-9A-Z]{16}\b/g,
-  /\bgh[pousr]_[A-Za-z0-9]{30,}\b/g,
-  /\bxox[abprs]-[A-Za-z0-9-]{10,}\b/g,
-  /\bAIza[0-9A-Za-z_-]{35}\b/g,
-  /\bsxt_[A-Za-z0-9_-]{20,}\b/g,
-  /(\bBearer\s+)[A-Za-z0-9._~+/-]{20,}=*/gi,
-];
+// Mẫu bí mật hay gặp trong đầu ra lệnh và tệp: khóa riêng PEM, khóa API theo tiền tố của các nhà cung cấp, Bearer. Bảng
+// mẫu chung với trang web (shared/secretscan.ts). Chuỗi kết nối và JWT không che ở đây: model cần đọc chúng để sửa dự án.
+const P = SECRET_PATTERNS;
+const PATTERNS: RegExp[] = [P.pem, P.skrkpk, P.aws, P.github, P.slack, P.google, P.synchro, P.bearer];
 export const MASK = "[bí mật]";
 
 export class Vault {

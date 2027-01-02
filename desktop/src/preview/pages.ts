@@ -3,10 +3,15 @@
 // đúng trang này nên con trỏ của người dùng không bị động tới.
 import { session, WebContentsView, type Rectangle, type Session, type WebContents } from "electron";
 import * as inpage from "./inpage";
+import { type FromPick, Picking } from "./pick";
+import { SITE } from "./scheme";
+import type { Sites } from "./site";
 import { isLocal, webUrl } from "./url";
 
-export const SIZES = { fit: 0, phone: 390, tablet: 768, desktop: 1280 } as const;
+export const SIZES = { fit: 0, phone: 390, tablet: 768, laptop: 1024, desktop: 1280, wide: 1440 } as const;
 export type PageSize = keyof typeof SIZES;
+export type PageLook = "auto" | "light" | "dark";
+export const isSite = (url: string) => url.startsWith(`${SITE}://`);
 export type PageLog = { level: "error" | "warning" | "info"; text: string; at: string };
 export type Shot = { data: string; w: number; h: number };
 
@@ -21,7 +26,7 @@ const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 const owners = new WeakMap<WebContents, Page>();
 let ses: Session | null = null;
-function guarded(): Session {
+function guarded(sites: Sites): Session {
   if (ses) return ses;
   const s = session.fromPartition(PARTITION);
   // Trang của dự án không được dùng máy ảnh, micro, vị trí, thông báo… qua app; nút sao chép của trang vẫn chạy.
@@ -35,6 +40,7 @@ function guarded(): Session {
   });
   // Trang nhận diện trình duyệt theo tên: để nguyên tên app thì nhiều trang báo "trình duyệt không hỗ trợ".
   s.setUserAgent(s.getUserAgent().replace(/ (?:Synchro|synchro-desktop|Electron)\/\S+/gi, ""));
+  s.protocol.handle(SITE, (req) => sites.serve(req.url));
   return (ses = s);
 }
 
@@ -42,6 +48,12 @@ export class Page {
   readonly view: WebContentsView;
   readonly logs: PageLog[] = [];
   size: PageSize = "fit";
+  /** Bề rộng người dùng tự gõ, 0 khi dùng một cỡ có sẵn. */
+  own = 0;
+  /** Bộ slide đặt cỡ cố định rộng hơn khung: bề rộng của nó, để thu nhỏ cho thấy trọn trang. 0: trang tự co được. */
+  private wide = 0;
+  look: PageLook = "auto";
+  readonly picking: Picking;
   /** Lý do trang không mở được, hay việc vừa bị chặn. */
   error = "";
   /** Trang hỏng hẳn (không tải được, đã dừng): khung hiện lời giải thích thay cho trang trống. */
@@ -52,13 +64,15 @@ export class Page {
   private userAt = 0;
   private fake = false;
 
-  constructor(readonly chat: string, private changed: () => void, private lay: () => void) {
-    this.view = new WebContentsView({ webPreferences: { session: guarded(), sandbox: true, contextIsolation: true,
+  constructor(readonly chat: string, sites: Sites, private changed: () => void, private lay: () => void,
+    said: (m: FromPick) => void, private escape: () => void) {
+    this.view = new WebContentsView({ webPreferences: { session: guarded(sites), sandbox: true, contextIsolation: true,
       nodeIntegration: false, webSecurity: true, disableDialogs: true, backgroundThrottling: false,
       spellcheck: false } });
     this.view.setBounds(AWAY);
     owners.set(this.view.webContents, this);
     this.wire(this.view.webContents);
+    this.picking = new Picking(this, said, changed);
   }
   blocked(why: string) {
     this.error = why;
@@ -73,11 +87,13 @@ export class Page {
   }
   local() {
     const u = webUrl(this.url());
-    return !!u && isLocal(u);
+    return isSite(this.url()) || (!!u && isLocal(u));
   }
 
   private wire(wc: WebContents) {
     const steer = (e: { preventDefault(): void; url: string }) => {
+      // Trang tĩnh chỉ đi tiếp trong đúng thư mục của nó.
+      if (isSite(e.url) && isSite(this.url()) && new URL(e.url).host === new URL(this.url()).host) return;
       const to = webUrl(e.url);
       // Trang trên máy tự nhảy ra ngoài (hay do model bấm): chặn. Người dùng vừa bấm thì đi bình thường.
       const free = to && (isLocal(to) || !this.local() || Date.now() - this.userAt < USER_MS);
@@ -106,6 +122,7 @@ export class Page {
       if (!this.fake && (i.type === "mouseDown" || i.type === "rawKeyDown" || i.type === "keyDown"))
         this.userAt = Date.now();
     });
+    wc.on("before-input-event", (_e, i) => { if (i.type === "keyDown" && i.key === "Escape") this.escape(); });
     wc.on("did-start-navigation", (d) => {
       if (!d.isMainFrame || d.isSameDocument) return;
       this.error = "";
@@ -124,7 +141,7 @@ export class Page {
     });
     wc.on("console-message", (e) => {
       const level = e.level === "error" || e.level === "warning" ? e.level : "info";
-      const at = e.sourceId ? `${e.sourceId.replace(/^https?:\/\/[^/]+/, "")}:${e.lineNumber}` : "";
+      const at = e.sourceId ? `${e.sourceId.replace(/^[\w-]+:\/\/[^/]+/, "")}:${e.lineNumber}` : "";
       this.logs.push({ level, text: e.message.slice(0, 2000), at });
       if (this.logs.length > LOGS) this.logs.shift();
       if (level === "error") this.changed();
@@ -146,15 +163,34 @@ export class Page {
     await this.wc.loadURL(url).catch((e: Error) => console.warn("[preview]", e.message));
   }
 
+  private waiting = false;
+  /** Tệp của trang vừa đổi: dựng lại. Đang mở trang khác thì đợi xong, vì dựng lại lúc này sẽ hủy việc mở trang đó. */
+  fresh(mine: () => boolean) {
+    if (!this.wc.isLoadingMainFrame()) return void (mine() && this.wc.reloadIgnoringCache());
+    if (this.waiting) return;
+    this.waiting = true;
+    this.wc.once("did-stop-loading", () => {
+      this.waiting = false;
+      if (mine()) this.wc.reloadIgnoringCache();
+    });
+  }
+
   // ---- Cỡ màn hình
   place(r: Rectangle | null) {
     this.rect = r;
     this.fit();
   }
+  /** Lấy cỡ của trang khác. */
+  like(p: Page) {
+    this.rect = p.rect;
+    this.resize(p.size, p.own);
+    // Trang này không nằm trong khung nào nên không ai đặt cỡ view thay nó.
+    this.view.setBounds({ ...this.spot(), x: 0, y: 0 });
+  }
   /** Bề rộng trang thấy, và tỉ lệ thu nhỏ để vừa chỗ trống của khung. */
   private frame() {
     const box = this.rect ?? AWAY;
-    const want = SIZES[this.size];
+    const want = this.own || SIZES[this.size] || this.wide;
     if (!want) return { box, w: box.width, h: box.height, scale: 1 };
     const scale = Math.min(1, box.width / want);
     const width = Math.round(want * scale);
@@ -165,20 +201,55 @@ export class Page {
   spot() {
     return this.frame().box;
   }
-  resize(size: PageSize) {
+  resize(size: PageSize, own = 0) {
     this.size = size;
+    this.own = own;
     this.fit();
     this.lay();
     this.changed();
+  }
+  widen(w: number) {
+    if (w === this.wide) return;
+    this.wide = w;
+    this.fit();
+    this.lay();
   }
   private fit() {
     if (this.wc.isDestroyed()) return;
     const { w, h, scale } = this.frame();
     if (!this.rect) this.view.setBounds(AWAY);
-    if (this.size === "fit") return this.wc.disableDeviceEmulation();
+    // Chưa tải trang nào thì chưa có tiến trình trang: đổi cỡ lúc này làm app dừng hẳn. did-navigate gọi lại.
+    if (!this.url()) return;
+    if (this.size === "fit" && !this.own && !this.wide) return this.wc.disableDeviceEmulation();
     this.wc.enableDeviceEmulation({ screenPosition: "desktop",
       screenSize: { width: w, height: h }, viewPosition: { x: 0, y: 0 }, deviceScaleFactor: 0,
       viewSize: { width: w, height: h }, scale });
+  }
+
+  /** Xem trang ở nền sáng hay tối mà không đổi giao diện của máy; auto trả trang về theo máy. */
+  async theme(look: PageLook) {
+    const d = this.wc.debugger;
+    if (!d.isAttached()) d.attach("1.3");
+    await d.sendCommand("Emulation.setEmulatedMedia",
+      { features: look === "auto" ? [] : [{ name: "prefers-color-scheme", value: look }] });
+    if (look === "auto") d.detach();
+    this.look = look;
+    this.changed();
+  }
+
+  // ---- Việc của app trong trang (thế giới JavaScript riêng, mã của trang không thấy)
+  code(code: string): Promise<unknown> {
+    return this.wc.executeJavaScriptInIsolatedWorld(WORLD, [{ code }]);
+  }
+  /** Ảnh một phần của trang; r tính theo điểm CSS của trang. Không chụp được thì null. */
+  async part([x, y, w, h]: number[]): Promise<Buffer | null> {
+    const f = this.frame(), pad = 12, k = f.scale;
+    const [l, t] = [Math.max(0, x - pad), Math.max(0, y - pad)];
+    const [r, b] = [Math.min(f.w, x + w + pad), Math.min(f.h, y + h + pad)];
+    if (r - l < 4 || b - t < 4) return null;
+    const img = await Promise.race([this.wc.capturePage({ x: Math.round(l * k), y: Math.round(t * k),
+      width: Math.round((r - l) * k), height: Math.round((b - t) * k) }), wait(2500).then(() => null)]);
+    return img && !img.isEmpty() ? img.toJPEG(88) : null;
   }
 
   // ---- Việc của model
@@ -250,7 +321,8 @@ export class Page {
 export class Pages {
   private map = new Map<string, Page>();
   constructor(private d: { changed(chat: string): void; lay(): void; add(p: Page): void;
-    drop(p: Page): void }) {}
+    drop(p: Page): void; said(p: Page, m: FromPick): void;
+    escape(chat: string): void; sites: Sites }) {}
 
   get(chat: string) {
     return this.map.get(chat);
@@ -263,10 +335,27 @@ export class Pages {
       const [last] = [...this.map.values()].sort((a, b) => a.used - b.used);
       this.close(last.chat);
     }
-    const p = new Page(chat, () => this.d.changed(chat), () => this.d.lay());
+    const p: Page = new Page(chat, this.d.sites, () => this.d.changed(chat), () => this.d.lay(),
+      (m) => this.d.said(p, m), () => this.d.escape(chat));
     this.map.set(chat, p);
     this.d.add(p);
     return p;
+  }
+  /** Ảnh của một địa chỉ khác ở đúng cỡ và nền của trang like, để so hai bản. Trang tạm, xem xong bỏ. */
+  async shoot(url: string, like: Page): Promise<Shot> {
+    const p = new Page("", this.d.sites, () => undefined, () => undefined, () => undefined, () => undefined);
+    // Đặt cỡ trước khi gắn vào cửa sổ: view đang ẩn thì đổi cỡ sau không tới được trang.
+    p.like(like);
+    this.d.add(p);
+    try {
+      await p.load(url, "model");
+      if (like.look !== "auto") await p.theme(like.look);
+      await p.settle(undefined, 600);
+      return await p.shot(90);
+    } finally {
+      this.d.drop(p);
+      if (!p.wc.isDestroyed()) p.wc.close();
+    }
   }
   close(chat: string) {
     const p = this.map.get(chat);

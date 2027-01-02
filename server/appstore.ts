@@ -20,10 +20,12 @@ function init() {
   return db();
 }
 
-const pub = (r: AppRow, uid: string): PublicApp => {
-  const { content: _c, owner, ...rest } = r;
-  return { ...rest, mine: owner === uid, ownerName: owner === uid ? "" : getUser(owner)?.name || "" };
-};
+// Chỉ những cột người xem được thấy: dòng của trang đưa lên web còn giữ bản nháp và đường dẫn trong dự án của chủ.
+const pub = (r: AppRow, uid: string): PublicApp => ({
+  id: r.id, title: r.title, type: r.type, visibility: r.visibility, conv: r.owner === uid ? r.conv : "",
+  ident: r.owner === uid ? r.ident : "", created_at: r.created_at, updated_at: r.updated_at, opens: r.opens,
+  mine: r.owner === uid, ownerName: r.owner === uid ? "" : getUser(r.owner)?.name || "",
+});
 const canSee = (r: AppRow, uid: string) => r.owner === uid || r.visibility === "org";
 
 // "org" = ai có tài khoản và có đường dẫn đều mở được. Đăng ký đang mở cho mọi người nên đây không phải là một tổ chức thật: người lạ vừa đăng ký
@@ -40,7 +42,10 @@ export function appPeople(app: string): string[] {
 
 /** Ứng dụng của mình và ứng dụng dùng chung mình đã từng mở. */
 export function listApps(uid: string): PublicApp[] {
-  return (init().prepare("SELECT * FROM apps WHERE owner = ? OR (visibility = 'org' AND id IN (SELECT app FROM app_visits WHERE user_id = ?)) ORDER BY updated_at DESC LIMIT 300").all(uid, uid) as AppRow[]).map((r) => pub(r, uid));
+  // Trang nhiều tệp (kind) mà entry trống là bản nháp hoặc đã gỡ: chưa có gì để mở.
+  return (init().prepare(`SELECT * FROM apps WHERE (kind IS NULL OR entry IS NOT NULL) AND (owner = ? OR (visibility = 'org'
+    AND id IN (SELECT app FROM app_visits WHERE user_id = ?))) ORDER BY updated_at DESC LIMIT 300`)
+    .all(uid, uid) as AppRow[]).map((r) => pub(r, uid));
 }
 
 export function getApp(uid: string, id: string, open = false): (PublicApp & { content: string }) | null {
@@ -82,8 +87,12 @@ export function updateApp(uid: string, id: string, p: { title?: unknown; visibil
 // Bình luận của ứng dụng (bảng do collab.ts tạo khi có bình luận đầu tiên) bị xóa theo ứng dụng.
 function dropComments(ids: string[]) { try { for (const id of ids) init().prepare("DELETE FROM app_comments WHERE app = ?").run(id); } catch { /* chưa có bảng */ } }
 export function removeApp(uid: string, id: string) {
+  // Dòng của trang bị quản trị viên gỡ phải còn: xóa nó đi là đăng lại được đúng trang đó.
+  if (init().prepare("SELECT 1 FROM apps WHERE id = ? AND owner = ? AND blocked_at IS NOT NULL").get(id, uid)) {
+    return fail("Trang này đã bị quản trị viên gỡ.", 403);
+  }
   const ok = init().prepare("DELETE FROM apps WHERE id = ? AND owner = ?").run(id, uid).changes > 0;
-  if (ok) { init().prepare("DELETE FROM app_data WHERE ref = ?").run(`app:${id}`); init().prepare("DELETE FROM app_visits WHERE app = ?").run(id); dropComments([id]); }
+  if (ok) { init().prepare("DELETE FROM app_data WHERE ref = ?").run(`app:${id}`); init().prepare("DELETE FROM app_files WHERE app_id = ?").run(id); init().prepare("DELETE FROM app_visits WHERE app = ?").run(id); dropComments([id]); }
   return ok;
 }
 export function removeUserApps(uid: string) {
@@ -92,6 +101,7 @@ export function removeUserApps(uid: string) {
   for (const id of ids) { d.prepare("DELETE FROM app_data WHERE ref = ?").run(`app:${id}`); d.prepare("DELETE FROM app_visits WHERE app = ?").run(id); }
   dropComments(ids);
   d.prepare("DELETE FROM apps WHERE owner = ?").run(uid);
+  d.prepare("DELETE FROM app_files WHERE owner = ?").run(uid);
   d.prepare("DELETE FROM app_data WHERE owner = ? OR ref LIKE ?").run(uid, `art:${uid}:%`);
 }
 

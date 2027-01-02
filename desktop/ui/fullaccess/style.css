@@ -1,0 +1,15 @@
+/* Thẻ Toàn quyền nổi trên trang Levitate: chữ của Levitate, nền trang vẫn thấy qua lớp mờ nhẹ. */
+html,body{background:transparent}
+body{display:grid;place-items:center;font-size:13px;background:color-mix(in srgb,var(--bg) 42%,transparent)}
+#app{width:min(400px,100vw - 40px)}
+.fa{background:var(--ds-plate);color:var(--ds-ink);border:1px solid var(--ds-line-2);border-radius:14px;
+  padding:22px 22px 18px;box-shadow:0 18px 50px rgb(0 0 0/.22);outline:0}
+.fa h1{margin:0 0 8px;font-size:16px;font-weight:400;line-height:1.35}
+.fa p{margin:0;color:var(--ds-ink-2);line-height:1.6;text-wrap:pretty}
+.fa p+p{margin-top:8px;color:var(--ds-muted);font-size:12px}
+.fa-act{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
+.fa-act .k-btn{font-weight:400;font-size:13px;border-radius:9px}
+@media (prefers-reduced-motion:no-preference){
+  .fa{animation:fa-in .16s ease-out}
+  @keyframes fa-in{from{opacity:0;transform:translateY(6px)}}
+}

@@ -61,7 +61,11 @@ export function guessMode(text: string, atts: { k?: string; text?: string }[] = 
 export function workLog(steps?: AStep[]) {
   const ts = (steps ?? [])
     .filter((x): x is Extract<AStep, { k: "tool" }> => x.k === "tool" && x.name !== "update_plan").slice(-40);
-  if (!ts.length) return "";
+  // Lựa chọn người dùng đã bấm giữa lượt cũng là lời của họ: lượt sau vẫn phải nhớ.
+  const picked = (steps ?? []).filter((x): x is Extract<AStep, { k: "question" }> => x.k === "question" && !!x.a)
+    .flatMap((x) => x.qs.map((q, i) => `- ${q.q} → ${[...(x.a?.[i]?.pick ?? []), x.a?.[i]?.other].filter(Boolean).join("; ")}`));
+  const told = picked.length ? `\n\n<user_choices>\nNgười dùng đã chọn khi được hỏi ở lượt này:\n${picked.join("\n")}\n</user_choices>` : "";
+  if (!ts.length) return told;
   const one = (v: unknown) => String(v).replace(/\s+/g, " ").slice(0, 140);
   const arg = (t: (typeof ts)[number]) => {
     const i = t.input;
@@ -74,5 +78,5 @@ export function workLog(steps?: AStep[]) {
   const rows = ts.map((t) => `- ${t.name}${arg(t)} → ${t.ok === false ? "lỗi" : "xong"}` +
     `${t.diff ? ` (+${t.diff.add} −${t.diff.del})` : ""}${t.summary && !t.diff ? `: ${one(t.summary)}` : ""}`);
   return "\n\n<tool_activity>\nỞ lượt này đã dùng công cụ trong workspace (tóm tắt, không cần làm lại):\n" +
-    `${rows.join("\n")}\n</tool_activity>`;
+    `${rows.join("\n")}\n</tool_activity>${told}`;
 }

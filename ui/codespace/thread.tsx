@@ -16,7 +16,10 @@ import type { DevCtx } from "../md";
 import { AgentTurn } from "./turn";
 import { Dialog, TextViewer } from "./attach";
 import { blocksOf, inlineEdit, PAGE_TURNS, quoteAtt, QUOTE_ASK, type Att, type Sent } from "./compose";
+import { PickChips } from "./powers/pickui";
 import type { CNode, CodeSession } from "./session";
+import { openShare } from "./ship/open";
+import type { AcceptOpts } from "./solid/accept";
 
 type Say = (m: string) => void;
 const IMG = /\.(png|jpe?g|gif|webp|avif)$/i;
@@ -122,6 +125,7 @@ function UserStep({ n, s, say, onView }: {
             ))}
           </div>
         )}
+        {!!n.picks?.length && <PickChips picks={n.picks} />}
         {edit !== null ? (
           <div className="agy-user-bubble-frame cs-edit" data-testid="cs-edit">
             <textarea autoFocus className="agy-textarea cs-ta" aria-label={tr("Sửa tin nhắn")} value={edit}
@@ -193,13 +197,33 @@ export function TurnRail({ ids, scroller }: { ids: number[]; scroller: RefObject
     vp.addEventListener("scroll", on, { passive: true });
     return () => { vp.removeEventListener("scroll", on); cancelAnimationFrame(raf); };
   }, [key, scroller]); // eslint-disable-line react-hooks/exhaustive-deps -- ids đổi khi key đổi
-  if (ids.length < 2) return null;
   const go = (id: number) => {
     const el = document.getElementById("cs-n" + id);
     if (el) el.scrollIntoView({ block: "start", behavior: "smooth" });
     // Lượt cũ chưa hiện (luồng dài mới hiện phần cuối): về đầu luồng, nơi có nút xem tin cũ hơn.
     else scroller.current?.scrollTo({ top: 0, behavior: "smooth" });
   };
+  // ⌥↑ / ⌥↓: sang lượt trước / lượt sau. Đang gõ dở thì phím này là của ô chữ (nhảy theo đoạn).
+  const onKey = useRef<(e: KeyboardEvent) => void>(() => {});
+  onKey.current = (e) => {
+    if (!e.altKey || e.metaKey || e.ctrlKey || e.shiftKey || !/^Arrow(Up|Down)$/.test(e.key) || ids.length < 2) return;
+    const t = e.target as HTMLElement;
+    const typed = t.isContentEditable ? t.textContent : (t as HTMLInputElement).value;
+    if (typed || t.closest?.("[role=dialog], [role=menu], .xterm")) return;
+    // Đang đọc giữa một lượt thì ⌥↑ về đầu chính lượt đó trước.
+    const vp = scroller.current!, cur = document.getElementById("cs-n" + ids[Math.min(at, ids.length - 1)]);
+    const inside = !!cur && cur.getBoundingClientRect().top < vp.getBoundingClientRect().top - 4;
+    const next = e.key === "ArrowDown" ? at + 1 : inside ? at : at - 1;
+    e.preventDefault();
+    if (ids[next] !== undefined) go(ids[next]);
+    else if (e.key === "ArrowDown") vp.scrollTo({ top: vp.scrollHeight, behavior: "smooth" });
+  };
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => onKey.current(e);
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  }, []);
+  if (ids.length < 2) return null;
   return (
     <nav data-testid="conversation-navigator" className="cs-rail absolute" aria-label={tr("Các lượt hỏi")}>
       {ids.map((id, i) => (
@@ -260,7 +284,7 @@ export function Thread({ s, sid, say, kRef, onQuote, onPanel, onReview }: {
   /** Mở một code block trong khung soạn / chạy thử bên phải (run: mở thẳng thẻ Xem trước / Chạy). */
   onPanel?: DevCtx["onPanel"];
   /** Mở một tệp đã đổi ở khung Tệp, chế độ so sánh. */
-  onReview?: (path: string) => void;
+  onReview?: (path: string, node?: number) => void;
   /** ⌘K: đang bôi chọn trong luồng thì mở Inline Edit (trả về true), không thì để ô soạn mở bảng lệnh. */
   kRef: MutableRefObject<(() => boolean) | null>;
   /** Đưa một đoạn trích (kèm câu hỏi) vào ô soạn, chưa gửi. */
@@ -280,7 +304,8 @@ export function Thread({ s, sid, say, kRef, onQuote, onPanel, onReview }: {
   // Công cụ của code block. Hàm đọc phiên mới nhất qua ref để đối tượng dev không đổi mỗi lần vẽ (Markdown chỉ vẽ lại
   // khi dev đổi), trừ khi danh sách tệp ngữ cảnh đổi.
   const sRef = useRef(s); sRef.current = s;
-  const onAccept = useCallback((name: string, code: string) => sRef.current.acceptFile(name, code), []);
+  const onAccept = useCallback((name: string, code: string, o: AcceptOpts) =>
+    sRef.current.acceptFile(name, code, o), []);
   const onExpand = useCallback((name: string, code: string) => { sRef.current.expandHidden(name, code); }, []);
   const files = useMemo(() => s.ctx.filter((c) => !c.off).map((c) => ({ name: c.name, text: c.text })), [s.ctx]);
   const blocks = useMemo(() => path.map((n) => blocksOf(n.ai)), [path]);
@@ -344,6 +369,7 @@ export function Thread({ s, sid, say, kRef, onQuote, onPanel, onReview }: {
           <div key={n.id} className="cs-turn" id={"cs-n" + n.id}>
             <UserStep n={n} s={s} say={say} onView={setView} />
             <AgentTurn n={n} live={s.busy} onAnswer={s.answer} say={say} view={s.view}
+              onAsk={last && !s.busy ? (t) => { s.send(t); } : undefined}
               thinking={s.thinking} dev={devs[i]} sid={sid} onReview={onReview}
               ws={last && !s.busy ? { retry: () => s.wsRetry(n), skip: () => s.wsSkip(n) } : undefined} />
             {n.done && !!n.ai && (
@@ -351,6 +377,9 @@ export function Thread({ s, sid, say, kRef, onQuote, onPanel, onReview }: {
                 <button type="button" className="cs-icon" data-testid="cs-copy-answer" aria-label={tr("Sao chép")}
                   title={tr("Sao chép")} onClick={() => copy(s.copyText(n), say, tr("Đã sao chép"))}>
                   <I.Copy size={14} /></button>
+                {!!sid && <button type="button" className="cs-icon" data-testid="cs-share-here"
+                  aria-label={tr("Chia sẻ tới câu trả lời này")} title={tr("Chia sẻ tới câu trả lời này")}
+                  onClick={() => openShare({ node: n.id })}><I.Connect size={14} /></button>}
                 {last && !s.busy && (
                   <button type="button" className="cs-icon" data-testid="cs-retry" aria-label={tr("Thử lại")}
                     title={tr("Thử lại")} onClick={() => s.retry()}><I.Retry size={14} /></button>

@@ -115,6 +115,7 @@ const GIT_SAFE_GLOBAL = new Set([
   "--no-replace-objects",
 ]);
 const GIT_GLOBAL_VALUE = new Set(["-c", "--git-dir", "--work-tree", "--namespace", "--exec-path", "--super-prefix"]);
+const APPLY_READ = /^(--check|--recount|-R|--reverse|[^-].*)$/;
 const GIT_NET = new Set(["clone", "fetch", "pull", "ls-remote", "submodule"]);
 const SUBCOMMANDS = new Set([
   "npm",
@@ -190,6 +191,16 @@ const DANGER = new Set([
   "ftp",
   "scp",
   "sftp",
+  // Gửi thư.
+  "mail",
+  "mailx",
+  "sendmail",
+  "mutt",
+  "neomutt",
+  "msmtp",
+  "swaks",
+  // Xóa quyền đã cấp cho mọi ứng dụng.
+  "tccutil",
   // Mở phiên trên máy khác mà không thấy trước được lệnh (ssh có phân loại riêng: sshParts).
   "mosh",
   "autossh",
@@ -215,6 +226,43 @@ const SECRET_PRINT: [string, RegExp][] = [
   ["ssh-add", /^-[lL]/],
   ["printenv", /^/],
 ];
+// Đưa thứ gì đó ra công khai hay lên máy chủ của người khác, gửi rồi không lấy lại được: gói, trang web, gist, ảnh
+// Docker. Chạy qua npx, pnpm dlx, yarn dlx, bunx cũng vậy.
+const RUNNERS = new Set(["npx", "bunx", "pnpx"]);
+const SHARES: [RegExp, RegExp][] = [
+  [/^(npm|pnpm|yarn|bun|cargo|poetry|uv|lerna|vsce|ovsx)$/, /^((-\S+|run|npm) )*publish\b/],
+  [/^(npm|pnpm|yarn)$/, /^(access|owner|dist-tag|unpublish|deprecate)\b/],
+  [/^twine$/, /^upload\b/],
+  [/^(gem|docker|podman|pod)$/, /^(push|trunk push|image push)\b/],
+  [/^gh$/, /^(gist (create|edit)|release (create|upload|edit)|repo (create|edit|delete|sync))\b/],
+  [/^gh$/, /^(secret|variable|ssh-key|gpg-key)\b/],
+  [/^gh$/, /^api\b.*(\s-X|\s--method|\s-f|\s-F|\s--field|\s--raw-field|\s--input)/],
+  [/^gh$/, /^(issue|pr) (create|comment|edit|close|merge|review|reopen)\b/],
+  [/^glab$/, /^(mr|issue|snippet|release|repo) (create|note|merge|upload|delete)\b/],
+  [/^(vercel|now)$/, /^(?!.*(--version|--help|\b(ls|list|logs|inspect|whoami|dev|build|pull)\b))/],
+  [/^(netlify|wrangler|firebase|fly|flyctl|eas|heroku|sst|serverless|amplify|supabase|pages)$/,
+    /\b(deploy|publish|submit|update|push)\b/],
+  [/^railway$/, /^up\b/],
+  [/^(surge|gh-pages|ngrok|localtunnel|lt|untun)$/, /^/],
+  [/^cloudflared$/, /^tunnel\b/],
+  [/^(aws)$/, /^(s3 (cp|sync|mv|rm|presign)|s3api put|ses |sns publish)/],
+  [/^(gsutil|rclone)$/, /^(-m )?(cp|rsync|mv|copy|sync|move|link)\b/],
+];
+function sharesOut(prog: string, args: string[]): boolean {
+  let p = prog, rest = args;
+  const dlx = ["pnpm", "yarn", "npm", "bun"].includes(p) && /^(dlx|exec|x)$/.test(args[0] ?? "");
+  if (RUNNERS.has(p) || dlx) {
+    rest = (dlx ? args.slice(1) : args).slice();
+    while (rest.length && (isOpt(rest[0]) || /^(-p|--package)$/.test(rest[0]))) rest.shift();
+    // vercel@latest, @scope/tên: lấy tên chương trình.
+    p = (rest.shift() ?? "").replace(/(.)@[^/@]*$/, "$1").split("/").pop() ?? "";
+  }
+  const said = rest.join(" ");
+  return SHARES.some(([name, re]) => name.test(p) && re.test(said));
+}
+/** git push tới nơi không phải remote đã đặt tên, hay ghi đè, xóa lịch sử ở đó. */
+const pushRisk = (rest: string[]) => rest.some((a) => /^(-[a-zA-Z]*[fd]|--force.*|--mirror|--delete|--prune)$/.test(a)
+  || /^\+|^:./.test(a)) || /[:/\\$\u0000]/.test(rest.find((a) => !isOpt(a)) ?? "");
 // Mở bằng open mà thành chạy mã (tệp lệnh, ứng dụng, quy trình) hay gửi dữ liệu ra ngoài qua liên kết.
 const OPEN_RUNS = new RegExp(
   "\\.(command|tool|app|terminal|workflow|action|shortcut|scpt|scptd|applescript|sh|zsh|bash|pkg|mpkg|dmg|" +
@@ -577,11 +625,12 @@ function segments(cmd: string, cwd0: string): { segs: Seg[]; odd: boolean; subs:
 }
 
 // Cấu hình kho git mà "git status/log/diff" sẽ chạy chương trình theo: fsmonitor, pager, bộ lọc clean/smudge, diff
-// ngoài, textconv, gpg.program, include. Kho tải về hay vừa bị sửa có những dòng này thì lệnh git đọc không tự chạy.
+// ngoài, textconv, gpg.program, hookspath, include. Kho tải về hay vừa bị sửa có những dòng này thì lệnh git đọc không
+// tự chạy. Git nhận cả khóa viết ngay sau tên nhóm, trên cùng một dòng.
 const GIT_RUNS = new RegExp(
   [
     "^\\s*\\[\\s*(pager|filter|include|includeif)\\b",
-    "^\\s*(fsmonitor|pager|external|textconv|command|clean|smudge|process|program)\\s*=",
+    "^\\s*(?:\\[.*\\]\\s*)?(fsmonitor|hookspath|pager|external|textconv|command|clean|smudge|process|program)\\s*=",
   ].join("|"),
   "im",
 );
@@ -597,6 +646,8 @@ function gitDirOf(start: string): string | null {
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code !== "ENOENT") return g;
     }
+    // Không có .git nhưng đủ HEAD, objects, refs: git coi chính thư mục này là kho và đọc tệp config trong nó.
+    if (["HEAD", "objects", "refs"].every((x) => fs.existsSync(path.join(d, x)))) return d;
     const up = path.dirname(d);
     if (up === d) return null;
     d = up;
@@ -658,6 +709,9 @@ function gitRead(sub: string, rest: string[]) {
   if (sub === "branch") return rest.every((a) => BRANCH_READ.test(a));
   if (sub === "remote") return rest.every((a) => a === "-v" || a === "--verbose");
   if (sub === "stash") return rest[0] === "list";
+  // Thử bản vá mà không ghi gì (nhóm Orchestra). --apply hay --index đi kèm thì git ghi thật, nên chỉ nhận đúng các tùy
+  // chọn này.
+  if (sub === "apply") return rest.includes("--check") && rest.every((a) => APPLY_READ.test(a));
   return false;
 }
 
@@ -759,6 +813,11 @@ function classifySeg(s: Seg, c: ShellCtx, depth: number): Part[] {
     const runner = args.some((a, i) => (a === "-a" || a === "-b") && OPEN_RUNNER_APPS.test(args[i + 1] ?? ""));
     const runs = nonOpt.some((a) => OPEN_RUNS.test(bare(a)) || /^[a-z][a-z0-9+.-]*:/i.test(a));
     if (runner || runs) return danger("open chạy tệp lệnh, ứng dụng hay mở liên kết ra ngoài máy.", key);
+  }
+  if (sharesOut(prog, args)) return [part("exec-danger", key, "Lệnh đưa nội dung ra công khai hay gửi cho nơi khác.",
+    [], true)];
+  if (git?.sub === "push" && pushRisk(git.rest)) {
+    return [part("exec-danger", key, "git push tới một địa chỉ lạ, hay ghi đè, xóa nhánh ở nơi nhận.", [], true)];
   }
   if (prog === "curl" && args.some((a) => CURL_SENDS.test(a))) return danger("Lệnh gửi dữ liệu lên mạng.", key);
   if (prog === "wget" && args.some((a) => /^--(post|body)-(data|file)|^--method/.test(a)))

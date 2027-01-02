@@ -85,8 +85,8 @@ fs.mkdirSync(process.env.DATA_DIR, { recursive: true });
 const warn0 = console.warn, err0 = console.error, log0 = console.log;
 console.warn = console.error = () => {};
 const M = await loadTs(["authstore", "tasks", "runs", "automate", "sendlock", "connectors", "providers", "chat/tools",
-  "agentgate", "codestore", "desktop/turn", "heldrun", "rendercache", "taskagent", "skillstore", "ai/codex_server",
-  "ai/cli_engines", "api/autopilot/proposals/route", "shared/catalog", "shared/sendcard"]);
+  "agentgate", "agentconnect", "codestore", "desktop/turn", "heldrun", "rendercache", "taskagent", "skillstore",
+  "ai/codex_server", "ai/cli_engines", "api/autopilot/proposals/route", "shared/catalog", "shared/sendcard"]);
 const { authstore: A, tasks: T, runs: R, automate: AT, sendlock: L, connectors: C, providers: P, "chat/tools": CT,
   agentgate: G, codestore: CS, "desktop/turn": D, "shared/catalog": CAT, "shared/sendcard": SC } = M;
 
@@ -313,6 +313,33 @@ try {
   p = await decide(push);
   ok(p.status === "pending" && p.payload.head === ws.head && !ws.exec.slice(n1).some((e) => /git push/.test(e.cmd)),
     "code đổi sau lúc xem: không đẩy, bắt xem lại bản mới", p);
+  reset();
+  const AC = M.agentconnect, note = { ...mail, subject: "Từ Levitate" };
+  // Lượt Levitate của một việc, gọi connector qua đúng đường mà lượt thật dùng. tainted: đã đọc nội dung bên ngoài.
+  const levConn = async (t, name, input, tainted = false) => {
+    const c = AC.connectTurn({ user: u, conv: `code-${T.taskSid(t.id)}`, project: false, unattended: true, emit: () => {},
+      rights: { full: () => false, asks: () => tainted }, signal: new AbortController().signal, taint: () => {},
+      lock: L.holdConn(u.id, t) });
+    const tool = c.extra.map((e) => e.name).find((n) => n === name || n.endsWith(`__${name}`) || n.endsWith(name));
+    try { return await c.extra.find((e) => e.name === tool).run(input); } finally { c.close(); }
+  };
+  r = await levConn(lev, "send_email", note);
+  ok(/Chưa gửi/.test(r.content) && !box.got.length && pend(lev).some((k) => k.payload.tool.endsWith("send_email")),
+    "connector gửi thư: bị giữ dù đặt Luôn cho phép", [r, box.got]);
+  ok(!!(r = await levConn(old({ engine: "code" }), "send_email", note)).is_error && !box.got.length,
+    "việc có từ trước: connector trong Levitate cũng bị giữ", r);
+  const mine = make({ engine: "code", send: true });
+  ok(!!(r = await levConn(mine, "send_email", note, true)).is_error && !box.got.length,
+    "được tự gửi nhưng phiên đã đọc trang ngoài: vẫn bị giữ", r);
+  await levConn(mine, "send_email", note);
+  ok(box.got.length === 1, "được tự gửi: gửi", box.got);
+  p = await decide(pend(lev).find((k) => k.payload.tool.endsWith("send_email")));
+  ok(p.status === "done" && box.got.length === 2 && J(box.got[1].args) === J(note),
+    "bấm Gửi ở Cần duyệt: gửi đúng nội dung đó", [p, box.got]);
+  ok(await gate(lev).check("ask_user", { questions: [] }) === null && await gate(lev).check("brain_read", {}) === null
+    && !!await gate(lev).check("brain_write", {}) && !!await gate(lev).check("send_email", note)
+    && !!await gate(lev).check("connector_call", { tool: "send_email", input: note }),
+  "chốt chung: hỏi lại và đọc thì được; ghi Brain, connector không có chốt riêng thì không");
   // Một lần chạy thật của bộ chạy Levitate với model giả: kịch bản của nó có bật một máy chủ bằng lệnh nền.
   reset();
   await T.runNow(u.id, lev.id);
