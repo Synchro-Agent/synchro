@@ -691,6 +691,8 @@ function NoteView({ title, sub, exists, onOpen, onChanged, onLoaded }: { title: 
     ...(sources.length ? [[tr("Nguồn"), <span key="s">{tf("{n} đoạn chat", { n: sources.length })}</span>] as [string, React.ReactNode]] : []),
     [tr("Tạo lúc"), <span key="c">{dateStr(n.createdAt)}</span>],
   ] : [];
+  const writeLabel = missing ? tr("Tạo ghi chú")
+    : n?.generated ? trc("Ghi chú của bạn", "loại ghi chú") : tr("Sửa");
   return (
     <article className="bn-note" aria-label={noteLabel(name)} ref={body}>
       <div className="bn-note-top">
@@ -700,7 +702,11 @@ function NoteView({ title, sub, exists, onOpen, onChanged, onLoaded }: { title: 
         </nav>
         {(n || missing) && !edit && (
           <div className="bn-tools">
-            <button className="btn sm" onClick={() => setEdit(missing ? { title, body: "" } : { title: n!.title, body: n!.generated ? n!.props.userNote ?? "" : n!.body })}><I.Pencil size={14} />{missing ? tr("Tạo ghi chú") : n!.generated ? trc("Ghi chú của bạn", "loại ghi chú") : tr("Sửa")}</button>
+            <button className="btn sm bn-write" aria-label={writeLabel} onClick={() => setEdit(missing
+              ? { title, body: "" }
+              : { title: n!.title, body: n!.generated ? n!.props.userNote ?? "" : n!.body })}>
+              <I.Pencil size={14} /><span>{writeLabel}</span>
+            </button>
             {n && n.kind !== "rule" && <button className={`icon-btn ${n.props.pinned ? "on" : ""}`} aria-label={n.props.pinned ? tr("Bỏ ghim") : tr("Ghim lên đầu")} data-tip={n.props.pinned ? tr("Bỏ ghim") : tr("Ghim lên đầu")} onClick={() => void call("PUT", "/api/brain/note", { title: n.title, pinned: !n.props.pinned })}>{n.props.pinned ? <I.M icon="PinOff" size={16} /> : <I.M icon="Pin" size={16} />}</button>}
             {n && (
               <div className="bn-more-w" ref={moreRef}>
