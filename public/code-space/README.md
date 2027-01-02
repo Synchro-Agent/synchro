@@ -22,5 +22,6 @@ normal favicon. Synchro is not Obsidian Prism and is not endorsed by its author.
 `fonts/` self-hosts the three typefaces Prism's `style.css` names (Google Sans Flex, Google Sans Code, Newsreader), so
 the page needs no third-party font host. The woff2 files are Google Fonts' latin, latin-ext and vietnamese subsets
 (variable weight), unmodified; each family is SIL Open Font License 1.1 (`fonts/OFL-*.txt`). `fonts/fonts.css`
-declares them under Prism's exact family names. It also declares Be Vietnam Pro (unmodified static cuts, same license),
-the typeface of the parts Levitate draws itself in `adapter/type.css`.
+declares them under Prism's exact family names. The parts Levitate draws
+itself (`adapter/type.css`) use Google Sans Flex as well, at its normal width and with the weights of the rest of
+Synchro. The Be Vietnam Pro files are what the previous release used; no page loads them.

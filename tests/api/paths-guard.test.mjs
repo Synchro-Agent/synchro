@@ -280,6 +280,9 @@ console.log("7. Tệp bản trước đọc theo đường dẫn lúc chạy cò
     // Chữ thường của bản trước (app/_shell/globals.css, app/layout.tsx): trả lại bản đó bằng tay không trả public/ về,
     // thiếu các tệp này thì trang chạy bằng phông của máy. Không chỗ nào của bản này tải chúng.
     ...["Bold", "Italic", "Light", "Medium", "Regular", "SemiBold"].map((w) => `public/fonts/BeVietnamPro-${w}.woff2`),
+    // Chữ của Levitate ở bản trước (public/code-space/fonts/fonts.css của bản đó).
+    ...["Bold", "Italic", "Light", "Medium", "Regular", "SemiBold"]
+      .map((w) => `public/code-space/fonts/BeVietnamPro-${w}.woff2`),
   ];
   const lost = PREV_READS.filter((f) => !fs.existsSync(f));
   ok(!lost.length, `${PREV_READS.length} tệp bản trước đọc lúc chạy đều còn`, lost.join(", "));

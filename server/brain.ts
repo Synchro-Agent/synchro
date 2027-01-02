@@ -21,6 +21,7 @@ const BRAIN_WAIT_MS = Number(process.env.SYNCHRO_BRAIN_WAIT_MS) || 20_000;
 const bgOpts = (maxTokens: number) => ({ maxTokens, job: "brain", bg: true, maxWaitMs: BRAIN_WAIT_MS });
 import { clearMemory, listMemory, memCfg } from "./memory";
 import { splitArtifacts } from "../shared/artifacts";
+import { tagsIn } from "../shared/braintags";
 import { chatGone } from "./chatstore";
 import { sideModel, tierOf, vendorOf } from "./router";
 import { regName } from "./modelreg";
@@ -91,7 +92,6 @@ export const allNotes = (uid: string) => (t().prepare("SELECT * FROM brain_notes
 // [[Tiêu đề]], [[Tiêu đề|chữ hiện]], [[Tiêu đề#mục]], [[Tiêu đề#^khối]] và #thẻ (không tính tiêu đề Markdown "# ").
 const LINK = /\[\[([^\]|#\n]+)(?:#[^\]|\n]*)?(?:\|([^\]\n]*))?\]\]/g;
 export const linksIn = (body: string) => [...new Set([...body.matchAll(LINK)].map((m) => m[1].trim()).filter(Boolean))];
-export const tagsIn = (body: string) => [...new Set([...body.replace(/```[\s\S]*?```/g, "").matchAll(/(^|[\s(])#([\p{L}\p{N}][\p{L}\p{N}_\-/]*)/gu)].map((m) => m[2].toLowerCase()))];
 
 function index(uid: string, id: string, body: string) {
   const d = t();

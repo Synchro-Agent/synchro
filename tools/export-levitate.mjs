@@ -18,7 +18,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 /** Tệp chỉ có ở repo công khai (README, NOTICE, package.json, hai lệnh thử). */
 const OWN = "tools/levitate/public/";
 const OFL = "public/code-space/fonts/";
-/** Tệp OFL của tác giả phông, dùng ở cả phần đóng: giấy phép, và Be Vietnam Pro mà Synchro Desktop cũng đóng gói. */
+/** Tệp OFL của tác giả phông, dùng ở cả phần đóng: giấy phép, và Be Vietnam Pro của bản trước. */
 const OFL_SHARED = /^public\/code-space\/fonts\/(OFL-\w+\.txt|BeVietnamPro-\w+\.woff2)$/;
 const CODE = /\.(tsx?|[mc]?js|css)$/;
 const SPDX = /SPDX-License-Identifier: GPL-3\.0-only/;

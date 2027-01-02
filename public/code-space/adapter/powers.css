@@ -66,7 +66,7 @@ html[data-code-space]:not(#_) .cs-q-l>.cs-q-o{padding-inline:8px!important;borde
 .cs-q-o:hover,.cs-q-o:focus-visible{background:var(--secondary)}
 .cs-q-o:focus-visible{outline:2px solid var(--primary);outline-offset:-2px}
 .cs-q-o:disabled{cursor:default;opacity:.6}
-.cs-q-o b{display:block;font-weight:400;color:var(--foreground);overflow-wrap:anywhere}
+.cs-q-o b{display:block;font-weight:416;color:var(--foreground);overflow-wrap:anywhere}
 .cs-q-o em{display:block;font-style:normal;font-size:12px;color:var(--muted-foreground);overflow-wrap:anywhere}
 .cs-q-m{display:grid;place-items:center;width:14px;height:14px;margin-top:2px;border:1px solid var(--muted-foreground);
   border-radius:50%;box-sizing:border-box}
@@ -99,7 +99,7 @@ html[data-code-space]:not(#_) .cs-q-l>.cs-q-o{padding-inline:8px!important;borde
 html[data-code-space]:not(#_) .cs-q-done>button{padding:4px 6px!important;margin:0 -6px!important;
   max-width:calc(100% + 12px)}
 .cs-q-done>button span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.cs-q-done b{font-weight:400;color:var(--foreground)}
+.cs-q-done b{font-weight:416;color:var(--foreground)}
 .cs-q-done>button svg{flex:none;transition:transform .15s}
 .cs-q-done>button[aria-expanded="true"] svg{transform:rotate(90deg)}
 .cs-q-done dl{margin:2px 0 4px;padding-left:12px;border-left:1px solid var(--border);display:flex;flex-direction:column;
@@ -124,7 +124,7 @@ html[data-code-space]:not(#_) .cs-q-done>button{padding:4px 6px!important;margin
   background:none;
   color:inherit;font-size:13px;box-shadow:none}
 .cs-app .btn.dark{background:var(--primary);color:var(--primary-foreground);border-color:transparent}
-.cs-app b{font-weight:500}
+.cs-app b{font-weight:478}
 .cs-app .ag-ask-h span{color:var(--muted-foreground);font-size:12.5px}
 
 /* Nhóm Orchestra: dải dấu dưới tên việc, rồi các giai đoạn, phần, thành viên, nhật ký khi mở. */
@@ -216,7 +216,7 @@ html[data-code-space]:not(#_) .cs-nav-i[aria-current]{
   outline:none;animation:cs-place-in .16s ease-out}
 @keyframes cs-place-in{from{opacity:0}}
 .cs-place-h{flex:none;display:flex;align-items:center;gap:8px;height:44px;padding:0 10px 0 var(--cs-lead,20px)}
-.cs-place-h h2{margin:0;min-width:0;font-size:13.5px;font-weight:450;overflow:hidden;text-overflow:ellipsis;
+.cs-place-h h2{margin:0;min-width:0;font-size:13.5px;font-weight:446;overflow:hidden;text-overflow:ellipsis;
   white-space:nowrap}
 .cs-place-b{flex:1;min-height:0;display:flex;flex-direction:column;container:cs-place / inline-size}
 .cs-place-err{flex:1;display:grid;place-content:center;justify-items:center;gap:12px;padding:24px;
@@ -239,7 +239,7 @@ html[data-code-space]:not(#_) .cs-nav-i[aria-current]{
   --ds-line-2:color-mix(in srgb,var(--foreground) 14%,var(--background));--ds-ink:var(--foreground);
   --ds-ink-2:var(--secondary-foreground);--ds-muted:var(--secondary-foreground);--ds-faint:var(--muted-foreground);
   --ds-inv:var(--foreground);--ds-inv-fg:var(--background);--ds-ok:var(--success);--ds-warn:var(--warning);
-  --ds-bad:var(--error,var(--destructive));--ds-info:var(--link);--font-display:var(--font-sans);
+  --ds-bad:var(--error,var(--destructive));--ds-info:var(--link);
   --bn-bg:var(--background);--bn-text:var(--foreground);--bn-label:var(--foreground);--bn-label-bg:var(--background);
   --bn-line:var(--border)}
 /* Đầu mục đã mang tên trang: tên lớn trong trang thành thừa. Lề và cỡ theo khung của Levitate. */

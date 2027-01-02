@@ -21,6 +21,5 @@ html[data-space="levitate"][data-inpage]:not(#levitate){
   --ds-line:var(--lv-border);--ds-line-2:var(--border-strong);--ds-hover:var(--hover);--ds-inv:var(--lv-text);
   --ds-inv-fg:var(--lv-bg);
   --font-sans:"Google Sans Flex",-apple-system,BlinkMacSystemFont,sans-serif;background:var(--lv-bg);
-  body{font-family:var(--font-sans);font-weight:350;font-variation-settings:"ROND" 0,"slnt" 0,"wdth" 92;
-    background:var(--lv-bg)}
+  body{font-family:var(--font-sans);font-weight:396;background:var(--lv-bg)}
 }
